@@ -1,22 +1,17 @@
 use super::*;
 
-pub mod time;
-use time::*;
+pub use hexga_time as time;
 
 pub mod default;
 use default::*;
 
 pub(crate) mod prelude {
     pub use super::traits::*;
-    pub use super::{
-        default::*,
-        time::{Duration, DurationOf, Time, TimeOf},
-    };
+    pub use super::default::*;
+    pub use hexga_time::prelude::*;
 }
 
 pub(crate) mod traits {
-    pub use super::{
-        default::*,
-        time::{TimeNow, ToTime, ToTimeComposite},
-    };
+    pub use super::default::*;
+    pub use hexga_time::traits::*;
 }

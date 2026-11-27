@@ -9,7 +9,7 @@ macro_rules! impl_new_unit_or_number {
             P: ::core::ops::Add<P, Output = P> + $crate::Zero,
         {
             fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-                iter.fold(Self::ZERO, <Self as ::core::ops::Add<Self>>::add)
+                iter.fold(<Self as $crate::Zero>::ZERO, <Self as ::core::ops::Add<Self>>::add)
             }
         }
 
@@ -18,13 +18,16 @@ macro_rules! impl_new_unit_or_number {
             P: $crate::CastFrom<P2>,
         {
             fn cast_from(value: $name<P2>) -> Self {
-                $name(P::cast_from(value.0))
+                $name(<P as $crate::CastFrom<P2>>::cast_from(value.0))
             }
         }
     };
 }
-pub(crate) use impl_new_unit_or_number;
 
+/// Defines a new unit type `$name<P>` (ex: `AngleOf<P>`, `TimeOf<P>`) that wraps a precision `P`,
+/// and implements [`Unit`](crate::Unit) and the arithmetic operators for it.
+///
+/// `Neg` and `Abs` must be in scope where the macro is called.
 #[macro_export]
 macro_rules! new_unit
 {
@@ -113,7 +116,7 @@ macro_rules! new_unit
         (
             (($trait_name: tt, $constant_name: tt)) =>
             {
-                impl<P> $trait_name for $name<P> where P: $trait_name { const $constant_name : Self = Self(P::$constant_name); }
+                impl<P> $crate::$trait_name for $name<P> where P: $crate::$trait_name { const $constant_name : Self = Self(P::$constant_name); }
             }
         );
 
@@ -132,7 +135,6 @@ macro_rules! new_unit
         $crate::impl_new_unit_or_number!($name);
     };
 }
-pub(crate) use new_unit;
 
 #[allow(unused_macros)]
 macro_rules! new_number
@@ -202,7 +204,8 @@ macro_rules! new_number
             }
         );
 
-        impl_new_unit_or_number!($name);
+        $crate::impl_new_unit_or_number!($name);
     };
 }
+#[allow(unused_imports)]
 pub(crate) use new_number;

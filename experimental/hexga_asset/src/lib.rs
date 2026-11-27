@@ -26,7 +26,7 @@ pub use asset_data::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{AssetData, AssetGlobal, AssetIn, AssetManagerData, AssetManagerGlobal, AssetManagerIn, FileData, FileGlobal, FileIn};
+    pub use super::{AssetData, AssetGlobal, AssetIn, AssetManagerData, AssetStorage, AssetManagerGlobal, AssetManagerIn, FileData, FileGlobal, FileIn};
 }
 
 pub mod traits {

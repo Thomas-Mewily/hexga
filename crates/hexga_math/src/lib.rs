@@ -85,7 +85,6 @@ pub mod derive;
 pub mod integration;
 pub mod map_on;
 //pub mod range;
-pub mod unit;
 
 mod geometry;
 pub use geometry::*;
@@ -111,7 +110,6 @@ pub mod prelude {
     pub use hexga_number::prelude::*;
     //pub use super::range::*;
     pub use super::typedef::*;
-    pub use super::unit::*;
     pub use super::utils::prelude::*;
 
     pub use super::traits::*;

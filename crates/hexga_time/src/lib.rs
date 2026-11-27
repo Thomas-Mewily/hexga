@@ -1,0 +1,21 @@
+#![doc = include_str!("../README.md")]
+
+use hexga_number::*;
+use hexga_typedef::float;
+use std::fmt::{Debug, Display, Formatter, Result as FmtResult};
+use std::ops::*;
+
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+mod time;
+pub use time::*;
+
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::{Duration, DurationOf, Time, TimeOf};
+}
+
+pub mod traits {
+    pub use super::{TimeNow, ToTime, ToTimeComposite};
+}

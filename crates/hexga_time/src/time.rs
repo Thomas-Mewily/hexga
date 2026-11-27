@@ -69,11 +69,11 @@ map_on_number!(
         impl ToTimeComposite for $name
         {
             type Output = Time;
-            fn millis(self) -> Self::Output { Time::from_millis(self.to_float()) }
-            fn secs  (self) -> Self::Output { Time::from_secs  (self.to_float()) }
-            fn mins  (self) -> Self::Output { Time::from_mins  (self.to_float()) }
-            fn hours (self) -> Self::Output { Time::from_hours (self.to_float()) }
-            fn days  (self) -> Self::Output { Time::from_days  (self.to_float()) }
+            fn millis(self) -> Self::Output { Time::from_millis(CastInto::<float>::cast_into(self)) }
+            fn secs  (self) -> Self::Output { Time::from_secs  (CastInto::<float>::cast_into(self)) }
+            fn mins  (self) -> Self::Output { Time::from_mins  (CastInto::<float>::cast_into(self)) }
+            fn hours (self) -> Self::Output { Time::from_hours (CastInto::<float>::cast_into(self)) }
+            fn days  (self) -> Self::Output { Time::from_days  (CastInto::<float>::cast_into(self)) }
         }
     }
 );
@@ -138,7 +138,7 @@ impl<T: Float> Display for TimeOf<T> {
 impl<T: Float> TimeOf<T> {
     /// milliseconds
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(1000.millis(), 1.secs());
     /// ```
     pub fn from_millis(ms: T) -> Self {
@@ -147,7 +147,7 @@ impl<T: Float> TimeOf<T> {
 
     /// milliseconds
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(1f32.secs().millis(), 1000.);
     /// ```
     pub fn millis(self) -> T {
@@ -156,7 +156,7 @@ impl<T: Float> TimeOf<T> {
 
     /// whole milliseconds
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(0.5f32.millis().whole_millis(), 0);
     /// debug_assert_eq!(1.0f32.millis().whole_millis(), 1);
     /// debug_assert_eq!(1.5f32.millis().whole_millis(), 1);
@@ -173,7 +173,7 @@ impl<T: Float> TimeOf<T> {
 
     /// Can be used to display milliseconds in a timer
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(10.5f32.millis().timer_millis(), 10);
     ///
     /// debug_assert_eq!(999f32.millis().timer_millis(), 999);
@@ -187,7 +187,7 @@ impl<T: Float> TimeOf<T> {
 
     /// seconds
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(60.secs(), 1.mins());
     /// ```
     pub const fn from_secs(second: T) -> Self {
@@ -196,7 +196,7 @@ impl<T: Float> TimeOf<T> {
 
     /// total seconds
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(1f32.mins().secs(), 60.);
     /// ```
     pub fn secs(self) -> T {
@@ -205,7 +205,7 @@ impl<T: Float> TimeOf<T> {
 
     /// whole seconds
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(0.5f32.secs().whole_secs(), 0);
     /// debug_assert_eq!(1.0f32.secs().whole_secs(), 1);
     /// debug_assert_eq!(1.5f32.secs().whole_secs(), 1);
@@ -219,7 +219,7 @@ impl<T: Float> TimeOf<T> {
     /// Can be used to display seconds in a timer
     ///
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(10.5f32.secs().timer_secs(), 10);
     ///
     /// debug_assert_eq!(59f32.secs().timer_secs(), 59);
@@ -233,7 +233,7 @@ impl<T: Float> TimeOf<T> {
 
     /// minutes
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(60.mins(), 1.hours());
     /// ```
     pub fn from_mins(min: T) -> Self {
@@ -242,7 +242,7 @@ impl<T: Float> TimeOf<T> {
 
     /// minutes
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(1f32.hours().mins(), 60.);
     /// ```
     pub fn mins(self) -> T {
@@ -251,7 +251,7 @@ impl<T: Float> TimeOf<T> {
 
     /// whole minutes
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(0.5f32.mins().whole_mins(), 0);
     /// debug_assert_eq!(1.0f32.mins().whole_mins(), 1);
     /// debug_assert_eq!(1.5f32.mins().whole_mins(), 1);
@@ -268,7 +268,7 @@ impl<T: Float> TimeOf<T> {
 
     /// Can be used to display mins in a timer
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(10.5f32.mins().timer_mins(), 10);
     ///
     /// debug_assert_eq!(59f32.mins().timer_mins(), 59);
@@ -282,7 +282,7 @@ impl<T: Float> TimeOf<T> {
 
     /// hours
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(24f32.hours(), 1.days());
     /// ```
     pub fn from_hours(hours: T) -> Self {
@@ -290,7 +290,7 @@ impl<T: Float> TimeOf<T> {
     }
     /// hours
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(1f32.days().hours(), 24.);
     /// ```
     pub fn hours(self) -> T {
@@ -298,7 +298,7 @@ impl<T: Float> TimeOf<T> {
     }
 
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(0.5f32.hours().whole_hours(), 0);
     /// debug_assert_eq!(1.0f32.hours().whole_hours(), 1);
     /// debug_assert_eq!(1.5f32.hours().whole_hours(), 1);
@@ -315,7 +315,7 @@ impl<T: Float> TimeOf<T> {
 
     /// Can be used to display hours in a timer
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(10.5f32.hours().timer_hours(), 10);
     ///
     /// debug_assert_eq!(23f32.hours().timer_hours(), 23);
@@ -329,7 +329,7 @@ impl<T: Float> TimeOf<T> {
 
     /// days
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(1f32.days(), (3600*24).secs());
     /// ```
     pub fn from_days(day: T) -> Self {
@@ -337,7 +337,7 @@ impl<T: Float> TimeOf<T> {
     }
     /// days
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(24f32.hours().days(), 1.);
     /// ```
     pub fn days(self) -> T {
@@ -345,7 +345,7 @@ impl<T: Float> TimeOf<T> {
     }
     /// Whole days
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(0.5f32.days().whole_days(), 0);
     /// debug_assert_eq!(1.0f32.days().whole_days(), 1);
     /// debug_assert_eq!(1.5f32.days().whole_days(), 1);
@@ -362,7 +362,7 @@ impl<T: Float> TimeOf<T> {
 
     /// Can be used to display days in a timer
     /// ```
-    /// use hexga_math::prelude::*;
+    /// use hexga_time::prelude::*;
     /// debug_assert_eq!(10.5f32.days().timer_days(), 10);
     ///
     /// debug_assert_eq!(364f32.days().timer_days(), 364);
@@ -480,7 +480,6 @@ where
         #[cfg(target_arch = "wasm32")]
         {
             use std::sync::Once;
-            use web_time::Instant;
 
             static mut START_TIME: Option<::web_time::Instant> = None;
             static INIT: Once = Once::new();
@@ -490,7 +489,7 @@ where
             });
 
             let elapsed = unsafe { ::web_time::Instant::now() - START_TIME.unwrap() };
-            TimeOf::from_secs(F::cast_from(elapsed.as_secs_f64()));
+            TimeOf::from_secs(F::cast_from(elapsed.as_secs_f64()))
         }
     }
 }

@@ -1272,10 +1272,10 @@ dependencies = [
  "hexga_map_on",
  "hexga_math_derive",
  "hexga_number",
+ "hexga_time",
  "hexga_typedef",
  "rayon",
  "serde",
- "web-time",
 ]
 
 [[package]]
@@ -1296,6 +1296,16 @@ dependencies = [
  "hexga_array",
  "hexga_map_on",
  "serde",
+]
+
+[[package]]
+name = "hexga_time"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga_number",
+ "hexga_typedef",
+ "serde",
+ "web-time",
 ]
 
 [[package]]
