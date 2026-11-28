@@ -22,9 +22,9 @@ error!("Could not open the save file");
 To change the default level, configure the logger before logging.
 
 ```rust
-use hexga_log::{Config, LogLevel, info};
+use hexga_log::{LogConfig, LogLevel, info};
 
-Config::default().filter_level(LogLevel::Info).try_init().unwrap();
+LogConfig::default().filter_level(LogLevel::Info).try_init().unwrap();
 info!("Application started");
 ```
 

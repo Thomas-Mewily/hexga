@@ -20,9 +20,39 @@ fn push_prefix(value: &impl Display) -> usize
     })
 }
 
+/// Restore the prefixes to their depth when dropped (also when unwinding).
+struct PrefixGuard
+{
+    depth: usize,
+}
+
+impl Drop for PrefixGuard
+{
+    fn drop(&mut self)
+    {
+        // `try_*`: never panic while unwinding
+        let _ = PREFIXES.try_with(|prefixes| {
+            if let Ok(mut prefixes) = prefixes.try_borrow_mut()
+            {
+                prefixes.truncate(self.depth);
+            }
+        });
+    }
+}
+
 impl<T: Display> ScopedWith<T> for Log
 {
     fn begin(&mut self, value: &T) { push_prefix(value); }
+
+    /// The prefixes are restored when the scope ends, even if `f` panics.
+    /// The prefixes begun inside the scope without being ended are also removed.
+    fn scope<F, R>(&mut self, value: T, f: F) -> R
+    where
+        F: FnOnce(T) -> R,
+    {
+        let _guard = PrefixGuard { depth: push_prefix(&value) };
+        f(value)
+    }
 
     fn end(&mut self)
     {
