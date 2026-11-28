@@ -92,10 +92,13 @@ Todo: import InternedStr, InternedByte, InternedByteStr, ByteStr
 
 
 // for asset, making the permission and the fs in the same generic type is a bad idea I guess ?
-// Just keep the FS, while keeping the permission (idk, thread local ?)
+// Just keep the FS, while keeping the permission (idk, thread local: PathRoot (can't go upper or Error) + PathHome ? (nested inside PathRoot) ?) The stored path is relative to the PathHome. Also store the PathRoot (for security)
+
+
 // This allow to remove duplicate like:
 // Same FS, different origin
 // Idk, need to think about it. An asset always know where it's base file system is (can be interned?)
+
 
 
 AssetData, AssetGlobal
