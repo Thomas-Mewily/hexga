@@ -14,17 +14,21 @@ pub trait Save: CfgSerialize {
         Self::save_custom_extensions().next().unwrap_or(Extension::PREFERED)
     }
 
+    /// The path is relative to the home of the current sandbox (see [`FileSystemWrite`]).
     fn save_to_fs_at<FS: FileSystem, P: AsRef<Path>>(&self, fs: &mut FS, path: P) -> FileResult {
         let path = path.as_ref();
-        let extension = path.extension().and_then(|v| v.to_str());
+        let bytes = self.save_to_bytes_at(path)?;
+        fs.write_bytes_at(path, &bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))
+    }
 
-        let (writer, _extension) = self
+    /// Encode the value for the file at this path, using its extension.
+    #[doc(hidden)]
+    fn save_to_bytes_at(&self, path: &Path) -> FileResult<Vec<u8>> {
+        let extension = path.extension().and_then(|v| v.to_str());
+        let (bytes, _extension) = self
             .save_to_bytes_with_extension_in(Vec::with_capacity(DEFAULT_WRITER_CAPACITY), extension)
             .map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
-
-        fs.write_bytes_at(path, &writer)
-            .map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
-        Ok(())
+        Ok(bytes)
     }
 
     fn save_to_writer_with_custom_extension<'ext, W>(&self, writer: W, extension: Option<&'ext extension>) -> EncodeResult<DeducedExtension<'ext>>
@@ -123,7 +127,7 @@ impl<T> SaveExtension for T where T: Save + ?Sized {}
 // TODO: Should use a singleton for the global file system.
 pub trait SaveGlobal: SaveExtension {
     fn save<P: AsRef<Path>>(&self, path: P) -> FileResult {
-        self.save_to_fs(&mut IoGlobal, path)
+        self.save_to_fs(&mut Io, path)
     }
 }
 impl<T> SaveGlobal for T where T: SaveExtension + ?Sized {}
@@ -141,6 +145,10 @@ where
 
     fn save_to_fs_at<FS: FileSystem, P: AsRef<Path>>(&self, fs: &mut FS, path: P) -> FileResult {
         S::Output::save_to_fs(&self.into(), fs, path)
+    }
+
+    fn save_to_bytes_at(&self, path: &Path) -> FileResult<Vec<u8>> {
+        S::Output::save_to_bytes_at(&self.into(), path)
     }
 
     fn save_to_writer_with_custom_extension<'ext, W>(&self, writer: W, extension: Option<&'ext extension>) -> EncodeResult<DeducedExtension<'ext>>

@@ -1,5 +1,7 @@
 use super::*;
 
+// Replaced by `IoSandbox::exe()` and `IoSandbox::data()`: a sandbox is a runtime value, not a file system.
+/*
 /// Access to the path where the exe is stored.
 #[derive(Debug, Default)]
 pub struct IoExe;
@@ -17,9 +19,9 @@ impl FileSystemIsolated for IoExe {
         current_exe
     }
 
-    type HostFileSystem = IoGlobal;
+    type HostFileSystem = Io;
     fn non_isolated_file_system() -> Self::HostFileSystem {
-        IoGlobal
+        Io
     }
 }
 
@@ -38,8 +40,9 @@ impl FileSystemIsolated for IoData {
         IoExe.isolated_root().join("data")
     }
 
-    type HostFileSystem = IoGlobal;
+    type HostFileSystem = Io;
     fn non_isolated_file_system() -> Self::HostFileSystem {
-        IoGlobal
+        Io
     }
 }
+*/

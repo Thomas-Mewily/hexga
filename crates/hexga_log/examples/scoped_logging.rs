@@ -14,9 +14,9 @@ fn main() -> Result<(), hexga_log::InitError>
     Log.enable();
 
     // Todo Log.lazy_scope
-    Log.scope("request 42", |_| {
+    Log.scope_with("request 42", |_| {
         info!("Accepted");
-        Log.scope("database", |_| {
+        Log.scope_with("database", |_| {
             info!("Saved");
         });
         info!("Completed");

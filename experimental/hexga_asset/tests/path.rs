@@ -23,58 +23,68 @@ fn to_portable_path() {
 }
 
 #[test]
-fn portable_and_platform_path() {
-    let dir = test_dir("portable_and_platform_path");
+fn portable_and_root_unsandboxed_path() {
+    let dir = test_dir("portable_and_root_unsandboxed_path");
     fs::write(dir.join("a.txt"), "a").unwrap();
 
-    let a = AssetGlobal::<String>::load(dir.join("a.txt")).unwrap();
+    let a = Asset::<String>::load(dir.join("a.txt")).unwrap();
 
     let path = a.get_path().unwrap();
     let path = path.to_str().unwrap();
     assert!(!path.contains('\\'), "{path}");
     assert!(path.ends_with("/a"), "{path}");
+    // Without sandbox, all the paths are the same
+    assert_eq!(a.get_path_root(), a.get_path());
 
-    let platform = a.get_platform_path().unwrap();
-    assert!(platform.is_absolute());
-    assert_eq!(platform.extension().unwrap(), "txt");
-    assert!(platform.exists());
+    let unsandboxed = a.get_path_root_unsandboxed().unwrap();
+    assert!(unsandboxed.is_absolute());
+    assert_eq!(unsandboxed.extension().unwrap(), "txt");
+    assert!(unsandboxed.exists());
 }
 
 #[test]
-fn convert_between_file_systems() {
-    // `IoData`: the `data` folder next to the exe
-    let data_dir = IoData.platform_path("hexga_path_tests").unwrap();
+fn convert_between_sandboxes() {
+    // The `data` folder next to the exe
+    let data = IoSandbox::data();
+    let data_dir = Io.canonicalize(data.root().join("hexga_path_tests")).unwrap();
     let _ = fs::remove_dir_all(&data_dir);
 
-    let mut data = FileData::from_value("data".to_owned());
-    data.set_path(Some("hexga_path_tests/a.txt")).unwrap();
-    data.save().unwrap();
-    assert_eq!(data.get_path(), Some(PathBuf::from("hexga_path_tests/a")));
+    let mut file = {
+        let _guard = data.enter();
+        File::<String>::from_value("data".to_owned())
+    };
+    file.set_path(Some("hexga_path_tests/a.txt")).unwrap();
+    file.save().unwrap();
+    assert_eq!(file.get_path(), Some(PathBuf::from("hexga_path_tests/a")));
+    assert_eq!(file.get_path_root(), Some(PathBuf::from("hexga_path_tests/a")));
 
-    let platform = data.get_platform_path().unwrap();
-    assert!(platform.is_absolute());
-    assert!(platform.ends_with("data/hexga_path_tests/a.txt"), "{}", platform.display());
-    assert!(platform.exists());
+    let unsandboxed = file.get_path_root_unsandboxed().unwrap();
+    assert!(unsandboxed.is_absolute());
+    assert!(unsandboxed.ends_with("data/hexga_path_tests/a.txt"), "{}", unsandboxed.display());
+    assert!(unsandboxed.exists());
 
-    // data -> global
-    let global = FileGlobal::<String>::load(&platform).unwrap();
+    // data -> global: the unsandboxed path is the same in all the sandboxes
+    let global = File::<String>::load(&unsandboxed).unwrap();
     assert_eq!(*global.value(), "data");
-    assert_eq!(global.get_platform_path(), Some(platform.clone()));
+    assert_eq!(global.get_path_root_unsandboxed(), Some(unsandboxed.clone()));
 
     // global -> data
-    let mut back = FileData::from_value("back".to_owned());
-    back.set_platform_path(Some(&platform)).unwrap();
-    assert_eq!(back.get_path(), data.get_path());
+    let mut back = {
+        let _guard = data.enter();
+        File::<String>::from_value("back".to_owned())
+    };
+    back.set_path_root_unsandboxed(Some(&unsandboxed)).unwrap();
+    assert_eq!(back.get_path(), file.get_path());
 
     // Outside of the data folder
-    let outside = test_dir("convert_between_file_systems").join("b.txt");
-    assert!(back.set_platform_path(Some(&outside)).is_err());
-    assert_eq!(back.get_path(), data.get_path());
+    let outside = Io.canonicalize(test_dir("convert_between_sandboxes").join("b.txt")).unwrap();
+    assert!(back.set_path_root_unsandboxed(Some(&outside)).is_err());
+    assert_eq!(back.get_path(), file.get_path());
 
     // Same for the assets
-    let asset = AssetData::<String>::load("hexga_path_tests/a").unwrap();
+    let asset = Asset::<String>::load_in_sandbox("hexga_path_tests/a", &data).unwrap();
     assert_eq!(asset.get_path(), Some(PathBuf::from("hexga_path_tests/a")));
-    assert_eq!(asset.get_platform_path(), Some(platform));
+    assert_eq!(asset.get_path_root_unsandboxed(), Some(unsandboxed));
 }
 
 #[test]
@@ -83,14 +93,14 @@ fn same_name_with_another_extension() {
     fs::write(dir.join("a.ron"), "\"a\"").unwrap();
 
     // `a.ron` already use the portable path `.../a`
-    let mut b = AssetGlobal::<String>::from_value("b".to_owned());
+    let mut b = Asset::<String>::from_value("b".to_owned());
     assert!(b.set_path(Some(dir.join("a.txt"))).is_err());
     assert_eq!(b.get_path(), None);
 
     // Changing the extension of its own file is fine: the portable path don't change
-    let mut c = AssetGlobal::load_or_create(dir.join("c.txt"), || "c".to_owned());
+    let mut c = Asset::<String>::load_or_create(dir.join("c.txt"), || "c".to_owned());
     let path = c.get_path();
     c.rename_path(dir.join("c.json")).unwrap();
     assert_eq!(c.get_path(), path);
-    assert_eq!(c.get_platform_path().unwrap().extension().unwrap(), "json");
+    assert_eq!(c.get_path_root_unsandboxed().unwrap().extension().unwrap(), "json");
 }

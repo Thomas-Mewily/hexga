@@ -6,7 +6,7 @@ use hexga_time::prelude::*;
 use hexga_utils::dirty::prelude::*;
 use std::{fs, path::PathBuf};
 
-type Text = AssetGlobal<String>;
+type Text = Asset<String>;
 
 fn test_dir(name: &str) -> PathBuf {
     let dir = PathBuf::from("_tmp").join("hexga_asset_tests").join(name);

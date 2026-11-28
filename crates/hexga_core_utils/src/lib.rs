@@ -20,25 +20,25 @@ impl<S> ScopedWith<()> for S
 where
     S: Scoped,
 {
-    fn begin(&mut self, _value: &()) { Scoped::begin(self); }
+    fn begin_with(&mut self, _value: &()) { Scoped::begin(self); }
 
-    fn end(&mut self) { Scoped::end(self); }
+    fn end_with(&mut self) { Scoped::end(self); }
 }
 
 /// Runs an operation in a scope associated with a value.
 pub trait ScopedWith<T = ()>
 {
-    fn begin(&mut self, value: &T);
-    fn scope<F, R>(&mut self, value: T, f: F) -> R
+    fn begin_with(&mut self, value: &T);
+    fn scope_with<F, R>(&mut self, value: T, f: F) -> R
     where
         F: FnOnce(T) -> R,
     {
-        self.begin(&value);
+        self.begin_with(&value);
         let r = f(value);
-        self.end();
+        self.end_with();
         r
     }
-    fn end(&mut self);
+    fn end_with(&mut self);
 }
 
 pub trait Enable

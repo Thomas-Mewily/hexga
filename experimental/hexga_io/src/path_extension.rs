@@ -51,12 +51,15 @@ where
     }
 }
 
-/// The portable path of a value: the same on all platforms, so it can be shared / serialized.
+/// The path of a value, **relative to the home of its sandbox** (see [`IoSandbox`]).
+/// A path starting with `/` start at the root of its sandbox.
 ///
+/// It is portable: the same on all platforms, so it can be shared / serialized.
 /// Always `/` separated, canonicalized, and without the extension.
-/// It is relative to the root of the file system of the value (absolute for the global file system).
 ///
-/// See [`GetPlatformPath`] for the path on the current platform.
+/// The other kinds of path:
+/// - [`GetPathRoot`]: relative to the root of its sandbox,
+/// - [`GetPathRootUnsandboxed`]: relative to the root of its file system, without sandbox.
 pub trait GetPath {
     fn get_path(&self) -> Option<PathBuf>;
 }
@@ -118,26 +121,44 @@ impl<E> GetPath for Result<&str, E> {
     }
 }
 
-/// The path of a value on the current platform: absolute, including the root of its file system and the extension.
+/// The path of a value, **relative to the root of its sandbox** (see [`IoSandbox`]).
 ///
-/// Not portable. Use it to convert a path from one file system to another one.
+/// It is portable: always `/` separated, canonicalized, and without the extension.
+/// It doesn't change when the home of the sandbox change. Without root, it is the unsandboxed path.
 ///
-/// See [`GetPath`] for the portable path.
-pub trait GetPlatformPath {
-    fn get_platform_path(&self) -> Option<PathBuf>;
+/// See [`GetPath`] for the path relative to the home of the sandbox, and the other kinds of path.
+pub trait GetPathRoot {
+    fn get_path_root(&self) -> Option<PathBuf>;
 }
 
-/// See [`GetPlatformPath`].
-pub trait SetPlatformPath {
+/// The path of a value, **relative to the root of its file system, without sandbox** (see [`IoSandbox`]).
+///
+/// Not portable: the exact path in the file system, with its extension.
+/// For [`Io`], it is the absolute path on the current platform.
+///
+/// See [`GetPath`] for the path relative to the home of the sandbox, and the other kinds of path.
+pub trait GetPathRootUnsandboxed {
+    fn get_path_root_unsandboxed(&self) -> Option<PathBuf>;
+}
+
+/// See [`GetPathRoot`]. The path can be given with or without its extension.
+pub trait SetPathRoot {
     /// Change the path without moving the old file.
-    ///
-    /// Fail if the platform path is not inside the file system of the value.
-    fn set_platform_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult;
+    fn set_path_root<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult;
 
     /// Change the path and move the old file.
-    ///
-    /// Fail if the platform path is not inside the file system of the value.
-    fn rename_platform_path<P: AsRef<Path>>(&mut self, to: P) -> IoResult;
+    fn rename_path_root<P: AsRef<Path>>(&mut self, to: P) -> IoResult;
+}
+
+/// See [`GetPathRootUnsandboxed`]. The path can be given with or without its extension.
+///
+/// The path is unsandboxed, but it is still checked by the sandbox of the value: it can't go outside of its root.
+pub trait SetPathRootUnsandboxed {
+    /// Change the path without moving the old file.
+    fn set_path_root_unsandboxed<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult;
+
+    /// Change the path and move the old file.
+    fn rename_path_root_unsandboxed<P: AsRef<Path>>(&mut self, to: P) -> IoResult;
 }
 
 /*
@@ -149,7 +170,7 @@ impl<P> GetPath for P where P: AsRef<Path>
 }
 */
 
-/// See [`GetPath`]. The path can be given with or without its extension.
+/// See [`GetPath`]: relative to the home of the sandbox of the value. The path can be given with or without its extension.
 pub trait SetPath {
     /// Change the path without moving the old file.
     fn set_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult;

@@ -10,10 +10,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeSeq}
 pub mod non_empty_stack;
 // pub mod asset;
 pub mod button;
-pub mod byte_str;
+pub use hexga_core::byte_str;
 pub mod dirty;
 pub mod evolution;
-pub mod intern;
+pub use hexga_core::intern;
 pub mod lazy;
 //pub mod interned_map;
 //pub mod owned_slice;
@@ -29,7 +29,6 @@ pub mod prelude {
     pub use super::non_empty_stack::prelude::*;
     // pub use super::asset::*;
     pub use super::button::prelude::*;
-    pub use super::byte_str::ByteStr;
     pub use super::dirty::prelude::*;
     pub use super::evolution::prelude::*;
     pub use super::intern::prelude::*;

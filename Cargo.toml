@@ -3,7 +3,6 @@ resolver = "3"
 members = [
     "crates/*", 
     "experimental/*",
-    "share_crate", 
     "tmp/*", 
     ]
 

@@ -42,11 +42,11 @@ impl Drop for PrefixGuard
 
 impl<T: Display> ScopedWith<T> for Log
 {
-    fn begin(&mut self, value: &T) { push_prefix(value); }
+    fn begin_with(&mut self, value: &T) { push_prefix(value); }
 
     /// The prefixes are restored when the scope ends, even if `f` panics.
     /// The prefixes begun inside the scope without being ended are also removed.
-    fn scope<F, R>(&mut self, value: T, f: F) -> R
+    fn scope_with<F, R>(&mut self, value: T, f: F) -> R
     where
         F: FnOnce(T) -> R,
     {
@@ -54,7 +54,7 @@ impl<T: Display> ScopedWith<T> for Log
         f(value)
     }
 
-    fn end(&mut self)
+    fn end_with(&mut self)
     {
         PREFIXES.with_borrow_mut(|prefixes| {
             if prefixes.last().is_some()
@@ -91,14 +91,14 @@ mod tests
     #[test]
     fn nested_prefixes_are_local_to_the_thread_and_restore_after_unwinding()
     {
-        Log.scope("request", |_| {
+        Log.scope_with("request", |_| {
             assert_eq!(current_prefix().as_deref(), Some("request"));
             assert_eq!(std::thread::spawn(current_prefix).join().unwrap(), None);
 
             let result = std::panic::catch_unwind(|| {
-                Log.scope(42, |_| {
+                Log.scope_with(42, |_| {
                     assert_eq!(current_prefix().as_deref(), Some("request/42"));
-                    Log.begin(&"manual");
+                    Log.begin_with(&"manual");
                     panic!("test unwind");
                 })
             });
@@ -111,12 +111,12 @@ mod tests
     #[test]
     fn log_handles_share_the_thread_local_prefix_stack()
     {
-        Log.begin(&"outer");
-        Log.begin(&"inner");
+        Log.begin_with(&"outer");
+        Log.begin_with(&"inner");
         assert_eq!(current_prefix().as_deref(), Some("outer/inner"));
-        ScopedWith::<&str>::end(&mut Log);
+        ScopedWith::<&str>::end_with(&mut Log);
         assert_eq!(current_prefix().as_deref(), Some("outer"));
-        ScopedWith::<&str>::end(&mut Log);
+        ScopedWith::<&str>::end_with(&mut Log);
         assert_eq!(current_prefix(), None);
     }
 }

@@ -1,10 +1,49 @@
 use crate::Box;
 
 pub mod prelude {
-    pub use super::{NonNull, NonNullUnaliased};
+    //pub use super::{NonNull, NonNullUnaliased};
+    pub use super::traits::*;
+}
+
+pub mod traits
+{
+    pub use super::PtrEq;
 }
 
 re_export_items_from_std_or_core!(ptr);
+
+/// Point to the same allocation (or the same asset...).
+pub trait PtrEq<Rhs: ?Sized = Self> {
+    /// Return true if both point to the same allocation.
+    fn ptr_eq(&self, other: &Rhs) -> bool;
+}
+
+// Only the addresses are compared (not the metadata of the wide pointers), like `Rc::ptr_eq`.
+impl<T: ?Sized> PtrEq for *const T {
+    fn ptr_eq(&self, other: &Self) -> bool {
+        ::core::ptr::addr_eq(*self, *other)
+    }
+}
+impl<T: ?Sized> PtrEq for *mut T {
+    fn ptr_eq(&self, other: &Self) -> bool {
+        ::core::ptr::addr_eq(*self, *other)
+    }
+}
+impl<T: ?Sized> PtrEq for ::core::ptr::NonNull<T> {
+    fn ptr_eq(&self, other: &Self) -> bool {
+        ::core::ptr::addr_eq(self.as_ptr(), other.as_ptr())
+    }
+}
+impl<T: ?Sized> PtrEq for &T {
+    fn ptr_eq(&self, other: &Self) -> bool {
+        ::core::ptr::addr_eq(*self, *other)
+    }
+}
+impl<T: ?Sized> PtrEq for &mut T {
+    fn ptr_eq(&self, other: &Self) -> bool {
+        ::core::ptr::addr_eq(&**self, &**other)
+    }
+}
 
 pub type NonNull<T = u8> = ::core::ptr::NonNull<T>;
 
@@ -154,3 +193,39 @@ impl<T: std::fmt::Debug> std::fmt::Debug for PtrBox<T> {
     }
 }
 */
+
+#[cfg(feature = "std")]
+mod std_impl {
+    use super::PtrEq;
+
+    impl<T: ?Sized> PtrEq for std::rc::Rc<T> {
+        fn ptr_eq(&self, other: &Self) -> bool {
+            Self::ptr_eq(self, other)
+        }
+    }
+    impl<T: ?Sized> PtrEq for std::rc::Weak<T> {
+        fn ptr_eq(&self, other: &Self) -> bool {
+            Self::ptr_eq(self, other)
+        }
+    }
+    impl<T: ?Sized> PtrEq<std::rc::Rc<T>> for std::rc::Weak<T> {
+        fn ptr_eq(&self, other: &std::rc::Rc<T>) -> bool {
+            std::ptr::addr_eq(self.as_ptr(), std::rc::Rc::as_ptr(other))
+        }
+    }
+    impl<T: ?Sized> PtrEq for std::sync::Arc<T> {
+        fn ptr_eq(&self, other: &Self) -> bool {
+            Self::ptr_eq(self, other)
+        }
+    }
+    impl<T: ?Sized> PtrEq for std::sync::Weak<T> {
+        fn ptr_eq(&self, other: &Self) -> bool {
+            Self::ptr_eq(self, other)
+        }
+    }
+    impl<T: ?Sized> PtrEq<std::sync::Arc<T>> for std::sync::Weak<T> {
+        fn ptr_eq(&self, other: &std::sync::Arc<T>) -> bool {
+            std::ptr::addr_eq(self.as_ptr(), std::sync::Arc::as_ptr(other))
+        }
+    }
+}

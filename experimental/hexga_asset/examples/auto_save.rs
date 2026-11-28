@@ -1,23 +1,24 @@
 //! Auto save: dirty assets are saved once they were not mutated for a given duration.
 //!
-//! The duration is set for all the asset types (`Assets`), and can be overridden per type (`AssetsOfTypeIn<T, FS>`).
+//! The duration is set for all the asset types (`Assets`), and can be overridden per type (`AssetsOfType<T, FS>`).
 //! `AutoSave::update_auto_save` does the saving: call it regularly (ex: once per frame).
 //! Assets are also still saved when dropped.
 //!
 //! Run with `cargo run -p hexga_asset --example auto_save`
 use hexga_asset::prelude::*;
+use hexga_io::prelude::*;
 use hexga_time::prelude::*;
-use std::{fs, thread};
+use std::thread;
 
 const PATH: &str = "_tmp/auto_save/settings.txt";
 
 fn file() -> String {
-    fs::read_to_string(PATH).unwrap()
+    String::from_utf8_lossy(&Io.read_bytes_at(PATH).unwrap()).into_owned()
 }
 
 fn main() {
-    let _ = fs::remove_dir_all("_tmp/auto_save");
-    let mut settings = AssetGlobal::load_or_create(PATH, || "volume=50".to_owned());
+    let _ = Io.remove_at("_tmp/auto_save");
+    let mut settings = Asset::<String>::load_or_create(PATH, || "volume=50".to_owned());
 
     // 1) No auto save by default
     assert_eq!(Assets.auto_save_duration(), None);

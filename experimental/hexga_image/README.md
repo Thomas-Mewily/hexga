@@ -26,4 +26,4 @@ If you need more control about the precision, each type have another more generi
 
 ## Main Hexga crate
 
-Check `hexga` : https://crates.io/crates/hexga if you are interested in a quick start, it regroup multiple hexga crates.
+Check `hexga` : <https://crates.io/crates/hexga> if you are interested in a quick start, it regroup multiple hexga crates.

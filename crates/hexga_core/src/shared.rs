@@ -44,7 +44,7 @@ pub trait SharedIntoInner: SharedCount
 
 #[cfg(feature = "std")]
 mod std_impl {
-    use super::{SharedCount, SharedDowngrade, SharedUpgrade};
+    use crate::{SharedCount, SharedDowngrade, SharedUpgrade};
     use crate::allocation::Allocator;
 
     impl<T: ?Sized, A: Allocator> SharedCount for std::boxed::Box<T, A> {

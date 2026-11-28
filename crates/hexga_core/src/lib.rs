@@ -13,7 +13,7 @@ use std::collections::TryReserveError;
 #[allow(unused)]
 use core::hash::BuildHasher;
 //use core::slice::GetDisjointMutIndex;
-use core::{borrow::Borrow, hash::Hash, ops::Index, slice::SliceIndex};
+use core::{borrow::Borrow, hash::Hash, ops::{Index, IndexMut}, slice::SliceIndex};
 
 #[cfg(feature = "std")]
 use std::{
@@ -122,6 +122,8 @@ pub mod allocation;
 pub mod asynchrone;
 pub mod boxed;
 pub mod builder;
+#[cfg(feature = "std")]
+pub mod byte_str;
 pub mod cell;
 pub mod cfg;
 pub mod collections;
@@ -130,6 +132,8 @@ pub mod format;
 pub mod guard;
 pub mod handle;
 pub mod identity;
+#[cfg(feature = "std")]
+pub mod intern;
 pub mod iter;
 pub mod option;
 pub mod range;
@@ -229,7 +233,7 @@ pub mod modules {
     pub use super::{fs, io, path, thread};
 
     #[cfg(feature = "std")]
-    pub use super::singleton;
+    pub use super::{byte_str, intern, singleton};
 }
 
 #[doc(hidden)]
@@ -256,6 +260,8 @@ pub mod hexga_prelude {
         macros::prelude::*,
         marker::prelude::*,
         primitive::prelude::*,
+        byte_str::prelude::*,
+        ptr::prelude::*,
         //run::*,
         utils::prelude::*,
         wrapper::prelude::*,
@@ -301,6 +307,8 @@ pub mod hexga_traits {
         marker::traits::*,
         primitive::traits::*,
         */
+        byte_str::traits::*,
+        ptr::traits::*,
         //run::*,
         utils::traits::*,
         wrapper::traits::*,

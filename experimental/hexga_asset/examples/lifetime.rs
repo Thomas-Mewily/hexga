@@ -3,24 +3,25 @@
 //! - `AssetLifetime::ReferenceCounted` (default): the asset is unloaded as soon as nobody holds it.
 //! - `AssetLifetime::Persistant`: the asset stays loaded in the manager even if nobody holds it.
 //!
-//! An asset get the default lifetime of its type (`AssetsOfTypeIn::default_lifetime`) when it is loaded.
-//! Then its lifetime can be changed with `AssetIn::set_lifetime`.
+//! An asset get the default lifetime of its type (`AssetsOfType::default_lifetime`) when it is loaded.
+//! Then its lifetime can be changed with `Asset::set_lifetime`.
 //!
 //! Run with `cargo run -p hexga_asset --example lifetime`
 use hexga_asset::prelude::*;
+use hexga_io::prelude::*;
 
 fn loaded() -> usize {
     Assets::of::<String>().assets().len()
 }
 
 fn main() {
-    let _ = std::fs::remove_dir_all("_tmp/lifetime");
+    let _ = Io.remove_at("_tmp/lifetime");
     let texts = Assets::of::<String>();
 
     // 1) Default lifetime: ReferenceCounted
     assert_eq!(texts.default_lifetime(), AssetLifetime::ReferenceCounted);
     {
-        let hello = AssetGlobal::load_or_create("_tmp/lifetime/hello.txt", || "hello".to_owned());
+        let hello = Asset::<String>::load_or_create("_tmp/lifetime/hello.txt", || "hello".to_owned());
         println!("[rc]    while used  : {} loaded, value = {}", loaded(), hello);
         assert_eq!(loaded(), 1);
     }
@@ -31,8 +32,8 @@ fn main() {
     // 2) Default lifetime Persistant: the manager keeps a strong ref to the assets loaded from now.
     texts.set_default_lifetime(AssetLifetime::Persistant);
     {
-        let _hello = AssetGlobal::load_or_create("_tmp/lifetime/hello.txt", || "hello".to_owned());
-        let _world = AssetGlobal::load_or_create("_tmp/lifetime/world.txt", || "world".to_owned());
+        let _hello = Asset::<String>::load_or_create("_tmp/lifetime/hello.txt", || "hello".to_owned());
+        let _world = Asset::<String>::load_or_create("_tmp/lifetime/world.txt", || "world".to_owned());
     }
     // Both handles were dropped, but the assets are still in memory.
     println!("[pers]  after drop  : {} loaded", loaded());
@@ -46,19 +47,19 @@ fn main() {
 
     // 4) Change the lifetime of a loaded asset.
     //    Loading again returns the same in-memory instance, without reading the file again.
-    let mut hello = AssetGlobal::<String>::load("_tmp/lifetime/hello.txt").unwrap();
+    let mut hello = Asset::<String>::load("_tmp/lifetime/hello.txt").unwrap();
     hello.value_mut().push_str(" (edited)");
     hello.set_lifetime(AssetLifetime::ReferenceCounted);
     drop(hello); // unloaded + saved to disk, because it is dirty
     println!("[asset] after drop  : {} loaded (only `world`)", loaded());
     assert_eq!(loaded(), 1);
 
-    let world = AssetGlobal::<String>::load("_tmp/lifetime/world.txt").unwrap();
+    let world = Asset::<String>::load("_tmp/lifetime/world.txt").unwrap();
     println!("[asset] world       : {:?}", world.lifetime());
     world.set_lifetime(AssetLifetime::ReferenceCounted);
     drop(world);
     assert_eq!(loaded(), 0);
 
-    let hello = AssetGlobal::<String>::load("_tmp/lifetime/hello.txt").unwrap();
+    let hello = Asset::<String>::load("_tmp/lifetime/hello.txt").unwrap();
     println!("[rc]    reloaded    : {}", hello);
 }

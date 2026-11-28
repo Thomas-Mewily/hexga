@@ -1,9 +1,12 @@
 use super::*;
-use std::{
-    fmt::Display, io::Read, ops::{
-        Index, IndexMut, Range, RangeFrom, RangeFull, RangeInclusive, RangeTo, RangeToInclusive,
-    },
-};
+
+pub mod prelude
+{
+    pub use super::ByteStr;
+}
+pub mod traits
+{
+}
 
 /// A byte slice that maybe an str. Try do Debug/Display it as str by default
 #[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]

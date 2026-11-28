@@ -1,11 +1,11 @@
-//! The collection traits of `AssetsOfTypeIn` / `Assets`.
+//! The collection traits of `AssetsOfType` / `Assets`.
 //!
 //! Separated from the other tests: it counts all the loaded assets.
 use hexga_asset::prelude::*;
 use hexga_core::prelude::{Get, Length, TryGet};
 use std::{fs, path::PathBuf};
 
-type Text = AssetGlobal<String>;
+type Text = Asset<String>;
 
 fn test_dir(name: &str) -> PathBuf {
     let dir = PathBuf::from("_tmp").join("hexga_asset_tests").join(name);

@@ -11,4 +11,4 @@ HexGa Event Loop is minimal, it know nothings about graphics/rendering for examp
 
 ## Main Hexga crate
 
-Check `hexga` : https://crates.io/crates/hexga if you are interested in a quick start, it regroup multiple hexga crates.
+Check `hexga` : <https://crates.io/crates/hexga> if you are interested in a quick start, it regroup multiple hexga crates.

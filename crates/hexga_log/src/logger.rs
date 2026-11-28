@@ -518,7 +518,7 @@ mod tests
         set_enabled(true);
 
         set_level(LogLevel::Debug);
-        Log.scope(42, |_| crate::debug!("hexga"));
+        Log.scope_with(42, |_| crate::debug!("hexga"));
         set_level(LogLevel::Warn);
         crate::debug!("{}", should_not_format());
         log::warn!("facade");
@@ -536,7 +536,7 @@ mod tests
         assert_eq!(Log.level(), LogLevel::Info);
         handle.debug(Unformatted);
         handle.lazy_debug(should_not_format);
-        Log.scope("proxy", |_| handle.lazy_info(|| 42));
+        Log.scope_with("proxy", |_| handle.lazy_info(|| 42));
         handle.info(7);
         let borrowed = String::from("borrowed");
         handle.lazy_log_str(LogLevel::Info, || LogFragment::Borrowed(&borrowed));

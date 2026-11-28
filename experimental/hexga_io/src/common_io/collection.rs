@@ -1,7 +1,7 @@
 use super::*;
 
 /// A file system is a collection of files, indexed by their (resolved) path:
-/// - [`Get::get`] / [`TryGet::try_get`] read the file,
+/// - [`Get::get`] / [`TryGet::try_get`] read the file (in the [current sandbox](IoSandbox::current)),
 /// - [`Get::contains`] check if the file exist, without reading it.
 ///
 /// [`Remove`] is not implemented, because it would conflict with [`FileSystemWrite::remove`].
@@ -31,12 +31,12 @@ macro_rules! impl_file_system_collection {
                 where
                     Self::Output: 'a,
                 {
-                    <Self as FileSystemProvider>::file_system().read_bytes(path).ok()
+                    self.clone().read_bytes(path).ok()
                 }
 
                 /// Check if a file exist at the resolved path, without reading it.
                 fn contains(&self, path: P) -> bool {
-                    <Self as FileSystemProvider>::file_system().exist(path)
+                    self.clone().exist(path)
                 }
 
                 fn is_index_valid(&self, path: P) -> bool {
@@ -56,13 +56,13 @@ macro_rules! impl_file_system_collection {
                 where
                     Self::Output: 'a,
                 {
-                    <Self as FileSystemProvider>::file_system().read_bytes(path)
+                    self.clone().read_bytes(path)
                 }
             }
         )*
     };
 }
-impl_file_system_collection!(IoGlobal, IoData, IoExe);
+impl_file_system_collection!(Io);
 
 #[cfg(test)]
 mod tests {
@@ -75,13 +75,13 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("a.txt"), "hello").unwrap();
 
-        assert_eq!(IoGlobal.get(dir.join("a.txt")).as_deref(), Some(b"hello".as_slice()));
+        assert_eq!(Io.get(dir.join("a.txt")).as_deref(), Some(b"hello".as_slice()));
         // The path is resolved
-        assert_eq!(IoGlobal.get(dir.join("a")).as_deref(), Some(b"hello".as_slice()));
-        assert!(IoGlobal.contains(dir.join("a")));
+        assert_eq!(Io.get(dir.join("a")).as_deref(), Some(b"hello".as_slice()));
+        assert!(Io.contains(dir.join("a")));
 
-        assert!(IoGlobal.get(dir.join("b.txt")).is_none());
-        assert!(!IoGlobal.contains(dir.join("b.txt")));
-        assert!(IoGlobal.try_get(dir.join("b.txt")).is_err());
+        assert!(Io.get(dir.join("b.txt")).is_none());
+        assert!(!Io.contains(dir.join("b.txt")));
+        assert!(Io.try_get(dir.join("b.txt")).is_err());
     }
 }

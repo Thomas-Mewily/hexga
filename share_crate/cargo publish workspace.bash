@@ -4,5 +4,4 @@ cargo publish --workspace
   --exclude math_test
   --exclude math_tmp
   --exclude some_test
-  --exclude share_crate
   --dry-run

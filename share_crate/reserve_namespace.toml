@@ -1,0 +1,7 @@
+# Reserves the hexga crate names on crates.io, with https://crates.io/crates/reserve-namespace
+#   reserve-namespace                            # dry run, from this folder
+#   reserve-namespace --dry-run=false --delay 610  # really publish the placeholders
+# Names already on crates.io are skipped.
+namespace = "hexga_"
+authors = ["Mewily <thomas.mewily@gmail.com>"]
+crates_file = "name_2_share.md"

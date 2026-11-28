@@ -5,7 +5,7 @@ use hexga_time::prelude::*;
 use hexga_utils::dirty::prelude::*;
 use std::fs;
 
-type Text = FileGlobal<String>;
+type Text = File<String>;
 
 /// A fresh, empty directory for one test.
 fn test_dir(name: &str) -> PathBuf {

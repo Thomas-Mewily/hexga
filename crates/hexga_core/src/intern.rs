@@ -1,17 +1,18 @@
 use super::*;
+use std::marker::PhantomData;
 use std::ptr::NonNull;
+use crate::singleton::SingletonLazyRw;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 use std::{
     collections::HashMap,
-    sync::{
-        LazyLock, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard,
-        atomic::{AtomicUsize, Ordering as AtomicOrdering},
-    },
+    sync::atomic::{AtomicUsize, Ordering as AtomicOrdering},
 };
 
 pub mod prelude
 {
     pub use super::traits::*;
-    pub use super::{Interned, InternedByteStr, InternedBytes, InternedStr};
+    pub use super::{Interned, InternedByteStr, InternedBytes, InternedOsStr, InternedPath, InternedStr};
 }
 
 pub mod traits
@@ -22,6 +23,9 @@ pub mod traits
 pub type InternedBytes = Interned<[u8]>;
 pub type InternedStr = Interned<str>;
 pub type InternedByteStr = Interned<ByteStr>;
+pub type InternedOsStr = Interned<OsStr>;
+/// The order compare the components of the paths: it is consistent with the equality only for normalized paths.
+pub type InternedPath = Interned<Path>;
 
 /// A type that can be interned: its bytes are interned.
 ///
@@ -52,11 +56,22 @@ unsafe impl Internable for ByteStr
     fn as_interned_bytes(&self) -> &[u8] { self.as_bytes() }
     unsafe fn from_interned_bytes(bytes: &[u8]) -> &Self { ByteStr::from_ref(bytes) }
 }
+// The interned bytes never leave the process, as required by `OsStr::from_encoded_bytes_unchecked`.
+unsafe impl Internable for OsStr
+{
+    fn as_interned_bytes(&self) -> &[u8] { self.as_encoded_bytes() }
+    unsafe fn from_interned_bytes(bytes: &[u8]) -> &Self { unsafe { OsStr::from_encoded_bytes_unchecked(bytes) } }
+}
+unsafe impl Internable for Path
+{
+    fn as_interned_bytes(&self) -> &[u8] { self.as_os_str().as_encoded_bytes() }
+    unsafe fn from_interned_bytes(bytes: &[u8]) -> &Self { Path::new(unsafe { OsStr::from_interned_bytes(bytes) }) }
+}
 
 /// Intern a value: equal values share the same memory, and compare / hash in O(1).
 ///
 /// ```
-/// use hexga_utils::prelude::*;
+/// use hexga_core::intern::prelude::*;
 ///
 /// let a = "hello".intern();
 /// let b = String::from("hello").intern();
@@ -80,7 +95,7 @@ where
 /// The interned bytes, with their reference count.
 ///
 /// Private: removing an entry while an [`Interned`] still point to it would be a use after free.
-static INTERNER: RwLock<LazyLock<Interner>> = RwLock::new(LazyLock::new(Interner::default));
+static INTERNER: SingletonLazyRw<Interner> = SingletonLazyRw::default();
 
 #[derive(Debug, Default)]
 struct Interner
@@ -89,9 +104,9 @@ struct Interner
     values: HashMap<Vec<u8>, AtomicUsize>,
 }
 
-/// The counts are atomic, so the interner is always valid, even after a panic while it was locked.
-fn read_interner() -> RwLockReadGuard<'static, LazyLock<Interner>> { INTERNER.read().unwrap_or_else(PoisonError::into_inner) }
-fn write_interner() -> RwLockWriteGuard<'static, LazyLock<Interner>> { INTERNER.write().unwrap_or_else(PoisonError::into_inner) }
+/// The counts are atomic: the interner is never left in an invalid state while it is locked.
+fn read_interner() -> impl Deref<Target = Interner> { INTERNER.get() }
+fn write_interner() -> impl DerefMut<Target = Interner> { INTERNER.get_mut() }
 
 /// An interned value (see [`Intern::intern`]): equal values share the same memory.
 ///
@@ -233,6 +248,32 @@ impl From<Interned<ByteStr>> for Interned<[u8]>
     fn from(value: Interned<ByteStr>) -> Self { unsafe { value.cast() } }
 }
 
+impl From<OsString> for Interned<OsStr>
+{
+    fn from(value: OsString) -> Self { unsafe { Self::from_bytes(value.into_encoded_bytes()) } }
+}
+impl From<PathBuf> for Interned<Path>
+{
+    fn from(value: PathBuf) -> Self { unsafe { Self::from_bytes(value.into_os_string().into_encoded_bytes()) } }
+}
+// UTF-8 is a valid encoding of `OsStr` / `Path`
+impl From<Interned<str>> for Interned<OsStr>
+{
+    fn from(value: Interned<str>) -> Self { unsafe { value.cast() } }
+}
+impl From<Interned<str>> for Interned<Path>
+{
+    fn from(value: Interned<str>) -> Self { unsafe { value.cast() } }
+}
+impl From<Interned<OsStr>> for Interned<Path>
+{
+    fn from(value: Interned<OsStr>) -> Self { unsafe { value.cast() } }
+}
+impl From<Interned<Path>> for Interned<OsStr>
+{
+    fn from(value: Interned<Path>) -> Self { unsafe { value.cast() } }
+}
+
 impl Default for Interned<[u8]>
 {
     fn default() -> Self { Self::from(<&[u8]>::default()) }
@@ -244,6 +285,14 @@ impl Default for Interned<str>
 impl Default for Interned<ByteStr>
 {
     fn default() -> Self { Self::from(<&ByteStr>::default()) }
+}
+impl Default for Interned<OsStr>
+{
+    fn default() -> Self { Self::from(OsStr::new("")) }
+}
+impl Default for Interned<Path>
+{
+    fn default() -> Self { Self::from(Path::new("")) }
 }
 
 impl<T> Deref for Interned<T>
@@ -315,6 +364,9 @@ impl<T: ?Sized> Clone for Interned<T>
     }
 }
 
+/// Cloning it only increment its reference count.
+impl<T: ?Sized> Handle for Interned<T> {}
+
 impl<T: ?Sized> Drop for Interned<T>
 {
     fn drop(&mut self)
@@ -362,7 +414,7 @@ mod tests
         assert_eq!(&*a, "hexga_intern_test");
         assert_eq!(count(b"hexga_intern_test"), Some(2));
 
-        let c = a.clone();
+        let c = a.clone_handle();
         assert_eq!(count(b"hexga_intern_test"), Some(3));
 
         drop((a, b, c));
@@ -373,8 +425,8 @@ mod tests
     fn views_share_the_same_bytes()
     {
         let text = "hexga_intern_views".intern();
-        let bytes: InternedBytes = text.clone().into();
-        let byte_str: InternedByteStr = bytes.clone().into();
+        let bytes: InternedBytes = text.clone_handle().into();
+        let byte_str: InternedByteStr = bytes.clone_handle().into();
         assert_eq!(text.as_bytes().as_ptr(), bytes.as_ptr());
         assert_eq!(bytes.as_ptr(), byte_str.as_ptr());
         assert_eq!(&*byte_str, "hexga_intern_views");
@@ -398,6 +450,21 @@ mod tests
     }
 
     #[test]
+    fn path()
+    {
+        let a = Path::new("hexga_intern_path/a").intern();
+        let b = InternedPath::from(PathBuf::from("hexga_intern_path/a"));
+        assert_eq!(a, b);
+        assert_eq!(&*a, Path::new("hexga_intern_path/a"));
+
+        // Same bytes as the str
+        let text: InternedPath = "hexga_intern_path/a".intern().into();
+        assert_eq!(text, a);
+        let os: InternedOsStr = a.clone_handle().into();
+        assert_eq!(&*os, OsStr::new("hexga_intern_path/a"));
+    }
+
+    #[test]
     fn send_sync()
     {
         fn is_send_sync<T: Send + Sync>() {}
@@ -418,7 +485,7 @@ mod tests
                     for _ in 0..10_000
                     {
                         let a = InternedBytes::from(b"hexga_intern_race".as_slice());
-                        let b = a.clone();
+                        let b = a.clone_handle();
                         drop(a);
                         drop(b);
                     }

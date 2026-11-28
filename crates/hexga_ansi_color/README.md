@@ -44,4 +44,4 @@ Based on [minimal_ansi_color](https://crates.io/crates/minimal_ansi_color), but 
 
 ## Main Hexga crate
 
-Check `hexga` : https://crates.io/crates/hexga if you are interested in a quick start, it regroup multiple hexga crates.
+Check `hexga` : <https://crates.io/crates/hexga> if you are interested in a quick start, it regroup multiple hexga crates.

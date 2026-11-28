@@ -12,7 +12,10 @@ description = "A crossplatform way to load file, and factorize them into asset, 
 categories = ["filesystem", "encoding", "data-structures"]
 
 [features]
-default = ["serde", "serde_rc", "hexga_encoding_derive", "int_are_32_bits", "float_are_32_bits"]
+default = ["serde", "serde_rc", "hexga_encoding_derive", "int_are_32_bits", "float_are_32_bits", "io_resolve"]
+
+# The assets and files resolve their path by default: the missing extension is added (see `RESOLVE`)
+io_resolve = []
 
 int_are_8_bits    = ["hexga_time/int_are_8_bits"]
 int_are_16_bits   = ["hexga_time/int_are_16_bits"]

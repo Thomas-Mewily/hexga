@@ -12,14 +12,17 @@ pub trait Load: Sized + for<'de> CfgDeserialize<'de> {
         Self::load_custom_extensions().next().unwrap_or(Extension::PREFERED)
     }
 
+    /// The path is relative to the home of the current sandbox (see [`FileSystemRead`]).
     fn load_from_fs_at<FS: FileSystem, P: AsRef<Path>>(fs: &mut FS, path: P) -> FileResult<Self> {
         let path = path.as_ref();
-        let extension = path.extension().and_then(|v| v.to_str());
-
         let bytes = fs.read_bytes_at(path).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
+        Self::load_from_bytes_at(&bytes, path)
+    }
 
-        let value = Self::load_from_bytes_with_extension(bytes.as_ref(), extension).map_err(|e| e.at_path(Some(path.to_path_buf())))?;
-        Ok(value)
+    /// Decode the bytes of the file at this path, using its extension.
+    fn load_from_bytes_at(bytes: &[u8], path: &Path) -> FileResult<Self> {
+        let extension = path.extension().and_then(|v| v.to_str());
+        Self::load_from_bytes_with_extension(bytes, extension).map_err(|e| e.at_path(Some(path.to_path_buf())))
     }
 
     fn load_from_reader_with_custom_extension<R>(reader: R, extension: Option<&extension>) -> EncodeResult<Self>
@@ -119,7 +122,7 @@ pub trait LoadGlobal: LoadExtension {
     where
         Self: Sized,
     {
-        Self::load_from_fs(&mut IoGlobal, path)
+        Self::load_from_fs(&mut Io, path)
     }
 }
 impl<T> LoadGlobal for T where T: LoadExtension + Sized {}
@@ -137,6 +140,10 @@ where
 
     fn load_from_fs_at<FS: FileSystem, P: AsRef<Path>>(fs: &mut FS, path: P) -> FileResult<Self> {
         S::Source::load_from_fs_at(fs, path).map(|v| v.into())
+    }
+
+    fn load_from_bytes_at(bytes: &[u8], path: &Path) -> FileResult<Self> {
+        S::Source::load_from_bytes_at(bytes, path).map(|v| v.into())
     }
 
     fn load_from_reader_with_custom_extension<R>(reader: R, extension: Option<&extension>) -> EncodeResult<Self>

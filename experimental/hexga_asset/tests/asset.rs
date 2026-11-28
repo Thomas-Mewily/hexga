@@ -1,10 +1,10 @@
-use hexga_asset::{AssetWeakIn, prelude::*};
+use hexga_asset::{AssetWeak, prelude::*};
 use hexga_core::prelude::SharedUpgrade;
 use hexga_io::prelude::*;
 use hexga_utils::dirty::prelude::*;
 use std::fs;
 
-type Text = AssetGlobal<String>;
+type Text = Asset<String>;
 
 /// A fresh, empty directory for one test.
 fn test_dir(name: &str) -> PathBuf {
@@ -116,7 +116,7 @@ fn lifetime_per_asset() {
     let dir = test_dir("lifetime_per_asset");
     let file = dir.join("a.txt");
     fs::write(&file, "a").unwrap();
-    let is_loaded = || AssetWeakIn::<String, IoGlobal>::from_path(&file).upgrade().is_some();
+    let is_loaded = || AssetWeak::<String, Io>::from_path(&file).upgrade().is_some();
 
     // The default lifetime is given when loaded
     let a = Text::load(&file).unwrap();

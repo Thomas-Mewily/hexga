@@ -7,7 +7,7 @@ use super::*;
 
 /// The global assets managers.
 ///
-/// **Lock order:** an asset lock ([`AssetIn`] inner `RwLock`) can be taken *before* this global lock,
+/// **Lock order:** an asset lock ([`Asset`] inner `RwLock`) can be taken *before* this global lock,
 /// but an asset must **never** be locked while this global lock is held, otherwise two threads can deadlock.
 ///
 /// This also means that no asset should be dropped while holding this lock (dropping an asset save it, and saving may lock other assets).
@@ -30,17 +30,27 @@ pub(crate) trait AssetsManagerOfTypeDyn: AnyAsync {
     fn loaded_dyn(&self) -> LoadedAssetsDyn;
 }
 
-#[derive(Default)]
 pub(crate) struct AssetsManager {
     /// HashMap<typeof(AssetsManagerOfType<T,FS>), AssetsManagerOfType<T,FS>>
     managers: HashMap<TypeId, Box<dyn AssetsManagerOfTypeDyn>>,
     /// Auto save duration of the types that don't define their own. `None`: no auto save.
     pub(crate) auto_save_duration: Option<Duration>,
+    /// Resolve the paths of the types and files that don't define it (see [`GetAutoResolve`]).
+    pub(crate) auto_resolve: bool,
+}
+impl Default for AssetsManager {
+    fn default() -> Self {
+        Self {
+            managers: ___(),
+            auto_save_duration: None,
+            auto_resolve: RESOLVE,
+        }
+    }
 }
 impl AssetsManager {
     pub(crate) fn manager_mut<T, FS>(&mut self) -> &mut AssetsManagerOfType<T, FS>
     where
-        FS: FileSystemProvider + Async,
+        FS: FileSystem,
         T: Load + Save + Async,
     {
         let manager: &mut dyn AssetsManagerOfTypeDyn = self
@@ -56,7 +66,7 @@ impl AssetsManager {
 
     pub(crate) fn try_manager<T, FS>(&self) -> Option<&AssetsManagerOfType<T, FS>>
     where
-        FS: FileSystemProvider + Async,
+        FS: FileSystem,
         T: Load + Save + Async,
     {
         let manager: &dyn AssetsManagerOfTypeDyn = self.managers.get(&TypeId::of::<AssetsManagerOfType<T, FS>>())?.as_ref();
@@ -85,32 +95,45 @@ impl AssetsManager {
     /// The auto save duration of this type, or the global one if this type don't have one.
     pub(crate) fn auto_save_duration_of<T, FS>(&self) -> Option<Duration>
     where
-        FS: FileSystemProvider + Async,
+        FS: FileSystem,
         T: Load + Save + Async,
     {
         self.try_manager::<T, FS>()
             .and_then(|manager| manager.auto_save_duration)
             .or(self.auto_save_duration)
     }
+
+    /// Resolve the paths of this type? Its own value, or the global one (see [`GetAutoResolve`]).
+    pub(crate) fn auto_resolve_of<T, FS>(&self) -> bool
+    where
+        FS: FileSystem,
+        T: Load + Save + Async,
+    {
+        self.try_manager::<T, FS>()
+            .and_then(|manager| manager.auto_resolve)
+            .unwrap_or(self.auto_resolve)
+    }
 }
 
-/// The state of the manager of all the assets of type `T` in the file system `FS`.
+/// The state of the manager of all the assets of type `T` in the file systems of type `FS`.
 pub(crate) struct AssetsManagerOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// The lifetime of an asset is how it is stored: [`AssetShared::Strong`] is [`AssetLifetime::Persistant`],
     /// [`AssetShared::Weak`] is [`AssetLifetime::ReferenceCounted`].
-    pub(crate) values: HashMap<PathBuf, AssetShared<T, FS>>,
+    pub(crate) values: HashMap<AssetKey<FS>, AssetShared<T, FS>>,
     /// The lifetime of the assets when they are loaded.
     pub(crate) default_lifetime: AssetLifetime,
     /// `None`: use the global one (see [`Assets`]).
     pub(crate) auto_save_duration: Option<Duration>,
+    /// `None`: use the global one (see [`Assets`]).
+    pub(crate) auto_resolve: Option<bool>,
 }
 impl<T, FS> Default for AssetsManagerOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn default() -> Self {
@@ -118,13 +141,14 @@ where
             values: ___(),
             default_lifetime: ___(),
             auto_save_duration: None,
+            auto_resolve: None,
         }
     }
 }
 
 impl<T, FS> AssetsManagerOfTypeDyn for AssetsManagerOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn len_dyn(&self) -> usize {
@@ -139,10 +163,10 @@ where
 
 impl<T, FS> AssetsManagerOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
-    pub(crate) fn loaded(&self) -> Vec<AssetIn<T, FS>> {
+    pub(crate) fn loaded(&self) -> Vec<Asset<T, FS>> {
         self.values.values().filter_map(|shared| shared.upgrade()).collect()
     }
 
@@ -154,31 +178,35 @@ where
     }
 
     /// How to store this asset when it is loaded: depend on the default lifetime.
-    pub(crate) fn new_shared(&self, asset: &AssetIn<T, FS>) -> AssetShared<T, FS> {
+    pub(crate) fn new_shared(&self, asset: &Asset<T, FS>) -> AssetShared<T, FS> {
         AssetShared::new(asset, self.default_lifetime)
     }
 
     /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use this asset key (see [`asset_key`]).
     ///
     /// Don't upgrade the asset, so this never drop an asset (see [`ASSET`] lock order).
-    pub(crate) fn check_path_not_loaded(&self, key: &Path, asset: &AssetIn<T, FS>) -> IoResult {
+    pub(crate) fn check_path_not_loaded(&self, key: &AssetKey<FS>, asset: &Asset<T, FS>) -> IoResult {
         match self.values.get(key) {
             Some(shared) if shared.strong_count() > 0 && !shared.ptr_eq(asset) => Err(IoError::new(
                 IoErrorKind::AlreadyExists,
-                format!("Another loaded asset already use the path {}", key.display()),
+                format!("Another loaded asset already use the path {}", key.1.display()),
             )),
             _ => Ok(()),
         }
     }
 
     /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use this asset path (see [`asset_path`]),
-    /// or if a file with the same portable path (whatever its extension) already exist, other than `current` (the current file of the asset).
-    pub(crate) fn check_path_available(&self, path: &Path, asset: &AssetIn<T, FS>, current: Option<&Path>) -> IoResult {
-        self.check_path_not_loaded(&asset_key(path), asset)?;
+    /// or if a file with the same portable path already exist, other than `current` (the current file of the asset).
+    ///
+    /// When resolving (see [`GetAutoResolve`]), the files with the same name but another extension have the same portable path.
+    pub(crate) fn check_path_available(&self, fs: &mut FS, path: &Path, asset: &Asset<T, FS>, current: Option<&Path>, resolve: bool) -> IoResult {
+        self.check_path_not_loaded(&asset_key(fs, path), asset)?;
 
-        let mut fs = FS::file_system();
-        let same_name = fs.resolve_paths(path.with_extension("")).unwrap_or_default();
-        if let Some(existing) = same_name.into_iter().find(|p| Some(p.as_path()) != current && fs.exist_at(p)) {
+        let same_name = match resolve {
+            true => fs.resolve_paths_root_unsandboxed(&path.with_extension("")).unwrap_or_default(),
+            false => vec![path.to_path_buf()],
+        };
+        if let Some(existing) = same_name.into_iter().find(|p| Some(p.as_path()) != current && fs.exist_root_unsandboxed_at(p)) {
             return Err(IoError::new(
                 IoErrorKind::AlreadyExists,
                 format!("A file already exist at the path {}", existing.display()),
@@ -207,23 +235,23 @@ pub enum AssetLifetime {
 }
 
 #[derive(Debug)]
-pub enum AssetShared<T, FS>
+pub enum AssetShared<T, FS = Io>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
-    Strong(AssetIn<T, FS>),
-    Weak(AssetWeakIn<T, FS>),
+    Strong(Asset<T, FS>),
+    Weak(AssetWeak<T, FS>),
 }
 impl<T, FS> AssetShared<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// Store the asset depending on its lifetime.
-    pub fn new(asset: &AssetIn<T, FS>, lifetime: AssetLifetime) -> Self {
+    pub fn new(asset: &Asset<T, FS>, lifetime: AssetLifetime) -> Self {
         match lifetime {
-            AssetLifetime::Persistant => Self::Strong(asset.clone()),
+            AssetLifetime::Persistant => Self::Strong(asset.clone_handle()),
             AssetLifetime::ReferenceCounted => Self::Weak(asset.downgrade()),
         }
     }
@@ -243,31 +271,24 @@ where
         matches!(self, Self::Weak(_))
     }
 
-    /// Return true if it points to the same asset.
-    pub fn ptr_eq(&self, asset: &AssetIn<T, FS>) -> bool {
-        match self {
-            Self::Strong(v) => v.ptr_eq(asset),
-            Self::Weak(v) => v.ptr_eq(asset),
-        }
-    }
 }
 
 impl<T, FS> Clone for AssetShared<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn clone(&self) -> Self {
         match self {
-            Self::Strong(v) => Self::Strong(v.clone()),
-            Self::Weak(v) => Self::Weak(v.clone()),
+            Self::Strong(v) => Self::Strong(v.clone_handle()),
+            Self::Weak(v) => Self::Weak(v.clone_handle()),
         }
     }
 }
 
 impl<T, FS> SharedCount for AssetShared<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn strong_count(&self) -> usize {
@@ -286,74 +307,87 @@ where
 }
 impl<T, FS> SharedDowngrade for AssetShared<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
-    type Ouput = AssetWeakIn<T, FS>;
+    type Ouput = AssetWeak<T, FS>;
 
     fn downgrade(&self) -> Self::Ouput {
         match self {
             AssetShared::Strong(v) => v.downgrade(),
-            AssetShared::Weak(v) => v.clone(),
+            AssetShared::Weak(v) => v.clone_handle(),
+        }
+    }
+}
+
+impl<T, FS> PtrEq<Asset<T, FS>> for AssetShared<T, FS>
+where
+    FS: FileSystem,
+    T: Load + Save + Async,
+{
+    /// Return true if it points to this asset.
+    fn ptr_eq(&self, asset: &Asset<T, FS>) -> bool {
+        match self {
+            Self::Strong(v) => v.ptr_eq(asset),
+            Self::Weak(v) => v.ptr_eq(asset),
         }
     }
 }
 
 impl<T, FS> SharedUpgrade for AssetShared<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
-    type Output = AssetIn<T, FS>;
+    type Output = Asset<T, FS>;
 
     fn upgrade(&self) -> Option<Self::Output> {
         match self {
-            AssetShared::Strong(v) => Some(v.clone()),
+            AssetShared::Strong(v) => Some(v.clone_handle()),
             AssetShared::Weak(v) => v.upgrade(),
         }
     }
 }
 
-pub type AssetsOfTypeData<T> = AssetsOfTypeIn<T, IoData>;
-pub type AssetsOfType<T> = AssetsOfTypeIn<T, IoGlobal>;
-
-/// Handle to all the (global) assets of type `T` in the file system `FS`.
+/// Handle to all the (global) assets of type `T` in the file systems of type `FS` (see [`Assets::of`]).
 ///
-/// See [`Assets::of`] and [`Assets::of_in`].
-pub struct AssetsOfTypeIn<T, FS>
+/// Like an allocator, it stores a file system: used to find an asset by path (see [`Get`]).
+/// The other operations are for all the assets of this type, whatever their file system.
+pub struct AssetsOfType<T, FS = Io>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
-    phantom: PhantomData<fn() -> (T, FS)>,
+    fs: FS,
+    phantom: PhantomData<fn() -> T>,
 }
-impl<T, FS> Clone for AssetsOfTypeIn<T, FS>
+impl<T, FS> Clone for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn clone(&self) -> Self {
-        *self
+        Self::new_in_fs(self.fs.clone_handle())
     }
 }
-impl<T, FS> Copy for AssetsOfTypeIn<T, FS>
+impl<T, FS> Copy for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem + Copy,
     T: Load + Save + Async,
 {
 }
-impl<T, FS> Default for AssetsOfTypeIn<T, FS>
+impl<T, FS> Default for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem + Default,
     T: Load + Save + Async,
 {
     fn default() -> Self {
         Self::new()
     }
 }
-impl<T, FS> Debug for AssetsOfTypeIn<T, FS>
+impl<T, FS> Debug for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
@@ -361,17 +395,26 @@ where
     }
 }
 
-impl<T, FS> AssetsOfTypeIn<T, FS>
+impl<T, FS> AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
-    pub const fn new() -> Self {
-        Self { phantom: PhantomData }
+    /// With a new file system (see [`Default`]).
+    pub fn new() -> Self
+    where
+        FS: Default,
+    {
+        Self::new_in_fs(FS::default())
+    }
+
+    /// With this file system.
+    pub const fn new_in_fs(fs: FS) -> Self {
+        Self { fs, phantom: PhantomData }
     }
 
     /// Return all the assets that are loaded of this type.
-    pub fn assets(&self) -> Vec<AssetIn<T, FS>> {
+    pub fn assets(&self) -> Vec<Asset<T, FS>> {
         match ASSET.get().try_manager::<T, FS>() {
             Some(manager) => manager.loaded(),
             None => Vec::new(),
@@ -386,20 +429,57 @@ where
         }
     }
 
-    /// Only for the assets loaded after: the loaded assets keep their lifetime (see [`AssetIn::set_lifetime`]).
+    /// Only for the assets loaded after: the loaded assets keep their lifetime (see [`Asset::set_lifetime`]).
     pub fn set_default_lifetime(&self, lifetime: AssetLifetime) {
         ASSET.get_mut().manager_mut::<T, FS>().default_lifetime = lifetime;
     }
 
     /// The loaded asset at this asset key (see [`asset_key`]), if any.
-    pub(crate) fn loaded_at(key: &Path) -> Option<AssetIn<T, FS>> {
+    pub(crate) fn loaded_at(key: &AssetKey<FS>) -> Option<Asset<T, FS>> {
         ASSET.get().try_manager::<T, FS>()?.values.get(key)?.upgrade()
+    }
+
+    /// The asset key (see [`asset_key`]) of this path, in the file system of `self`
+    /// and the current sandbox (see [`IoSandbox::current`]).
+    ///
+    /// `None` if the path is outside of the sandbox.
+    fn key<P: AsRef<Path>>(&self, path: P) -> Option<AssetKey<FS>> {
+        let mut fs = self.fs.clone_handle();
+        let path = asset_path::<T, FS, _>(&mut fs, &IoSandbox::current(), path.as_ref(), PathFrom::Home, self.auto_resolve()).ok()?;
+        Some(asset_key(&fs, &path))
     }
 }
 
-impl<T, FS> HotReload for AssetsOfTypeIn<T, FS>
+impl<T, FS> GetFileSystem for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
+    T: Load + Save + Async,
+{
+    type FileSystem = FS;
+
+    /// The file system used to find an asset by path (see [`Get`]).
+    fn fs(&self) -> FS {
+        self.fs.clone_handle()
+    }
+}
+
+impl<T, FS> SetFileSystem for AssetsOfType<T, FS>
+where
+    FS: FileSystem,
+    T: Load + Save + Async,
+{
+    type FileSystem = FS;
+
+    /// Only change where the assets are found by path: the loaded assets keep their file system.
+    fn set_fs(&mut self, fs: FS) -> Result<(), FS> {
+        self.fs = fs;
+        Ok(())
+    }
+}
+
+impl<T, FS> HotReload for AssetsOfType<T, FS>
+where
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Ok = ();
@@ -411,9 +491,9 @@ where
     }
 }
 
-impl<T, FS> AutoSave for AssetsOfTypeIn<T, FS>
+impl<T, FS> AutoSave for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Error = Vec<FileError>;
@@ -437,36 +517,58 @@ where
     }
 }
 
-/// Iterate on all the loaded assets of this type (see [`AssetsOfTypeIn::assets`]).
-impl<T, FS> IntoIterator for AssetsOfTypeIn<T, FS>
+impl<T, FS> GetAutoResolve for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
-    type Item = AssetIn<T, FS>;
-    type IntoIter = std::vec::IntoIter<AssetIn<T, FS>>;
+    /// Resolve the paths of this type? Its own value, otherwise the global one (see [`Assets`]).
+    fn auto_resolve(&self) -> bool {
+        ASSET.get().auto_resolve_of::<T, FS>()
+    }
+}
+
+impl<T, FS> SetAutoResolve for AssetsOfType<T, FS>
+where
+    FS: FileSystem,
+    T: Load + Save + Async,
+{
+    /// For the assets of this type without their own value. `None`: use the global one (see [`Assets`]).
+    fn set_auto_resolve(&mut self, resolve: Option<bool>) {
+        ASSET.get_mut().manager_mut::<T, FS>().auto_resolve = resolve;
+    }
+}
+
+/// Iterate on all the loaded assets of this type (see [`AssetsOfType::assets`]).
+impl<T, FS> IntoIterator for AssetsOfType<T, FS>
+where
+    FS: FileSystem,
+    T: Load + Save + Async,
+{
+    type Item = Asset<T, FS>;
+    type IntoIter = std::vec::IntoIter<Asset<T, FS>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.assets().into_iter()
     }
 }
-/// Iterate on all the loaded assets of this type (see [`AssetsOfTypeIn::assets`]).
-impl<T, FS> IntoIterator for &AssetsOfTypeIn<T, FS>
+/// Iterate on all the loaded assets of this type (see [`AssetsOfType::assets`]).
+impl<T, FS> IntoIterator for &AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
-    type Item = AssetIn<T, FS>;
-    type IntoIter = std::vec::IntoIter<AssetIn<T, FS>>;
+    type Item = Asset<T, FS>;
+    type IntoIter = std::vec::IntoIter<Asset<T, FS>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.assets().into_iter()
     }
 }
 
-impl<T, FS> Length for AssetsOfTypeIn<T, FS>
+impl<T, FS> Length for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// The number of loaded assets of this type.
@@ -475,36 +577,37 @@ where
     }
 }
 
-impl<T, FS> Collection<AssetIn<T, FS>> for AssetsOfTypeIn<T, FS>
+impl<T, FS> Collection<Asset<T, FS>> for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Ref<'a>
-        = Identity<AssetIn<T, FS>>
+        = Identity<Asset<T, FS>>
     where
         Self: 'a,
-        AssetIn<T, FS>: 'a;
+        Asset<T, FS>: 'a;
 }
 
-impl<T, FS, P> CollectionIndex<P> for AssetsOfTypeIn<T, FS>
+impl<T, FS, P> CollectionIndex<P> for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
     P: AsRef<Path>,
 {
-    type Output = AssetIn<T, FS>;
+    type Output = Asset<T, FS>;
     type Ref<'a>
-        = Identity<AssetIn<T, FS>>
+        = Identity<Asset<T, FS>>
     where
         Self: 'a,
         Self::Output: 'a;
 }
 
-/// Access the loaded assets by path. It never load an asset.
-impl<T, FS, P> Get<P> for AssetsOfTypeIn<T, FS>
+/// Access the loaded assets by path, in the file system of `self` (see [`GetFileSystem`])
+/// and the current sandbox (see [`IoSandbox::current`]). It never load an asset.
+impl<T, FS, P> Get<P> for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
     P: AsRef<Path>,
 {
@@ -513,12 +616,14 @@ where
     where
         Self::Output: 'a,
     {
-        Self::loaded_at(&asset_key(&asset_path::<T, FS, _>(path))).map(Identity::new)
+        Self::loaded_at(&self.key(path)?).map(Identity::new)
     }
 
     /// True if an asset is loaded at this path.
     fn contains(&self, path: P) -> bool {
-        let key = asset_key(&asset_path::<T, FS, _>(path));
+        let Some(key) = self.key(path) else {
+            return false;
+        };
         // Don't upgrade the asset, so this never drop an asset (see ASSET lock order)
         ASSET
             .get()
@@ -536,9 +641,9 @@ where
     }
 }
 
-impl<T, FS, P> TryGet<P> for AssetsOfTypeIn<T, FS>
+impl<T, FS, P> TryGet<P> for AssetsOfType<T, FS>
 where
-    FS: FileSystemProvider + Async,
+    FS: FileSystem,
     T: Load + Save + Async,
     P: AsRef<Path>,
 {
@@ -550,8 +655,11 @@ where
     where
         Self::Output: 'a,
     {
-        let key = asset_key(&asset_path::<T, FS, _>(path));
-        Self::loaded_at(&key).map(Identity::new).ok_or_else(|| MissingKey::new(key))
+        let Some(key) = self.key(&path) else {
+            return Err(MissingKey::new(portable_path(path.as_ref(), self.auto_resolve())));
+        };
+        let missing = portable_path(&key.1, self.auto_resolve());
+        Self::loaded_at(&key).map(Identity::new).ok_or_else(|| MissingKey::new(missing))
     }
 }
 
@@ -576,16 +684,17 @@ impl Assets {
     where
         T: Load + Save + Async,
     {
-        AssetsOfTypeIn::new()
+        AssetsOfType::new_in_fs(Io)
     }
 
-    /// All the assets of type `T` in the file system `FS`.
-    pub const fn of_in<T, FS>() -> AssetsOfTypeIn<T, FS>
+    /// All the assets of type `T` in the file systems of type `FS`.
+    /// The given one is used to find an asset by path (see [`GetFileSystem`]).
+    pub const fn of_in_fs<T, FS>(fs: FS) -> AssetsOfType<T, FS>
     where
-        FS: FileSystemProvider + Async,
+        FS: FileSystem,
         T: Load + Save + Async,
     {
-        AssetsOfTypeIn::new()
+        AssetsOfType::new_in_fs(fs)
     }
 }
 
@@ -626,5 +735,19 @@ impl AutoSave for Assets {
     /// The auto save duration of all the asset types that don't define their own. `None`: no auto save.
     fn set_auto_save_duration(&mut self, duration: Option<Duration>) {
         ASSET.get_mut().auto_save_duration = duration;
+    }
+}
+
+impl GetAutoResolve for Assets {
+    /// Resolve the paths of the asset types and the files that don't define it?
+    fn auto_resolve(&self) -> bool {
+        ASSET.get().auto_resolve
+    }
+}
+
+impl SetAutoResolve for Assets {
+    /// For the asset types and the files that don't define it. `None`: [`RESOLVE`].
+    fn set_auto_resolve(&mut self, resolve: Option<bool>) {
+        ASSET.get_mut().auto_resolve = resolve.unwrap_or(RESOLVE);
     }
 }

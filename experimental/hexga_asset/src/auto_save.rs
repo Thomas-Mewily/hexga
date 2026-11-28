@@ -5,13 +5,13 @@ use super::*;
 /// A dirty asset is saved by [`AutoSave::update_auto_save`] once it was not mutated for at least [`AutoSave::auto_save_duration`].
 /// (Assets are also still saved when dropped).
 ///
-/// The duration is defined for all types ([`Assets`]) and can be overridden per type ([`AssetsOfTypeIn`]), but not per asset.
+/// The duration is defined for all types ([`Assets`]) and can be overridden per type ([`AssetsOfType`]), but not per asset.
 ///
-/// For a single value (ex: [`FileIn`]), see [`SaveIfUnchanged::save_if_unchanged_for`].
+/// For a single value (ex: [`File`]), see [`SaveIfUnchanged::save_if_unchanged_for`].
 ///
 /// Implemented by:
-/// - [`AssetIn`]: auto save this asset,
-/// - [`AssetsOfTypeIn`]: auto save all the loaded assets of the same type,
+/// - [`Asset`]: auto save this asset,
+/// - [`AssetsOfType`]: auto save all the loaded assets of the same type,
 /// - [`Assets`]: auto save all the loaded assets of all types.
 pub trait AutoSave {
     type Error;

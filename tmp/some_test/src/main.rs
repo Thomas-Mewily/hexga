@@ -42,12 +42,12 @@ fn _x() {
     */
 
     //let m = FileData::load_or_create("_tmp/hello", || "hello".to_owned());
-    let hello = AssetGlobal::load_or_create("_tmp/hello.txt", || "hello".to_owned());
+    let hello = Asset::<String>::load_or_create("_tmp/hello.txt", || "hello".to_owned());
     println!();
-    let hi = AssetGlobal::load_or_create("_tmp/hello", || "hi".to_owned());
+    let hi = Asset::<String>::load_or_create("_tmp/hello", || "hi".to_owned());
     println!();
 
-    let hi2 = AssetGlobal::from_path_and_value(Some("_tmp/hello.txt".into()), "hi 2".to_owned());
+    let hi2 = Asset::<String>::from_path_and_value(Some("_tmp/hello.txt".into()), "hi 2".to_owned());
     println!();
 
     println!("{}", hello);
@@ -88,7 +88,7 @@ fn main() {
         ColorU8::rgb((255 / 16 * x) as _, (255 / 16 * y) as _, 0)
     });
 
-    //IoGlobal::save(&img, "_tmp/image3").unwrap();
+    //Io::save(&img, "_tmp/image3").unwrap();
 
     //IoData::save(&"hello", "cool").unwrap();
 
@@ -98,7 +98,7 @@ fn main() {
     //_x();
 
     //let x = AssetData::<String>::from_path_and_value(None, "Toto".to_owned());
-    //let x = AssetGlobal::<String>::from_path_and_value(None, "Toto".to_owned());
+    //let x = Asset::<String>::from_path_and_value(None, "Toto".to_owned());
 
     //IoData::read_bytes(&mut self, "todo")
     //"grass"
@@ -117,7 +117,7 @@ fn main() {
     let mut f = AssetData::load_or_create("toto", || "hello !".to_owned());
     let mut f = AssetData::load_or_create("toto", || "hello !".to_owned());
         */
-    //IoGlobal.read_bytes("/toto")
+    //Io.read_bytes("/toto")
 
     //dbg!(f.get_path())
 }
