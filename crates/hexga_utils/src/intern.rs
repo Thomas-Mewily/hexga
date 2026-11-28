@@ -11,12 +11,46 @@ use std::{
 pub mod prelude
 {
     pub use super::traits::*;
-    pub use super::{InternedBytes, InternedStr, InternedByteStr};
+    pub use super::{Interned, InternedByteStr, InternedBytes, InternedStr};
 }
 
 pub mod traits
 {
     pub use super::Intern;
+}
+
+pub type InternedBytes = Interned<[u8]>;
+pub type InternedStr = Interned<str>;
+pub type InternedByteStr = Interned<ByteStr>;
+
+/// A type that can be interned: its bytes are interned.
+///
+/// # Safety
+///
+/// [`Internable::from_interned_bytes`] must return a valid value for any bytes returned by [`Internable::as_interned_bytes`].
+pub unsafe trait Internable
+{
+    fn as_interned_bytes(&self) -> &[u8];
+
+    /// # Safety
+    ///
+    /// `bytes` must come from [`Internable::as_interned_bytes`] of a value of the same type.
+    unsafe fn from_interned_bytes(bytes: &[u8]) -> &Self;
+}
+unsafe impl Internable for [u8]
+{
+    fn as_interned_bytes(&self) -> &[u8] { self }
+    unsafe fn from_interned_bytes(bytes: &[u8]) -> &Self { bytes }
+}
+unsafe impl Internable for str
+{
+    fn as_interned_bytes(&self) -> &[u8] { self.as_bytes() }
+    unsafe fn from_interned_bytes(bytes: &[u8]) -> &Self { unsafe { std::str::from_utf8_unchecked(bytes) } }
+}
+unsafe impl Internable for ByteStr
+{
+    fn as_interned_bytes(&self) -> &[u8] { self.as_bytes() }
+    unsafe fn from_interned_bytes(bytes: &[u8]) -> &Self { ByteStr::from_ref(bytes) }
 }
 
 /// Intern a value: equal values share the same memory, and compare / hash in O(1).
@@ -31,302 +65,257 @@ pub mod traits
 /// let bytes = b"hello".intern();
 /// assert_eq!(&*bytes, b"hello");
 /// ```
-pub trait Intern
+pub trait Intern: Internable
 {
-    type Interned;
-    fn intern(&self) -> Self::Interned;
+    fn intern(&self) -> Interned<Self>;
 }
-impl Intern for str
+impl<T> Intern for T
+where
+    T: ?Sized + Internable,
 {
-    type Interned = InternedStr;
-    fn intern(&self) -> Self::Interned { InternedStr::from(self) }
-}
-impl Intern for [u8]
-{
-    type Interned = InternedBytes;
-    fn intern(&self) -> Self::Interned { InternedBytes::from(self) }
+    fn intern(&self) -> Interned<Self> { Interned::from(self) }
 }
 
 
-/// The interned bytes (like [str] and [u8]), with their reference count.
+/// The interned bytes, with their reference count.
 ///
-/// Private: removing an entry while an [`InternedBytes`] still point to it would be a use after free.
+/// Private: removing an entry while an [`Interned`] still point to it would be a use after free.
 static INTERNER: RwLock<LazyLock<Interner>> = RwLock::new(LazyLock::new(Interner::default));
 
 #[derive(Debug, Default)]
 struct Interner
 {
-    /// The keys are never mutated, so their heap buffer never move: [`InternedBytes`] can point to it.
-    values: HashMap<Vec<u8>, AtomicUsize>
+    /// The keys are never mutated, so their heap buffer never move: [`Interned`] can point to it.
+    values: HashMap<Vec<u8>, AtomicUsize>,
 }
 
 /// The counts are atomic, so the interner is always valid, even after a panic while it was locked.
 fn read_interner() -> RwLockReadGuard<'static, LazyLock<Interner>> { INTERNER.read().unwrap_or_else(PoisonError::into_inner) }
 fn write_interner() -> RwLockWriteGuard<'static, LazyLock<Interner>> { INTERNER.write().unwrap_or_else(PoisonError::into_inner) }
 
-/// Equality and hash compare the pointer: the same bytes are always interned at the same place.
-#[derive(PartialEq, Eq, Hash)]
-pub struct InternedBytes
+/// An interned value (see [`Intern::intern`]): equal values share the same memory.
+///
+/// Equality and hash compare the pointer (the same bytes are always interned at the same place),
+/// order compare the values.
+///
+/// The interning is done on the bytes: the [`InternedStr`], [`InternedBytes`] and [`InternedByteStr`]
+/// of the same bytes share the same memory, and can be converted into each other for free.
+pub struct Interned<T: ?Sized>
 {
+    /// Point to the key of the interner.
     id: NonNull<[u8]>,
+    phantom: PhantomData<T>,
 }
 
-// The bytes are immutable, and kept alive by the reference count as long as an `InternedBytes` point to them.
-unsafe impl Send for InternedBytes {}
-unsafe impl Sync for InternedBytes {}
+// The bytes are immutable, and kept alive by the reference count as long as an `Interned` point to them.
+unsafe impl<T: ?Sized + Sync> Send for Interned<T> {}
+unsafe impl<T: ?Sized + Sync> Sync for Interned<T> {}
 
-#[derive(PartialEq, Eq, Hash, Clone, Default)]
-pub struct InternedByteStr
+impl<T: ?Sized> Interned<T>
 {
-    bytes: InternedBytes,
+    /// The interned bytes.
+    pub fn as_bytes(&self) -> &[u8] { unsafe { self.id.as_ref() } }
+
+    /// # Safety
+    ///
+    /// `bytes` must be a valid `T` (see [`Internable::from_interned_bytes`]).
+    unsafe fn from_bytes<B>(bytes: B) -> Self
+    where
+        B: AsRef<[u8]> + Into<Vec<u8>>,
+    {
+        // Already interned: only increment the count, under the read lock
+        if let Some((key, count)) = read_interner().values.get_key_value(bytes.as_ref())
+        {
+            count.fetch_add(1, AtomicOrdering::Relaxed);
+            return Self::new(NonNull::from(key.as_slice()));
+        }
+
+        let mut interner = write_interner();
+        // Double-check in case another thread inserted it while we were waiting
+        if let Some((key, count)) = interner.values.get_key_value(bytes.as_ref())
+        {
+            count.fetch_add(1, AtomicOrdering::Relaxed);
+            return Self::new(NonNull::from(key.as_slice()));
+        }
+
+        // Moving the key into the map don't move its heap buffer
+        let key: Vec<u8> = bytes.into();
+        let id = NonNull::from(key.as_slice());
+        interner.values.insert(key, AtomicUsize::new(1));
+        Self::new(id)
+    }
+
+    /// `id` must point to a key of the interner, whose count was already incremented.
+    fn new(id: NonNull<[u8]>) -> Self { Self { id, phantom: PhantomData } }
+
+    /// Change the type, without changing the bytes or the reference count.
+    ///
+    /// # Safety
+    ///
+    /// The bytes must be a valid `U` (see [`Internable::from_interned_bytes`]).
+    unsafe fn cast<U: ?Sized>(self) -> Interned<U>
+    {
+        let id = self.id;
+        std::mem::forget(self);
+        Interned::new(id)
+    }
 }
 
-#[derive(PartialEq, Eq, Hash, Clone, Default)]
-pub struct InternedStr
+impl<T> From<&T> for Interned<T>
+where
+    T: ?Sized + Internable,
 {
-    bytes: InternedBytes,
+    fn from(value: &T) -> Self { unsafe { Self::from_bytes(value.as_interned_bytes()) } }
 }
 
-impl Default for InternedBytes
+impl From<char> for Interned<str>
 {
-    fn default() -> Self { Self::from(<&[u8]>::default()) }
-}
-
-
-impl From<char> for InternedStr
-{
-    fn from(value: char) -> Self {
+    fn from(value: char) -> Self
+    {
         let mut buf = [0u8; char::MAX_LEN_UTF8];
         Self::from(&*value.encode_utf8(&mut buf))
     }
 }
-impl From<&str> for InternedStr
+impl From<String> for Interned<str>
 {
-    fn from(value: &str) -> Self {
-        Self { bytes: InternedBytes::from(value.as_bytes()) }
-    }
-}
-impl From<String> for InternedStr
-{
-    fn from(value: String) -> Self {
-        Self { bytes: InternedBytes::from(value.as_bytes()) }
-    }
+    fn from(value: String) -> Self { unsafe { Self::from_bytes(value.into_bytes()) } }
 }
 
-impl From<char> for InternedByteStr
+impl From<char> for Interned<[u8]>
 {
-    fn from(value: char) -> Self {
-        Self::from(InternedStr::from(value))
-    }
+    fn from(value: char) -> Self { Interned::<str>::from(value).into() }
 }
-impl From<&str> for InternedByteStr
+impl From<String> for Interned<[u8]>
 {
-    fn from(value: &str) -> Self {
-        Self { bytes: InternedBytes::from(value.as_bytes()) }
-    }
+    fn from(value: String) -> Self { unsafe { Self::from_bytes(value.into_bytes()) } }
 }
-impl From<String> for InternedByteStr
+impl From<Vec<u8>> for Interned<[u8]>
 {
-    fn from(value: String) -> Self {
-        Self { bytes: InternedBytes::from(value.as_bytes()) }
-    }
-}
-impl From<&[u8]> for InternedByteStr
-{
-    fn from(value: &[u8]) -> Self {
-        Self { bytes: InternedBytes::from(value) }
-    }
-}
-impl From<Vec<u8>> for InternedByteStr
-{
-    fn from(value: Vec<u8>) -> Self {
-        Self { bytes: InternedBytes::from(value) }
-    }
-}
-impl From<InternedBytes> for InternedByteStr
-{
-    fn from(value: InternedBytes) -> Self {
-        Self { bytes: InternedBytes::from(value) }
-    }
-}
-impl From<InternedStr> for InternedByteStr
-{
-    fn from(value: InternedStr) -> Self {
-        Self { bytes: value.bytes }
-    }
+    fn from(value: Vec<u8>) -> Self { unsafe { Self::from_bytes(value) } }
 }
 
-impl From<char> for InternedBytes
+impl From<char> for Interned<ByteStr>
 {
-    fn from(value: char) -> Self {
-        Self::from(InternedByteStr::from(value))
-    }
+    fn from(value: char) -> Self { Interned::<str>::from(value).into() }
 }
-impl From<String> for InternedBytes
+impl From<&str> for Interned<ByteStr>
 {
-    fn from(value: String) -> Self {
-        Self::from(InternedByteStr::from(value))
-    }
+    fn from(value: &str) -> Self { unsafe { Self::from_bytes(value.as_bytes()) } }
 }
-impl From<InternedByteStr> for InternedBytes
+impl From<String> for Interned<ByteStr>
 {
-    fn from(value: InternedByteStr) -> Self {
-        value.bytes
-    }
+    fn from(value: String) -> Self { unsafe { Self::from_bytes(value.into_bytes()) } }
 }
-impl From<InternedStr> for InternedBytes
+impl From<&[u8]> for Interned<ByteStr>
 {
-    fn from(value: InternedStr) -> Self {
-        value.bytes
-    }
+    fn from(value: &[u8]) -> Self { unsafe { Self::from_bytes(value) } }
+}
+impl From<Vec<u8>> for Interned<ByteStr>
+{
+    fn from(value: Vec<u8>) -> Self { unsafe { Self::from_bytes(value) } }
 }
 
-fn from_bytes<T>(k: T) -> InternedBytes where T: AsRef<[u8]> + Into<Vec<u8>>
+// Other views of the same interned bytes: free (same memory, same reference count)
+impl From<Interned<str>> for Interned<[u8]>
 {
-    // Already interned: only increment the count, under the read lock
-    if let Some((key, count)) = read_interner().values.get_key_value(k.as_ref())
-    {
-        count.fetch_add(1, AtomicOrdering::Relaxed);
-        return InternedBytes { id: NonNull::from(key.as_slice()) };
-    }
-
-    let mut interner = write_interner();
-    // Double-check in case another thread inserted it while we were waiting
-    if let Some((key, count)) = interner.values.get_key_value(k.as_ref())
-    {
-        count.fetch_add(1, AtomicOrdering::Relaxed);
-        return InternedBytes { id: NonNull::from(key.as_slice()) };
-    }
-
-    // Moving the key into the map don't move its heap buffer
-    let key: Vec<u8> = k.into();
-    let id = NonNull::from(key.as_slice());
-    interner.values.insert(key, AtomicUsize::new(1));
-    InternedBytes { id }
+    fn from(value: Interned<str>) -> Self { unsafe { value.cast() } }
+}
+impl From<Interned<str>> for Interned<ByteStr>
+{
+    fn from(value: Interned<str>) -> Self { unsafe { value.cast() } }
+}
+impl From<Interned<[u8]>> for Interned<ByteStr>
+{
+    fn from(value: Interned<[u8]>) -> Self { unsafe { value.cast() } }
+}
+impl From<Interned<ByteStr>> for Interned<[u8]>
+{
+    fn from(value: Interned<ByteStr>) -> Self { unsafe { value.cast() } }
 }
 
-impl From<&[u8]> for InternedBytes
+impl Default for Interned<[u8]>
 {
-    fn from(k: &[u8]) -> Self {
-        from_bytes(k)
-    }
+    fn default() -> Self { Self::from(<&[u8]>::default()) }
 }
-impl From<Vec<u8>> for InternedBytes
+impl Default for Interned<str>
 {
-    fn from(k: Vec<u8>) -> Self {
-        from_bytes(k)
-    }
+    fn default() -> Self { Self::from("") }
 }
-
-impl Deref for InternedBytes
+impl Default for Interned<ByteStr>
 {
-    type Target=[u8];
-
-    fn deref(&self) -> &Self::Target {
-        unsafe { self.id.as_ref() }
-    }
-}
-impl Deref for InternedStr
-{
-    type Target=str;
-
-    fn deref(&self) -> &Self::Target {
-        unsafe { std::str::from_utf8_unchecked(self.bytes.deref()) }
-    }
-}
-impl Deref for InternedByteStr
-{
-    type Target=ByteStr;
-
-    fn deref(&self) -> &Self::Target {
-        ByteStr::from_ref(self.bytes.as_ref())
-    }
+    fn default() -> Self { Self::from(<&ByteStr>::default()) }
 }
 
-impl PartialOrd for InternedBytes
+impl<T> Deref for Interned<T>
+where
+    T: ?Sized + Internable,
+{
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target { unsafe { T::from_interned_bytes(self.as_bytes()) } }
+}
+impl<T> AsRef<T> for Interned<T>
+where
+    T: ?Sized + Internable,
+{
+    fn as_ref(&self) -> &T { self.deref() }
+}
+
+impl<T: ?Sized> PartialEq for Interned<T>
+{
+    fn eq(&self, other: &Self) -> bool { std::ptr::eq(self.id.as_ptr(), other.id.as_ptr()) }
+}
+impl<T: ?Sized> Eq for Interned<T> {}
+impl<T: ?Sized> Hash for Interned<T>
+{
+    fn hash<H: Hasher>(&self, state: &mut H) { self.id.hash(state); }
+}
+
+impl<T> PartialOrd for Interned<T>
+where
+    T: ?Sized + Internable + PartialOrd,
 {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> { self.deref().partial_cmp(other.deref()) }
 }
-impl PartialOrd for InternedStr
-{
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { self.deref().partial_cmp(other.deref()) }
-}
-impl PartialOrd for InternedByteStr
-{
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { self.deref().partial_cmp(other.deref()) }
-}
-
-impl Ord for InternedBytes
-{
-    fn cmp(&self, other: &Self) -> Ordering { self.deref().cmp(other.deref()) }
-}
-impl Ord for InternedStr
-{
-    fn cmp(&self, other: &Self) -> Ordering { self.deref().cmp(other.deref()) }
-}
-impl Ord for InternedByteStr
+impl<T> Ord for Interned<T>
+where
+    T: ?Sized + Internable + Ord,
 {
     fn cmp(&self, other: &Self) -> Ordering { self.deref().cmp(other.deref()) }
 }
 
-impl<Idx> Index<Idx> for InternedBytes where [u8] : Index<Idx>
+impl<T, Idx> Index<Idx> for Interned<T>
+where
+    T: ?Sized + Internable + Index<Idx>,
 {
-    type Output = <[u8] as Index<Idx>>::Output;
-    fn index(&self, index: Idx) -> &Self::Output {
-        self.deref().index(index)
-    }
-}
-impl<Idx> Index<Idx> for InternedByteStr where [u8] : Index<Idx>
-{
-    type Output = <[u8] as Index<Idx>>::Output;
-    fn index(&self, index: Idx) -> &Self::Output {
-        self.deref().index(index)
-    }
-}
-impl<Idx> Index<Idx> for InternedStr where str : Index<Idx>
-{
-    type Output = <str as Index<Idx>>::Output;
-    fn index(&self, index: Idx) -> &Self::Output {
-        self.deref().index(index)
-    }
+    type Output = T::Output;
+    fn index(&self, index: Idx) -> &Self::Output { self.deref().index(index) }
 }
 
-impl Debug for InternedBytes
+impl<T> Debug for Interned<T>
+where
+    T: ?Sized + Internable + Debug,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult { Debug::fmt(self.deref(), f) }
 }
-impl Display for InternedBytes
-{
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult { Debug::fmt(self.deref(), f) }
-}
-impl Debug for InternedStr
-{
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult { Debug::fmt(self.deref(), f) }
-}
-impl Display for InternedStr
+impl<T> Display for Interned<T>
+where
+    T: ?Sized + Internable + Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult { Display::fmt(self.deref(), f) }
 }
-impl Debug for InternedByteStr
-{
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult { Debug::fmt(&self.deref(), f) }
-}
-impl Display for InternedByteStr
-{
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult { Display::fmt(&self.deref(), f) }
-}
 
-impl Clone for InternedBytes
+impl<T: ?Sized> Clone for Interned<T>
 {
     fn clone(&self) -> Self
     {
         // The entry exist: `self` keep it alive
-        read_interner().values[self.deref()].fetch_add(1, AtomicOrdering::Relaxed);
-        InternedBytes { id: self.id }
+        read_interner().values[self.as_bytes()].fetch_add(1, AtomicOrdering::Relaxed);
+        Self::new(self.id)
     }
 }
 
-impl Drop for InternedBytes
+impl<T: ?Sized> Drop for Interned<T>
 {
     fn drop(&mut self)
     {
@@ -334,7 +323,7 @@ impl Drop for InternedBytes
         // Never decrement to 0 here: another thread could intern it again before it is removed.
         {
             let interner = read_interner();
-            let count = &interner.values[&**self];
+            let count = &interner.values[self.as_bytes()];
             let mut current = count.load(AtomicOrdering::Relaxed);
             while current > 1
             {
@@ -349,7 +338,7 @@ impl Drop for InternedBytes
         // Maybe the last one: decrement and remove under the write lock,
         // so no other thread can intern or clone it in between.
         let mut interner = write_interner();
-        let key: &[u8] = &**self;
+        let key: &[u8] = self.as_bytes();
         if interner.values[key].fetch_sub(1, AtomicOrdering::Relaxed) == 1
         {
             interner.values.remove(key);
@@ -378,6 +367,34 @@ mod tests
 
         drop((a, b, c));
         assert_eq!(count(b"hexga_intern_test"), None, "removed once not used anymore");
+    }
+
+    #[test]
+    fn views_share_the_same_bytes()
+    {
+        let text = "hexga_intern_views".intern();
+        let bytes: InternedBytes = text.clone().into();
+        let byte_str: InternedByteStr = bytes.clone().into();
+        assert_eq!(text.as_bytes().as_ptr(), bytes.as_ptr());
+        assert_eq!(bytes.as_ptr(), byte_str.as_ptr());
+        assert_eq!(&*byte_str, "hexga_intern_views");
+        assert_eq!(count(b"hexga_intern_views"), Some(3));
+
+        // Interning the bytes directly give the same memory
+        assert_eq!(b"hexga_intern_views".intern(), bytes);
+
+        drop((text, bytes, byte_str));
+        assert_eq!(count(b"hexga_intern_views"), None);
+    }
+
+    #[test]
+    fn order_and_default()
+    {
+        let a = "hexga_intern_a".intern();
+        let b = "hexga_intern_b".intern();
+        assert!(a < b);
+        assert_eq!(&*InternedStr::default(), "");
+        assert_eq!(InternedBytes::default().len(), 0);
     }
 
     #[test]

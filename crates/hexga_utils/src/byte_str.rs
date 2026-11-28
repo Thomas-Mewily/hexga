@@ -68,7 +68,9 @@ impl<T: AsRef<[u8]>> PartialEq<T> for ByteStr {
         self.0 == *other.as_ref()
     }
 }
-impl Debug for &ByteStr {
+// On `ByteStr` (not only `&ByteStr`), so wrappers like `Interned<ByteStr>` can use it.
+// `&ByteStr` still get it with the blanket impl for references.
+impl Debug for ByteStr {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         if self.len() == 0 {
             return Ok(());
@@ -80,9 +82,9 @@ impl Debug for &ByteStr {
         }
     }
 }
-impl Display for &ByteStr {
+impl Display for ByteStr {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        Debug::fmt(&self, f)
+        Debug::fmt(self, f)
     }
 }
 impl Deref for ByteStr {
