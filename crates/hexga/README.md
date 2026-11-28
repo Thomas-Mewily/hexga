@@ -6,7 +6,7 @@ Use it at your own risk, and keep in mind that the API may change in future vers
 
 ## HexGa
 
-HexGa is the crate that includes all other HexGa-related console crates (except the multimedia crate).
+HexGa is the crate that includes all other HexGa-related console crates (except the multimedia crate, like `hexga_graphics`, `hexga_engine`, `hexga_wgpu`...).
 It is still possible to include each crate manually for more granularity, but using this one is easier and quicker.
 
 To get started quickly, just use:
