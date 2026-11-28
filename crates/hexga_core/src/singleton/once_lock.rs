@@ -87,8 +87,23 @@ impl<T> SingletonOnceLazy<T> {
         Self::from_guard(LazyLock::new(f))
     }
 
+    pub const fn default() -> Self
+    where
+        T: Default,
+    {
+        Self::new(___)
+    }
+
     pub const fn uninit() -> Self {
         Self::from_guard(LazyLock::new(|| panic!("SingletonOnceLazy<{}> not initialized", std::any::type_name::<T>())))
+    }
+}
+impl<T> Default for SingletonOnceLazy<T>
+where
+    T: Default,
+{
+    fn default() -> Self {
+        Self::default()
     }
 }
 

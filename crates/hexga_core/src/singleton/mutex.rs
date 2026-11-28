@@ -90,6 +90,21 @@ impl<T> SingletonLazyMutex<T> {
             guarded: Mutex::new(LazyLock::new(f)),
         }
     }
+
+    pub const fn default() -> Self
+    where
+        T: Default,
+    {
+        Self::new(___)
+    }
+}
+impl<T> Default for SingletonLazyMutex<T>
+where
+    T: Default,
+{
+    fn default() -> Self {
+        Self::default()
+    }
 }
 
 impl<T> Debug for SingletonLazyMutex<T>

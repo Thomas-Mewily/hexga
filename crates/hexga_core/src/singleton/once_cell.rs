@@ -104,6 +104,14 @@ impl<T> SingletonOnceLazyCell<T> {
         Self::from_guard(SingleThreadCell::new(LazyLock::new(___)))
     }
 }
+impl<T> Default for SingletonOnceLazyCell<T>
+where
+    T: Default,
+{
+    fn default() -> Self {
+        Self::default()
+    }
+}
 
 impl<T> Debug for SingletonOnceLazyCell<T>
 where

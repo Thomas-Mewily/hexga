@@ -169,6 +169,21 @@ impl<T> SingletonLazyRw<T> {
             guarded: RwLock::new(LazyLock::new(f)),
         }
     }
+
+    pub const fn default() -> Self
+    where
+        T: Default,
+    {
+        Self::new(___)
+    }
+}
+impl<T> Default for SingletonLazyRw<T>
+where
+    T: Default,
+{
+    fn default() -> Self {
+        Self::default()
+    }
 }
 
 impl<T> Debug for SingletonLazyRw<T>

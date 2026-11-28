@@ -102,7 +102,7 @@ where
 }
 impl<T> From<T> for Dirty<T> {
     fn from(value: T) -> Self {
-        Self::new(value)
+        Self::new(value, true)
     }
 }
 impl<T> Dirty<T> {
@@ -110,8 +110,8 @@ impl<T> Dirty<T> {
         Self::with_dirty(value, true)
     }
     /// Create a new undirty value
-    pub fn new(value: T) -> Self {
-        Self::with_dirty(value, false)
+    pub fn new(value: T, dirty: bool) -> Self {
+        Self::with_dirty(value, dirty)
     }
     pub fn with_dirty(value: T, dirty: bool) -> Self {
         Self { value, used: dirty }
