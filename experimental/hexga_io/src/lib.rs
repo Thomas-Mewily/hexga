@@ -46,8 +46,12 @@ pub mod traits {
         FileSystemWrite,
 
         GetPath,
+        GetPlatformPath,
         //FsProvider,
         IoErrorExt,
         SetPath,
+        
+        SetPlatformPath,
+        ToPortablePath,
     };
 }

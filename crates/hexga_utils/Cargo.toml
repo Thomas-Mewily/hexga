@@ -13,12 +13,23 @@ description = "miscellaneous stuff, when somethings will be too big it will be o
 categories = ["rust-patterns"]
 
 [features]
-default = ["serde"]
+default = ["serde", "int_are_32_bits", "float_are_32_bits"]
+
+int_are_8_bits    = ["hexga_time/int_are_8_bits"]
+int_are_16_bits   = ["hexga_time/int_are_16_bits"]
+int_are_32_bits   = ["hexga_time/int_are_32_bits"]
+int_are_64_bits   = ["hexga_time/int_are_64_bits"]
+int_are_size_bits = ["hexga_time/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_time/float_are_32_bits"]
+float_are_64_bits   = ["hexga_time/float_are_64_bits"]
+float_are_size_bits = ["hexga_time/float_are_size_bits"]
 
 serde   = ["dep:serde"]
 serde_rc = ["serde/rc"]
 
 [dependencies]
 hexga_core.workspace = true
+hexga_time.workspace = true
 
 serde = { version = "1.0.0", features = ["derive"], optional = true }

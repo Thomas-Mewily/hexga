@@ -56,7 +56,7 @@ fn _x() {
 
     //Asset::load
 
-    dbg!(AssetManagerIn::<String, IoGlobal>::assets());
+    dbg!(Assets::of::<String>().assets());
 
     println!();
     drop(hello);
@@ -65,7 +65,7 @@ fn _x() {
     println!();
     drop(hi2);
 
-    dbg!(AssetManagerIn::<String, IoGlobal>::assets());
+    dbg!(Assets::of::<String>().assets());
 
     //img.save_to_fs(extension)
 }

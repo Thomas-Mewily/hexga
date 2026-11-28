@@ -21,15 +21,15 @@ default = [
             #"hexga_asset"
           ]
 
-int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits"]
-int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits"]
-int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits"]
-int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits"]
+int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_asset/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_asset/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_asset/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_asset/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_asset/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits"]
-float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits"]
+float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_asset/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_asset/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_asset/float_are_size_bits"]
 
 hexga_encoding_derive = ["hexga_encoding/derive"]
 #hexga_encoding_derive = ["hexga_save/hexga_encoding_derive"]

@@ -1,53 +1,16 @@
 use super::*;
 
 /// 🔥 Hot Reloading.
-pub trait Reload {
+///
+/// Implemented by:
+/// - [`AssetIn`] / [`FileIn`]: reload this value (shared with the other assets at the same path),
+/// - [`AssetsOfTypeIn`]: reload all the loaded assets of the same type,
+/// - [`Assets`]: reload all the loaded assets of all types.
+pub trait HotReload {
     type Ok;
     type Error;
-    fn try_reload(&mut self) -> Result<Self::Ok, Self::Error>;
-    fn reload(&mut self) -> bool {
-        self.try_reload().is_ok()
+    fn try_hot_reload(&mut self) -> Result<Self::Ok, Self::Error>;
+    fn hot_reload(&mut self) -> bool {
+        self.try_hot_reload().is_ok()
     }
 }
-
-/*
-pub trait PersistentSave
-{
-    fn save(&mut self) -> IoResult;
-}
-*/
-
-/*
-impl<T> HotReload for Asset<T>
-where
-    T: Async + Load,
-{
-    type Ok = Option<AssetState<T>>;
-    type Error = IoError;
-
-    fn hot_reload(&mut self) -> Result<Self::Ok, Self::Error> { self.hot_reload() }
-}
-
-impl<T> HotReload for AssetManager<T>
-where
-    T: Async + Load,
-{
-    type Ok = ();
-    type Error = Vec<IoError>;
-
-    fn hot_reload(&mut self) -> Result<Self::Ok, Self::Error>
-    {
-        let mut error = Vec::new();
-        for mut asset in self.iter()
-        {
-            match asset.hot_reload()
-            {
-                Ok(_) =>
-                {}
-                Err(err) => error.push(err),
-            };
-        }
-        if error.is_empty() { Ok(()) } else { Err(error) }
-    }
-}
-*/

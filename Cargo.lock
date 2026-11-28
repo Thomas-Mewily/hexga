@@ -1082,6 +1082,7 @@ dependencies = [
  "hexga_core",
  "hexga_encoding",
  "hexga_io",
+ "hexga_time",
  "hexga_utils",
  "serde",
 ]
@@ -1317,6 +1318,7 @@ name = "hexga_utils"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga_core",
+ "hexga_time",
  "serde",
 ]
 

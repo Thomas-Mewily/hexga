@@ -14,12 +14,11 @@ use super::*;
 
 /// A collection have a quick way to access each element.
 pub trait Get<Idx>: CollectionIndex<Idx> {
-    /// Returns a reference to the value.
     fn get<'a>(&'a self, index: Idx) -> Option<Self::Ref<'a>>
     where
         Self::Output: 'a;
 
-    /// Returns a reference to the value.
+    /// Returns a guarded reference to the value (a reference most of the time).
     #[inline(always)]
     #[track_caller]
     fn get_or_panic<'a>(&'a self, index: Idx) -> Self::Ref<'a>
@@ -28,7 +27,7 @@ pub trait Get<Idx>: CollectionIndex<Idx> {
     {
         self.get(index).expect("invalid index")
     }
-    /// Returns a reference to the value.
+
     #[inline(always)]
     #[track_caller]
     unsafe fn get_unchecked<'a>(&'a self, index: Idx) -> Self::Ref<'a>

@@ -139,7 +139,10 @@ impl IoGlobal {
                     };
                 }
                 std::path::Component::RootDir => {
-                    resolved.push("/");
+                    // Use the platform separator: pushing "/" after a Windows prefix gives `D:/`,
+                    // while canonicalizing a relative path gives `D:\`.
+                    // Both must be equal so that canonicalize is idempotent.
+                    resolved.push(std::path::MAIN_SEPARATOR_STR);
                 }
                 std::path::Component::Prefix(prefix) => {
                     // Windows drive letter (e.g., "C:")

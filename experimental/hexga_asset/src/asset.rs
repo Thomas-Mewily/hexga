@@ -1,227 +1,7 @@
-use std::{
-    any::TypeId,
-    default, mem,
-    sync::{Arc, RwLock, RwLockWriteGuard},
-};
+use std::sync::{Arc, RwLock, RwLockWriteGuard};
 
 use super::*;
 
-pub(crate) static ASSET: SingletonLazyRw<AssetsManagerUntyped> = SingletonLazyRw::new(AssetsManagerUntyped::default);
-
-#[derive(Default)]
-pub(crate) struct AssetsManagerUntyped {
-    /// HashMap<typeof(AssetManager<T,FS>), Box<AssetManager<T,FS>>>
-    managers: HashMap<TypeId, Box<DynAnyAsync>>,
-}
-impl AssetsManagerUntyped {
-    pub(crate) fn manager_mut<'a, T, FS>(&'a mut self) -> &'a mut AssetManagerIn<T, FS>
-    where
-        FS: FileSystemProvider + Async,
-        T: Load + Save + Async,
-    {
-        let typeid = TypeId::of::<AssetManagerIn<T, FS>>();
-
-        let boxed_any: &'a mut Box<dyn AnyAsync + 'static> = self
-            .managers
-            .entry(typeid)
-            .or_insert_with(|| Box::new(AssetManagerIn::<T, FS>::___()) as Box<DynAnyAsync>);
-
-        boxed_any
-            .deref_mut()
-            .as_any_mut()
-            .downcast_mut::<AssetManagerIn<T, FS>>()
-            .expect("Type mismatch")
-    }
-
-    pub(crate) fn try_manager<T, FS>(&self) -> Option<&AssetManagerIn<T, FS>>
-    where
-        FS: FileSystemProvider + Async,
-        T: Load + Save + Async,
-    {
-        let typeid = TypeId::of::<AssetManagerIn<T, FS>>();
-
-        self.managers.get(&typeid)?.deref().as_any().downcast_ref::<AssetManagerIn<T, FS>>()
-    }
-}
-
-pub type AssetManagerData<T> = AssetManagerIn<T, IoData>;
-pub type AssetManagerGlobal<T> = AssetManagerIn<T, IoGlobal>;
-
-#[derive(Debug)]
-pub struct AssetManagerIn<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    pub(crate) values: HashMap<PathBuf, AssetShared<T, FS>>,
-    pub(crate) default_storage: AssetStorage,
-    // PersistancePreference : Strong or Weak.
-}
-impl<T, FS> Default for AssetManagerIn<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    fn default() -> Self {
-        Self {
-            values: ___(),
-            default_storage: ___(),
-        }
-    }
-}
-
-impl<T, FS> AssetManagerIn<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    /// Return all the assets that are loaded of this type.
-    pub fn assets() -> Vec<AssetIn<T, FS>> {
-        match ASSET.get().try_manager::<T, FS>() {
-            Some(manager) => manager.values.values().filter_map(|value| value.upgrade()).collect(),
-            None => Vec::new(),
-        }
-    }
-
-    /// The default storage about how the asset should be stored in memory.
-    pub fn default_storage() -> AssetStorage {
-        match ASSET.get().try_manager::<T, FS>() {
-            Some(manager) => manager.default_storage,
-            None => AssetStorage::default(),
-        }
-    }
-
-    pub fn set_default_storage(storage: AssetStorage) {
-        let mut guard = ASSET.get_mut();
-        let manager = guard.manager_mut::<T, FS>();
-
-        if manager.default_storage == storage {
-            return;
-        }
-        manager.default_storage = storage;
-
-        match storage {
-            AssetStorage::Persistant => {
-                // Also drop all weak asset that are dropped
-                manager.values.retain(|_path, shared_asset| match shared_asset.upgrade() {
-                    Some(asset) => {
-                        *shared_asset = AssetShared::Strong(asset);
-                        true
-                    }
-                    None => false,
-                });
-            }
-            AssetStorage::ReferenceCounted => {
-                // Also drop all weak asset that are dropped
-                manager.values.retain(|_path, shared_asset| {
-                    *shared_asset = AssetShared::Weak(shared_asset.downgrade());
-                    shared_asset.upgrade().is_some()
-                });
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub enum AssetStorage {
-    /// If Persistant, the asset will continue to be loaded even if no one is using it.
-    Persistant,
-    /// If ReferenceCounted, the asset will unloaded when nobody use it. It will be loaded back from FS if someone need it.
-    #[default]
-    ReferenceCounted,
-    // TODO impl it
-
-    // If more asset need to be loaded, older asset will be unloaded first.
-    // An existing instance of Asset may contains no data (None T), but when readed it can read/load the data back from the disk again (assuming the deserialization will work)
-    // MaxBytes(usize),
-
-    // Hint that the asset should be unloaded if not used for at least the wait time.
-    // Wait(Time)
-}
-
-#[derive(Debug)]
-pub enum AssetShared<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    Strong(AssetIn<T, FS>),
-    Weak(AssetWeakIn<T, FS>),
-}
-impl<T, FS> AssetShared<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    pub fn is_strong(&self) -> bool {
-        matches!(self, Self::Strong(_))
-    }
-    pub fn is_weak(&self) -> bool {
-        matches!(self, Self::Weak(_))
-    }
-}
-
-impl<T, FS> Clone for AssetShared<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    fn clone(&self) -> Self {
-        match self {
-            Self::Strong(v) => Self::Strong(v.clone()),
-            Self::Weak(v) => Self::Weak(v.clone()),
-        }
-    }
-}
-
-impl<T, FS> SharedCount for AssetShared<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    fn strong_count(&self) -> usize {
-        match self {
-            AssetShared::Strong(v) => v.strong_count(),
-            AssetShared::Weak(v) => v.strong_count(),
-        }
-    }
-
-    fn weak_count(&self) -> usize {
-        match self {
-            AssetShared::Strong(v) => v.weak_count(),
-            AssetShared::Weak(v) => v.weak_count(),
-        }
-    }
-}
-impl<T, FS> SharedDowngrade for AssetShared<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    type Ouput = AssetWeakIn<T, FS>;
-
-    fn downgrade(&self) -> Self::Ouput {
-        match self {
-            AssetShared::Strong(v) => v.downgrade(),
-            AssetShared::Weak(v) => v.clone(),
-        }
-    }
-}
-
-impl<T, FS> SharedUpgrade for AssetShared<T, FS>
-where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
-{
-    type Output = AssetIn<T, FS>;
-
-    fn upgrade(&self) -> Option<Self::Output> {
-        match self {
-            AssetShared::Strong(v) => Some(v.clone()),
-            AssetShared::Weak(v) => v.upgrade(),
-        }
-    }
-}
 /*
 pub struct AssetIn<T, IO>
     where
@@ -231,13 +11,6 @@ pub struct AssetIn<T, IO>
     data: FileDataOf<T, IO>
 }
 */
-
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-enum AssetLocation<T, P> {
-    Path(P),
-    Value(T),
-}
 
 pub type AssetGlobal<T> = AssetIn<T, IoGlobal>;
 pub type AssetData<T> = AssetIn<T, IoData>;
@@ -262,7 +35,7 @@ where
     {
         let asset = self.get();
         match &asset.path {
-            Some(path) => AssetLocation::Path(path),
+            Some(path) => AssetLocation::Path(path.to_portable_path()),
             None => AssetLocation::Value(asset.value()),
         }
         .serialize(serializer)
@@ -460,6 +233,17 @@ where
     }
 }
 
+impl<T, FS> TimeLastChange for AssetIn<T, FS>
+where
+    FS: FileSystemProvider + Async,
+    T: Load + Save + Async,
+{
+    /// When the asset was initialized (loaded / reloaded) or mutated for the last time.
+    fn last_time_change(&self) -> Time {
+        self.get().last_time_change()
+    }
+}
+
 impl<T, FS> IsDirty for AssetIn<T, FS>
 where
     FS: FileSystemProvider + Async,
@@ -487,7 +271,36 @@ where
     T: Load + Save + Async,
 {
     fn get_path(&self) -> Option<PathBuf> {
-        self.get().path.clone()
+        self.get().path.as_ref().map(|path| path.to_portable_path())
+    }
+}
+
+impl<T, FS> GetPlatformPath for AssetIn<T, FS>
+where
+    FS: FileSystemProvider + Async,
+    T: Load + Save + Async,
+{
+    fn get_platform_path(&self) -> Option<PathBuf> {
+        let path = self.get().path.clone()?;
+        FS::file_system().platform_path(path).ok()
+    }
+}
+
+impl<T, FS> SetPlatformPath for AssetIn<T, FS>
+where
+    FS: FileSystemProvider + Async,
+    T: Load + Save + Async,
+{
+    /// See [`SetPath::set_path`].
+    fn set_platform_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
+        let path = path.map(|path| FS::file_system().path_from_platform(path)).transpose()?;
+        self.set_path(path)
+    }
+
+    /// See [`SetPath::rename_path`].
+    fn rename_platform_path<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
+        let to = FS::file_system().path_from_platform(to)?;
+        self.rename_path(to)
     }
 }
 
@@ -496,30 +309,93 @@ where
     FS: FileSystemProvider + Async,
     T: Load + Save + Async,
 {
-    pub(crate) fn force_set_path(self, data: &mut RwLockWriteGuard<'_, AssetValue<T, FS>>, path: Option<PathBuf>, manager: &mut AssetManagerIn<T, FS>) {
-        //todo!("what about if the other path is already used by another asset. Need to merge them");
-        if let Some(old_path) = &data.path {
-            let _old_value = manager.values.remove(old_path);
-            debug_assert!(_old_value.is_some());
-            data.path = None;
+    /// Return true if both point to the same asset.
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
+    }
+
+    /// The lifetime of this asset. Set when it is loaded (see [`AssetsOfTypeIn::default_lifetime`]).
+    ///
+    /// An asset without path is not stored by the manager: it is always [`AssetLifetime::ReferenceCounted`].
+    pub fn lifetime(&self) -> AssetLifetime {
+        // Lock order: asset, then global
+        let data = self.get();
+        let Some(path) = &data.path else {
+            return AssetLifetime::ReferenceCounted;
+        };
+        ASSET
+            .get()
+            .try_manager::<T, FS>()
+            .and_then(|manager| manager.values.get(&asset_key(path)))
+            .filter(|shared| shared.ptr_eq(self))
+            .map_or(AssetLifetime::ReferenceCounted, |shared| shared.lifetime())
+    }
+
+    /// No effect if the asset has no path (it is not stored by the manager).
+    pub fn set_lifetime(&self, lifetime: AssetLifetime) {
+        // Lock order: asset, then global
+        let data = self.get();
+        let Some(path) = &data.path else {
+            return;
+        };
+        let mut assets = ASSET.get_mut();
+        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+        if let Some(shared) = manager.values.get_mut(&asset_key(path))
+            && shared.ptr_eq(self)
+        {
+            // The replaced strong ref is not the last one (`self` is alive): it never unload the asset.
+            *shared = AssetShared::new(self, lifetime);
+        }
+    }
+
+    /// Move this asset to `path` inside the manager, and update `data.path`.
+    /// The asset keep its lifetime.
+    ///
+    /// `path` must already be an asset path (see [`asset_path`]).
+    ///
+    /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use `path`.
+    /// In that case nothing is changed.
+    pub(crate) fn force_set_path(&self, data: &mut RwLockWriteGuard<'_, AssetValue<T, FS>>, path: Option<PathBuf>, manager: &mut AssetsManagerOfType<T, FS>) -> IoResult {
+        if data.path == path {
+            return Ok(());
+        }
+        if let Some(path) = &path {
+            manager.check_path_not_loaded(&asset_key(path), self)?;
+        }
+
+        // Only remove our own entry. Dropping it never unload the asset (`self` is alive).
+        let mut moved = None;
+        if let Some(old_path) = data.path.take() {
+            let old_key = asset_key(&old_path);
+            if manager.values.get(&old_key).is_some_and(|shared| shared.ptr_eq(self)) {
+                moved = manager.values.remove(&old_key);
+            }
         }
 
         if let Some(path) = path {
-            let entry = match manager.default_storage {
-                AssetStorage::Persistant => AssetShared::Strong(self),
-                AssetStorage::ReferenceCounted => AssetShared::Weak(self.downgrade()),
-            };
-
-            if let Some(replaced_shared_asset) = manager.values.insert(path.to_owned(), entry)
-                && let Some(mut _replaced_asset) = replaced_shared_asset.upgrade()
-            {
-                // Can't do anythings about it right now.
-                // I don't want to impose T: Clone.
-                // Maybe I can swap the old path with the new_path of the 2 instance ?
-                //*replaced_asset.get_mut() = self.get
-            }
+            let shared = moved.unwrap_or_else(|| manager.new_shared(self));
+            // The replaced entry is either ours or a dead weak (checked above): dropping it never unload an asset.
+            manager.values.insert(asset_key(&path), shared);
             data.path = Some(path);
         }
+        Ok(())
+    }
+
+    fn new_unregistered(path: Option<PathBuf>, value: DirtyTime<T>) -> Self {
+        Self {
+            inner: Arc::new(RwLock::new(AssetValue::new(path, value))),
+        }
+    }
+
+    /// Create a new asset at this asset path (see [`asset_path`]) and register it in the manager.
+    ///
+    /// The caller must check that no loaded asset already use this path.
+    fn new_registered(manager: &mut AssetsManagerOfType<T, FS>, path: PathBuf, value: DirtyTime<T>) -> Self {
+        let key = asset_key(&path);
+        let asset = Self::new_unregistered(Some(path), value);
+        let shared = manager.new_shared(&asset);
+        manager.values.insert(key, shared);
+        asset
     }
 }
 
@@ -528,56 +404,52 @@ where
     FS: FileSystemProvider + Async,
     T: Load + Save + Async,
 {
+    /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use this path,
+    /// or if another file already exist at this path (whatever its extension).
     fn set_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
-        let path = path.as_ref().map(|p| p.as_ref());
+        let path = path.map(|p| asset_path::<T, FS, _>(p));
 
-        let data = self.get();
-
-        if data.path.as_ref().map(|v| v.as_ref()) != path {
-            drop(data);
-
-            let mut data: RwLockWriteGuard<'_, AssetValue<T, FS>> = self.get_mut();
-            let mut assets = ASSET.get_mut();
-            let manager: &mut AssetManagerIn<T, FS> = assets.manager_mut::<T, FS>();
-
-            self.clone().force_set_path(&mut data, path.map(|p| p.to_path_buf()), manager);
-            data.mark_dirty();
-
-            drop(data);
-            drop(assets);
+        // Lock order: asset, then global
+        let mut data: RwLockWriteGuard<'_, AssetValue<T, FS>> = self.get_mut();
+        if data.path == path {
+            return Ok(());
         }
+        let mut assets = ASSET.get_mut();
+        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+
+        if let Some(path) = &path {
+            manager.check_path_available(path, self, data.path.as_deref())?;
+        }
+        self.force_set_path(&mut data, path, manager)?;
+        data.mark_dirty();
         Ok(())
     }
 
+    /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use the destination,
+    /// or if another file already exist at the destination (whatever its extension).
+    /// In that case nothing is changed (including the file system).
     fn rename_path<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
-        let dest = to.as_ref();
+        let dest = asset_path::<T, FS, _>(to);
 
+        // Lock order: asset, then global
         let mut data = self.get_mut();
-        let path = match &data.path {
-            Some(path) => path,
-            None => {
-                let mut assets = ASSET.get_mut();
-                let manager: &mut AssetManagerIn<T, FS> = assets.manager_mut::<T, FS>();
-                data.mark_dirty();
-                self.clone().force_set_path(&mut data, Some(dest.to_path_buf()), manager);
-                return Ok(());
-            }
-        };
-
-        let mut assets = ASSET.get_mut();
-        let manager: &mut AssetManagerIn<T, FS> = assets.manager_mut::<T, FS>();
-        match FS::file_system().rename(path, dest) {
-            Ok(path) => {
-                data.mark_dirty();
-                self.clone().force_set_path(&mut data, Some(path), manager);
-                Ok(())
-            }
-            Err(e) => {
-                data.mark_dirty();
-                self.clone().force_set_path(&mut data, Some(dest.to_path_buf()), manager);
-                Err(e)
-            }
+        if data.path.as_ref() == Some(&dest) {
+            return Ok(());
         }
+        let mut assets = ASSET.get_mut();
+        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+
+        // Check before touching the file system: the rename would overwrite the existing file.
+        manager.check_path_available(&dest, self, data.path.as_deref())?;
+
+        let renamed = match data.path.clone() {
+            Some(path) => FS::file_system().rename_at(&path, &dest),
+            None => Ok(()),
+        };
+        // Even if the rename failed, the asset now use the destination (it will be saved there).
+        self.force_set_path(&mut data, Some(dest), manager)?;
+        data.mark_dirty();
+        renamed
     }
 }
 
@@ -595,7 +467,7 @@ where
     }
 }
 
-impl<T, FS> Reload for AssetIn<T, FS>
+impl<T, FS> HotReload for AssetIn<T, FS>
 where
     FS: FileSystemProvider + Async,
     T: Load + Save + Async,
@@ -603,43 +475,67 @@ where
     type Ok = ();
     type Error = FileError;
 
-    fn try_reload(&mut self) -> Result<Self::Ok, Self::Error> {
+    /// Reload the value from the file system, discarding the unsaved changes.
+    ///
+    /// The reloaded asset is not dirty: it won't be written back when dropped.
+    fn try_hot_reload(&mut self) -> Result<Self::Ok, Self::Error> {
         let mut data = self.get_mut();
-        let Some(path) = &mut data.path else {
+        // Work on a copy: data.path must only be changed with force_set_path, to keep the manager in sync.
+        let Some(path) = data.path.clone() else {
             return Ok(());
         };
 
-        match T::load_from_fs_resolved(&mut FS::file_system(), &path) {
-            Ok((value, path)) => {
-                *data.value_mut() = value;
-                if let Some(resolved) = path {
-                    let mut assets = ASSET.get_mut();
-                    let manager: &mut AssetManagerIn<T, FS> = assets.manager_mut::<T, FS>();
-                    self.clone().force_set_path(&mut data, Some(resolved), manager);
-                }
-                Ok(())
-            }
-            Err(e) => {
-                if e.is_io() && path.extension().is_some() {
-                    // Maybe the extension was changed
-                    path.set_extension("");
-                    match T::load_from_fs_resolved(&mut FS::file_system(), path) {
-                        Ok((value, path)) => {
-                            *data.value_mut() = value;
-                            if let Some(resolved) = path {
-                                let mut assets = ASSET.get_mut();
-                                let manager: &mut AssetManagerIn<T, FS> = assets.manager_mut::<T, FS>();
-                                self.clone().force_set_path(&mut data, Some(resolved), manager);
-                            }
-                            Ok(())
-                        }
-                        Err(_) => Err(e),
-                    }
-                } else {
-                    Err(e)
-                }
-            }
+        let (value, new_path) = reload_from_fs::<T, FS>(&path)?;
+
+        if let Some(new_path) = new_path {
+            // Lock order: asset, then global
+            let mut assets = ASSET.get_mut();
+            let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+            self.force_set_path(&mut data, Some(new_path), manager)
+                .map_err(|e| FileError::new(e).with_path(Some(path)))?;
         }
+
+        data.set_reloaded_value(value);
+        Ok(())
+    }
+}
+
+impl<T, FS> AutoSave for AssetIn<T, FS>
+where
+    FS: FileSystemProvider + Async,
+    T: Load + Save + Async,
+{
+    type Error = FileError;
+
+    fn try_update_auto_save(&mut self) -> Result<(), Self::Error> {
+        let Some(duration) = self.auto_save_duration() else {
+            return Ok(());
+        };
+        self.save_if_unchanged_for(duration)
+    }
+
+    /// The duration is not stored per asset: the one of its type (see [`AssetsOfTypeIn`]).
+    fn auto_save_duration(&self) -> Option<Duration> {
+        AssetsOfTypeIn::<T, FS>::new().auto_save_duration()
+    }
+
+    /// The duration is not stored per asset: set it for all the assets of the same type.
+    fn set_auto_save_duration(&mut self, duration: Option<Duration>) {
+        AssetsOfTypeIn::<T, FS>::new().set_auto_save_duration(duration);
+    }
+}
+
+impl<T, FS> AssetDyn for AssetIn<T, FS>
+where
+    FS: FileSystemProvider + Async,
+    T: Load + Save + Async,
+{
+    fn try_hot_reload_dyn(&mut self) -> Result<(), FileError> {
+        self.try_hot_reload()
+    }
+
+    fn try_auto_save_dyn(&mut self, duration: Duration) -> FileResult {
+        self.save_if_unchanged_for(duration)
     }
 }
 
@@ -655,69 +551,53 @@ where
         F: FnOnce(Option<&mut PathBuf>) -> FileResult<T>,
     {
         let Some(path) = path else {
-            return Ok(Self {
-                inner: Arc::new(RwLock::new(AssetValue {
-                    path: None,
-                    value: Some(Dirty::new(init(None)?)),
-                    phantom: PhantomData,
-                })),
-            });
+            return Ok(Self::new_unregistered(None, DirtyTime::new(init(None)?, false)));
         };
 
-        let mut path = FS::file_system().resolve_path_for::<T, _>(path);
-        let mut assets = ASSET.get_mut();
+        let mut path = asset_path::<T, FS, _>(path);
 
-        let manager: &mut AssetManagerIn<T, FS> = assets.manager_mut::<T, FS>();
-
-        if let Some(asset) = manager.values.get(&path) {
-            match asset {
-                AssetShared::Strong(asset) => return Ok(asset.clone()),
-                AssetShared::Weak(asset) => {
-                    if let Some(asset) = asset.upgrade() {
-                        return Ok(asset);
-                    }
-                }
-            }
-        }
-
-        // Drop the assets lock, because init can take some time. That way multiple asset can be loaded in parallel.
-        drop(assets);
-        let value = init(Some(&mut path))?;
-
-        let mut assets = ASSET.get_mut();
-        let manager: &mut AssetManagerIn<T, FS> = assets.manager_mut::<T, FS>();
-
-        if let Some(shared) = manager.values.get_mut(&path)
-            && let Some(asset) = shared.upgrade()
-        {
-            // Asset was loaded again by someone else during init. Replace it
-            *asset.get_mut().value_mut() = value;
+        if let Some(asset) = AssetsOfTypeIn::<T, FS>::loaded_at(&asset_key(&path)) {
             return Ok(asset);
         }
 
-        let asset = Self {
-            inner: Arc::new(RwLock::new(AssetValue {
-                path: Some(path.clone()),
-                value: Some(Dirty::new(value)),
-                phantom: PhantomData,
-            })),
-        };
+        // Don't hold the assets lock during init, because it can take some time.
+        // That way multiple asset can be loaded in parallel (and init can load other assets).
+        let value = init(Some(&mut path))?;
 
-        let entry = match manager.default_storage {
-            AssetStorage::Persistant => AssetShared::Strong(asset.clone()),
-            AssetStorage::ReferenceCounted => AssetShared::Weak(asset.downgrade()),
-        };
-        manager.values.insert(path, entry);
-        Ok(asset)
+        let mut assets = ASSET.get_mut();
+        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+
+        if let Some(asset) = manager.values.get(&asset_key(&path)).and_then(|shared| shared.upgrade()) {
+            // The asset was loaded by someone else during init.
+            // Keep the existing one (it may already be used/modified) and discard our value.
+            // Never lock the asset here (see ASSET lock order).
+            drop(assets);
+            drop(value);
+            return Ok(asset);
+        }
+
+        Ok(Self::new_registered(manager, path, DirtyTime::new(value, false)))
     }
 
+    /// If an asset is already loaded at this path, its value is replaced (and marked dirty).
     fn from_path_and_value(path: Option<PathBuf>, value: T) -> Self::Output {
-        let mut value = Some(value);
-        let asset = Self::from_path_and_fn(path, |_| Ok(mem::take(&mut value).unwrap())).expect("logic bug in from_path_and_fn");
-        if let Some(v) = value {
-            *asset.get_mut().value_mut() = v;
+        let Some(path) = path else {
+            return Self::new_unregistered(None, DirtyTime::new(value, false));
+        };
+        let path = asset_path::<T, FS, _>(path);
+
+        let mut assets = ASSET.get_mut();
+        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+
+        match manager.values.get(&asset_key(&path)).and_then(|shared| shared.upgrade()) {
+            Some(asset) => {
+                // Lock the asset only after releasing the global lock (see ASSET lock order)
+                drop(assets);
+                *asset.get_mut().value_mut() = value;
+                asset
+            }
+            None => Self::new_registered(manager, path, DirtyTime::new(value, false)),
         }
-        asset
     }
 }
 
@@ -741,15 +621,20 @@ where
         Self { inner: ArcWeak::new() }
     }
 
+    /// Return true if it points to this asset.
+    pub fn ptr_eq(&self, asset: &AssetIn<T, FS>) -> bool {
+        std::ptr::eq(self.inner.as_ptr(), Arc::as_ptr(&asset.inner))
+    }
+
     /// Return a weak pointer of the asset from the path.
     ///
     /// If the asset is not loaded, return `Self::new()` (always return [`None`] when upgrading),
     /// even if an asset with the same path is loaded later.
     pub fn from_path<P: AsRef<Path>>(path: &P) -> Self {
-        let path = path.as_ref();
+        let key = asset_key(&asset_path::<T, FS, _>(path));
 
         match ASSET.get().try_manager() {
-            Some(manager) => match manager.values.get(path) {
+            Some(manager) => match manager.values.get(&key) {
                 Some(shared) => shared.downgrade(),
                 None => Self::new(),
             },

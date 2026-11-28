@@ -4,7 +4,7 @@ use super::*;
 
 //pub type AssetData<T> = AssetDataIn<T>;
 
-// Not a FileData, because every operation that can modify the Path also need to update hashmap<Path, Asset> inside the global AssetManager.
+// Not a FileData, because every operation that can modify the Path also need to update hashmap<Path, Asset> inside the global AssetsManager.
 #[derive(Clone)]
 pub struct AssetValue<T, FS>
 where
@@ -14,11 +14,8 @@ where
     /// If no path, it's just a value
     pub(crate) path: Option<PathBuf>,
 
-    // Probably a bad idea since it can't be serialized
-    //pub(crate) storage : Option<AssetStorage>,
-
     // Always Some. Is only used for Self::into_value()
-    pub(crate) value: Option<Dirty<T>>,
+    pub(crate) value: Option<DirtyTime<T>>,
     pub(crate) phantom: PhantomData<FS>,
 }
 
@@ -117,6 +114,19 @@ where
     FS: FileSystemProvider + Async,
     T: Load + Save + Async,
 {
+    pub(crate) fn new(path: Option<PathBuf>, value: DirtyTime<T>) -> Self {
+        Self {
+            path,
+            value: Some(value),
+            phantom: PhantomData,
+        }
+    }
+
+    /// Replace the value with one that match the file on disk (not dirty).
+    pub(crate) fn set_reloaded_value(&mut self, value: T) {
+        self.value = Some(DirtyTime::new(value, false));
+    }
+
     pub fn value(&self) -> &T {
         self.deref()
     }
@@ -131,6 +141,17 @@ where
     /// Extract the path and value without saving it.
     pub fn into_path_and_value(mut self) -> (Option<PathBuf>, T) {
         (std::mem::take(&mut self.path), std::mem::take(&mut self.value).unwrap().into_value())
+    }
+}
+
+impl<T, FS> TimeLastChange for AssetValue<T, FS>
+where
+    FS: FileSystemProvider + Async,
+    T: Load + Save + Async,
+{
+    /// When the value was initialized (loaded / reloaded) or mutated for the last time.
+    fn last_time_change(&self) -> Time {
+        self.value.as_ref().unwrap().last_time_change()
     }
 }
 

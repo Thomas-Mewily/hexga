@@ -121,6 +121,18 @@ where
         let root = self.isolated_root();
         strip_prefix(&path, &root)
     }
+
+    fn dyn_platform_path(&mut self, path: &Path) -> IoResult<PathBuf> {
+        let path = self.validate_path(path)?;
+        Self::non_isolated_file_system().dyn_platform_path(&path)
+    }
+
+    fn dyn_path_from_platform(&mut self, platform_path: &Path) -> IoResult<PathBuf> {
+        let mut host = Self::non_isolated_file_system();
+        let path = host.dyn_path_from_platform(platform_path)?;
+        let root = host.canonicalize(self.isolated_root())?;
+        strip_prefix(&path, &root)
+    }
 }
 
 fn strip_prefix(path: &Path, root: &Path) -> IoResult<PathBuf> {
@@ -207,6 +219,21 @@ pub trait FileSystemDynRead {
     /// Canonicalizes the path like `std::fs::canonicalize`, relative to the [`Self::root()`], but works even if the file doesn't exist.
     /// Returns an error when resolving above [`Self::root()`] (e.g., `/..`).
     fn dyn_canonicalize(&mut self, path: &Path) -> IoResult<PathBuf>;
+
+    /// The platform path of a path of this file system: absolute, including the root of this file system.
+    #[doc(hidden)]
+    #[must_use]
+    fn dyn_platform_path(&mut self, path: &Path) -> IoResult<PathBuf> {
+        self.dyn_canonicalize(path)
+    }
+
+    /// The path in this file system of a platform path.
+    /// Returns an error if the platform path is not inside this file system.
+    #[doc(hidden)]
+    #[must_use]
+    fn dyn_path_from_platform(&mut self, platform_path: &Path) -> IoResult<PathBuf> {
+        self.dyn_canonicalize(platform_path)
+    }
 
     /*
     #[doc(hidden)]
@@ -334,6 +361,20 @@ pub trait FileSystemRead: FileSystemDynRead {
     #[must_use]
     fn canonicalize<P: AsRef<Path>>(&mut self, path: P) -> IoResult<PathBuf> {
         self.dyn_canonicalize(path.as_ref())
+    }
+
+    /// The platform path of a path of this file system: absolute, including the root of this file system.
+    /// Use it to convert a path from one file system to another one (see [`Self::path_from_platform`]).
+    #[must_use]
+    fn platform_path<P: AsRef<Path>>(&mut self, path: P) -> IoResult<PathBuf> {
+        self.dyn_platform_path(path.as_ref())
+    }
+
+    /// The (canonicalized) path in this file system of a platform path (see [`Self::platform_path`]).
+    /// Returns an error if the platform path is not inside this file system.
+    #[must_use]
+    fn path_from_platform<P: AsRef<Path>>(&mut self, platform_path: P) -> IoResult<PathBuf> {
+        self.dyn_path_from_platform(platform_path.as_ref())
     }
 }
 impl<T> FileSystemRead for T where T: FileSystemDynRead {}

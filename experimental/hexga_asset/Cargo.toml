@@ -12,7 +12,17 @@ description = "A crossplatform way to load file, and factorize them into asset, 
 categories = ["filesystem", "encoding", "data-structures"]
 
 [features]
-default = ["serde", "serde_rc", "hexga_encoding_derive"]
+default = ["serde", "serde_rc", "hexga_encoding_derive", "int_are_32_bits", "float_are_32_bits"]
+
+int_are_8_bits    = ["hexga_time/int_are_8_bits"]
+int_are_16_bits   = ["hexga_time/int_are_16_bits"]
+int_are_32_bits   = ["hexga_time/int_are_32_bits"]
+int_are_64_bits   = ["hexga_time/int_are_64_bits"]
+int_are_size_bits = ["hexga_time/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_time/float_are_32_bits"]
+float_are_64_bits   = ["hexga_time/float_are_64_bits"]
+float_are_size_bits = ["hexga_time/float_are_size_bits"]
 
 serde = ["dep:serde", "hexga_io/serde", "hexga_encoding/serde", "hexga_core/serde", "hexga_utils/serde"]
 serde_rc = ["serde/rc",  "hexga_io/serde_rc", "hexga_encoding/serde_rc", "hexga_core/serde_rc", "hexga_utils/serde_rc"]
@@ -27,3 +37,4 @@ hexga_encoding.workspace = true
 #hexga_save.workspace = true
 hexga_utils.workspace = true
 hexga_core.workspace = true
+hexga_time.workspace = true

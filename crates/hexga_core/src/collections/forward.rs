@@ -1,7 +1,7 @@
 use super::*;
 use crate::utils::DoubleDerefOption;
 
-macro_rules! forward_read {
+macro_rules! forward_collection_read {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, $read:path) => {
         impl<$($parameters)*, Output: ?Sized> Collection<Output> for $wrapper
         where $inner: Collection<Output>,
@@ -40,33 +40,43 @@ macro_rules! forward_read {
             }
         }
 
-        forward_peek!([$($parameters)*] $wrapper => $inner, $read, First, first);
-        forward_peek!([$($parameters)*] $wrapper => $inner, $read, Last, last);
+        forward_collection_peek!([$($parameters)*] $wrapper => $inner, $read, First, first);
+        forward_collection_peek!([$($parameters)*] $wrapper => $inner, $read, Last, last);
 
-        forward_inspect!([$($parameters)*] $wrapper => $inner, $read);
+        forward_collection_inspect!([$($parameters)*] $wrapper => $inner, $read);
     };
 }
 
-macro_rules! forward_inspect {
+/// Forward the collection traits that read a collection ([`Length`], [`Capacity`]...)
+/// from a wrapper to its inner collection, accessed with `$read(&wrapper)` (ex: a lock guard).
+///
+/// ```ignore
+/// forward_collection_inspect!([C] MyWrapper<C> => C, MyWrapper::read);
+/// ```
+///
+/// The generic parameters of the wrapper can't be named `T` (used by the generated impls).
+#[doc(hidden)]
+#[macro_export]
+macro_rules! forward_collection_inspect {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, $read:path) => {
-        impl<$($parameters)*> Length for $wrapper
-        where $inner: Length,
+        impl<$($parameters)*> $crate::collections::Length for $wrapper
+        where $inner: $crate::collections::Length,
         {
-            fn len(&self) -> usize { Length::len(&*$read(self)) }
-            fn is_empty(&self) -> bool { Length::is_empty(&*$read(self)) }
+            fn len(&self) -> usize { $crate::collections::Length::len(&*$read(self)) }
+            fn is_empty(&self) -> bool { $crate::collections::Length::is_empty(&*$read(self)) }
         }
 
-        impl<$($parameters)*, T> Capacity<T> for $wrapper
-        where $inner: Capacity<T>,
+        impl<$($parameters)*, T> $crate::collections::Capacity<T> for $wrapper
+        where $inner: $crate::collections::Capacity<T>,
         {
-            fn capacity(&self) -> usize { Capacity::capacity(&*$read(self)) }
+            fn capacity(&self) -> usize { $crate::collections::Capacity::capacity(&*$read(self)) }
         }
 
-        impl<$($parameters)*> CollectionBijective for $wrapper where $inner: CollectionBijective {}
+        impl<$($parameters)*> $crate::collections::CollectionBijective for $wrapper where $inner: $crate::collections::CollectionBijective {}
     };
 }
 
-macro_rules! forward_peek {
+macro_rules! forward_collection_peek {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, $read:path, $trait:ident, $method:ident) => {
         impl<$($parameters)*, Idx> $trait<Idx> for $wrapper
         where $inner: $trait<Idx>,
@@ -80,7 +90,7 @@ macro_rules! forward_peek {
     };
 }
 
-macro_rules! forward_mut_peek {
+macro_rules! forward_collection_mut_peek {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, ($receiver:ident => $access:expr), $trait:ident, $method:ident) => {
         impl<$($parameters)*, Idx> $trait<Idx> for $wrapper
         where $inner: $trait<Idx>,
@@ -94,7 +104,7 @@ macro_rules! forward_mut_peek {
     };
 }
 
-macro_rules! forward_write {
+macro_rules! forward_collection_write {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, ($receiver:ident => $access:expr)) => {
         impl<$($parameters)*, Output: ?Sized> CollectionMut<Output> for $wrapper
         where $inner: CollectionMut<Output>,
@@ -146,103 +156,117 @@ macro_rules! forward_write {
             }
         }
 
-        forward_mut_peek!([$($parameters)*] $wrapper => $inner, ($receiver => $access), FirstMut, first_mut);
-        forward_mut_peek!([$($parameters)*] $wrapper => $inner, ($receiver => $access), LastMut, last_mut);
+        forward_collection_mut_peek!([$($parameters)*] $wrapper => $inner, ($receiver => $access), FirstMut, first_mut);
+        forward_collection_mut_peek!([$($parameters)*] $wrapper => $inner, ($receiver => $access), LastMut, last_mut);
 
-        forward_edit!([$($parameters)*] $wrapper => $inner, ($receiver => $access));
+        forward_collection_edit!([$($parameters)*] $wrapper => $inner, ($receiver => $access));
     };
 }
 
-macro_rules! forward_edit {
+/// Forward the collection traits that modify a collection ([`Push`], [`Pop`], [`Clear`], [`Insert`], [`Remove`]...)
+/// from a wrapper to its inner collection, accessed with `$access` (ex: a lock guard).
+///
+/// ```ignore
+/// forward_collection_edit!([C] MyWrapper<C> => C, (wrapper => wrapper.write()));
+/// ```
+///
+/// The generic parameters of the wrapper can't be named `T`, `K`, `V` or `Idx` (used by the generated impls).
+#[doc(hidden)]
+#[macro_export]
+macro_rules! forward_collection_edit {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, ($receiver:ident => $access:expr)) => {
-        forward_push!([$($parameters)*] $wrapper => $inner, ($receiver => $access), Push, push, TryPush, try_push);
-        forward_push!([$($parameters)*] $wrapper => $inner, ($receiver => $access), PushFront, push_front, TryPushFront, try_push_front);
-        forward_pop!([$($parameters)*] $wrapper => $inner, ($receiver => $access), Pop, pop);
-        forward_pop!([$($parameters)*] $wrapper => $inner, ($receiver => $access), PopFront, pop_front);
+        $crate::forward_collection_push!([$($parameters)*] $wrapper => $inner, ($receiver => $access), Push, push, TryPush, try_push);
+        $crate::forward_collection_push!([$($parameters)*] $wrapper => $inner, ($receiver => $access), PushFront, push_front, TryPushFront, try_push_front);
+        $crate::forward_collection_pop!([$($parameters)*] $wrapper => $inner, ($receiver => $access), Pop, pop);
+        $crate::forward_collection_pop!([$($parameters)*] $wrapper => $inner, ($receiver => $access), PopFront, pop_front);
 
-        impl<$($parameters)*> Clear for $wrapper where $inner: Clear {
-            fn clear(&mut self) { Clear::clear(&mut *{ let $receiver = self; $access }) }
+        impl<$($parameters)*> $crate::collections::Clear for $wrapper where $inner: $crate::collections::Clear {
+            fn clear(&mut self) { $crate::collections::Clear::clear(&mut *{ let $receiver = self; $access }) }
         }
 
-        impl<$($parameters)*, T> Reserve<T> for $wrapper where $inner: Reserve<T> {
-            type Error = <$inner as Reserve<T>>::Error;
-            fn reserve(&mut self, additional: usize) { Reserve::reserve(&mut *{ let $receiver = self; $access }, additional) }
-            fn reserve_exact(&mut self, additional: usize) { Reserve::reserve_exact(&mut *{ let $receiver = self; $access }, additional) }
+        impl<$($parameters)*, T> $crate::collections::Reserve<T> for $wrapper where $inner: $crate::collections::Reserve<T> {
+            type Error = <$inner as $crate::collections::Reserve<T>>::Error;
+            fn reserve(&mut self, additional: usize) { $crate::collections::Reserve::reserve(&mut *{ let $receiver = self; $access }, additional) }
+            fn reserve_exact(&mut self, additional: usize) { $crate::collections::Reserve::reserve_exact(&mut *{ let $receiver = self; $access }, additional) }
             fn try_reserve(&mut self, additional: usize) -> Result<(), Self::Error> {
-                Reserve::try_reserve(&mut *{ let $receiver = self; $access }, additional)
+                $crate::collections::Reserve::try_reserve(&mut *{ let $receiver = self; $access }, additional)
             }
             fn try_reserve_exact(&mut self, additional: usize) -> Result<(), Self::Error> {
-                Reserve::try_reserve_exact(&mut *{ let $receiver = self; $access }, additional)
+                $crate::collections::Reserve::try_reserve_exact(&mut *{ let $receiver = self; $access }, additional)
             }
         }
 
-        impl<$($parameters)*, T> Shrink<T> for $wrapper where $inner: Shrink<T> {
-            fn shrink_to_fit(&mut self) { Shrink::shrink_to_fit(&mut *{ let $receiver = self; $access }) }
-            fn shrink_to(&mut self, minimum: usize) { Shrink::shrink_to(&mut *{ let $receiver = self; $access }, minimum) }
+        impl<$($parameters)*, T> $crate::collections::Shrink<T> for $wrapper where $inner: $crate::collections::Shrink<T> {
+            fn shrink_to_fit(&mut self) { $crate::collections::Shrink::shrink_to_fit(&mut *{ let $receiver = self; $access }) }
+            fn shrink_to(&mut self, minimum: usize) { $crate::collections::Shrink::shrink_to(&mut *{ let $receiver = self; $access }, minimum) }
         }
 
-        impl<$($parameters)*, T> Truncate<T> for $wrapper where $inner: Truncate<T> {
-            fn truncate(&mut self, len: usize) { Truncate::truncate(&mut *{ let $receiver = self; $access }, len) }
+        impl<$($parameters)*, T> $crate::collections::Truncate<T> for $wrapper where $inner: $crate::collections::Truncate<T> {
+            fn truncate(&mut self, len: usize) { $crate::collections::Truncate::truncate(&mut *{ let $receiver = self; $access }, len) }
         }
 
-        impl<$($parameters)*, T> RetainMut<T> for $wrapper where $inner: RetainMut<T> {
+        impl<$($parameters)*, T> $crate::collections::RetainMut<T> for $wrapper where $inner: $crate::collections::RetainMut<T> {
             fn retain_mut<Predicate: FnMut(&mut T) -> bool>(&mut self, f: Predicate) {
-                RetainMut::retain_mut(&mut *{ let $receiver = self; $access }, f)
+                $crate::collections::RetainMut::retain_mut(&mut *{ let $receiver = self; $access }, f)
             }
         }
 
-        impl<$($parameters)*, K, V> Insert<K, V> for $wrapper where $inner: Insert<K, V> {
+        impl<$($parameters)*, K, V> $crate::collections::Insert<K, V> for $wrapper where $inner: $crate::collections::Insert<K, V> {
             fn insert(&mut self, key: K, value: V) -> Option<V> {
-                Insert::insert(&mut *{ let $receiver = self; $access }, key, value)
+                $crate::collections::Insert::insert(&mut *{ let $receiver = self; $access }, key, value)
             }
         }
 
-        impl<$($parameters)*, Idx> Remove<Idx> for $wrapper where $inner: Remove<Idx> {
-            type Output = <$inner as Remove<Idx>>::Output;
+        impl<$($parameters)*, Idx> $crate::collections::Remove<Idx> for $wrapper where $inner: $crate::collections::Remove<Idx> {
+            type Output = <$inner as $crate::collections::Remove<Idx>>::Output;
             fn remove(&mut self, index: Idx) -> Option<Self::Output> {
-                Remove::remove(&mut *{ let $receiver = self; $access }, index)
+                $crate::collections::Remove::remove(&mut *{ let $receiver = self; $access }, index)
             }
         }
 
-        impl<$($parameters)*> CollectionPushStableKey for $wrapper where $inner: CollectionPushStableKey {}
-        impl<$($parameters)*> CollectionPopStableKey for $wrapper where $inner: CollectionPopStableKey {}
-        impl<$($parameters)*> CollectionInsertStableKey for $wrapper where $inner: CollectionInsertStableKey {}
-        impl<$($parameters)*> CollectionRemoveStableKey for $wrapper where $inner: CollectionRemoveStableKey {}
-        impl<$($parameters)*> CollectionGetMutStableKey for $wrapper where $inner: CollectionGetMutStableKey {}
+        impl<$($parameters)*> $crate::collections::CollectionPushStableKey for $wrapper where $inner: $crate::collections::CollectionPushStableKey {}
+        impl<$($parameters)*> $crate::collections::CollectionPopStableKey for $wrapper where $inner: $crate::collections::CollectionPopStableKey {}
+        impl<$($parameters)*> $crate::collections::CollectionInsertStableKey for $wrapper where $inner: $crate::collections::CollectionInsertStableKey {}
+        impl<$($parameters)*> $crate::collections::CollectionRemoveStableKey for $wrapper where $inner: $crate::collections::CollectionRemoveStableKey {}
+        impl<$($parameters)*> $crate::collections::CollectionGetMutStableKey for $wrapper where $inner: $crate::collections::CollectionGetMutStableKey {}
 
     };
 }
 
-macro_rules! forward_push {
+#[doc(hidden)]
+#[macro_export]
+macro_rules! forward_collection_push {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, ($receiver:ident => $access:expr), $trait:ident, $method:ident, $try_trait:ident, $try_method:ident) => {
-        impl<$($parameters)*, T> $trait<T> for $wrapper where $inner: $trait<T> {
-            type Output = <$inner as $trait<T>>::Output;
+        impl<$($parameters)*, T> $crate::collections::$trait<T> for $wrapper where $inner: $crate::collections::$trait<T> {
+            type Output = <$inner as $crate::collections::$trait<T>>::Output;
             fn $method(&mut self, value: T) -> Self::Output {
-                $trait::$method(&mut *{ let $receiver = self; $access }, value)
+                $crate::collections::$trait::$method(&mut *{ let $receiver = self; $access }, value)
             }
         }
 
-        impl<$($parameters)*, T> $try_trait<T> for $wrapper where $inner: $try_trait<T> {
-            type Error = <$inner as $try_trait<T>>::Error;
+        impl<$($parameters)*, T> $crate::collections::$try_trait<T> for $wrapper where $inner: $crate::collections::$try_trait<T> {
+            type Error = <$inner as $crate::collections::$try_trait<T>>::Error;
             fn $try_method(&mut self, value: T) -> Result<Self::Output, Self::Error> {
-                $try_trait::$try_method(&mut *{ let $receiver = self; $access }, value)
+                $crate::collections::$try_trait::$try_method(&mut *{ let $receiver = self; $access }, value)
             }
         }
     };
 }
 
-macro_rules! forward_pop {
+#[doc(hidden)]
+#[macro_export]
+macro_rules! forward_collection_pop {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, ($receiver:ident => $access:expr), $trait:ident, $method:ident) => {
-        impl<$($parameters)*, T> $trait<T> for $wrapper where $inner: $trait<T> {
+        impl<$($parameters)*, T> $crate::collections::$trait<T> for $wrapper where $inner: $crate::collections::$trait<T> {
             fn $method(&mut self) -> Option<T> {
-                $trait::$method(&mut *{ let $receiver = self; $access })
+                $crate::collections::$trait::$method(&mut *{ let $receiver = self; $access })
             }
         }
     };
 }
 
-forward_read!([G: Deref<Target = Option<C>>, C] DoubleDerefOption<G, C> => C, Deref::deref);
-forward_write!([G: DerefMut<Target = Option<C>>, C] DoubleDerefOption<G, C> => C, (guard => DerefMut::deref_mut(guard)));
+forward_collection_read!([G: Deref<Target = Option<C>>, C] DoubleDerefOption<G, C> => C, Deref::deref);
+forward_collection_write!([G: DerefMut<Target = Option<C>>, C] DoubleDerefOption<G, C> => C, (guard => DerefMut::deref_mut(guard)));
 
 #[cfg(feature = "std")]
 mod guarded;

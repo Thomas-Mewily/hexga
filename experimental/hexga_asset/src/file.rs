@@ -12,7 +12,7 @@ where
     /// If no path, it's just a value
     path: Option<PathBuf>,
     // Always Some. Is only used for Self::into_value()
-    value: Option<Dirty<T>>,
+    value: Option<DirtyTime<T>>,
     phantom: PhantomData<FS>,
 }
 
@@ -42,6 +42,7 @@ where
 }
 */
 
+/// Serialize the portable path (see [`GetPath`]) if the file has one, otherwise the value (same as [`AssetIn`]).
 #[cfg(feature = "serde")]
 impl<T, FS> Serialize for FileIn<T, FS>
 where
@@ -52,13 +53,15 @@ where
     where
         S: Serializer,
     {
-        let mut state = serializer.serialize_struct("FileDataIn", 2)?;
-        state.serialize_field("path", &self.path)?;
-        state.serialize_field("value", &self.value)?;
-        state.end()
+        match &self.path {
+            Some(path) => AssetLocation::Path(path.to_portable_path()),
+            None => AssetLocation::Value(self.value()),
+        }
+        .serialize(serializer)
     }
 }
 
+/// Load the file if a path was serialized, otherwise use the serialized value.
 #[cfg(feature = "serde")]
 impl<'de, T, FS> Deserialize<'de> for FileIn<T, FS>
 where
@@ -69,18 +72,10 @@ where
     where
         D: Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        struct FileDataIn<T> {
-            path: Option<PathBuf>,
-            value: Option<Dirty<T>>,
+        match AssetLocation::<T, PathBuf>::deserialize(deserializer)? {
+            AssetLocation::Path(path) => Self::load(path).map_err(|e| serde::de::Error::custom(e.to_debug())),
+            AssetLocation::Value(value) => Ok(Self::from_value(value)),
         }
-
-        let helper = FileDataIn::deserialize(deserializer)?;
-        Ok(super::FileIn {
-            path: helper.path,
-            value: helper.value,
-            phantom: PhantomData,
-        })
     }
 }
 
@@ -153,7 +148,7 @@ where
     }
 }
 
-impl<T, FS> Reload for FileIn<T, FS>
+impl<T, FS> HotReload for FileIn<T, FS>
 where
     FS: FileSystemProvider,
     T: Load + Save,
@@ -161,42 +156,46 @@ where
     type Ok = ();
     type Error = FileError;
 
-    fn try_reload(&mut self) -> Result<Self::Ok, Self::Error> {
+    /// Reload the value from the file system, discarding the unsaved changes.
+    ///
+    /// The reloaded file is not dirty: it won't be written back when dropped.
+    /// If the reload fail, nothing is changed.
+    fn try_hot_reload(&mut self) -> Result<Self::Ok, Self::Error> {
         let Some(path) = &self.path else {
             return Ok(());
         };
 
-        match T::load_from_fs(&mut FS::file_system(), path) {
-            Ok(v) => {
-                *self.value_mut() = v;
-                Ok(())
-            }
-            Err(e) => {
-                if e.is_io() && path.extension().is_some() {
-                    // Maybe the extension was changed
-                    let resolved = FS::file_system()
-                        .resolve_path(path.with_extension(""))
-                        .map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
-                    if *path != resolved {
-                        match T::load_from_fs(&mut FS::file_system(), &resolved) {
-                            Ok(v) => {
-                                *self.value_mut() = v;
-                                let _ = self.set_path(Some(resolved));
-                                Ok(())
-                            }
-                            Err(e) => {
-                                // Still change the path
-                                let _ = self.set_path(Some(resolved));
-                                Err(e)
-                            }
-                        }
-                    } else {
-                        Err(e)
-                    }
-                } else {
-                    Err(e)
-                }
-            }
+        let (value, new_path) = reload_from_fs::<T, FS>(path)?;
+        if let Some(new_path) = new_path {
+            self.path = Some(new_path);
+        }
+        self.value = Some(DirtyTime::new(value, false));
+        Ok(())
+    }
+}
+
+impl<T, FS> TimeLastChange for FileIn<T, FS>
+where
+    FS: FileSystemProvider,
+    T: Load + Save,
+{
+    /// When the value was initialized (loaded / reloaded) or mutated for the last time.
+    fn last_time_change(&self) -> Time {
+        self.value.as_ref().unwrap().last_time_change()
+    }
+}
+
+impl<T, FS> FileIn<T, FS>
+where
+    FS: FileSystemProvider,
+    T: Load + Save,
+{
+    /// `path` must already be an asset path (see [`asset_path`]).
+    fn new(path: Option<PathBuf>, value: DirtyTime<T>) -> Self {
+        Self {
+            path,
+            value: Some(value),
+            phantom: PhantomData,
         }
     }
 }
@@ -207,12 +206,18 @@ where
     T: Load + Save,
 {
     type Output = Self;
+
+    fn from_path_and_fn<F>(path: Option<PathBuf>, init: F) -> FileResult<Self::Output>
+    where
+        F: FnOnce(Option<&mut PathBuf>) -> FileResult<T>,
+    {
+        let mut path = path.map(asset_path::<T, FS, _>);
+        let value = init(path.as_mut())?;
+        Ok(Self::new(path, DirtyTime::new(value, false)))
+    }
+
     fn from_path_and_value(path: Option<PathBuf>, value: T) -> Self::Output {
-        Self {
-            path,
-            value: Some(Dirty::new(value)),
-            phantom: PhantomData,
-        }
+        Self::new(path.map(asset_path::<T, FS, _>), DirtyTime::new(value, false))
     }
 }
 
@@ -264,15 +269,15 @@ where
 
 impl<T, FS> Wrapper for FileIn<T, FS>
 where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
+    FS: FileSystemProvider,
+    T: Load + Save,
 {
     type Inside = (Option<PathBuf>, T);
 }
 impl<T, FS> WrapperNew for FileIn<T, FS>
 where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
+    FS: FileSystemProvider,
+    T: Load + Save,
 {
     fn new_wrapper(value: Self::Inside) -> Self {
         Self::from_path_and_value(value.0, value.1)
@@ -280,8 +285,8 @@ where
 }
 impl<T, FS> WrapperIntoInner for FileIn<T, FS>
 where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async,
+    FS: FileSystemProvider,
+    T: Load + Save,
 {
     fn into_inner(self) -> Self::Inside {
         self.into_path_and_value()
@@ -289,8 +294,8 @@ where
 }
 impl<T, FS> WrapperTryIntoInnerOrClone for FileIn<T, FS>
 where
-    FS: FileSystemProvider + Async,
-    T: Load + Save + Async + Clone,
+    FS: FileSystemProvider,
+    T: Load + Save,
 {
     fn into_inner_or_clone(self) -> Self::Inside {
         self.into_path_and_value()
@@ -411,7 +416,33 @@ where
     T: Load + Save,
 {
     fn get_path(&self) -> Option<PathBuf> {
-        self.path.clone()
+        self.path.as_ref().map(|path| path.to_portable_path())
+    }
+}
+impl<T, FS> GetPlatformPath for FileIn<T, FS>
+where
+    FS: FileSystemProvider,
+    T: Load + Save,
+{
+    fn get_platform_path(&self) -> Option<PathBuf> {
+        FS::file_system().platform_path(self.path.as_ref()?).ok()
+    }
+}
+impl<T, FS> SetPlatformPath for FileIn<T, FS>
+where
+    FS: FileSystemProvider,
+    T: Load + Save,
+{
+    /// See [`SetPath::set_path`].
+    fn set_platform_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
+        let path = path.map(|path| FS::file_system().path_from_platform(path)).transpose()?;
+        self.set_path(path)
+    }
+
+    /// See [`SetPath::rename_path`].
+    fn rename_platform_path<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
+        let to = FS::file_system().path_from_platform(to)?;
+        self.rename_path(to)
     }
 }
 impl<T, FS> SetPath for FileIn<T, FS>
@@ -419,37 +450,33 @@ where
     FS: FileSystemProvider,
     T: Load + Save,
 {
+    /// Unlike [`AssetIn`], it doesn't check if a file (or another [`FileIn`]) already use this path.
     fn set_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
-        let path = path.as_ref().map(|p| p.as_ref());
-        self.path = match path {
-            Some(p) => match FS::file_system().resolve_path(p) {
-                Ok(resolved) => Some(resolved),
-                Err(_) => Some(p.to_path_buf()),
-            },
-            None => None,
-        };
+        let path = path.map(|p| asset_path::<T, FS, _>(p));
+        if self.path == path {
+            return Ok(());
+        }
+        self.path = path;
         self.mark_dirty();
         Ok(())
     }
 
+    /// Unlike [`AssetIn`], it doesn't check if a file (or another [`FileIn`]) already use the destination:
+    /// an existing file at the destination is overwritten.
     fn rename_path<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
-        let path = match &self.path {
-            Some(path) => path,
-            None => {
-                return self.set_path(Some(to));
-            }
-        };
-        let dest = to.as_ref();
-        match FS::file_system().rename(path, dest) {
-            Ok(path) => {
-                let _ = self.set_path(Some(path));
-                Ok(())
-            }
-            Err(e) => {
-                let _ = self.set_path(Some(dest.to_path_buf()));
-                Err(e)
-            }
+        let dest = asset_path::<T, FS, _>(to);
+        if self.path.as_ref() == Some(&dest) {
+            return Ok(());
         }
+
+        let renamed = match &self.path {
+            Some(path) => FS::file_system().rename_at(path, &dest),
+            None => Ok(()),
+        };
+        // Even if the rename failed, the file now use the destination (it will be saved there).
+        self.path = Some(dest);
+        self.mark_dirty();
+        renamed
     }
 }
 

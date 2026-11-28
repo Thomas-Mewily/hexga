@@ -11,7 +11,7 @@ pub trait PersistantValue<T> : Persistant + Into<T>
 }
 */
 
-trait_marker!(Persistant: Saveable + GetPath + SetPath + Reload);
+trait_marker!(Persistant: Saveable + GetPath + SetPath + HotReload);
 
 pub trait Saveable {
     /// Attempts to save the value, but may skip the operation if no changes have been made.

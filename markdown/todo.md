@@ -77,4 +77,29 @@ use Hexga singleton.
 Move hexga singleton into a standalone crate, move the shared trait into hexga_core_utils if needed.
 
 TracedAllocator<A: Allocator=???> -> track how many alloc active and how many bytes
-LoggedAllocato<A>  => log it
+LoggedAllocator<A>  => log it / print it
+
+
+
+FsAsync
+AssetAsync
+
+Grid and Image = same type with one more generic parameter /trait (that delegate the serde impl)
+Grid : make the API for bijection
+
+
+Todo: import InternedStr, InternedByte, InternedByteStr, ByteStr
+
+
+// for asset, making the permission and the fs in the same generic type is a bad idea I guess ?
+// Just keep the FS, while keeping the permission (idk, thread local ?)
+// This allow to remove duplicate like:
+// Same FS, different origin
+// Idk, need to think about it. An asset always know where it's base file system is (can be interned?)
+
+
+AssetData, AssetGlobal
+AssetsOfTypeData, AssetsOfType, AssetsOfTypeIn
+
+
+Guarded + GuardedMut: edit the trait to also include non blocking guard. 

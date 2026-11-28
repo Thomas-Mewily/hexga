@@ -11,11 +11,14 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 mod time;
 pub use time::*;
 
+mod change;
+pub use change::*;
+
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{Duration, DurationOf, Time, TimeOf};
 }
 
 pub mod traits {
-    pub use super::{TimeNow, ToTime, ToTimeComposite};
+    pub use super::{TimeNow, ToTime, ToTimeComposite, TimeLastChange};
 }
