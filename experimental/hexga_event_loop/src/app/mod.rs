@@ -18,6 +18,8 @@ pub use theme::*;
 mod event_loop;
 pub use event_loop::*;
 
+pub use hexga_event::{EventHandler, EventResult};
+
 pub mod experimental {
     use super::*;
 
@@ -30,7 +32,8 @@ pub mod experimental {
 }
 
 pub mod prelude {
-    pub use super::app::EventLoop;
+    pub use super::app::{EventLoop, EventLoopMessage};
+    pub use super::EventResult;
     pub use super::event::{AppEvent, AppFlow, AppMessage};
     pub use super::runner::{AppControlFlow, AppShortcut, EventLoopParam};
     pub use super::theme::AppTheme;
@@ -42,7 +45,8 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::app::{App, AppSendEvent};
+    pub use super::app::AppSendEvent;
+    pub use hexga_event::traits::*;
     pub use super::event::IAppEvent;
     pub use super::runner::{AppRunRaw, WithAppParam, WithAppShortcut};
     pub use super::spawn::AsyncSpawn;

@@ -94,4 +94,6 @@ pub mod prelude {
 
 pub mod traits {
     pub(crate) use super::WindowInitGpu;
+    /// Window title, icon... Implemented by [`AppParam`](crate::app::AppParam).
+    pub use hexga_event_loop::window::traits::WindowAttribute;
 }

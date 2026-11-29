@@ -19,6 +19,7 @@ use std::sync::{Arc, LazyLock};
 
 pub use hexga::*;
 pub use hexga_event_loop as event_loop;
+pub use hexga_engine_macro::main;
 pub mod app;
 pub mod experimental;
 pub mod graphics;

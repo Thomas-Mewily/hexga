@@ -8,6 +8,7 @@ pub struct AppParam {
     pub event_loop: EventLoopParam,
 }
 
+
 impl WithAppParam for AppParam {
     fn control_flow(&self) -> hexga_event_loop::app::AppControlFlow {
         self.event_loop.control_flow()
@@ -173,5 +174,36 @@ impl WindowAttribute for AppParam {
     fn set_icon(&mut self, icon: impl Into<Option<Image>>) -> &mut Self {
         self.window.set_icon(icon);
         self
+    }
+}
+
+
+
+/// What `#[hexga_engine::main(...)]` accepts to configure the app:
+/// an [`AppParam`], a function returning one (macroquad style), or a window title.
+pub trait IntoAppParam {
+    fn into_app_param(self) -> AppParam;
+}
+impl IntoAppParam for AppParam {
+    fn into_app_param(self) -> AppParam {
+        self
+    }
+}
+impl<F> IntoAppParam for F
+where
+    F: FnOnce() -> AppParam,
+{
+    fn into_app_param(self) -> AppParam {
+        self()
+    }
+}
+impl IntoAppParam for &str {
+    fn into_app_param(self) -> AppParam {
+        AppParam::default().with_title(self.to_owned())
+    }
+}
+impl IntoAppParam for String {
+    fn into_app_param(self) -> AppParam {
+        AppParam::default().with_title(self)
     }
 }

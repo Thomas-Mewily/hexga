@@ -27,3 +27,8 @@ I want App follow that phylosophi but i'm not sure how.
 Also, every component can't be updated / draw on their own, they need some context. Should the context be part of the App trait and receive &mut Ctx ? Or should the context be stored inside self (self = &mut Data + &mut Context) ? or any other idea (but no singleton), while also making the macro #[hexga::main]  work ?
 
 I like your #[hexga::main] and receving the next_frame (next_frame need to be part inside a ZST idk how to nameit AppLoop ? AppLoop.next_frame(); }
+
+
+
+
+make GpuError log and exit instead of panicking

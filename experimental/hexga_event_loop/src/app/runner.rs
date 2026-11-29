@@ -170,7 +170,7 @@ impl From<AppControlFlow> for ::winit::event_loop::ControlFlow {
 }
 
 /// Run the app from an OS pov, but the user need to manually initialize all the other system like the window, the rendering...
-pub trait AppRunRaw<CustomEvent = ()>: for<'a> App<CustomEvent, EventLoop<'a, CustomEvent>> + Sized + 'static
+pub trait AppRunRaw<CustomEvent = ()>: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError> + Sized + 'static
 where
     CustomEvent: IAppEvent,
 {
@@ -220,14 +220,14 @@ where
 
 impl<S, CustomEvent> AppRunRaw<CustomEvent> for S
 where
-    S: for<'a> App<CustomEvent, EventLoop<'a, CustomEvent>> + Sized + 'static,
+    S: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError> + Sized + 'static,
     CustomEvent: IAppEvent,
 {
 }
 
 struct AppRunner<A, CustomEvent>
 where
-    A: for<'a> App<CustomEvent, EventLoop<'a, CustomEvent>>,
+    A: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
     CustomEvent: IAppEvent,
 {
     event_handler: A,
@@ -238,7 +238,7 @@ where
 
 impl<A, CustomEvent> AppSendEvent<AppEvent> for AppRunner<A, CustomEvent>
 where
-    A: for<'a> App<CustomEvent, EventLoop<'a, CustomEvent>>,
+    A: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
     CustomEvent: IAppEvent,
 {
     fn send_event(&self, ev: AppEvent) -> ProxyResult {
@@ -246,9 +246,9 @@ where
     }
 }
 
-impl<EventHandler, CustomEvent> AppRunner<EventHandler, CustomEvent>
+impl<H, CustomEvent> AppRunner<H, CustomEvent>
 where
-    EventHandler: for<'a> App<CustomEvent, EventLoop<'a, CustomEvent>>,
+    H: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
     CustomEvent: IAppEvent,
 {
     fn event(&mut self, active: &WinitEventLoopActive, ev: impl Into<AppMessage<CustomEvent>>) {
@@ -341,39 +341,36 @@ where
         }
     }
 
-    fn app<F, O>(&mut self, active: &WinitEventLoopActive, f: F) -> O
-    where
-        F: FnOnce(&mut EventHandler, &mut EventLoop<CustomEvent>) -> O,
-    {
-        let mut event_loop = EventLoop::new(active, &mut self.state, &self.proxy);
-        f(&mut self.event_handler, &mut event_loop)
-    }
-
+    /// Send the message to the event handler. Return the message if it was not consumed.
+    ///
+    /// If the event handler fails, the event loop exits.
     fn dispatch(&mut self, active: &WinitEventLoopActive, message: AppMessage<CustomEvent>) -> Option<AppMessage<CustomEvent>> {
-        self.app(active, |handler, event_loop| handler.message(message, event_loop))
+        let event_loop = EventLoop::new(active, &mut self.state, &self.proxy);
+        match self.event_handler.handle_event(EventLoopMessage::new(message, event_loop)) {
+            Ok(unconsumed) => unconsumed.map(|m| m.message),
+            Err(err) => {
+                error!("event handler failed: {err:?}, exiting the event loop");
+                active.exit();
+                None
+            }
+        }
     }
 }
-impl<EventHandler, CustomEvent> ::winit::application::ApplicationHandler<AppMessage<CustomEvent>> for AppRunner<EventHandler, CustomEvent>
+impl<H, CustomEvent> ::winit::application::ApplicationHandler<AppMessage<CustomEvent>> for AppRunner<H, CustomEvent>
 where
-    EventHandler: for<'a> App<CustomEvent, EventLoop<'a, CustomEvent>>,
+    H: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
     CustomEvent: IAppEvent,
 {
     fn resumed(&mut self, active: &WinitEventLoopActive) {
-        self.app(active, |event_handler, event_loop| {
-            event_handler.message(AppMessage::Flow(AppFlow::Resume), event_loop);
-        });
+        self.dispatch(active, AppMessage::Flow(AppFlow::Resume));
     }
 
     fn suspended(&mut self, active: &WinitEventLoopActive) {
-        self.app(active, |event_handler, event_loop| {
-            event_handler.message(AppMessage::Flow(AppFlow::Pause), event_loop);
-        });
+        self.dispatch(active, AppMessage::Flow(AppFlow::Pause));
     }
 
     fn exiting(&mut self, active: &WinitEventLoopActive) {
-        self.app(active, |event_handler, event_loop| {
-            event_handler.message(AppMessage::Flow(AppFlow::Exit), event_loop);
-        });
+        self.dispatch(active, AppMessage::Flow(AppFlow::Exit));
     }
 
     fn about_to_wait(&mut self, active: &WinitEventLoopActive) {
@@ -381,9 +378,7 @@ where
         let dt = time - self.state.time;
         self.state.time = time;
 
-        self.app(active, |event_handler, event_loop| {
-            event_handler.message(AppMessage::Flow(AppFlow::Update(dt)), event_loop);
-        });
+        self.dispatch(active, AppMessage::Flow(AppFlow::Update(dt)));
     }
 
     fn user_event(&mut self, active: &WinitEventLoopActive, event: AppMessage<CustomEvent>) {
@@ -424,9 +419,7 @@ where
             winit::event::WindowEvent::Occluded(_) => todo!()
             */
             WinitWindowEvent::RedrawRequested => {
-                self.app(active, |event_handler, event_loop| {
-                    event_handler.message(AppMessage::Flow(AppFlow::Draw), event_loop);
-                });
+                self.dispatch(active, AppMessage::Flow(AppFlow::Draw));
             }
             WinitWindowEvent::ActivationTokenDone { serial, token } => {}
             WinitWindowEvent::Resized(physical_size) => {}

@@ -105,6 +105,29 @@ impl Clipboardable for AppState {
     }
 }
 
+/// The event received by a raw [`EventHandler`] run with [`AppRunRaw`].
+///
+/// It carries the [`EventLoop`] because some operations (like creating a window)
+/// are only possible while the winit event loop is active.
+#[derive(Debug)]
+pub struct EventLoopMessage<'a, Ev>
+where
+    Ev: IAppEvent,
+{
+    pub message: AppMessage<Ev>,
+    pub event_loop: EventLoop<'a, Ev>,
+}
+
+impl<'a, Ev> EventLoopMessage<'a, Ev>
+where
+    Ev: IAppEvent,
+{
+    pub fn new(message: AppMessage<Ev>, event_loop: EventLoop<'a, Ev>) -> Self {
+        Self { message, event_loop }
+    }
+}
+
+/*
 pub trait App<CustomEvent, Ctx>
 where
     CustomEvent: IAppEvent,
@@ -162,6 +185,7 @@ where
         let _ = ctx;
     }
 }
+*/
 
 
 /*

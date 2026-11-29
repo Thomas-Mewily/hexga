@@ -3,15 +3,8 @@ use hexga_engine::prelude::*;
 
 pub struct MyApp;
 
-impl<'a> App<(), AppCtx<'a>> for MyApp {
-    fn event(&mut self, ev: AppEvent, _ctx: &mut AppCtx<'a>) -> Option<AppEvent> {
-        println!("{:?}", ev);
-        None
-    }
-
-    fn update(&mut self, _dt: Duration, _ctx: &mut AppCtx<'a>) {}
-
-    fn draw(&mut self, _ctx: &mut AppCtx<'a>) {
+impl MyApp {
+    fn draw(&mut self) {
         //Pen.set_background_color(rgb(0.025, 0.035, 0.08));
 
         // RGB vertices blend into a smooth gradient across the triangle.
@@ -31,6 +24,19 @@ impl<'a> App<(), AppCtx<'a>> for MyApp {
         let _ = cyan.draw();
         let _ = orange.draw();
         */
+    }
+}
+
+impl EventHandler<AppMessage> for MyApp {
+    type Error = AppError;
+
+    fn handle_event(&mut self, message: AppMessage) -> EventResult<AppMessage, Self::Error> {
+        match message {
+            AppMessage::Event(ev) => println!("{:?}", ev),
+            AppMessage::Flow(AppFlow::Draw) => self.draw(),
+            _ => {}
+        }
+        Ok(None)
     }
 }
 

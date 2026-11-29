@@ -1,5 +1,6 @@
 //use crate::window::WindowInitGpu;
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 //pub type AppResult = AppResult;
 //pub type AppError = AppError;
@@ -9,8 +10,10 @@ use super::*;
 pub trait AppInit<A>: Fn() -> A + Async {}
 impl<S, A> AppInit<A> for S where S: Fn() -> A + Async {}
 
-pub trait AppRun: for<'a> App<(), AppCtx<'a>> + Sized + 'static //where CustomEvent: IAppEvent,
-{
+/// Run an [`EventHandler`] of [`AppMessage`] with the engine (window, gpu, graphics...).
+///
+/// If the handler returns an error, it is logged and the app exits.
+pub trait AppRun: EventHandler<AppMessage, Error: Debug> + Sized + 'static {
     fn run<F>(init: F) -> AppResult
     where
         F: AppInit<Self>,
@@ -24,25 +27,16 @@ pub trait AppRun: for<'a> App<(), AppCtx<'a>> + Sized + 'static //where CustomEv
     {
         let p = param.event_loop.clone();
         AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner { init, app: None, param, proxy }, p)
-        /*
-        AppRunner
-        {
-            init,
-            app: None,
-            param,
-            proxy: todo!(),
-        }
-        */
     }
 }
-impl<S> AppRun for S where S: for<'a> App<(), AppCtx<'a>> + Sized + 'static {} //, CustomEvent: IAppEvent {}
+impl<S> AppRun for S where S: EventHandler<AppMessage, Error: Debug> + Sized + 'static {}
 
-pub type AppCtx<'a> = ();
+//pub type AppCtx<'a> = ();
 
 pub(crate) struct AppRunner<F, A>
 where
     F: AppInit<A>,
-    A: for<'a> App<(), AppCtx<'a>>,
+    A: EventHandler<AppMessage, Error: Debug>,
 {
     init: F,
     app: Option<A>,
@@ -53,16 +47,28 @@ where
 impl<F, A> AppRunner<F, A>
 where
     F: AppInit<A>,
-    A: for<'a> App<(), AppCtx<'a>>,
+    A: EventHandler<AppMessage, Error: Debug>,
 {
     fn exit(&mut self) {
         WINDOW.reset();
         self.app = None;
     }
 
-    fn init_stuff_if_needed(&mut self) {
+    /// Send the message to the user app. Return the message if it was not consumed.
+    ///
+    /// If the app is not initialized yet, the message is dropped.
+    fn send(&mut self, message: AppMessage) -> AppResult<Option<AppMessage>> {
+        let Some(app) = &mut self.app else {
+            return Ok(None);
+        };
+        app.handle_event(message).map_err(|err| {
+            error!("app failed: {err:?}");
+        })
+    }
+
+    fn init_stuff_if_needed(&mut self) -> AppResult {
         self.init_graphics_if_needed();
-        self.init_app_if_needed();
+        self.init_app_if_needed()
     }
 
     fn init_graphics_if_needed(&mut self) {
@@ -81,103 +87,95 @@ where
         }
     }
 
-    fn init_app_if_needed(&mut self) {
+    fn init_app_if_needed(&mut self) -> AppResult {
         if self.app.is_some() || Gpu::is_not_init() {
-            return;
+            return Ok(());
         }
 
-        match WINDOW.try_get_mut() {
-            Ok(mut w) => {
-                if w.surface().is_some() {
-                    let mut app = (self.init)();
-                    app.message(AppMessage::Event(AppEvent::WindowOpen), &mut ());
-                    app.message(AppMessage::Flow(AppFlow::Resume), &mut ());
-                    self.app = Some(app);
-                    w.request_draw();
-                }
-            }
-            Err(e) => {}
+        let has_surface = WINDOW.try_get_mut().is_ok_and(|w| w.surface().is_some());
+        if !has_surface {
+            return Ok(());
         }
-    }
-}
 
-impl<F, A> Drop for AppRunner<F, A>
-where
-    F: AppInit<A>,
-    A: for<'a> App<(), AppCtx<'a>>,
-{
-    fn drop(&mut self) {
-        self.exit();
-    }
-}
-
-impl<'a, F, A> App<AppCustomEvent, AppInternalEventLoop<'a>> for AppRunner<F, A>
-where
-    F: AppInit<A>,
-    A: App<(), AppCtx<'a>>,
-{
-    fn update(&mut self, dt: Duration, _event_loop: &mut AppInternalEventLoop<'a>) {
-        if let Some(app) = &mut self.app {
-            app.message(AppMessage::Flow(AppFlow::Update(dt)), &mut ());
+        self.app = Some((self.init)());
+        self.send(AppMessage::Event(AppEvent::WindowOpen))?;
+        self.send(AppMessage::Flow(AppFlow::Resume))?;
+        if let Ok(mut w) = WINDOW.try_get_mut() {
+            w.request_draw();
         }
+        Ok(())
     }
 
-    fn draw(&mut self, _event_loop: &mut AppInternalEventLoop<'a>) {
-        if let Some(app) = &mut self.app {
-            if WINDOW.try_get_mut().ok().and_then(|window| window.surface().map(|_| ())).is_none() {
-                return;
-            }
-            if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
-                graphics.begin_draw();
-            } else {
-                return;
-            }
-            app.message(AppMessage::Flow(AppFlow::Draw), &mut ());
-            if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
-                graphics.end_draw();
-            }
-        }
-    }
-
-    fn message(&mut self, message: AppInternalMessage, event_loop: &mut AppInternalEventLoop<'a>) -> Option<AppInternalMessage> {
-        match message {
-            AppMessage::Custom(AppCustomEvent::SurfaceReady(surface)) => {
-                let mut window = WINDOW.try_get_mut().ok()?;
+    fn custom(&mut self, custom: AppCustomEvent) -> AppResult {
+        match custom {
+            AppCustomEvent::SurfaceReady(surface) => {
+                let Ok(mut window) = WINDOW.try_get_mut() else {
+                    return Ok(());
+                };
                 let size = window.size();
                 window.replace_surface(Some(GpuSurfaceConfigured::from_surface(surface, size)));
                 window.configure_surface();
                 window.request_draw();
                 drop(window);
-                self.init_stuff_if_needed();
-                None
+                self.init_stuff_if_needed()
             }
-            AppMessage::Custom(AppCustomEvent::GpuReady(gpu)) => {
+            AppCustomEvent::GpuReady(gpu) => {
                 hexga_graphics::gpu::experimental::GPU.init(gpu).ok_or_void().expect("Can't init the gpu");
                 assert!(Gpu::is_init());
-                self.init_stuff_if_needed();
-                None
+                self.init_stuff_if_needed()
             }
-            AppMessage::Custom(AppCustomEvent::GpuError(_)) => panic!("Can't init the gpu"),
-            message => self.dispatch_message(message, event_loop),
+            AppCustomEvent::GpuError(_) => panic!("Can't init the gpu"),
         }
     }
 
-    fn event(&mut self, ev: AppEvent, event_loop: &mut AppInternalEventLoop<'a>) -> Option<AppEvent> {
+    fn flow(&mut self, flow: AppFlow, event_loop: &mut AppInternalEventLoop<'_>) -> AppResult {
+        match flow {
+            AppFlow::Update(dt) => self.update(dt),
+            AppFlow::Draw => self.draw(),
+            AppFlow::Resume => self.resume(event_loop),
+            AppFlow::Pause => self.pause(),
+            AppFlow::Exit => self.on_exit(),
+        }
+    }
+
+    fn event(&mut self, ev: AppEvent) -> AppResult<Option<AppEvent>> {
         if matches!(ev, AppEvent::WindowResize(_))
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
             window.configure_surface();
         }
-        let Some(event) = self.app.as_mut()?.message(ev.into(), &mut ()) else {
-            return None;
-        };
-        match event {
-            AppMessage::Event(event) => Some(event),
-            _ => None,
+        match self.send(AppMessage::Event(ev))? {
+            Some(AppMessage::Event(event)) => Ok(Some(event)),
+            _ => Ok(None),
         }
     }
 
-    fn resume(&mut self, event_loop: &mut AppInternalEventLoop<'a>) {
+    fn update(&mut self, dt: Duration) -> AppResult {
+        self.send(AppMessage::Flow(AppFlow::Update(dt)))?;
+        Ok(())
+    }
+
+    fn draw(&mut self) -> AppResult {
+        if self.app.is_none() {
+            return Ok(());
+        }
+        if WINDOW.try_get_mut().ok().and_then(|window| window.surface().map(|_| ())).is_none() {
+            return Ok(());
+        }
+        if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
+            graphics.begin_draw();
+        } else {
+            return Ok(());
+        }
+        let result = self.send(AppMessage::Flow(AppFlow::Draw));
+        if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
+            graphics.end_draw();
+        }
+        result?;
+        Ok(())
+    }
+
+    fn resume(&mut self, event_loop: &mut AppInternalEventLoop<'_>) -> AppResult {
         let mut created = false;
         let mut window = WINDOW
             .init_from_fn(|| {
@@ -190,24 +188,70 @@ where
         if created || window.surface().is_none() {
             window.initialize_surface(&self.param.gpu, event_loop).expect("failed to init the surface");
         }
-        if let Some(app) = &mut self.app {
-            app.message(AppMessage::Flow(AppFlow::Resume), &mut ());
-        }
+        drop(window);
+
+        self.send(AppMessage::Flow(AppFlow::Resume))?;
+        Ok(())
     }
 
-    fn pause(&mut self, _event_loop: &mut AppInternalEventLoop<'a>) {
-        if let Some(app) = &mut self.app {
-            app.message(AppMessage::Flow(AppFlow::Pause), &mut ());
-        }
+    fn pause(&mut self) -> AppResult {
+        let result = self.send(AppMessage::Flow(AppFlow::Pause));
         if let Ok(mut window) = WINDOW.try_get_mut() {
             window.destroy_surface();
         }
+        result?;
+        Ok(())
     }
 
-    fn exit(&mut self, _event_loop: &mut AppInternalEventLoop<'a>) {
-        if let Some(app) = &mut self.app {
-            app.message(AppMessage::Flow(AppFlow::Exit), &mut ());
-        }
-        AppRunner::exit(self);
+    fn on_exit(&mut self) -> AppResult {
+        let result = self.send(AppMessage::Flow(AppFlow::Exit));
+        self.exit();
+        result?;
+        Ok(())
     }
+}
+
+impl<F, A> Drop for AppRunner<F, A>
+where
+    F: AppInit<A>,
+    A: EventHandler<AppMessage, Error: Debug>,
+{
+    fn drop(&mut self) {
+        self.exit();
+    }
+}
+
+impl<'a, F, A> EventHandler<AppInternalEventLoopMessage<'a>> for AppRunner<F, A>
+where
+    F: AppInit<A>,
+    A: EventHandler<AppMessage, Error: Debug>,
+{
+    type Error = AppError;
+
+    fn handle_event(&mut self, message: AppInternalEventLoopMessage<'a>) -> EventResult<AppInternalEventLoopMessage<'a>, Self::Error> {
+        let EventLoopMessage { message, mut event_loop } = message;
+        let unconsumed = match message {
+            AppMessage::Custom(custom) => {
+                self.custom(custom)?;
+                None
+            }
+            AppMessage::Flow(flow) => {
+                self.flow(flow, &mut event_loop)?;
+                None
+            }
+            AppMessage::Event(event) => self.event(event)?,
+        };
+        if EXIT_REQUESTED.swap(false, Ordering::Relaxed) {
+            event_loop.lib_winit_event_loop().exit();
+        }
+        Ok(unconsumed.map(|event| EventLoopMessage::new(AppMessage::Event(event), event_loop)))
+    }
+}
+
+/// Set when the engine must exit the event loop, e.g. when the main future of `#[hexga_engine::main]` returned.
+static EXIT_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// Exit the event loop after the current message.
+pub(crate) fn request_exit() {
+    EXIT_REQUESTED.store(true, Ordering::Relaxed);
 }
