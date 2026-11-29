@@ -231,7 +231,7 @@ fn emit_serde_code(
             #[allow(unexpected_cfgs)]
             #[cfg(feature = "serde")]
             #[derive(::serde::Serialize, ::serde::Deserialize)]
-            #[serde(rename_all = "lowercase")]
+            #[serde(rename_all = "snake_case")]
             #[doc(hidden)]
             struct #helper_struct_name {
                 #(#helper_fields,)*

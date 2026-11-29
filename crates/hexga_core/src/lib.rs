@@ -252,7 +252,6 @@ pub mod hexga_prelude {
         macros::prelude::*,
         marker::prelude::*,
         primitive::prelude::*,
-        byte_str::prelude::*,
         ptr::prelude::*,
         //run::*,
         utils::prelude::*,
@@ -269,7 +268,7 @@ pub mod hexga_prelude {
     pub(crate) use super::{primitive::*, ptr::*};
 
     #[cfg(feature = "std")]
-    pub use super::{io::prelude::*, singleton::prelude::*};
+    pub use super::{byte_str::prelude::*, io::prelude::*, singleton::prelude::*};
 }
 
 #[doc(hidden)]
@@ -302,7 +301,6 @@ pub mod hexga_traits {
         marker::traits::*,
         primitive::traits::*,
         */
-        byte_str::traits::*,
         ptr::traits::*,
         //run::*,
         utils::traits::*,
@@ -318,7 +316,8 @@ pub mod hexga_traits {
     };
 
     #[cfg(feature = "std")]
-    pub use super::io::traits::*;
+    #[allow(unused_imports)] // The byte_str traits module is currently empty.
+    pub use super::{byte_str::traits::*, io::traits::*};
 }
 
 #[doc(hidden)]

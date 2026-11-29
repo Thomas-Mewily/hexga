@@ -345,10 +345,11 @@ pub trait Trigo<T> {
     #[must_use]
     fn atan2(self, other: Self) -> T;
 }
-/// Generalized function and constant for floating point like `f32`, `f64`...
+/// Non official constants of the floats, used to implement generic code (angle, color, easing...).
 ///
-/// The func impl and documentation are copied from the Rust std because those are the same function, generalized in this trait
-pub trait Float: PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, Output = Self> + ClampUnit + Lerp<Self> + Trigo<Self> {
+/// Not in the prelude. Reachable through a [`Float`] bound, since it is a super trait of [`Float`].
+#[doc(hidden)]
+pub trait FloatConst: Sized {
     /// 2.
     #[doc(hidden)]
     const TWO: Self;
@@ -364,28 +365,35 @@ pub trait Float: PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, O
     /// 24.
     #[doc(hidden)]
     const TWENTY_FOUR: Self;
-
-    /// Archimedes' constant (π)
-    const PI: Self;
-
-    /// `2.0 * PI`
-    const TWO_PI: Self;
-    /// `0.5 * PI`
-    const HALF_PI: Self;
-
+    /// 4.
     #[doc(hidden)]
-    const ANGLE_ZERO_RADIAN: Self = Self::ZERO;
+    const FOUR: Self;
+    /// 8.
     #[doc(hidden)]
-    const ANGLE_FULL_RADIAN: Self = Self::TWO_PI;
+    const EIGHT: Self;
+    /// 10.
     #[doc(hidden)]
-    const ANGLE_HALF_RADIAN: Self = Self::PI;
+    const TEN: Self;
+    /// 16.
     #[doc(hidden)]
-    const ANGLE_FLAT_RADIAN: Self = Self::PI;
+    const SIXTEEN: Self;
+    /// 20.
     #[doc(hidden)]
-    const ANGLE_RIGHT_RADIAN: Self = Self::ANGLE_HALF_RADIAN;
+    const TWENTY: Self;
 
     #[doc(hidden)]
-    const ANGLE_ZERO_DEGREE: Self = Self::ZERO;
+    const ANGLE_ZERO_RADIAN: Self;
+    #[doc(hidden)]
+    const ANGLE_FULL_RADIAN: Self;
+    #[doc(hidden)]
+    const ANGLE_HALF_RADIAN: Self;
+    #[doc(hidden)]
+    const ANGLE_FLAT_RADIAN: Self;
+    #[doc(hidden)]
+    const ANGLE_RIGHT_RADIAN: Self;
+
+    #[doc(hidden)]
+    const ANGLE_ZERO_DEGREE: Self;
     #[doc(hidden)]
     const ANGLE_FULL_DEGREE: Self;
     #[doc(hidden)]
@@ -396,7 +404,7 @@ pub trait Float: PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, O
     const ANGLE_RIGHT_DEGREE: Self;
 
     #[doc(hidden)]
-    const ANGLE_ZERO_TURN: Self = Self::ZERO;
+    const ANGLE_ZERO_TURN: Self;
     #[doc(hidden)]
     const ANGLE_FULL_TURN: Self;
     #[doc(hidden)]
@@ -428,6 +436,56 @@ pub trait Float: PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, O
     const COLOR_300_DIV_360: Self;
     #[doc(hidden)]
     const COLOR_330_DIV_360: Self;
+
+    // Constants of the easing functions, see <https://easings.net>
+    #[doc(hidden)]
+    const EASING_BACK_C1: Self;
+    #[doc(hidden)]
+    const EASING_BACK_C2: Self;
+    #[doc(hidden)]
+    const EASING_BACK_C3: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_N1: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_D1: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_LIMIT_3: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_OFFSET_1: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_OFFSET_2: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_OFFSET_3: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_ADD_1: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_ADD_2: Self;
+    #[doc(hidden)]
+    const EASING_BOUNCE_ADD_3: Self;
+    #[doc(hidden)]
+    const EASING_ELASTIC_C4: Self;
+    #[doc(hidden)]
+    const EASING_ELASTIC_C5: Self;
+    #[doc(hidden)]
+    const EASING_ELASTIC_IN_OFFSET: Self;
+    #[doc(hidden)]
+    const EASING_ELASTIC_OUT_OFFSET: Self;
+    #[doc(hidden)]
+    const EASING_ELASTIC_IN_OUT_OFFSET: Self;
+}
+
+/// Generalized function and constant for floating point like `f32`, `f64`...
+///
+/// The func impl and documentation are copied from the Rust std because those are the same function, generalized in this trait
+pub trait Float: FloatConst + PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, Output = Self> + ClampUnit + Lerp<Self> + Trigo<Self> {
+    /// Archimedes' constant (π)
+    const PI: Self;
+
+    /// `2.0 * PI`
+    const TWO_PI: Self;
+    /// `0.5 * PI`
+    const HALF_PI: Self;
+
 
     /// Returns the square root of a number.
     ///
@@ -972,34 +1030,25 @@ macro_rules! impl_floating_number {
             }
         }
 
-        impl Float for $primitive_name {
-            #[inline(always)]
-            fn floor(self) -> Self {
-                Self::floor(self)
-            }
-            #[inline(always)]
-            fn ceil(self) -> Self {
-                Self::ceil(self)
-            }
-            #[inline(always)]
-            fn round(self) -> Self {
-                Self::round(self)
-            }
-            #[inline(always)]
-            fn trunc(self) -> Self {
-                Self::trunc(self)
-            }
-
+        impl FloatConst for $primitive_name {
             const TWO: Self = 2.0;
             const THREE: Self = 3.0;
             const SIX: Self = 6.0;
             const TWENTY_FOUR: Self = 24.;
             const SIXTY: Self = 60.;
+            const FOUR: Self = 4.;
+            const EIGHT: Self = 8.;
+            const TEN: Self = 10.;
+            const SIXTEEN: Self = 16.;
+            const TWENTY: Self = 20.;
 
-            const PI: Self = std::$primitive_name::consts::PI;
-            const TWO_PI: Self = Self::PI * 2.;
-            const HALF_PI: Self = Self::PI * 0.5;
-
+            const ANGLE_ZERO_RADIAN: Self = 0.;
+            const ANGLE_FULL_RADIAN: Self = std::$primitive_name::consts::TAU;
+            const ANGLE_HALF_RADIAN: Self = std::$primitive_name::consts::PI;
+            const ANGLE_FLAT_RADIAN: Self = std::$primitive_name::consts::PI;
+            const ANGLE_RIGHT_RADIAN: Self = std::$primitive_name::consts::FRAC_PI_2;
+            const ANGLE_ZERO_DEGREE: Self = 0.;
+            const ANGLE_ZERO_TURN: Self = 0.;
             const ANGLE_FULL_DEGREE: Self = 360.;
             const ANGLE_HALF_DEGREE: Self = 180.;
             const ANGLE_RIGHT_DEGREE: Self = 90.;
@@ -1018,6 +1067,47 @@ macro_rules! impl_floating_number {
             const COLOR_270_DIV_360: Self = 270. / 360.;
             const COLOR_300_DIV_360: Self = 300. / 360.;
             const COLOR_330_DIV_360: Self = 330. / 360.;
+
+            const EASING_BACK_C1: Self = 1.70158;
+            const EASING_BACK_C2: Self = Self::EASING_BACK_C1 * 1.525;
+            const EASING_BACK_C3: Self = Self::EASING_BACK_C1 + 1.;
+            const EASING_BOUNCE_N1: Self = 7.5625;
+            const EASING_BOUNCE_D1: Self = 2.75;
+            const EASING_BOUNCE_LIMIT_3: Self = 2.5;
+            const EASING_BOUNCE_OFFSET_1: Self = 1.5;
+            const EASING_BOUNCE_OFFSET_2: Self = 2.25;
+            const EASING_BOUNCE_OFFSET_3: Self = 2.625;
+            const EASING_BOUNCE_ADD_1: Self = 0.75;
+            const EASING_BOUNCE_ADD_2: Self = 0.9375;
+            const EASING_BOUNCE_ADD_3: Self = 0.984375;
+            const EASING_ELASTIC_C4: Self = std::$primitive_name::consts::TAU / 3.;
+            const EASING_ELASTIC_C5: Self = std::$primitive_name::consts::TAU / 4.5;
+            const EASING_ELASTIC_IN_OFFSET: Self = 10.75;
+            const EASING_ELASTIC_OUT_OFFSET: Self = 0.75;
+            const EASING_ELASTIC_IN_OUT_OFFSET: Self = 11.125;
+        }
+
+        impl Float for $primitive_name {
+            #[inline(always)]
+            fn floor(self) -> Self {
+                Self::floor(self)
+            }
+            #[inline(always)]
+            fn ceil(self) -> Self {
+                Self::ceil(self)
+            }
+            #[inline(always)]
+            fn round(self) -> Self {
+                Self::round(self)
+            }
+            #[inline(always)]
+            fn trunc(self) -> Self {
+                Self::trunc(self)
+            }
+
+            const PI: Self = std::$primitive_name::consts::PI;
+            const TWO_PI: Self = Self::PI * 2.;
+            const HALF_PI: Self = Self::PI * 0.5;
 
             fn sqrt(self) -> Self {
                 self.sqrt()

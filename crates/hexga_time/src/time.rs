@@ -388,27 +388,27 @@ where
 #[cfg(feature = "serde")]
 impl<T> Serialize for TimeOf<T>
 where
-    T: Float + Serialize,
+    T: Serialize,
 {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        self.secs().serialize(serializer)
+        self.0.serialize(serializer)
     }
 }
 
 #[cfg(feature = "serde")]
 impl<'de, T> Deserialize<'de> for TimeOf<T>
 where
-    T: Float + Deserialize<'de>,
+    T: Deserialize<'de>,
 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
         //if deserializer.is_human_readeable
-        Ok(Self::from_secs(T::deserialize(deserializer)?))
+        Ok(Self(T::deserialize(deserializer)?))
         // Can't use it because of non descriptive serializer like bincode or postcard
 
         /*
