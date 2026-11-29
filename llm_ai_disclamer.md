@@ -32,4 +32,4 @@ Update 26/11/2026:
 
 I started using AI a bit. Recently I had some massive but dummy/straightforward refactoring to do (mainly after modifying the collection trait, which introduced over 900 errors in multiple crates). I tried to refactor it manually for an hour and a half, got bored because it was trivial, and asked AI to do it.
 
-I still review every bit of code it produces and edit it again as many time as needed, because I care about architecture, how different pieces of code fit/glue and interact together, and how the code will be used by user.
+I still review piece of code it produces and edit it again as many time as needed, because I care about architecture, how different pieces of code fit/glue and interact together, and how the code will be used by user.
