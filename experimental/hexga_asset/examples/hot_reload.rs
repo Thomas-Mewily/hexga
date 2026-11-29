@@ -1,6 +1,6 @@
 //! Hot reload: load the assets again from the file system, ex: after their file was edited in a text editor.
 //!
-//! Can be done for one asset (`Asset`), all the assets of a type (`AssetsOfType<T, FS>`),
+//! Can be done for one asset (`Asset`), all the assets of a type (`AssetsOfType<T>`),
 //! or all the assets of all types (`Assets`).
 //!
 //! Run with `cargo run -p hexga_asset --example hot_reload`

@@ -5,22 +5,24 @@ use std::path::Component;
 /// A path that can't exist (it contains a nul character): every operation inside it fail.
 pub(crate) const INVALID_PATH: &str = "\0";
 
-/// What a [`SandboxedFileSystem`] can access, checked at runtime.
+/// What a [`FsSandboxed`] can access, checked at runtime.
 ///
-/// - `root`: the paths can't go outside of it, even with a symbolic link. A path of the sandboxed file system.
+/// - [`root`](Self::root): the paths can't go outside of it, even with a symbolic link. A path of the sandboxed file system.
 ///   Empty: no restriction. Inside the sandbox, the root is invisible: the paths start at `/` (the root).
-///
-/// More permissions can be added later (ex: read only).
+/// - [`can_read`](Self::can_read): the files can be read (their content, metadata, and the content of the directories).
+/// - [`can_write`](Self::can_write): the files can be written, created, removed, moved, and their times changed.
 ///
 /// It is just data: always valid, even if its root point to nothing (then every operation inside it fail).
 ///
-/// Sandbox the current file system for a scope with [`Scoped::scope`] (see [`Fs::sandbox_root`]).
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+/// Sandbox the current file system for a scope with [`Scoped::scope`] or [`Scoped::begin`] (see [`Fs::sandbox_root`]).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct IoSandboxOf<P>
 where
     P: Deref<Target = Path>,
 {
-    pub root: P,
+    root: P,
+    read: bool,
+    write: bool,
 }
 
 /// Cloning it clone its paths: only their reference count with [`InternedPath`] (see [`IoSandboxInternedPath`]).
@@ -37,21 +39,94 @@ impl<P> IoSandboxOf<P>
 where
     P: Deref<Target = Path>,
 {
+    /// Inside of `root`, can read and write.
+    pub fn new(root: P) -> Self {
+        Self { root, read: true, write: true }
+    }
+
     /// No restriction.
     pub fn global() -> Self
     where
         P: From<&'static Path>,
     {
-        Self { root: P::from(Path::new("")) }
+        Self::new(P::from(Path::new("")))
+    }
+
+}
+
+/// Something that restrict what can be accessed in a file system (see [`IoSandboxOf`]): its root, and if it can read / write.
+pub trait FileSystemSandboxable: Sized {
+    /// The type of path of the root.
+    type Root;
+
+    /// The paths can't go outside of it. Empty: no restriction.
+    fn root(&self) -> &Path;
+    /// The files can be read (their content, metadata, and the content of the directories).
+    fn can_read(&self) -> bool;
+    /// The files can be written, created, removed, moved, and their times changed.
+    fn can_write(&self) -> bool;
+
+    fn with_root<R: Into<Self::Root>>(self, root: R) -> Self;
+    fn with_read(self, read: bool) -> Self;
+    fn with_write(self, write: bool) -> Self;
+    /// Can read, but not write.
+    fn read_only(self) -> Self {
+        self.with_read(true).with_write(false)
     }
 }
 
-impl IoSandboxPathBuf {
-    /// The `data` folder next to the exe (see [`Io::path_data`]).
-    ///
-    /// If the exe can't be found, every operation inside the sandbox fail.
-    pub fn data() -> Self {
-        Self { root: or_invalid(Io::path_data()) }
+impl<P> FileSystemSandboxable for IoSandboxOf<P>
+where
+    P: Deref<Target = Path>,
+{
+    type Root = P;
+
+    fn root(&self) -> &Path {
+        &self.root
+    }
+    fn can_read(&self) -> bool {
+        self.read
+    }
+    fn can_write(&self) -> bool {
+        self.write
+    }
+
+    fn with_root<R: Into<P>>(self, root: R) -> Self {
+        Self { root: root.into(), ..self }
+    }
+    fn with_read(self, read: bool) -> Self {
+        Self { read, ..self }
+    }
+    fn with_write(self, write: bool) -> Self {
+        Self { write, ..self }
+    }
+}
+
+/// No restriction (see [`Self::global`]).
+impl<P> Default for IoSandboxOf<P>
+where
+    P: Deref<Target = Path> + Default,
+{
+    fn default() -> Self {
+        Self::new(P::default())
+    }
+}
+
+/// A sandbox with its root at this common path, that can read and write.
+impl PathCommon for IoSandboxPathBuf {
+    fn exe() -> IoResult<Self> {
+        Ok(Self::new(PathBuf::exe()?))
+    }
+    fn exe_dir() -> IoResult<Self> {
+        Ok(Self::new(PathBuf::exe_dir()?))
+    }
+    fn data_dir() -> IoResult<Self> {
+        Ok(Self::new(PathBuf::data_dir()?))
+    }
+    /// If the current directory can't be found, every operation inside the sandbox fail
+    /// (an empty root would be no restriction).
+    fn current() -> Self {
+        Self::new(or_invalid(std::env::current_dir()))
     }
 }
 
@@ -62,6 +137,8 @@ where
     fn from(sandbox: &IoSandboxOf<P>) -> Self {
         Self {
             root: InternedPath::from(&*sandbox.root),
+            read: sandbox.read,
+            write: sandbox.write,
         }
     }
 }
@@ -72,6 +149,8 @@ where
     fn from(sandbox: &IoSandboxOf<P>) -> Self {
         Self {
             root: sandbox.root.to_path_buf(),
+            read: sandbox.read,
+            write: sandbox.write,
         }
     }
 }
@@ -86,25 +165,18 @@ impl<'a> From<IoSandbox<'a>> for IoSandboxInternedPath {
     }
 }
 
-/// Sandbox the [current file system](Fs::current) of this thread at its root, until [`Scoped::end`] (see [`Fs::sandbox_root`]).
+/// Sandbox the [current file system](Fs::current) of this thread, until the guard is dropped (see [`Fs::sandbox_root`]).
 impl<P> Scoped for IoSandboxOf<P>
 where
     P: Deref<Target = Path>,
 {
-    fn begin(&mut self) {
-        Fs.begin(Fs.sandboxed(&self.root));
-    }
-
-    /// The previous file system is restored when the scope ends, even if `f` panics.
-    fn scope<F, R>(&mut self, f: F) -> R
+    type Guard<'a>
+        = FsScopeGuard
     where
-        F: FnOnce() -> R,
-    {
-        Fs.sandbox_root(&*self.root, f)
-    }
+        Self: 'a;
 
-    fn end(&mut self) {
-        Fs.end();
+    fn begin(&mut self) -> FsScopeGuard {
+        Fs.scope_guard(Fs.current().sandboxed_in(IoSandboxPathBuf::from(&*self)))
     }
 }
 

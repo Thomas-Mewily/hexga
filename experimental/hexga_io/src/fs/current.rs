@@ -1,0 +1,204 @@
+use super::*;
+use hexga_core::intern::InternedPath;
+use std::{
+    cell::RefCell,
+    marker::PhantomData,
+    sync::LazyLock,
+    time::SystemTime,
+};
+
+thread_local! {
+    /// The cursors begun on this thread: the last one is the current one.
+    static STACK: RefCell<Vec<FsCwd>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The disk, at the current directory of the process when it is first used.
+static GLOBAL: LazyLock<FsCwd> = LazyLock::new(|| FsCwd::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current()));
+
+/// The swappable file system of the current thread, **used by default** when no file system is given
+/// (ex: to load and save, or to deserialize an asset). It can be sandboxed.
+///
+/// It is a [`FsCwd`]: a file system ([`FsGlobal`], the disk, by default) and a current directory in it.
+/// Unlike [`FsGlobal`] (always the disk, without sandbox), it can be swapped for a scope (see [`Fs::scope`]).
+/// It is itself a [`FileSystemDyn`]: every operation use the [current](Fs::current) one.
+///
+/// Sandbox it for a scope:
+///
+/// ```ignore
+/// Fs.sandbox_root("mods/foo", || {
+///     Fs.read_bytes("level1.ron")?;                         // mods/foo/level1.ron
+///     assert!(Fs.read_bytes("../bar/level1.ron").is_err()); // outside of the root
+///     IoResult::Ok(())
+/// })?;
+/// ```
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Fs;
+
+/// A zero sized type: cloning it is free.
+impl Handle for Fs {}
+
+impl Fs {
+    /// The current cursor of this thread: the last one begun (see [`Self::scope`]), otherwise the disk ([`FsGlobal`]).
+    pub fn current(self) -> FsCwd {
+        STACK
+            .try_with(|stack| stack.try_borrow().ok().and_then(|stack| stack.last().map(Handle::clone_handle)))
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| GLOBAL.clone_handle())
+    }
+
+    /// The current directory, in the [current file system](GetFileSystem::current_fs).
+    pub fn current_dir(self) -> InternedPath {
+        self.current().current_dir().clone_handle()
+    }
+
+    /// Change the current directory, relative to the current one. It must be an existing directory.
+    pub fn set_current_dir<P: AsRef<Path>>(self, path: P) -> IoResult {
+        let mut cursor = self.current();
+        cursor.set_current_dir(path)?;
+        self.set(cursor);
+        Ok(())
+    }
+
+    /// Change the current directory (see [`Self::set_current_dir`]).
+    pub fn cd<P: AsRef<Path>>(self, path: P) -> IoResult {
+        self.set_current_dir(path)
+    }
+
+    /// Replace the current cursor of this thread (until the end of the scope it was begun in, if any).
+    pub fn set(self, cursor: FsCwd) {
+        // Dropped after releasing the borrow
+        let _previous = STACK.with_borrow_mut(|stack| match stack.last_mut() {
+            Some(last) => Some(std::mem::replace(last, cursor)),
+            None => {
+                stack.push(cursor);
+                None
+            }
+        });
+    }
+
+    /// Replace the current file system, at its default current directory.
+    pub fn set_fs(self, fs: FileSystem) {
+        self.set(FsCwd::new(fs));
+    }
+
+    /// Use this cursor during `f`. The previous one is restored after, even if `f` panics.
+    pub fn scope<R>(self, cursor: FsCwd, f: impl FnOnce() -> R) -> R {
+        let _guard = self.scope_guard(cursor);
+        f()
+    }
+
+    /// Use this cursor until the guard is dropped (see [`Self::scope`]).
+    pub fn scope_guard(self, cursor: FsCwd) -> FsScopeGuard {
+        FsScopeGuard {
+            depth: self.begin(cursor),
+            phantom: PhantomData,
+        }
+    }
+
+    /// Use this file system (at its default current directory) during `f` (see [`Self::scope`]).
+    pub fn scope_fs<R>(self, fs: FileSystem, f: impl FnOnce() -> R) -> R {
+        self.scope(FsCwd::new(fs), f)
+    }
+
+    /// Change the current directory during `f` (see [`Self::set_current_dir`] and [`Self::scope`]).
+    pub fn scope_current_dir<P: AsRef<Path>, R>(self, path: P, f: impl FnOnce() -> R) -> IoResult<R> {
+        let mut cursor = self.current();
+        cursor.set_current_dir(path)?;
+        Ok(self.scope(cursor, f))
+    }
+
+    /// Sandbox the current file system at `root` during `f`: the paths can't go outside of it,
+    /// and the current directory is the new root (see [`FsSandboxed`]).
+    ///
+    /// `root` is relative to the current directory if it starts with `.` or `..` (ex: `./mods`),
+    /// otherwise to the root of the file system (ex: `mods`).
+    pub fn sandbox_root<P: AsRef<Path>, R>(self, root: P, f: impl FnOnce() -> R) -> R {
+        self.scope(self.sandboxed(root.as_ref()), f)
+    }
+
+    /// The current cursor, sandboxed at `root` (see [`Self::sandbox_root`]).
+    pub(crate) fn sandboxed(self, root: &Path) -> FsCwd {
+        self.current().sandboxed(root)
+    }
+
+    /// Push a current cursor. Return its depth in the stack.
+    pub(crate) fn begin(self, cursor: FsCwd) -> usize {
+        STACK.with_borrow_mut(|stack| {
+            stack.push(cursor);
+            stack.len() - 1
+        })
+    }
+}
+
+impl FileSystemDynRead for Fs {
+    fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
+        self.current().dyn_read_bytes_at(path)
+    }
+    fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir> {
+        self.current().dyn_read_dir_at(path)
+    }
+    fn dyn_read_link_at(&self, path: &Path) -> IoResult<PathBuf> {
+        self.current().dyn_read_link_at(path)
+    }
+    fn dyn_metadata_at(&self, path: &Path) -> IoResult<IoMetadata> {
+        self.current().dyn_metadata_at(path)
+    }
+    fn dyn_canonicalize(&self, path: &Path) -> IoResult<PathBuf> {
+        self.current().dyn_canonicalize(path)
+    }
+    fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
+        self.current().dyn_try_exist_at(path)
+    }
+}
+
+impl FileSystemDynWrite for Fs {
+    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+        self.current().dyn_write_bytes_at(path, value)
+    }
+    fn dyn_create_dir(&self, path: &Path) -> IoResult {
+        self.current().dyn_create_dir(path)
+    }
+    fn dyn_remove_at(&self, path: &Path) -> IoResult {
+        self.current().dyn_remove_at(path)
+    }
+    fn dyn_move_to_at(&self, from: &Path, to: &Path) -> IoResult {
+        self.current().dyn_move_to_at(from, to)
+    }
+    fn dyn_copy_at(&self, src: &Path, dest: &Path) -> IoResult {
+        self.current().dyn_copy_at(src, dest)
+    }
+    fn dyn_set_creation_time_at(&self, path: &Path, time: SystemTime) -> IoResult {
+        self.current().dyn_set_creation_time_at(path, time)
+    }
+    fn dyn_set_modification_time_at(&self, path: &Path, time: SystemTime) -> IoResult {
+        self.current().dyn_set_modification_time_at(path, time)
+    }
+}
+
+/// While it is alive, its cursor is the [current](Fs::current) one of this thread (see [`Fs::scope_guard`]).
+///
+/// When dropped (also when unwinding), the previous one is restored,
+/// and the cursors begun after it without being ended are removed.
+#[must_use = "the cursor is the current one only until the guard is dropped"]
+pub struct FsScopeGuard {
+    depth: usize,
+    /// The stack is local to the thread
+    phantom: PhantomData<*const ()>,
+}
+
+impl Drop for FsScopeGuard {
+    fn drop(&mut self) {
+        // `try_*`: never panic while unwinding
+        let ended = STACK
+            .try_with(|stack| {
+                let mut stack = stack.try_borrow_mut().ok()?;
+                let depth = self.depth.min(stack.len());
+                Some(stack.split_off(depth))
+            })
+            .ok()
+            .flatten();
+        // Dropped after releasing the borrow
+        drop(ended);
+    }
+}

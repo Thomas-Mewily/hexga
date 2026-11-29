@@ -17,7 +17,7 @@ where
     path: Option<PathBuf>,
     // Always Some. Is only used for Self::into_value()
     value: Option<DirtyTime<T>>,
-    cursor: FsCursor,
+    cursor: FsCwd,
     /// `None`: the global one (see [`GetAutoResolve`]).
     auto_resolve: Option<bool>,
 }
@@ -140,7 +140,7 @@ where
         };
         save_value(self.value(), &self.cursor, path)?;
         /*
-        if let Some(resolved) = self.value().save_to_fs_resolved(&FsCursor::provide_fs(), path)?
+        if let Some(resolved) = self.value().save_to_fs_resolved(&FsCwd::provide_fs(), path)?
         {
             let _ = self.set_path(Some(resolved));
         }*/
@@ -189,7 +189,7 @@ where
     T: Load + Save,
 {
     /// `path` must already be an asset path (see [`asset_path`]) in this file system.
-    fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCursor) -> Self {
+    fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCwd) -> Self {
         Self {
             path,
             value: Some(value),
@@ -199,21 +199,21 @@ where
     }
 }
 
-impl<T> GetFsCursor for File<T>
+impl<T> GetFsCwd for File<T>
 where
     T: Load + Save,
 {
     /// The file system of the file.
-    fn cursor(&self) -> FsCursor {
+    fn current_fs_cwd(&self) -> FsCwd {
         self.cursor.clone_handle()
     }
 }
 
-impl<T> SetFsCursor for File<T>
+impl<T> SetFsCwd for File<T>
 where
     T: Load + Save,
 {
-    fn set_cursor(&mut self, fs: FsCursor) -> Result<(), (FsCursor, FileError)> {
+    fn set_current_fs_cwd(&mut self, fs: FsCwd) -> Result<(), (FsCwd, FileError)> {
         let Some(path) = self.path.clone() else {
             self.cursor = fs;
             return Ok(());
@@ -263,9 +263,9 @@ where
 {
     type Output = Self;
 
-    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCursor) -> FileResult<Self::Output>
+    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCwd) -> FileResult<Self::Output>
     where
-        F: FnOnce(&FsCursor, Option<&mut PathBuf>) -> FileResult<T>,
+        F: FnOnce(&FsCwd, Option<&mut PathBuf>) -> FileResult<T>,
     {
         let resolve = Assets.auto_resolve();
         let mut path = path.map(|path| io_at_path(asset_path::<T>(&fs, &path, resolve), &path)).transpose()?;
@@ -273,7 +273,7 @@ where
         Ok(Self::new(path, DirtyTime::new(value, false), fs))
     }
 
-    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCursor) -> FileResult<Self::Output> {
+    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCwd) -> FileResult<Self::Output> {
         Self::from_path_and_fn_in(path, |_, _| Ok(value), fs)
     }
 }
@@ -467,7 +467,7 @@ where
 
         // If the rename fail, nothing is changed
         if let Some(path) = &self.path {
-            self.cursor.rename_at(path, &dest)?;
+            self.cursor.move_to_at(path, &dest)?;
         }
         self.path = Some(dest);
         self.mark_dirty();
@@ -475,7 +475,7 @@ where
     }
 }
 
-/// The paths are in the file system of the file (checked by its sandbox, see [`FsCursor`]).
+/// The paths are in the file system of the file (checked by its sandbox, see [`FsCwd`]).
 ///
 /// Unlike [`Asset`], it doesn't check if a file (or another [`File`]) already use this path:
 /// when renaming, an existing file at the destination is overwritten.
@@ -512,7 +512,7 @@ pub trait ToFile: Load + Save {
     fn to_file(self, path: impl Into<Option<PathBuf>>) -> File<Self> {
         self.to_file_in(path, Fs.current())
     }
-    fn to_file_in(self, path: impl Into<Option<PathBuf>>, fs: FsCursor) -> File<Self> {
+    fn to_file_in(self, path: impl Into<Option<PathBuf>>, fs: FsCwd) -> File<Self> {
         File::from_path_and_value_in(path.into(), self, fs)
     }
 }

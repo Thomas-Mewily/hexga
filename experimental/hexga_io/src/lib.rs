@@ -2,10 +2,10 @@
 //!
 //! # File systems
 //!
-//! - [`Io`]: a zero sized type giving access to the global file system of the platform (the disk), **without sandbox**.
+//! - [`FsGlobal`]: a zero sized type giving access to the global file system of the platform (the disk), **without sandbox**.
 //! - [`Fs`]: the swappable file system of the current thread, **used by default** (ex: to load an asset).
-//!   It is a [`FsCursor`]: a file system ([`Io`] by default) and a current directory in it.
-//! - [`SandboxedFileSystem`]: a file system inside a sandbox (see [`IoSandboxOf`]): its paths can't go outside of the root
+//!   It is a [`FsCwd`]: a file system ([`FsGlobal`] by default) and a current directory in it.
+//! - [`FsSandboxed`]: a file system inside a sandbox (see [`IoSandboxOf`]): its paths can't go outside of the root
 //!   of the sandbox, even with a symbolic link.
 //!
 //! A new file system implements [`FileSystemDynRead`] and [`FileSystemDynWrite`] (dyn compatible),
@@ -37,7 +37,7 @@
 #![allow(unused_imports)]
 use std::borrow::Cow;
 pub use std::path::{Path, PathBuf};
-pub use std::{fs, io};
+pub use std::io;
 
 use hexga_core::prelude::*;
 #[cfg(feature = "serde")]
@@ -46,11 +46,14 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 mod file_kind;
 pub use file_kind::*;
 
+mod metadata;
+pub use metadata::*;
+
 mod file_system;
 pub use file_system::*;
 
-mod common_io;
-pub use common_io::*;
+mod fs;
+pub use fs::*;
 
 mod path_extension;
 pub use path_extension::*;
@@ -61,17 +64,17 @@ pub use result::*;
 mod sandbox;
 pub use sandbox::*;
 
-mod sandboxed;
-pub use sandboxed::*;
+mod get_file_system;
+pub use get_file_system::*;
 
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        FS, Fs, FsCursor, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf, SandboxedFileSystem,
+        FileSystem, Fs, FsCwd, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf, FsSandboxed,
     };
 }
 
 pub mod traits {
-    pub use super::{FileSystem, FileSystemDyn, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, NormalizeLexically, SetPath, ToPortablePath};
+    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, SetPath, ToPortablePath};
     pub use hexga_core::utils::Scoped;
 }

@@ -1,8 +1,8 @@
-use hexga_io::{FileKind, FileType, Io, prelude::*};
+use hexga_io::{FileKind, FsGlobal, IoMetadata, IoReadDir, prelude::*};
 use std::{
     borrow::Cow,
     fs,
-    sync::{Arc, RwLock},
+    sync::RwLock,
     time::{Duration, SystemTime},
 };
 
@@ -11,11 +11,11 @@ fn test_dir(name: &str) -> PathBuf {
     let dir = PathBuf::from("_tmp").join("hexga_io_sandbox_tests").join(name);
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    Io.normalize_lexically(&dir).unwrap()
+    std::path::absolute(&dir).unwrap()
 }
 
 fn sandbox(root: PathBuf) -> IoSandboxPathBuf {
-    IoSandboxPathBuf { root }
+    IoSandboxPathBuf::new(root)
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn read_and_write_in_the_sandbox() {
     let dir = test_dir("read_and_write_in_the_sandbox");
     fs::create_dir_all(dir.join("root").join("home")).unwrap();
     fs::write(dir.join("secret.txt"), "secret").unwrap();
-    let fs = SandboxedFileSystem::new(Io, sandbox(dir.join("root")));
+    let fs = FsSandboxed::new(FsGlobal, sandbox(dir.join("root")));
 
     // Relative to the root: `a` and `/a` are the same
     fs.write_bytes_at("home/a.txt", b"a").unwrap();
@@ -31,29 +31,29 @@ fn read_and_write_in_the_sandbox() {
     assert_eq!(fs.read_bytes("/home/a").unwrap().as_ref(), b"a");
 
     // The root is invisible: the paths start with `/`
-    assert_eq!(fs.resolve_path("home/a").unwrap(), Path::new("/home/a.txt"));
-    assert_eq!(fs.normalize_lexically("home/../home/./a.txt").unwrap(), Path::new("/home/a.txt"));
+    assert_eq!(fs.resolve_path("home/a").unwrap(), Path::new("home/a.txt"));
+    assert_eq!(NormalizeLexically::normalize_lexically(Path::new("/home/../home/./a.txt")).unwrap(), Path::new("/home/a.txt"));
     let content: Vec<PathBuf> = fs.read_dir_at("home").unwrap().into_iter().map(Result::unwrap).collect();
     assert_eq!(content, [PathBuf::from("/home/a.txt")]);
 
     // Outside of the root
     assert_eq!(fs.read_bytes("../secret").unwrap_err().kind(), IoErrorKind::PermissionDenied);
     assert!(fs.write_bytes_at("../created.txt", b"x").is_err());
-    assert!(fs.rename_at("home/a.txt", "../moved.txt").is_err());
+    assert!(fs.move_to_at("home/a.txt", "../moved.txt").is_err());
     assert!(!dir.join("created.txt").exists() && !dir.join("moved.txt").exists());
 
     // Io: the disk, without sandbox
-    assert_eq!(Io.read_bytes(dir.join("secret")).unwrap().as_ref(), b"secret");
+    assert_eq!(FsGlobal.read_bytes(dir.join("secret")).unwrap().as_ref(), b"secret");
 }
 
 #[test]
-fn cursor() {
+fn current_fs_cwd() {
     let dir = test_dir("cursor");
     fs::create_dir_all(dir.join("levels")).unwrap();
     fs::write(dir.join("levels").join("level1.txt"), "level1").unwrap();
     fs::write(dir.join("wall.txt"), "wall").unwrap();
 
-    let mut cursor = FsCursor::new(Arc::new(SandboxedFileSystem::new(Io, sandbox(dir.clone()))));
+    let mut cursor = FsCwd::new(FileSystem::new(FsSandboxed::new(FsGlobal, sandbox(dir.clone()))));
     cursor.set_current_dir("levels").unwrap();
     assert_eq!(&**cursor.current_dir(), Path::new("/levels"));
     assert_eq!(cursor.read_bytes("level1").unwrap().as_ref(), b"level1");
@@ -105,18 +105,30 @@ fn current_file_system() {
 #[test]
 fn modified() {
     let dir = test_dir("modified");
-    let fs = SandboxedFileSystem::new(Io, sandbox(dir.clone()));
+    let fs = FsSandboxed::new(FsGlobal, sandbox(dir.clone()));
     fs.write_bytes_at("a.txt", b"a").unwrap();
 
     let time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
-    fs.set_modified("a", time).unwrap();
+    fs.set_modification_time("a", time).unwrap();
     assert_eq!(fs.modified("a").unwrap(), time);
-    assert_eq!(fs.modified_at("a.txt").unwrap(), Io.modified_at(dir.join("a.txt")).unwrap());
+    assert_eq!(fs.modified_at("a.txt").unwrap(), FsGlobal.modified_at(dir.join("a.txt")).unwrap());
+
+    let metadata: IoMetadata = fs.metadata("a").unwrap();
+    assert_eq!(metadata.file_type(), Some(FileKind::File));
+    assert_eq!(metadata.len(), 1);
+    assert_eq!(metadata.modified(), Some(time));
+    assert_eq!(fs.file_type("/").unwrap(), Some(FileKind::Dir));
+
+    // Only some platforms can change it
+    match fs.set_creation_time("a", time) {
+        Ok(()) => assert_eq!(fs.metadata("a").unwrap().created(), Some(time)),
+        Err(e) => assert_eq!(e.kind(), IoErrorKind::Unsupported),
+    }
 }
 
 #[test]
 fn invalid_sandbox_is_ok_but_fail() {
-    let fs = SandboxedFileSystem::new(Io, sandbox(PathBuf::from("\0")));
+    let fs = FsSandboxed::new(FsGlobal, sandbox(PathBuf::from("\0")));
     assert!(fs.read_bytes("a").is_err());
     assert!(fs.write_bytes_at("a.txt", b"a").is_err());
 }
@@ -134,12 +146,12 @@ static LINKS: RwLock<Vec<(PathBuf, PathBuf)>> = RwLock::new(Vec::new());
 impl LinkFs {
     /// Make `link` a link to `target`.
     fn link(target: &Path, link: &Path) {
-        LINKS.write().unwrap().push((Io.normalize_lexically(link).unwrap(), Io.normalize_lexically(target).unwrap()));
+        LINKS.write().unwrap().push((NormalizeLexically::normalize_lexically(Path::new(link)).unwrap(), NormalizeLexically::normalize_lexically(Path::new(target)).unwrap()));
     }
 
     /// Where the path is on the disk: the links are followed.
     fn follow(path: &Path) -> PathBuf {
-        let path = Io.normalize_lexically(path).unwrap_or_else(|_| path.to_path_buf());
+        let path = NormalizeLexically::normalize_lexically(Path::new(path)).unwrap_or_else(|_| path.to_path_buf());
         let links = LINKS.read().unwrap();
         links.iter().find_map(|(link, target)| Some(target.join(path.strip_prefix(link).ok()?))).unwrap_or(path)
     }
@@ -147,55 +159,47 @@ impl LinkFs {
 
 impl FileSystemDynRead for LinkFs {
     fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
-        Io.dyn_try_exist_at(&Self::follow(path))
+        FsGlobal.dyn_try_exist_at(&Self::follow(path))
     }
     fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
-        Io.dyn_read_bytes_at(&Self::follow(path))
+        FsGlobal.dyn_read_bytes_at(&Self::follow(path))
     }
-    fn dyn_read_dir_at(&self, path: &Path) -> IoResult<Vec<IoResult<PathBuf>>> {
+    fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir> {
         // Seen in the link, not in its target
-        let content = Io.dyn_read_dir_at(&Self::follow(path))?;
-        Ok(content.into_iter().map(|p| p.map(|p| path.join(p.file_name().unwrap_or_default()))).collect())
+        let content = FsGlobal.dyn_read_dir_at(&Self::follow(path))?;
+        let path = path.to_path_buf();
+        Ok(Box::new(content.map(move |p| p.map(|p| path.join(p.file_name().unwrap_or_default())))))
     }
     fn dyn_read_link_at(&self, path: &Path) -> IoResult<PathBuf> {
-        Io.dyn_read_link_at(&Self::follow(path))
+        FsGlobal.dyn_read_link_at(&Self::follow(path))
     }
-    fn dyn_file_type_at(&self, path: &Path) -> IoResult<FileType> {
-        Io.dyn_file_type_at(&Self::follow(path))
-    }
-    fn dyn_modified_at(&self, path: &Path) -> IoResult<SystemTime> {
-        Io.dyn_modified_at(&Self::follow(path))
-    }
-    fn dyn_resolve_paths(&self, path: &Path) -> IoResult<Vec<PathBuf>> {
-        // Seen in the link, not in its target
-        let path = self.normalize_lexically(path)?;
-        let resolved = Io.dyn_resolve_paths(&Self::follow(&path))?;
-        Ok(resolved.iter().filter_map(|p| p.file_name()).map(|name| path.with_file_name(name)).collect())
-    }
-    fn dyn_absolute(&self, path: &Path) -> IoResult<PathBuf> {
-        Io.dyn_absolute(path)
+    fn dyn_metadata_at(&self, path: &Path) -> IoResult<IoMetadata> {
+        FsGlobal.dyn_metadata_at(&Self::follow(path))
     }
     /// Used by the sandbox to check where the path really is.
     fn dyn_canonicalize(&self, path: &Path) -> IoResult<PathBuf> {
-        Io.dyn_canonicalize(&Self::follow(path))
+        FsGlobal.dyn_canonicalize(&Self::follow(path))
     }
 }
 
 impl FileSystemDynWrite for LinkFs {
     fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
-        Io.dyn_write_bytes_at(&Self::follow(path), value)
+        FsGlobal.dyn_write_bytes_at(&Self::follow(path), value)
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {
-        Io.dyn_create_dir(&Self::follow(path))
+        FsGlobal.dyn_create_dir(&Self::follow(path))
     }
     fn dyn_remove_at(&self, path: &Path) -> IoResult {
-        Io.dyn_remove_at(&Self::follow(path))
+        FsGlobal.dyn_remove_at(&Self::follow(path))
     }
-    fn dyn_rename_at(&self, from: &Path, to: &Path) -> IoResult {
-        Io.dyn_rename_at(&Self::follow(from), &Self::follow(to))
+    fn dyn_move_to_at(&self, from: &Path, to: &Path) -> IoResult {
+        FsGlobal.dyn_move_to_at(&Self::follow(from), &Self::follow(to))
     }
-    fn dyn_set_modified_at(&self, path: &Path, time: SystemTime) -> IoResult {
-        Io.dyn_set_modified_at(&Self::follow(path), time)
+    fn dyn_set_creation_time_at(&self, path: &Path, time: SystemTime) -> IoResult {
+        FsGlobal.dyn_set_creation_time_at(&Self::follow(path), time)
+    }
+    fn dyn_set_modification_time_at(&self, path: &Path, time: SystemTime) -> IoResult {
+        FsGlobal.dyn_set_modification_time_at(&Self::follow(path), time)
     }
 }
 
@@ -212,12 +216,12 @@ fn link_outside_of_the_root() {
     // Without sandbox: the link is followed
     assert_eq!(LinkFs.read_bytes_at(linked.join("secret.txt")).unwrap().as_ref(), b"secret");
 
-    let fs = SandboxedFileSystem::new(LinkFs, sandbox(dir.join("root")));
+    let fs = FsSandboxed::new(LinkFs, sandbox(dir.join("root")));
     let denied = IoErrorKind::PermissionDenied;
     assert_eq!(fs.read_bytes_at("linked/secret.txt").unwrap_err().kind(), denied);
     assert_eq!(fs.read_bytes("linked/secret").unwrap_err().kind(), denied);
     assert_eq!(fs.write_bytes_at("linked/created.txt", b"x").unwrap_err().kind(), denied);
-    assert_eq!(fs.rename_at("linked/secret.txt", "moved.txt").unwrap_err().kind(), denied);
+    assert_eq!(fs.move_to_at("linked/secret.txt", "moved.txt").unwrap_err().kind(), denied);
     assert_eq!(fs.remove_at("linked/secret.txt").unwrap_err().kind(), denied);
 
     assert!(!dir.join("outside").join("created.txt").exists());
@@ -253,12 +257,170 @@ fn read_link_in_the_sandbox() {
     assert!(symlink_dir(&dir.join("outside"), &root.join("escape")));
     assert!(symlink_dir(Path::new("inside"), &root.join("relative")));
 
-    assert_eq!(Io.file_type_at(root.join("absolute")).unwrap(), Some(FileKind::Symlink));
-    assert_eq!(Io.file_type_at(root.join("inside")).unwrap(), Some(FileKind::Dir));
+    assert_eq!(FsGlobal.file_type_at(root.join("absolute")).unwrap(), Some(FileKind::Symlink));
+    assert_eq!(FsGlobal.file_type_at(root.join("inside")).unwrap(), Some(FileKind::Dir));
 
-    let fs = SandboxedFileSystem::new(Io, sandbox(root.clone()));
+    let fs = FsSandboxed::new(FsGlobal, sandbox(root.clone()));
     // The real path of the target is not revealed
     assert_eq!(fs.read_link_at("absolute").unwrap(), Path::new("/inside"));
     assert_eq!(fs.read_link_at("relative").unwrap(), Path::new("inside"));
     assert_eq!(fs.read_link_at("escape").unwrap_err().kind(), IoErrorKind::PermissionDenied);
+}
+
+#[test]
+fn rename_only_change_the_name() {
+    let dir = test_dir("rename_only_change_the_name");
+    let fs = FsSandboxed::new(FsGlobal, sandbox(dir.clone()));
+    fs.write_bytes_at("dir/notes.txt", b"notes").unwrap();
+
+    // Resolved: the extension is kept
+    assert_eq!(fs.rename("dir/notes", "todo").unwrap(), Path::new("dir/todo.txt"));
+    assert_eq!(fs::read(dir.join("dir").join("todo.txt")).unwrap(), b"notes");
+    // Not resolved: the extension is part of the name
+    assert_eq!(fs.rename_at("dir/todo.txt", "todo.md").unwrap(), Path::new("dir/todo.md"));
+    assert!(dir.join("dir").join("todo.md").exists() && !dir.join("dir").join("todo.txt").exists());
+
+    // Only a name: it can't move the file
+    for name in ["a/b", "..", ".", "", "b/"] {
+        assert_eq!(fs.rename_at("dir/todo.md", name).unwrap_err().kind(), IoErrorKind::InvalidInput, "{name}");
+    }
+
+    // Move it elsewhere: the destination is used as it is
+    fs.move_to("dir/todo", "moved.md").unwrap();
+    assert!(dir.join("moved.md").exists());
+}
+
+#[test]
+fn copy() {
+    let dir = test_dir("copy");
+    let fs = FsSandboxed::new(FsGlobal, sandbox(dir.clone()));
+    fs.write_bytes_at("src/a.txt", b"a").unwrap();
+    fs.write_bytes_at("src/sub/b.txt", b"b").unwrap();
+
+    // A file, resolved
+    assert_eq!(fs.copy("src/a", "copy/a.txt").unwrap(), Path::new("copy/a.txt"));
+    assert_eq!(fs::read(dir.join("copy").join("a.txt")).unwrap(), b"a");
+    // A directory and its content
+    fs.copy_at("src", "tree").unwrap();
+    assert_eq!(fs::read(dir.join("tree").join("sub").join("b.txt")).unwrap(), b"b");
+    assert_eq!(fs::read(dir.join("src").join("a.txt")).unwrap(), b"a");
+
+    // The same path: nothing to do
+    fs.copy_at("src/a.txt", "src/a.txt").unwrap();
+    assert_eq!(fs::read(dir.join("src").join("a.txt")).unwrap(), b"a");
+
+    // `dest` inside of `src`: copied once, as it was before the copy (even deeper than its parent)
+    fs.copy_at("src", "src/sub/inner").unwrap();
+    let inner = dir.join("src").join("sub").join("inner");
+    assert_eq!(fs::read(inner.join("a.txt")).unwrap(), b"a");
+    assert_eq!(fs::read(inner.join("sub").join("b.txt")).unwrap(), b"b");
+    assert!(!inner.join("sub").join("inner").exists());
+
+    // An existing directory is replaced, not merged
+    fs.write_bytes_at("tree/old.txt", b"old").unwrap();
+    fs.copy_at("src/sub/inner/sub", "tree").unwrap();
+    assert!(dir.join("tree").join("b.txt").exists() && !dir.join("tree").join("old.txt").exists());
+
+    // `src` inside of `dest`: `dest` is replaced by it
+    fs.write_bytes_at("outer/keep/c.txt", b"c").unwrap();
+    fs.write_bytes_at("outer/other.txt", b"other").unwrap();
+    fs.copy_at("outer/keep", "outer").unwrap();
+    assert_eq!(fs::read(dir.join("outer").join("c.txt")).unwrap(), b"c");
+    assert!(!dir.join("outer").join("other.txt").exists() && !dir.join("outer").join("keep").exists());
+    assert_eq!(fs::read_dir(&dir).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains(".copy")).count(), 0);
+    // Outside of the root
+    assert_eq!(fs.copy_at("src/a.txt", "../a.txt").unwrap_err().kind(), IoErrorKind::PermissionDenied);
+    // Without sandbox: the platform copy
+    FsGlobal.copy_at(dir.join("src"), dir.join("global")).unwrap();
+    assert_eq!(fs::read(dir.join("global").join("sub").join("b.txt")).unwrap(), b"b");
+    let global = dir.join("global");
+    FsGlobal.copy_at(&global, global.join("inner")).unwrap();
+    assert!(global.join("inner").join("sub").join("b.txt").exists() && !global.join("inner").join("inner").exists());
+    FsGlobal.copy_at(global.join("inner"), &global).unwrap();
+    assert!(global.join("sub").join("b.txt").exists() && !global.join("inner").exists());
+}
+
+/// A directory copied inside the sandbox can't bring a file from outside through a link.
+#[test]
+fn copy_a_link_outside_of_the_root() {
+    let dir = test_dir("copy_a_link_outside_of_the_root");
+    fs::create_dir_all(dir.join("root").join("src")).unwrap();
+    fs::create_dir_all(dir.join("outside")).unwrap();
+    fs::write(dir.join("outside").join("secret.txt"), "secret").unwrap();
+    LinkFs::link(&dir.join("outside"), &dir.join("root").join("src").join("linked"));
+
+    let fs = FsSandboxed::new(LinkFs, sandbox(dir.join("root")));
+    assert_eq!(fs.copy_at("src/linked", "copy").unwrap_err().kind(), IoErrorKind::PermissionDenied);
+    assert_eq!(fs.copy_at("src/linked/secret.txt", "copy/secret.txt").unwrap_err().kind(), IoErrorKind::PermissionDenied);
+    assert!(!dir.join("root").join("copy").exists());
+}
+
+#[test]
+fn permissions() {
+    let dir = test_dir("permissions");
+    fs::write(dir.join("a.txt"), "a").unwrap();
+    let denied = IoErrorKind::PermissionDenied;
+
+    let read_only = FsSandboxed::new(FsGlobal, sandbox(dir.clone()).read_only());
+    assert_eq!(read_only.read_bytes("a").unwrap().as_ref(), b"a");
+    assert_eq!(read_only.read_dir_at("/").unwrap().count(), 1);
+    assert_eq!(read_only.write_bytes_at("b.txt", b"b").unwrap_err().kind(), denied);
+    assert_eq!(read_only.remove_at("a.txt").unwrap_err().kind(), denied);
+    assert_eq!(read_only.move_to_at("a.txt", "c.txt").unwrap_err().kind(), denied);
+    assert_eq!(read_only.copy_at("a.txt", "c.txt").unwrap_err().kind(), denied);
+    assert!(dir.join("a.txt").exists() && !dir.join("b.txt").exists() && !dir.join("c.txt").exists());
+
+    let write_only = FsSandboxed::new(FsGlobal, sandbox(dir.clone()).with_read(false));
+    write_only.write_bytes_at("b.txt", b"b").unwrap();
+    assert_eq!(fs::read(dir.join("b.txt")).unwrap(), b"b");
+    assert_eq!(write_only.read_bytes_at("b.txt").unwrap_err().kind(), denied);
+    assert_eq!(write_only.metadata_at("b.txt").unwrap_err().kind(), denied);
+    // Only the root is checked to know if it exist
+    assert!(write_only.exist_at("b.txt"));
+
+    // Kept when scoped, and when sandboxed again inside of it
+    Scoped::scope(&mut sandbox(dir.clone()).read_only(), || {
+        assert_eq!(Fs.read_bytes("a").unwrap().as_ref(), b"a");
+        assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied);
+        Fs.sandbox_root("/", || assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied));
+    });
+    assert!(!dir.join("d.txt").exists());
+}
+
+#[test]
+fn change_the_sandbox_of_a_sandboxed_file_system() {
+    let dir = test_dir("change_the_sandbox_of_a_sandboxed_file_system");
+    fs::create_dir_all(dir.join("inner")).unwrap();
+    fs::write(dir.join("inner").join("a.txt"), "a").unwrap();
+
+    let fs = FsSandboxed::new(FsGlobal, sandbox(dir.clone()));
+    assert!(fs.can_read() && fs.can_write());
+    let fs = fs.read_only();
+    assert!(fs.can_read() && !fs.can_write());
+    assert_eq!(fs.write_bytes_at("b.txt", b"b").unwrap_err().kind(), IoErrorKind::PermissionDenied);
+
+    let fs = fs.with_root(dir.join("inner"));
+    assert_eq!(fs.root(), dir.join("inner"));
+    assert_eq!(fs.read_bytes("a").unwrap().as_ref(), b"a");
+}
+
+/// The scope ends when the guard is dropped, also when unwinding.
+#[test]
+fn scoped_guard() {
+    let dir = test_dir("scoped_guard");
+    fs::write(dir.join("a.txt"), "a").unwrap();
+    let default = Fs.current();
+
+    let guard = sandbox(dir.clone()).begin();
+    assert_eq!(&*Fs.current_dir(), Path::new("/"));
+    assert_eq!(Fs.read_bytes("a").unwrap().as_ref(), b"a");
+    drop(guard);
+    assert_eq!(Fs.current(), default);
+
+    let panicked = std::panic::catch_unwind(|| {
+        let _guard = sandbox(dir.clone()).begin();
+        panic!("inside the scope");
+    });
+    assert!(panicked.is_err());
+    assert_eq!(Fs.current(), default);
 }

@@ -30,6 +30,8 @@ pub use logger::{LogConfig, InitError, Log, init_if_needed, init_if_needed_with,
 
 #[cfg(feature = "std")]
 mod prefix;
+#[cfg(feature = "std")]
+pub use prefix::LogPrefixGuard;
 
 /// Severity ordered from the most severe to the most verbose.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

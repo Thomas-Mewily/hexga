@@ -341,7 +341,7 @@ where
         Ok(())
     }
 
-    fn new_unregistered(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCursor) -> Self {
+    fn new_unregistered(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCwd) -> Self {
         Self {
             inner: Arc::new(RwLock::new(AssetValue::new(path, value, fs))),
         }
@@ -350,7 +350,7 @@ where
     /// Create a new asset at this asset path (see [`asset_path`]) of the file system and register it in the manager.
     ///
     /// The caller must check that no loaded asset already use this path.
-    fn new_registered(manager: &mut AssetsManagerOfType<T>, path: PathBuf, value: DirtyTime<T>, fs: FsCursor) -> Self {
+    fn new_registered(manager: &mut AssetsManagerOfType<T>, path: PathBuf, value: DirtyTime<T>, fs: FsCwd) -> Self {
         let key = asset_key(&fs, &path);
         let asset = Self::new_unregistered(Some(path), value, fs);
         let shared = manager.new_shared(&asset);
@@ -406,7 +406,7 @@ where
 
         // If the rename fail, nothing is changed
         if let Some(path) = data.path.clone() {
-            fs.rename_at(&path, &dest)?;
+            fs.move_to_at(&path, &dest)?;
         }
         self.force_set_path(&mut data, Some(dest), manager)?;
         data.mark_dirty();
@@ -414,14 +414,14 @@ where
     }
 
     /// The path, file system and resolve of the asset, if it has a path.
-    fn location(&self) -> Option<(PathBuf, FsCursor, bool)> {
+    fn location(&self) -> Option<(PathBuf, FsCwd, bool)> {
         let data = self.get();
         let path = data.path.clone()?;
         Some((path, data.cursor.clone_handle(), data.auto_resolve()))
     }
 }
 
-/// The paths are in the file system of the asset (checked by its sandbox, see [`FsCursor`]).
+/// The paths are in the file system of the asset (checked by its sandbox, see [`FsCwd`]).
 ///
 /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use this path,
 /// or if another file already exist at this path (whatever its extension).
@@ -517,22 +517,22 @@ where
     }
 }
 
-impl<T> GetFsCursor for Asset<T>
+impl<T> GetFsCwd for Asset<T>
 where
     T: Load + Save + Async,
 {
     /// The file system of the asset: part of its identity.
-    fn cursor(&self) -> FsCursor {
+    fn current_fs_cwd(&self) -> FsCwd {
         self.get().cursor.clone_handle()
     }
 }
 
-impl<T> SetFsCursor for Asset<T>
+impl<T> SetFsCwd for Asset<T>
 where
     T: Load + Save + Async,
 {
     /// Also fail if another loaded asset already use this path in `fs`.
-    fn set_cursor(&mut self, fs: FsCursor) -> Result<(), (FsCursor, FileError)> {
+    fn set_current_fs_cwd(&mut self, fs: FsCwd) -> Result<(), (FsCwd, FileError)> {
         if self.get().cursor == fs {
             return Ok(());
         }
@@ -644,9 +644,9 @@ where
     type Output = Self;
 
     /// If an asset is already loaded at this path, it is returned (`init` is not called).
-    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCursor) -> FileResult<Self::Output>
+    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCwd) -> FileResult<Self::Output>
     where
-        F: FnOnce(&FsCursor, Option<&mut PathBuf>) -> FileResult<T>,
+        F: FnOnce(&FsCwd, Option<&mut PathBuf>) -> FileResult<T>,
     {
         let Some(path) = path else {
             let value = init(&fs, None)?;
@@ -681,7 +681,7 @@ where
     }
 
     /// If an asset is already loaded at this path, its value is replaced (and marked dirty).
-    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCursor) -> FileResult<Self::Output> {
+    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCwd) -> FileResult<Self::Output> {
         let Some(path) = path else {
             return Ok(Self::new_unregistered(None, DirtyTime::new(value, false), fs));
         };
@@ -731,7 +731,7 @@ where
     ///
     /// If the asset is not loaded (or the path is outside of the sandbox), return `Self::new()` (always return [`None`] when upgrading),
     /// even if an asset with the same path is loaded later.
-    pub fn from_path_in<P: AsRef<Path>>(path: P, fs: FsCursor) -> Self {
+    pub fn from_path_in<P: AsRef<Path>>(path: P, fs: FsCwd) -> Self {
         let resolve = ASSET.get().auto_resolve_of::<T>();
         let Ok(path) = asset_path::<T>(&fs, path.as_ref(), resolve) else {
             return Self::new();
@@ -830,7 +830,7 @@ pub trait ToAsset: Load + Save + Async {
     fn to_asset(self, path: impl Into<Option<PathBuf>>) -> Asset<Self> {
         self.to_asset_in(path, Fs.current())
     }
-    fn to_asset_in(self, path: impl Into<Option<PathBuf>>, fs: FsCursor) -> Asset<Self> {
+    fn to_asset_in(self, path: impl Into<Option<PathBuf>>, fs: FsCwd) -> Asset<Self> {
         Asset::from_path_and_value_in(path.into(), self, fs)
     }
 }

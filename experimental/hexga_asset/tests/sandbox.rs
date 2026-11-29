@@ -1,7 +1,7 @@
 use hexga_asset::prelude::*;
 use hexga_core::prelude::Handle;
 use hexga_encoding::{FileErrorKind, prelude::*};
-use hexga_io::{FileType, Io, prelude::*};
+use hexga_io::{FsGlobal, IoMetadata, IoReadDir, prelude::*};
 use std::{borrow::Cow, fs, sync::RwLock, time::SystemTime};
 
 /// A fresh, empty directory for one test (in the global file system), canonicalized.
@@ -9,12 +9,12 @@ fn test_dir(name: &str) -> PathBuf {
     let dir = PathBuf::from("_tmp").join("hexga_sandbox_tests").join(name);
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    Io.normalize_lexically(dir).unwrap()
+    std::path::absolute(dir).unwrap()
 }
 
 /// A cursor at the root of the file system `fs` sandboxed at `root`.
-fn sandboxed<F: FileSystem>(fs: F, root: PathBuf) -> FsCursor {
-    FsCursor::from_fs(SandboxedFileSystem::new(fs, IoSandboxPathBuf { root }))
+fn sandboxed<F: FileSystemDyn>(fs: F, root: PathBuf) -> FsCwd {
+    FsCwd::from_fs(FsSandboxed::new(fs, IoSandboxPathBuf::new(root)))
 }
 
 fn is_permission_denied(error: &FileError) -> bool {
@@ -25,12 +25,12 @@ fn is_permission_denied(error: &FileError) -> bool {
 fn load_in_a_sandbox() {
     let dir = test_dir("load_in_a_sandbox");
     fs::write(dir.join("a.txt"), "a").unwrap();
-    let cursor = sandboxed(Io, dir.clone());
+    let cursor = sandboxed(FsGlobal, dir.clone());
 
     let a = Asset::<String>::load_in("a", cursor.clone()).unwrap();
     assert_eq!(*a.value(), "a");
     assert_eq!(a.get_path(), Some(PathBuf::from("a")));
-    assert_eq!(a.cursor(), cursor);
+    assert_eq!(a.current_fs_cwd(), cursor);
 
     // The current cursor is used by default
     assert!(Fs.scope(cursor.clone(), || Asset::<String>::load("a")).unwrap().ptr_eq(&a));
@@ -45,7 +45,7 @@ fn outside_of_the_root() {
     fs::create_dir_all(dir.join("root")).unwrap();
     fs::write(dir.join("outside.txt"), "outside").unwrap();
     fs::write(dir.join("root").join("inside.txt"), "inside").unwrap();
-    let cursor = sandboxed(Io, dir.join("root"));
+    let cursor = sandboxed(FsGlobal, dir.join("root"));
 
     let error = Asset::<String>::load_in("../outside", cursor.clone()).unwrap_err();
     assert!(is_permission_denied(&error), "{error:?}");
@@ -68,14 +68,14 @@ fn relative_to_the_current_dir() {
     fs::create_dir_all(dir.join("levels")).unwrap();
     fs::create_dir_all(dir.join("textures")).unwrap();
     fs::write(dir.join("textures").join("wall.txt"), "wall").unwrap();
-    let root = sandboxed(Io, dir.clone());
+    let root = sandboxed(FsGlobal, dir.clone());
     let mut levels = root.clone();
     levels.set_current_dir("levels").unwrap();
 
     // The path stays relative to the current directory of the cursor
     let mut wall = Asset::<String>::load_in("../textures/wall", levels.clone()).unwrap();
     assert_eq!(wall.get_path(), Some(PathBuf::from("../textures/wall")));
-    assert_eq!(&**wall.cursor().current_dir(), Path::new("/levels"));
+    assert_eq!(&**wall.current_fs_cwd().current_dir(), Path::new("/levels"));
 
     // The same file from another current directory is the same asset
     assert!(Asset::<String>::load_in("textures/wall", root).unwrap().ptr_eq(&wall));
@@ -101,7 +101,7 @@ impl Load for Level {}
 fn nested_assets_use_the_same_cursor() {
     let dir = test_dir("nested_assets_use_the_same_cursor");
     fs::write(dir.join("wall.txt"), "wall").unwrap();
-    let cursor = sandboxed(Io, dir.clone());
+    let cursor = sandboxed(FsGlobal, dir.clone());
 
     // The nested asset is saved with its path relative to its cursor
     let wall = Asset::<String>::load_in("wall", cursor.clone()).unwrap();
@@ -115,7 +115,7 @@ fn nested_assets_use_the_same_cursor() {
     // And loaded with the cursor of the level
     let level = File::<Level>::load_in("level", cursor.clone()).unwrap();
     assert!(level.wall.ptr_eq(&wall));
-    assert_eq!(level.wall.cursor(), cursor);
+    assert_eq!(level.wall.current_fs_cwd(), cursor);
 
     // With another cursor, `wall` is relative to the current directory of the process
     assert!(File::<Level>::load(dir.join("level")).is_err());
@@ -123,13 +123,13 @@ fn nested_assets_use_the_same_cursor() {
 
 #[test]
 fn cursor_of_asset_and_file() {
-    fn cursor_of<A: GetFsCursor>(value: &A) -> FsCursor {
-        value.cursor()
+    fn cursor_of<A: GetFsCwd>(value: &A) -> FsCwd {
+        value.current_fs_cwd()
     }
 
     let dir = test_dir("cursor_of_asset_and_file");
     fs::write(dir.join("a.txt"), "a").unwrap();
-    let cursor = sandboxed(Io, dir);
+    let cursor = sandboxed(FsGlobal, dir);
     assert_eq!(cursor_of(&Asset::<String>::load_in("a", cursor.clone()).unwrap()), cursor);
     assert_eq!(cursor_of(&File::<String>::load_in("a", cursor.clone()).unwrap()), cursor);
 }
@@ -147,12 +147,12 @@ static LINKS: RwLock<Vec<(PathBuf, PathBuf)>> = RwLock::new(Vec::new());
 impl LinkFs {
     /// Make `link` a link to `target`.
     fn link(target: &Path, link: &Path) {
-        LINKS.write().unwrap().push((Io.normalize_lexically(link).unwrap(), Io.normalize_lexically(target).unwrap()));
+        LINKS.write().unwrap().push((NormalizeLexically::normalize_lexically(Path::new(link)).unwrap(), NormalizeLexically::normalize_lexically(Path::new(target)).unwrap()));
     }
 
     /// Where the path is on the disk: the links are followed.
     fn follow(path: &Path) -> PathBuf {
-        let path = Io.normalize_lexically(path).unwrap_or_else(|_| path.to_path_buf());
+        let path = NormalizeLexically::normalize_lexically(Path::new(path)).unwrap_or_else(|_| path.to_path_buf());
         let links = LINKS.read().unwrap();
         links.iter().find_map(|(link, target)| Some(target.join(path.strip_prefix(link).ok()?))).unwrap_or(path)
     }
@@ -160,55 +160,47 @@ impl LinkFs {
 
 impl FileSystemDynRead for LinkFs {
     fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
-        Io.dyn_try_exist_at(&Self::follow(path))
+        FsGlobal.dyn_try_exist_at(&Self::follow(path))
     }
     fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
-        Io.dyn_read_bytes_at(&Self::follow(path))
+        FsGlobal.dyn_read_bytes_at(&Self::follow(path))
     }
-    fn dyn_read_dir_at(&self, path: &Path) -> IoResult<Vec<IoResult<PathBuf>>> {
+    fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir> {
         // Seen in the link, not in its target
-        let content = Io.dyn_read_dir_at(&Self::follow(path))?;
-        Ok(content.into_iter().map(|p| p.map(|p| path.join(p.file_name().unwrap_or_default()))).collect())
+        let content = FsGlobal.dyn_read_dir_at(&Self::follow(path))?;
+        let path = path.to_path_buf();
+        Ok(Box::new(content.map(move |p| p.map(|p| path.join(p.file_name().unwrap_or_default())))))
     }
     fn dyn_read_link_at(&self, path: &Path) -> IoResult<PathBuf> {
-        Io.dyn_read_link_at(&Self::follow(path))
+        FsGlobal.dyn_read_link_at(&Self::follow(path))
     }
-    fn dyn_file_type_at(&self, path: &Path) -> IoResult<FileType> {
-        Io.dyn_file_type_at(&Self::follow(path))
-    }
-    fn dyn_modified_at(&self, path: &Path) -> IoResult<SystemTime> {
-        Io.dyn_modified_at(&Self::follow(path))
-    }
-    fn dyn_resolve_paths(&self, path: &Path) -> IoResult<Vec<PathBuf>> {
-        // Seen in the link, not in its target
-        let path = self.normalize_lexically(path)?;
-        let resolved = Io.dyn_resolve_paths(&Self::follow(&path))?;
-        Ok(resolved.iter().filter_map(|p| p.file_name()).map(|name| path.with_file_name(name)).collect())
-    }
-    fn dyn_absolute(&self, path: &Path) -> IoResult<PathBuf> {
-        Io.dyn_absolute(path)
+    fn dyn_metadata_at(&self, path: &Path) -> IoResult<IoMetadata> {
+        FsGlobal.dyn_metadata_at(&Self::follow(path))
     }
     /// Used by the sandbox to check where the path really is.
     fn dyn_canonicalize(&self, path: &Path) -> IoResult<PathBuf> {
-        Io.dyn_canonicalize(&Self::follow(path))
+        FsGlobal.dyn_canonicalize(&Self::follow(path))
     }
 }
 
 impl FileSystemDynWrite for LinkFs {
     fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
-        Io.dyn_write_bytes_at(&Self::follow(path), value)
+        FsGlobal.dyn_write_bytes_at(&Self::follow(path), value)
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {
-        Io.dyn_create_dir(&Self::follow(path))
+        FsGlobal.dyn_create_dir(&Self::follow(path))
     }
     fn dyn_remove_at(&self, path: &Path) -> IoResult {
-        Io.dyn_remove_at(&Self::follow(path))
+        FsGlobal.dyn_remove_at(&Self::follow(path))
     }
-    fn dyn_rename_at(&self, from: &Path, to: &Path) -> IoResult {
-        Io.dyn_rename_at(&Self::follow(from), &Self::follow(to))
+    fn dyn_move_to_at(&self, from: &Path, to: &Path) -> IoResult {
+        FsGlobal.dyn_move_to_at(&Self::follow(from), &Self::follow(to))
     }
-    fn dyn_set_modified_at(&self, path: &Path, time: SystemTime) -> IoResult {
-        Io.dyn_set_modified_at(&Self::follow(path), time)
+    fn dyn_set_creation_time_at(&self, path: &Path, time: SystemTime) -> IoResult {
+        FsGlobal.dyn_set_creation_time_at(&Self::follow(path), time)
+    }
+    fn dyn_set_modification_time_at(&self, path: &Path, time: SystemTime) -> IoResult {
+        FsGlobal.dyn_set_modification_time_at(&Self::follow(path), time)
     }
 }
 

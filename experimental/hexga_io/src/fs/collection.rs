@@ -5,10 +5,13 @@ use super::*;
 /// - [`Get::contains`] check if the file exist, without reading it.
 ///
 /// [`Remove`] is not implemented, because it would conflict with [`FileSystemWrite::remove`].
+///
+/// It can't be one generic impl for every [`FileSystemDyn`]: the traits come from another crate (orphan rule).
+/// So it is implemented for each file system of this crate, with its generics in brackets (ex: `[FS] FsCwd<FS>`).
 macro_rules! impl_file_system_collection {
-    ($($fs:ty),*) => {
+    ($([$($generic:ident),*] $fs:ty),* $(,)?) => {
         $(
-            impl Collection<[u8]> for $fs {
+            impl<$($generic: FileSystemDyn),*> Collection<[u8]> for $fs {
                 type Ref<'a>
                     = Cow<'static, [u8]>
                 where
@@ -16,7 +19,7 @@ macro_rules! impl_file_system_collection {
                     [u8]: 'a;
             }
 
-            impl<P: AsRef<Path>> CollectionIndex<P> for $fs {
+            impl<P: AsRef<Path>, $($generic: FileSystemDyn),*> CollectionIndex<P> for $fs {
                 type Output = [u8];
                 type Ref<'a>
                     = Cow<'static, [u8]>
@@ -25,7 +28,7 @@ macro_rules! impl_file_system_collection {
                     Self::Output: 'a;
             }
 
-            impl<P: AsRef<Path>> Get<P> for $fs {
+            impl<P: AsRef<Path>, $($generic: FileSystemDyn),*> Get<P> for $fs {
                 /// Read the file at the resolved path.
                 fn get<'a>(&'a self, path: P) -> Option<Self::Ref<'a>>
                 where
@@ -48,7 +51,7 @@ macro_rules! impl_file_system_collection {
                 }
             }
 
-            impl<P: AsRef<Path>> TryGet<P> for $fs {
+            impl<P: AsRef<Path>, $($generic: FileSystemDyn),*> TryGet<P> for $fs {
                 type Error = IoError;
 
                 /// Read the file at the resolved path.
@@ -62,7 +65,7 @@ macro_rules! impl_file_system_collection {
         )*
     };
 }
-impl_file_system_collection!(Io, Fs, FsCursor, SandboxedFileSystem);
+impl_file_system_collection!([] FsGlobal, [] FsNone, [] Fs, [] FileSystem, [FS] FsCwd<FS>, [FS] FsSandboxed<FS>);
 
 #[cfg(test)]
 mod tests {
@@ -71,17 +74,17 @@ mod tests {
     #[test]
     fn file_system_collection() {
         let dir = PathBuf::from("_tmp").join("hexga_io_tests").join("file_system_collection");
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("a.txt"), "hello").unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), "hello").unwrap();
 
-        assert_eq!(Io.get(dir.join("a.txt")).as_deref(), Some(b"hello".as_slice()));
+        assert_eq!(FsGlobal.get(dir.join("a.txt")).as_deref(), Some(b"hello".as_slice()));
         // The path is resolved
-        assert_eq!(Io.get(dir.join("a")).as_deref(), Some(b"hello".as_slice()));
-        assert!(Io.contains(dir.join("a")));
+        assert_eq!(FsGlobal.get(dir.join("a")).as_deref(), Some(b"hello".as_slice()));
+        assert!(FsGlobal.contains(dir.join("a")));
 
-        assert!(Io.get(dir.join("b.txt")).is_none());
-        assert!(!Io.contains(dir.join("b.txt")));
-        assert!(Io.try_get(dir.join("b.txt")).is_err());
+        assert!(FsGlobal.get(dir.join("b.txt")).is_none());
+        assert!(!FsGlobal.contains(dir.join("b.txt")));
+        assert!(FsGlobal.try_get(dir.join("b.txt")).is_err());
     }
 }

@@ -2,3 +2,7 @@
 # (much faster than MSVC link.exe, mostly matters for incremental rebuilds).
 [target.x86_64-pc-windows-msvc]
 linker = "rust-lld.exe"
+
+# Only use crate versions published at least 7 days ago: time for a malicious release to be found and yanked.
+[registry]
+global-min-publish-age = "7 days"

@@ -191,13 +191,13 @@ where
     /// or if a file with the same portable path already exist, other than `current` (the current file of the asset).
     ///
     /// When resolving (see [`GetAutoResolve`]), the files with the same name but another extension have the same portable path.
-    pub(crate) fn check_path_available(&self, fs: &FsCursor, path: &Path, asset: &Asset<T>, current: Option<&Path>, resolve: bool) -> IoResult {
+    pub(crate) fn check_path_available(&self, fs: &FsCwd, path: &Path, asset: &Asset<T>, current: Option<&Path>, resolve: bool) -> IoResult {
         self.check_path_not_loaded(&asset_key(fs, path), asset)?;
 
         // Compared as canonical paths: the paths are relative to the cursor
-        let absolute = |p: &Path| fs.normalize_lexically(p).unwrap_or_else(|_| fs.join(p));
+        let absolute = |p: &Path| absolute(fs, p).unwrap_or_else(|_| fs.join(p));
         let same_name = match resolve {
-            true => fs.resolve_paths(path.with_extension("")).unwrap_or_default(),
+            true => fs.resolve_paths(path.with_extension("")).unwrap_or_default().iter().map(|p| absolute(p)).collect(),
             false => vec![absolute(path)],
         };
         let current = current.map(absolute);
@@ -345,7 +345,7 @@ pub struct AssetsOfType<T>
 where
     T: Load + Save + Async,
 {
-    cursor: FsCursor,
+    cursor: FsCwd,
     phantom: PhantomData<fn() -> T>,
 }
 impl<T> Clone for AssetsOfType<T>
@@ -383,7 +383,7 @@ where
     }
 
     /// With this file system.
-    pub const fn new_in(fs: FsCursor) -> Self {
+    pub const fn new_in(fs: FsCwd) -> Self {
         Self { cursor: fs, phantom: PhantomData }
     }
 
@@ -422,22 +422,22 @@ where
     }
 }
 
-impl<T> GetFsCursor for AssetsOfType<T>
+impl<T> GetFsCwd for AssetsOfType<T>
 where
     T: Load + Save + Async,
 {
     /// The file system used to find an asset by path (see [`Get`]).
-    fn cursor(&self) -> FsCursor {
+    fn current_fs_cwd(&self) -> FsCwd {
         self.cursor.clone_handle()
     }
 }
 
-impl<T> SetFsCursor for AssetsOfType<T>
+impl<T> SetFsCwd for AssetsOfType<T>
 where
     T: Load + Save + Async,
 {
     /// Only change where the assets are found by path: the loaded assets keep their file system.
-    fn set_cursor(&mut self, fs: FsCursor) -> Result<(), (FsCursor, FileError)> {
+    fn set_current_fs_cwd(&mut self, fs: FsCwd) -> Result<(), (FsCwd, FileError)> {
         self.cursor = fs;
         Ok(())
     }
@@ -643,7 +643,7 @@ impl Assets {
 
     /// All the assets of type `T` in all the file systems.
     /// The given one is used to find an asset by path (see [`GetFileSystem`]).
-    pub const fn of_in<T>(fs: FsCursor) -> AssetsOfType<T>
+    pub const fn of_in<T>(fs: FsCwd) -> AssetsOfType<T>
     where
         T: Load + Save + Async,
     {

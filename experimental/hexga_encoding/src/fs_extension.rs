@@ -75,7 +75,7 @@ pub trait FsResolvePathWithExtension: FileSystemRead {
         let path = path.as_ref();
         let mut path = self
             .resolve_path(path)
-            .unwrap_or_else(|_| self.normalize_lexically(path).unwrap_or_else(|_| path.to_path_buf()));
+            .unwrap_or_else(|_| path.to_path_buf());
         if path.extension().is_none() {
             path.set_extension(T::prefered_extension());
         }

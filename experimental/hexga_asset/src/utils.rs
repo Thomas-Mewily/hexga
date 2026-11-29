@@ -32,12 +32,17 @@ pub(crate) fn portable_path(path: &Path, resolve: bool) -> PathBuf {
 /// The key of an asset in its manager: its file system (with its sandbox), and its canonical path in it (with its extension).
 ///
 /// The same file is always the same asset: whatever the current directory, and resolving or not.
-pub(crate) type AssetKey = (FS, PathBuf);
+pub(crate) type AssetKey = (FileSystem, PathBuf);
 
 /// `path` must be an asset path (see [`asset_path`]), relative to the cursor.
-pub(crate) fn asset_key(cursor: &FsCursor, path: &Path) -> AssetKey {
-    let absolute = cursor.normalize_lexically(path).unwrap_or_else(|_| cursor.join(path));
-    (cursor.fs().clone_handle(), portable_path(&absolute, false))
+pub(crate) fn asset_key(cursor: &FsCwd, path: &Path) -> AssetKey {
+    let absolute = absolute(cursor, path).unwrap_or_else(|_| cursor.join(path));
+    (cursor.current_fs(), portable_path(&absolute, false))
+}
+
+/// The path in the file system of the cursor (relative to its current directory), normalized lexically.
+pub(crate) fn absolute(cursor: &FsCwd, path: &Path) -> IoResult<PathBuf> {
+    Ok(NormalizeLexically::normalize_lexically(Path::new(&cursor.join(path)))?)
 }
 
 /// `path` (relative to the cursor), with the file name of `absolute` (ex: its resolved extension).
@@ -50,33 +55,34 @@ fn with_name_of(path: &Path, absolute: &Path) -> PathBuf {
 
 /// The path of an asset / file, used to read / write it: relative to its cursor (as written),
 /// with its extension resolved if `resolve` (see [`GetAutoResolve`]), and checked by the sandbox.
-pub(crate) fn asset_path<T>(fs: &FsCursor, path: &Path, resolve: bool) -> IoResult<PathBuf>
+pub(crate) fn asset_path<T>(fs: &FsCwd, path: &Path, resolve: bool) -> IoResult<PathBuf>
 where
     T: Save,
 {
     let resolved = match resolve {
         // The only file with the same name, otherwise the prefered extension.
         true => {
-            let mut path = fs.resolve_path(path).or_else(|_| fs.normalize_lexically(path))?;
+            let mut path = fs.resolve_path(path).or_else(|e| absolute(fs, path).map_err(|_| e))?;
             if path.extension().is_none() {
                 path.set_extension(T::prefered_extension());
             }
             path
         }
-        false => fs.normalize_lexically(path)?,
+        false => fs.join(path),
     };
-    // Checked after the extension is resolved: the resolved file can be a symbolic link
-    let absolute = fs.normalize_lexically(&resolved)?;
+    // Checked by the sandbox after the extension is resolved: the resolved file can be a symbolic link
+    fs.canonicalize(&resolved)?;
+    let absolute = absolute(fs, &resolved)?;
     Ok(with_name_of(path, &absolute))
 }
 
 /// Load the value at this asset path (see [`asset_path`]) in its file system: what it contains is also loaded in it.
-pub(crate) fn load_value<T: Load>(fs: &FsCursor, path: &Path) -> FileResult<T> {
+pub(crate) fn load_value<T: Load>(fs: &FsCwd, path: &Path) -> FileResult<T> {
     Fs.scope(fs.clone_handle(), || T::load_from_fs_at(path))
 }
 
 /// Save the value at this asset path (see [`asset_path`]) in its file system.
-pub(crate) fn save_value<T: Save>(value: &T, fs: &FsCursor, path: &Path) -> FileResult {
+pub(crate) fn save_value<T: Save>(value: &T, fs: &FsCwd, path: &Path) -> FileResult {
     Fs.scope(fs.clone_handle(), || value.save_to_fs_at(path))
 }
 
@@ -84,7 +90,7 @@ pub(crate) fn save_value<T: Save>(value: &T, fs: &FsCursor, path: &Path) -> File
 /// If `resolve` and the file is not found, look for a file with the same name but another extension.
 ///
 /// Return the value, and the new asset path if it changed (already checked: the value was read from it).
-pub(crate) fn reload_value<T: Load>(fs: &FsCursor, path: &Path, resolve: bool) -> FileResult<(T, Option<PathBuf>)> {
+pub(crate) fn reload_value<T: Load>(fs: &FsCwd, path: &Path, resolve: bool) -> FileResult<(T, Option<PathBuf>)> {
     if !resolve {
         return Ok((load_value(fs, path)?, None));
     }

@@ -1,5 +1,5 @@
 #![allow(unstable_name_collisions)]
-use hexga_io::{Io, NormalizeError, prelude::*};
+use hexga_io::{FsGlobal, NormalizeError, prelude::*};
 
 fn normalize(path: &str) -> Result<PathBuf, NormalizeError> {
     NormalizeLexically::normalize_lexically(Path::new(path))
@@ -53,9 +53,15 @@ fn idempotent() {
 }
 
 #[test]
-fn io_canonicalize_is_absolute_and_normalized() {
-    let current = std::env::current_dir().unwrap();
-    assert_eq!(Io.normalize_lexically("a/b/../c").unwrap(), current.join("a").join("c"));
-    assert_eq!(Io.normalize_lexically("").unwrap(), current);
-    assert!(Io.absolute("a/..").unwrap().is_absolute());
+fn file_system_normalize_is_lexical() {
+    // A relative path stays relative: it is relative to the default directory of the file system
+    assert_eq!(NormalizeLexically::normalize_lexically(Path::new("a/b/../c")).unwrap(), Path::new("a").join("c"));
+    assert!(NormalizeLexically::normalize_lexically(Path::new("../a")).is_err());
+    // The real path is absolute: relative to the current directory of the process
+    assert!(FsGlobal.canonicalize("a/..").unwrap().is_absolute());
+}
+
+#[test]
+fn global_cursor_is_at_the_current_directory() {
+    assert_eq!(&*Fs.current_dir(), std::env::current_dir().unwrap());
 }

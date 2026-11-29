@@ -3,6 +3,47 @@ use std::path::Component;
 
 use super::*;
 
+/// The common paths of the program, on the disk ([`FsGlobal`]), absolute.
+///
+/// Implemented for [`PathBuf`] (`PathBuf::exe_dir()`), and for what can be built at those paths
+/// (ex: a sandbox: `FsSandboxed::data_dir()`).
+pub trait PathCommon: Sized {
+    /// The exe file of the program (see [`std::env::current_exe`]).
+    fn exe() -> IoResult<Self>;
+
+    /// The folder of the exe (see [`Self::exe`]).
+    fn exe_dir() -> IoResult<Self>;
+
+    /// The `data` folder next to the exe: the files shipped with the app.
+    fn data_dir() -> IoResult<Self>;
+
+    /// The current directory of the process (see [`std::env::current_dir`]).
+    fn current() -> Self;
+}
+
+impl PathCommon for PathBuf {
+    fn exe() -> IoResult<Self> {
+        std::env::current_exe()
+    }
+
+    fn exe_dir() -> IoResult<Self> {
+        let mut path = Self::exe()?;
+        if !path.pop() {
+            return Err(IoError::new(IoErrorKind::NotFound, "the exe is not inside a folder"));
+        }
+        Ok(path)
+    }
+
+    fn data_dir() -> IoResult<Self> {
+        Ok(Self::exe_dir()?.join("data"))
+    }
+
+    /// Empty if it can't be found: the relative paths are then relative to the current directory, wherever it is.
+    fn current() -> Self {
+        std::env::current_dir().unwrap_or_default()
+    }
+}
+
 /// The path can't be normalized lexically: a `..` would go above its root (see [`NormalizeLexically`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct NormalizeError;
@@ -123,7 +164,7 @@ where
     }
 }
 
-/// The path of a value in its file system (ex: relative to the home of a [`SandboxedFileSystem`]).
+/// The path of a value in its file system (ex: relative to the home of a [`FsSandboxed`]).
 ///
 /// It is portable: the same on all platforms, so it can be shared / serialized.
 /// Always `/` separated, canonicalized, and without the extension.

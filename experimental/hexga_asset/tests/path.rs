@@ -1,5 +1,5 @@
 use hexga_asset::prelude::*;
-use hexga_io::{Io, prelude::*};
+use hexga_io::prelude::*;
 use std::fs;
 
 /// A fresh, empty directory for one test (in the global file system).
@@ -37,8 +37,8 @@ fn portable_path() {
 #[test]
 fn data_file_system() {
     // The `data` folder next to the exe
-    let data = FsCursor::from_fs(SandboxedFileSystem::data());
-    let data_dir = Io::path_data().unwrap().join("hexga_path_tests");
+    let data = FsCwd::from_fs(FsSandboxed::data_dir().unwrap());
+    let data_dir = PathBuf::data_dir().unwrap().join("hexga_path_tests");
     let _ = fs::remove_dir_all(&data_dir);
 
     let mut file = File::<String>::from_value_in("data".to_owned(), data.clone());

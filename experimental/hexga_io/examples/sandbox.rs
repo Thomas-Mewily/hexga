@@ -7,8 +7,7 @@
 //! `Fs` (the current file system of the thread, used by default) can be sandboxed for a scope.
 //!
 //! Run with `cargo run -p hexga_io --example sandbox`
-use hexga_io::{Io, prelude::*};
-use std::sync::Arc;
+use hexga_io::{FsGlobal, prelude::*};
 
 fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
@@ -46,9 +45,9 @@ fn main() -> IoResult {
     })?;
 
     // 2) A sandboxed file system as a value, and a cursor in it
-    let mod_foo = SandboxedFileSystem::new(Io, IoSandboxPathBuf { root: "_tmp/sandbox/mods/foo".into() });
+    let mod_foo = FsSandboxed::new(FsGlobal, IoSandboxPathBuf::new("_tmp/sandbox/mods/foo".into()));
     println!("[value]    {}", text(&mod_foo.read_bytes("textures/wall")?));
-    let mut cursor = FsCursor::new(Arc::new(mod_foo));
+    let mut cursor = FsCwd::new(FileSystem::new(mod_foo));
     cursor.set_current_dir("levels")?;
     Fs.scope(cursor, || println!("[cursor]   {}", text(&Fs.read_bytes("level1").unwrap())));
 
@@ -56,10 +55,10 @@ fn main() -> IoResult {
     println!("[global]   {}", text(&Fs.read_bytes("_tmp/sandbox/secret")?));
 
     // 4) The usual sandbox of a game: the `data` folder next to the exe
-    println!("[data]     {} (the root of `SandboxedFileSystem::data()`)", Io::path_data()?.display());
+    println!("[data]     {} (the root of `FsSandboxed::data()`)", PathBuf::data_dir()?.display());
 
     // A sandbox is always valid, even if it points to nothing: then its operations fail.
-    let missing = SandboxedFileSystem::new(Io, IoSandboxPathBuf { root: "_tmp/sandbox/missing".into() });
+    let missing = FsSandboxed::new(FsGlobal, IoSandboxPathBuf::new("_tmp/sandbox/missing".into()));
     println!("[nothing]  {:?}", missing.read_bytes("level1").unwrap_err().kind());
     Ok(())
 }

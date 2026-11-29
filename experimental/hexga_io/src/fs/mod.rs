@@ -1,0 +1,20 @@
+//! The file systems: the disk ([`FsGlobal`]), none ([`FsNone`]), a sandbox in a file system ([`FsSandboxed`]),
+//! a current directory in a file system ([`FsCwd`]), and the current one of the thread ([`Fs`]).
+use super::*;
+
+mod global;
+pub use global::*;
+
+mod none;
+pub use none::*;
+
+mod sandboxed;
+pub use sandboxed::*;
+
+mod cwd;
+pub use cwd::*;
+
+mod current;
+pub use current::*;
+
+mod collection;

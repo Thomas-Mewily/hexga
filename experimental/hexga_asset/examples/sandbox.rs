@@ -1,6 +1,6 @@
 //! Sandboxing assets: ex: the assets of a mod can only be loaded from its folder.
 //!
-//! An asset stores the cursor it was loaded with (`FsCursor`: a file system, maybe sandboxed, and a current directory)
+//! An asset stores the cursor it was loaded with (`FsCwd`: a file system, maybe sandboxed, and a current directory)
 //! and its path relative to it:
 //! - it can't be loaded / saved / moved outside of the root of the sandbox, even with a symbolic link,
 //! - its path stays relative (serialized as it is, hot reloaded from the same current directory),
@@ -34,7 +34,7 @@ fn main() -> FileResult {
         // 1) Move the current directory to the levels: the paths are relative to it
         Fs.cd("levels").map_err(FileError::new)?;
         let wall = Asset::<String>::load("../textures/wall")?;
-        println!("[load]     {} at {} (from {})", *wall.value(), wall.get_path().unwrap().display(), wall.cursor().current_dir().display());
+        println!("[load]     {} at {} (from {})", *wall.value(), wall.get_path().unwrap().display(), wall.current_fs_cwd().current_dir().display());
         // The same file is the same asset, whatever the current directory
         assert!(Asset::<String>::load("/textures/wall")?.ptr_eq(&wall));
 
@@ -59,7 +59,7 @@ fn main() -> FileResult {
     })?;
 
     // 4) A sandboxed file system can also be given explicitly
-    let mod_foo = FsCursor::from_fs(SandboxedFileSystem::new(hexga_io::Io, IoSandboxPathBuf { root: "_tmp/asset_sandbox/mods/foo".into() }));
+    let mod_foo = FsCwd::from_fs(FsSandboxed::new(hexga_io::FsGlobal, IoSandboxPathBuf::new("_tmp/asset_sandbox/mods/foo".into())));
     let wall = Asset::<String>::load_in("textures/wall", mod_foo.clone())?;
     println!("[explicit] {} at {}", *wall.value(), wall.get_path().unwrap().display());
 

@@ -25,14 +25,14 @@ fn main() -> IoResult {
 
     // Directories
     Fs.create_dir("_tmp/file_system/archive")?;
-    Fs.rename("_tmp/file_system/notes", "_tmp/file_system/archive/notes.txt")?;
+    Fs.move_to("_tmp/file_system/notes", "_tmp/file_system/archive/notes.txt")?;
     for entry in Fs.read_dir_at("_tmp/file_system/archive")? {
         println!("[dir]      archive contains {}", entry?.file_name().unwrap().display());
     }
 
     // When the file was modified for the last time
     let an_hour_ago = SystemTime::now() - Duration::from_secs(60 * 60);
-    Fs.set_modified("_tmp/file_system/archive/notes", an_hour_ago)?;
+    Fs.set_modification_time("_tmp/file_system/archive/notes", an_hour_ago)?;
     let age = Fs.modified("_tmp/file_system/archive/notes")?.elapsed().unwrap_or_default();
     println!("[modified] {} min ago", age.as_secs() / 60);
 

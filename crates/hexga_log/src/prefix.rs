@@ -10,23 +10,19 @@ struct Prefix
     text: String,
 }
 
-fn push_prefix(value: &impl Display) -> usize
-{
-    let text = value.to_string();
-    PREFIXES.with_borrow_mut(|prefixes| {
-        let depth = prefixes.len();
-        prefixes.push(Prefix { text });
-        depth
-    })
-}
-
-/// Restore the prefixes to their depth when dropped (also when unwinding).
-struct PrefixGuard
+/// While it is alive, its prefix is added to the logs of this thread (see [`ScopedWith`] for [`Log`]).
+///
+/// When dropped (also when unwinding), its prefix is removed,
+/// and the prefixes begun after it whose guard was leaked (ex: [`std::mem::forget`]) are also removed.
+#[must_use = "the prefix is removed when the guard is dropped"]
+pub struct LogPrefixGuard
 {
     depth: usize,
+    /// The prefixes are local to the thread
+    phantom: std::marker::PhantomData<*const ()>,
 }
 
-impl Drop for PrefixGuard
+impl Drop for LogPrefixGuard
 {
     fn drop(&mut self)
     {
@@ -40,28 +36,26 @@ impl Drop for PrefixGuard
     }
 }
 
+/// Add a prefix to the logs of this thread during the scope (ex: `request 42/database`).
 impl<T: Display> ScopedWith<T> for Log
 {
-    fn begin_with(&mut self, value: &T) { push_prefix(value); }
-
-    /// The prefixes are restored when the scope ends, even if `f` panics.
-    /// The prefixes begun inside the scope without being ended are also removed.
-    fn scope_with<F, R>(&mut self, value: T, f: F) -> R
+    type Guard<'a>
+        = LogPrefixGuard
     where
-        F: FnOnce(T) -> R,
-    {
-        let _guard = PrefixGuard { depth: push_prefix(&value) };
-        f(value)
-    }
+        Self: 'a;
 
-    fn end_with(&mut self)
+    fn begin_with(&mut self, value: &T) -> LogPrefixGuard
     {
-        PREFIXES.with_borrow_mut(|prefixes| {
-            if prefixes.last().is_some()
-            {
-                prefixes.pop();
-            }
+        let text = value.to_string();
+        let depth = PREFIXES.with_borrow_mut(|prefixes| {
+            let depth = prefixes.len();
+            prefixes.push(Prefix { text });
+            depth
         });
+        LogPrefixGuard {
+            depth,
+            phantom: std::marker::PhantomData,
+        }
     }
 }
 
@@ -98,7 +92,9 @@ mod tests
             let result = std::panic::catch_unwind(|| {
                 Log.scope_with(42, |_| {
                     assert_eq!(current_prefix().as_deref(), Some("request/42"));
-                    Log.begin_with(&"manual");
+                    // Leaked: removed with the scope it was begun in
+                    std::mem::forget(Log.begin_with(&"leaked"));
+                    assert_eq!(current_prefix().as_deref(), Some("request/42/leaked"));
                     panic!("test unwind");
                 })
             });
@@ -109,14 +105,14 @@ mod tests
     }
 
     #[test]
-    fn log_handles_share_the_thread_local_prefix_stack()
+    fn the_guards_remove_their_prefix()
     {
-        Log.begin_with(&"outer");
-        Log.begin_with(&"inner");
+        let outer = Log.begin_with(&"outer");
+        let inner = Log.begin_with(&"inner");
         assert_eq!(current_prefix().as_deref(), Some("outer/inner"));
-        ScopedWith::<&str>::end_with(&mut Log);
+        drop(inner);
         assert_eq!(current_prefix().as_deref(), Some("outer"));
-        ScopedWith::<&str>::end_with(&mut Log);
+        drop(outer);
         assert_eq!(current_prefix(), None);
     }
 }

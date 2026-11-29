@@ -56,5 +56,6 @@ pub mod prelude {
 
 pub mod traits {
     pub use hexga_core::ptr::PtrEq;
-    pub use super::{AutoSave, FileSystemLoadSave, FileSystemSave, GetAutoResolve, GetFileSystem, GetFsCursor, HotReload, Persistent, SaveIfUnchanged, Saveable, SetAutoResolve, SetFileSystem, SetFsCursor, ToAsset, ToFile};
+    pub use super::{AutoSave, FileSystemLoadSave, FileSystemSave, GetAutoResolve, HotReload, Persistent, SaveIfUnchanged, Saveable, SetAutoResolve, SetFileSystem, SetFsCwd, ToAsset, ToFile};
+    pub use hexga_io::{GetFileSystem, GetFsCwd};
 }
