@@ -263,18 +263,19 @@ where
 {
     type Output = Self;
 
-    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCwd) -> FileResult<Self::Output>
+    fn from_path_and_fn<F>(path: Option<PathBuf>, init: F) -> FileResult<Self::Output>
     where
         F: FnOnce(&FsCwd, Option<&mut PathBuf>) -> FileResult<T>,
     {
+        let fs = Fs.current();
         let resolve = Assets.auto_resolve();
         let mut path = path.map(|path| io_at_path(asset_path::<T>(&fs, &path, resolve), &path)).transpose()?;
         let value = init(&fs, path.as_mut())?;
         Ok(Self::new(path, DirtyTime::new(value, false), fs))
     }
 
-    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCwd) -> FileResult<Self::Output> {
-        Self::from_path_and_fn_in(path, |_, _| Ok(value), fs)
+    fn try_from_path_and_value(path: Option<PathBuf>, value: T) -> FileResult<Self::Output> {
+        Self::from_path_and_fn(path, |_, _| Ok(value))
     }
 }
 
@@ -508,12 +509,13 @@ where
 
 /// Make a [`File`] from a value (see [`FileSystemLoadSave::from_path_and_value_in`]).
 pub trait ToFile: Load + Save {
-    /// In a new file system (see [`Default`]).
+    /// In the current file system (see [`Fs`]).
     fn to_file(self, path: impl Into<Option<PathBuf>>) -> File<Self> {
-        self.to_file_in(path, Fs.current())
+        File::from_path_and_value(path.into(), self)
     }
+    /// See [`Self::to_file`], in this file system.
     fn to_file_in(self, path: impl Into<Option<PathBuf>>, fs: FsCwd) -> File<Self> {
-        File::from_path_and_value_in(path.into(), self, fs)
+        Fs.scope(fs, || self.to_file(path))
     }
 }
 impl<T> ToFile for T where T: Load + Save {}

@@ -644,10 +644,11 @@ where
     type Output = Self;
 
     /// If an asset is already loaded at this path, it is returned (`init` is not called).
-    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCwd) -> FileResult<Self::Output>
+    fn from_path_and_fn<F>(path: Option<PathBuf>, init: F) -> FileResult<Self::Output>
     where
         F: FnOnce(&FsCwd, Option<&mut PathBuf>) -> FileResult<T>,
     {
+        let fs = Fs.current();
         let Some(path) = path else {
             let value = init(&fs, None)?;
             return Ok(Self::new_unregistered(None, DirtyTime::new(value, false), fs));
@@ -681,7 +682,8 @@ where
     }
 
     /// If an asset is already loaded at this path, its value is replaced (and marked dirty).
-    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCwd) -> FileResult<Self::Output> {
+    fn try_from_path_and_value(path: Option<PathBuf>, value: T) -> FileResult<Self::Output> {
+        let fs = Fs.current();
         let Some(path) = path else {
             return Ok(Self::new_unregistered(None, DirtyTime::new(value, false), fs));
         };
@@ -722,16 +724,17 @@ where
         Self { inner: ArcWeak::new() }
     }
 
-    /// See [`Self::from_path_in`], in the current file system (see [`Fs`]).
-    pub fn from_path<P: AsRef<Path>>(path: P) -> Self {
-        Self::from_path_in(path, Fs.current())
+    /// See [`Self::from_path`], in this file system.
+    pub fn from_path_in<P: AsRef<Path>>(path: P, fs: FsCwd) -> Self {
+        Fs.scope(fs, || Self::from_path(path))
     }
 
-    /// Return a weak pointer of the asset from the path, in this file system.
+    /// Return a weak pointer of the asset from the path, in the current file system (see [`Fs`]).
     ///
     /// If the asset is not loaded (or the path is outside of the sandbox), return `Self::new()` (always return [`None`] when upgrading),
     /// even if an asset with the same path is loaded later.
-    pub fn from_path_in<P: AsRef<Path>>(path: P, fs: FsCwd) -> Self {
+    pub fn from_path<P: AsRef<Path>>(path: P) -> Self {
+        let fs = Fs.current();
         let resolve = ASSET.get().auto_resolve_of::<T>();
         let Ok(path) = asset_path::<T>(&fs, path.as_ref(), resolve) else {
             return Self::new();
@@ -828,10 +831,11 @@ where
 pub trait ToAsset: Load + Save + Async {
     /// In the current file system (see [`Fs`]).
     fn to_asset(self, path: impl Into<Option<PathBuf>>) -> Asset<Self> {
-        self.to_asset_in(path, Fs.current())
+        Asset::from_path_and_value(path.into(), self)
     }
+    /// See [`Self::to_asset`], in this file system.
     fn to_asset_in(self, path: impl Into<Option<PathBuf>>, fs: FsCwd) -> Asset<Self> {
-        Asset::from_path_and_value_in(path.into(), self, fs)
+        Fs.scope(fs, || self.to_asset(path))
     }
 }
 impl<T> ToAsset for T where T: Load + Save + Async {}
