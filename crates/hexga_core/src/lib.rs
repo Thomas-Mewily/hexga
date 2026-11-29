@@ -128,7 +128,9 @@ pub mod cell;
 pub mod cfg;
 pub mod collections;
 pub mod default;
-pub mod dyn_trait;
+pub mod clone;
+pub mod cmp;
+pub mod hash;
 pub mod format;
 pub mod guard;
 pub mod handle;
@@ -158,7 +160,7 @@ pub use hexga_log as log;
 pub use hexga_map_on as map_on;
 
 re_export_mod_from_std_or_core!(
-    any, array, ascii, clone, cmp, error, fmt, future, hash, hint, mem, net, num, panic, pin, ops, task, // time <- Time don't work on WASM
+    any, array, ascii, error, fmt, future, hint, mem, net, num, panic, pin, ops, task, // time <- Time don't work on WASM
     str, slice, // random
     borrow
 );
@@ -194,7 +196,6 @@ pub mod modules {
         default,
         format,
         guard,
-        dyn_trait,
         handle,
         iter,
         log,
@@ -240,7 +241,9 @@ pub mod hexga_prelude {
         default::prelude::*,
         format::prelude::*,
         guard::prelude::*,
-        dyn_trait::prelude::*,
+        clone::prelude::*,
+        cmp::prelude::*,
+        hash::prelude::*,
         handle::prelude::*,
         sync::prelude::*,
         option::prelude::*,
@@ -286,7 +289,9 @@ pub mod hexga_traits {
         default::traits::*,
         format::traits::*,
         guard::traits::*,
-        dyn_trait::traits::*,
+        clone::traits::*,
+        cmp::traits::*,
+        hash::traits::*,
         handle::traits::*,
         sync::traits::*,
         /*
