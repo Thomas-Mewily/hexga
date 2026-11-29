@@ -646,11 +646,11 @@ where
     /// If an asset is already loaded at this path, it is returned (`init` is not called).
     fn from_path_and_fn<F>(path: Option<PathBuf>, init: F) -> FileResult<Self::Output>
     where
-        F: FnOnce(&FsCwd, Option<&mut PathBuf>) -> FileResult<T>,
+        F: FnOnce(IoInit<'_>) -> FileResult<T>,
     {
         let fs = Fs.current();
         let Some(path) = path else {
-            let value = init(&fs, None)?;
+            let value = init(IoInit { fs: &fs, path: None })?;
             return Ok(Self::new_unregistered(None, DirtyTime::new(value, false), fs));
         };
 
@@ -663,7 +663,7 @@ where
 
         // Don't hold the assets lock during init, because it can take some time.
         // That way multiple asset can be loaded in parallel (and init can load other assets).
-        let value = init(&fs, Some(&mut path))?;
+        let value = init(IoInit { fs: &fs, path: Some(&mut path) })?;
         let key = asset_key(&fs, &path);
 
         let mut assets = ASSET.get_mut();

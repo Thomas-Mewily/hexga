@@ -17,9 +17,13 @@ default = [
             "int_are_32_bits", "float_are_32_bits",
             "serde", "serde_rc", 
             #"hexga_io",
-            "hexga_encoding_derive", 
+            "hexga_encoding_derive",
+            "log_env",
             #"hexga_asset"
           ]
+
+# Log to the terminal (native) or the console (web) by default (see `hexga_log`)
+log_env = ["hexga_log/log_env"]
 
 int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_asset/int_are_8_bits"]
 int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_asset/int_are_16_bits"]
@@ -49,6 +53,7 @@ serde = ["dep:serde",
   "hexga_asset/serde",
   "hexga_utils/serde",
   "hexga_array_vec/serde",
+  "hexga_log/serde",
 ]
 
 serde_rc = ["serde/rc",
@@ -72,6 +77,7 @@ serde_rc = ["serde/rc",
 
 [dependencies]
 hexga_core.workspace = true
+hexga_log.workspace = true
 hexga_arena.workspace = true
 hexga_math.workspace = true
 hexga_generational.workspace = true

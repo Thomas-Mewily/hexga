@@ -265,17 +265,17 @@ where
 
     fn from_path_and_fn<F>(path: Option<PathBuf>, init: F) -> FileResult<Self::Output>
     where
-        F: FnOnce(&FsCwd, Option<&mut PathBuf>) -> FileResult<T>,
+        F: FnOnce(IoInit<'_>) -> FileResult<T>,
     {
         let fs = Fs.current();
         let resolve = Assets.auto_resolve();
         let mut path = path.map(|path| io_at_path(asset_path::<T>(&fs, &path, resolve), &path)).transpose()?;
-        let value = init(&fs, path.as_mut())?;
+        let value = init(IoInit { fs: &fs, path: path.as_mut() })?;
         Ok(Self::new(path, DirtyTime::new(value, false), fs))
     }
 
     fn try_from_path_and_value(path: Option<PathBuf>, value: T) -> FileResult<Self::Output> {
-        Self::from_path_and_fn(path, |_, _| Ok(value))
+        Self::from_path_and_fn(path, |_| Ok(value))
     }
 }
 

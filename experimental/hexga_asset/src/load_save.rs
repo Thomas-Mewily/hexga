@@ -44,6 +44,14 @@ where
 {
 }
 
+/// What the `init` of [`FileSystemLoadSave::from_path_and_fn`] is given to create the value.
+pub struct IoInit<'a> {
+    /// The current file system (see [`Fs`]).
+    pub fs: &'a FsCwd,
+    /// The resolved path. `None` for a value without path.
+    pub path: Option<&'a mut PathBuf>,
+}
+
 /// Load / create a value with a path, in the current file system (see [`Fs`]).
 ///
 /// The `_in` functions use the given one: it is the current file system during the call (see [`Fs::scope`]),
@@ -72,12 +80,12 @@ where
     #[doc(hidden)]
     fn from_path_and_fn<F>(path: Option<PathBuf>, init: F) -> FileResult<Self::Output>
     where
-        F: FnOnce(&FsCwd, Option<&mut PathBuf>) -> FileResult<T>;
+        F: FnOnce(IoInit<'_>) -> FileResult<T>;
     /// See [`Self::from_path_and_fn`], in this file system.
     #[doc(hidden)]
     fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCwd) -> FileResult<Self::Output>
     where
-        F: FnOnce(&FsCwd, Option<&mut PathBuf>) -> FileResult<T>,
+        F: FnOnce(IoInit<'_>) -> FileResult<T>,
     {
         Fs.scope(fs, || Self::from_path_and_fn(path, init))
     }
@@ -102,8 +110,8 @@ where
 
     /// Read and decode the value using the provided extension.
     fn load<P: AsRef<Path>>(path: P) -> FileResult<Self::Output> {
-        Self::from_path_and_fn(Some(path.as_ref().to_path_buf()), |fs, p| match p {
-            Some(path) => load_value(fs, path),
+        Self::from_path_and_fn(Some(path.as_ref().to_path_buf()), |load| match load.path {
+            Some(path) => load_value(load.fs, path),
             None => Err(FileError::new(FileErrorKind::Io(IoError::new(IoErrorKind::InvalidData, "Missing path")))),
         })
     }
@@ -131,7 +139,7 @@ where
                 }
 
                 let mut need_save = false;
-                let mut fs_value = Self::from_path_and_fn(Some(path.to_path_buf()), |_, _| {
+                let mut fs_value = Self::from_path_and_fn(Some(path.to_path_buf()), |_| {
                     need_save = true;
                     Ok(init())
                 })?;
@@ -167,7 +175,7 @@ where
             Ok(v) => v,
             Err(_) => {
                 let mut need_save = false;
-                let mut fs_value = Self::from_path_and_fn(Some(path.to_path_buf()), |_, _| {
+                let mut fs_value = Self::from_path_and_fn(Some(path.to_path_buf()), |_| {
                     need_save = true;
                     Ok(init())
                 })

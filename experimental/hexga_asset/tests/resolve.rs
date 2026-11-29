@@ -20,9 +20,9 @@ fn auto_resolve() {
 
     let dir = test_dir("auto_resolve");
 
-    // 1) By default: the feature `io_resolve`
+    // 1) By default: resolved, unless the feature `io_no_resolve`
     assert_eq!(Assets.auto_resolve(), hexga_asset::RESOLVE);
-    #[cfg(feature = "io_resolve")]
+    #[cfg(not(feature = "io_no_resolve"))]
     {
         fs::write(dir.join("b.txt"), "b").unwrap();
         let mut b = Asset::<String>::load(dir.join("b")).unwrap();

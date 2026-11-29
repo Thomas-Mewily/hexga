@@ -12,8 +12,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Visitor, ser::
 
 /// Do the assets and files resolve their path by default (see [`GetAutoResolve`])?
 ///
-/// `true` with the feature `io_resolve` (on by default). Can be changed at runtime with [`Assets`].
-pub const RESOLVE: bool = cfg!(feature = "io_resolve");
+/// `true`, unless the feature `io_no_resolve` is enabled. Can be changed at runtime with [`Assets`].
+pub const RESOLVE: bool = !cfg!(feature = "io_no_resolve");
 
 mod utils;
 use utils::*;

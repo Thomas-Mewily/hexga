@@ -11,6 +11,7 @@ pub use hexga_core::*;
 pub use hexga_array_vec as array_vec;
 pub use hexga_generational as generational;
 pub use hexga_image::{color, image};
+pub use hexga_log as log;
 pub use hexga_map_on as map_on;
 pub use hexga_math as math;
 pub use hexga_utils as utils;
@@ -65,6 +66,7 @@ pub mod hexga_prelude {
     pub use crate::asset::prelude::*;
     pub use crate::encoding::prelude::*;
     pub use crate::io::prelude::*;
+    pub use crate::log::prelude::*;
 
     #[allow(unused_imports)]
     #[cfg(feature = "serde")]
@@ -88,6 +90,7 @@ pub mod hexga_traits {
     pub use crate::asset::traits::*;
     pub use crate::encoding::traits::*;
     pub use crate::io::traits::*;
+    pub use crate::log::traits::*;
 
     pub use super::fullname_crate::*;
 }

@@ -1035,6 +1035,7 @@ dependencies = [
  "hexga_generational",
  "hexga_image",
  "hexga_io",
+ "hexga_log",
  "hexga_map_on",
  "hexga_math",
  "hexga_utils",

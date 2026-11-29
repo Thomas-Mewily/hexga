@@ -7,8 +7,8 @@ use super::*;
 /// Otherwise they keep it, and they are different files.
 ///
 /// The value is inherited when it is not set (see [`SetAutoResolve`]):
-/// [`Asset`] → [`AssetsOfType`] → [`Assets`] → [`RESOLVE`] (the feature `io_resolve`, on by default).
-/// [`File`] → [`Assets`].
+/// [`Asset`] -> [`AssetsOfType`] -> [`Assets`] -> [`RESOLVE`] (`true`, unless the feature `io_no_resolve` is enabled).
+/// [`File`] -> [`Assets`].
 ///
 /// The value used to load an asset / file is the one it inherits: it doesn't exist yet.
 /// Its own value is used after (ex: to change its path, or to get its portable path).
