@@ -87,25 +87,4 @@ AssetAsync
 Grid and Image = same type with one more generic parameter /trait (that delegate the serde impl)
 Grid : make the API for bijection
 
-
-Todo: import InternedStr, InternedByte, InternedByteStr, ByteStr
-
-
-// for asset, making the permission and the fs in the same generic type is a bad idea I guess ?
-// Just keep the FS, while keeping the permission (idk, thread local: PathRoot (can't go upper or Error) + PathHome ? (nested inside PathRoot) ?) The stored path is relative to the PathHome. Also store the PathRoot (for security)
-
-
-// This allow to remove duplicate like:
-// Same FS, different origin
-// Idk, need to think about it. An asset always know where it's base file system is (can be interned?)
-
-
-
-AssetData, AssetGlobal
-AssetsOfTypeData, AssetsOfType, AssetsOfTypeIn
-
-FileSytemApi:  SystemTime 
-fn set_modified in FileSystemDynWrite
-fn modified in FileSystemDynRead
-
-Guarded + GuardedMut: edit the trait to also include non blocking guard. 
+Guarded + GuardedMut: edit the trait to also include non blocking guard.
