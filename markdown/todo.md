@@ -87,5 +87,3 @@ AssetAsync
 
 Grid and Image = same type with one more generic parameter /trait (that delegate the serde impl)
 Grid : make the API for bijection
-
-Guarded + GuardedMut: edit the trait to also include non blocking guard.
