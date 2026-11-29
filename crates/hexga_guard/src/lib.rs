@@ -4,8 +4,6 @@
 use core::fmt::Debug;
 use core::ops::{Deref, DerefMut};
 
-// Todo: do a NonBlockingGuarded / NonBlockingGuardedMut
-
 /// Provides access to the resource it holds through a guard.
 ///
 /// `Guarded<T>` focuses on the resource it holds,
@@ -62,6 +60,33 @@ pub trait GuardedMut<T: ?Sized> {
         self.try_get_mut().expect("poisoned")
     }
 }
+
+/// [`Guarded`], without blocking: fails if the resource can't be accessed right now (ex: locked elsewhere).
+pub trait GuardedNonBlocking<T: ?Sized>: Guarded<T> {
+    type NonBlockingError<'a>: Debug
+    where
+        Self: 'a;
+
+    /// Tries to return a guard that dereferences to the inner value, only if it is available now:
+    /// fails instead of blocking the current thread (ex: [`std::sync::Mutex::try_lock`]).
+    ///
+    /// This function never panics.
+    fn try_get_non_blocking<'a>(&'a self) -> Result<Self::Guard<'a>, Self::NonBlockingError<'a>>;
+}
+
+/// [`GuardedMut`], without blocking: fails if the resource can't be accessed right now (ex: locked elsewhere).
+pub trait GuardedMutNonBlocking<T: ?Sized>: GuardedMut<T> {
+    type NonBlockingError<'a>: Debug
+    where
+        Self: 'a;
+
+    /// Tries to return a mutable guard that dereferences to the inner value, only if it is available now:
+    /// fails instead of blocking the current thread (ex: [`std::sync::Mutex::try_lock`]).
+    ///
+    /// This function never panics.
+    fn try_get_mut_non_blocking<'a>(&'a self) -> Result<Self::GuardMut<'a>, Self::NonBlockingError<'a>>;
+}
+
 /// A guard that dereferences to a resource and can be mapped to one of its parts.
 pub trait Guard<'a, T>: Deref<Target = T>
 where
@@ -253,6 +278,71 @@ impl<T: ?Sized> GuardedMut<T> for std::sync::RwLock<T> {
     }
 }
 
+/// Never blocks: the same as [`Guarded::try_get`].
+#[cfg(feature = "std")]
+impl<T: ?Sized> GuardedNonBlocking<T> for std::cell::RefCell<T> {
+    type NonBlockingError<'a>
+        = std::cell::BorrowError
+    where
+        Self: 'a;
+    fn try_get_non_blocking<'a>(&'a self) -> Result<Self::Guard<'a>, Self::NonBlockingError<'a>> {
+        self.try_borrow()
+    }
+}
+/// Never blocks: the same as [`GuardedMut::try_get_mut`].
+#[cfg(feature = "std")]
+impl<T: ?Sized> GuardedMutNonBlocking<T> for std::cell::RefCell<T> {
+    type NonBlockingError<'a>
+        = std::cell::BorrowMutError
+    where
+        Self: 'a;
+    fn try_get_mut_non_blocking<'a>(&'a self) -> Result<Self::GuardMut<'a>, Self::NonBlockingError<'a>> {
+        self.try_borrow_mut()
+    }
+}
+
+#[cfg(feature = "std")]
+impl<T: ?Sized> GuardedNonBlocking<T> for std::sync::Mutex<T> {
+    type NonBlockingError<'a>
+        = std::sync::TryLockError<std::sync::MutexGuard<'a, T>>
+    where
+        Self: 'a;
+    fn try_get_non_blocking<'a>(&'a self) -> Result<Self::Guard<'a>, Self::NonBlockingError<'a>> {
+        self.try_lock()
+    }
+}
+#[cfg(feature = "std")]
+impl<T: ?Sized> GuardedMutNonBlocking<T> for std::sync::Mutex<T> {
+    type NonBlockingError<'a>
+        = std::sync::TryLockError<std::sync::MutexGuard<'a, T>>
+    where
+        Self: 'a;
+    fn try_get_mut_non_blocking<'a>(&'a self) -> Result<Self::GuardMut<'a>, Self::NonBlockingError<'a>> {
+        self.try_lock()
+    }
+}
+
+#[cfg(feature = "std")]
+impl<T: ?Sized> GuardedNonBlocking<T> for std::sync::RwLock<T> {
+    type NonBlockingError<'a>
+        = std::sync::TryLockError<std::sync::RwLockReadGuard<'a, T>>
+    where
+        Self: 'a;
+    fn try_get_non_blocking<'a>(&'a self) -> Result<Self::Guard<'a>, Self::NonBlockingError<'a>> {
+        self.try_read()
+    }
+}
+#[cfg(feature = "std")]
+impl<T: ?Sized> GuardedMutNonBlocking<T> for std::sync::RwLock<T> {
+    type NonBlockingError<'a>
+        = std::sync::TryLockError<std::sync::RwLockWriteGuard<'a, T>>
+    where
+        Self: 'a;
+    fn try_get_mut_non_blocking<'a>(&'a self) -> Result<Self::GuardMut<'a>, Self::NonBlockingError<'a>> {
+        self.try_write()
+    }
+}
+
 // TODO: impl it for SyncUnsafeCell<T> and all the std::sync::nonpoison::... type once they are stabilized
 
 #[cfg(feature = "std")]
@@ -398,5 +488,46 @@ pub mod prelude {
     pub use super::traits::*;
 }
 pub mod traits {
-    pub use super::{Guard, GuardMut, Guarded, GuardedMut};
+    pub use super::{Guard, GuardMut, Guarded, GuardedMut, GuardedMutNonBlocking, GuardedNonBlocking};
+}
+
+#[cfg(all(test, feature = "std"))]
+mod tests {
+    use super::*;
+    use std::{
+        cell::RefCell,
+        sync::{Mutex, RwLock, TryLockError},
+    };
+
+    #[test]
+    fn non_blocking_fails_instead_of_waiting() {
+        let mutex = Mutex::new(1);
+        {
+            let _locked = mutex.get_mut();
+            assert!(matches!(GuardedNonBlocking::try_get_non_blocking(&mutex), Err(TryLockError::WouldBlock)));
+            assert!(matches!(mutex.try_get_mut_non_blocking(), Err(TryLockError::WouldBlock)));
+        }
+        assert_eq!(*mutex.try_get_mut_non_blocking().unwrap(), 1);
+
+        let rwlock = RwLock::new(2);
+        {
+            let _read = Guarded::get(&rwlock);
+            // Many readers, but no writer
+            assert_eq!(*rwlock.try_get_non_blocking().unwrap(), 2);
+            assert!(matches!(rwlock.try_get_mut_non_blocking(), Err(TryLockError::WouldBlock)));
+        }
+        {
+            let _written = rwlock.get_mut();
+            assert!(matches!(rwlock.try_get_non_blocking(), Err(TryLockError::WouldBlock)));
+        }
+        assert_eq!(*rwlock.try_get_mut_non_blocking().unwrap(), 2);
+
+        let cell = RefCell::new(3);
+        {
+            let _borrowed = cell.get_mut();
+            assert!(cell.try_get_non_blocking().is_err());
+            assert!(cell.try_get_mut_non_blocking().is_err());
+        }
+        assert_eq!(*cell.try_get_non_blocking().unwrap(), 3);
+    }
 }

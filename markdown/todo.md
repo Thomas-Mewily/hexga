@@ -76,10 +76,11 @@ use Hexga singleton.
 
 Move hexga singleton into a standalone crate, move the shared trait into hexga_core_utils if needed.
 
-TracedAllocator<A: Allocator=???> -> track how many alloc active and how many bytes
-LoggedAllocator<A>  => log it / print it
+AllocTrack<A: Allocator=???> -> track how many alloc active and how many bytes
+AllocLog<A>  => log it / print it
 
 
+Async FileSystem.
 
 FsAsync
 AssetAsync
