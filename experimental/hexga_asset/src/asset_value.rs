@@ -1,14 +1,9 @@
-use std::any::TypeId;
-
 use super::*;
-
-//pub type AssetData<T> = AssetDataIn<T>;
 
 // Not a FileData, because every operation that can modify the Path also need to update hashmap<Path, Asset> inside the global AssetsManager.
 #[derive(Clone)]
-pub struct AssetValue<T, FS>
+pub struct AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// If no path, it's just a value. The asset path (see [`asset_path`]).
@@ -16,74 +11,44 @@ where
 
     // Always Some. Is only used for Self::into_value()
     pub(crate) value: Option<DirtyTime<T>>,
-    /// The sandbox the asset was created with.
-    pub(crate) sandbox: IoSandboxInternedPath,
-    /// The file system of the asset: part of its identity.
-    pub(crate) fs: FS,
+    /// The file system of the asset, with its sandbox: part of its identity.
+    pub(crate) cursor: FsCursor,
     /// `None`: the one of its type (see [`GetAutoResolve`]).
     pub(crate) auto_resolve: Option<bool>,
 }
 
-impl<T, FS> Hash for AssetValue<T, FS>
+impl<T> Hash for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async + Hash,
 {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.fs.hash(state);
+        self.cursor.hash(state);
         self.path.hash(state);
         self.value().hash(state);
     }
 }
 
-impl<T, FS> Ord for AssetValue<T, FS>
+impl<T> Eq for AssetValue<T> where T: Load + Save + Async + Eq {}
+impl<T> PartialEq for AssetValue<T>
 where
-    FS: FileSystem + Ord,
-    T: Load + Save + Async + Ord,
-{
-    fn cmp(&self, other: &Self) -> Ordering {
-        (&self.fs, &self.path, self.value()).cmp(&(&other.fs, &other.path, other.value()))
-    }
-}
-impl<T, FS> PartialOrd for AssetValue<T, FS>
-where
-    FS: FileSystem + PartialOrd,
-    T: Load + Save + Async + PartialOrd,
-{
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        (&self.fs, &self.path, self.value()).partial_cmp(&(&other.fs, &other.path, other.value()))
-    }
-}
-
-impl<T, FS> Eq for AssetValue<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save + Async + Eq,
-{
-}
-impl<T, FS> PartialEq for AssetValue<T, FS>
-where
-    FS: FileSystem,
     T: Load + Save + Async + PartialEq,
 {
     fn eq(&self, other: &Self) -> bool {
-        self.fs == other.fs && self.path == other.path && self.value() == other.value()
+        self.cursor == other.cursor && self.path == other.path && self.value() == other.value()
     }
 }
 
-impl<T, FS> Debug for AssetValue<T, FS>
+impl<T> Debug for AssetValue<T>
 where
-    FS: FileSystem + Debug,
     T: Load + Save + Async + Debug,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        f.debug_struct("Asset").field("path", &self.path).field("value", self.value()).field("fs", &self.fs).finish()
+        f.debug_struct("Asset").field("path", &self.path).field("value", self.value()).field("fs", &self.cursor).finish()
     }
 }
 
-impl<T, FS> Display for AssetValue<T, FS>
+impl<T> Display for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async + Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
@@ -95,9 +60,8 @@ where
     }
 }
 
-impl<T, FS> Deref for AssetValue<T, FS>
+impl<T> Deref for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Target = T;
@@ -105,9 +69,8 @@ where
         self.value.as_ref().unwrap().deref()
     }
 }
-impl<T, FS> DerefMut for AssetValue<T, FS>
+impl<T> DerefMut for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn deref_mut(&mut self) -> &mut Self::Target {
@@ -115,17 +78,15 @@ where
     }
 }
 
-impl<T, FS> AssetValue<T, FS>
+impl<T> AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    pub(crate) fn new(path: Option<PathBuf>, value: DirtyTime<T>, sandbox: IoSandboxInternedPath, fs: FS) -> Self {
+    pub(crate) fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCursor) -> Self {
         Self {
             path,
             value: Some(value),
-            sandbox,
-            fs,
+            cursor: fs,
             auto_resolve: None,
         }
     }
@@ -133,12 +94,12 @@ where
     /// Resolve its paths? Its own value, otherwise the one of its type (see [`GetAutoResolve`]).
     pub(crate) fn auto_resolve(&self) -> bool {
         // Lock order: asset, then global
-        self.auto_resolve.unwrap_or_else(|| ASSET.get().auto_resolve_of::<T, FS>())
+        self.auto_resolve.unwrap_or_else(|| ASSET.get().auto_resolve_of::<T>())
     }
 
     /// The key of the asset in its manager, if it has a path.
-    pub(crate) fn key(&self) -> Option<AssetKey<FS>> {
-        Some(asset_key(&self.fs, self.path.as_ref()?))
+    pub(crate) fn key(&self) -> Option<AssetKey> {
+        Some(asset_key(&self.cursor, self.path.as_ref()?))
     }
 
     /// Replace the value with one that match the file on disk (not dirty).
@@ -159,45 +120,24 @@ where
     }
     /// Extract the path and value without saving it.
     ///
-    /// The path is relative to the home of its sandbox (see [`GetPath`]), with its extension:
-    /// it can be used to create the asset again in the same sandbox.
+    /// The path is the one in its file system, with its extension: it can be used to create the asset again in it.
     pub fn into_path_and_value(mut self) -> (Option<PathBuf>, T) {
-        (self.path_with_extension(), std::mem::take(&mut self.value).unwrap().into_value())
-    }
-
-    /// The path relative to the home of its sandbox (see [`GetPath`]), not portable: with its extension.
-    pub(crate) fn path_with_extension(&self) -> Option<PathBuf> {
-        Some(self.sandbox.path_from_root_unsandboxed(&mut self.fs.clone_handle(), self.path.as_ref()?))
+        (self.path.take(), std::mem::take(&mut self.value).unwrap().into_value())
     }
 }
 
-impl<T, FS> GetSandbox for AssetValue<T, FS>
+impl<T> GetFsCursor for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    /// The sandbox the asset was created with.
-    fn sandbox(&self) -> IoSandboxInternedPath {
-        self.sandbox.clone_handle()
-    }
-}
-
-impl<T, FS> GetFileSystem for AssetValue<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save + Async,
-{
-    type FileSystem = FS;
-
     /// The file system of the asset: part of its identity.
-    fn fs(&self) -> FS {
-        self.fs.clone_handle()
+    fn cursor(&self) -> FsCursor {
+        self.cursor.clone_handle()
     }
 }
 
-impl<T, FS> TimeLastChange for AssetValue<T, FS>
+impl<T> TimeLastChange for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// When the value was initialized (loaded / reloaded) or mutated for the last time.
@@ -206,18 +146,16 @@ where
     }
 }
 
-impl<T, FS> IsDirty for AssetValue<T, FS>
+impl<T> IsDirty for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn is_dirty(&self) -> bool {
         self.value.as_ref().unwrap().is_dirty()
     }
 }
-impl<T, FS> SetDirty for AssetValue<T, FS>
+impl<T> SetDirty for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn set_dirty(&mut self, used: bool) -> &mut Self {
@@ -226,9 +164,8 @@ where
     }
 }
 
-impl<T, FS> Drop for AssetValue<T, FS>
+impl<T> Drop for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn drop(&mut self) {
@@ -241,9 +178,8 @@ where
     }
 }
 
-impl<T, FS> Saveable for AssetValue<T, FS>
+impl<T> Saveable for AssetValue<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn save(&mut self) -> FileResult {
@@ -257,7 +193,7 @@ where
         let Some(path) = &self.path else {
             return Ok(());
         };
-        sandboxed_save(self.value(), &mut self.fs.clone_handle(), &self.sandbox, path)?;
+        save_value(self.value(), &self.cursor, path)?;
         self.undirty();
         Ok(())
     }

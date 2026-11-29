@@ -1,6 +1,6 @@
 //! Auto save: dirty assets are saved once they were not mutated for a given duration.
 //!
-//! The duration is set for all the asset types (`Assets`), and can be overridden per type (`AssetsOfType<T, FS>`).
+//! The duration is set for all the asset types (`Assets`), and can be overridden per type (`AssetsOfType<T>`).
 //! `AutoSave::update_auto_save` does the saving: call it regularly (ex: once per frame).
 //! Assets are also still saved when dropped.
 //!
@@ -13,11 +13,11 @@ use std::thread;
 const PATH: &str = "_tmp/auto_save/settings.txt";
 
 fn file() -> String {
-    String::from_utf8_lossy(&Io.read_bytes_at(PATH).unwrap()).into_owned()
+    String::from_utf8_lossy(&Fs.read_bytes_at(PATH).unwrap()).into_owned()
 }
 
 fn main() {
-    let _ = Io.remove_at("_tmp/auto_save");
+    let _ = Fs.remove_at("_tmp/auto_save");
     let mut settings = Asset::<String>::load_or_create(PATH, || "volume=50".to_owned());
 
     // 1) No auto save by default

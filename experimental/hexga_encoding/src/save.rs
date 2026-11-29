@@ -14,11 +14,11 @@ pub trait Save: CfgSerialize {
         Self::save_custom_extensions().next().unwrap_or(Extension::PREFERED)
     }
 
-    /// The path is relative to the home of the current sandbox (see [`FileSystemWrite`]).
-    fn save_to_fs_at<FS: FileSystem, P: AsRef<Path>>(&self, fs: &mut FS, path: P) -> FileResult {
+    /// In the current file system (see [`Fs`]).
+    fn save_to_fs_at<P: AsRef<Path>>(&self, path: P) -> FileResult {
         let path = path.as_ref();
         let bytes = self.save_to_bytes_at(path)?;
-        fs.write_bytes_at(path, &bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))
+        Fs.write_bytes_at(path, &bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))
     }
 
     /// Encode the value for the file at this path, using its extension.
@@ -105,21 +105,21 @@ pub trait SaveExtension: Save {
 
     /// Also return the resolved path if it is different than the passed path.
     #[doc(hidden)]
-    fn save_to_fs_resolved<FS: FileSystem, P: AsRef<Path>>(&self, fs: &mut FS, path: P) -> FileResult<Option<PathBuf>> {
+    fn save_to_fs_resolved<P: AsRef<Path>>(&self, path: P) -> FileResult<Option<PathBuf>> {
         let mut path = path.as_ref();
         let mut resolved = None;
 
-        let resolve = fs.resolve_path_for::<Self, _>(&path);
+        let resolve = Fs.resolve_path_for::<Self, _>(&path);
         if resolve != path {
             resolved = Some(resolve);
             path = resolved.as_ref().unwrap();
         }
 
-        self.save_to_fs_at(fs, path).map(|_| resolved)
+        self.save_to_fs_at(path).map(|_| resolved)
     }
 
-    fn save_to_fs<FS: FileSystem, P: AsRef<Path>>(&self, fs: &mut FS, path: P) -> FileResult {
-        self.save_to_fs_resolved(fs, path).map(|_| ())
+    fn save_to_fs<P: AsRef<Path>>(&self, path: P) -> FileResult {
+        self.save_to_fs_resolved(path).map(|_| ())
     }
 }
 impl<T> SaveExtension for T where T: Save + ?Sized {}
@@ -127,7 +127,7 @@ impl<T> SaveExtension for T where T: Save + ?Sized {}
 // TODO: Should use a singleton for the global file system.
 pub trait SaveGlobal: SaveExtension {
     fn save<P: AsRef<Path>>(&self, path: P) -> FileResult {
-        self.save_to_fs(&mut Io, path)
+        self.save_to_fs(path)
     }
 }
 impl<T> SaveGlobal for T where T: SaveExtension + ?Sized {}
@@ -143,8 +143,8 @@ where
         S::Output::save_custom_extensions()
     }
 
-    fn save_to_fs_at<FS: FileSystem, P: AsRef<Path>>(&self, fs: &mut FS, path: P) -> FileResult {
-        S::Output::save_to_fs(&self.into(), fs, path)
+    fn save_to_fs_at<P: AsRef<Path>>(&self, path: P) -> FileResult {
+        S::Output::save_to_fs(&self.into(), path)
     }
 
     fn save_to_bytes_at(&self, path: &Path) -> FileResult<Vec<u8>> {

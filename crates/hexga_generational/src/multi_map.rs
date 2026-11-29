@@ -147,7 +147,7 @@ impl<K,V,Gen,S> Into<(Vec<K>, V)> for Entry<K,V,Gen,S> where Gen: IGeneration, S
 
 pub type MultiHashMapIDOf<Gen> = GenIDOf<Gen>;
 
-/// A data structure similar to [`HashMap`], for managing items using persistant keys
+/// A data structure similar to [`HashMap`], for managing items using persistent keys
 ///
 /// Can be indexed using the Key, or by using an [`TableIDOf<K,V,Gen>`] (faster).
 ///

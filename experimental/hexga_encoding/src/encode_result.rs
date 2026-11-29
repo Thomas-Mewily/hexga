@@ -146,7 +146,7 @@ pub enum EncodeError
     #[default]
     Unknow,
     Fmt,
-    NotPersistant,
+    NotPersistent,
     NotLoaded,
     Unimplemented,
     Markup
@@ -237,7 +237,7 @@ impl Display for EncodeError
             EncodeError::Io(std) => write!(f, "std: {}", std),
             EncodeError::Fmt => write!(f, "formating"),
             EncodeError::Unimplemented => write!(f, "unimplemented"),
-            EncodeError::NotPersistant => write!(f, "not persistant"),
+            EncodeError::NotPersistent => write!(f, "not persistent"),
             EncodeError::NotLoaded => write!(f, "not loaded"),
         }
     }

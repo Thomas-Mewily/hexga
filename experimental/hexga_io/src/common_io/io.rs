@@ -1,9 +1,10 @@
 use super::*;
 use std::time::SystemTime;
 
-/// The file system of the platform (the disk).
-/// Its unsandboxed paths are the platform paths: it has access to the whole file system.
-/// Use [`IoSandbox`] to sandbox it.
+/// The global file system of the platform (the disk), without sandbox: it has access to the whole file system.
+/// Its paths are the platform paths (relative to the current directory, or absolute).
+///
+/// Most of the time, use [`Fs`] instead: the swappable file system used by default, that can be sandboxed.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Io;
 
@@ -11,13 +12,13 @@ impl Handle for Io {}
 
 impl Io {
     /// The exe file of the program (see [`std::env::current_exe`]).
-    /// A root unsandboxed path (see [`GetPathRootUnsandboxed`]).
+    /// A path of [`Io`] (absolute).
     pub fn path_exe() -> IoResult<PathBuf> {
         std::env::current_exe()
     }
 
     /// The folder of the exe (see [`Self::path_exe`]).
-    /// A root unsandboxed path (see [`GetPathRootUnsandboxed`]).
+    /// A path of [`Io`] (absolute).
     pub fn path_exe_dir() -> IoResult<PathBuf> {
         let mut path = Self::path_exe()?;
         if !path.pop() {
@@ -27,23 +28,23 @@ impl Io {
     }
 
     /// The `data` folder next to the exe: the files shipped with the app.
-    /// A root unsandboxed path (see [`GetPathRootUnsandboxed`]).
+    /// A path of [`Io`] (absolute).
     pub fn path_data() -> IoResult<PathBuf> {
         Ok(Self::path_exe_dir()?.join("data"))
     }
 }
 
-impl FileSystemReadRootUnsandboxed for Io {
-    fn try_exist_root_unsandboxed_at(&mut self, path: &Path) -> IoResult<bool> {
+impl FileSystemDynRead for Io {
+    fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
         path.try_exists()
     }
 
-    fn read_bytes_root_unsandboxed_at(&mut self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
+    fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
         let bytes = std::fs::read(path)?;
         Ok(Cow::Owned(bytes))
     }
 
-    fn read_dir_root_unsandboxed_at(&mut self, path: &Path) -> IoResult<Vec<IoResult<PathBuf>>> {
+    fn dyn_read_dir_at(&self, path: &Path) -> IoResult<Vec<IoResult<PathBuf>>> {
         #[cfg(feature = "print_io")]
         println!("io : read at {}", path.display());
 
@@ -52,7 +53,7 @@ impl FileSystemReadRootUnsandboxed for Io {
         Ok(paths)
     }
 
-    fn resolve_paths_root_unsandboxed(&mut self, path: &Path) -> IoResult<Vec<PathBuf>> {
+    fn dyn_resolve_paths(&self, path: &Path) -> IoResult<Vec<PathBuf>> {
         match self._resolve_paths(path) {
             Ok(v) => {
                 #[cfg(feature = "print_io")]
@@ -71,8 +72,9 @@ impl FileSystemReadRootUnsandboxed for Io {
         }
     }
 
-    fn file_type_root_unsandboxed_at(&mut self, path: &Path) -> IoResult<FileType> {
-        let meta = fs::metadata(path)?;
+    fn dyn_file_type_at(&self, path: &Path) -> IoResult<FileType> {
+        // Doesn't follow the symbolic links: otherwise it is never one
+        let meta = fs::symlink_metadata(path)?;
         let file_type = meta.file_type();
 
         if file_type.is_dir() {
@@ -87,31 +89,25 @@ impl FileSystemReadRootUnsandboxed for Io {
         Ok(None)
     }
 
-    fn modified_root_unsandboxed_at(&mut self, path: &Path) -> IoResult<SystemTime> {
+    fn dyn_modified_at(&self, path: &Path) -> IoResult<SystemTime> {
         fs::metadata(path)?.modified()
     }
 
-    fn read_link_root_unsandboxed_at(&mut self, path: &Path) -> IoResult<PathBuf> {
+    fn dyn_read_link_at(&self, path: &Path) -> IoResult<PathBuf> {
         path.read_link()
     }
 
-    fn canonicalize_root_unsandboxed(&mut self, path: &Path) -> IoResult<PathBuf> {
-        match self._canonicalize(path) {
-            Ok(canonized) => {
-                #[cfg(feature = "print_io")]
-                println!("io : canonicalize {} -> {}", path.display(), canonized.display());
-                Ok(canonized)
-            }
-            Err(e) => {
-                #[cfg(feature = "print_io")]
-                println!("io : canonicalize failed {}", e);
-                Err(e)
-            }
+    /// Relative to the current directory of the process.
+    fn dyn_absolute(&self, path: &Path) -> IoResult<PathBuf> {
+        match path.as_os_str().is_empty() {
+            // `std::path::absolute` reject an empty path
+            true => std::env::current_dir(),
+            false => std::path::absolute(path),
         }
     }
 
-    fn real_path_root_unsandboxed(&mut self, path: &Path) -> IoResult<PathBuf> {
-        let path = self.canonicalize_root_unsandboxed(path)?;
+    fn dyn_canonicalize(&self, path: &Path) -> IoResult<PathBuf> {
+        let path = self.normalize_lexically(path)?;
         let mut existing = path.as_path();
         let mut missing = Vec::new();
         loop {
@@ -135,8 +131,8 @@ impl FileSystemReadRootUnsandboxed for Io {
 }
 
 impl Io {
-    fn _resolve_paths(&mut self, path: &Path) -> IoResult<Vec<PathBuf>> {
-        let p = self.canonicalize_root_unsandboxed(path)?;
+    fn _resolve_paths(&self, path: &Path) -> IoResult<Vec<PathBuf>> {
+        let p = self.normalize_lexically(path)?;
         if p.extension().is_some() {
             return Ok(vec![p]);
         }
@@ -159,54 +155,10 @@ impl Io {
             .collect();
         Ok(matches)
     }
-
-    fn _canonicalize(&mut self, path: &Path) -> IoResult<PathBuf> {
-        let path: &Path = path;
-
-        /*
-        if path.exists()
-        {
-            return path.canonicalize();
-        }
-        */
-
-        let mut resolved = std::env::current_dir()?;
-        resolved.reserve(path.as_os_str().len());
-
-        for component in path.components() {
-            match component {
-                std::path::Component::CurDir => {
-                    // Skip ".". Does nothing
-                    continue;
-                }
-                std::path::Component::ParentDir => {
-                    // Pop the last component for ".."
-                    if !resolved.pop() {
-                        return Err(IoErrorKind::InvalidInput.into());
-                    };
-                }
-                std::path::Component::RootDir => {
-                    // Use the platform separator: pushing "/" after a Windows prefix gives `D:/`,
-                    // while canonicalizing a relative path gives `D:\`.
-                    // Both must be equal so that canonicalize is idempotent.
-                    resolved.push(std::path::MAIN_SEPARATOR_STR);
-                }
-                std::path::Component::Prefix(prefix) => {
-                    // Windows drive letter (e.g., "C:")
-                    resolved.push(prefix.as_os_str());
-                }
-                std::path::Component::Normal(segment) => {
-                    resolved.push(segment);
-                }
-            }
-        }
-
-        Ok(resolved)
-    }
 }
 
-impl FileSystemWriteRootUnsandboxed for Io {
-    fn write_bytes_root_unsandboxed_at(&mut self, path: &Path, value: &[u8]) -> IoResult {
+impl FileSystemDynWrite for Io {
+    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
         #[cfg(feature = "print_io")]
         println!("io : write at {}", path.display());
 
@@ -220,7 +172,7 @@ impl FileSystemWriteRootUnsandboxed for Io {
         Ok(())
     }
 
-    fn create_dir_root_unsandboxed(&mut self, path: &Path) -> IoResult {
+    fn dyn_create_dir(&self, path: &Path) -> IoResult {
         if path.exists() && path.is_file() {
             std::fs::remove_file(path)?;
         }
@@ -229,7 +181,7 @@ impl FileSystemWriteRootUnsandboxed for Io {
         Ok(())
     }
 
-    fn remove_root_unsandboxed_at(&mut self, path: &Path) -> IoResult {
+    fn dyn_remove_at(&self, path: &Path) -> IoResult {
         #[cfg(feature = "print_io")]
         println!("io : remove at {}", path.display());
 
@@ -243,13 +195,13 @@ impl FileSystemWriteRootUnsandboxed for Io {
         Ok(())
     }
 
-    fn rename_root_unsandboxed_at(&mut self, from: &Path, to: &Path) -> IoResult {
+    fn dyn_rename_at(&self, from: &Path, to: &Path) -> IoResult {
         #[cfg(feature = "print_io")]
         println!("io : rename {} -> {}", from.display(), to.display());
         std::fs::rename(from, to)
     }
 
-    fn set_modified_root_unsandboxed_at(&mut self, path: &Path, time: SystemTime) -> IoResult {
+    fn dyn_set_modified_at(&self, path: &Path, time: SystemTime) -> IoResult {
         std::fs::File::options().write(true).open(path)?.set_modified(time)
     }
 }

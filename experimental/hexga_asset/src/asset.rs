@@ -15,23 +15,21 @@ pub struct Asset<T, IO>
 // Replaced by a sandbox (see `IoSandbox::data`)
 // pub type AssetData<T> = Asset<T, IoData>;
 
-/// A shared value of type `T`, loaded from the file system `FS` (the global one by default).
+/// A shared value of type `T`, loaded from a file system (the current one by default, see [`Fs`]).
 ///
 /// The same file is always the same asset: loading it again gives the already loaded asset.
 ///
 /// Like an allocator, its file system is stored inside it (see [`FileSystemLoadSave`]).
-pub struct Asset<T, FS = Io>
+pub struct Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    inner: Arc<RwLock<AssetValue<T, FS>>>,
+    inner: Arc<RwLock<AssetValue<T>>>,
 }
 
 #[cfg(feature = "serde")]
-impl<T, FS> Serialize for Asset<T, FS>
+impl<T> Serialize for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async + Serialize,
 {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -40,21 +38,17 @@ where
     {
         let asset = self.get();
         match &asset.path {
-            Some(path) => {
-                let path = asset.sandbox.path_from_root_unsandboxed(&mut asset.fs.clone_handle(), path);
-                AssetLocation::Path(portable_path(&path, asset.auto_resolve()))
-            }
+            Some(path) => AssetLocation::Path(portable_path(path, asset.auto_resolve())),
             None => AssetLocation::Value(asset.value()),
         }
         .serialize(serializer)
     }
 }
 
-/// Load the asset in a new file system (see [`Default`]) if a path was serialized, otherwise use the serialized value.
+/// Load the asset in the current file system (see [`Fs`]) if a path was serialized, otherwise use the serialized value.
 #[cfg(feature = "serde")]
-impl<'de, T, FS> Deserialize<'de> for Asset<T, FS>
+impl<'de, T> Deserialize<'de> for Asset<T>
 where
-    FS: FileSystem + Default,
     T: Load + Save + Async + for<'de2> Deserialize<'de2>,
 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -69,9 +63,8 @@ where
     }
 }
 
-impl<T, FS> Clone for Asset<T, FS>
+impl<T> Clone for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn clone(&self) -> Self {
@@ -80,15 +73,13 @@ where
 }
 
 /// Cloning it only increment its reference count: the clones are the same asset.
-impl<T, FS> Handle for Asset<T, FS>
+impl<T> Handle for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
 }
-impl<T, FS> SharedCount for Asset<T, FS>
+impl<T> SharedCount for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn strong_count(&self) -> usize {
@@ -99,46 +90,41 @@ where
         self.inner.weak_count()
     }
 }
-impl<T, FS> SharedDowngrade for Asset<T, FS>
+impl<T> SharedDowngrade for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    type Ouput = AssetWeak<T, FS>;
+    type Output = AssetWeak<T>;
 
-    fn downgrade(&self) -> Self::Ouput {
+    fn downgrade(&self) -> Self::Output {
         AssetWeak { inner: self.inner.downgrade() }
     }
 }
 
-impl<T, FS> Wrapper for Asset<T, FS>
+impl<T> Wrapper for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Inside = (Option<PathBuf>, T);
 }
-impl<T, FS> WrapperNew for Asset<T, FS>
+impl<T> WrapperNew for Asset<T>
 where
-    FS: FileSystem + Default,
     T: Load + Save + Async,
 {
     fn new_wrapper(value: Self::Inside) -> Self {
         Self::from_path_and_value(value.0, value.1)
     }
 }
-impl<T, FS> WrapperTryIntoInner for Asset<T, FS>
+impl<T> WrapperTryIntoInner for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn into_inner(self) -> Option<Self::Inside> {
         Some(WrapperIntoInner::into_inner(Arc::into_inner(self.inner)?).into_path_and_value())
     }
 }
-impl<T, FS> WrapperTryIntoInnerOrClone for Asset<T, FS>
+impl<T> WrapperTryIntoInnerOrClone for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async + Clone,
 {
     fn into_inner_or_clone(self) -> Self::Inside {
@@ -147,15 +133,14 @@ where
             Err(inner) => {
                 let asset = Self { inner };
                 let v = asset.get();
-                (v.path_with_extension(), v.value().clone())
+                (v.path.clone(), v.value().clone())
             }
         }
     }
 }
 
-impl<T, FS> Debug for Asset<T, FS>
+impl<T> Debug for Asset<T>
 where
-    FS: FileSystem + Debug,
     T: Load + Save + Async + Debug,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
@@ -165,9 +150,8 @@ where
         }
     }
 }
-impl<T, FS> Display for Asset<T, FS>
+impl<T> Display for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async + Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
@@ -178,9 +162,8 @@ where
     }
 }
 
-impl<T, FS> std::fmt::Write for Asset<T, FS>
+impl<T> std::fmt::Write for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async + std::fmt::Write,
 {
     fn write_str(&mut self, s: &str) -> std::fmt::Result {
@@ -188,9 +171,8 @@ where
     }
 }
 
-impl<T, FS> std::io::Write for Asset<T, FS>
+impl<T> std::io::Write for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async + std::io::Write,
 {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
@@ -202,34 +184,32 @@ where
     }
 }
 
-impl<T, FS> Guarded<AssetValue<T, FS>> for Asset<T, FS>
+impl<T> Guarded<AssetValue<T>> for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Guard<'a>
-        = <RwLock<AssetValue<T, FS>> as Guarded<AssetValue<T, FS>>>::Guard<'a>
+        = <RwLock<AssetValue<T>> as Guarded<AssetValue<T>>>::Guard<'a>
     where
         Self: 'a;
     type Error<'a>
-        = <RwLock<AssetValue<T, FS>> as Guarded<AssetValue<T, FS>>>::Error<'a>
+        = <RwLock<AssetValue<T>> as Guarded<AssetValue<T>>>::Error<'a>
     where
         Self: 'a;
     fn try_get<'a>(&'a self) -> Result<Self::Guard<'a>, Self::Error<'a>> {
         self.inner.try_get()
     }
 }
-impl<T, FS> GuardedMut<AssetValue<T, FS>> for Asset<T, FS>
+impl<T> GuardedMut<AssetValue<T>> for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     type GuardMut<'a>
-        = <RwLock<AssetValue<T, FS>> as GuardedMut<AssetValue<T, FS>>>::GuardMut<'a>
+        = <RwLock<AssetValue<T>> as GuardedMut<AssetValue<T>>>::GuardMut<'a>
     where
         Self: 'a;
     type Error<'a>
-        = <RwLock<AssetValue<T, FS>> as GuardedMut<AssetValue<T, FS>>>::Error<'a>
+        = <RwLock<AssetValue<T>> as GuardedMut<AssetValue<T>>>::Error<'a>
     where
         Self: 'a;
     fn try_get_mut<'a>(&'a self) -> Result<Self::GuardMut<'a>, Self::Error<'a>> {
@@ -237,9 +217,8 @@ where
     }
 }
 
-impl<T, FS> Asset<T, FS>
+impl<T> Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     pub fn value(&self) -> impl Deref<Target = T> {
@@ -250,9 +229,8 @@ where
     }
 }
 
-impl<T, FS> TimeLastChange for Asset<T, FS>
+impl<T> TimeLastChange for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// When the asset was initialized (loaded / reloaded) or mutated for the last time.
@@ -261,9 +239,8 @@ where
     }
 }
 
-impl<T, FS> IsDirty for Asset<T, FS>
+impl<T> IsDirty for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn is_dirty(&self) -> bool {
@@ -271,9 +248,8 @@ where
     }
 }
 
-impl<T, FS> SetDirty for Asset<T, FS>
+impl<T> SetDirty for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn set_dirty(&mut self, used: bool) -> &mut Self {
@@ -282,58 +258,21 @@ where
     }
 }
 
-impl<T, FS> GetPath for Asset<T, FS>
+impl<T> GetPath for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    /// Relative to the home of its sandbox (see [`IoSandbox`]).
+    /// In its file system (see [`GetFileSystem`]).
     fn get_path(&self) -> Option<PathBuf> {
         let data = self.get();
-        let path = data.path.as_ref()?;
-        Some(portable_path(&data.sandbox.path_from_root_unsandboxed(&mut data.fs.clone_handle(), path), data.auto_resolve()))
+        Some(portable_path(data.path.as_ref()?, data.auto_resolve()))
     }
 }
 
-impl<T, FS> GetPathRoot for Asset<T, FS>
+impl<T> Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    /// Relative to the root of its sandbox (see [`IoSandbox`]).
-    fn get_path_root(&self) -> Option<PathBuf> {
-        let data = self.get();
-        let path = data.path.as_ref()?;
-        Some(portable_path(&data.sandbox.path_root_from_root_unsandboxed(&mut data.fs.clone_handle(), path), data.auto_resolve()))
-    }
-}
-
-impl<T, FS> GetPathRootUnsandboxed for Asset<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save + Async,
-{
-    /// Relative to the root of its file system, without sandbox (see [`IoSandbox`]).
-    fn get_path_root_unsandboxed(&self) -> Option<PathBuf> {
-        self.get().path.clone()
-    }
-}
-
-impl<T, FS> Asset<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save + Async,
-{
-    /// The path (see [`GetPath`]), relative to the home of another sandbox.
-    pub fn get_path_in<S>(&self, sandbox: &IoSandboxOf<S>) -> Option<PathBuf>
-    where
-        S: Deref<Target = Path>,
-    {
-        let data = self.get();
-        let path = data.path.as_ref()?;
-        Some(portable_path(&sandbox.path_from_root_unsandboxed(&mut data.fs.clone_handle(), path), data.auto_resolve()))
-    }
-
     /// The lifetime of this asset. Set when it is loaded (see [`AssetsOfType::default_lifetime`]).
     ///
     /// An asset without path is not stored by the manager: it is always [`AssetLifetime::ReferenceCounted`].
@@ -345,21 +284,21 @@ where
         };
         ASSET
             .get()
-            .try_manager::<T, FS>()
+            .try_manager::<T>()
             .and_then(|manager| manager.values.get(&key))
             .filter(|shared| PtrEq::<Self>::ptr_eq(*shared, self))
             .map_or(AssetLifetime::ReferenceCounted, |shared| shared.lifetime())
     }
 
     /// No effect if the asset has no path (it is not stored by the manager).
-    pub fn set_lifetime(&self, lifetime: AssetLifetime) {
+    pub fn set_lifetime(&mut self, lifetime: AssetLifetime) {
         // Lock order: asset, then global
         let data = self.get();
         let Some(key) = data.key() else {
             return;
         };
         let mut assets = ASSET.get_mut();
-        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+        let manager: &mut AssetsManagerOfType<T> = assets.manager_mut::<T>();
         if let Some(shared) = manager.values.get_mut(&key)
             && PtrEq::<Self>::ptr_eq(&*shared, self)
         {
@@ -375,11 +314,11 @@ where
     ///
     /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use `path`.
     /// In that case nothing is changed.
-    pub(crate) fn force_set_path(&self, data: &mut RwLockWriteGuard<'_, AssetValue<T, FS>>, path: Option<PathBuf>, manager: &mut AssetsManagerOfType<T, FS>) -> IoResult {
+    pub(crate) fn force_set_path(&self, data: &mut RwLockWriteGuard<'_, AssetValue<T>>, path: Option<PathBuf>, manager: &mut AssetsManagerOfType<T>) -> IoResult {
         if data.path == path {
             return Ok(());
         }
-        let fs = data.fs.clone_handle();
+        let fs = data.cursor.clone_handle();
         if let Some(path) = &path {
             manager.check_path_not_loaded(&asset_key(&fs, path), self)?;
         }
@@ -402,18 +341,18 @@ where
         Ok(())
     }
 
-    fn new_unregistered(path: Option<PathBuf>, value: DirtyTime<T>, sandbox: IoSandboxInternedPath, fs: FS) -> Self {
+    fn new_unregistered(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCursor) -> Self {
         Self {
-            inner: Arc::new(RwLock::new(AssetValue::new(path, value, sandbox, fs))),
+            inner: Arc::new(RwLock::new(AssetValue::new(path, value, fs))),
         }
     }
 
-    /// Create a new asset at this asset path (see [`asset_path`]) of the sandbox and register it in the manager.
+    /// Create a new asset at this asset path (see [`asset_path`]) of the file system and register it in the manager.
     ///
     /// The caller must check that no loaded asset already use this path.
-    fn new_registered(manager: &mut AssetsManagerOfType<T, FS>, path: PathBuf, value: DirtyTime<T>, sandbox: IoSandboxInternedPath, fs: FS) -> Self {
+    fn new_registered(manager: &mut AssetsManagerOfType<T>, path: PathBuf, value: DirtyTime<T>, fs: FsCursor) -> Self {
         let key = asset_key(&fs, &path);
-        let asset = Self::new_unregistered(Some(path), value, sandbox, fs);
+        let asset = Self::new_unregistered(Some(path), value, fs);
         let shared = manager.new_shared(&asset);
         manager.values.insert(key, shared);
         asset
@@ -421,23 +360,23 @@ where
 
     /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use this path,
     /// or if another file already exist at this path (whatever its extension when resolving).
-    fn set_path_from(&mut self, path: Option<&Path>, from: PathFrom) -> IoResult {
-        let (sandbox, mut fs, resolve) = {
+    fn set_path_from(&mut self, path: Option<&Path>) -> IoResult {
+        let (fs, resolve) = {
             let data = self.get();
-            (data.sandbox.clone_handle(), data.fs.clone_handle(), data.auto_resolve())
+            (data.cursor.clone_handle(), data.auto_resolve())
         };
-        let path = path.map(|p| asset_path::<T, FS, _>(&mut fs, &sandbox, p, from, resolve)).transpose()?;
+        let path = path.map(|p| asset_path::<T>(&fs, p, resolve)).transpose()?;
 
         // Lock order: asset, then global
-        let mut data: RwLockWriteGuard<'_, AssetValue<T, FS>> = self.get_mut();
+        let mut data: RwLockWriteGuard<'_, AssetValue<T>> = self.get_mut();
         if data.path == path {
             return Ok(());
         }
         let mut assets = ASSET.get_mut();
-        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+        let manager: &mut AssetsManagerOfType<T> = assets.manager_mut::<T>();
 
         if let Some(path) = &path {
-            manager.check_path_available(&mut fs, path, self, data.path.as_deref(), resolve)?;
+            manager.check_path_available(&fs, path, self, data.path.as_deref(), resolve)?;
         }
         self.force_set_path(&mut data, path, manager)?;
         data.mark_dirty();
@@ -447,12 +386,12 @@ where
     /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use the destination,
     /// or if another file already exist at the destination (whatever its extension when resolving).
     /// In that case nothing is changed (including the file system).
-    fn rename_path_from(&mut self, to: &Path, from: PathFrom) -> IoResult {
-        let (sandbox, mut fs, resolve) = {
+    fn rename_path_from(&mut self, to: &Path) -> IoResult {
+        let (fs, resolve) = {
             let data = self.get();
-            (data.sandbox.clone_handle(), data.fs.clone_handle(), data.auto_resolve())
+            (data.cursor.clone_handle(), data.auto_resolve())
         };
-        let dest = asset_path::<T, FS, _>(&mut fs, &sandbox, to, from, resolve)?;
+        let dest = asset_path::<T>(&fs, to, resolve)?;
 
         // Lock order: asset, then global
         let mut data = self.get_mut();
@@ -460,72 +399,48 @@ where
             return Ok(());
         }
         let mut assets = ASSET.get_mut();
-        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+        let manager: &mut AssetsManagerOfType<T> = assets.manager_mut::<T>();
 
         // Check before touching the file system: the rename would overwrite the existing file.
-        manager.check_path_available(&mut fs, &dest, self, data.path.as_deref(), resolve)?;
+        manager.check_path_available(&fs, &dest, self, data.path.as_deref(), resolve)?;
 
-        let renamed = match data.path.clone() {
-            Some(path) => sandboxed_rename(&mut fs, &data.sandbox, &path, &dest),
-            None => Ok(()),
-        };
-        // Even if the rename failed, the asset now use the destination (it will be saved there).
+        // If the rename fail, nothing is changed
+        if let Some(path) = data.path.clone() {
+            fs.rename_at(&path, &dest)?;
+        }
         self.force_set_path(&mut data, Some(dest), manager)?;
         data.mark_dirty();
-        renamed
+        Ok(())
+    }
+
+    /// The path, file system and resolve of the asset, if it has a path.
+    fn location(&self) -> Option<(PathBuf, FsCursor, bool)> {
+        let data = self.get();
+        let path = data.path.clone()?;
+        Some((path, data.cursor.clone_handle(), data.auto_resolve()))
     }
 }
 
-/// The paths are checked by the sandbox of the asset (see [`IoSandbox`]).
+/// The paths are in the file system of the asset (checked by its sandbox, see [`FsCursor`]).
 ///
 /// Fail with [`IoErrorKind::AlreadyExists`] if another loaded asset already use this path,
 /// or if another file already exist at this path (whatever its extension).
 /// In that case nothing is changed (including the file system).
-impl<T, FS> SetPath for Asset<T, FS>
+impl<T> SetPath for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn set_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
-        self.set_path_from(path.as_ref().map(|p| p.as_ref()), PathFrom::Home)
+        self.set_path_from(path.as_ref().map(|p| p.as_ref()))
     }
 
     fn rename_path<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
-        self.rename_path_from(to.as_ref(), PathFrom::Home)
-    }
-}
-/// See [`SetPath`].
-impl<T, FS> SetPathRoot for Asset<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save + Async,
-{
-    fn set_path_root<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
-        self.set_path_from(path.as_ref().map(|p| p.as_ref()), PathFrom::Root)
-    }
-
-    fn rename_path_root<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
-        self.rename_path_from(to.as_ref(), PathFrom::Root)
-    }
-}
-/// See [`SetPath`].
-impl<T, FS> SetPathRootUnsandboxed for Asset<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save + Async,
-{
-    fn set_path_root_unsandboxed<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
-        self.set_path_from(path.as_ref().map(|p| p.as_ref()), PathFrom::RootUnsandboxed)
-    }
-
-    fn rename_path_root_unsandboxed<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
-        self.rename_path_from(to.as_ref(), PathFrom::RootUnsandboxed)
+        self.rename_path_from(to.as_ref())
     }
 }
 
-impl<T, FS> Saveable for Asset<T, FS>
+impl<T> Saveable for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn save(&mut self) -> FileResult {
@@ -537,9 +452,8 @@ where
     }
 }
 
-impl<T, FS> HotReload for Asset<T, FS>
+impl<T> HotReload for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Ok = ();
@@ -549,20 +463,20 @@ where
     ///
     /// The reloaded asset is not dirty: it won't be written back when dropped.
     fn try_hot_reload(&mut self) -> Result<Self::Ok, Self::Error> {
-        let mut data = self.get_mut();
-        // Work on a copy: data.path must only be changed with force_set_path, to keep the manager in sync.
-        let Some(path) = data.path.clone() else {
+        let Some((path, fs, resolve)) = self.location() else {
             return Ok(());
         };
+        // Loaded without locking the asset: what it contains can use it
+        let (value, new_path) = reload_value::<T>(&fs, &path, resolve)?;
 
-        let mut fs = data.fs.clone_handle();
-        let resolve = data.auto_resolve();
-        let (value, new_path) = sandboxed_reload::<T, FS>(&mut fs, &data.sandbox, &path, resolve)?;
-
+        let mut data = self.get_mut();
+        if data.path.as_ref() != Some(&path) || data.cursor != fs {
+            return Err(FileError::new(moved_during_the_load()).with_path(Some(path)));
+        }
         if let Some(new_path) = new_path {
             // Lock order: asset, then global
             let mut assets = ASSET.get_mut();
-            let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+            let manager: &mut AssetsManagerOfType<T> = assets.manager_mut::<T>();
             self.force_set_path(&mut data, Some(new_path), manager)
                 .map_err(|e| FileError::new(e).with_path(Some(path)))?;
         }
@@ -572,22 +486,8 @@ where
     }
 }
 
-impl<T, FS> GetSandbox for Asset<T, FS>
+impl<T> PtrEq for Asset<T>
 where
-    FS: FileSystem,
-    T: Load + Save + Async,
-{
-    /// The sandbox the asset was created with.
-    ///
-    /// The same file loaded from two sandboxes is the same asset: it keep the sandbox of the first load.
-    fn sandbox(&self) -> IoSandboxInternedPath {
-        self.get().sandbox.clone_handle()
-    }
-}
-
-impl<T, FS> PtrEq for Asset<T, FS>
-where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// Return true if both are the same asset.
@@ -596,9 +496,8 @@ where
     }
 }
 
-impl<T, FS> PtrEq for AssetWeak<T, FS>
+impl<T> PtrEq for AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// Return true if both point to the same asset.
@@ -607,66 +506,61 @@ where
     }
 }
 
-impl<T, FS> PtrEq<Asset<T, FS>> for AssetWeak<T, FS>
+impl<T> PtrEq<Asset<T>> for AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// Return true if it points to this asset.
-    fn ptr_eq(&self, asset: &Asset<T, FS>) -> bool {
+    fn ptr_eq(&self, asset: &Asset<T>) -> bool {
         // Not the inherent `Weak::ptr_eq`: compared to the strong pointer
         PtrEq::<Arc<_>>::ptr_eq(&self.inner, &asset.inner)
     }
 }
 
-impl<T, FS> GetFileSystem for Asset<T, FS>
+impl<T> GetFsCursor for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    type FileSystem = FS;
-
     /// The file system of the asset: part of its identity.
-    fn fs(&self) -> FS {
-        self.get().fs.clone_handle()
+    fn cursor(&self) -> FsCursor {
+        self.get().cursor.clone_handle()
     }
 }
 
-impl<T, FS> SetFileSystem for Asset<T, FS>
+impl<T> SetFsCursor for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    type FileSystem = FS;
-
     /// Also fail if another loaded asset already use this path in `fs`.
-    fn set_fs(&mut self, mut fs: FS) -> Result<(), FS> {
-        let mut data = self.get_mut();
-        if data.fs == fs {
+    fn set_cursor(&mut self, fs: FsCursor) -> Result<(), (FsCursor, FileError)> {
+        if self.get().cursor == fs {
             return Ok(());
         }
-        // Work on a copy: data.path must stay in sync with the manager.
-        let Some(path) = data.path.clone() else {
-            data.fs = fs;
+        let Some((path, old_fs, resolve)) = self.location() else {
+            self.get_mut().cursor = fs;
             return Ok(());
         };
-
-        let resolve = data.auto_resolve();
-        let Ok((value, new_path)) = sandboxed_reload::<T, FS>(&mut fs, &data.sandbox, &path, resolve) else {
-            return Err(fs);
+        // Loaded without locking the asset: what it contains can use it
+        let (value, new_path) = match reload_value::<T>(&fs, &path, resolve) {
+            Ok(loaded) => loaded,
+            Err(e) => return Err((fs, e)),
         };
-        let new_path = new_path.unwrap_or(path);
+        let new_path = new_path.unwrap_or_else(|| path.clone());
 
+        let mut data = self.get_mut();
+        if data.path.as_ref() != Some(&path) || data.cursor != old_fs {
+            return Err((fs, FileError::new(moved_during_the_load()).with_path(Some(path))));
+        }
         // Lock order: asset, then global
         let mut assets = ASSET.get_mut();
-        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+        let manager: &mut AssetsManagerOfType<T> = assets.manager_mut::<T>();
         let new_key = asset_key(&fs, &new_path);
-        if manager.check_path_not_loaded(&new_key, self).is_err() {
-            return Err(fs);
+        if let Err(e) = manager.check_path_not_loaded(&new_key, self) {
+            return Err((fs, FileError::new(e).with_path(Some(new_path))));
         }
         // Don't lose the unsaved changes
-        if data.save().is_err() {
-            return Err(fs);
+        if let Err(e) = data.save() {
+            return Err((fs, e));
         }
 
         // Only move our own entry. Dropping it never unload the asset (`self` is alive).
@@ -679,16 +573,15 @@ where
         // The replaced entry is a dead weak (checked above): dropping it never unload an asset.
         manager.values.insert(new_key, shared);
 
-        data.fs = fs;
+        data.cursor = fs;
         data.path = Some(new_path);
         data.set_reloaded_value(value);
         Ok(())
     }
 }
 
-impl<T, FS> AutoSave for Asset<T, FS>
+impl<T> AutoSave for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Error = FileError;
@@ -702,18 +595,17 @@ where
 
     /// The duration is not stored per asset: the one of its type (see [`AssetsOfType`]).
     fn auto_save_duration(&self) -> Option<Duration> {
-        ASSET.get().auto_save_duration_of::<T, FS>()
+        ASSET.get().auto_save_duration_of::<T>()
     }
 
     /// The duration is not stored per asset: set it for all the assets of the same type.
     fn set_auto_save_duration(&mut self, duration: Option<Duration>) {
-        ASSET.get_mut().manager_mut::<T, FS>().auto_save_duration = duration;
+        ASSET.get_mut().manager_mut::<T>().auto_save_duration = duration;
     }
 }
 
-impl<T, FS> GetAutoResolve for Asset<T, FS>
+impl<T> GetAutoResolve for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// Resolve its paths? Its own value, otherwise the one of its type (see [`AssetsOfType`]).
@@ -722,9 +614,8 @@ where
     }
 }
 
-impl<T, FS> SetAutoResolve for Asset<T, FS>
+impl<T> SetAutoResolve for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     /// Only for this asset. `None`: use the one of its type (see [`AssetsOfType`]).
@@ -733,9 +624,8 @@ where
     }
 }
 
-impl<T, FS> AssetDyn for Asset<T, FS>
+impl<T> AssetDyn for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn try_hot_reload_dyn(&mut self) -> Result<(), FileError> {
@@ -747,38 +637,36 @@ where
     }
 }
 
-impl<T, FS> FileSystemLoadSave<T, FS> for Asset<T, FS>
+impl<T> FileSystemLoadSave<T> for Asset<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     type Output = Self;
 
     /// If an asset is already loaded at this path, it is returned (`init` is not called).
-    fn from_path_and_fn_in_fs<F>(path: Option<PathBuf>, init: F, mut fs: FS) -> FileResult<Self::Output>
+    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCursor) -> FileResult<Self::Output>
     where
-        F: FnOnce(&mut FS, Option<&mut PathBuf>) -> FileResult<T>,
+        F: FnOnce(&FsCursor, Option<&mut PathBuf>) -> FileResult<T>,
     {
-        let sandbox = IoSandbox::current();
         let Some(path) = path else {
-            let value = init(&mut fs, None)?;
-            return Ok(Self::new_unregistered(None, DirtyTime::new(value, false), sandbox, fs));
+            let value = init(&fs, None)?;
+            return Ok(Self::new_unregistered(None, DirtyTime::new(value, false), fs));
         };
 
-        let resolve = ASSET.get().auto_resolve_of::<T, FS>();
-        let mut path = io_at_path(asset_path::<T, FS, _>(&mut fs, &sandbox, &path, PathFrom::Home, resolve), &path)?;
+        let resolve = ASSET.get().auto_resolve_of::<T>();
+        let mut path = io_at_path(asset_path::<T>(&fs, &path, resolve), &path)?;
 
-        if let Some(asset) = AssetsOfType::<T, FS>::loaded_at(&asset_key(&fs, &path)) {
+        if let Some(asset) = AssetsOfType::<T>::loaded_at(&asset_key(&fs, &path)) {
             return Ok(asset);
         }
 
         // Don't hold the assets lock during init, because it can take some time.
         // That way multiple asset can be loaded in parallel (and init can load other assets).
-        let value = init(&mut fs, Some(&mut path))?;
+        let value = init(&fs, Some(&mut path))?;
         let key = asset_key(&fs, &path);
 
         let mut assets = ASSET.get_mut();
-        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+        let manager: &mut AssetsManagerOfType<T> = assets.manager_mut::<T>();
 
         if let Some(asset) = manager.values.get(&key).and_then(|shared| shared.upgrade()) {
             // The asset was loaded by someone else during init.
@@ -789,21 +677,20 @@ where
             return Ok(asset);
         }
 
-        Ok(Self::new_registered(manager, path, DirtyTime::new(value, false), sandbox, fs))
+        Ok(Self::new_registered(manager, path, DirtyTime::new(value, false), fs))
     }
 
     /// If an asset is already loaded at this path, its value is replaced (and marked dirty).
-    fn try_from_path_and_value_in_fs(path: Option<PathBuf>, value: T, mut fs: FS) -> FileResult<Self::Output> {
-        let sandbox = IoSandbox::current();
+    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCursor) -> FileResult<Self::Output> {
         let Some(path) = path else {
-            return Ok(Self::new_unregistered(None, DirtyTime::new(value, false), sandbox, fs));
+            return Ok(Self::new_unregistered(None, DirtyTime::new(value, false), fs));
         };
-        let resolve = ASSET.get().auto_resolve_of::<T, FS>();
-        let path = io_at_path(asset_path::<T, FS, _>(&mut fs, &sandbox, &path, PathFrom::Home, resolve), &path)?;
+        let resolve = ASSET.get().auto_resolve_of::<T>();
+        let path = io_at_path(asset_path::<T>(&fs, &path, resolve), &path)?;
         let key = asset_key(&fs, &path);
 
         let mut assets = ASSET.get_mut();
-        let manager: &mut AssetsManagerOfType<T, FS> = assets.manager_mut::<T, FS>();
+        let manager: &mut AssetsManagerOfType<T> = assets.manager_mut::<T>();
 
         match manager.values.get(&key).and_then(|shared| shared.upgrade()) {
             Some(asset) => {
@@ -812,47 +699,41 @@ where
                 *asset.get_mut().value_mut() = value;
                 Ok(asset)
             }
-            None => Ok(Self::new_registered(manager, path, DirtyTime::new(value, false), sandbox, fs)),
+            None => Ok(Self::new_registered(manager, path, DirtyTime::new(value, false), fs)),
         }
     }
 }
 
-pub struct AssetWeak<T, FS = Io>
+pub struct AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    inner: ArcWeak<RwLock<AssetValue<T, FS>>>,
+    inner: ArcWeak<RwLock<AssetValue<T>>>,
 }
 
-impl<T, FS> AssetWeak<T, FS>
+impl<T> AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    /// Constructs a new `AssetWeak<T, FS>`, without allocating any memory, technically in the provided
+    /// Constructs a new `AssetWeak<T>`, without allocating any memory, technically in the provided
     /// allocator.
     /// Calling [`SharedUpgrade::upgrade`] on the return value always gives [`None`].
     pub const fn new() -> Self {
         Self { inner: ArcWeak::new() }
     }
 
-    /// See [`Self::from_path_in_fs`], with a new file system (see [`Default`]).
-    pub fn from_path<P: AsRef<Path>>(path: &P) -> Self
-    where
-        FS: Default,
-    {
-        Self::from_path_in_fs(path, FS::default())
+    /// See [`Self::from_path_in`], in the current file system (see [`Fs`]).
+    pub fn from_path<P: AsRef<Path>>(path: P) -> Self {
+        Self::from_path_in(path, Fs.current())
     }
 
-    /// Return a weak pointer of the asset from the path, in this file system,
-    /// resolved in the current sandbox (see [`IoSandbox::current`]).
+    /// Return a weak pointer of the asset from the path, in this file system.
     ///
     /// If the asset is not loaded (or the path is outside of the sandbox), return `Self::new()` (always return [`None`] when upgrading),
     /// even if an asset with the same path is loaded later.
-    pub fn from_path_in_fs<P: AsRef<Path>>(path: &P, mut fs: FS) -> Self {
-        let resolve = ASSET.get().auto_resolve_of::<T, FS>();
-        let Ok(path) = asset_path::<T, FS, _>(&mut fs, &IoSandbox::current(), path.as_ref(), PathFrom::Home, resolve) else {
+    pub fn from_path_in<P: AsRef<Path>>(path: P, fs: FsCursor) -> Self {
+        let resolve = ASSET.get().auto_resolve_of::<T>();
+        let Ok(path) = asset_path::<T>(&fs, path.as_ref(), resolve) else {
             return Self::new();
         };
         let key = asset_key(&fs, &path);
@@ -885,18 +766,16 @@ where
     }
     */
 }
-impl<T, FS> Default for AssetWeak<T, FS>
+impl<T> Default for AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn default() -> Self {
         Self::new()
     }
 }
-impl<T, FS> Clone for AssetWeak<T, FS>
+impl<T> Clone for AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn clone(&self) -> Self {
@@ -905,15 +784,13 @@ where
 }
 
 /// Cloning it only increment its weak reference count.
-impl<T, FS> Handle for AssetWeak<T, FS>
+impl<T> Handle for AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
 }
-impl<T, FS> SharedCount for AssetWeak<T, FS>
+impl<T> SharedCount for AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
     fn strong_count(&self) -> usize {
@@ -924,21 +801,19 @@ where
         self.inner.weak_count()
     }
 }
-impl<T, FS> SharedUpgrade for AssetWeak<T, FS>
+impl<T> SharedUpgrade for AssetWeak<T>
 where
-    FS: FileSystem,
     T: Load + Save + Async,
 {
-    type Output = Asset<T, FS>;
+    type Output = Asset<T>;
 
     fn upgrade(&self) -> Option<Self::Output> {
         self.inner.upgrade().map(|inner| Asset { inner })
     }
 }
 
-impl<T, FS> Debug for AssetWeak<T, FS>
+impl<T> Debug for AssetWeak<T>
 where
-    FS: FileSystem + Debug,
     T: Load + Save + Async + Debug,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
@@ -948,3 +823,15 @@ where
         }
     }
 }
+
+/// Make an [`Asset`] from a value (see [`FileSystemLoadSave::from_path_and_value_in`]).
+pub trait ToAsset: Load + Save + Async {
+    /// In the current file system (see [`Fs`]).
+    fn to_asset(self, path: impl Into<Option<PathBuf>>) -> Asset<Self> {
+        self.to_asset_in(path, Fs.current())
+    }
+    fn to_asset_in(self, path: impl Into<Option<PathBuf>>, fs: FsCursor) -> Asset<Self> {
+        Asset::from_path_and_value_in(path.into(), self, fs)
+    }
+}
+impl<T> ToAsset for T where T: Load + Save + Async {}

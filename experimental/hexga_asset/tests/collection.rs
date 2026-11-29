@@ -41,7 +41,7 @@ fn assets_of_type_collection() {
     assert_eq!(texts.len(), 2);
 
     // Iterate on the loaded assets
-    let mut values: Vec<String> = texts.into_iter().map(|asset| asset.value().clone()).collect();
+    let mut values: Vec<String> = texts.clone().into_iter().map(|asset| asset.value().clone()).collect();
     values.sort();
     assert_eq!(values, ["a", "b"]);
     assert_eq!((&texts).into_iter().count(), 2);

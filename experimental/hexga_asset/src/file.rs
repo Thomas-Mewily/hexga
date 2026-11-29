@@ -3,45 +3,42 @@ use super::*;
 // Replaced by a sandbox (see `IoSandbox::data`)
 // pub type FileData<T> = File<T, IoData>;
 
-/// A value of type `T`, with the path of its file in the file system `FS` (the global one by default).
+/// A value of type `T`, with the path of its file in a file system (the current one by default, see [`Fs`]).
 ///
 /// Unlike [`Asset`], it is not shared: two `File` can use the same file.
 ///
 /// Like an allocator, its file system is stored inside it (see [`FileSystemLoadSave`]).
 #[derive(Clone)]
-pub struct File<T, FS = Io>
+pub struct File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     /// If no path, it's just a value
     path: Option<PathBuf>,
     // Always Some. Is only used for Self::into_value()
     value: Option<DirtyTime<T>>,
-    /// The sandbox the file was created with.
-    sandbox: IoSandboxInternedPath,
-    fs: FS,
+    cursor: FsCursor,
     /// `None`: the global one (see [`GetAutoResolve`]).
     auto_resolve: Option<bool>,
 }
 
 // Todo: better impl
 /*
-impl<T, FS> Load for FileDataIn<T, FS>
+impl<T> Load for FileDataIn<T>
 where
     FS: FsProvider,
     T: Load + Save,
 {
 }
 
-impl<T, FS> Save for FileDataIn<T, FS>
+impl<T> Save for FileDataIn<T>
 where
     FS: FsProvider,
     T: Load + Save,
 {
 }
 
-impl<T, FS> FsProvider for FileDataIn<T, FS>
+impl<T> FsProvider for FileDataIn<T>
 where
     FS: FsProvider,
     T: Load + Save,
@@ -53,9 +50,8 @@ where
 
 /// Serialize the portable path (see [`GetPath`]) if the file has one, otherwise the value (same as [`Asset`]).
 #[cfg(feature = "serde")]
-impl<T, FS> Serialize for File<T, FS>
+impl<T> Serialize for File<T>
 where
-    FS: FileSystem,
     T: Load + Save + Serialize,
 {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -70,11 +66,10 @@ where
     }
 }
 
-/// Load the file in a new file system (see [`Default`]) if a path was serialized, otherwise use the serialized value.
+/// Load the file in the current file system (see [`Fs`]) if a path was serialized, otherwise use the serialized value.
 #[cfg(feature = "serde")]
-impl<'de, T, FS> Deserialize<'de> for File<T, FS>
+impl<'de, T> Deserialize<'de> for File<T>
 where
-    FS: FileSystem + Default,
     T: Load + Save + for<'de2> Deserialize<'de2>,
 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -88,9 +83,8 @@ where
     }
 }
 
-impl<T, FS> From<T> for File<T, FS>
+impl<T> From<T> for File<T>
 where
-    FS: FileSystem + Default,
     T: Load + Save,
 {
     fn from(value: T) -> Self {
@@ -98,9 +92,8 @@ where
     }
 }
 
-impl<T, FS> Guarded<T> for File<T, FS>
+impl<T> Guarded<T> for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     type Guard<'a>
@@ -130,9 +123,8 @@ impl<T,FS> GuardedMut<T> for FileDataOf<T,FS> where
 }
 */
 
-impl<T, FS> Saveable for File<T, FS>
+impl<T> Saveable for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     fn save(&mut self) -> FileResult {
@@ -146,9 +138,9 @@ where
         let Some(path) = &self.path else {
             return Ok(());
         };
-        sandboxed_save(self.value(), &mut self.fs.clone_handle(), &self.sandbox, path)?;
+        save_value(self.value(), &self.cursor, path)?;
         /*
-        if let Some(resolved) = self.value().save_to_fs_resolved(&mut FS::provide_fs(), path)?
+        if let Some(resolved) = self.value().save_to_fs_resolved(&FsCursor::provide_fs(), path)?
         {
             let _ = self.set_path(Some(resolved));
         }*/
@@ -157,9 +149,8 @@ where
     }
 }
 
-impl<T, FS> HotReload for File<T, FS>
+impl<T> HotReload for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     type Ok = ();
@@ -174,7 +165,7 @@ where
             return Ok(());
         };
 
-        let (value, new_path) = sandboxed_reload::<T, FS>(&mut self.fs.clone_handle(), &self.sandbox, path, self.auto_resolve())?;
+        let (value, new_path) = reload_value::<T>(&self.cursor, path, self.auto_resolve())?;
         if let Some(new_path) = new_path {
             self.path = Some(new_path);
         }
@@ -183,9 +174,8 @@ where
     }
 }
 
-impl<T, FS> TimeLastChange for File<T, FS>
+impl<T> TimeLastChange for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     /// When the value was initialized (loaded / reloaded) or mutated for the last time.
@@ -194,78 +184,51 @@ where
     }
 }
 
-impl<T, FS> File<T, FS>
+impl<T> File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
-    /// `path` must already be an asset path (see [`asset_path`]) in this sandbox.
-    fn new(path: Option<PathBuf>, value: DirtyTime<T>, sandbox: IoSandboxInternedPath, fs: FS) -> Self {
+    /// `path` must already be an asset path (see [`asset_path`]) in this file system.
+    fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCursor) -> Self {
         Self {
             path,
             value: Some(value),
-            sandbox,
-            fs,
+            cursor: fs,
             auto_resolve: None,
         }
     }
-
-    /// The path (see [`GetPath`]), relative to the home of another sandbox.
-    pub fn get_path_in<S>(&self, sandbox: &IoSandboxOf<S>) -> Option<PathBuf>
-    where
-        S: Deref<Target = Path>,
-    {
-        let path = self.path.as_ref()?;
-        Some(portable_path(&sandbox.path_from_root_unsandboxed(&mut self.fs.clone_handle(), path), self.auto_resolve()))
-    }
 }
 
-impl<T, FS> GetSandbox for File<T, FS>
+impl<T> GetFsCursor for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
-    /// The sandbox the file was created with.
-    fn sandbox(&self) -> IoSandboxInternedPath {
-        self.sandbox.clone_handle()
-    }
-}
-
-impl<T, FS> GetFileSystem for File<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save,
-{
-    type FileSystem = FS;
-
     /// The file system of the file.
-    fn fs(&self) -> FS {
-        self.fs.clone_handle()
+    fn cursor(&self) -> FsCursor {
+        self.cursor.clone_handle()
     }
 }
 
-impl<T, FS> SetFileSystem for File<T, FS>
+impl<T> SetFsCursor for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
-    type FileSystem = FS;
-
-    fn set_fs(&mut self, mut fs: FS) -> Result<(), FS> {
+    fn set_cursor(&mut self, fs: FsCursor) -> Result<(), (FsCursor, FileError)> {
         let Some(path) = self.path.clone() else {
-            self.fs = fs;
+            self.cursor = fs;
             return Ok(());
         };
 
-        let Ok((value, new_path)) = sandboxed_reload::<T, FS>(&mut fs, &self.sandbox, &path, self.auto_resolve()) else {
-            return Err(fs);
+        let (value, new_path) = match reload_value::<T>(&fs, &path, self.auto_resolve()) {
+            Ok(loaded) => loaded,
+            Err(e) => return Err((fs, e)),
         };
         // Don't lose the unsaved changes
-        if self.save().is_err() {
-            return Err(fs);
+        if let Err(e) = self.save() {
+            return Err((fs, e));
         }
 
-        self.fs = fs;
+        self.cursor = fs;
         if let Some(new_path) = new_path {
             self.path = Some(new_path);
         }
@@ -274,9 +237,8 @@ where
     }
 }
 
-impl<T, FS> GetAutoResolve for File<T, FS>
+impl<T> GetAutoResolve for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     /// Resolve its paths? Its own value, otherwise the global one (see [`Assets`]).
@@ -285,9 +247,8 @@ where
     }
 }
 
-impl<T, FS> SetAutoResolve for File<T, FS>
+impl<T> SetAutoResolve for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     /// Only for this file. `None`: use the global one (see [`Assets`]).
@@ -296,106 +257,76 @@ where
     }
 }
 
-impl<T, FS> FileSystemLoadSave<T, FS> for File<T, FS>
+impl<T> FileSystemLoadSave<T> for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     type Output = Self;
 
-    fn from_path_and_fn_in_fs<F>(path: Option<PathBuf>, init: F, mut fs: FS) -> FileResult<Self::Output>
+    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCursor) -> FileResult<Self::Output>
     where
-        F: FnOnce(&mut FS, Option<&mut PathBuf>) -> FileResult<T>,
+        F: FnOnce(&FsCursor, Option<&mut PathBuf>) -> FileResult<T>,
     {
-        let sandbox = IoSandbox::current();
         let resolve = Assets.auto_resolve();
-        let mut path = path
-            .map(|path| io_at_path(asset_path::<T, FS, _>(&mut fs, &sandbox, &path, PathFrom::Home, resolve), &path))
-            .transpose()?;
-        let value = init(&mut fs, path.as_mut())?;
-        Ok(Self::new(path, DirtyTime::new(value, false), sandbox, fs))
+        let mut path = path.map(|path| io_at_path(asset_path::<T>(&fs, &path, resolve), &path)).transpose()?;
+        let value = init(&fs, path.as_mut())?;
+        Ok(Self::new(path, DirtyTime::new(value, false), fs))
     }
 
-    fn try_from_path_and_value_in_fs(path: Option<PathBuf>, value: T, fs: FS) -> FileResult<Self::Output> {
-        Self::from_path_and_fn_in_fs(path, |_, _| Ok(value), fs)
+    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCursor) -> FileResult<Self::Output> {
+        Self::from_path_and_fn_in(path, |_, _| Ok(value), fs)
     }
 }
 
-impl<T, FS> Hash for File<T, FS>
+impl<T> Hash for File<T>
 where
-    FS: FileSystem,
     T: Load + Save + Hash,
 {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.fs.hash(state);
+        self.cursor.hash(state);
         self.path.hash(state);
         self.value().hash(state);
     }
 }
 
-impl<T, FS> Ord for File<T, FS>
+impl<T> Eq for File<T>
 where
-    FS: FileSystem + Ord,
-    T: Load + Save + Ord,
-{
-    fn cmp(&self, other: &Self) -> Ordering {
-        (&self.fs, &self.path, self.value()).cmp(&(&other.fs, &other.path, other.value()))
-    }
-}
-impl<T, FS> PartialOrd for File<T, FS>
-where
-    FS: FileSystem + PartialOrd,
-    T: Load + Save + PartialOrd,
-{
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        (&self.fs, &self.path, self.value()).partial_cmp(&(&other.fs, &other.path, other.value()))
-    }
-}
-
-impl<T, FS> Eq for File<T, FS>
-where
-    FS: FileSystem,
     T: Load + Save + Eq,
 {
 }
-impl<T, FS> PartialEq for File<T, FS>
+impl<T> PartialEq for File<T>
 where
-    FS: FileSystem,
     T: Load + Save + PartialEq,
 {
     fn eq(&self, other: &Self) -> bool {
-        self.fs == other.fs && self.path == other.path && self.value() == other.value()
+        self.cursor == other.cursor && self.path == other.path && self.value() == other.value()
     }
 }
 
-impl<T, FS> Wrapper for File<T, FS>
+impl<T> Wrapper for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     type Inside = (Option<PathBuf>, T);
 }
-impl<T, FS> WrapperNew for File<T, FS>
+impl<T> WrapperNew for File<T>
 where
-    FS: FileSystem + Default,
     T: Load + Save,
 {
     fn new_wrapper(value: Self::Inside) -> Self {
         Self::from_path_and_value(value.0, value.1)
     }
 }
-impl<T, FS> WrapperIntoInner for File<T, FS>
+impl<T> WrapperIntoInner for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     fn into_inner(self) -> Self::Inside {
         self.into_path_and_value()
     }
 }
-impl<T, FS> WrapperTryIntoInnerOrClone for File<T, FS>
+impl<T> WrapperTryIntoInnerOrClone for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     fn into_inner_or_clone(self) -> Self::Inside {
@@ -403,18 +334,16 @@ where
     }
 }
 
-impl<T, FS> Debug for File<T, FS>
+impl<T> Debug for File<T>
 where
-    FS: FileSystem + Debug,
     T: Load + Save + Debug,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        f.debug_struct("File").field("path", &self.path).field("value", self.value()).field("fs", &self.fs).finish()
+        f.debug_struct("File").field("path", &self.path).field("value", self.value()).field("fs", &self.cursor).finish()
     }
 }
-impl<T, FS> Display for File<T, FS>
+impl<T> Display for File<T>
 where
-    FS: FileSystem,
     T: Load + Save + Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
@@ -426,9 +355,8 @@ where
     }
 }
 
-impl<T, FS> std::fmt::Write for File<T, FS>
+impl<T> std::fmt::Write for File<T>
 where
-    FS: FileSystem,
     T: Load + Save + std::fmt::Write,
 {
     fn write_str(&mut self, s: &str) -> std::fmt::Result {
@@ -436,9 +364,8 @@ where
     }
 }
 
-impl<T, FS> std::io::Write for File<T, FS>
+impl<T> std::io::Write for File<T>
 where
-    FS: FileSystem,
     T: Load + Save + std::io::Write,
 {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
@@ -450,9 +377,8 @@ where
     }
 }
 
-impl<T, FS> Deref for File<T, FS>
+impl<T> Deref for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     type Target = T;
@@ -460,9 +386,8 @@ where
         self.value.as_ref().unwrap().deref()
     }
 }
-impl<T, FS> DerefMut for File<T, FS>
+impl<T> DerefMut for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     fn deref_mut(&mut self) -> &mut Self::Target {
@@ -470,9 +395,8 @@ where
     }
 }
 
-impl<T, FS> File<T, FS>
+impl<T> File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     pub fn value(&self) -> &T {
@@ -488,26 +412,22 @@ where
     }
     /// Extract the path and value without saving it.
     ///
-    /// The path is relative to the home of its sandbox (see [`GetPath`]), with its extension:
-    /// it can be used to create the file again in the same sandbox.
+    /// The path is the one in its file system, with its extension: it can be used to create the file again in it.
     pub fn into_path_and_value(mut self) -> (Option<PathBuf>, T) {
-        let path = std::mem::take(&mut self.path).map(|path| self.sandbox.path_from_root_unsandboxed(&mut self.fs.clone_handle(), &path));
-        (path, std::mem::take(&mut self.value).unwrap().into_value())
+        (self.path.take(), std::mem::take(&mut self.value).unwrap().into_value())
     }
 }
 
-impl<T, FS> IsDirty for File<T, FS>
+impl<T> IsDirty for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     fn is_dirty(&self) -> bool {
         self.value.as_ref().unwrap().is_dirty()
     }
 }
-impl<T, FS> SetDirty for File<T, FS>
+impl<T> SetDirty for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     fn set_dirty(&mut self, used: bool) -> &mut Self {
@@ -515,45 +435,22 @@ where
         self
     }
 }
-impl<T, FS> GetPath for File<T, FS>
+impl<T> GetPath for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
-    /// Relative to the home of its sandbox (see [`IoSandbox`]).
+    /// In its file system (see [`GetFileSystem`]).
     fn get_path(&self) -> Option<PathBuf> {
-        self.get_path_in(&self.sandbox)
-    }
-}
-impl<T, FS> GetPathRoot for File<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save,
-{
-    /// Relative to the root of its sandbox (see [`IoSandbox`]).
-    fn get_path_root(&self) -> Option<PathBuf> {
-        let path = self.path.as_ref()?;
-        Some(portable_path(&self.sandbox.path_root_from_root_unsandboxed(&mut self.fs.clone_handle(), path), self.auto_resolve()))
-    }
-}
-impl<T, FS> GetPathRootUnsandboxed for File<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save,
-{
-    /// Relative to the root of its file system, without sandbox (see [`IoSandbox`]).
-    fn get_path_root_unsandboxed(&self) -> Option<PathBuf> {
-        self.path.clone()
+        Some(portable_path(self.path.as_ref()?, self.auto_resolve()))
     }
 }
 
-impl<T, FS> File<T, FS>
+impl<T> File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
-    fn set_path_from(&mut self, path: Option<&Path>, from: PathFrom) -> IoResult {
-        let path = path.map(|p| asset_path::<T, FS, _>(&mut self.fs.clone_handle(), &self.sandbox, p, from, self.auto_resolve())).transpose()?;
+    fn set_path_from(&mut self, path: Option<&Path>) -> IoResult {
+        let path = path.map(|p| asset_path::<T>(&self.cursor, p, self.auto_resolve())).transpose()?;
         if self.path == path {
             return Ok(());
         }
@@ -562,72 +459,41 @@ where
         Ok(())
     }
 
-    fn rename_path_from(&mut self, to: &Path, from: PathFrom) -> IoResult {
-        let dest = asset_path::<T, FS, _>(&mut self.fs.clone_handle(), &self.sandbox, to, from, self.auto_resolve())?;
+    fn rename_path_from(&mut self, to: &Path) -> IoResult {
+        let dest = asset_path::<T>(&self.cursor, to, self.auto_resolve())?;
         if self.path.as_ref() == Some(&dest) {
             return Ok(());
         }
 
-        let renamed = match &self.path {
-            Some(path) => sandboxed_rename(&mut self.fs.clone_handle(), &self.sandbox, path, &dest),
-            None => Ok(()),
-        };
-        // Even if the rename failed, the file now use the destination (it will be saved there).
+        // If the rename fail, nothing is changed
+        if let Some(path) = &self.path {
+            self.cursor.rename_at(path, &dest)?;
+        }
         self.path = Some(dest);
         self.mark_dirty();
-        renamed
+        Ok(())
     }
 }
 
-/// The paths are checked by the sandbox of the file (see [`IoSandbox`]).
+/// The paths are in the file system of the file (checked by its sandbox, see [`FsCursor`]).
 ///
 /// Unlike [`Asset`], it doesn't check if a file (or another [`File`]) already use this path:
 /// when renaming, an existing file at the destination is overwritten.
-impl<T, FS> SetPath for File<T, FS>
+impl<T> SetPath for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     fn set_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
-        self.set_path_from(path.as_ref().map(|p| p.as_ref()), PathFrom::Home)
+        self.set_path_from(path.as_ref().map(|p| p.as_ref()))
     }
 
     fn rename_path<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
-        self.rename_path_from(to.as_ref(), PathFrom::Home)
-    }
-}
-/// See [`SetPath`].
-impl<T, FS> SetPathRoot for File<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save,
-{
-    fn set_path_root<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
-        self.set_path_from(path.as_ref().map(|p| p.as_ref()), PathFrom::Root)
-    }
-
-    fn rename_path_root<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
-        self.rename_path_from(to.as_ref(), PathFrom::Root)
-    }
-}
-/// See [`SetPath`].
-impl<T, FS> SetPathRootUnsandboxed for File<T, FS>
-where
-    FS: FileSystem,
-    T: Load + Save,
-{
-    fn set_path_root_unsandboxed<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult {
-        self.set_path_from(path.as_ref().map(|p| p.as_ref()), PathFrom::RootUnsandboxed)
-    }
-
-    fn rename_path_root_unsandboxed<P: AsRef<Path>>(&mut self, to: P) -> IoResult {
-        self.rename_path_from(to.as_ref(), PathFrom::RootUnsandboxed)
+        self.rename_path_from(to.as_ref())
     }
 }
 
-impl<T, FS> Drop for File<T, FS>
+impl<T> Drop for File<T>
 where
-    FS: FileSystem,
     T: Load + Save,
 {
     fn drop(&mut self) {
@@ -640,9 +506,14 @@ where
     }
 }
 
-pub trait ToFileData: Load + Save {
-    fn to_file_data<FS: FileSystem + Default>(self, path: Option<PathBuf>) -> File<Self, FS> {
-        File::from_path_and_value(path, self)
+/// Make a [`File`] from a value (see [`FileSystemLoadSave::from_path_and_value_in`]).
+pub trait ToFile: Load + Save {
+    /// In a new file system (see [`Default`]).
+    fn to_file(self, path: impl Into<Option<PathBuf>>) -> File<Self> {
+        self.to_file_in(path, Fs.current())
+    }
+    fn to_file_in(self, path: impl Into<Option<PathBuf>>, fs: FsCursor) -> File<Self> {
+        File::from_path_and_value_in(path.into(), self, fs)
     }
 }
-impl<T> ToFileData for T where T: Load + Save {}
+impl<T> ToFile for T where T: Load + Save {}

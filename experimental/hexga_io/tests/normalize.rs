@@ -1,0 +1,61 @@
+#![allow(unstable_name_collisions)]
+use hexga_io::{Io, NormalizeError, prelude::*};
+
+fn normalize(path: &str) -> Result<PathBuf, NormalizeError> {
+    NormalizeLexically::normalize_lexically(Path::new(path))
+}
+
+#[test]
+fn relative() {
+    assert_eq!(normalize("").unwrap(), PathBuf::new());
+    assert_eq!(normalize("a/b").unwrap(), Path::new("a").join("b"));
+    assert_eq!(normalize("a/./b/").unwrap(), Path::new("a").join("b"));
+    assert_eq!(normalize("a/b/../c").unwrap(), Path::new("a").join("c"));
+    assert_eq!(normalize("a/..").unwrap(), PathBuf::new());
+    // The leading `.` is kept
+    assert_eq!(normalize("./a/../b").unwrap(), Path::new(".").join("b"));
+}
+
+#[test]
+fn absolute() {
+    assert_eq!(normalize("/").unwrap(), Path::new("/"));
+    assert_eq!(normalize("/a/./b/../c").unwrap(), Path::new("/a").join("c"));
+    assert_eq!(normalize("/a/..").unwrap(), Path::new("/"));
+}
+
+#[test]
+fn above_the_root_fail() {
+    assert_eq!(normalize(".."), Err(NormalizeError));
+    assert_eq!(normalize("../a"), Err(NormalizeError));
+    assert_eq!(normalize("a/../.."), Err(NormalizeError));
+    assert_eq!(normalize("./.."), Err(NormalizeError));
+    assert_eq!(normalize("/.."), Err(NormalizeError));
+    assert_eq!(normalize("/a/../../b"), Err(NormalizeError));
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_prefix() {
+    assert_eq!(normalize(r"C:\a\..\b").unwrap(), Path::new(r"C:\b"));
+    assert_eq!(normalize(r"C:\a\..").unwrap(), Path::new(r"C:\"));
+    assert_eq!(normalize(r"C:\.."), Err(NormalizeError));
+    // Relative to the current directory of the drive
+    assert_eq!(normalize(r"C:a\..\b").unwrap(), Path::new(r"C:b"));
+    assert_eq!(normalize(r"C:.."), Err(NormalizeError));
+}
+
+#[test]
+fn idempotent() {
+    for path in ["a/b/../c", "/a/./b", "./a/b/..", ""] {
+        let once = normalize(path).unwrap();
+        assert_eq!(once.normalize_lexically().unwrap(), once);
+    }
+}
+
+#[test]
+fn io_canonicalize_is_absolute_and_normalized() {
+    let current = std::env::current_dir().unwrap();
+    assert_eq!(Io.normalize_lexically("a/b/../c").unwrap(), current.join("a").join("c"));
+    assert_eq!(Io.normalize_lexically("").unwrap(), current);
+    assert!(Io.absolute("a/..").unwrap().is_absolute());
+}

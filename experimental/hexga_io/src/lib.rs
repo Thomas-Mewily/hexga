@@ -1,16 +1,27 @@
-//! Read and write files, in a sandbox (see [`IoSandbox`]).
+//! Read and write files, in a sandbox.
 //!
-//! # The three levels of path
+//! # File systems
 //!
-//! The functions and traits are named after what their path is relative to:
+//! - [`Io`]: a zero sized type giving access to the global file system of the platform (the disk), **without sandbox**.
+//! - [`Fs`]: the swappable file system of the current thread, **used by default** (ex: to load an asset).
+//!   It is a [`FsCursor`]: a file system ([`Io`] by default) and a current directory in it.
+//! - [`SandboxedFileSystem`]: a file system inside a sandbox (see [`IoSandboxOf`]): its paths can't go outside of the root
+//!   of the sandbox, even with a symbolic link.
 //!
-//! | Name | Relative to | Read / Write | Path of a value |
-//! |---|---|---|---|
-//! | nothing (ex: `read_bytes`) | the home of the sandbox. Starting with `/`: its root | [`FileSystemRead`] / [`FileSystemWrite`] | [`GetPath`] |
-//! | `_root` (ex: `read_bytes_root`) | the root of the sandbox | [`FileSystemReadRoot`] / [`FileSystemWriteRoot`] | [`GetPathRoot`] |
-//! | `_root_unsandboxed` (ex: `read_bytes_root_unsandboxed`) | the root of the file system. Nothing is checked | [`FileSystemReadRootUnsandboxed`] / [`FileSystemWriteRootUnsandboxed`] | [`GetPathRootUnsandboxed`] |
+//! A new file system implements [`FileSystemDynRead`] and [`FileSystemDynWrite`] (dyn compatible),
+//! and is used with [`FileSystemRead`] and [`FileSystemWrite`].
 //!
-//! Only [`FileSystemRead`] and [`FileSystemWrite`] are in the [prelude]. The others must be imported explicitly.
+//! # Sandbox the current file system for a scope
+//!
+//! ```ignore
+//! use hexga_io::prelude::*;
+//!
+//! Fs.sandbox_root("mods/foo", || {
+//!     Fs.read_bytes("level1.ron")?;                         // mods/foo/level1.ron
+//!     assert!(Fs.read_bytes("../bar/level1.ron").is_err()); // outside of the root
+//!     IoResult::Ok(())
+//! })?;
+//! ```
 //!
 //! # Resolved paths
 //!
@@ -20,8 +31,8 @@
 //! ```ignore
 //! use hexga_io::prelude::*;
 //!
-//! Io.write_bytes_at("notes.txt", b"buy milk")?;
-//! assert_eq!(Io.read_bytes("notes")?, Io.read_bytes_at("notes.txt")?);
+//! Fs.write_bytes_at("notes.txt", b"buy milk")?;
+//! assert_eq!(Fs.read_bytes("notes")?, Fs.read_bytes_at("notes.txt")?);
 //! ```
 #![allow(unused_imports)]
 use std::borrow::Cow;
@@ -41,11 +52,6 @@ pub use file_system::*;
 mod common_io;
 pub use common_io::*;
 
-/*
-mod path_wrapper;
-pub use path_wrapper::*;
-*/
-
 mod path_extension;
 pub use path_extension::*;
 
@@ -55,31 +61,17 @@ pub use result::*;
 mod sandbox;
 pub use sandbox::*;
 
+mod sandboxed;
+pub use sandboxed::*;
+
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        Io, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxDropGuard, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
+        FS, Fs, FsCursor, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf, SandboxedFileSystem,
     };
 }
 
-/// Only the file system traits relative to the home of the sandbox: [`FileSystemRead`] and [`FileSystemWrite`]
-/// (see [the three levels of path](crate#the-three-levels-of-path)).
 pub mod traits {
-    pub use super::{
-        FileSystem,
-
-        FileSystemRead,
-        FileSystemWrite,
-
-        GetPath,
-        GetPathRoot,
-        GetPathRootUnsandboxed,
-        //FsProvider,
-        IoErrorExt,
-        SetPath,
-        SetPathRoot,
-        SetPathRootUnsandboxed,
-        ToPortablePath,
-    };
+    pub use super::{FileSystem, FileSystemDyn, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, NormalizeLexically, SetPath, ToPortablePath};
     pub use hexga_core::utils::Scoped;
 }

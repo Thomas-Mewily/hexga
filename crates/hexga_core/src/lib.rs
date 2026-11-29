@@ -128,6 +128,7 @@ pub mod cell;
 pub mod cfg;
 pub mod collections;
 pub mod default;
+pub mod dyn_trait;
 pub mod format;
 pub mod guard;
 pub mod handle;
@@ -208,6 +209,7 @@ pub mod modules {
         default,
         format,
         guard,
+        dyn_trait,
         handle,
         iter,
         log,
@@ -253,6 +255,7 @@ pub mod hexga_prelude {
         default::prelude::*,
         format::prelude::*,
         guard::prelude::*,
+        dyn_trait::prelude::*,
         handle::prelude::*,
         sync::prelude::*,
         option::prelude::*,
@@ -298,6 +301,7 @@ pub mod hexga_traits {
         default::traits::*,
         format::traits::*,
         guard::traits::*,
+        dyn_trait::traits::*,
         handle::traits::*,
         sync::traits::*,
         /*

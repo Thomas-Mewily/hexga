@@ -1,7 +1,7 @@
 use super::*;
 
 /// A file system is a collection of files, indexed by their (resolved) path:
-/// - [`Get::get`] / [`TryGet::try_get`] read the file (in the [current sandbox](IoSandbox::current)),
+/// - [`Get::get`] / [`TryGet::try_get`] read the file,
 /// - [`Get::contains`] check if the file exist, without reading it.
 ///
 /// [`Remove`] is not implemented, because it would conflict with [`FileSystemWrite::remove`].
@@ -31,12 +31,12 @@ macro_rules! impl_file_system_collection {
                 where
                     Self::Output: 'a,
                 {
-                    self.clone().read_bytes(path).ok()
+                    self.read_bytes(path).ok()
                 }
 
                 /// Check if a file exist at the resolved path, without reading it.
                 fn contains(&self, path: P) -> bool {
-                    self.clone().exist(path)
+                    self.exist(path)
                 }
 
                 fn is_index_valid(&self, path: P) -> bool {
@@ -56,13 +56,13 @@ macro_rules! impl_file_system_collection {
                 where
                     Self::Output: 'a,
                 {
-                    self.clone().read_bytes(path)
+                    self.read_bytes(path)
                 }
             }
         )*
     };
 }
-impl_file_system_collection!(Io);
+impl_file_system_collection!(Io, Fs, FsCursor, SandboxedFileSystem);
 
 #[cfg(test)]
 mod tests {

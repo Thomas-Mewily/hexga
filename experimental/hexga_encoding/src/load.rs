@@ -12,10 +12,10 @@ pub trait Load: Sized + for<'de> CfgDeserialize<'de> {
         Self::load_custom_extensions().next().unwrap_or(Extension::PREFERED)
     }
 
-    /// The path is relative to the home of the current sandbox (see [`FileSystemRead`]).
-    fn load_from_fs_at<FS: FileSystem, P: AsRef<Path>>(fs: &mut FS, path: P) -> FileResult<Self> {
+    /// In the current file system (see [`Fs`]).
+    fn load_from_fs_at<P: AsRef<Path>>(path: P) -> FileResult<Self> {
         let path = path.as_ref();
-        let bytes = fs.read_bytes_at(path).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
+        let bytes = Fs.read_bytes_at(path).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
         Self::load_from_bytes_at(&bytes, path)
     }
 
@@ -90,28 +90,28 @@ pub trait LoadExtension: Load + for<'de> CfgDeserialize<'de> {
 
     /// Also return the resolved path if it is different than the passed path.
     #[doc(hidden)]
-    fn load_from_fs_resolved<FS: FileSystem, P: AsRef<Path>>(fs: &mut FS, path: P) -> FileResult<(Self, Option<PathBuf>)>
+    fn load_from_fs_resolved<P: AsRef<Path>>(path: P) -> FileResult<(Self, Option<PathBuf>)>
     where
         Self: Sized,
     {
         let mut path = path.as_ref();
         let mut resolved = None;
 
-        if let Ok(resolve) = fs.resolve_path(path)
+        if let Ok(resolve) = Fs.resolve_path(path)
             && resolve != path
         {
             resolved = Some(resolve);
             path = resolved.as_ref().unwrap();
         }
 
-        Self::load_from_fs_at(fs, path).map(|v| (v, resolved))
+        Self::load_from_fs_at(path).map(|v| (v, resolved))
     }
 
-    fn load_from_fs<FS: FileSystem, P: AsRef<Path>>(fs: &mut FS, path: P) -> FileResult<Self>
+    fn load_from_fs<P: AsRef<Path>>(path: P) -> FileResult<Self>
     where
         Self: Sized,
     {
-        Self::load_from_fs_resolved(fs, path).map(|(value, _path)| value)
+        Self::load_from_fs_resolved(path).map(|(value, _path)| value)
     }
 }
 impl<T> LoadExtension for T where T: Load + for<'de> CfgDeserialize<'de> {}
@@ -122,7 +122,7 @@ pub trait LoadGlobal: LoadExtension {
     where
         Self: Sized,
     {
-        Self::load_from_fs(&mut Io, path)
+        Self::load_from_fs(path)
     }
 }
 impl<T> LoadGlobal for T where T: LoadExtension + Sized {}
@@ -138,8 +138,8 @@ where
         S::Source::load_custom_extensions()
     }
 
-    fn load_from_fs_at<FS: FileSystem, P: AsRef<Path>>(fs: &mut FS, path: P) -> FileResult<Self> {
-        S::Source::load_from_fs_at(fs, path).map(|v| v.into())
+    fn load_from_fs_at<P: AsRef<Path>>(path: P) -> FileResult<Self> {
+        S::Source::load_from_fs_at(path).map(|v| v.into())
     }
 
     fn load_from_bytes_at(bytes: &[u8], path: &Path) -> FileResult<Self> {

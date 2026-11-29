@@ -1,6 +1,80 @@
 use std::ffi::{OsStr, OsString};
+use std::path::Component;
 
 use super::*;
+
+/// The path can't be normalized lexically: a `..` would go above its root (see [`NormalizeLexically`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct NormalizeError;
+
+impl std::fmt::Display for NormalizeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("parent reference `..` points outside of base directory")
+    }
+}
+impl std::error::Error for NormalizeError {}
+
+impl From<NormalizeError> for IoError {
+    fn from(error: NormalizeError) -> Self {
+        IoError::new(IoErrorKind::InvalidInput, error)
+    }
+}
+
+/// Normalize a path without accessing the file system (like the unstable [`Path::normalize_lexically`] of std).
+pub trait NormalizeLexically {
+    /// Remove the `.` and resolve the `..` lexically: it doesn't need the file to exist, and doesn't follow the symbolic links
+    /// (`a/link/..` is `a`, even if the link point elsewhere).
+    ///
+    /// The path stays relative if it is relative. Fail if a `..` would go above the root
+    /// (or above the start of a relative path: `../a` and `a/../..` fail).
+    fn normalize_lexically(&self) -> Result<PathBuf, NormalizeError>;
+}
+
+impl NormalizeLexically for Path {
+    fn normalize_lexically(&self) -> Result<PathBuf, NormalizeError> {
+        let mut lexical = PathBuf::new();
+        let mut iter = self.components().peekable();
+
+        // Find the root, if any, and add it to the lexical path.
+        // The Windows path `C:\` is a single root, even if `components` split it in two: (Prefix, RootDir).
+        let root = match iter.peek() {
+            Some(Component::ParentDir) => return Err(NormalizeError),
+            Some(p @ Component::RootDir) | Some(p @ Component::CurDir) => {
+                lexical.push(p);
+                iter.next();
+                lexical.as_os_str().len()
+            }
+            Some(Component::Prefix(prefix)) => {
+                lexical.push(prefix.as_os_str());
+                iter.next();
+                if let Some(p @ Component::RootDir) = iter.peek() {
+                    lexical.push(p);
+                    iter.next();
+                }
+                lexical.as_os_str().len()
+            }
+            None => return Ok(PathBuf::new()),
+            Some(Component::Normal(_)) => 0,
+        };
+
+        for component in iter {
+            match component {
+                // Only the first component can be a root or a prefix
+                Component::RootDir | Component::Prefix(_) => return Err(NormalizeError),
+                Component::CurDir => continue,
+                Component::ParentDir => {
+                    // Can't go above the root
+                    if lexical.as_os_str().len() == root {
+                        return Err(NormalizeError);
+                    }
+                    lexical.pop();
+                }
+                Component::Normal(path) => lexical.push(path),
+            }
+        }
+        Ok(lexical)
+    }
+}
 
 /// Convert a path to a portable path (see [`GetPath`]), without accessing the file system.
 pub trait ToPortablePath {
@@ -12,8 +86,6 @@ where
     P: AsRef<Path> + ?Sized,
 {
     fn to_portable_path(&self) -> PathBuf {
-        use std::path::Component;
-
         let mut portable = OsString::new();
         let mut rooted = false;
         let mut parts: Vec<&OsStr> = Vec::new();
@@ -51,15 +123,10 @@ where
     }
 }
 
-/// The path of a value, **relative to the home of its sandbox** (see [`IoSandbox`]).
-/// A path starting with `/` start at the root of its sandbox.
+/// The path of a value in its file system (ex: relative to the home of a [`SandboxedFileSystem`]).
 ///
 /// It is portable: the same on all platforms, so it can be shared / serialized.
 /// Always `/` separated, canonicalized, and without the extension.
-///
-/// The other kinds of path:
-/// - [`GetPathRoot`]: relative to the root of its sandbox,
-/// - [`GetPathRootUnsandboxed`]: relative to the root of its file system, without sandbox.
 pub trait GetPath {
     fn get_path(&self) -> Option<PathBuf>;
 }
@@ -121,46 +188,6 @@ impl<E> GetPath for Result<&str, E> {
     }
 }
 
-/// The path of a value, **relative to the root of its sandbox** (see [`IoSandbox`]).
-///
-/// It is portable: always `/` separated, canonicalized, and without the extension.
-/// It doesn't change when the home of the sandbox change. Without root, it is the unsandboxed path.
-///
-/// See [`GetPath`] for the path relative to the home of the sandbox, and the other kinds of path.
-pub trait GetPathRoot {
-    fn get_path_root(&self) -> Option<PathBuf>;
-}
-
-/// The path of a value, **relative to the root of its file system, without sandbox** (see [`IoSandbox`]).
-///
-/// Not portable: the exact path in the file system, with its extension.
-/// For [`Io`], it is the absolute path on the current platform.
-///
-/// See [`GetPath`] for the path relative to the home of the sandbox, and the other kinds of path.
-pub trait GetPathRootUnsandboxed {
-    fn get_path_root_unsandboxed(&self) -> Option<PathBuf>;
-}
-
-/// See [`GetPathRoot`]. The path can be given with or without its extension.
-pub trait SetPathRoot {
-    /// Change the path without moving the old file.
-    fn set_path_root<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult;
-
-    /// Change the path and move the old file.
-    fn rename_path_root<P: AsRef<Path>>(&mut self, to: P) -> IoResult;
-}
-
-/// See [`GetPathRootUnsandboxed`]. The path can be given with or without its extension.
-///
-/// The path is unsandboxed, but it is still checked by the sandbox of the value: it can't go outside of its root.
-pub trait SetPathRootUnsandboxed {
-    /// Change the path without moving the old file.
-    fn set_path_root_unsandboxed<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult;
-
-    /// Change the path and move the old file.
-    fn rename_path_root_unsandboxed<P: AsRef<Path>>(&mut self, to: P) -> IoResult;
-}
-
 /*
 impl<P> GetPath for P where P: AsRef<Path>
 {
@@ -170,7 +197,7 @@ impl<P> GetPath for P where P: AsRef<Path>
 }
 */
 
-/// See [`GetPath`]: relative to the home of the sandbox of the value. The path can be given with or without its extension.
+/// See [`GetPath`]: a path in the file system of the value. The path can be given with or without its extension.
 pub trait SetPath {
     /// Change the path without moving the old file.
     fn set_path<P: AsRef<Path>>(&mut self, path: Option<P>) -> IoResult;

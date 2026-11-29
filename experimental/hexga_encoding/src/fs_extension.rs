@@ -68,14 +68,14 @@ pub mod traits {
 pub trait FsResolvePathWithExtension: FileSystemRead {
     /// Resolve incomplete file extension by finding the matching file on disk.
     /// If no file exist with the same name, return the path with the prefered extension.
-    fn resolve_path_for<T, P: AsRef<Path>>(&mut self, path: P) -> PathBuf
+    fn resolve_path_for<T, P: AsRef<Path>>(&self, path: P) -> PathBuf
     where
         T: PreferedExtension + ?Sized,
     {
         let path = path.as_ref();
         let mut path = self
             .resolve_path(path)
-            .unwrap_or_else(|_| self.canonicalize(path).unwrap_or_else(|_| path.to_path_buf()));
+            .unwrap_or_else(|_| self.normalize_lexically(path).unwrap_or_else(|_| path.to_path_buf()));
         if path.extension().is_none() {
             path.set_extension(T::prefered_extension());
         }

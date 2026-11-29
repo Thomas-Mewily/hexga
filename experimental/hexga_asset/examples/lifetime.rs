@@ -1,7 +1,7 @@
 //! How to change the lifetime of assets (how long they stay in memory).
 //!
 //! - `AssetLifetime::ReferenceCounted` (default): the asset is unloaded as soon as nobody holds it.
-//! - `AssetLifetime::Persistant`: the asset stays loaded in the manager even if nobody holds it.
+//! - `AssetLifetime::Persistent`: the asset stays loaded in the manager even if nobody holds it.
 //!
 //! An asset get the default lifetime of its type (`AssetsOfType::default_lifetime`) when it is loaded.
 //! Then its lifetime can be changed with `Asset::set_lifetime`.
@@ -15,7 +15,7 @@ fn loaded() -> usize {
 }
 
 fn main() {
-    let _ = Io.remove_at("_tmp/lifetime");
+    let _ = Fs.remove_at("_tmp/lifetime");
     let texts = Assets::of::<String>();
 
     // 1) Default lifetime: ReferenceCounted
@@ -29,8 +29,8 @@ fn main() {
     println!("[rc]    after drop  : {} loaded", loaded());
     assert_eq!(loaded(), 0);
 
-    // 2) Default lifetime Persistant: the manager keeps a strong ref to the assets loaded from now.
-    texts.set_default_lifetime(AssetLifetime::Persistant);
+    // 2) Default lifetime Persistent: the manager keeps a strong ref to the assets loaded from now.
+    texts.set_default_lifetime(AssetLifetime::Persistent);
     {
         let _hello = Asset::<String>::load_or_create("_tmp/lifetime/hello.txt", || "hello".to_owned());
         let _world = Asset::<String>::load_or_create("_tmp/lifetime/world.txt", || "world".to_owned());
@@ -54,7 +54,7 @@ fn main() {
     println!("[asset] after drop  : {} loaded (only `world`)", loaded());
     assert_eq!(loaded(), 1);
 
-    let world = Asset::<String>::load("_tmp/lifetime/world.txt").unwrap();
+    let mut world = Asset::<String>::load("_tmp/lifetime/world.txt").unwrap();
     println!("[asset] world       : {:?}", world.lifetime());
     world.set_lifetime(AssetLifetime::ReferenceCounted);
     drop(world);

@@ -20,7 +20,7 @@ pub trait SharedCount {
 }
 
 pub trait SharedUpgrade: SharedCount {
-    type Output: SharedCount + SharedDowngrade; //+ SharedDowngrade<Ouput = Self>;
+    type Output: SharedCount + SharedDowngrade; //+ SharedDowngrade<Output = Self>;
     /// Attempts to upgrade the `Weak` pointer to an `Strong` one, delaying
     /// dropping of the inner value if successful.
     ///
@@ -29,9 +29,9 @@ pub trait SharedUpgrade: SharedCount {
 }
 
 pub trait SharedDowngrade: SharedCount {
-    type Ouput: SharedCount + SharedUpgrade; //+ SharedUpgrade<Output = Self>;
+    type Output: SharedCount + SharedUpgrade; //+ SharedUpgrade<Output = Self>;
     /// Creates a new `Weak` pointer to this allocation.
-    fn downgrade(&self) -> Self::Ouput;
+    fn downgrade(&self) -> Self::Output;
 }
 
 /*
@@ -103,8 +103,8 @@ mod std_impl {
     }
 
     impl<T: ?Sized> SharedDowngrade for std::rc::Rc<T> {
-        type Ouput = std::rc::Weak<T>;
-        fn downgrade(&self) -> Self::Ouput {
+        type Output = std::rc::Weak<T>;
+        fn downgrade(&self) -> Self::Output {
             Self::downgrade(self)
         }
     }
@@ -117,8 +117,8 @@ mod std_impl {
         }
     }
     impl<T: ?Sized> SharedDowngrade for std::sync::Arc<T> {
-        type Ouput = std::sync::Weak<T>;
-        fn downgrade(&self) -> Self::Ouput {
+        type Output = std::sync::Weak<T>;
+        fn downgrade(&self) -> Self::Output {
             Self::downgrade(self)
         }
     }

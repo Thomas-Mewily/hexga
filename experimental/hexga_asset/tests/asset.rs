@@ -116,24 +116,24 @@ fn lifetime_per_asset() {
     let dir = test_dir("lifetime_per_asset");
     let file = dir.join("a.txt");
     fs::write(&file, "a").unwrap();
-    let is_loaded = || AssetWeak::<String, Io>::from_path(&file).upgrade().is_some();
+    let is_loaded = || AssetWeak::<String>::from_path(&file).upgrade().is_some();
 
     // The default lifetime is given when loaded
-    let a = Text::load(&file).unwrap();
+    let mut a = Text::load(&file).unwrap();
     assert_eq!(a.lifetime(), Assets::of::<String>().default_lifetime());
 
-    a.set_lifetime(AssetLifetime::Persistant);
-    assert_eq!(a.lifetime(), AssetLifetime::Persistant);
+    a.set_lifetime(AssetLifetime::Persistent);
+    assert_eq!(a.lifetime(), AssetLifetime::Persistent);
     drop(a);
     assert!(is_loaded());
 
-    let a = Text::load(&file).unwrap();
+    let mut a = Text::load(&file).unwrap();
     a.set_lifetime(AssetLifetime::ReferenceCounted);
     drop(a);
     assert!(!is_loaded());
 
     // An asset without path is not stored by the manager
-    let value = Text::from_value("value".to_owned());
-    value.set_lifetime(AssetLifetime::Persistant);
+    let mut value = Text::from_value("value".to_owned());
+    value.set_lifetime(AssetLifetime::Persistent);
     assert_eq!(value.lifetime(), AssetLifetime::ReferenceCounted);
 }
