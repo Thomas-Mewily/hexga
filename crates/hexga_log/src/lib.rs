@@ -37,7 +37,7 @@ mod prefix;
 pub use prefix::LogPrefixGuard;
 
 /// Severity ordered from the most severe to the most verbose.
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LogLevel
 {

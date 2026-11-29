@@ -1425,7 +1425,7 @@ where
     }
 }
 
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum GenSeqError<T, Gen>
 where
     Gen: GenerationalIndex,

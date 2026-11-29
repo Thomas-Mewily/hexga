@@ -95,6 +95,7 @@ impl<'a> TryFrom<&'a str> for FormatMarkup {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
 pub enum FormatSpecial {
     Txt,
     TmpBin,
@@ -191,6 +192,7 @@ impl<'a> TryFrom<&'a str> for FormatSpecial {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
 pub enum AnyFormat {
     Markup(FormatMarkup),
     Special(FormatSpecial),

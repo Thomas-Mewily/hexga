@@ -12,7 +12,7 @@ pub type CowExtension<'a> = Cow<'a, extension>;
 pub type DeducedExtension<'a> = CowExtension<'a>;
 
 /// Supported markup formats.
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FormatMarkup {
     Ron,

@@ -196,7 +196,7 @@ where
     fn index(&self, index: Idx) -> &Self::Output { self.get_or_panic(index) }
 }
 
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub enum BijectionError<Bijection, Container>
 {

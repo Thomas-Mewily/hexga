@@ -84,7 +84,7 @@ pub(crate) type WinitKey<Str> = winit::keyboard::Key<Str>;
 /// key identifier to a meaningful [`Key`] variant. This lets you use [`Key`], and let the user
 /// define keybinds which work in the presence of identifiers we haven't mapped for you yet.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum KeyNative {
     Unknow,
     /// An Android "keycode", which is similar to a "virtual-key code" on Windows.
@@ -186,7 +186,7 @@ impl PartialEq<KeyCodeNative> for KeyNative {
 /// [`KeyboardEvent.key`]: https://w3c.github.io/uievents-key/
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum KeyNamed {
     /// `Unknow` / error value, used if the convertion from Winit NamedKey was not handled
     /// (because Winit NamedKey is also non exhaustive)
@@ -1227,7 +1227,7 @@ impl From<WinitKeyName> for KeyNamed {
 ///
 /// [`KeyboardEvent.key`]: https://w3c.github.io/uievents-key/
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum Key<Str = KeyText> {
     /// A simple (unparameterised) action
     Named(KeyNamed),

@@ -149,7 +149,7 @@ impl Default for AppShortcut {
     }
 }
 
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub enum AppControlFlow {
     /// When the current loop iteration finishes, immediately begin a new iteration regardless of

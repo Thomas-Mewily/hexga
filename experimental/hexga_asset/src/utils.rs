@@ -1,7 +1,7 @@
 use super::*;
 
 /// How an [`Asset`] / [`File`] is serialized: its portable path (see [`GetPath`]) if it has one, otherwise its value.
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum AssetLocation<T, P> {
     Path(P),

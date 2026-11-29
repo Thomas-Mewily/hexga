@@ -5,7 +5,7 @@ pub(crate) type WinitKeyLocation = winit::keyboard::KeyLocation;
 pub(crate) type WinitKeyPhysical = winit::keyboard::PhysicalKey;
 pub(crate) type WinitKeyNativeCode = winit::keyboard::NativeKeyCode;
 
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum KeyCodeNative {
     Unknow,
@@ -49,7 +49,7 @@ impl Debug for KeyCodeNative {
 
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum KeyCode {
     Unknow(KeyCodeNative),
     /// <kbd>`</kbd> on a US keyboard. This is also called a backtick or grave.
@@ -754,7 +754,7 @@ impl PartialEq<KeyCode> for KeyCodeNative {
 /// keys can be above the letters or on the numpad. This enum allows the user to differentiate
 /// them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum KeyLocation {
     /// Unknow location
     Unknow,

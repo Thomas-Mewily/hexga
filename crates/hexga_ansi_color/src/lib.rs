@@ -20,7 +20,7 @@ extern crate std;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Default)]
 pub enum AnsiColorKind {
     /// The default terminal color
@@ -53,7 +53,7 @@ impl AnsiColorKind {
     }
 }
 
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Default)]
 pub enum AnsiColorLayer {
     #[default]
