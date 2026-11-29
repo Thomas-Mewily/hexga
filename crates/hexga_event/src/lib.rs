@@ -4,7 +4,7 @@ pub mod prelude {
 
 pub mod traits {
     //pub use super::HandleEventWithContext;
-    pub use super::HandleEvent;
+    pub use super::EventHandler;
 }
 
 /*
@@ -24,9 +24,20 @@ pub struct WithContext<'a,V,Ctx>
 }
 */
 
-pub trait HandleEvent<E> {
+pub trait EventHandler<E> {
     fn handle_event(&mut self, event: E) -> Option<E>;
 }
+
+/*
+pub trait EventDispatcher : GetMut<Self::EventID, Output=EventID> + Remove<Self::EventID, Output=EventID>
+{
+    type EventID;
+    fn receive_event(&mut self, event: E) -> Self::EventID;
+    //fn dispatch_events<H>(&mut self, handler: &mut E);
+    
+    //fn dispatch_next_event<H>(&mut self, handler: &mut E) -> Option<>
+}
+*/
 
 /*
 impl<E,Ctx,S> HandleEventWithContext<E, Ctx> for S where S: HandleEvent<E>, Ctx: ?Sized
