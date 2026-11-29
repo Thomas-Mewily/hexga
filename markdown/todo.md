@@ -18,20 +18,23 @@ FsAsync ?
 Bijection 1D <=> ND, Grid, Triangle, spatial (infinite) + View type
 Image
 
-## Draft
+quaternion, rotor, transform
 
-tweening/easing fn
-animation <T: Displayable>, gif...
-
-
-make an api for enable/disbale scoping/scope trait
+## Doc
 
 use 
 #![doc = include_str!("../README.md")]
 in more place
 
 
-quaternion, rotor, transform
+## Draft
+
+tweening/easing fn
+animation <T: Displayable>, gif...
+
+
+
+
 
 spacial<float,2>
 quadtree
@@ -56,3 +59,6 @@ AssetAsync
 
 Grid and Image = same type with one more generic parameter /trait (that delegate the serde impl)
 Grid : make the API for bijection
+
+
+hot reload code (debug /cgf flag?) for fn update/draw for game (not need to reload the game)
