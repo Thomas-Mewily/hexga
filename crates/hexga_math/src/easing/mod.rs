@@ -23,7 +23,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::Ease;
+    pub use super::{Ease, Eval};
 }
 
 mod back;
@@ -72,19 +72,41 @@ pub fn roundtrip<C: Float>(t: C) -> C {
     if t < C::HALF { t * C::TWO } else { (C::ONE - t) * C::TWO }
 }
 
-/// Lerp with an [`Easing`].
+/// Evaluates something at the coef `t`, like an [`Easing`].
+pub trait Eval<C>: Sized {
+    type Output;
+
+    /// `t` is clamped to `0..=1`.
+    fn eval(self, t: C) -> Self::Output
+    where
+        C: ClampUnit,
+    {
+        self.eval_unclamped(t.clamp_unit())
+    }
+
+    /// `t` is not clamped.
+    fn eval_unclamped(self, t: C) -> Self::Output;
+}
+
+/// Lerp with an easing, like [`Easing`].
 pub trait Ease<C, D = Self>: Lerp<C, D>
 where
     C: Float,
 {
     /// `coef` is clamped to `0..=1` before the easing. The eased coef is not, to keep the overshoot of back, elastic...
-    fn ease(self, dest: D, coef: C, easing: EasingStruct<C>) -> Self::Output {
-        self.lerp_unclamped(dest, easing.apply(coef))
+    fn ease<E>(self, dest: D, coef: C, easing: E) -> Self::Output
+    where
+        E: Eval<C, Output = C>,
+    {
+        self.lerp_unclamped(dest, easing.eval(coef))
     }
 
     /// Nothing is clamped.
-    fn ease_unclamped(self, dest: D, coef: C, easing: EasingStruct<C>) -> Self::Output {
-        self.lerp_unclamped(dest, easing.apply_unclamped(coef))
+    fn ease_unclamped<E>(self, dest: D, coef: C, easing: E) -> Self::Output
+    where
+        E: Eval<C, Output = C>,
+    {
+        self.lerp_unclamped(dest, easing.eval_unclamped(coef))
     }
 }
 impl<T, C, D> Ease<C, D> for T
@@ -193,17 +215,13 @@ pub enum Easing<C = float> {
     SineInOut,
 }
 
-impl<C> Easing<C>
+impl<C> Eval<C> for Easing<C>
 where
     C: Float,
 {
-    /// `t` is clamped to `0..=1`.
-    pub fn apply(self, t: C) -> C {
-        self.apply_unclamped(t.clamp_unit())
-    }
+    type Output = C;
 
-    /// `t` is not clamped.
-    pub fn apply_unclamped(self, t: C) -> C {
+    fn eval_unclamped(self, t: C) -> C {
         match self {
             Easing::Linear => linear(t),
             Easing::Reverse => reverse(t),
@@ -508,8 +526,8 @@ mod tests {
     #[test]
     fn start_at_zero_and_end_at_one() {
         for easing in all() {
-            assert!(easing.apply(0.).abs() < 1e-6, "{easing:?} at 0 = {}", easing.apply(0.));
-            assert!((easing.apply(1.) - 1.).abs() < 1e-6, "{easing:?} at 1 = {}", easing.apply(1.));
+            assert!(easing.eval(0.).abs() < 1e-6, "{easing:?} at 0 = {}", easing.eval(0.));
+            assert!((easing.eval(1.) - 1.).abs() < 1e-6, "{easing:?} at 1 = {}", easing.eval(1.));
         }
     }
 
@@ -521,7 +539,7 @@ mod tests {
 
     #[test]
     fn reverse_and_roundtrip() {
-        assert_eq!(Easing::<f32>::Reverse.apply(0.), 1.);
-        assert_eq!(Easing::<f32>::Roundtrip.apply(0.5), 1.);
+        assert_eq!(Easing::<f32>::Reverse.eval(0.), 1.);
+        assert_eq!(Easing::<f32>::Roundtrip.eval(0.5), 1.);
     }
 }

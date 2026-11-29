@@ -56,6 +56,6 @@ where
         if coef <= F::ZERO {
             return self.from;
         }
-        self.from.lerp_unclamped(self.dest, self.ease.apply(coef))
+        self.from.lerp_unclamped(self.dest, self.ease.eval(coef))
     }
 }
