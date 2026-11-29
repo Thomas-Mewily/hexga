@@ -12,7 +12,9 @@ pub use hexga_core_utils::{Enable, EnableExt, ScopeWith, SetEnable, SetEnableExt
 pub mod prelude
 {
     pub use super::traits::*;
-    pub use super::{Log, LogLevel};
+    #[cfg(feature = "std")]
+    pub use super::Log;
+    pub use super::LogLevel;
     pub use super::{debug, error, info, trace, warn};
 }
 
