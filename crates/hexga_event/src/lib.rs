@@ -24,11 +24,19 @@ pub struct WithContext<'a,V,Ctx>
 }
 */
 
+/// Return if the event was consummed.
+pub type EventResult<T=(),E=()>= Result<Option<T>, E>;
+
+pub trait EventHandler<E> {
+    type Error;
+    fn handle_event(&mut self, event: E) -> EventResult<E, Self::Error>;
+}
+
+/*
 pub trait EventHandler<E> {
     fn handle_event(&mut self, event: E) -> Option<E>;
 }
 
-/*
 pub trait EventDispatcher : GetMut<Self::EventID, Output=EventID> + Remove<Self::EventID, Output=EventID>
 {
     type EventID;
