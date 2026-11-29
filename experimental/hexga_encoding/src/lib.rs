@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 #![allow(unused_imports)]
 use hexga_core::cfg::*;
 use hexga_core::utils::*;

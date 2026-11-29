@@ -23,6 +23,7 @@ Provide basic number functionality, like
 ## Example using a map_on! macro
 
 ```rust
+# use hexga_number::map_on_number;
 /// Define the `0` representation : The absorbing element of the multiplication such that `x * X::ZERO = X::ZERO`
 pub trait Zero : Sized
 {

@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 //#![feature(once_cell_try_insert)]
 #![allow(unused)]
 #![recursion_limit = "256"]

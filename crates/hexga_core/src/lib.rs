@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 //#![feature(get_disjoint_mut_helpers)] // for https://doc.rust-lang.org/core/slice/trait.GetDisjointMutIndex.html
 //#![feature(unsafe_cell_access)]
 #![cfg_attr(all(feature = "std", feature = "feature_mapped_lock_guards"), feature(mapped_lock_guards))]

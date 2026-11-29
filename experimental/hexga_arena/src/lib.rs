@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 use core::marker::PhantomData;
 use core::ptr::NonNull;
 use hexga_core::{allocation::*, collections::singly_linked::SinglyLinkedNode, prelude::*};

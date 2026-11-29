@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 use core::cell::Cell;
 use core::iter::FusedIterator;
 use core::mem::size_of;

@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 use hexga_core::prelude::*;
 use std::iter::{FromIterator, IntoIterator};
 /// A fixed-capacity vector backed by an inline array.

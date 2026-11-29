@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, GenericParam, Generics, Item, parse_macro_input, parse_quote};
