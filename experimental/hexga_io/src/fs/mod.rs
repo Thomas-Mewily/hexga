@@ -1,5 +1,6 @@
 //! The file systems: the disk ([`FsGlobal`]), none ([`FsNone`]), a sandbox in a file system ([`FsSandboxed`]),
-//! a current directory in a file system ([`FsCwd`]), and the current one of the thread ([`Fs`]).
+//! a current directory in a file system ([`FsCwd`]), the current one of the thread ([`Fs`]),
+//! and a file system that print or log its operations ([`FsPrint`], [`FsLog`]).
 use super::*;
 
 mod global;
@@ -7,6 +8,9 @@ pub use global::*;
 
 mod none;
 pub use none::*;
+
+mod traced;
+pub use traced::*;
 
 mod sandboxed;
 pub use sandboxed::*;

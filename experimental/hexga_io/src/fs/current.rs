@@ -15,26 +15,26 @@ thread_local! {
 /// The disk, at the current directory of the process when it is first used.
 static GLOBAL: LazyLock<FsCwd> = LazyLock::new(|| FsCwd::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current()));
 
-/// The swappable file system of the current thread, **used by default** when no file system is given
-/// (ex: to load and save, or to deserialize an asset). It can be sandboxed.
+/// The swappable file system of the current thread. It can be sandboxed.
 ///
-/// It is a [`FsCwd`]: a file system ([`FsGlobal`], the disk, by default) and a current directory in it.
-/// Unlike [`FsGlobal`] (always the disk, without sandbox), it can be swapped for a scope (see [`Fs::scope`]).
-/// It is itself a [`FileSystemDyn`]: every operation use the [current](Fs::current) one.
-///
-/// Sandbox it for a scope:
+/// A file system (the disk by default) + a current directory (see [`FsCwd`]).
 ///
 /// ```ignore
+/// // Sandboxed for a scope: the paths can't go outside of `mods/foo`
 /// Fs.sandbox_root("mods/foo", || {
 ///     Fs.read_bytes("level1.ron")?;                         // mods/foo/level1.ron
 ///     assert!(Fs.read_bytes("../bar/level1.ron").is_err()); // outside of the root
 ///     IoResult::Ok(())
 /// })?;
+///
+/// // Printed for a scope: every operation is printed
+/// Fs.scope_fs(FileSystem::new(FsPrint::new(FsGlobal)), || {
+///     Fs.read_bytes("notes.txt") // will also print: fs: read_bytes "notes.txt" -> X bytes
+/// })?;
 /// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Fs;
 
-/// A zero sized type: cloning it is free.
 impl Handle for Fs {}
 
 impl Fs {
@@ -132,6 +132,9 @@ impl Fs {
 }
 
 impl FileSystemDynRead for Fs {
+    fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {
+        self.current().dyn_read_file_at(path)
+    }
     fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
         self.current().dyn_read_bytes_at(path)
     }
@@ -153,6 +156,12 @@ impl FileSystemDynRead for Fs {
 }
 
 impl FileSystemDynWrite for Fs {
+    fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        self.current().dyn_create_file_at(path)
+    }
+    fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        self.current().dyn_append_file_at(path)
+    }
     fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
         self.current().dyn_write_bytes_at(path, value)
     }

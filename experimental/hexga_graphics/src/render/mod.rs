@@ -21,9 +21,9 @@ pub mod prelude {
 pub mod traits {
     pub use super::{
         //DrawCallBuilder,
-        DrawParamExtension,
+        DrawParamExt,
 
-        DrawStackExtension,
+        DrawStackExt,
 
         GetDrawParam,
         GetOptionalTexture,
@@ -199,11 +199,11 @@ pub trait SetDrawParam: SetCamera + SetScissor + SetViewport + SetOptionalTextur
     }
 }
 
-pub trait DrawParamExtension: GetDrawParam + SetDrawParam + RotateX + RotateY + RotateZ {}
-impl<T> DrawParamExtension for T where T: GetDrawParam + SetDrawParam + RotateX + RotateY + RotateZ {}
+pub trait DrawParamExt: GetDrawParam + SetDrawParam + RotateX + RotateY + RotateZ {}
+impl<T> DrawParamExt for T where T: GetDrawParam + SetDrawParam + RotateX + RotateY + RotateZ {}
 
-pub trait DrawStackExtension: MatrixStackExtension + ViewportStackExtension + ScissorStackExtension {}
-impl<T> DrawStackExtension for T where T: MatrixStackExtension + ViewportStackExtension + ScissorStackExtension {}
+pub trait DrawStackExt: MatrixStackExt + ViewportStackExtension + ScissorStackExtension {}
+impl<T> DrawStackExt for T where T: MatrixStackExt + ViewportStackExtension + ScissorStackExtension {}
 
 impl<const N: usize> Collection<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
     type Ref<'a>
@@ -378,8 +378,8 @@ pub trait ImmediateRendering<const N: usize = 3>: BuilderMesh<N> + GetDrawParam 
 impl<T, const N: usize> ImmediateRendering<N> for T where T: BuilderMesh<N> + GetDrawParam + SetDrawParam {}
 
 /// Immediate rendering with support for scoped draw parameter changes.
-pub trait ImmediateStackableRendering<const N: usize = 3>: ImmediateRendering<N> + DrawStackExtension {}
-impl<T, const N: usize> ImmediateStackableRendering<N> for T where T: ImmediateRendering<N> + DrawStackExtension {}
+pub trait ImmediateStackableRendering<const N: usize = 3>: ImmediateRendering<N> + DrawStackExt {}
+impl<T, const N: usize> ImmediateStackableRendering<N> for T where T: ImmediateRendering<N> + DrawStackExt {}
 
 #[cfg(test)]
 mod tests {

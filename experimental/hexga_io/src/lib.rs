@@ -38,6 +38,8 @@
 use std::borrow::Cow;
 pub use std::path::{Path, PathBuf};
 pub use std::io;
+/// An opened file, as a `dyn` value (see [`FileSystemDynRead::dyn_read_file_at`] and [`FileSystemDynWrite::dyn_create_file_at`]).
+pub use hexga_core::io::{SeekAndRead, SeekAndWrite};
 
 use hexga_core::prelude::*;
 #[cfg(feature = "serde")]
@@ -58,8 +60,7 @@ pub use fs::*;
 mod path_extension;
 pub use path_extension::*;
 
-mod result;
-pub use result::*;
+pub use hexga_core::io::{IoError, IoErrorExt, IoErrorKind, IoResult};
 
 mod sandbox;
 pub use sandbox::*;
@@ -70,11 +71,11 @@ pub use get_file_system::*;
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        FileSystem, Fs, FsCwd, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf, FsSandboxed,
+        FileSystem, Fs, FsCwd, FsSandboxed, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
     };
 }
 
 pub mod traits {
     pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, SetPath, ToPortablePath};
-    pub use hexga_core::utils::Scoped;
+    pub use hexga_core::utils::{Scope, ScopeGuard};
 }

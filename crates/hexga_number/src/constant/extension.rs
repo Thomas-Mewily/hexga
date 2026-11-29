@@ -142,7 +142,7 @@ where
     }
 }
 
-pub trait PartialOrdExtension: PartialOrd {
+pub trait PartialOrdExt: PartialOrd {
     /// Using [`PartialOrd`] operator, not component wise
     #[inline(always)]
     fn max_partial(self, other: Self) -> Self
@@ -177,4 +177,4 @@ pub trait PartialOrdExtension: PartialOrd {
         }
     }
 }
-impl<T: PartialOrd> PartialOrdExtension for T {}
+impl<T: PartialOrd> PartialOrdExt for T {}

@@ -1,8 +1,8 @@
 use hexga_asset::prelude::*;
 use hexga_core::prelude::Handle;
 use hexga_encoding::{FileErrorKind, prelude::*};
-use hexga_io::{FsGlobal, IoMetadata, IoReadDir, prelude::*};
-use std::{borrow::Cow, fs, sync::RwLock, time::SystemTime};
+use hexga_io::{FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, prelude::*};
+use std::{fs, sync::RwLock, time::SystemTime};
 
 /// A fresh, empty directory for one test (in the global file system), canonicalized.
 fn test_dir(name: &str) -> PathBuf {
@@ -162,8 +162,8 @@ impl FileSystemDynRead for LinkFs {
     fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
         FsGlobal.dyn_try_exist_at(&Self::follow(path))
     }
-    fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
-        FsGlobal.dyn_read_bytes_at(&Self::follow(path))
+    fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {
+        FsGlobal.dyn_read_file_at(&Self::follow(path))
     }
     fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir> {
         // Seen in the link, not in its target
@@ -184,8 +184,11 @@ impl FileSystemDynRead for LinkFs {
 }
 
 impl FileSystemDynWrite for LinkFs {
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
-        FsGlobal.dyn_write_bytes_at(&Self::follow(path), value)
+    fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        FsGlobal.dyn_create_file_at(&Self::follow(path))
+    }
+    fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        FsGlobal.dyn_append_file_at(&Self::follow(path))
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {
         FsGlobal.dyn_create_dir(&Self::follow(path))

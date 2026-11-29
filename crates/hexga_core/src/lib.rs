@@ -163,23 +163,8 @@ re_export_mod_from_std_or_core!(
     borrow
 );
 
-// Manually re exported because it contains unstable/experimental feature
 #[cfg(feature = "std")]
-pub mod io {
-    // Struct
-    pub use std::io::{
-        BufReader, BufWriter, Bytes, Chain, Cursor, Empty, Error, IntoInnerError, IoSlice, IoSliceMut, LineWriter, Lines, PipeReader, PipeWriter, Repeat, Sink,
-        Split, Stderr, StderrLock, Stdin, StdinLock, Stdout, StdoutLock, Take, WriterPanicked, prelude,
-    };
-    // Enum
-    pub use std::io::{ErrorKind, SeekFrom};
-    // Traits
-    pub use std::io::{BufRead, IsTerminal, Read, Seek, Write};
-    // Functions
-    pub use std::io::{copy, empty, pipe, read_to_string, repeat, sink, stderr, stdin, stdout};
-    // Type Alias
-    // pub type IoResult<T = ()> = Result<T, Error>;
-}
+pub mod io;
 //re_export_mod_from_std_or_core!(io);
 
 re_export_mod_from_std_or_alloc!(vec, string);
@@ -280,7 +265,7 @@ pub mod hexga_prelude {
     pub(crate) use super::{primitive::*, ptr::*};
 
     #[cfg(feature = "std")]
-    pub use super::singleton::prelude::*;
+    pub use super::{io::prelude::*, singleton::prelude::*};
 }
 
 #[doc(hidden)]
@@ -325,6 +310,9 @@ pub mod hexga_traits {
         identity::traits::*,
         log::traits::*,
     };
+
+    #[cfg(feature = "std")]
+    pub use super::io::traits::*;
 }
 
 #[doc(hidden)]

@@ -31,7 +31,7 @@ info!("Application started");
 ## Custom logger
 
 Implement `LoggableDyn`, `Enable`, `SetEnable`, and `Logger` for your logger type.
-Put your output logic in `log_str`, which accepts a `LogFragment<'_>`, then install a `Send + 'static` instance
+Put your output logic in `log_fragement`, which accepts a `LogFragment<'_>`, then install a `Send + 'static` instance
 with `hexga_log::set_logger(my_logger)`.
 
 ## Main Hexga crate

@@ -28,7 +28,7 @@ where
     }
 }
 
-pub trait DebugExtension {
+pub trait DebugExt {
     fn field_if<T: Debug>(&mut self, name: &str, value: &T, pred: impl FnOnce(&T) -> bool) -> &mut Self;
     fn field_if_not_default<T: Debug + Default + PartialEq>(&mut self, name: &str, value: &T) -> &mut Self {
         self.field_if(name, value, |v| v.is_not_default())
@@ -52,7 +52,7 @@ pub trait DebugExtension {
     fn field_bool(&mut self, value: bool, name_true: &str, name_false: &str) -> &mut Self;
 }
 
-impl<'a, 'b: 'a> DebugExtension for core::fmt::DebugStruct<'a, 'b> {
+impl<'a, 'b: 'a> DebugExt for core::fmt::DebugStruct<'a, 'b> {
     fn field_if<T: Debug>(&mut self, name: &str, value: &T, pred: impl FnOnce(&T) -> bool) -> &mut Self {
         if pred(value) {
             self.field(name, value);

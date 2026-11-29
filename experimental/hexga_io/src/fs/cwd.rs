@@ -101,6 +101,9 @@ impl FsCwd {
 }
 
 impl<FS: FileSystemDyn> FileSystemDynRead for FsCwd<FS> {
+    fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {
+        self.fs.dyn_read_file_at(&self.join(path))
+    }
     fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
         self.fs.dyn_read_bytes_at(&self.join(path))
     }
@@ -122,6 +125,12 @@ impl<FS: FileSystemDyn> FileSystemDynRead for FsCwd<FS> {
 }
 
 impl<FS: FileSystemDyn> FileSystemDynWrite for FsCwd<FS> {
+    fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        self.fs.dyn_create_file_at(&self.join(path))
+    }
+    fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        self.fs.dyn_append_file_at(&self.join(path))
+    }
     fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
         self.fs.dyn_write_bytes_at(&self.join(path), value)
     }
@@ -146,10 +155,10 @@ impl<FS: FileSystemDyn> FileSystemDynWrite for FsCwd<FS> {
 }
 
 /// Make it the [current](Fs::current) cursor of this thread, until the guard is dropped (see [`Fs::scope_guard`]).
-impl Scoped for FsCwd {
+impl ScopeGuard for FsCwd {
     type Guard<'a> = FsScopeGuard;
 
-    fn begin(&mut self) -> FsScopeGuard {
+    fn scope_guard(&mut self) -> FsScopeGuard {
         Fs.scope_guard(self.clone_handle())
     }
 }

@@ -1,6 +1,6 @@
 //! Run with `cargo run -p hexga_log --example scoped_logging`.
 
-use hexga_log::{LogConfig, Log, LogLevel, LoggableExtension, LoggableLazyExtension, ScopedWith, SetEnableExtension, info};
+use hexga_log::{LogConfig, Log, LogLevel, LoggableExt, LoggableLazyExt, ScopeWith, SetEnableExt, info};
 
 fn main() -> Result<(), hexga_log::InitError>
 {

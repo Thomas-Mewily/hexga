@@ -11,13 +11,21 @@ pub enum FileKind {
 
 pub type FileType = Option<FileKind>;
 
-pub trait FileTypeExtension {
+/// A file or a directory (ex: an opened file or the content of a directory, see [`FileSystemDynRead::dyn_read_at`]).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub enum FileOrDir<F, D> {
+    File(F),
+    Dir(D),
+}
+
+pub trait FileTypeExt {
     fn is_file(&self) -> bool;
     fn is_dir(&self) -> bool;
     fn is_symlink(&self) -> bool;
 }
 
-impl FileTypeExtension for FileKind {
+impl FileTypeExt for FileKind {
     fn is_file(&self) -> bool {
         matches!(self, FileKind::File)
     }
@@ -28,14 +36,14 @@ impl FileTypeExtension for FileKind {
         matches!(self, FileKind::Symlink)
     }
 }
-impl FileTypeExtension for Option<FileKind> {
+impl FileTypeExt for Option<FileKind> {
     fn is_file(&self) -> bool {
-        self.as_ref().map(FileTypeExtension::is_file).unwrap_or(false)
+        self.as_ref().map(FileTypeExt::is_file).unwrap_or(false)
     }
     fn is_dir(&self) -> bool {
-        self.as_ref().map(FileTypeExtension::is_dir).unwrap_or(false)
+        self.as_ref().map(FileTypeExt::is_dir).unwrap_or(false)
     }
     fn is_symlink(&self) -> bool {
-        self.as_ref().map(FileTypeExtension::is_symlink).unwrap_or(false)
+        self.as_ref().map(FileTypeExt::is_symlink).unwrap_or(false)
     }
 }

@@ -181,12 +181,12 @@ pub struct Log;
 
 impl LoggableDyn for Log
 {
-    fn log_str(&mut self, lvl: LogLevel, msg: LogFragment<'_>)
+    fn log_fragment(&mut self, lvl: LogLevel, msg: LogFragment<'_>)
     {
         if lvl != LogLevel::None
         {
             let msg = prefix_message(msg);
-            active().logger.log_str(lvl, msg);
+            active().logger.log_fragment(lvl, msg);
         }
     }
 }
@@ -259,7 +259,7 @@ pub fn log_lazy(lvl: impl Into<LogLevel>, target: &str, f: impl FnOnce() -> Stri
     let mut active = active();
     if active.allows(lvl, target)
     {
-        active.logger.log_str(lvl, msg);
+        active.logger.log_fragment(lvl, msg);
     }
 }
 
@@ -304,7 +304,7 @@ struct DefaultLogger
 
 impl LoggableDyn for DefaultLogger
 {
-    fn log_str(&mut self, lvl: LogLevel, msg: LogFragment<'_>)
+    fn log_fragment(&mut self, lvl: LogLevel, msg: LogFragment<'_>)
     {
         if lvl != LogLevel::None
         {
@@ -408,7 +408,7 @@ mod output
 mod tests
 {
     use super::*;
-    use crate::{EnableExtension, LoggableExtension, LoggableLazy, LoggableLazyExtension, ScopedWith, SetEnableExtension};
+    use crate::{EnableExt, LoggableExt, LoggableLazy, LoggableLazyExt, ScopeWith, SetEnableExt};
     use std::sync::Arc;
 
     type Messages = Arc<Mutex<Vec<(String, LogLevel)>>>;
@@ -422,7 +422,7 @@ mod tests
 
     impl LoggableDyn for Capture
     {
-        fn log_str(&mut self, lvl: LogLevel, msg: LogFragment<'_>) { self.messages.lock().unwrap().push((msg.into_owned(), lvl)); }
+        fn log_fragment(&mut self, lvl: LogLevel, msg: LogFragment<'_>) { self.messages.lock().unwrap().push((msg.into_owned(), lvl)); }
     }
 
     impl Enable for Capture
@@ -539,9 +539,9 @@ mod tests
         Log.scope_with("proxy", |_| handle.lazy_info(|| 42));
         handle.info(7);
         let borrowed = String::from("borrowed");
-        handle.lazy_log_str(LogLevel::Info, || LogFragment::Borrowed(&borrowed));
+        handle.lazy_log_fragment(LogLevel::Info, || LogFragment::Borrowed(&borrowed));
         handle.lazy_log(LogLevel::None, should_not_format);
-        handle.log_str(LogLevel::None, LogFragment::Borrowed("ignored"));
+        handle.log_fragment(LogLevel::None, LogFragment::Borrowed("ignored"));
         handle.set_level(LogLevel::Warn);
         assert_eq!(Log.level(), LogLevel::Warn);
 
@@ -550,10 +550,10 @@ mod tests
             level: LogLevel::Info,
             messages: messages.clone(),
         };
-        local.lazy_log_str(LogLevel::Error, || should_not_format().into());
+        local.lazy_log_fragment(LogLevel::Error, || should_not_format().into());
         local.set_enable(true);
-        local.lazy_log_str(LogLevel::Debug, || should_not_format().into());
-        local.lazy_log_str(LogLevel::Info, || "local".into());
+        local.lazy_log_fragment(LogLevel::Debug, || should_not_format().into());
+        local.lazy_log_fragment(LogLevel::Info, || "local".into());
 
         assert_eq!(
             *messages.lock().unwrap(),

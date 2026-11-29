@@ -16,6 +16,9 @@ impl FsNone {
 }
 
 impl FileSystemDynRead for FsNone {
+    fn dyn_read_file_at(&self, _path: &Path) -> IoResult<IoReadFile> {
+        Err(Self::error())
+    }
     fn dyn_read_bytes_at(&self, _path: &Path) -> IoResult<Cow<'static, [u8]>> {
         Err(Self::error())
     }
@@ -40,6 +43,12 @@ impl FileSystemDynRead for FsNone {
 }
 
 impl FileSystemDynWrite for FsNone {
+    fn dyn_create_file_at(&self, _path: &Path) -> IoResult<IoWriteFile> {
+        Err(Self::error())
+    }
+    fn dyn_append_file_at(&self, _path: &Path) -> IoResult<IoWriteFile> {
+        Err(Self::error())
+    }
     fn dyn_write_bytes_at(&self, _path: &Path, _value: &[u8]) -> IoResult {
         Err(Self::error())
     }

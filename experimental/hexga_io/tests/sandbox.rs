@@ -1,6 +1,5 @@
-use hexga_io::{FileKind, FsGlobal, IoMetadata, IoReadDir, prelude::*};
+use hexga_io::{FileKind, FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, prelude::*};
 use std::{
-    borrow::Cow,
     fs,
     sync::RwLock,
     time::{Duration, SystemTime},
@@ -98,7 +97,7 @@ fn current_file_system() {
     assert_eq!(Fs.current(), default);
 
     // A sandbox can be scoped
-    Scoped::scope(&mut sandbox(dir.join("mods")), || assert_eq!(Fs.read_bytes("foo/level").unwrap().as_ref(), b"foo"));
+    Scope::scope(&mut sandbox(dir.join("mods")), || assert_eq!(Fs.read_bytes("foo/level").unwrap().as_ref(), b"foo"));
     assert_eq!(Fs.current(), default);
 }
 
@@ -161,8 +160,8 @@ impl FileSystemDynRead for LinkFs {
     fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
         FsGlobal.dyn_try_exist_at(&Self::follow(path))
     }
-    fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
-        FsGlobal.dyn_read_bytes_at(&Self::follow(path))
+    fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {
+        FsGlobal.dyn_read_file_at(&Self::follow(path))
     }
     fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir> {
         // Seen in the link, not in its target
@@ -183,8 +182,11 @@ impl FileSystemDynRead for LinkFs {
 }
 
 impl FileSystemDynWrite for LinkFs {
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
-        FsGlobal.dyn_write_bytes_at(&Self::follow(path), value)
+    fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        FsGlobal.dyn_create_file_at(&Self::follow(path))
+    }
+    fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        FsGlobal.dyn_append_file_at(&Self::follow(path))
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {
         FsGlobal.dyn_create_dir(&Self::follow(path))
@@ -379,7 +381,7 @@ fn permissions() {
     assert!(write_only.exist_at("b.txt"));
 
     // Kept when scoped, and when sandboxed again inside of it
-    Scoped::scope(&mut sandbox(dir.clone()).read_only(), || {
+    Scope::scope(&mut sandbox(dir.clone()).read_only(), || {
         assert_eq!(Fs.read_bytes("a").unwrap().as_ref(), b"a");
         assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied);
         Fs.sandbox_root("/", || assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied));
@@ -411,16 +413,46 @@ fn scoped_guard() {
     fs::write(dir.join("a.txt"), "a").unwrap();
     let default = Fs.current();
 
-    let guard = sandbox(dir.clone()).begin();
+    let guard = sandbox(dir.clone()).scope_guard();
     assert_eq!(&*Fs.current_dir(), Path::new("/"));
     assert_eq!(Fs.read_bytes("a").unwrap().as_ref(), b"a");
     drop(guard);
     assert_eq!(Fs.current(), default);
 
     let panicked = std::panic::catch_unwind(|| {
-        let _guard = sandbox(dir.clone()).begin();
+        let _guard = sandbox(dir.clone()).scope_guard();
         panic!("inside the scope");
     });
     assert!(panicked.is_err());
     assert_eq!(Fs.current(), default);
+}
+
+#[test]
+fn open_files() {
+    use std::io::{Read, Seek, SeekFrom, Write};
+    let dir = test_dir("open_files");
+    let fs = FsSandboxed::new(FsGlobal, sandbox(dir.clone()));
+
+    let mut file = fs.create_file_at("a.txt").unwrap();
+    file.write_all(b"hello").unwrap();
+    drop(file);
+    fs.append_file_at("a.txt").unwrap().write_all(b" world").unwrap();
+    assert_eq!(fs::read(dir.join("a.txt")).unwrap(), b"hello world");
+
+    // Only a part of it
+    let mut file = fs.read_file("a").unwrap();
+    file.seek(SeekFrom::Start(6)).unwrap();
+    let mut end = String::new();
+    file.read_to_string(&mut end).unwrap();
+    assert_eq!(end, "world");
+
+    // Checked by the sandbox
+    assert_eq!(fs.read_file_at("../a.txt").err().unwrap().kind(), IoErrorKind::PermissionDenied);
+    let read_only = FsSandboxed::new(FsGlobal, sandbox(dir.clone()).read_only());
+    assert_eq!(read_only.create_file_at("b.txt").err().unwrap().kind(), IoErrorKind::PermissionDenied);
+    assert_eq!(read_only.append_file_at("a.txt").err().unwrap().kind(), IoErrorKind::PermissionDenied);
+
+    // The default `dyn_read_bytes_at` / `dyn_write_bytes_at` (`LinkFs` only open files): the parents are created
+    LinkFs.write_bytes_at(dir.join("sub").join("c.txt"), b"c").unwrap();
+    assert_eq!(LinkFs.read_bytes_at(dir.join("sub").join("c.txt")).unwrap().as_ref(), b"c");
 }

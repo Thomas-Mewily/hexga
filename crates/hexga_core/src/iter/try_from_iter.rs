@@ -151,7 +151,7 @@ impl<T, const N: usize> TryFromIterator<T> for [T; N] {
     }
 }
 
-pub trait IterExtension<'a, Item>
+pub trait IterExt<'a, Item>
 where
     Self: 'a,
     &'a Self: IntoIterator<Item = Item>,
@@ -160,7 +160,7 @@ where
         self.into_iter()
     }
 }
-impl<'a, Item, T> IterExtension<'a, Item> for T where &'a T: IntoIterator<Item = Item> + 'a {}
+impl<'a, Item, T> IterExt<'a, Item> for T where &'a T: IntoIterator<Item = Item> + 'a {}
 
 pub trait IterPredicate<Item>: IntoIterator<Item = Item> + Sized {
     #[inline(always)]
@@ -204,9 +204,9 @@ pub trait IterPredicate<Item>: IntoIterator<Item = Item> + Sized {
 }
 impl<Item, T> IterPredicate<Item> for T where T: IntoIterator<Item = Item> + Sized {}
 
-pub trait IterMutExtension<'a, Item>
+pub trait IterMutExt<'a, Item>
 where
-    Self: 'a + IterExtension<'a, Item>,
+    Self: 'a + IterExt<'a, Item>,
     &'a Self: IntoIterator<Item = Item>,
     &'a mut Self: IntoIterator<Item = Item>,
 {
@@ -216,7 +216,7 @@ where
 
     //fn for_each_mut<F>(&'a mut self, f: F) where F: FnMut(Item) { self.iter_mut().for_each(f); }
 }
-impl<'a, Item, T> IterMutExtension<'a, Item> for T
+impl<'a, Item, T> IterMutExt<'a, Item> for T
 where
     &'a mut T: IntoIterator<Item = Item> + 'a,
     &'a Self: IntoIterator<Item = Item>,

@@ -7,7 +7,7 @@ use alloc::{borrow::Cow, string::ToString};
 use core::fmt::Display;
 
 pub use ::log::{Level, Log as FacadeLog, Metadata, Record, SetLoggerError};
-pub use hexga_core_utils::{Enable, EnableExtension, ScopedWith, SetEnable, SetEnableExtension};
+pub use hexga_core_utils::{Enable, EnableExt, ScopeWith, SetEnable, SetEnableExt};
 
 pub mod prelude
 {
@@ -18,8 +18,8 @@ pub mod prelude
 pub mod traits
 {
     pub use super::{
-        Enable, EnableExtension, Loggable, LoggableDyn, LoggableExtension, LoggableLazy, LoggableLazyExtension, Logger, ScopedWith, SetEnable,
-        SetEnableExtension,
+        Enable, EnableExt, Loggable, LoggableDyn, LoggableExt, LoggableLazy, LoggableLazyExt, Logger, ScopeWith, SetEnable,
+        SetEnableExt,
     };
 }
 
@@ -95,7 +95,7 @@ pub type LogFragment<'a> = Cow<'a, str>;
 /// Object-safe sink for a formatted log message.
 pub trait LoggableDyn
 {
-    fn log_str(&mut self, lvl: LogLevel, msg: LogFragment<'_>);
+    fn log_fragment(&mut self, lvl: LogLevel, msg: LogFragment<'_>);
 }
 
 /// Accepts a displayable value and forwards its formatted message to the sink.
@@ -110,13 +110,13 @@ impl<T: Logger + ?Sized> Loggable for T
     {
         if lvl != LogLevel::None && self.should_log(lvl)
         {
-            self.log_str(lvl, LogFragment::Owned(msg.to_string()));
+            self.log_fragment(lvl, LogFragment::Owned(msg.to_string()));
         }
     }
 }
 
 /// Level-specific shortcuts that forward directly to `Loggable::log`.
-pub trait LoggableExtension: Loggable
+pub trait LoggableExt: Loggable
 {
     fn error(&mut self, message: impl Display) { self.log(message, LogLevel::Error); }
     fn warn(&mut self, message: impl Display) { self.log(message, LogLevel::Warn); }
@@ -125,7 +125,7 @@ pub trait LoggableExtension: Loggable
     fn trace(&mut self, message: impl Display) { self.log(message, LogLevel::Trace); }
 }
 
-impl<T: Loggable + ?Sized> LoggableExtension for T {}
+impl<T: Loggable + ?Sized> LoggableExt for T {}
 
 /// A log sink with runtime filtering.
 pub trait Logger: LoggableDyn + Enable + SetEnable
@@ -140,13 +140,13 @@ pub trait Logger: LoggableDyn + Enable + SetEnable
 /// Formats a message only when it passes the logger's filter.
 pub trait LoggableLazy: Logger
 {
-    fn lazy_log_str<'a, F>(&mut self, lvl: LogLevel, f: F)
+    fn lazy_log_fragment<'a, F>(&mut self, lvl: LogLevel, f: F)
     where
         F: FnOnce() -> LogFragment<'a>,
     {
         if lvl != LogLevel::None && self.should_log(lvl)
         {
-            self.log_str(lvl, f());
+            self.log_fragment(lvl, f());
         }
     }
 
@@ -155,14 +155,14 @@ pub trait LoggableLazy: Logger
         F: FnOnce() -> D,
         D: Display,
     {
-        self.lazy_log_str(lvl, || LogFragment::Owned(f().to_string()));
+        self.lazy_log_fragment(lvl, || LogFragment::Owned(f().to_string()));
     }
 }
 
 impl<T: Logger + ?Sized> LoggableLazy for T {}
 
 /// Level-specific shortcuts that defer message creation and formatting.
-pub trait LoggableLazyExtension: LoggableLazy
+pub trait LoggableLazyExt: LoggableLazy
 {
     fn lazy_error<S: Display>(&mut self, message: impl FnOnce() -> S) { self.lazy_log(LogLevel::Error, message); }
     fn lazy_warn<S: Display>(&mut self, message: impl FnOnce() -> S) { self.lazy_log(LogLevel::Warn, message); }
@@ -171,7 +171,7 @@ pub trait LoggableLazyExtension: LoggableLazy
     fn lazy_trace<S: Display>(&mut self, message: impl FnOnce() -> S) { self.lazy_log(LogLevel::Trace, message); }
 }
 
-impl<T: LoggableLazy + ?Sized> LoggableLazyExtension for T {}
+impl<T: LoggableLazy + ?Sized> LoggableLazyExt for T {}
 
 #[doc(hidden)]
 pub mod __private

@@ -9,7 +9,7 @@ pub trait WithBijection: Sized + Collection
 }
 impl<T> WithBijection for T where T: Sized + Collection {}
 
-pub trait WithBijectionExtension: WithBijection
+pub trait WithBijectionExt: WithBijection
 {
     fn bijection_identity(self) -> Bijection<Self, BijectionIdentity<usize>>
     where
@@ -25,7 +25,7 @@ pub trait WithBijectionExtension: WithBijection
         self.with_bijection(BijectionRev::new(len))
     }
 }
-impl<T> WithBijectionExtension for T where T: WithBijection {}
+impl<T> WithBijectionExt for T where T: WithBijection {}
 
 /*
 //TODO

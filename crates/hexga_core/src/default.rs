@@ -72,7 +72,7 @@ impl<T: Default> DefaultIsTripleUnderscore for T {
     }
 }
 
-pub trait DefaultExtension: Default + PartialEq {
+pub trait DefaultExt: Default + PartialEq {
     fn is_default(&self) -> bool {
         self == &___()
     }
@@ -80,7 +80,7 @@ pub trait DefaultExtension: Default + PartialEq {
         !self.is_default()
     }
 }
-impl<T> DefaultExtension for T where T: Default + PartialEq {}
+impl<T> DefaultExt for T where T: Default + PartialEq {}
 
 re_export_items_from_std_or_core!(default);
 
@@ -90,5 +90,5 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{Default, DefaultExtension, DefaultIsTripleUnderscore};
+    pub use super::{Default, DefaultExt, DefaultIsTripleUnderscore};
 }

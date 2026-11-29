@@ -7,11 +7,39 @@ use std::{any::Any, ffi::OsStr, sync::Arc, time::SystemTime};
 /// A relative path is relative to the default directory of the file system (for [`FsGlobal`]: the current directory of the process).
 /// Implement it for a new file system, and use [`FileSystemRead`] to read it.
 pub trait FileSystemDynRead {
+    /// Open the file to read it.
     #[doc(hidden)]
-    fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>>;
+    fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile>;
+
+    /// Read the whole file. By default: read the opened file (see [`Self::dyn_read_file_at`]).
+    ///
+    /// Override it if the content is already in memory (ex: an embedded file can be [`Cow::Borrowed`]).
+    #[doc(hidden)]
+    fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
+        let mut bytes = Vec::new();
+        self.dyn_read_file_at(path)?.read_to_end(&mut bytes)?;
+        Ok(Cow::Owned(bytes))
+    }
+
     /// The paths of the content of the directory.
     #[doc(hidden)]
     fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir>;
+
+    /// Open the file, or list the content of the directory. A symbolic link is followed (see [`Self::dyn_canonicalize`]).
+    ///
+    /// By default: [`Self::dyn_read_dir_at`] if it is a directory (see [`Self::dyn_file_type_at`]), [`Self::dyn_read_file_at`] otherwise.
+    #[doc(hidden)]
+    fn dyn_read_at(&self, path: &Path) -> IoResult<FileOrDir<IoReadFile, IoReadDir>> {
+        let file_type = match self.dyn_file_type_at(path)? {
+            Some(FileKind::Symlink) => self.dyn_file_type_at(&self.dyn_canonicalize(path)?)?,
+            file_type => file_type,
+        };
+        match file_type {
+            Some(FileKind::Dir) => Ok(FileOrDir::Dir(self.dyn_read_dir_at(path)?)),
+            _ => Ok(FileOrDir::File(self.dyn_read_file_at(path)?)),
+        }
+    }
+
     #[doc(hidden)]
     fn dyn_read_link_at(&self, path: &Path) -> IoResult<PathBuf>;
     /// What the file system knows about the file. Doesn't follow the symbolic links for its type.
@@ -42,9 +70,29 @@ pub trait FileSystemDynRead {
 ///
 /// Implement it for a new file system, and use [`FileSystemWrite`] to write it.
 pub trait FileSystemDynWrite: FileSystemDynRead {
-    /// Write the file, and create its missing parent directories.
+    /// Create the file to write it. If the file already exist, replace it. The parent directory must exist.
     #[doc(hidden)]
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult;
+    fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile>;
+    /// Open the file to write at its end. Created if it doesn't exist. The parent directory must exist.
+    #[doc(hidden)]
+    fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile>;
+
+    /// Write the whole file, and create its missing parent directories.
+    /// By default: create its parents (see [`Self::dyn_create_dir`]), and write the created file (see [`Self::dyn_create_file_at`]).
+    #[doc(hidden)]
+    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+            // Only if missing: `dyn_create_dir` remove a file in the way
+            && !self.dyn_try_exist_at(parent).unwrap_or(false)
+        {
+            self.dyn_create_dir(parent)?;
+        }
+        let mut file = self.dyn_create_file_at(path)?;
+        file.write_all(value)?;
+        file.flush()
+    }
+
     /// Create the directory and its missing parents. A file in the way is removed.
     #[doc(hidden)]
     fn dyn_create_dir(&self, path: &Path) -> IoResult;
@@ -110,6 +158,18 @@ pub trait FileSystemRead: FileSystemDynRead {
     #[must_use]
     fn read_bytes_at<P: AsRef<Path>>(&self, path: P) -> IoResult<Cow<'static, [u8]>> {
         self.dyn_read_bytes_at(path.as_ref())
+    }
+
+    /// Open the file to read it (ex: only a part of it, with [`Seek`](std::io::Seek)).
+    #[must_use]
+    fn read_file<P: AsRef<Path>>(&self, path: P) -> IoResult<IoReadFile> {
+        self.dyn_read_file_at(&self.resolve_path(path)?)
+    }
+    /// Open the file to read it (ex: only a part of it, with [`Seek`](std::io::Seek)).
+    /// The path is not resolved.
+    #[must_use]
+    fn read_file_at<P: AsRef<Path>>(&self, path: P) -> IoResult<IoReadFile> {
+        self.dyn_read_file_at(path.as_ref())
     }
 
     /// The paths of the content of the directory.
@@ -250,6 +310,26 @@ pub trait FileSystemWrite: FileSystemDynWrite + FileSystemRead {
     /// The path is not resolved.
     fn write_bytes_at<P: AsRef<Path>>(&self, path: P, value: &[u8]) -> IoResult {
         self.dyn_write_bytes_at(path.as_ref(), value)
+    }
+
+    /// Create the file to write it. If the file already exist, replace it. The parent directory must exist.
+    fn create_file<P: AsRef<Path>>(&self, path: P) -> IoResult<IoWriteFile> {
+        self.dyn_create_file_at(&self.resolve_path(path)?)
+    }
+    /// Create the file to write it. If the file already exist, replace it. The parent directory must exist.
+    /// The path is not resolved.
+    fn create_file_at<P: AsRef<Path>>(&self, path: P) -> IoResult<IoWriteFile> {
+        self.dyn_create_file_at(path.as_ref())
+    }
+
+    /// Open the file to write at its end. Created if it doesn't exist. The parent directory must exist.
+    fn append_file<P: AsRef<Path>>(&self, path: P) -> IoResult<IoWriteFile> {
+        self.dyn_append_file_at(&self.resolve_path(path)?)
+    }
+    /// Open the file to write at its end. Created if it doesn't exist. The parent directory must exist.
+    /// The path is not resolved.
+    fn append_file_at<P: AsRef<Path>>(&self, path: P) -> IoResult<IoWriteFile> {
+        self.dyn_append_file_at(path.as_ref())
     }
 
     /// Create the directory and its missing parents. A file in the way is removed.
@@ -465,11 +545,17 @@ impl Debug for FileSystem {
 
 /// The shared file system: every operation is the one of the inner file system.
 impl FileSystemDynRead for FileSystem {
+    fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {
+        self.0.dyn_read_file_at(path)
+    }
     fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
         self.0.dyn_read_bytes_at(path)
     }
     fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir> {
         self.0.dyn_read_dir_at(path)
+    }
+    fn dyn_read_at(&self, path: &Path) -> IoResult<FileOrDir<IoReadFile, IoReadDir>> {
+        self.0.dyn_read_at(path)
     }
     fn dyn_read_link_at(&self, path: &Path) -> IoResult<PathBuf> {
         self.0.dyn_read_link_at(path)
@@ -491,6 +577,12 @@ impl FileSystemDynRead for FileSystem {
     }
 }
 impl FileSystemDynWrite for FileSystem {
+    fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        self.0.dyn_create_file_at(path)
+    }
+    fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        self.0.dyn_append_file_at(path)
+    }
     fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
         self.0.dyn_write_bytes_at(path, value)
     }

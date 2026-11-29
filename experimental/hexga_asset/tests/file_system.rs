@@ -2,8 +2,8 @@
 //! the same path in two file systems are two assets.
 use hexga_asset::prelude::*;
 use hexga_core::prelude::{Get, Handle, Length};
-use hexga_io::{FsGlobal, IoMetadata, IoReadDir, prelude::*};
-use std::{borrow::Cow, fs, time::SystemTime};
+use hexga_io::{FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, prelude::*};
+use std::{fs, time::SystemTime};
 
 /// A file system inside a folder of the disk: two folders are two different file systems.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -27,8 +27,8 @@ impl FolderFs {
 }
 
 impl FileSystemDynRead for FolderFs {
-    fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
-        FsGlobal.dyn_read_bytes_at(&self.disk(path))
+    fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {
+        FsGlobal.dyn_read_file_at(&self.disk(path))
     }
     fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir> {
         let this = self.clone();
@@ -43,8 +43,11 @@ impl FileSystemDynRead for FolderFs {
 }
 
 impl FileSystemDynWrite for FolderFs {
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
-        FsGlobal.dyn_write_bytes_at(&self.disk(path), value)
+    fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        FsGlobal.dyn_create_file_at(&self.disk(path))
+    }
+    fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        FsGlobal.dyn_append_file_at(&self.disk(path))
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {
         FsGlobal.dyn_create_dir(&self.disk(path))

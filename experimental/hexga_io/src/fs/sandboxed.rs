@@ -156,6 +156,9 @@ fn local(root: &Path, inner: &Path) -> IoResult<PathBuf> {
 }
 
 impl<FS: FileSystemDyn> FileSystemDynRead for FsSandboxed<FS> {
+    fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {
+        self.fs.dyn_read_file_at(&self.readable(path)?)
+    }
     fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
         self.fs.dyn_read_bytes_at(&self.readable(path)?)
     }
@@ -198,6 +201,12 @@ impl<FS: FileSystemDyn> FileSystemDynRead for FsSandboxed<FS> {
 }
 
 impl<FS: FileSystemDyn> FileSystemDynWrite for FsSandboxed<FS> {
+    fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        self.fs.dyn_create_file_at(&self.writable(path)?)
+    }
+    fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        self.fs.dyn_append_file_at(&self.writable(path)?)
+    }
     fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
         self.fs.dyn_write_bytes_at(&self.writable(path)?, value)
     }

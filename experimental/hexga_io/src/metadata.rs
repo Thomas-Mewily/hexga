@@ -61,3 +61,5 @@ impl IoMetadata {
 
 /// The paths of the content of a directory (see [`FileSystemDynRead::dyn_read_dir_at`]).
 pub type IoReadDir = Box<dyn Iterator<Item = IoResult<PathBuf>> + Send>;
+pub type IoReadFile = Box<dyn SeekAndRead + Send>;
+pub type IoWriteFile = Box<dyn SeekAndWrite + Send>;

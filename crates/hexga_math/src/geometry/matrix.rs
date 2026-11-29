@@ -6,7 +6,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{MatrixStackDup, MatrixStackExtension, MatrixStackPop, MatrixStackPush};
+    pub use super::{MatrixStackDup, MatrixStackExt, MatrixStackPop, MatrixStackPush};
 }
 
 /// 1x1 matrix
@@ -1308,8 +1308,8 @@ pub trait MatrixStackPop<F = float, const N: usize = 4>: Pop<MatrixSquare<F, N>>
 
 impl<T, F, const N: usize> MatrixStackPop<F, N> for T where T: Pop<MatrixSquare<F, N>> {}
 
-pub trait MatrixStackExtension<F = float, const N: usize = 4>: MatrixStackPush<F, N> + MatrixStackDup<F, N> + MatrixStackPop<F, N> {}
-impl<T, F, const N: usize> MatrixStackExtension<F, N> for T where T: MatrixStackPush<F, N> + MatrixStackDup<F, N> + MatrixStackPop<F, N> {}
+pub trait MatrixStackExt<F = float, const N: usize = 4>: MatrixStackPush<F, N> + MatrixStackDup<F, N> + MatrixStackPop<F, N> {}
+impl<T, F, const N: usize> MatrixStackExt<F, N> for T where T: MatrixStackPush<F, N> + MatrixStackDup<F, N> + MatrixStackPop<F, N> {}
 
 #[cfg(test)]
 mod test_matrix {

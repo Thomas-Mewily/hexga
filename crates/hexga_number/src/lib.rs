@@ -111,7 +111,7 @@ pub mod traits {
         One,
         OneIter,
         OverflowBehavior,
-        PartialOrdExtension,
+        PartialOrdExt,
         PositiveOrNegative,
         Pow,
         PrimitiveType,

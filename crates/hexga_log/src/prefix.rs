@@ -1,4 +1,4 @@
-use crate::{Log, ScopedWith};
+use crate::{Log, ScopeWith};
 use std::{cell::RefCell, fmt::Display};
 
 thread_local! {
@@ -10,7 +10,7 @@ struct Prefix
     text: String,
 }
 
-/// While it is alive, its prefix is added to the logs of this thread (see [`ScopedWith`] for [`Log`]).
+/// While it is alive, its prefix is added to the logs of this thread (see [`ScopeWith`] for [`Log`]).
 ///
 /// When dropped (also when unwinding), its prefix is removed,
 /// and the prefixes begun after it whose guard was leaked (ex: [`std::mem::forget`]) are also removed.
@@ -37,14 +37,14 @@ impl Drop for LogPrefixGuard
 }
 
 /// Add a prefix to the logs of this thread during the scope (ex: `request 42/database`).
-impl<T: Display> ScopedWith<T> for Log
+impl<T: Display> ScopeWith<T> for Log
 {
     type Guard<'a>
         = LogPrefixGuard
     where
         Self: 'a;
 
-    fn begin_with(&mut self, value: &T) -> LogPrefixGuard
+    fn scope_guard_with(&mut self, value: &T) -> LogPrefixGuard
     {
         let text = value.to_string();
         let depth = PREFIXES.with_borrow_mut(|prefixes| {
@@ -93,7 +93,7 @@ mod tests
                 Log.scope_with(42, |_| {
                     assert_eq!(current_prefix().as_deref(), Some("request/42"));
                     // Leaked: removed with the scope it was begun in
-                    std::mem::forget(Log.begin_with(&"leaked"));
+                    std::mem::forget(Log.scope_guard_with(&"leaked"));
                     assert_eq!(current_prefix().as_deref(), Some("request/42/leaked"));
                     panic!("test unwind");
                 })
@@ -107,8 +107,8 @@ mod tests
     #[test]
     fn the_guards_remove_their_prefix()
     {
-        let outer = Log.begin_with(&"outer");
-        let inner = Log.begin_with(&"inner");
+        let outer = Log.scope_guard_with(&"outer");
+        let inner = Log.scope_guard_with(&"inner");
         assert_eq!(current_prefix().as_deref(), Some("outer/inner"));
         drop(inner);
         assert_eq!(current_prefix().as_deref(), Some("outer"));

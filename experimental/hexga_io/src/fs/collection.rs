@@ -65,7 +65,7 @@ macro_rules! impl_file_system_collection {
         )*
     };
 }
-impl_file_system_collection!([] FsGlobal, [] FsNone, [] Fs, [] FileSystem, [FS] FsCwd<FS>, [FS] FsSandboxed<FS>);
+impl_file_system_collection!([] FsGlobal, [] FsNone, [] Fs, [] FileSystem, [FS] FsCwd<FS>, [FS] FsSandboxed<FS>, [FS] FsPrint<FS>, [FS] FsLog<FS>);
 
 #[cfg(test)]
 mod tests {

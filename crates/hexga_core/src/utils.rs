@@ -10,7 +10,7 @@ pub mod prelude {
 }
 pub mod traits {
     pub use super::{
-        DoOnce, OkOr, ResultDebugExtension, ResultInto, Toggleable,
+        DoOnce, OkOr, ResultDebugExt, ResultInto, Toggleable,
     };
     pub use hexga_core_utils::*;
 }
@@ -113,10 +113,10 @@ pub trait UniversalKey : Hash + Eq + Ord {}
 impl<T> UniversalKey for T where T: Hash + Eq + Ord {}
 */
 
-pub trait ResultDebugExtension<T> {
+pub trait ResultDebugExt<T> {
     fn ok_or_debug(self) -> Result<T, String>;
 }
-impl<T, E> ResultDebugExtension<T> for Result<T, E>
+impl<T, E> ResultDebugExt<T> for Result<T, E>
 where
     E: ToDebug,
 {

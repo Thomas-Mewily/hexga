@@ -1,4 +1,4 @@
-use hexga_core::iter::IterExtension;
+use hexga_core::iter::IterExt;
 
 use super::*;
 use crate::gen_seq::*;

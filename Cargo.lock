@@ -1370,6 +1370,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "io_test"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"

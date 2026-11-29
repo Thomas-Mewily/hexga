@@ -5,7 +5,7 @@ pub mod prelude {
     pub use super::{ButtonEvolution, ButtonRepeat, ButtonState, ButtonStateEvolution, ButtonToggle};
 }
 pub mod traits {
-    pub use super::{ButtonEvolutionExtension, ButtonRepeatExtension, ButtonStateExtension, ButtonToggleExtension};
+    pub use super::{ButtonEvolutionExt, ButtonRepeatExt, ButtonStateExt, ButtonToggleExt};
 }
 
 pub type ButtonEvolution = PreviousValue<ButtonState>;
@@ -19,7 +19,7 @@ pub enum ButtonToggle {
     /// True
     Toggle,
 }
-pub trait ButtonToggleExtension: Has<ButtonToggle> {
+pub trait ButtonToggleExt: Has<ButtonToggle> {
     fn is_hold(&self) -> bool {
         self.retrieve().is_hold()
     }
@@ -27,7 +27,7 @@ pub trait ButtonToggleExtension: Has<ButtonToggle> {
         self.retrieve().is_toggle()
     }
 }
-impl<T> ButtonToggleExtension for T where T: Has<ButtonToggle> {}
+impl<T> ButtonToggleExt for T where T: Has<ButtonToggle> {}
 
 impl ButtonToggle {
     pub const fn is_hold(self) -> bool {
@@ -58,7 +58,7 @@ pub enum ButtonState {
     /// False
     Up,
 }
-pub trait ButtonStateExtension: Has<ButtonState> {
+pub trait ButtonStateExt: Has<ButtonState> {
     fn is_up(&self) -> bool {
         self.retrieve().is_up()
     }
@@ -66,7 +66,7 @@ pub trait ButtonStateExtension: Has<ButtonState> {
         self.retrieve().is_down()
     }
 }
-impl<T> ButtonStateExtension for T where T: Has<ButtonState> {}
+impl<T> ButtonStateExt for T where T: Has<ButtonState> {}
 
 impl ButtonState {
     pub const fn is_up(self) -> bool {
@@ -94,7 +94,7 @@ pub enum ButtonRepeat {
     NotRepeated,
     Repeated,
 }
-pub trait ButtonRepeatExtension: Has<ButtonRepeat> {
+pub trait ButtonRepeatExt: Has<ButtonRepeat> {
     fn is_repeated(&self) -> bool {
         self.retrieve().is_repeated()
     }
@@ -102,7 +102,7 @@ pub trait ButtonRepeatExtension: Has<ButtonRepeat> {
         self.retrieve().is_not_repeated()
     }
 }
-impl<T> ButtonRepeatExtension for T where T: Has<ButtonRepeat> {}
+impl<T> ButtonRepeatExt for T where T: Has<ButtonRepeat> {}
 
 impl ButtonRepeat {
     pub const fn is_repeated(self) -> bool {
@@ -149,7 +149,7 @@ impl Evolution<ButtonState> for ButtonStateEvolution {
     }
 }
 
-pub trait ButtonEvolutionExtension: Evolution<ButtonState> {
+pub trait ButtonEvolutionExt: Evolution<ButtonState> {
     fn is_down(&self) -> bool;
     fn was_down(&self) -> bool;
 
@@ -190,7 +190,7 @@ pub trait ButtonEvolutionExtension: Evolution<ButtonState> {
     }
 }
 
-impl<T> ButtonEvolutionExtension for T
+impl<T> ButtonEvolutionExt for T
 where
     T: Evolution<ButtonState>,
 {
