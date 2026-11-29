@@ -174,7 +174,7 @@ impl<T> SingletonLazyRw<T> {
     where
         T: Default,
     {
-        Self::new(___)
+        Self::new(T::default)
     }
 }
 impl<T> Default for SingletonLazyRw<T>

@@ -15,9 +15,9 @@ categories = ["rust-patterns"]
 [features]
 default = ["std", "log_env", "serde", "serde_rc"]
 
-std = ["hexga_guard/std", "hexga_log/std"]
+std = ["hexga_guard/std", "hexga_log/std", "dep:hexga_singleton"]
 log_env = ["std", "hexga_log/log_env"]
-feature_mapped_lock_guards = ["hexga_guard/feature_mapped_lock_guards"]
+feature_mapped_lock_guards = ["hexga_guard/feature_mapped_lock_guards", "hexga_singleton?/feature_mapped_lock_guards"]
 
 serde = ["dep:serde", "hexga_log/serde"]
 serde_rc = ["serde/rc"]
@@ -26,6 +26,7 @@ serde_rc = ["serde/rc"]
 [dependencies]
 hexga_core_utils.workspace = true
 hexga_guard.workspace = true
+hexga_singleton = { workspace = true, optional = true }
 hexga_log.workspace = true
 hexga_map_on.workspace = true
 hexga_bit = { workspace = true, features = ["derive"] }

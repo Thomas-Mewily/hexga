@@ -1,24 +1,19 @@
 //! Stuff inside this module need to move somewhere else...
-use core::marker::PhantomData;
 use crate::prelude::*;
 
 pub use hexga_core_utils::*;
 
 pub mod prelude {
-    pub use super::Never;
     pub use super::traits::*;
+    pub use hexga_core_utils::prelude::*;
 }
 pub mod traits {
     pub use super::{
         DoOnce, OkOr, ResultDebugExt, ResultInto, Toggleable,
     };
-    pub use hexga_core_utils::*;
+    pub use hexga_core_utils::traits::*;
 }
 
-pub type Never = !;
-// Waiting for the never type `!` to be stabilized
-//#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-//pub enum Never {}
 
 pub trait Toggleable {
     fn toggle(&mut self);
@@ -148,64 +143,5 @@ pub struct IoWriteAdapter<W: std::io::Write> {
 impl<W: std::io::Write> std::fmt::Write for IoWriteAdapter<W> {
     fn write_str(&mut self, s: &crate::primitive::str) -> std::fmt::Result {
         self.writer.write_all(s.as_bytes()).map_err(|_| std::fmt::Error)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct DoubleDeref<G> {
-    pub guard: G,
-}
-
-impl<G> From<G> for DoubleDeref<G> {
-    fn from(guard: G) -> Self {
-        Self { guard }
-    }
-}
-impl<G> Deref for DoubleDeref<G>
-where
-    G: Deref,
-    G::Target: Deref,
-{
-    type Target = <G::Target as Deref>::Target;
-    fn deref(&self) -> &Self::Target {
-        self.guard.deref().deref()
-    }
-}
-impl<G> DerefMut for DoubleDeref<G>
-where
-    G: DerefMut,
-    G::Target: DerefMut,
-{
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        self.guard.deref_mut().deref_mut()
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct DoubleDerefOption<G, T> {
-    pub guard: G,
-    phantom: PhantomData<T>,
-}
-
-impl<G, T> From<G> for DoubleDerefOption<G, T> {
-    fn from(guard: G) -> Self {
-        Self { guard, phantom: PhantomData }
-    }
-}
-impl<G, T> Deref for DoubleDerefOption<G, T>
-where
-    G: Deref<Target = Option<T>>,
-{
-    type Target = T;
-    fn deref(&self) -> &Self::Target {
-        self.guard.deref().as_ref().unwrap()
-    }
-}
-impl<G, T> DerefMut for DoubleDerefOption<G, T>
-where
-    G: DerefMut<Target = Option<T>>,
-{
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        self.guard.deref_mut().as_mut().unwrap()
     }
 }

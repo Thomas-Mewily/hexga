@@ -7,6 +7,6 @@ repository.workspace = true
 edition.workspace = true
 readme = "README.md"
 
-description = "Shared no-std traits"
+description = "Shared no-std traits and types"
 keywords = ["traits", "no-std"]
 categories = ["rust-patterns", "no-std"]

@@ -91,7 +91,7 @@ impl<T> SingletonOnceLazy<T> {
     where
         T: Default,
     {
-        Self::new(___)
+        Self::new(T::default)
     }
 
     pub const fn uninit() -> Self {

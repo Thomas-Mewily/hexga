@@ -174,6 +174,26 @@ impl<'a, T> GuardMut<'a, T> for &'a mut T {
     }
 }
 
+impl<T> Guarded<T> for hexga_core_utils::Identity<T> {
+    type Guard<'a>
+        = &'a T
+    where
+        Self: 'a;
+
+    type Error<'a>
+        = ()
+    where
+        Self: 'a;
+
+    fn get<'a>(&'a self) -> Self::Guard<'a> {
+        &self.0
+    }
+
+    fn try_get<'a>(&'a self) -> Result<Self::Guard<'a>, Self::Error<'a>> {
+        Ok(&self.0)
+    }
+}
+
 #[cfg(feature = "std")]
 impl<T: ?Sized> Guarded<T> for std::cell::RefCell<T> {
     type Guard<'a>

@@ -103,19 +103,22 @@ macro_rules! forward_exclusive_access {
 forward_exclusive_access!([C: ?Sized] Mutex, lock => Mutex::get_mut(lock).expect("collection mutex is poisoned"));
 forward_exclusive_access!([C: ?Sized] RwLock, lock => RwLock::get_mut(lock).expect("collection rwlock is poisoned"));
 forward_exclusive_access!([C: ?Sized] RefCell, cell => RefCell::get_mut(cell));
-forward_exclusive_access!([C] SingleThreadCell, cell => cell.get_exclusive());
+forward_exclusive_access!([C] SingleThreadCell, cell => write_exclusive(cell));
 forward_collection_write!([C] OnceCell<C> => C, (cell => OnceCell::get_mut(cell).expect("collection cell is not initialized")));
 forward_collection_write!([C] OnceLock<C> => C, (lock => OnceLock::get_mut(lock).expect("collection lock is not initialized")));
 
-forward_exclusive_access!([C] SingletonMutex, singleton => &mut Mutex::get_mut(&mut singleton.guarded).expect("collection mutex is poisoned").0);
-forward_exclusive_access!([C] SingletonLazyMutex, singleton => LazyLock::force_mut(Mutex::get_mut(&mut singleton.guarded).expect("collection mutex is poisoned")));
-forward_exclusive_access!([C] SingletonOptionMutex, singleton => Mutex::get_mut(&mut singleton.guarded).expect("collection mutex is poisoned").as_mut().expect("singleton is not initialized"));
-forward_exclusive_access!([C] SingletonRw, singleton => &mut RwLock::get_mut(&mut singleton.guarded).expect("collection rwlock is poisoned").0);
-forward_exclusive_access!([C] SingletonLazyRw, singleton => LazyLock::force_mut(RwLock::get_mut(&mut singleton.guarded).expect("collection rwlock is poisoned")));
-forward_exclusive_access!([C] SingletonOptionRw, singleton => RwLock::get_mut(&mut singleton.guarded).expect("collection rwlock is poisoned").as_mut().expect("singleton is not initialized"));
-forward_exclusive_access!([C] SingletonCell, singleton => &mut singleton.guarded.get_exclusive().0);
-forward_exclusive_access!([C] SingletonLazyCell, singleton => LazyCell::force_mut(singleton.guarded.get_exclusive()));
-forward_exclusive_access!([C] SingletonOptionCell, singleton => singleton.guarded.get_exclusive().as_mut().expect("singleton is not initialized"));
+forward_exclusive_access!([C] SingletonMutex, singleton => write_exclusive(singleton));
+forward_exclusive_access!([C] SingletonLazyMutex, singleton => write_exclusive(singleton));
+forward_exclusive_access!([C] SingletonOptionMutex, singleton => write_exclusive(singleton));
+forward_exclusive_access!([C] SingletonRw, singleton => write_exclusive(singleton));
+forward_exclusive_access!([C] SingletonLazyRw, singleton => write_exclusive(singleton));
+forward_exclusive_access!([C] SingletonOptionRw, singleton => write_exclusive(singleton));
+forward_exclusive_access!([C] SingletonCell, singleton => write_exclusive(singleton));
+forward_exclusive_access!([C] SingletonLazyCell, singleton => write_exclusive(singleton));
+forward_exclusive_access!([C] SingletonOptionCell, singleton => write_exclusive(singleton));
+
+/// For the types defined outside this crate, that only expose their value through a guard.
+fn write_exclusive<C: ?Sized, G: ?Sized + GuardedMut<C>>(guarded: &mut G) -> G::GuardMut<'_> { GuardedMut::get_mut(guarded) }
 
 fn read_shared<C: ?Sized, G: ?Sized + Guarded<C>>(shared: &impl Deref<Target = G>) -> G::Guard<'_> { Guarded::get(&**shared) }
 

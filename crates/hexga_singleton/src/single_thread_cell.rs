@@ -2,6 +2,15 @@ use super::*;
 
 use std::thread::ThreadId;
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DifferentThreadError;
+
+impl Debug for DifferentThreadError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        write!(f, "different thread")
+    }
+}
+
 /// A value that can be read and written by only one thread.
 ///
 /// Ownership is granted to the first thread that accesses it, first come, first served.
@@ -22,10 +31,6 @@ impl<T> SingleThreadCell<T> {
             value: RefCell::new(value),
             id: std::sync::OnceLock::new(),
         }
-    }
-    pub(crate) fn get_exclusive(&mut self) -> &mut T {
-        self.assert_same_thread();
-        RefCell::get_mut(&mut self.value)
     }
 
     #[inline(always)]

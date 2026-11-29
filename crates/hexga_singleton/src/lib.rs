@@ -1,15 +1,19 @@
-use super::*;
-use crate::{
-    cell::{Ref, RefMut, SingleThreadCell, SingleThreadError, SingleThreadMutError},
-    identity::Identity,
+#![cfg_attr(feature = "feature_mapped_lock_guards", feature(mapped_lock_guards))]
+#![doc = include_str!("../README.md")]
+
+use core::{
+    fmt::{Debug, Formatter, Result as FmtResult},
+    ops::{Deref, DerefMut},
 };
+use hexga_core_utils::Identity;
+use hexga_guard::{Guard, GuardMut, Guarded, GuardedMut};
 use std::{
-    cell::{LazyCell, OnceCell},
+    cell::{BorrowError, BorrowMutError, LazyCell, OnceCell, Ref, RefCell, RefMut},
     sync::{LazyLock, Mutex, OnceLock, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError},
 };
 
 #[cfg(not(feature = "feature_mapped_lock_guards"))]
-use crate::utils::{DoubleDeref, DoubleDerefOption};
+use hexga_core_utils::{DoubleDeref, DoubleDerefOption};
 
 #[cfg(feature = "feature_mapped_lock_guards")]
 use std::sync::{MappedMutexGuard, MappedRwLockReadGuard, MappedRwLockWriteGuard};
@@ -32,6 +36,9 @@ pub use once_cell::{SingletonOnceCell, SingletonOnceLazyCell};
 
 mod once_lock;
 pub use once_lock::{SingletonOnce, SingletonOnceLazy};
+
+mod single_thread_cell;
+pub use single_thread_cell::{DifferentThreadError, SingleThreadCell, SingleThreadError, SingleThreadMutError};
 
 //#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 //pub struct NotInitError;
@@ -61,7 +68,6 @@ impl<T> Debug for NotInitErrorOr<T> {
 }
 
 pub mod prelude {
-    pub(crate) use super::NotInitError;
     pub use super::cell::{SingletonCell, SingletonLazyCell};
     pub use super::mutex::{SingletonLazyMutex, SingletonMutex, SingletonOptionMutex};
     pub use super::once_cell::{SingletonOnceCell, SingletonOnceLazyCell};

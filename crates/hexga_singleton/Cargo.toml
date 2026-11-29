@@ -1,0 +1,22 @@
+[package]
+name = "hexga_singleton"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+#homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+keywords = ["singleton", "global", "static", "lazy", "mutex"]
+description = "Singleton types with a unified interface, backed by Mutex, RwLock, OnceLock, or a single-threaded cell"
+categories = ["rust-patterns", "concurrency"]
+
+[features]
+default = []
+
+feature_mapped_lock_guards = ["hexga_guard/feature_mapped_lock_guards"]
+
+[dependencies]
+hexga_core_utils.workspace = true
+hexga_guard = { workspace = true, features = ["std"] }

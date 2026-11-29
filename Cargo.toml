@@ -25,6 +25,7 @@ hexga_number           = { path = "./crates/hexga_number",               version
 hexga_array            = { path = "./crates/hexga_array",                version = "0.0.12-beta.2", default-features = false }
 
 hexga_guard            = { path = "./crates/hexga_guard",                version = "0.0.12-beta.2", default-features = false }
+hexga_singleton        = { path = "./crates/hexga_singleton",            version = "0.0.12-beta.2", default-features = false }
 
 hexga_bit_derive       = { path = "./crates/hexga_bit_derive",           version = "0.0.12-beta.2", default-features = false }
 hexga_bit              = { path = "./crates/hexga_bit",                  version = "0.0.12-beta.2", default-features = false }
