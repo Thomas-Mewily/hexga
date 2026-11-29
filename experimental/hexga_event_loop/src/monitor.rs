@@ -2,7 +2,9 @@ use super::*;
 
 pub mod prelude {
     pub(crate) use super::Monitor;
+    pub use super::traits::*;
 }
+pub mod traits {}
 
 #[derive(Clone)]
 pub struct Monitor {

@@ -1,0 +1,23 @@
+[package]
+name = "hexga_async"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+#homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+description = "Spawn futures on native (smol) and on the web (wasm-bindgen-futures)"
+keywords = ["async"]
+categories = ["asynchronous"]
+
+[dependencies]
+hexga_core = { workspace = true, features = ["std"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# async runtime, replaced by wasm-bindgen-futures for the web
+smol = "2.0.2"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = "0.4.30"

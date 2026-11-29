@@ -1090,6 +1090,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hexga_async"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga_core",
+ "smol",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "hexga_bit"
 version = "0.0.12-beta.2"
 dependencies = [
@@ -1202,6 +1211,7 @@ version = "0.0.12-beta.2"
 dependencies = [
  "console_error_panic_hook",
  "copypasta",
+ "hexga_async",
  "hexga_bit_flags",
  "hexga_core",
  "hexga_event",
@@ -1209,9 +1219,7 @@ dependencies = [
  "hexga_math",
  "hexga_utils",
  "serde",
- "smol",
  "wasm-bindgen",
- "wasm-bindgen-futures",
  "winit",
 ]
 

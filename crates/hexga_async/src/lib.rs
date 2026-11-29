@@ -1,5 +1,13 @@
-use super::*;
+#![doc = include_str!("../README.md")]
 use hexga_core::asynchrone::WasmSend;
+
+pub mod prelude {
+    pub use super::traits::*;
+}
+
+pub mod traits {
+    pub use super::AsyncSpawn;
+}
 
 pub trait AsyncSpawn
 where

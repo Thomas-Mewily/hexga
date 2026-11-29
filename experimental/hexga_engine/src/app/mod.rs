@@ -15,7 +15,7 @@ pub use main_loop::*;
 mod time;
 pub use time::*;
 
-pub use hexga_event_loop::app::{AppRunRaw, AppSendEvent, AsyncSpawn, IAppEvent, WithAppParam, WithAppShortcut};
+pub use hexga_event_loop::app::{AppRunRaw, AppSendEvent, IAppEvent, WithAppParam, WithAppShortcut};
 pub use hexga_event_loop::app::{AppControlFlow, AppError, AppEvent, AppFlow, AppMessage, AppProxy, AppResult, AppShortcut, EventLoop, EventLoopMessage, EventLoopParam, EventResult};
 
 pub mod prelude {

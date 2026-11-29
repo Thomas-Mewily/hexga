@@ -2,11 +2,7 @@
 #![allow(dead_code)]
 #![recursion_limit = "256"]
 use hexga::prelude::*;
-use hexga_event_loop::{
-    app::prelude::*,
-    input::*,
-    window::{WindowParam, traits::*},
-};
+use hexga_event_loop::prelude::*;
 use hexga_graphics::gpu::wgpu;
 pub(crate) type Singleton<T> = hexga::singleton::SingletonOptionMutex<T>;
 pub(crate) use hexga_event_loop::log::prelude::*;

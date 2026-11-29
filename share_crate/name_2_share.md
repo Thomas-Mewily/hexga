@@ -5,6 +5,7 @@ action
 ai
 animation
 ansi_color
+async
 audio
 base
 behavior

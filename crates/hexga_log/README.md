@@ -36,4 +36,4 @@ with `hexga_log::set_logger(my_logger)`.
 
 ## Main Hexga crate
 
-For a quick start with several Hexga crates together, see the [`hexga` crate](https://crates.io/crates/hexga).
+Check `hexga` : <https://crates.io/crates/hexga> if you are interested in a quick start, it regroup multiple hexga crates.

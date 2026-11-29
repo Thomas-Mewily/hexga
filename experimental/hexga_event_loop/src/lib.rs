@@ -22,14 +22,15 @@ pub mod input;
 pub mod log;
 pub mod monitor;
 pub mod window;
+pub mod utils;
 
 use prelude::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{app::prelude::*, input::prelude::*, log::prelude::*, monitor::prelude::*, window::prelude::*};
+    pub use super::{app::prelude::*, input::prelude::*, log::prelude::*, monitor::prelude::*, window::prelude::*, utils::prelude::*};
 }
 
 pub mod traits {
-    pub use super::app::traits::*;
+    pub use super::{app::traits::*,input::traits::*,monitor::traits::*,window::traits::*,utils::traits::*};
 }

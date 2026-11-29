@@ -9,9 +9,6 @@ pub use runner::*;
 mod event;
 pub use event::*;
 
-mod spawn;
-pub use spawn::*;
-
 mod theme;
 pub use theme::*;
 
@@ -49,7 +46,6 @@ pub mod traits {
     pub use hexga_event::traits::*;
     pub use super::event::IAppEvent;
     pub use super::runner::{AppRunRaw, WithAppParam, WithAppShortcut};
-    pub use super::spawn::AsyncSpawn;
 }
 
 pub type AppResult<T = ()> = Result<T, AppError>;
