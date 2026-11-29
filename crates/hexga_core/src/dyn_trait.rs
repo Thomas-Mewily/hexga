@@ -3,6 +3,7 @@ use core::{
     any::Any,
     hash::{Hash, Hasher},
 };
+use std::{rc::Rc, sync::Arc};
 
 pub mod prelude {
     pub use super::traits::*;
@@ -44,4 +45,19 @@ pub trait CloneIn<D: ?Sized> {
     fn clone_in_box(&self) -> std::boxed::Box<D>;
     fn clone_in_arc(&self) -> std::sync::Arc<D>;
     fn clone_in_rc(&self) -> std::rc::Rc<D>;
+}
+
+impl<T> CloneIn<T> for T where T: Clone
+{
+    fn clone_in_box(&self) -> std::boxed::Box<T> {
+        Box::new(self.clone())
+    }
+
+    fn clone_in_arc(&self) -> std::sync::Arc<T> {
+        Arc::new(self.clone())
+    }
+
+    fn clone_in_rc(&self) -> std::rc::Rc<T> {
+        Rc::new(self.clone())
+    }
 }
