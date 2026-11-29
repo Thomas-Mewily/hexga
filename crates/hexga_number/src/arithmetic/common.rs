@@ -211,6 +211,22 @@ where
 }
 */
 
+/// Evaluates something at the coef `t`, like an easing.
+pub trait EvalWithCoef<C>: Sized {
+    type Output;
+
+    /// `coef` is clamped to `0..=1`.
+    fn eval(self, coef: C) -> Self::Output
+    where
+        C: ClampUnit,
+    {
+        self.eval_unclamped(coef.clamp_unit())
+    }
+
+    /// `coef` is not clamped.
+    fn eval_unclamped(self, coef: C) -> Self::Output;
+}
+
 /// Lerp function in a component way.
 pub trait Lerp<C, D = Self>: Sized {
     type Output;

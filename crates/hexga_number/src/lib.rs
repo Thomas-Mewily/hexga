@@ -95,6 +95,7 @@ pub mod traits {
         IterStepDefault,
         IterStepDefaultInclusive,
         IterStepMax,
+        EvalWithCoef,
         Lerp,
         Map,
         MapInto,

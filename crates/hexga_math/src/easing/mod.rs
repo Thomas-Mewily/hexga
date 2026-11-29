@@ -23,7 +23,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{Ease, Eval};
+    pub use super::Ease;
 }
 
 mod back;
@@ -72,22 +72,6 @@ pub fn roundtrip<C: Float>(t: C) -> C {
     if t < C::HALF { t * C::TWO } else { (C::ONE - t) * C::TWO }
 }
 
-/// Evaluates something at the coef `t`, like an [`Easing`].
-pub trait Eval<C>: Sized {
-    type Output;
-
-    /// `t` is clamped to `0..=1`.
-    fn eval(self, t: C) -> Self::Output
-    where
-        C: ClampUnit,
-    {
-        self.eval_unclamped(t.clamp_unit())
-    }
-
-    /// `t` is not clamped.
-    fn eval_unclamped(self, t: C) -> Self::Output;
-}
-
 /// Lerp with an easing, like [`Easing`].
 pub trait Ease<C, D = Self>: Lerp<C, D>
 where
@@ -96,7 +80,7 @@ where
     /// `coef` is clamped to `0..=1` before the easing. The eased coef is not, to keep the overshoot of back, elastic...
     fn ease<E>(self, dest: D, coef: C, easing: E) -> Self::Output
     where
-        E: Eval<C, Output = C>,
+        E: EvalWithCoef<C, Output = C>,
     {
         self.lerp_unclamped(dest, easing.eval(coef))
     }
@@ -104,7 +88,7 @@ where
     /// Nothing is clamped.
     fn ease_unclamped<E>(self, dest: D, coef: C, easing: E) -> Self::Output
     where
-        E: Eval<C, Output = C>,
+        E: EvalWithCoef<C, Output = C>,
     {
         self.lerp_unclamped(dest, easing.eval_unclamped(coef))
     }
@@ -215,7 +199,7 @@ pub enum Easing<C = float> {
     SineInOut,
 }
 
-impl<C> Eval<C> for Easing<C>
+impl<C> EvalWithCoef<C> for Easing<C>
 where
     C: Float,
 {
