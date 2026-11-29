@@ -10,7 +10,7 @@
 //!
 //! Run with `cargo run -p hexga_asset --example sandbox`
 use hexga_asset::prelude::*;
-use hexga_core::prelude::Handle;
+use hexga_core::prelude::CloneHandle;
 use hexga_encoding::prelude::*;
 use hexga_io::prelude::*;
 

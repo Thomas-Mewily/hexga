@@ -1,7 +1,7 @@
 //! The file system is stored inside the assets and files, like an allocator:
 //! the same path in two file systems are two assets.
 use hexga_asset::prelude::*;
-use hexga_core::prelude::{Get, Handle, Length};
+use hexga_core::prelude::{Get, CloneHandle, Length};
 use hexga_io::{FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, prelude::*};
 use std::{fs, time::SystemTime};
 
@@ -9,7 +9,7 @@ use std::{fs, time::SystemTime};
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 struct FolderFs(std::sync::Arc<Path>);
 
-impl Handle for FolderFs {}
+impl CloneHandle for FolderFs {}
 
 impl FolderFs {
     /// The path on the disk.

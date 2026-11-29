@@ -8,7 +8,7 @@ pub struct GMesh<const N: usize = 3> {
     pub vertices: GVec<VertexOf<N>>,
     pub indices: GVec<VertexIndex>,
 }
-impl<const N: usize> Handle for GMesh<N> {}
+impl<const N: usize> CloneHandle for GMesh<N> {}
 
 impl<const N: usize> Default for GMesh<N> {
     fn default() -> Self {

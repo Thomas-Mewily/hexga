@@ -365,7 +365,7 @@ impl<T: ?Sized> Clone for Interned<T>
 }
 
 /// Cloning it only increment its reference count.
-impl<T: ?Sized> Handle for Interned<T> {}
+impl<T: ?Sized> CloneHandle for Interned<T> {}
 
 impl<T: ?Sized> Drop for Interned<T>
 {

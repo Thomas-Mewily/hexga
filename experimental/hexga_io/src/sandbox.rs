@@ -26,7 +26,7 @@ where
 }
 
 /// Cloning it clone its paths: only their reference count with [`InternedPath`] (see [`IoSandboxInternedPath`]).
-impl<P> Handle for IoSandboxOf<P> where P: Deref<Target = Path> + Handle {}
+impl<P> CloneHandle for IoSandboxOf<P> where P: Deref<Target = Path> + CloneHandle {}
 
 /// A sandbox borrowing its paths, like [`Path`] (see [`IoSandboxOf`]).
 pub type IoSandbox<'a> = IoSandboxOf<&'a Path>;

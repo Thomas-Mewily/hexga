@@ -21,7 +21,7 @@ where
     typed: PhantomData<T>,
 }
 
-impl<T> Handle for GBuffer<T> where T: GBufferElement {}
+impl<T> CloneHandle for GBuffer<T> where T: GBufferElement {}
 
 impl<T> Debug for GBuffer<T>
 where

@@ -1,5 +1,5 @@
 use hexga_asset::prelude::*;
-use hexga_core::prelude::Handle;
+use hexga_core::prelude::CloneHandle;
 use hexga_encoding::{FileErrorKind, prelude::*};
 use hexga_io::{FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, prelude::*};
 use std::{fs, sync::RwLock, time::SystemTime};
@@ -139,7 +139,7 @@ fn cursor_of_asset_and_file() {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 struct LinkFs;
 
-impl Handle for LinkFs {}
+impl CloneHandle for LinkFs {}
 
 /// The links of [`LinkFs`] (canonicalized): `(link, target)`.
 static LINKS: RwLock<Vec<(PathBuf, PathBuf)>> = RwLock::new(Vec::new());

@@ -523,7 +523,7 @@ impl FileSystem {
     }
 }
 
-impl Handle for FileSystem {}
+impl CloneHandle for FileSystem {}
 
 impl From<Arc<dyn FileSystemDyn>> for FileSystem {
     fn from(fs: Arc<dyn FileSystemDyn>) -> Self {

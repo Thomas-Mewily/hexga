@@ -137,7 +137,7 @@ fn invalid_sandbox_is_ok_but_fail() {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 struct LinkFs;
 
-impl hexga_core::prelude::Handle for LinkFs {}
+impl hexga_core::prelude::CloneHandle for LinkFs {}
 
 /// The links of [`LinkFs`] (canonicalized): `(link, target)`.
 static LINKS: RwLock<Vec<(PathBuf, PathBuf)>> = RwLock::new(Vec::new());

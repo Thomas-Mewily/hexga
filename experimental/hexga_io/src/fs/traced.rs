@@ -28,7 +28,7 @@ impl<FS: FileSystemDyn> FsPrint<FS> {
 }
 
 /// Cloning it only clone its file system (an [`Arc`](std::sync::Arc) by default).
-impl<FS: FileSystemDyn + Handle> Handle for FsPrint<FS> {}
+impl<FS: FileSystemDyn + CloneHandle> CloneHandle for FsPrint<FS> {}
 
 /// A file system that log every operation of the file system `FS` (and its result), at a [`LogLevel`] ([`LogLevel::Info`] by default),
 /// ex: `fs: read_bytes "a.txt" -> 5 bytes`.
@@ -64,7 +64,7 @@ impl<FS: FileSystemDyn> FsLog<FS> {
 }
 
 /// Cloning it only clone its file system (an [`Arc`](std::sync::Arc) by default).
-impl<FS: FileSystemDyn + Handle> Handle for FsLog<FS> {}
+impl<FS: FileSystemDyn + CloneHandle> CloneHandle for FsLog<FS> {}
 
 /// The path between quotes, as it is displayed (without escaping the `\` of Windows).
 fn quoted(path: &Path) -> String {

@@ -91,7 +91,7 @@ impl<FS: FileSystemDyn> Clone for FsMemory<FS> {
         Self { inner: self.inner.clone() }
     }
 }
-impl<FS: FileSystemDyn> Handle for FsMemory<FS> {}
+impl<FS: FileSystemDyn> CloneHandle for FsMemory<FS> {}
 
 /// The same memory: see [`Arc::ptr_eq`].
 impl<FS: FileSystemDyn> PartialEq for FsMemory<FS> {

@@ -8,7 +8,7 @@ use std::time::SystemTime;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FsGlobal;
 
-impl Handle for FsGlobal {}
+impl CloneHandle for FsGlobal {}
 
 impl FileSystemDynRead for FsGlobal {
     fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {

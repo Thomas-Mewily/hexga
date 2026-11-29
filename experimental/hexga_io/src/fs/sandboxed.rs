@@ -32,7 +32,7 @@ impl<FS: FileSystemDyn + Hash> Hash for FsSandboxed<FS> {
 }
 
 /// Cloning it only clone its file system (an [`Arc`](std::sync::Arc) by default) and an interned sandbox.
-impl<FS: FileSystemDyn + Handle> Handle for FsSandboxed<FS> {}
+impl<FS: FileSystemDyn + CloneHandle> CloneHandle for FsSandboxed<FS> {}
 
 /// Its sandbox (see [`Self::sandbox`]): changing it give the same file system, in another sandbox.
 impl<FS: FileSystemDyn> FileSystemSandboxable for FsSandboxed<FS> {

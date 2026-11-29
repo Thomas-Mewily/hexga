@@ -35,13 +35,13 @@ static GLOBAL: LazyLock<FsCwd> = LazyLock::new(|| FsCwd::with_current_dir(FileSy
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Fs;
 
-impl Handle for Fs {}
+impl CloneHandle for Fs {}
 
 impl Fs {
     /// The current cursor of this thread: the last one begun (see [`Self::scope`]), otherwise the disk ([`FsGlobal`]).
     pub fn current(self) -> FsCwd {
         STACK
-            .try_with(|stack| stack.try_borrow().ok().and_then(|stack| stack.last().map(Handle::clone_handle)))
+            .try_with(|stack| stack.try_borrow().ok().and_then(|stack| stack.last().map(CloneHandle::clone_handle)))
             .ok()
             .flatten()
             .unwrap_or_else(|| GLOBAL.clone_handle())

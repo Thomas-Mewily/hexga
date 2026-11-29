@@ -6,7 +6,7 @@ use hexga::image::ImageBaseOf;
 pub struct GpuTexture {
     pub lib_wgpu: wgpu::Texture,
 }
-impl Handle for GpuTexture {}
+impl CloneHandle for GpuTexture {}
 impl From<wgpu::Texture> for GpuTexture {
     fn from(wgpu: wgpu::Texture) -> Self {
         Self { lib_wgpu: wgpu }

@@ -23,7 +23,7 @@ where
     pub(crate) len: usize,
 }
 
-impl<T> Handle for GVec<T> where T: GBufferElement {}
+impl<T> CloneHandle for GVec<T> where T: GBufferElement {}
 
 impl_gpu_index!([T: GBufferElement] GVec<T>);
 

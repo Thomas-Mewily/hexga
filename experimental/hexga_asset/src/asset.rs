@@ -73,7 +73,7 @@ where
 }
 
 /// Cloning it only increment its reference count: the clones are the same asset.
-impl<T> Handle for Asset<T>
+impl<T> CloneHandle for Asset<T>
 where
     T: Load + Save + Async,
 {
@@ -787,7 +787,7 @@ where
 }
 
 /// Cloning it only increment its weak reference count.
-impl<T> Handle for AssetWeak<T>
+impl<T> CloneHandle for AssetWeak<T>
 where
     T: Load + Save + Async,
 {

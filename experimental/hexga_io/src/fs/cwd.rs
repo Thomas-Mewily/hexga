@@ -28,7 +28,7 @@ impl<FS: FileSystemDyn + Hash> Hash for FsCwd<FS> {
 }
 
 /// Cloning it only clone its file system (an [`Arc`](std::sync::Arc) by default) and an interned path.
-impl<FS: FileSystemDyn + Handle> Handle for FsCwd<FS> {}
+impl<FS: FileSystemDyn + CloneHandle> CloneHandle for FsCwd<FS> {}
 
 impl<FS: FileSystemDyn> FsCwd<FS> {
     /// At the default current directory of the file system (see [`FileSystemDynRead::dyn_default_dir`]): the root (`/`) for a [`FsSandboxed`]
@@ -75,7 +75,7 @@ impl<FS: FileSystemDyn> FsCwd<FS> {
     /// `root` is relative to the current directory if it starts with `.` or `..`, otherwise to the root of the file system.
     pub fn sandboxed(&self, root: &Path) -> FsCwd
     where
-        FS: Handle,
+        FS: CloneHandle,
     {
         self.sandboxed_in(IoSandboxPathBuf::new(root.to_path_buf()))
     }
@@ -83,7 +83,7 @@ impl<FS: FileSystemDyn> FsCwd<FS> {
     /// The same file system, inside of `sandbox` (see [`Self::sandboxed`] for its root), with the current directory at the new root.
     pub fn sandboxed_in(&self, sandbox: IoSandboxPathBuf) -> FsCwd
     where
-        FS: Handle,
+        FS: CloneHandle,
     {
         let root = sandbox.root();
         let root = if is_dotted(root) { self.join(root) } else { root.to_path_buf() };

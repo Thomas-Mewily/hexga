@@ -7,7 +7,7 @@ use std::time::SystemTime;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FsNone;
 
-impl Handle for FsNone {}
+impl CloneHandle for FsNone {}
 
 impl FsNone {
     fn error() -> IoError {
