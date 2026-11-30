@@ -288,7 +288,7 @@ impl<T> HslaOf<T>
 where
     T: Float,
 {
-    pub fn to_rgba_of<R>(self) -> RgbaOf<R>
+    pub fn to_rgba_of<R>(self) -> Rgba<R>
     where
         R: Primitive,
         R: CastRangeFrom<T>,
@@ -332,7 +332,7 @@ where
                 hue_to_rgb(p, q, self.h - T::ONE / T::THREE),
             )
         };
-        RgbaOf::from_array([r, g, b, self.a].cast_range_into())
+        Rgba::from_array([r, g, b, self.a].cast_range_into())
     }
 
     pub fn to_hsla_of<R>(self) -> HslaOf<R>
@@ -373,7 +373,7 @@ where
     const PINK: Self = Self::hsl(T::COLOR_300_DIV_360, T::ONE, T::COLOR_270_DIV_360);
     const GLACE: Self = Self::hsl(T::COLOR_180_DIV_360, T::ONE, T::COLOR_270_DIV_360);
 
-    fn to_rgba_of<R>(self) -> RgbaOf<R>
+    fn to_rgba_of<R>(self) -> Rgba<R>
     where
         R: Primitive + CastRangeFrom<Self::Component>,
     {
@@ -393,10 +393,10 @@ where
     fn from_rgba_u16(rgba: RgbaU16) -> Self {
         rgba.to_hsla_of()
     }
-    fn from_rgba_f32(rgba: RgbaOf<f32>) -> Self {
+    fn from_rgba_f32(rgba: Rgba<f32>) -> Self {
         rgba.to_hsla_of()
     }
-    fn from_rgba_f64(rgba: RgbaOf<f64>) -> Self {
+    fn from_rgba_f64(rgba: Rgba<f64>) -> Self {
         rgba.to_hsla_of()
     }
     fn from_rgba_float(rgba: RgbaFloat) -> Self {

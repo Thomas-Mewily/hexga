@@ -1,5 +1,5 @@
 use ::image::{
-    ColorType, DynamicImage, GenericImageView, ImageEncoder, ImageFormat, Rgba,
+    ColorType, DynamicImage, GenericImageView, ImageEncoder, ImageFormat,
     codecs::{bmp::BmpEncoder, gif::GifEncoder, ico::IcoEncoder, jpeg::JpegEncoder, png::PngEncoder, webp::WebPEncoder},
 };
 use hexga_encoding::{DeducedExtension, MediaType};
@@ -199,7 +199,7 @@ where
     W: Write,
     Idx: Integer,
     A: Allocator + Clone,
-    C: BitAllUsed + IColor<ToRgba<u8> = RgbaOf<u8>>,
+    C: BitAllUsed + IColor<ToRgba<u8> = Rgba<u8>>,
     u8: CastRangeFrom<C::Component>,
 {
     let unknow_extension = || EncodeError::save_unsupported_extension::<Image>(extension.map(|e| e.to_owned().into()));
@@ -308,7 +308,7 @@ impl_save_policy!(ColorF32, |image, writer, extension| save_to_writer(image, wri
 impl_save_policy!(ColorF64, |image, writer, extension| save_to_writer(&image.to_rgba_f32(), writer, extension, ColorType::Rgba32F));
 impl_save_policy!(HslaF32, |image, writer, extension| save_to_writer(&image.to_rgba_f32(), writer, extension, ColorType::Rgba32F));
 impl_save_policy!(HslaF64, |image, writer, extension| save_to_writer(&image.to_rgba_f32(), writer, extension, ColorType::Rgba32F));
-impl_save_policy!(RgbaOf<bool>, |image, writer, extension| {
+impl_save_policy!(Rgba<bool>, |image, writer, extension| {
     let image: ImageBaseOf<ColorU8, Idx, A> = image.cast_range_into();
     save_to_writer(&image, writer, extension, ColorType::Rgba8)
 });
@@ -365,7 +365,7 @@ impl_load_policy!(ColorU16, |reader, extension| load_from_reader(reader, extensi
     ImageBaseOf::from_vec(size, pixels).ok_or_else(|| EncodeError::custom("Invalid bytes len"))
 }));
 
-impl_load_policy!(RgbaOf<bool>, |reader, extension| load_from_reader(reader, extension, |img, size| {
+impl_load_policy!(Rgba<bool>, |reader, extension| load_from_reader(reader, extension, |img, size| {
     let channels = match img {
         DynamicImage::ImageRgba8(rgba8) => rgba8,
         x => x.to_rgba8(),
@@ -382,7 +382,7 @@ impl_load_policy!(RgbaOf<bool>, |reader, extension| load_from_reader(reader, ext
             .as_chunks::<4>()
             .0
             .iter()
-            .map(|c| RgbaOf::<bool>::rgba(c[0] != 0, c[1] != 0, c[2] != 0, c[3] != 0)),
+            .map(|c| Rgba::<bool>::rgba(c[0] != 0, c[1] != 0, c[2] != 0, c[3] != 0)),
     );
     ImageBaseOf::from_vec(size, pixels).ok_or_else(|| EncodeError::custom("Invalid bytes len"))
 }));

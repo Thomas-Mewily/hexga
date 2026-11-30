@@ -521,7 +521,7 @@ where
     f64: CastRangeFrom<<T as IColor>::Component>,
 {
     fn convert(self) -> wgpu::Color {
-        let RgbaOf { r, g, b, a } = IColor::to_rgba_of::<f64>(self);
+        let Rgba { r, g, b, a } = IColor::to_rgba_of::<f64>(self);
         wgpu::Color { r, g, b, a }
     }
 }

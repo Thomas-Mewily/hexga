@@ -30,7 +30,7 @@ pub type GRect3 = GRectangle<3>;
 pub type GRect4 = GRectangle<4>;
 
 pub type GColor = GRgba;
-pub type GRgba = RgbaOf<Gfloat>;
+pub type GRgba = Rgba<Gfloat>;
 pub type GHsla = HslaOf<Gfloat>;
 
 pub type GMatrix<const ROW: usize, const COL: usize> = Matrix<Gfloat, ROW, COL>;

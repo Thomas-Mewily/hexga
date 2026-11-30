@@ -15,6 +15,6 @@ fn main() {
 
     assert_eq!(rgba(1.0f32, 0.5, 0.25, 0.).to_u8_range(), rgba(255u8, 127, 63, 0));
 
-    let img_f32: ImageOf<RgbaOf<f32>> = ImageOf::<RgbaOf<f32>>::from_fn((4, 4), |(_x, _y)| RgbaOf::<f32>::RED);
+    let img_f32: ImageOf<Rgba<f32>> = ImageOf::<Rgba<f32>>::from_fn((4, 4), |(_x, _y)| Rgba::<f32>::RED);
     let _img_u8 = img_f32.to_u8_range();
 }

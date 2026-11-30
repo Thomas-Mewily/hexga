@@ -1,15 +1,14 @@
 use super::*;
 
-pub type Rgba = RgbaFloat;
-pub type RgbaFloat = RgbaOf<float>;
-pub type RgbaU8 = RgbaOf<u8>;
-pub type RgbaU16 = RgbaOf<u16>;
-pub type RgbaF32 = RgbaOf<f32>;
-pub type RgbaF64 = RgbaOf<f64>;
+pub type RgbaFloat = Rgba;
+pub type RgbaU8  = Rgba<u8>;
+pub type RgbaU16 = Rgba<u16>;
+pub type RgbaF32 = Rgba<f32>;
+pub type RgbaF64 = Rgba<f64>;
 
 #[math_vec]
 #[repr(C)]
-pub struct RgbaOf<T> {
+pub struct Rgba<T=float> {
     /// Red
     pub r: T,
     /// Green
@@ -21,7 +20,7 @@ pub struct RgbaOf<T> {
 }
 
 #[allow(dead_code)]
-impl<T> RgbaOf<T> {
+impl<T> Rgba<T> {
     pub const fn new(red: T, green: T, blue: T, alpha: T) -> Self {
         Self {
             r: red,
@@ -194,76 +193,76 @@ impl<T> RgbaOf<T> {
     }
 }
 
-impl<T> From<(T, T, T, T)> for RgbaOf<T> {
+impl<T> From<(T, T, T, T)> for Rgba<T> {
     fn from(value: (T, T, T, T)) -> Self {
-        RgbaOf::rgba(value.0, value.1, value.2, value.3)
+        Rgba::rgba(value.0, value.1, value.2, value.3)
     }
 }
-impl<T> From<RgbaOf<T>> for (T, T, T, T) {
-    fn from(value: RgbaOf<T>) -> Self {
+impl<T> From<Rgba<T>> for (T, T, T, T) {
+    fn from(value: Rgba<T>) -> Self {
         (value.r, value.g, value.b, value.a)
     }
 }
 
-impl<T> From<(T, T, T)> for RgbaOf<T>
+impl<T> From<(T, T, T)> for Rgba<T>
 where
     T: RangeDefault,
 {
     fn from(value: (T, T, T)) -> Self {
-        RgbaOf::rgb(value.0, value.1, value.2)
+        Rgba::rgb(value.0, value.1, value.2)
     }
 }
-impl<T> From<RgbaOf<T>> for (T, T, T) {
-    fn from(value: RgbaOf<T>) -> Self {
+impl<T> From<Rgba<T>> for (T, T, T) {
+    fn from(value: Rgba<T>) -> Self {
         (value.r, value.g, value.b)
     }
 }
 
-impl<T> From<[T; 3]> for RgbaOf<T>
+impl<T> From<[T; 3]> for Rgba<T>
 where
     T: RangeDefault,
 {
     fn from(value: [T; 3]) -> Self {
         let [r, g, b] = value;
-        RgbaOf::rgb(r, g, b)
+        Rgba::rgb(r, g, b)
     }
 }
-impl<T> From<RgbaOf<T>> for [T; 3] {
-    fn from(value: RgbaOf<T>) -> Self {
+impl<T> From<Rgba<T>> for [T; 3] {
+    fn from(value: Rgba<T>) -> Self {
         [value.r, value.g, value.b]
     }
 }
 
-impl<T> From<Vector4<T>> for RgbaOf<T> {
+impl<T> From<Vector4<T>> for Rgba<T> {
     fn from(value: Vector4<T>) -> Self {
         let [r, g, b, a] = value.to_array();
-        RgbaOf::rgba(r, g, b, a)
+        Rgba::rgba(r, g, b, a)
     }
 }
-impl<T> From<RgbaOf<T>> for Vector4<T> {
-    fn from(value: RgbaOf<T>) -> Self {
+impl<T> From<Rgba<T>> for Vector4<T> {
+    fn from(value: Rgba<T>) -> Self {
         let [x, y, z, w] = value.into();
         vector4(x, y, z, w)
     }
 }
 
-impl<T> From<Vector3<T>> for RgbaOf<T>
+impl<T> From<Vector3<T>> for Rgba<T>
 where
     T: RangeDefault,
 {
     fn from(value: Vector3<T>) -> Self {
         let [r, g, b] = value.to_array();
-        RgbaOf::rgb(r, g, b)
+        Rgba::rgb(r, g, b)
     }
 }
-impl<T> From<RgbaOf<T>> for Vector3<T> {
-    fn from(value: RgbaOf<T>) -> Self {
+impl<T> From<Rgba<T>> for Vector3<T> {
+    fn from(value: Rgba<T>) -> Self {
         let [x, y, z, _] = value.into();
         vector3(x, y, z)
     }
 }
 
-impl<T> Default for RgbaOf<T>
+impl<T> Default for Rgba<T>
 where
     T: Primitive,
 {
@@ -277,11 +276,11 @@ where
     }
 }
 
-impl<T> RgbaOf<T>
+impl<T> Rgba<T>
 where
     T: Primitive,
 {
-    pub fn to_rgba_of<R>(self) -> RgbaOf<R>
+    pub fn to_rgba_of<R>(self) -> Rgba<R>
     where
         R: Primitive + CastRangeFrom<T>,
     {
@@ -337,7 +336,7 @@ where
     }
 }
 
-impl<T> IColor for RgbaOf<T>
+impl<T> IColor for Rgba<T>
 where
     T: Primitive,
 {
@@ -382,7 +381,7 @@ where
     const PINK: Self = Self::rgb(T::RANGE_MAX, T::RANGE_HALF, T::RANGE_MAX);
     const GLACE: Self = Self::rgb(T::RANGE_HALF, T::RANGE_MAX, T::RANGE_MAX);
 
-    fn to_rgba_of<R>(self) -> RgbaOf<R>
+    fn to_rgba_of<R>(self) -> Rgba<R>
     where
         R: Primitive + CastRangeFrom<Self::Component>,
     {
@@ -402,10 +401,10 @@ where
     fn from_rgba_u16(rgba: RgbaU16) -> Self {
         rgba.to_rgba_of()
     }
-    fn from_rgba_f32(rgba: RgbaOf<f32>) -> Self {
+    fn from_rgba_f32(rgba: Rgba<f32>) -> Self {
         rgba.to_rgba_of()
     }
-    fn from_rgba_f64(rgba: RgbaOf<f64>) -> Self {
+    fn from_rgba_f64(rgba: Rgba<f64>) -> Self {
         rgba.to_rgba_of()
     }
     fn from_rgba_float(rgba: RgbaFloat) -> Self {
@@ -452,13 +451,13 @@ impl<T> ToColorComposite for ColorRgbaOf<T> where T: Primitive
 }
 */
 
-pub const fn rgba<T>(red: T, green: T, blue: T, alpha: T) -> RgbaOf<T> {
-    RgbaOf::rgba(red, green, blue, alpha)
+pub const fn rgba<T>(red: T, green: T, blue: T, alpha: T) -> Rgba<T> {
+    Rgba::rgba(red, green, blue, alpha)
 }
 /// Alpha is at max
-pub const fn rgb<T>(red: T, green: T, blue: T) -> RgbaOf<T>
+pub const fn rgb<T>(red: T, green: T, blue: T) -> Rgba<T>
 where
     T: RangeDefault,
 {
-    RgbaOf::rgb(red, green, blue)
+    Rgba::rgb(red, green, blue)
 }

@@ -113,19 +113,19 @@ where
 }
 
 // Hack, waiting for specialization to impl ToColor for Rgba (impl Map) and Hsla (impl Map) and for every type T that also impl Map.
-impl<P> ToColor<P> for RgbaOf<P>
+impl<P> ToColor<P> for Rgba<P>
 where
     P: Primitive,
 {
     type ToRgba<R>
-        = RgbaOf<R>
+        = Rgba<R>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
     where
         R: Primitive + CastRangeFrom<P>,
     {
-        RgbaOf::to_rgba_of(*self)
+        Rgba::to_rgba_of(*self)
     }
 
     type ToHsla<R>
@@ -136,7 +136,7 @@ where
     where
         R: Float + CastRangeFrom<P>,
     {
-        RgbaOf::to_hsla_of(*self)
+        Rgba::to_hsla_of(*self)
     }
 }
 impl<T> ToColor<T> for HslaOf<T>
@@ -144,7 +144,7 @@ where
     T: Float,
 {
     type ToRgba<R>
-        = RgbaOf<R>
+        = Rgba<R>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
@@ -567,7 +567,7 @@ pub trait IColor: Sized + ToColor<Self::Component> //+ ToColor<Self::Component> 
     }
     */
 
-    fn to_rgba_of<R>(self) -> RgbaOf<R>
+    fn to_rgba_of<R>(self) -> Rgba<R>
     where
         R: Primitive + CastRangeFrom<Self::Component>;
     fn to_hsla_of<R>(self) -> HslaOf<R>
@@ -576,8 +576,8 @@ pub trait IColor: Sized + ToColor<Self::Component> //+ ToColor<Self::Component> 
 
     fn from_rgba_u8(rgba: RgbaU8) -> Self;
     fn from_rgba_u16(rgba: RgbaU16) -> Self;
-    fn from_rgba_f32(rgba: RgbaOf<f32>) -> Self;
-    fn from_rgba_f64(rgba: RgbaOf<f64>) -> Self;
+    fn from_rgba_f32(rgba: Rgba<f32>) -> Self;
+    fn from_rgba_f64(rgba: Rgba<f64>) -> Self;
     fn from_rgba_float(rgba: RgbaFloat) -> Self;
 
     /*
@@ -598,11 +598,11 @@ pub trait IColor: Sized + ToColor<Self::Component> //+ ToColor<Self::Component> 
 
 impl<S, T, const N: usize> ArrayToColor<T, N> for S where S: Array<T, N> {}
 pub trait ArrayToColor<T, const N: usize>: Array<T, N> {
-    fn to_rgba(self) -> RgbaOf<T>
+    fn to_rgba(self) -> Rgba<T>
     where
         T: Default,
     {
-        RgbaOf::from_array(self.to_array_resized())
+        Rgba::from_array(self.to_array_resized())
     }
     fn to_hlsa(self) -> HslaOf<T>
     where

@@ -142,7 +142,7 @@ where
 {
     const VERTEX_FORMAT: WgpuVertexFormat = <[T; N]>::VERTEX_FORMAT;
 }
-impl<T> WgpuVertex for RgbaOf<T>
+impl<T> WgpuVertex for Rgba<T>
 where
     [T; 4]: WgpuVertex,
 {
