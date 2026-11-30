@@ -92,7 +92,7 @@ impl GetCamera for DrawParam {
 }
 
 impl SetCamera for DrawParam {
-    fn set_camera(&mut self, camera: CameraOf<f32>) -> &mut Self {
+    fn set_camera(&mut self, camera: Camera<f32>) -> &mut Self {
         self.camera = camera;
         self
     }

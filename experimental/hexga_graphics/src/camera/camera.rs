@@ -8,29 +8,29 @@ where
     fn have_depth(&self) -> bool;
     //fn viewport(&self) -> Option<Rect2i>;
 
-    fn camera(&self) -> CameraOf<F> {
-        CameraOf {
+    fn camera(&self) -> Camera<F> {
+        Camera {
             matrix: self.matrix(),
             depth: self.have_depth(),
         }
     }
 
     /*
-    fn push(&self) where Camera : CastFrom<CameraOf<F>>, Self:Sized
+    fn push(&self) where Camera : CastFrom<Camera<F>>, Self:Sized
     {
         Cam.push_cam(self);
     }
-    fn pop(&self) where Camera : CastFrom<CameraOf<F>>, Self:Sized
+    fn pop(&self) where Camera : CastFrom<Camera<F>>, Self:Sized
     {
         Cam.pop_cam();
     }
-    fn scope<S>(&self, scope:S) where S: FnOnce(), Camera : CastFrom<CameraOf<F>>, Self:Sized
+    fn scope<S>(&self, scope:S) where S: FnOnce(), Camera : CastFrom<Camera<F>>, Self:Sized
     {
         Cam.scope_cam(self, scope);
     }*/
 }
 pub trait SetCamera<F = float>: SetMatrix<F, 4, 4> {
-    fn set_camera(&mut self, camera: CameraOf<F>) -> &mut Self;
+    fn set_camera(&mut self, camera: Camera<F>) -> &mut Self;
 }
 
 pub type Camera3D = Camera3DOf<float>;
@@ -43,7 +43,7 @@ where
     pub pos: Vector3<F>,
     pub target: Vector3<F>,
     pub up: Vector3<F>,
-    pub perspective: CameraPerspectiveOf<F>,
+    pub perspective: CameraPerspective<F>,
     pub viewport: Option<Rect2i>,
 }
 
@@ -64,33 +64,31 @@ where
     }
 }
 
-pub type CameraPerspective = CameraPerspectiveOf<float>;
-
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct CameraPerspectiveOf<F>
+pub struct CameraPerspective<F = float>
 where
     F: Float,
 {
     pub aspect: F,
-    pub fovy: AngleOf<F>,
+    pub fovy: Angle<F>,
     pub znear: F,
     pub zfar: F,
 }
 /*
-impl<F> Default for CameraPerspectiveOf<F> where F:Float
+impl<F> Default for CameraPerspective<F> where F:Float
 {
     fn default() -> Self
     {
-        Self { aspect: (16. / 9.).cast_into(), fovy: AngleOf::from_degree(F::cast_from(45.)), znear: F::cast_from(0.1), zfar: F::cast_from(100.0) }
+        Self { aspect: (16. / 9.).cast_into(), fovy: Angle::from_degree(F::cast_from(45.)), znear: F::cast_from(0.1), zfar: F::cast_from(100.0) }
     }
 }*/
-impl<F> From<CameraPerspectiveOf<F>> for Matrix4<F>
+impl<F> From<CameraPerspective<F>> for Matrix4<F>
 where
     F: Float,
 {
     // Based on https://docs.rs/cgmath/latest/src/cgmath/projection.rs.html#108
-    fn from(p: CameraPerspectiveOf<F>) -> Self {
-        debug_assert!(p.fovy > AngleOf::ZERO && p.fovy < AngleOf::HALF);
+    fn from(p: CameraPerspective<F>) -> Self {
+        debug_assert!(p.fovy > Angle::ZERO && p.fovy < Angle::HALF);
         debug_assert!(p.aspect != F::ZERO);
         debug_assert!(p.znear > F::ZERO && p.zfar > F::ZERO && p.zfar != p.znear);
 
@@ -148,14 +146,12 @@ where
     }
 }
 
-pub type Camera = CameraOf<float>;
-
 #[derive(Clone, Copy, PartialEq)]
-pub struct CameraOf<F = float> {
+pub struct Camera<F = float> {
     pub matrix: Matrix4<F>,
     pub depth: bool,
 }
-impl<F> Debug for CameraOf<F>
+impl<F> Debug for Camera<F>
 where
     F: Debug,
 {
@@ -163,33 +159,33 @@ where
         f.debug_struct("Camera").field("matrix", &self.matrix).field("depth", &self.depth).finish()
     }
 }
-impl<T> Map for CameraOf<T> {
+impl<T> Map for Camera<T> {
     type Item = T;
     fn map<F>(self, f: F) -> Self
     where
         F: FnMut(T) -> T,
     {
-        CameraOf {
+        Camera {
             matrix: self.matrix.map(f),
             depth: self.depth,
         }
     }
 }
-impl<T> MapInto for CameraOf<T> {
+impl<T> MapInto for Camera<T> {
     type Item = T;
-    type WithType<R> = CameraOf<R>;
+    type WithType<R> = Camera<R>;
     fn map_into<F, R>(self, f: F) -> Self::WithType<R>
     where
         F: FnMut(T) -> R,
     {
-        CameraOf {
+        Camera {
             matrix: self.matrix.map_into(f),
             depth: self.depth,
         }
     }
 }
 
-impl<F> GetPosition<F, 3> for CameraOf<F>
+impl<F> GetPosition<F, 3> for Camera<F>
 where
     F: Float,
 {
@@ -197,7 +193,7 @@ where
         self.matrix.pos()
     }
 }
-impl<F> SetPosition<F, 3> for CameraOf<F>
+impl<F> SetPosition<F, 3> for Camera<F>
 where
     F: Float,
 {
@@ -206,7 +202,7 @@ where
         self
     }
 }
-impl<F> GetScale<F, 3> for CameraOf<F>
+impl<F> GetScale<F, 3> for Camera<F>
 where
     F: Float,
 {
@@ -214,7 +210,7 @@ where
         self.matrix.scale()
     }
 }
-impl<F> SetScale<F, 3> for CameraOf<F>
+impl<F> SetScale<F, 3> for Camera<F>
 where
     F: Float,
 {
@@ -223,34 +219,34 @@ where
         self
     }
 }
-impl<F> RotateX<F> for CameraOf<F>
+impl<F> RotateX<F> for Camera<F>
 where
     F: Float,
 {
-    fn rotate_x(&mut self, angle: AngleOf<F>) -> &mut Self {
+    fn rotate_x(&mut self, angle: Angle<F>) -> &mut Self {
         self.matrix.rotate_x(angle);
         self
     }
 }
-impl<F> RotateY<F> for CameraOf<F>
+impl<F> RotateY<F> for Camera<F>
 where
     F: Float,
 {
-    fn rotate_y(&mut self, angle: AngleOf<F>) -> &mut Self {
+    fn rotate_y(&mut self, angle: Angle<F>) -> &mut Self {
         self.matrix.rotate_y(angle);
         self
     }
 }
-impl<F> RotateZ<F> for CameraOf<F>
+impl<F> RotateZ<F> for Camera<F>
 where
     F: Float,
 {
-    fn rotate_z(&mut self, angle: AngleOf<F>) -> &mut Self {
+    fn rotate_z(&mut self, angle: Angle<F>) -> &mut Self {
         self.matrix.rotate_z(angle);
         self
     }
 }
-impl<F> GetMatrix<F, 4, 4> for CameraOf<F>
+impl<F> GetMatrix<F, 4, 4> for Camera<F>
 where
     F: Float,
 {
@@ -258,7 +254,7 @@ where
         self.matrix
     }
 }
-impl<F> SetMatrix<F, 4, 4> for CameraOf<F>
+impl<F> SetMatrix<F, 4, 4> for Camera<F>
 where
     F: Float,
 {
@@ -268,7 +264,7 @@ where
     }
 }
 
-impl<F> CameraOf<F>
+impl<F> Camera<F>
 where
     F: Float,
 {
@@ -292,7 +288,7 @@ where
         Self { depth, ..self }
     }
 }
-impl<F> Default for CameraOf<F>
+impl<F> Default for Camera<F>
 where
     F: Float,
 {
@@ -300,7 +296,7 @@ where
         Self::CAMERA_3D
     }
 }
-impl<F> GetCamera<F> for CameraOf<F>
+impl<F> GetCamera<F> for Camera<F>
 where
     F: Float,
 {

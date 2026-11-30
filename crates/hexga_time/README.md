@@ -20,7 +20,7 @@ println!("{t}"); // 1min 30s
 ```
 
 Uses `float` as its underlying representation (the precision can be changed with the `float_are_*_bits` feature flags).
-See `TimeOf<T>` to use your own precision.
+See `Time<T>` to use your own precision.
 
 ## Main Hexga crate
 

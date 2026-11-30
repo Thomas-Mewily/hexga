@@ -1,4 +1,4 @@
-/// This module provides a generic 2D angle type `AngleOf<T>` that supports units such as degrees, radians, and turns.
+/// This module provides a generic 2D angle type `Angle<T>` that supports units such as degrees, radians, and turns.
 ///
 /// # Features
 /// - Conversion between degrees, radians, and turns.
@@ -17,28 +17,20 @@ use super::*;
 new_unit!(
     /// 2D Angle, support degree, radian, turn...
     ///
-    /// Provides conversion to other angle units
-    AngleOf
+    /// Provides conversion to other angle units.
+    ///
+    /// Uses `float` as its underlying representation by default.
+    Angle = float
 );
 
-/// 2D Angle, support degree, radian, turn...
-///
-/// Provides conversion to other angle units
-///
-///
-/// Uses `float` as its underlying representation.
-///
-/// See [`AngleOf`] to use your own precision.
-pub type Angle = AngleOf<float>;
-
-pub trait ToAngle<T>: ToAngleComposite<Output = AngleOf<T>>
+pub trait ToAngle<T>: ToAngleComposite<Output = Angle<T>>
 where
     T: CastIntoFloat,
 {
 }
 impl<S, T> ToAngle<T> for S
 where
-    S: ToAngleComposite<Output = AngleOf<T>>,
+    S: ToAngleComposite<Output = Angle<T>>,
     T: CastIntoFloat,
 {
 }
@@ -79,7 +71,7 @@ where
 */
 
 #[cfg(feature = "serde")]
-impl<T> Serialize for AngleOf<T>
+impl<T> Serialize for Angle<T>
 where
     T: Float + Serialize,
 {
@@ -110,7 +102,7 @@ enum AngleInput<T> where T: Float
 */
 
 #[cfg(feature = "serde")]
-impl<'de, T> Deserialize<'de> for AngleOf<T>
+impl<'de, T> Deserialize<'de> for Angle<T>
 where
     T: Float + Deserialize<'de>,
 {
@@ -155,15 +147,15 @@ where
     }
 }
 
-impl<T: Float> AngleOf<T> {
+impl<T: Float> Angle<T> {
     /// `360°`
-    pub const FULL: Self = AngleOf(T::TWO_PI);
+    pub const FULL: Self = Angle(T::TWO_PI);
     /// `180°`
-    pub const HALF: Self = AngleOf(T::PI);
+    pub const HALF: Self = Angle(T::PI);
     /// `180°`
-    pub const FLAT: Self = AngleOf(T::PI);
+    pub const FLAT: Self = Angle(T::PI);
     /// `90°`
-    pub const RIGHT: Self = AngleOf(T::HALF_PI);
+    pub const RIGHT: Self = Angle(T::HALF_PI);
 
     pub fn from_radian(rad: T) -> Self {
         Self(rad)
@@ -302,7 +294,7 @@ impl<T: Float> AngleOf<T> {
     }
 }
 
-impl<T: Float> Debug for AngleOf<T>
+impl<T: Float> Debug for Angle<T>
 where
     T: Debug,
 {
@@ -310,7 +302,7 @@ where
         write!(f, "{:?}°", self.degree())
     }
 }
-impl<T: Float> Display for AngleOf<T>
+impl<T: Float> Display for Angle<T>
 where
     T: Display,
 {
@@ -319,7 +311,7 @@ where
     }
 }
 
-impl<T: Float> RangeDefault for AngleOf<T> {
+impl<T: Float> RangeDefault for Angle<T> {
     const RANGE_MIN: Self = Self::ZERO;
     const RANGE_HALF: Self = Self::FLAT;
     const RANGE_MAX: Self = Self::FULL;
@@ -327,16 +319,16 @@ impl<T: Float> RangeDefault for AngleOf<T> {
 }
 
 /*
-impl<T:Float> AngleOf<T>
+impl<T:Float> Angle<T>
 {
     pub fn fmt_degree_with_optional_precision(self, precision : Option<T>) -> DisplayAngleDegree { DisplayAngleDegree { angle: self, precision }}
     pub fn fmt_degree_with_precision(self, precision : float) -> DisplayAngleDegree { self.fmt_degree_with_optional_precision(Some(precision)) }
     pub fn fmt_degree(self) -> DisplayAngleDegree { self.fmt_degree_with_optional_precision(None) }
 }
-impl<T:Float> Display for AngleOf<T> where T:Float { fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult { self.fmt_degree_with_precision(360.).fmt(f) }}
+impl<T:Float> Display for Angle<T> where T:Float { fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult { self.fmt_degree_with_precision(360.).fmt(f) }}
 
 #[derive(Clone, Copy)]
-pub struct DisplayAngleDegree{ angle : AngleOf, precision : Option<T> }
+pub struct DisplayAngleDegree{ angle : Angle, precision : Option<T> }
 impl<T:Float> Display for DisplayAngleDegree {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult
     {

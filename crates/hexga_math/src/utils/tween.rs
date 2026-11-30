@@ -9,8 +9,8 @@ pub struct Tween<T, F : Float = float> {
     pub from: T,
     pub dest: T,
 
-    pub begin: TimeOf<F>,
-    pub duration: DurationOf<F>,
+    pub begin: Time<F>,
+    pub duration: Duration<F>,
 
     pub ease: Easing<F>,
 }
@@ -25,12 +25,12 @@ where
         Self { from: val, dest: val, begin: zero(), duration: zero(), ease: ___() }
     }
 
-    pub fn end(&self) -> TimeOf<F> {
+    pub fn end(&self) -> Time<F> {
         self.begin + self.duration
     }
 
     /// Animates from the current value to `dest`, starting at `time`.
-    pub fn animate_to(&mut self, time: TimeOf<F>, dest: T) -> &mut Self {
+    pub fn animate_to(&mut self, time: Time<F>, dest: T) -> &mut Self {
         self.from = self.get(time);
         self.dest = dest;
         self.begin = time;
@@ -38,13 +38,13 @@ where
     }
 
     /// The progress at `time`: `0.` at the beginning, `1.` at the end. Not clamped.
-    pub fn time_to_coef(&self, time: TimeOf<F>) -> F {
+    pub fn time_to_coef(&self, time: Time<F>) -> F {
         let duration = self.duration.secs();
         if duration.is_zero() { F::ONE } else { (time - self.begin).secs() / duration }
     }
 
     /// The value at `time`.
-    pub fn get(&self, time: TimeOf<F>) -> T {
+    pub fn get(&self, time: Time<F>) -> T {
         self.get_from_coef(self.time_to_coef(time))
     }
 

@@ -983,7 +983,7 @@ where
     Self: HaveZ<Vector<T, N>> + Zero + Mul<Self, Output = Self>,
     T: Float,
 {
-    fn rotate_x(&mut self, angle: AngleOf<T>) -> &mut Self {
+    fn rotate_x(&mut self, angle: Angle<T>) -> &mut Self {
         *self = Self::from_rotation_x(angle) * (*self);
         self
     }
@@ -994,7 +994,7 @@ where
     Self: HaveZ<Vector<T, N>> + Zero + Mul<Self, Output = Self>,
     T: Float,
 {
-    fn rotate_y(&mut self, angle: AngleOf<T>) -> &mut Self {
+    fn rotate_y(&mut self, angle: Angle<T>) -> &mut Self {
         *self = Self::from_rotation_y(angle) * (*self);
         self
     }
@@ -1005,7 +1005,7 @@ where
     Self: HaveY<Vector<T, N>> + Zero + Mul<Self, Output = Self>,
     T: Float,
 {
-    fn rotate_z(&mut self, angle: AngleOf<T>) -> &mut Self {
+    fn rotate_z(&mut self, angle: Angle<T>) -> &mut Self {
         *self = Self::from_rotation_z(angle) * (*self);
         self
     }
@@ -1119,7 +1119,7 @@ where
     Self: HaveZ<Vector<T, N>> + Zero,
     T: Float,
 {
-    pub fn from_rotation_axis(axis: Vector3<T>, angle: AngleOf<T>) -> Self {
+    pub fn from_rotation_axis(axis: Vector3<T>, angle: Angle<T>) -> Self {
         let (sin, cos) = angle.sin_cos();
         let axis = axis.normalized();
         let axis_sin = axis * sin;
@@ -1146,7 +1146,7 @@ where
         r
     }
 
-    pub fn from_rotation_x(angle: AngleOf<T>) -> Self {
+    pub fn from_rotation_x(angle: Angle<T>) -> Self {
         let (sina, cosa) = angle.sin_cos();
         let mut r = Self::IDENTITY;
 
@@ -1157,7 +1157,7 @@ where
         r
     }
 
-    pub fn from_rotation_y(angle: AngleOf<T>) -> Self {
+    pub fn from_rotation_y(angle: Angle<T>) -> Self {
         let (sina, cosa) = angle.sin_cos();
         let mut r = Self::IDENTITY;
 
@@ -1174,7 +1174,7 @@ where
     Self: HaveY<Vector<T, N>> + Zero,
     T: Float,
 {
-    pub fn from_rotation_z(angle: AngleOf<T>) -> Self {
+    pub fn from_rotation_z(angle: Angle<T>) -> Self {
         let (sina, cosa) = angle.sin_cos();
         let mut r = Self::IDENTITY;
 
