@@ -1,11 +1,15 @@
 
 // Also see
 // https://github.com/bevyengine/bevy-crate-reservations/blob/main/reserved_crates
+// reserve-namespace --dry-run=false --delay 610
 action
 ai
 animation
 ansi_color
 async
+spatial
+compress
+compression
 audio
 base
 behavior

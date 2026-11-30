@@ -6,7 +6,7 @@ pub(crate) mod prelude {
 
 pub trait Load: Sized + for<'de> CfgDeserialize<'de> {
     fn load_custom_extensions() -> impl Iterator<Item = &'static extension> {
-        std::iter::empty()
+        <DefaultPolicy as LoadPolicy<Self>>::load_custom_extensions()
     }
     fn load_prefered_extension() -> &'static extension {
         Self::load_custom_extensions().next().unwrap_or(Extension::PREFERED)
@@ -29,8 +29,7 @@ pub trait Load: Sized + for<'de> CfgDeserialize<'de> {
     where
         R: Read,
     {
-        let _ = (reader, extension);
-        Err(EncodeError::Unimplemented)
+        <DefaultPolicy as LoadPolicy<Self>>::load_from_reader_with_custom_extension(reader, extension)
     }
 }
 

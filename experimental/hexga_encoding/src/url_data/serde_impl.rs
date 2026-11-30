@@ -41,7 +41,7 @@ pub trait UrlSerializer: Serializer {
 
 impl<F> UrlSerializer for F where F: Serializer {}
 
-pub(crate) struct BytesVisitor;
+pub struct BytesVisitor;
 
 impl<'de> Visitor<'de> for BytesVisitor {
     type Value = Vec<u8>;
@@ -65,7 +65,7 @@ impl<'de> Visitor<'de> for BytesVisitor {
     }
 }
 
-pub(crate) struct StringVisitor;
+pub struct StringVisitor;
 
 impl<'de> Visitor<'de> for StringVisitor {
     type Value = String;

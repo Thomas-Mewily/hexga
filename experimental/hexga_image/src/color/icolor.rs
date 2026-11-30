@@ -224,14 +224,15 @@ where
         converted
     }
 }
-impl<P, T, Idx, const N: usize, A: Allocator + Clone> ToColor<P> for GridOf<T, Idx, N, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
+    B: GridBijection<Idx, N>,
     T: ToColor<P>,
     P: Primitive,
 {
     type ToRgba<R>
-        = GridOf<T::ToRgba<R>, Idx, N, A>
+        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
@@ -242,7 +243,7 @@ where
     }
 
     type ToHsla<R>
-        = GridOf<T::ToHsla<R>, Idx, N, A>
+        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A>
     where
         R: Float;
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
@@ -252,70 +253,44 @@ where
         self.view().transform(ToColor::to_hsla_of)
     }
 }
-impl<T, C, Idx, A: Allocator + Clone> ToColor<T> for ImageBaseOf<C, Idx, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for &GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
-    C: ToColor<T>,
-    T: Primitive,
+    B: GridBijection<Idx, N>,
+    T: ToColor<P> + Copy,
+    P: Primitive,
 {
     type ToRgba<R>
-        = ImageBaseOf<C::ToRgba<R>, Idx, A>
+        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
     where
-        R: Primitive + CastRangeFrom<T>,
-    {
-        ImageBaseOf::from_vec(self.size(), self.pixels.to_rgba_of()).unwrap()
-    }
-
-    type ToHsla<R>
-        = ImageBaseOf<C::ToHsla<R>, Idx, A>
-    where
-        R: Float;
-    fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
-    where
-        R: Float + CastRangeFrom<T>,
-    {
-        ImageBaseOf::from_vec(self.size(), self.pixels.to_hsla_of()).unwrap()
-    }
-}
-impl<T, C, Idx, A: Allocator + Clone> ToColor<T> for &ImageBaseOf<C, Idx, A>
-where
-    Idx: Integer,
-    C: ToColor<T> + Copy,
-    T: Primitive,
-{
-    type ToRgba<R>
-        = ImageBaseOf<C::ToRgba<R>, Idx, A>
-    where
-        R: Primitive;
-    fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
-    where
-        R: Primitive + CastRangeFrom<T>,
+        R: Primitive + CastRangeFrom<P>,
     {
         ToColor::to_rgba_of(*self)
     }
 
     type ToHsla<R>
-        = ImageBaseOf<C::ToHsla<R>, Idx, A>
+        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A>
     where
         R: Float;
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
     where
-        R: Float + CastRangeFrom<T>,
+        R: Float + CastRangeFrom<P>,
     {
         ToColor::to_hsla_of(*self)
     }
 }
-impl<'a, P, T, Idx, const N: usize, A: Allocator + Clone> ToColor<P> for GridView<'a, GridOf<T, Idx, N, A>, T, Idx, N>
+impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for GridView<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
 where
     Idx: Integer,
+    B: GridBijection<Idx, N>,
     T: ToColor<P>,
     P: Primitive,
 {
     type ToRgba<R>
-        = GridOf<T::ToRgba<R>, Idx, N, A>
+        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
@@ -326,7 +301,7 @@ where
     }
 
     type ToHsla<R>
-        = GridOf<T::ToHsla<R>, Idx, N, A>
+        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A>
     where
         R: Float;
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
@@ -336,14 +311,15 @@ where
         self.transform(ToColor::to_hsla_of)
     }
 }
-impl<'a, P, T, Idx, const N: usize, A: Allocator + Clone> ToColor<P> for GridViewMut<'a, GridOf<T, Idx, N, A>, T, Idx, N>
+impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for GridViewMut<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
 where
     Idx: Integer,
+    B: GridBijection<Idx, N>,
     T: ToColor<P>,
     P: Primitive,
 {
     type ToRgba<R>
-        = GridOf<T::ToRgba<R>, Idx, N, A>
+        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
@@ -354,7 +330,7 @@ where
     }
 
     type ToHsla<R>
-        = GridOf<T::ToHsla<R>, Idx, N, A>
+        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A>
     where
         R: Float;
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>

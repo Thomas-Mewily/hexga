@@ -1,7 +1,7 @@
 use super::*;
 
 use experimental::*;
-use hexga_image::image::Image;
+use hexga_image::image::{Image, ImageExt};
 
 pub mod experimental {
     use super::*;

@@ -61,7 +61,7 @@ fn img() {
     let i = ImageOf::<ColorU16>::from_fn_coef((1024, 10), |v| rgb(v.x, v.y, 0.0).to_u16_range());
     let original_pixels = i.pixels().to_owned();
 
-    i.save("./test").unwrap();
+    i.save("_tmp/test").unwrap();
     let i = ImageOf::<ColorU16>::load("./test").unwrap();
     let open_pixels = i.pixels().to_owned();
 
@@ -73,15 +73,17 @@ fn img() {
 fn img_test() {
     //let x = i32::
 
-    Image::from_fn_coef((1024, 1024), |v| {
+    let size = 42;
+    let i = Image::from_fn_coef((size,size), |v| {
         if (v - 0.5.splat2()).length() <= 0.5 {
             ColorU8::WHITE
         } else {
             ColorU8::BLACK
         }
-    })
-    .save("./image_test.png")
-    .unwrap();
+    });
+    i.save("_tmp/image_test.png").unwrap();
+
+    println!("{i:?}");
 }
 
 use std::{num::Saturating, ops::*};
@@ -279,6 +281,8 @@ fn grid_test() {
 
 fn main() {
 
+    //img();
+    img_test();
     //x2();
     //grid_test();
 

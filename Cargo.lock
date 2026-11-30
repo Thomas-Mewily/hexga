@@ -1039,6 +1039,7 @@ dependencies = [
  "hexga_log",
  "hexga_map_on",
  "hexga_math",
+ "hexga_spatial",
  "hexga_utils",
  "serde",
 ]
@@ -1263,6 +1264,7 @@ dependencies = [
  "hexga_core",
  "hexga_encoding",
  "hexga_math",
+ "hexga_spatial",
  "image",
  "serde",
 ]
@@ -1331,6 +1333,17 @@ version = "0.0.12-beta.2"
 dependencies = [
  "hexga_core_utils",
  "hexga_guard",
+]
+
+[[package]]
+name = "hexga_spatial"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga_core",
+ "hexga_encoding",
+ "hexga_math",
+ "rayon",
+ "serde",
 ]
 
 [[package]]

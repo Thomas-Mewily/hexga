@@ -4,7 +4,7 @@ use crate::{
     identity::Identity,
     rc::Rc,
     singleton::{
-        SingletonCell, SingletonLazyCell, SingletonLazyMutex, SingletonLazyRw, SingletonMutex, SingletonOnce, SingletonOnceCell, SingletonOnceLazy,
+        SingletonCell, SingletonLazyCell, SingletonLazyMutex, SingletonLazyRw, SingletonMutex, SingletonOnceRw, SingletonOnceCell, SingletonOnceLazyRw,
         SingletonOnceLazyCell, SingletonOptionCell, SingletonOptionMutex, SingletonOptionRw, SingletonRw,
     },
     sync::Arc,
@@ -79,8 +79,6 @@ forward_guarded_collection!(SingletonLazyCell, Guarded::get);
 forward_guarded_collection!(SingletonOptionCell, Guarded::get);
 forward_guarded_collection!(SingletonOnceCell, Guarded::get);
 forward_guarded_collection!(SingletonOnceLazyCell, Guarded::get);
-forward_collection_read!([C] SingletonOnce<C> => C, Guarded::get);
-forward_collection_read!([C] SingletonOnceLazy<C> => C, Guarded::get);
 
 fn read_once_cell<C>(cell: &OnceCell<C>) -> &C { OnceCell::get(cell).expect("collection cell is not initialized") }
 
@@ -93,6 +91,9 @@ forward_collection_read!([C, F: FnOnce() -> C] LazyLock<C, F> => C, LazyLock::fo
 
 forward_collection_write!([C, F: FnOnce() -> C] LazyCell<C, F> => C, (cell => LazyCell::force_mut(cell)));
 forward_collection_write!([C, F: FnOnce() -> C] LazyLock<C, F> => C, (lock => LazyLock::force_mut(lock)));
+
+forward_collection_read!([C] SingletonOnceRw<C> => C, Guarded::get);
+forward_collection_read!([C] SingletonOnceLazyRw<C> => C, Guarded::get);
 
 macro_rules! forward_exclusive_access {
     ([$($parameters:tt)*] $container:ident, $source:ident => $inner:expr) => {
@@ -150,8 +151,8 @@ macro_rules! forward_shared_collections {
 
         forward_collection_inspect!([C] $pointer<SingletonOnceCell<C>> => C, read_shared);
         forward_collection_inspect!([C] $pointer<SingletonOnceLazyCell<C>> => C, read_shared);
-        forward_collection_read!([C] $pointer<SingletonOnce<C>> => C, read_shared);
-        forward_collection_read!([C] $pointer<SingletonOnceLazy<C>> => C, read_shared);
+        forward_collection_read!([C] $pointer<SingletonOnceRw<C>> => C, read_shared);
+        forward_collection_read!([C] $pointer<SingletonOnceLazyRw<C>> => C, read_shared);
     };
 }
 

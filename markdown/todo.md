@@ -31,7 +31,7 @@ in more place
 
 tweening/easing fn
 animation <T: Displayable>, gif...
-
+Idem que grille, custom generic type pour Fmt et Serde/Load/Save
 
 
 
@@ -62,3 +62,26 @@ Grid : make the API for bijection
 
 
 hot reload code (debug /cgf flag?) for fn update/draw for game (not need to reload the game)
+
+
+Encoding policty pour les vecteur/grid ?
+"Palette"/ indexer indirectement les valeurs d'une collection pour mieux les factoriser (en utiliser Ord ? PartialOrd + BinarySearch ? Hash + HashMap<T, usize>)
+
+utile pour les grilles vecteurs et tableau.
+
+
+## hexga compression
+
+allow to compress type with a policy with serde/serialize/deserialize (ex: no compression/linear, indexed/fatcorised (and how it's factorized: HashMap<T,Idx> ? Using Ord (or a wrapping that impl Ord for PartialOrd that way float are usable)) + binary_search ?)
+
+struct CompressedT<S,T,C> where S: Deref<[T]>, C: CompressPolicy
+{
+    #[deref], #[deref_mut]
+    value: T,
+    compression: C // + for serde, if compression is a ZST, don't factorize the field/skip it to avoid having an entry: "compression: ()" in ron/jsn whatever. Even better, in that case, just serde the value directly like if it was serde transparent
+}
+
+
+Every stuff that store a Vec (ex: grid/image) need to expose the compression during serde policy ?
+
+Math have a WithDefault trait/type. Same stuff WithCompression ?

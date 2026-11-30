@@ -1,23 +1,23 @@
 use super::*;
 
 /// Multi threaded read only singleton, where the value is initialized at compile time.
-pub type SingletonOnce<T> = SingletonOf<OnceLock<T>>;
+pub type SingletonOnceRw<T> = SingletonOf<OnceLock<T>>;
 /// Multi threaded read only singleton, where the value is initialized from a static fn / lambda at runtime.
-pub type SingletonOnceLazy<T> = SingletonOf<LazyLock<T>>;
+pub type SingletonOnceLazyRw<T> = SingletonOf<LazyLock<T>>;
 
 // Wasm is single threaded right now, so this is ok.
 #[cfg(all(target_arch = "wasm32", not(target_feature = "atomics")))]
 mod single_thread {
     use super::*;
 
-    unsafe impl<T> Sync for SingletonOnce<T> {}
-    unsafe impl<T> Send for SingletonOnce<T> {}
+    unsafe impl<T> Sync for SingletonOnceRw<T> {}
+    unsafe impl<T> Send for SingletonOnceRw<T> {}
 
-    unsafe impl<T> Sync for SingletonOnceLazy<T> {}
-    unsafe impl<T> Send for SingletonOnceLazy<T> {}
+    unsafe impl<T> Sync for SingletonOnceLazyRw<T> {}
+    unsafe impl<T> Send for SingletonOnceLazyRw<T> {}
 }
 
-impl<T> SingletonOnce<T> {
+impl<T> SingletonOnceRw<T> {
     pub const fn uninit() -> Self {
         Self::from_guard(OnceLock::new())
     }
@@ -27,25 +27,25 @@ impl<T> SingletonOnce<T> {
     }
 }
 
-impl<T> Default for SingletonOnce<T> {
+impl<T> Default for SingletonOnceRw<T> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<T> Debug for SingletonOnce<T>
+impl<T> Debug for SingletonOnceRw<T>
 where
     T: Debug,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         match self.try_get() {
             Ok(guard) => write!(f, "{:?}", guard),
-            Err(e) => write!(f, "SingletonOnce<{}> can't be read: {:?}", std::any::type_name::<T>(), e),
+            Err(e) => write!(f, "SingletonOnceRw<{}> can't be read: {:?}", std::any::type_name::<T>(), e),
         }
     }
 }
 
-impl<T> Guarded<T> for SingletonOnce<T> {
+impl<T> Guarded<T> for SingletonOnceRw<T> {
     type Guard<'a>
         = &'a T
     where
@@ -57,7 +57,7 @@ impl<T> Guarded<T> for SingletonOnce<T> {
         match self.guarded.get() {
             Some(guard) => guard,
             None => {
-                panic!("SingletonOnce<{}> not initialized", std::any::type_name::<T>())
+                panic!("SingletonOnceRw<{}> not initialized", std::any::type_name::<T>())
             }
         }
     }
@@ -71,7 +71,7 @@ impl<T> Guarded<T> for SingletonOnce<T> {
     }
 }
 
-impl<T> SingletonOnceable<T> for SingletonOnce<T> {
+impl<T> SingletonOnceable<T> for SingletonOnceRw<T> {
     fn init_from_fn<'a, F>(&'a self, init: F) -> Result<Self::Guard<'a>, F>
     where
         F: FnOnce() -> T,
@@ -80,9 +80,9 @@ impl<T> SingletonOnceable<T> for SingletonOnce<T> {
     }
 }
 
-impl_singleton_methods_get!(SingletonOnce);
+impl_singleton_methods_get!(SingletonOnceRw);
 
-impl<T> SingletonOnceLazy<T> {
+impl<T> SingletonOnceLazyRw<T> {
     pub const fn new(f: fn() -> T) -> Self {
         Self::from_guard(LazyLock::new(f))
     }
@@ -95,10 +95,10 @@ impl<T> SingletonOnceLazy<T> {
     }
 
     pub const fn uninit() -> Self {
-        Self::from_guard(LazyLock::new(|| panic!("SingletonOnceLazy<{}> not initialized", std::any::type_name::<T>())))
+        Self::from_guard(LazyLock::new(|| panic!("SingletonOnceLazyRw<{}> not initialized", std::any::type_name::<T>())))
     }
 }
-impl<T> Default for SingletonOnceLazy<T>
+impl<T> Default for SingletonOnceLazyRw<T>
 where
     T: Default,
 {
@@ -107,19 +107,19 @@ where
     }
 }
 
-impl<T> Debug for SingletonOnceLazy<T>
+impl<T> Debug for SingletonOnceLazyRw<T>
 where
     T: Debug,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         match self.try_get() {
             Ok(guard) => write!(f, "{:?}", guard),
-            Err(e) => write!(f, "SingletonOnceLazy<{}> can't be read: {:?}", std::any::type_name::<T>(), e),
+            Err(e) => write!(f, "SingletonOnceLazyRw<{}> can't be read: {:?}", std::any::type_name::<T>(), e),
         }
     }
 }
 
-impl<T> Guarded<T> for SingletonOnceLazy<T> {
+impl<T> Guarded<T> for SingletonOnceLazyRw<T> {
     type Guard<'a>
         = &'a T
     where
@@ -139,4 +139,4 @@ impl<T> Guarded<T> for SingletonOnceLazy<T> {
         Ok(&self.guarded)
     }
 }
-impl_singleton_methods_get!(SingletonOnceLazy);
+impl_singleton_methods_get!(SingletonOnceLazyRw);

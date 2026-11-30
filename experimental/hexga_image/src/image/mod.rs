@@ -14,5 +14,5 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::img::ToImage;
+    pub use super::img::{ImageExt, ToImage};
 }

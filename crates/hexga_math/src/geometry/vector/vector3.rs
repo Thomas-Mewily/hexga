@@ -71,9 +71,9 @@ pub const fn vec3i(x: int, y: int, z: int) -> Vec3i {
     Vec3i::new(x, y, z)
 }
 
-pub type Vec3U = VecU<3>;
-pub const fn vec3u(x: uint, y: uint, z: uint) -> Vec3U {
-    Vec3U::new(x, y, z)
+pub type Vec3u = VecU<3>;
+pub const fn vec3u(x: uint, y: uint, z: uint) -> Vec3u {
+    Vec3u::new(x, y, z)
 }
 
 impl<T> HaveX<T> for Vector3<T> {
@@ -202,7 +202,7 @@ where
 
 pub(crate) mod prelude {
     pub use super::traits::*;
-    pub use super::{Vec3, Vec3U, Vec3b, Vec3i, Vector3, vec3, vec3b, vec3i, vec3u, vector3};
+    pub use super::{Vec3, Vec3u, Vec3b, Vec3i, Vector3, vec3, vec3b, vec3i, vec3u, vector3};
 }
 
 pub(crate) mod traits {

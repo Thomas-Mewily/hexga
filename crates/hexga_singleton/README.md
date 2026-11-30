@@ -14,8 +14,8 @@ Singleton types that expose the same methods (`get`, `get_mut`, `try_get`, `try_
 | At compile time      | `SingletonRw`             | `SingletonMutex`         | `SingletonCell`        |
 | Lazily from a fn     | `SingletonLazyRw`         | `SingletonLazyMutex`     | `SingletonLazyCell`    |
 | Manually at runtime  | `SingletonOptionRw`       | `SingletonOptionMutex`   | `SingletonOptionCell`  |
-| Once, read only      | `SingletonOnce`           |                          | `SingletonOnceCell`    |
-| Lazily, read only    | `SingletonOnceLazy`       |                          | `SingletonOnceLazyCell`|
+| Once, read only      | `SingletonOnceRw`         |                          | `SingletonOnceCell`    |
+| Lazily, read only    | `SingletonOnceLazyRw`     |                          | `SingletonOnceLazyCell`|
 
 The single threaded singletons are backed by `SingleThreadCell`, a value that can only be accessed by the first thread that uses it.
 

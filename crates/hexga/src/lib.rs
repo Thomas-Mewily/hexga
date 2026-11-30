@@ -16,6 +16,7 @@ pub use hexga_image::{color, image};
 pub use hexga_log as log;
 pub use hexga_map_on as map_on;
 pub use hexga_math as math;
+pub use hexga_spatial as spatial;
 pub use hexga_utils as utils;
 //pub use hexga_random as random;
 pub use hexga_encoding as encoding;
@@ -61,6 +62,7 @@ pub mod hexga_prelude {
     pub use crate::event::prelude::*;
     pub use crate::generational::prelude::*;
     pub use crate::math::prelude::*;
+    pub use crate::spatial::prelude::*;
     pub use crate::utils::prelude::*;
     pub use hexga_image::prelude::*;
 
@@ -88,6 +90,7 @@ pub mod hexga_traits {
     pub use crate::event::traits::*;
     pub use crate::generational::traits::*;
     pub use crate::math::traits::*;
+    pub use crate::spatial::traits::*;
     pub use crate::utils::traits::*;
     pub use hexga_image::traits::*;
 

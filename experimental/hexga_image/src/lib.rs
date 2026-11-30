@@ -2,7 +2,7 @@
 //!
 //! - [`Rgba`] and [`Hsla`] using [`float`] precision.
 //! - [`Image`] for storing and loading images.
-//!   (Similar to `hexga_math::grid`, but supports additional formats when saving.)
+//!   (A `hexga_spatial` grid with the memory layout, the formatting and the encoding of an image: it supports additional formats when saving.)
 //!
 //! ### Advanced Types
 //!
@@ -28,7 +28,8 @@ use std::{
 
 use hexga_core::{cfg::*, prelude::*};
 use hexga_encoding::prelude::*;
-use hexga_math::grid::*;
+use hexga_spatial::grid::*;
+use hexga_spatial::prelude::*;
 use hexga_math::prelude::*;
 
 #[allow(unused_imports)]

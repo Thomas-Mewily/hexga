@@ -2,7 +2,7 @@ use super::*;
 
 #[non_exhaustive]
 #[derive(Clone)]
-pub enum GridBaseError<Idx, const N: usize>
+pub enum GridErrorOf<Idx, const N: usize>
 where
     Idx: Integer,
 {
@@ -11,26 +11,26 @@ where
     WrongDimension(Vector<Idx, N>, usize),
     ToBig(Vector<Idx, N>),
 }
-impl<Idx, const N: usize> Debug for GridBaseError<Idx, N>
+impl<Idx, const N: usize> Debug for GridErrorOf<Idx, N>
 where
     Idx: Debug,
     Idx: Integer,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         match self {
-            GridBaseError::NegativeSize(size) => write!(f, "Can't have a negative size {:?}", size),
-            GridBaseError::WrongDimension(size, got) => write!(
+            GridErrorOf::NegativeSize(size) => write!(f, "Can't have a negative size {:?}", size),
+            GridErrorOf::WrongDimension(size, got) => write!(
                 f,
                 "Wrong dimension: expected {:?} elements for a {:?} grid but got {:?} elements",
                 size.area_usize(),
                 size,
                 got
             ),
-            GridBaseError::ToBig(size) => write!(f, "The size {:?} is too big !", size),
+            GridErrorOf::ToBig(size) => write!(f, "The size {:?} is too big !", size),
         }
     }
 }
-impl<Idx, const N: usize> Display for GridBaseError<Idx, N>
+impl<Idx, const N: usize> Display for GridErrorOf<Idx, N>
 where
     Idx: Debug,
     Idx: Integer,
@@ -62,6 +62,8 @@ pub trait IGrid<T, Idx, const N: usize> :
     /// Allocator used by the grid and by owned results derived from it.
     type Allocator: Allocator + Clone;
     type WithType<U>: IGrid<U, Idx, N, Allocator = Self::Allocator>;
+    /// The memory layout: the bijection between a position and the index of its value.
+    type Bijection: GridBijection<Idx, N>;
 
     fn allocator(&self) -> &Self::Allocator;
 
@@ -73,19 +75,10 @@ pub trait IGrid<T, Idx, const N: usize> :
     fn into_size_and_values(self) -> (Vector<Idx,N>, Vec<T, Self::Allocator>);
 
 
-    /// Used for the memory bijection between the one dimensional vector and the N-dimensional grid.
-    ///
-    /// If you override this, you probably also want to override [`IGrid::index_to_position_unchecked`] and [`IGrid::external_position_to_position_unchecked`]
-    unsafe fn position_to_index_unchecked<P>(&self, pos: P) -> usize where P: Into<Vector<Idx,N>> { unsafe { Vector::<Idx,N>::to_index_unchecked(pos.into(), self.size()) } }
-    /// Used for the memory bijection between the one dimensional vector and the N-dimensional grid.
-    ///
-    /// If you override this, you probably also want to override [`IGrid::position_to_index_unchecked`] and [`IGrid::external_position_to_position_unchecked`]
-    unsafe fn index_to_position_unchecked(&self, index: usize) -> Vector<Idx,N> { unsafe { Vector::<Idx,N>::from_index_unchecked(index, self.size()) } }
-    #[allow(unused_variables)]
-    /// Used for the memory bijection between the one dimensional vector and the N-dimensional grid.
-    ///
-    /// If you override this, you probably also want to override [`IGrid::position_to_index_unchecked`] and [`IGrid::index_to_position_unchecked`]
-    unsafe fn external_position_to_position_unchecked<P>(pos: P, size: P) -> P where P: Into<Vector<Idx,N>> + From<Vector<Idx,N>> { pos }
+    /// The index of the value at `pos`, given by [`IGrid::Bijection`].
+    unsafe fn position_to_index_unchecked<P>(&self, pos: P) -> usize where P: Into<Vector<Idx,N>> { unsafe { Self::Bijection::to_target_unchecked(&self.size(), pos.into()) } }
+    /// The position of the value at `index`, given by [`IGrid::Bijection`].
+    unsafe fn index_to_position_unchecked(&self, index: usize) -> Vector<Idx,N> { unsafe { Self::Bijection::to_source_unchecked(&self.size(), index) } }
 
     /// Used for the memory bijection between the one dimensional vector and the N-dimensional grid.
     #[inline(always)]
@@ -97,22 +90,22 @@ pub trait IGrid<T, Idx, const N: usize> :
 
 
     fn from_vec<P>(size: P, values: Vec<T, Self::Allocator>) -> Option<Self> where P: Into<Vector<Idx,N>> { Self::try_from_vec(size, values).ok() }
-    fn try_from_vec<P>(size: P, values: Vec<T, Self::Allocator>) -> Result<Self, GridBaseError<Idx,N>> where P: Into<Vector<Idx,N>>
+    fn try_from_vec<P>(size: P, values: Vec<T, Self::Allocator>) -> Result<Self, GridErrorOf<Idx,N>> where P: Into<Vector<Idx,N>>
     {
         let size = size.into();
         if size.iter().any(|dimension| *dimension < Idx::ZERO)
         {
-            return Err(GridBaseError::NegativeSize(size));
+            return Err(GridErrorOf::NegativeSize(size));
         }
 
         let area_size = match size.area_usize_checked()
         {
             Some(v) => v,
-            None => return Err(GridBaseError::ToBig(size)),
+            None => return Err(GridErrorOf::ToBig(size)),
         };
         if area_size != values.len()
         {
-            return Err(GridBaseError::WrongDimension(size, values.len()));
+            return Err(GridErrorOf::WrongDimension(size, values.len()));
         }
         Ok(unsafe { Self::from_vec_unchecked(size, values) })
     }
@@ -156,10 +149,12 @@ pub trait IGrid<T, Idx, const N: usize> :
         Vector<Idx, N>: Into<P>,
     {
         let size = size.into();
-        let mut values = Vec::with_capacity_in(size.area_usize_checked().expect("invalid grid size"), allocator);
-        for index in size.iter_index()
+        let area = size.area_usize_checked().expect("invalid grid size");
+        let mut values = Vec::with_capacity_in(area, allocator);
+        for index in 0..area
         {
-            let position = unsafe { Self::external_position_to_position_unchecked(index, size) };
+            // The values are stored in the order of the bijection
+            let position = unsafe { Self::Bijection::to_source_unchecked(&size, index) };
             values.push(f(position.into()));
         }
         Self::try_from_vec(size, values).unwrap()
@@ -192,9 +187,8 @@ pub trait IGrid<T, Idx, const N: usize> :
         let size = size.into();
         let area = size.area_usize_checked().expect("invalid grid size");
         let generated: Vec<T> = (0..area).into_par_iter().map(|index| {
-            let position = unsafe {
-                Self::external_position_to_position_unchecked(Vector::<Idx, N>::from_index_unchecked(index, size), size)
-            };
+            // The values are stored in the order of the bijection
+            let position = unsafe { Self::Bijection::to_source_unchecked(&size, index) };
             f(position.into())
         }).collect();
         let mut values = Vec::with_capacity_in(area, allocator);
@@ -381,36 +375,62 @@ where
     fn to_grid(self) -> Self::Output;
 }
 
-impl<T, Idx, const N: usize, A: Allocator + Clone> ToGrid<T, Idx, N> for GridOf<T, Idx, N, A>
+/// Into a plain grid, with the default markers. Free for a plain grid, and reuses the storage for an image.
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToGrid<T, Idx, N> for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
+    B: GridBijection<Idx, N> + 'static,
 {
-    type Output = Self;
+    type Output = GridOf<T, Idx, N, BijectionVectorToUsize, FmtGrid, SerdeGrid, A>;
     fn to_grid(self) -> Self::Output {
-        self
+        self.with_bijection::<BijectionVectorToUsize>().with_fmt::<FmtGrid>().with_serde::<SerdeGrid>()
     }
 }
 
-impl<'a, T, Idx, const N: usize, A: Allocator + Clone> ToGrid<T, Idx, N> for GridView<'a, GridOf<T, Idx, N, A>, T, Idx, N>
+impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToGrid<T, Idx, N> for GridView<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
 where
     Idx: Integer,
+    B: GridBijection<Idx, N>,
     T: Clone,
 {
-    type Output = GridOf<T, Idx, N, A>;
+    type Output = GridOf<T, Idx, N, B, F, S, A>;
     fn to_grid(self) -> Self::Output {
         let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
         Self::Output::from_fn_in(self.size(), |index| unsafe { self.get_unchecked(index).clone() }, allocator)
     }
 }
 
-impl<'a, T, Idx, const N: usize, A: Allocator + Clone> ToGrid<T, Idx, N> for GridViewMut<'a, GridOf<T, Idx, N, A>, T, Idx, N>
+impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToGrid<T, Idx, N> for GridViewMut<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
 where
     Idx: Integer,
+    B: GridBijection<Idx, N>,
     T: Clone,
 {
-    type Output = GridOf<T, Idx, N, A>;
+    type Output = GridOf<T, Idx, N, B, F, S, A>;
     fn to_grid(self) -> Self::Output {
         let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
         Self::Output::from_fn_in(self.size(), |index| unsafe { self.get_unchecked(index).clone() }, allocator)
+    }
+}
+
+/// Builds a grid of the given size from a function: `size.to_grid(|pos| ...)`.
+pub trait VectorToGrid<Idx, const N: usize>
+where
+    Idx: Integer,
+{
+    fn to_grid<F, U>(self, f: F) -> GridOf<U, Idx, N>
+    where
+        F: FnMut(Vector<Idx, N>) -> U;
+}
+
+impl<Idx, const N: usize> VectorToGrid<Idx, N> for Vector<Idx, N>
+where
+    Idx: Integer,
+{
+    fn to_grid<F, U>(self, f: F) -> GridOf<U, Idx, N>
+    where
+        F: FnMut(Vector<Idx, N>) -> U,
+    {
+        GridOf::from_fn(self, f)
     }
 }

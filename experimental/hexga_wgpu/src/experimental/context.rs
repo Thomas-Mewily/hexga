@@ -1,3 +1,3 @@
 use super::*;
 
-pub static GPU: SingletonOnce<GpuContext> = SingletonOnce::new();
+pub static GPU: SingletonOnceRw<GpuContext> = SingletonOnceRw::new();

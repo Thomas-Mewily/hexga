@@ -6,13 +6,12 @@
 //!
 //! - [`Vector`] (fixed size array wrapper)
 //! - [`Rectangle`]
-//! - [`Grid`]
 //! - [`Matrix`]
 //!
 //! The *same* common functions such as [`min`], [`max`], [`mix`],
 //! [`abs`], and [`clamp`] work for
 //! - primitive values(`u32`, `i32`, `f32`, `bool`, ...)
-//! - and on composite types (`Array`, `Vector`, `Color`, `Rectangle`, `Matrix`, `Grid`, ...) that implement the [`Map`] / [`MapInto`] / [`MapZip`] / [`MapZipInto`] traits.
+//! - and on composite types (`Array`, `Vector`, `Color`, `Rectangle`, `Matrix`, ...) that implement the [`Map`] / [`MapInto`] / [`MapZip`] / [`MapZipInto`] traits.
 //!
 //! Any external type implementing these traits automatically gains support for these common functions.
 //!
@@ -35,18 +34,16 @@
 //! There are some quick typedef in the prelude :
 //!
 //! - [`int`], [`uint`] and [`float`]  : The default primitive precision used in the typedef. (can be change with the feature flags)
-//! - [`Vec2I`], [`Vec3I`], [`Vec4I`] for Vector of [`int`],
+//! - [`Vec2i`], [`Vec3i`], [`Vec4i`] for Vector of [`int`],
 //! - [`Vec2`], [`Vec3`], [`Vec4`] for Vector of [`float`],
 //! - [`Rect2`], [`Rect3`], [`Rect4`] for Rectangle of [`float`],
 //! - [`Rect2i`], [`Rect3i`], [`Rect4i`] for Rectangle of [`int`] (`P` for point),
 //! - [`Mat2`], [`Mat3`], [`Mat4`] for Matrix of [`float`], and [`Mat2i`], [`Mat3i`], [`Mat4i`] use [`int`],
-//! - [`Grid2`], [`Grid3`], [`Grid3`]  can only be indexed by `Point` by default.
 //!
 //! ## More advanced type
 //!
 //! If you need more control about the precision, each type have another more generic base type :
 //!
-//! - [`Grid`] type uses a `Point` for the indexing precision, but that can be changed by using with the [`GridOf`][crate::grid::GridOf] type.
 //! - [`Angle`] and [`Time`] use a [`float`] precision that can be changed using [`AngleOf`] and [`TimeOf`]
 
 #![allow(unused_imports)]
@@ -79,7 +76,7 @@ pub mod typedef;
 mod utils;
 pub use utils::*;
 pub mod array;
-//pub mod bijection;
+pub mod bijection;
 //pub mod convert;
 pub mod derive;
 pub mod integration;
@@ -102,7 +99,7 @@ pub use serde;
 use crate::prelude::*;
 pub mod prelude {
     pub use super::array::prelude::*;
-    //pub use super::bijection::prelude::*;
+    //pub use super::bijection::prelude::*; // to advanced to be on the prelude
     //pub use super::convert::*;
     pub use super::derive::prelude::*;
     pub use super::geometry::_prelude::*;
@@ -119,7 +116,7 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::array::traits::*;
-    //pub use super::bijection::traits::*;
+    //pub use super::bijection::traits::*; // to advanced to be on the prelude
     //pub use super::convert::*;
     pub use super::derive::traits::*;
     pub use super::geometry::_traits::*;

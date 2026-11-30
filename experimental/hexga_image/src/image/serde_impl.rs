@@ -1,30 +1,63 @@
 use super::*;
+use hexga_encoding::{BytesVisitor, FromUrl, ToUrl, LoadPolicy, SavePolicy};
 
 // Todo : check https://github.com/RReverser/serde-ndim/tree/main
 // Support nested array during deserialization
 
-impl<C, Idx, A: Allocator + Clone> Serialize for ImageBaseOf<C, Idx, A>
+/// The view serialized by `SerdeImage`: a data URL of the image file, in the prefered extension (png).
+#[doc(hidden)]
+pub struct ImageSerializeView<'a, G>(pub &'a G);
+
+impl<'a, C, Idx, A: Allocator> SerializePolicy<&'a ImageBaseOf<C, Idx, A>> for SerdeImage
 where
-    Idx: Integer + Serialize,
-    Self: ToUrl,
+    Idx: Integer,
 {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_with_encoding(self)
+    type View = ImageSerializeView<'a, ImageBaseOf<C, Idx, A>>;
+    fn view(image: &'a ImageBaseOf<C, Idx, A>) -> Self::View {
+        ImageSerializeView(image)
     }
 }
 
-impl<'de, C, Idx, A: Allocator + Clone + Default> Deserialize<'de> for ImageBaseOf<C, Idx, A>
+impl<'a, C, Idx, A: Allocator> Serialize for ImageSerializeView<'a, ImageBaseOf<C, Idx, A>>
 where
-    Idx: Integer + for<'de2> Deserialize<'de2>,
-    Self: FromUrl,
+    Idx: Integer,
+    SerdeImage: SavePolicy<ImageBaseOf<C, Idx, A>>,
 {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    fn serialize<Ser>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error>
     where
-        D: Deserializer<'de>,
+        Ser: Serializer,
     {
-        deserializer.deserialize_with_encoding::<Self>()
+        use serde::ser::Error;
+
+        let extension = <ImageBaseOf<C, Idx, A>>::save_prefered_extension();
+        if serializer.is_human_readable() {
+            serializer.serialize_str(&self.0.to_url(extension).map_err(Ser::Error::custom)?)
+        } else {
+            serializer.serialize_bytes(&self.0.to_url_bin(extension).map_err(Ser::Error::custom)?)
+        }
+    }
+}
+
+impl<'de, C, Idx, A: Allocator> DeserializePolicy<'de, ImageBaseOf<C, Idx, A>> for SerdeImage
+where
+    Idx: Integer,
+    SerdeImage: LoadPolicy<ImageBaseOf<C, Idx, A>>,
+{
+    fn deserialize<De>(deserializer: De) -> Result<ImageBaseOf<C, Idx, A>, De::Error>
+    where
+        De: Deserializer<'de>,
+    {
+        use serde::de::Error;
+
+        if deserializer.is_human_readable() {
+            let url = String::deserialize(deserializer)?;
+            ImageBaseOf::<C, Idx, A>::from_url(&url).map_err(De::Error::custom)
+        } else {
+            let bytes = deserializer.deserialize_byte_buf(BytesVisitor)?;
+            ImageBaseOf::<C, Idx, A>::from_bin_url(&bytes)
+                // Raw bytes of an image file
+                .or_else(|_| ImageBaseOf::<C, Idx, A>::load_from_bytes_with_extension(&bytes, None))
+                .map_err(De::Error::custom)
+        }
     }
 }

@@ -1,12 +1,13 @@
 use super::*;
 
-#[cfg(feature = "serde")]
-mod serde_impl;
-#[cfg(feature = "serde")]
-pub use serde_impl::*;
-
 mod typedef;
 pub use typedef::*;
+
+mod layout;
+pub use layout::*;
+
+mod details;
+pub use details::*;
 
 mod grid;
 pub use grid::*;
@@ -28,12 +29,15 @@ pub use iter_mut::*;
 
 pub mod prelude {
     use super::traits::*;
-    pub use super::{igrid::GridBaseError, typedef::*};
+    pub use super::grid::GridOf;
+    //pub use super::layout::{BijectionVectorToUsize, RowMajor, RowMajorYDown};
+    pub use super::{igrid::GridErrorOf, typedef::*};
 }
 
 pub mod traits {
     pub use super::{
-        igrid::{IGrid, ToGrid},
+        igrid::{IGrid, ToGrid, VectorToGrid},
+        layout::GridBijection,
         view::IGridView,
         view_mut::IGridViewMut,
     };

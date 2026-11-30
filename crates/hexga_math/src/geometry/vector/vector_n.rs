@@ -405,13 +405,6 @@ where
         Self::from_array(result)
     }
     */
-
-    pub fn to_grid<F, U>(self, f: F) -> GridOf<U, Idx, N>
-    where
-        F: FnMut(Self) -> U,
-    {
-        GridOf::from_fn(self, f)
-    }
 }
 
 impl<T, const N: usize> Vector<T, N>

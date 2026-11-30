@@ -18,31 +18,34 @@ default = [
     "int_are_32_bits", "float_are_32_bits"
 ]
 
-int_are_8_bits    = ["hexga_math/int_are_8_bits"]
-int_are_16_bits   = ["hexga_math/int_are_16_bits"]
-int_are_32_bits   = ["hexga_math/int_are_32_bits"]
-int_are_64_bits   = ["hexga_math/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits"]
+int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_math/float_are_32_bits"]
-float_are_64_bits   = ["hexga_math/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits"]
+float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits"]
 
 serde = ["dep:serde",
     "hexga_core/serde",
     "hexga_math/serde",
+    "hexga_spatial/serde",
     "hexga_encoding/serde",
 ]
 
 serde_rc = ["serde/rc",
     "hexga_core/serde_rc",
     "hexga_math/serde_rc",
+    "hexga_spatial/serde_rc",
     "hexga_encoding/serde_rc",
 ]
 
 [dependencies]
 hexga_core.workspace = true
 hexga_math.workspace = true
+hexga_spatial.workspace = true
 hexga_encoding.workspace = true
 
 serde = { version = "1.0.0", features = ["derive"], optional = true }

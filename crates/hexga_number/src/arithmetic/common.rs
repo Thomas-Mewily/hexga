@@ -100,8 +100,6 @@ where
 /// Clamp function in a component way between Zero..=One
 pub trait ClampUnit: Clamp + Zero + One {
     /// Clamp self between `Zero..=One` in a component way
-    ///
-    /// Can cause a panic for grid if the size mismatch.
     fn clamp_unit(self) -> Self;
 }
 impl<C> ClampUnit for C
@@ -113,8 +111,6 @@ where
     }
 }
 /// Clamp self between `Zero..=One` in a component way
-///
-/// Can cause a panic for grid if the size mismatch
 pub fn clamp_unit<S>(value: S) -> S
 where
     S: ClampUnit,
@@ -126,13 +122,9 @@ where
 /// Clamp in a component way
 pub trait Clamp {
     /// Clamp self between `min..=max` in a component way
-    ///
-    /// Can cause a panic for grid if the size mismatch
     fn clamp(self, min: Self, max: Self) -> Self;
 }
 /// Clamp self between `min..=max` in a component way
-///
-/// Can cause a panic for grid if the size mismatch
 pub fn clamp<S>(value: S, min: S, max: S) -> S
 where
     S: Clamp,
@@ -195,8 +187,6 @@ where
     ///
     /// 0. => self,
     /// 1. => dest.
-    ///
-    /// Can cause a panic for grid if the size mismatch
     fn mix(self, dest: Self, coef: C) -> Self { self.mix_unchecked(dest, coef.clamp_partial(zero(), one())) }
 
     /// Mix function in a component way. Same as [`Lerp::lerp_unclamped`].
@@ -205,8 +195,6 @@ where
     ///
     /// 0. => self,
     /// 1. => dest.
-    ///
-    /// Can cause a panic for grid if the size mismatch
     fn mix_unchecked(self, dest: Self, coef: C) -> Self;
 }
 */
@@ -236,8 +224,6 @@ pub trait Lerp<C, D = Self>: Sized {
     /// The coef is clamped between `0.0..1.`
     ///
     /// `0. => self`, `1. => dest`.
-    ///
-    /// Can cause a panic for grid if the size mismatch
     fn lerp(self, dest: D, coef: C) -> Self::Output
     where
         C: ClampUnit,
@@ -250,8 +236,6 @@ pub trait Lerp<C, D = Self>: Sized {
     /// The coef is **not** clamped between `0.0..1.`
     ///
     /// `0. => self`, `1. => dest`.
-    ///
-    /// Can cause a panic for grid if the size mismatch
     fn lerp_unclamped(self, dest: D, coef: C) -> Self::Output;
 }
 
@@ -264,8 +248,6 @@ pub trait Lerp<C, D = Self>: Sized {
 ///
 /// 0. => self,
 /// 1. => dest.
-///
-/// Can cause a panic for grid if the size mismatch
 pub fn mix<S, F>(src: S, dest: S, coef: F) -> S
 where
     S: Mix<F>,
@@ -280,8 +262,6 @@ where
 /// The coef is clamped between `0.0..1.`
 ///
 /// `0. => self`, `1. => dest`.
-///
-/// Can cause a panic for grid if the size mismatch
 pub fn lerp<S, F>(src: S, dest: S, coef: F) -> S::Output
 where
     S: Lerp<F>,
@@ -295,8 +275,6 @@ where
 /// The coef is **not** clamped between `0.0..1.`
 ///
 /// `0. => self`, `1. => dest`.
-///
-/// Can cause a panic for grid if the size mismatch
 pub fn lerp_unclamped<S, F>(src: S, dest: S, coef: F) -> S::Output
 where
     S: Lerp<F>,
@@ -341,8 +319,6 @@ pub trait Abs {
     /// ## Overflow behavior
     /// The absolute value of `iX::MIN` cannot be represented as an `iX`, and attempting to calculate it will cause an overflow.
     /// This means that code in debug mode will trigger a panic on this case and optimized code will return `iX::MIN` without a panic.
-    ///
-    /// Can cause a panic for grid if the size mismatch.
     fn abs(self) -> Self::Output;
 }
 map_on_integer_unsigned!(
@@ -449,8 +425,6 @@ where
 /// ## Overflow behavior
 /// The absolute value of `iX::MIN` cannot be represented as an `iX`, and attempting to calculate it will cause an overflow.
 /// This means that code in debug mode will trigger a panic on this case and optimized code will return `iX::MIN` without a panic.
-///
-/// Can cause a panic for grid if the size mismatch
 pub fn abs<S>(value: S) -> S::Output
 where
     S: Abs,
@@ -465,8 +439,6 @@ macro_rules! impl_number_basic_trait {
         // Redefining them here and redirecting them to the correct trait avoid the need to fully qualify the method with the trait in order to call it
 
         /// Max function in a component way
-        ///
-        /// Can cause a panic for grid if the size mismatch
         pub fn max(self, other: Self) -> Self
         where
             Self: $crate::Max,
@@ -475,8 +447,6 @@ macro_rules! impl_number_basic_trait {
         }
 
         /// Min function in a component way
-        ///
-        /// Can cause a panic for grid if the size mismatch
         pub fn min(self, other: Self) -> Self
         where
             Self: $crate::Min,
@@ -489,8 +459,6 @@ macro_rules! impl_number_basic_trait {
         /// ## Overflow behavior
         /// The absolute value of `iX::MIN` cannot be represented as an `iX`, and attempting to calculate it will cause an overflow.
         /// This means that code in debug mode will trigger a panic on this case and optimized code will return `iX::MIN` without a panic.
-        ///
-        /// Can cause a panic for grid if the size mismatch
         pub fn abs(self) -> <Self as $crate::Abs>::Output
         where
             Self: $crate::Abs,
@@ -504,8 +472,6 @@ macro_rules! impl_number_basic_trait {
         ///
         /// 0. => self,
         /// 1. => dest.
-        ///
-        /// Can cause a panic for grid if the size mismatch
         pub fn lerp<C>(self, other: Self, coef: C) -> <Self as Lerp<C>>::Output
         where
             Self: $crate::Lerp<C>,
@@ -520,8 +486,6 @@ macro_rules! impl_number_basic_trait {
         ///
         /// 0. => self,
         /// 1. => dest.
-        ///
-        /// Can cause a panic for grid if the size mismatch
         pub fn lerp_unclamped<C>(self, other: Self, coef: C) -> <Self as Lerp<C>>::Output
         where
             Self: $crate::Lerp<C>,
@@ -533,8 +497,6 @@ macro_rules! impl_number_basic_trait {
         /// Clamp function in a component way
         ///
         /// Clamps self between min_val and max_val (inclusive)
-        ///
-        /// Can cause a panic for grid if the size mismatch
         pub fn clamp(self, min_val: Self, max_val: Self) -> Self
         where
             Self: $crate::Clamp,

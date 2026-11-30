@@ -1,3 +1,4 @@
+use hexga::image::ImageBaseOf;
 use hexga::prelude::*;
 
 #[test]
@@ -18,7 +19,7 @@ fn grid_and_image_conversion_reuses_the_storage() {
     let storage = grid.values().as_ptr();
     let copied_image = grid.view().to_image();
 
-    let image: ImageOf<_, _> = grid.into();
+    let image: ImageBaseOf<_, int, _> = grid.into();
     assert!(std::ptr::eq(*image.allocator(), &allocator));
     assert_eq!(image.pixels().as_ptr(), storage);
     assert_eq!(image, copied_image);
@@ -34,11 +35,11 @@ fn grid_and_image_conversion_reuses_the_storage() {
 fn borrowed_image_casts_preserve_the_source_and_allocator() {
     let allocator = AllocSystem;
     let size = vec2i(2, 1);
-    let source = ImageOf::<_, _>::from_fn_in(size, |p| p.x != 0, &allocator);
+    let source = ImageBaseOf::<_, int, _>::from_fn_in(size, |p| p.x != 0, &allocator);
     let storage = source.pixels().as_ptr();
 
-    let cast: ImageOf<u8, _> = (&source).cast_into();
-    let scaled: ImageOf<u8, _> = (&source).cast_range_into();
+    let cast: ImageBaseOf<u8, int, _> = (&source).cast_into();
+    let scaled: ImageBaseOf<u8, int, _> = (&source).cast_range_into();
 
     assert_eq!(cast.size(), size);
     assert_eq!(scaled.size(), size);

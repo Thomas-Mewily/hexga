@@ -35,7 +35,7 @@ mod once_cell;
 pub use once_cell::{SingletonOnceCell, SingletonOnceLazyCell};
 
 mod once_lock;
-pub use once_lock::{SingletonOnce, SingletonOnceLazy};
+pub use once_lock::{SingletonOnceRw, SingletonOnceLazyRw};
 
 mod single_thread_cell;
 pub use single_thread_cell::{DifferentThreadError, SingleThreadCell, SingleThreadError, SingleThreadMutError};
@@ -71,7 +71,7 @@ pub mod prelude {
     pub use super::cell::{SingletonCell, SingletonLazyCell};
     pub use super::mutex::{SingletonLazyMutex, SingletonMutex, SingletonOptionMutex};
     pub use super::once_cell::{SingletonOnceCell, SingletonOnceLazyCell};
-    pub use super::once_lock::{SingletonOnce, SingletonOnceLazy};
+    pub use super::once_lock::{SingletonOnceRw, SingletonOnceLazyRw};
     pub use super::rw::{SingletonLazyRw, SingletonOptionRw, SingletonRw};
     pub use super::traits::*;
 }
