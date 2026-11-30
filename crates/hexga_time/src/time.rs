@@ -9,26 +9,42 @@ pub type FixedTime = Fix<Time>;
 ///
 /// Provides conversion to other time units (seconds, minutes, days...).
 ///
-/// Same type as [`Time`].
-pub type Duration<T = float> = Time<T>;
+///
+/// Uses `float` as its underlying representation.
+///
+/// See [`TimeOf`] to use your own precision.
+pub type Time = TimeOf<float>;
+
+/// Represents time which can be used as an instant or a duration.
+///
+/// Provides conversion to other time units (seconds, minutes, days...).
+///
+///
+/// Uses `float` as its underlying representation.
+///
+/// See [`DurationOf`] to use your own precision.
+pub type Duration = DurationOf<float>;
+
+/// Represents time which can be used as an instant or a duration.
+///
+/// Provides conversion to other time units (seconds, minutes, days...).
+pub type DurationOf<T> = TimeOf<T>;
 
 new_unit!(
     /// Represents time which can be used as an instant or a duration.
     ///
     /// Provides conversion to other time units (seconds, minutes, days...).
-    ///
-    /// Uses `float` as its underlying representation by default.
-    Time = float
+    TimeOf
 );
 
-pub trait ToTime<T>: ToTimeComposite<Output = Time<T>>
+pub trait ToTime<T>: ToTimeComposite<Output = TimeOf<T>>
 where
     T: CastIntoFloat,
 {
 }
 impl<S, T> ToTime<T> for S
 where
-    S: ToTimeComposite<Output = Time<T>>,
+    S: ToTimeComposite<Output = TimeOf<T>>,
     T: CastIntoFloat,
 {
 }
@@ -78,13 +94,13 @@ where
 }
 */
 
-impl<T: Float> Debug for Time<T> {
+impl<T: Float> Debug for TimeOf<T> {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         write!(f, "{}", self)
     }
 }
 
-impl<T: Float> Time<T> {
+impl<T: Float> TimeOf<T> {
     /// don't display the value if zero
     fn display_non_zero_unit(f: &mut Formatter<'_>, val: i32, unit: &str) -> FmtResult {
         if val != 0 {
@@ -100,7 +116,7 @@ impl<T: Float> Time<T> {
     }
 }
 
-impl<T: Float> Display for Time<T> {
+impl<T: Float> Display for TimeOf<T> {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         if self.is_zero() {
             return write!(f, "0s");
@@ -119,7 +135,7 @@ impl<T: Float> Display for Time<T> {
     }
 }
 
-impl<T: Float> Time<T> {
+impl<T: Float> TimeOf<T> {
     /// milliseconds
     /// ```
     /// use hexga_time::prelude::*;
@@ -359,7 +375,7 @@ impl<T: Float> Time<T> {
     }
 }
 
-impl<T: Float> RangeDefault for Time<T>
+impl<T: Float> RangeDefault for TimeOf<T>
 where
     T: RangeDefault,
 {
@@ -370,7 +386,7 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<T> Serialize for Time<T>
+impl<T> Serialize for TimeOf<T>
 where
     T: Serialize,
 {
@@ -383,7 +399,7 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T> Deserialize<'de> for Time<T>
+impl<'de, T> Deserialize<'de> for TimeOf<T>
 where
     T: Deserialize<'de>,
 {
@@ -444,7 +460,7 @@ pub trait TimeNow: Additive {
     fn since_launch() -> Self;
 }
 
-impl<F> TimeNow for Time<F>
+impl<F> TimeNow for TimeOf<F>
 where
     F: Float + CastFrom<f64>,
 {
@@ -459,7 +475,7 @@ where
                 START_TIME = Some(Instant::now());
             });
             let elapsed = unsafe { Instant::now() - START_TIME.unwrap() };
-            Time::from_secs(F::cast_from(elapsed.as_secs_f64()))
+            TimeOf::from_secs(F::cast_from(elapsed.as_secs_f64()))
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -473,7 +489,7 @@ where
             });
 
             let elapsed = unsafe { ::web_time::Instant::now() - START_TIME.unwrap() };
-            Time::from_secs(F::cast_from(elapsed.as_secs_f64()))
+            TimeOf::from_secs(F::cast_from(elapsed.as_secs_f64()))
         }
     }
 }

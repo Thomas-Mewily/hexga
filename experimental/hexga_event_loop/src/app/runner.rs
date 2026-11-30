@@ -172,7 +172,7 @@ impl From<AppControlFlow> for ::winit::event_loop::ControlFlow {
 /// Run the app from an OS pov, but the user need to manually initialize all the other system like the window, the rendering...
 pub trait AppRunRaw<CustomEvent = ()>: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError> + Sized + 'static
 where
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
     fn run_raw<F>(init: F) -> AppResult
     where
@@ -221,14 +221,14 @@ where
 impl<S, CustomEvent> AppRunRaw<CustomEvent> for S
 where
     S: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError> + Sized + 'static,
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
 }
 
 struct AppRunner<A, CustomEvent>
 where
     A: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
     event_handler: A,
     state: AppState,
@@ -236,12 +236,12 @@ where
     param: EventLoopParam,
 }
 
-impl<A, CustomEvent> AppSendEvent<AppEvent> for AppRunner<A, CustomEvent>
+impl<A, CustomEvent> AppSendEvent<AppEventAction> for AppRunner<A, CustomEvent>
 where
     A: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
-    fn send_event(&self, ev: AppEvent) -> ProxyResult {
+    fn send_event(&self, ev: AppEventAction) -> ProxyResult {
         self.proxy.send_event(ev.into())
     }
 }
@@ -249,17 +249,17 @@ where
 impl<H, CustomEvent> AppRunner<H, CustomEvent>
 where
     H: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
-    fn event(&mut self, active: &WinitEventLoopActive, ev: impl Into<AppMessage<CustomEvent>>) {
+    fn event(&mut self, active: &WinitEventLoopActive, ev: impl Into<AppEventCustom<CustomEvent>>) {
         let mut ev = ev.into();
 
-        if let AppMessage::Event(platform_event) = &mut ev {
+        if let AppEventCustom::Event(platform_event) = &mut ev {
             match platform_event {
-                AppEvent::KeyModifiers(modifier) => {
+                AppEventAction::KeyModifiers(modifier) => {
                     self.state.key_modifiers = *modifier;
                 }
-                AppEvent::Key(k) => {
+                AppEventAction::Key(k) => {
                     let down = k.is_down();
                     match k.code {
                         KeyCode::ShiftLeft => {
@@ -293,7 +293,7 @@ where
                     }
                     k.modifiers = self.state.key_modifiers;
                 }
-                AppEvent::WindowClose => {
+                AppEventAction::WindowClose => {
                     active.exit();
                 }
                 _ => {}
@@ -304,27 +304,27 @@ where
             return;
         };
 
-        if let AppMessage::Event(platform_event) = ev {
+        if let AppEventCustom::Event(platform_event) = ev {
             match platform_event {
-                AppEvent::Key(k) => {
+                AppEventAction::Key(k) => {
                     if k.is_down() && k.is_not_repeated() {
                         if self.param.shortcut.exit.matches(&k) {
-                            let _ = self.send_event(AppEvent::WindowClose);
+                            let _ = self.send_event(AppEventAction::WindowClose);
                         }
                         if self.param.shortcut.copy.matches(&k) {
-                            let _ = self.send_event(AppEvent::ClipboardCopy);
+                            let _ = self.send_event(AppEventAction::ClipboardCopy);
                         }
                         if self.param.shortcut.paste.matches(&k)
                             && let Some(txt) = self.state.get_clipboard()
                         {
-                            let _ = self.send_event(AppEvent::ClipboardPaste(txt));
+                            let _ = self.send_event(AppEventAction::ClipboardPaste(txt));
                         }
                         if self.param.shortcut.cut.matches(&k) {
-                            let _ = self.send_event(AppEvent::ClipboardCut);
+                            let _ = self.send_event(AppEventAction::ClipboardCut);
                         }
                     }
                 }
-                AppEvent::ClipboardPaste(txt) => {
+                AppEventAction::ClipboardPaste(txt) => {
                     let key_event = KeyEvent {
                         code: KeyCode::Unknow(KeyCodeNative::Unknow),
                         state: KeyState::Down,
@@ -334,7 +334,7 @@ where
                         location: KeyLocation::Unknow,
                         text: Some(txt.into()),
                     };
-                    let _ = self.send_event(AppEvent::Key(key_event));
+                    let _ = self.send_event(AppEventAction::Key(key_event));
                 }
                 _ => {}
             }
@@ -344,7 +344,7 @@ where
     /// Send the message to the event handler. Return the message if it was not consumed.
     ///
     /// If the event handler fails, the event loop exits.
-    fn dispatch(&mut self, active: &WinitEventLoopActive, message: AppMessage<CustomEvent>) -> Option<AppMessage<CustomEvent>> {
+    fn dispatch(&mut self, active: &WinitEventLoopActive, message: AppEventCustom<CustomEvent>) -> Option<AppEventCustom<CustomEvent>> {
         let event_loop = EventLoop::new(active, &mut self.state, &self.proxy);
         match self.event_handler.handle_event(EventLoopMessage::new(message, event_loop)) {
             Ok(unconsumed) => unconsumed.map(|m| m.message),
@@ -356,21 +356,21 @@ where
         }
     }
 }
-impl<H, CustomEvent> ::winit::application::ApplicationHandler<AppMessage<CustomEvent>> for AppRunner<H, CustomEvent>
+impl<H, CustomEvent> ::winit::application::ApplicationHandler<AppEventCustom<CustomEvent>> for AppRunner<H, CustomEvent>
 where
     H: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
     fn resumed(&mut self, active: &WinitEventLoopActive) {
-        self.dispatch(active, AppMessage::Flow(AppFlow::Resume));
+        self.dispatch(active, AppEventCustom::Flow(AppFlow::Resume(zero())));
     }
 
     fn suspended(&mut self, active: &WinitEventLoopActive) {
-        self.dispatch(active, AppMessage::Flow(AppFlow::Pause));
+        self.dispatch(active, AppEventCustom::Flow(AppFlow::Pause(zero())));
     }
 
     fn exiting(&mut self, active: &WinitEventLoopActive) {
-        self.dispatch(active, AppMessage::Flow(AppFlow::Exit));
+        self.dispatch(active, AppEventCustom::Flow(AppFlow::Exit(zero())));
     }
 
     fn about_to_wait(&mut self, active: &WinitEventLoopActive) {
@@ -378,10 +378,10 @@ where
         let dt = time - self.state.time;
         self.state.time = time;
 
-        self.dispatch(active, AppMessage::Flow(AppFlow::Update(dt)));
+        self.dispatch(active, AppEventCustom::Flow(AppFlow::Update(dt)));
     }
 
-    fn user_event(&mut self, active: &WinitEventLoopActive, event: AppMessage<CustomEvent>) {
+    fn user_event(&mut self, active: &WinitEventLoopActive, event: AppEventCustom<CustomEvent>) {
         self.event(active, event);
     }
 
@@ -390,23 +390,23 @@ where
     fn window_event(&mut self, active: &WinitEventLoopActive, window_id: winit::window::WindowId, event: WinitWindowEvent) {
         match event {
             WinitWindowEvent::Moved(pos) => {
-                self.event(active, AppEvent::WindowMove(pos.convert()));
+                self.event(active, AppEventAction::WindowMove(pos.convert()));
             }
             WinitWindowEvent::Resized(size) => {
-                self.event(active, AppEvent::WindowResize(size.convert()));
+                self.event(active, AppEventAction::WindowResize(size.convert()));
             }
             WinitWindowEvent::CloseRequested => {
-                self.event(active, AppEvent::WindowClose);
+                self.event(active, AppEventAction::WindowClose);
             }
             WinitWindowEvent::Destroyed => {
-                self.event(active, AppEvent::WindowDestroy);
+                self.event(active, AppEventAction::WindowDestroy);
             }
             WinitWindowEvent::KeyboardInput {
                 device_id: _,
                 event,
                 is_synthetic: _,
             } => {
-                self.event(active, AppEvent::Key(event.into()));
+                self.event(active, AppEventAction::Key(event.into()));
             }
             /*
             // TODO: interesting event to handle:
@@ -419,7 +419,7 @@ where
             winit::event::WindowEvent::Occluded(_) => todo!()
             */
             WinitWindowEvent::RedrawRequested => {
-                self.dispatch(active, AppMessage::Flow(AppFlow::Draw));
+                self.dispatch(active, AppEventCustom::Flow(AppFlow::Draw(zero())));
             }
             WinitWindowEvent::ActivationTokenDone { serial, token } => {}
             WinitWindowEvent::Resized(physical_size) => {}
@@ -427,32 +427,32 @@ where
             WinitWindowEvent::CloseRequested => {}
             WinitWindowEvent::Destroyed => {}
             WinitWindowEvent::DroppedFile(path_buf) => {
-                self.event(active, AppEvent::FileDrop(path_buf));
+                self.event(active, AppEventAction::FileDrop(path_buf));
             }
             WinitWindowEvent::HoveredFile(path_buf) => {
-                self.event(active, AppEvent::FileHover(path_buf));
+                self.event(active, AppEventAction::FileHover(path_buf));
             }
             WinitWindowEvent::HoveredFileCancelled => {
-                self.event(active, AppEvent::FileHoveredCancel);
+                self.event(active, AppEventAction::FileHoveredCancel);
             }
             WinitWindowEvent::Focused(focus) => {
-                self.event(active, AppEvent::WindowFocus(focus));
+                self.event(active, AppEventAction::WindowFocus(focus));
             }
             //WinitWindowEvent::ModifiersChanged(modifiers) => { self.event(active, AppEvent::KeyModifiers(modifiers.into())); },
             WinitWindowEvent::Ime(ime) => {}
             WinitWindowEvent::CursorMoved { device_id, position } => {
-                self.event(active, AppEvent::MouseMove(position.convert()));
+                self.event(active, AppEventAction::MouseMove(position.convert()));
             }
             WinitWindowEvent::CursorEntered { device_id } => {
-                self.event(active, AppEvent::MouseFocus(true));
+                self.event(active, AppEventAction::MouseFocus(true));
             }
             WinitWindowEvent::CursorLeft { device_id } => {
-                self.event(active, AppEvent::MouseFocus(false));
+                self.event(active, AppEventAction::MouseFocus(false));
             }
             WinitWindowEvent::MouseWheel { device_id, delta, phase } => {
                 self.event(
                     active,
-                    AppEvent::MouseWheel(MouseWheel {
+                    AppEventAction::MouseWheel(MouseWheel {
                         delta: delta.convert(),
                         phase: phase.convert(),
                     }),
@@ -461,7 +461,7 @@ where
             WinitWindowEvent::MouseInput { device_id, state, button } => {
                 self.event(
                     active,
-                    AppEvent::MouseClick(MouseClick {
+                    AppEventAction::MouseClick(MouseClick {
                         button: button.convert(),
                         state: state.convert(),
                     }),
@@ -477,17 +477,17 @@ where
             WinitWindowEvent::TouchpadPressure { device_id, pressure, stage } => {}
             WinitWindowEvent::AxisMotion { device_id, axis, value } => {}
             WinitWindowEvent::Touch(touch) => {
-                self.event(active, AppEvent::Touch(touch.convert()));
+                self.event(active, AppEventAction::Touch(touch.convert()));
             }
             WinitWindowEvent::ScaleFactorChanged {
                 scale_factor,
                 inner_size_writer,
             } => {} // TODO test do somethings about it
             WinitWindowEvent::ThemeChanged(theme) => {
-                self.event(active, AppEvent::Theme(theme.convert()));
+                self.event(active, AppEventAction::Theme(theme.convert()));
             }
             WinitWindowEvent::RedrawRequested => {
-                self.event(active, AppFlow::Draw);
+                self.event(active, AppFlow::Draw(zero()));
             }
             _ => (),
         }

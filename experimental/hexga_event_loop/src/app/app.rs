@@ -2,7 +2,7 @@ use super::*;
 
 pub struct EventLoop<'a, Ev>
 where
-    Ev: IAppEvent,
+    Ev: AsyncEvent,
 {
     lib_winit: &'a WinitEventLoopActive,
     state: &'a mut AppState,
@@ -12,7 +12,7 @@ where
 
 impl<'a, Ev> Debug for EventLoop<'a, Ev>
 where
-    Ev: IAppEvent,
+    Ev: AsyncEvent,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         f.debug_struct("EventLoop")
@@ -25,7 +25,7 @@ where
 
 impl<'a, Ev, Surface> WindowManager<Surface> for EventLoop<'a, Ev>
 where
-    Ev: IAppEvent,
+    Ev: AsyncEvent,
 {
     fn create_window(&mut self, mut param: WindowParam) -> WindowResult<Window<Surface>> {
         match self.lib_winit.create_window(param.clone().into()) {
@@ -47,7 +47,7 @@ where
 
 impl<'a, Ev> EventLoop<'a, Ev>
 where
-    Ev: IAppEvent,
+    Ev: AsyncEvent,
 {
     pub fn dt(&self) -> Duration {
         self.state.dt
@@ -69,7 +69,7 @@ where
 }
 impl<'a, Ev> Clipboardable for EventLoop<'a, Ev>
 where
-    Ev: IAppEvent,
+    Ev: AsyncEvent,
 {
     fn get_clipboard(&mut self) -> Option<String> {
         self.state.get_clipboard()
@@ -79,11 +79,11 @@ where
         self.state.set_clipboard(paste)
     }
 }
-impl<'a, Ev> AppSendEvent<AppMessage<Ev>> for EventLoop<'a, Ev>
+impl<'a, Ev> AppSendEvent<AppEventCustom<Ev>> for EventLoop<'a, Ev>
 where
-    Ev: IAppEvent,
+    Ev: AsyncEvent,
 {
-    fn send_event(&self, ev: AppMessage<Ev>) -> ProxyResult {
+    fn send_event(&self, ev: AppEventCustom<Ev>) -> ProxyResult {
         self.proxy().send_event(ev)
     }
 }
@@ -112,17 +112,17 @@ impl Clipboardable for AppState {
 #[derive(Debug)]
 pub struct EventLoopMessage<'a, Ev>
 where
-    Ev: IAppEvent,
+    Ev: AsyncEvent,
 {
-    pub message: AppMessage<Ev>,
+    pub message: AppEventCustom<Ev>,
     pub event_loop: EventLoop<'a, Ev>,
 }
 
 impl<'a, Ev> EventLoopMessage<'a, Ev>
 where
-    Ev: IAppEvent,
+    Ev: AsyncEvent,
 {
-    pub fn new(message: AppMessage<Ev>, event_loop: EventLoop<'a, Ev>) -> Self {
+    pub fn new(message: AppEventCustom<Ev>, event_loop: EventLoop<'a, Ev>) -> Self {
         Self { message, event_loop }
     }
 }
@@ -263,13 +263,13 @@ impl<'a,'b,User,Ctx> AppCtx<'a,'b,User,Ctx>
 /// Proxy to send event to the App.
 pub struct AppProxy<CustomEvent>
 where
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
     lib_winit: WinitEventLoopProxy<CustomEvent>,
 }
 impl<CustomEvent> Debug for AppProxy<CustomEvent>
 where
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "EventLoopProxy")
@@ -277,7 +277,7 @@ where
 }
 impl<CustomEvent> Clone for AppProxy<CustomEvent>
 where
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
     fn clone(&self) -> Self {
         Self {
@@ -288,11 +288,11 @@ where
 
 pub type ProxyResult<T = ()> = Result<T, ()>;
 
-impl<CustomEvent> AppSendEvent<AppMessage<CustomEvent>> for AppProxy<CustomEvent>
+impl<CustomEvent> AppSendEvent<AppEventCustom<CustomEvent>> for AppProxy<CustomEvent>
 where
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
-    fn send_event(&self, ev: AppMessage<CustomEvent>) -> ProxyResult {
+    fn send_event(&self, ev: AppEventCustom<CustomEvent>) -> ProxyResult {
         match self.lib_winit.send_event(ev) {
             Ok(_) => Ok(()),
             Err(e) => Err(()),
@@ -305,7 +305,7 @@ pub trait AppSendEvent<E> {
 
 impl<CustomEvent> AppProxy<CustomEvent>
 where
-    CustomEvent: IAppEvent,
+    CustomEvent: AsyncEvent,
 {
     pub(crate) fn new(lib_winit: WinitEventLoopProxy<CustomEvent>) -> Self {
         Self { lib_winit }

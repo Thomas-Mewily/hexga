@@ -20,7 +20,7 @@ pub use hexga_event::{EventHandler, EventResult};
 pub mod experimental {
     use super::*;
 
-    pub type WinitEventLoopProxy<CustomEvent> = ::winit::event_loop::EventLoopProxy<AppMessage<CustomEvent>>;
+    pub type WinitEventLoopProxy<CustomEvent> = ::winit::event_loop::EventLoopProxy<AppEventCustom<CustomEvent>>;
 
     pub(crate) type WinitEventLoopActive = ::winit::event_loop::ActiveEventLoop;
     pub(crate) type WinitEventLoop<User> = ::winit::event_loop::EventLoop<User>;
@@ -31,7 +31,7 @@ pub mod experimental {
 pub mod prelude {
     pub use super::app::{EventLoop, EventLoopMessage};
     pub use super::EventResult;
-    pub use super::event::{AppEvent, AppFlow, AppMessage};
+    pub use super::event::{AppEvent, AppEventAction, AppFlow, AppEventCustom};
     pub use super::runner::{AppControlFlow, AppShortcut, EventLoopParam};
     pub use super::theme::AppTheme;
     pub use super::{AppError, AppResult};
@@ -44,7 +44,7 @@ pub mod prelude {
 pub mod traits {
     pub use super::app::AppSendEvent;
     pub use hexga_event::traits::*;
-    pub use super::event::IAppEvent;
+    pub use super::event::AsyncEvent;
     pub use super::runner::{AppRunRaw, WithAppParam, WithAppShortcut};
 }
 

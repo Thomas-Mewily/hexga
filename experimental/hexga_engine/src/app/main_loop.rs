@@ -10,7 +10,7 @@ use std::task::{Context, Poll, Waker};
 pub struct AppFrame {
     pub time: AppTime,
     /// Events received since the previous frame.
-    pub events: Vec<AppEvent>,
+    pub events: Vec<AppEventAction>,
 }
 
 /// The main loop of `#[hexga_engine::main]`.
@@ -21,8 +21,105 @@ pub struct AppLoop;
 
 impl AppLoop {
     /// Waits for the next frame. Draw calls made after it returns go to that frame.
+    ///
+    /// The events received while waiting are in [`AppFrame::events`].
     pub fn next_frame(&self) -> AppNextFrame {
         AppNextFrame { after: None }
+    }
+
+    /// Waits for the next event: an [`AppEvent::Event`], or an [`AppEvent::Flow`] (update, draw, resume, pause, exit).
+    ///
+    /// The main future runs as soon as the event is received. Only draw for an [`AppFlow::Draw`]:
+    /// the other events are received outside of a frame.
+    ///
+    /// An [`AppEvent::Event`] is not handled by default: the engine then applies its default behavior (like the exit shortcut).
+    /// Call [`AppEventHandle::mark_handled`] before the next `.await` to prevent it.
+    /// The engine always applies its behavior for an [`AppEvent::Flow`].
+    ///
+    /// ```ignore
+    /// // Waits until space is pressed.
+    /// loop {
+    ///     let event = AppLoop.next_event().await;
+    ///     if let AppEvent::Event(AppEventAction::Key(key)) = &*event && key.code == KeyCode::Space && key.is_down() {
+    ///         event.mark_handled();
+    ///         break;
+    ///     }
+    /// }
+    /// ```
+    pub fn next_event(&self) -> AppNextEvent {
+        AppNextEvent { _private: () }
+    }
+}
+
+/// An event, returned by [`AppLoop::next_event`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppEventHandle {
+    event: AppEvent,
+    /// Identifies the event in [`AppLoopState`], to detect a late [`AppEventHandle::set_handled`].
+    id: u64,
+}
+
+impl AppEventHandle {
+    pub fn event(&self) -> &AppEvent {
+        &self.event
+    }
+    pub fn into_event(self) -> AppEvent {
+        self.event
+    }
+
+    /// Whether the event was handled. If not, the engine applies its default behavior (like the exit shortcut).
+    ///
+    /// No effect for an [`AppEvent::Flow`]: the engine always applies its behavior.
+    ///
+    /// Must be called before the next `.await` of the main loop: after it, the engine already applied (or skipped) its default behavior.
+    #[track_caller]
+    pub fn set_handled(&self, handled: bool) {
+        APP_LOOP_STATE.with_borrow_mut(|state| {
+            let state = state.as_mut().expect("`AppEventHandle::set_handled` can only be called inside the main future of `#[hexga_engine::main]`");
+            assert_eq!(
+                state.event_id, self.id,
+                "`AppEventHandle::set_handled` must be called before the next `.await` of the main loop"
+            );
+            state.event_handled = handled;
+        })
+    }
+    /// Same as `.set_handled(true)`.
+    #[track_caller]
+    pub fn mark_handled(&self) {
+        self.set_handled(true);
+    }
+}
+
+impl std::ops::Deref for AppEventHandle {
+    type Target = AppEvent;
+    fn deref(&self) -> &Self::Target {
+        &self.event
+    }
+}
+
+/// Future returned by [`AppLoop::next_event`].
+#[must_use = "futures do nothing unless you `.await` or poll them"]
+#[derive(Debug)]
+pub struct AppNextEvent {
+    _private: (),
+}
+
+impl Future for AppNextEvent {
+    type Output = AppEventHandle;
+
+    fn poll(self: Pin<&mut Self>, _ctx: &mut Context<'_>) -> Poll<AppEventHandle> {
+        APP_LOOP_STATE.with_borrow_mut(|state| {
+            let state = state
+                .as_mut()
+                .expect("`AppLoop.next_event()` can only be awaited inside the main future of `#[hexga_engine::main]`");
+            match state.current_event.take() {
+                Some(event) => Poll::Ready(AppEventHandle { event, id: state.event_id }),
+                None => {
+                    state.waiting = AppWaiting::Event;
+                    Poll::Pending
+                }
+            }
+        })
     }
 }
 
@@ -45,22 +142,45 @@ impl Future for AppNextFrame {
             match self.after {
                 None => {
                     self.after = Some(state.time.tick_draw);
+                    state.waiting = AppWaiting::Frame;
                     Poll::Pending
                 }
                 Some(after) if state.time.tick_draw > after => Poll::Ready(AppFrame {
                     time: state.time,
                     events: std::mem::take(&mut state.events),
                 }),
-                Some(_) => Poll::Pending,
+                Some(_) => {
+                    state.waiting = AppWaiting::Frame;
+                    Poll::Pending
+                }
             }
         })
     }
 }
 
+/// What the main future is waiting for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum AppWaiting {
+    /// Not started yet, or running.
+    #[default]
+    Nothing,
+    Frame,
+    Event,
+}
+
 #[derive(Debug, Default)]
 struct AppLoopState {
     time: AppTime,
-    events: Vec<AppEvent>,
+    /// Events for the next [`AppFrame`].
+    events: Vec<AppEventAction>,
+
+    waiting: AppWaiting,
+    /// The event for [`AppNextEvent`], until it takes it.
+    current_event: Option<AppEvent>,
+    /// Incremented for each event given to [`AppNextEvent`].
+    event_id: u64,
+    /// Whether the current event of [`AppNextEvent`] was handled.
+    event_handled: bool,
 }
 
 thread_local! {
@@ -113,66 +233,108 @@ where
                     time_draw: now,
                     ..Default::default()
                 },
-                events: Vec::new(),
+                ..Default::default()
             },
         }
     }
 
-    fn draw(&mut self) -> Result<(), <F::Output as AppMainOutput>::Error> {
+    /// Polls the main future, with the state lent to [`AppLoop`]. Exits when it returns.
+    ///
+    /// Returns whether the main future is still running.
+    fn poll_main(&mut self) -> Result<bool, <F::Output as AppMainOutput>::Error> {
         let Some(main) = &mut self.main else {
-            return Ok(());
+            return Ok(false);
         };
 
-        let now = Time::since_launch();
-        let time = &mut self.state.time;
-        time.dt = now - time.time_draw;
-        time.time_draw = now;
-        time.tick_draw += 1;
-
+        self.state.waiting = AppWaiting::Nothing;
         APP_LOOP_STATE.set(Some(std::mem::take(&mut self.state)));
         let poll = main.as_mut().poll(&mut Context::from_waker(Waker::noop()));
         self.state = APP_LOOP_STATE.take().expect("the app loop state is lent during the poll");
 
         match poll {
-            Poll::Pending => {
-                CurrentWindow.request_draw();
-                Ok(())
-            }
+            Poll::Pending => Ok(true),
             Poll::Ready(output) => {
                 self.main = None;
                 request_exit();
-                output.into_main_result()
+                output.into_main_result().map(|()| false)
             }
+        }
+    }
+
+    /// Gives the event to the main future, which waits for one (see [`AppLoop::next_event`]).
+    ///
+    /// Returns the event if it was not handled.
+    fn give_event(&mut self, event: AppEvent) -> Result<Option<AppEvent>, <F::Output as AppMainOutput>::Error> {
+        self.state.event_id += 1;
+        self.state.event_handled = false;
+        self.state.current_event = Some(event.clone());
+        self.poll_main()?;
+
+        match self.state.current_event.take() {
+            // Not taken (the main future returned without awaiting it): keep it for the next frame.
+            Some(AppEvent::Event(action)) => {
+                self.state.events.push(action);
+                Ok(None)
+            }
+            Some(event) => Ok(Some(event)),
+            None => Ok((!self.state.event_handled).then_some(event)),
         }
     }
 }
 
-impl<F> EventHandler<AppMessage> for AsyncApp<F>
+impl<F> EventHandler<AppEventCustom> for AsyncApp<F>
 where
     F: Future,
     F::Output: AppMainOutput,
 {
     type Error = <F::Output as AppMainOutput>::Error;
 
-    fn handle_event(&mut self, message: AppMessage) -> EventResult<AppMessage, Self::Error> {
-        match message {
-            AppMessage::Event(event) => {
-                if self.main.is_some() {
-                    self.state.events.push(event);
-                }
-                Ok(None)
-            }
-            AppMessage::Flow(AppFlow::Update(_dt)) => {
-                self.state.time.time_update = Time::since_launch();
-                self.state.time.tick_update += 1;
-                Ok(None)
-            }
-            AppMessage::Flow(AppFlow::Draw) => {
-                self.draw()?;
-                Ok(None)
-            }
-            message => Ok(Some(message)),
+    fn handle_event(&mut self, event: AppEventCustom) -> EventResult<AppEventCustom, Self::Error> {
+        if self.main.is_none() {
+            return Ok(Some(event));
         }
+
+        let now = Time::since_launch();
+        let time = &mut self.state.time;
+        let is_draw = match &event {
+            AppEventCustom::Flow(AppFlow::Update(_)) => {
+                time.time_update = now;
+                time.tick_update += 1;
+                false
+            }
+            AppEventCustom::Flow(AppFlow::Draw(_)) => {
+                time.dt = now - time.time_draw;
+                time.time_draw = now;
+                time.tick_draw += 1;
+                true
+            }
+            _ => false,
+        };
+
+        let waiting_event = self.state.waiting == AppWaiting::Event;
+        let unhandled = match event {
+            AppEventCustom::Event(action) if waiting_event => self.give_event(AppEvent::Event(action))?,
+            AppEventCustom::Flow(flow) if waiting_event => self.give_event(AppEvent::Flow(flow))?,
+            // Kept for the next frame.
+            AppEventCustom::Event(action) => {
+                self.state.events.push(action);
+                None
+            }
+            // Wakes up `AppLoop::next_frame`.
+            AppEventCustom::Flow(AppFlow::Draw(_)) => {
+                self.poll_main()?;
+                None
+            }
+            event => return Ok(Some(event)),
+        };
+
+        if is_draw && self.main.is_some() {
+            CurrentWindow.request_draw();
+        }
+        Ok(unhandled.map(|event| match event {
+            AppEvent::Event(action) => AppEventCustom::Event(action),
+            AppEvent::Flow(flow) => AppEventCustom::Flow(flow),
+        }))
     }
 }
 

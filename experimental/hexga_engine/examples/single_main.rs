@@ -21,7 +21,7 @@ async fn main() {
         let escape = frame
             .events
             .iter()
-            .any(|event| matches!(event, AppEvent::Key(key) if key.code == KeyCode::Escape && key.is_down()));
+            .any(|event| matches!(event, AppEventAction::Key(key) if key.code == KeyCode::Escape && key.is_down()));
         if escape {
             // Returning from main exits the app.
             return;

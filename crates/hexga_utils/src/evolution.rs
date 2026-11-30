@@ -111,11 +111,11 @@ impl<I,T> Evolution<I,T> where I:Copy, T:Copy+Default+TimeNow
     }
 }
 
-pub trait EvolutionTime<I,F> : IEvolution<I,Time<F>> where I:Copy, F:Float, Time<F>:TimeNow
+pub trait EvolutionTime<I,F> : IEvolution<I,TimeOf<F>> where I:Copy, F:Float, TimeOf<F>:TimeNow
 {
     fn dt(&self) -> DeltaTimeOf<F> { DeltaTimeOf::<F>::since_launch() - self.last_time_change() }
 }
-impl<I,F,S> EvolutionTime<I,F> for S where S:IEvolution<I,Time<F>>, I:Copy, F:Float, Time<F>:TimeNow {}
+impl<I,F,S> EvolutionTime<I,F> for S where S:IEvolution<I,TimeOf<F>>, I:Copy, F:Float, TimeOf<F>:TimeNow {}
 
 
 impl<I, T> IEvolution<I,T> for Evolution<I, T> where I:Copy, T:Copy+Default, I: PartialEq

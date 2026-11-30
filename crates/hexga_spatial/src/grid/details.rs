@@ -6,7 +6,7 @@
 //! This redirection is needed because of the orphan rule: another crate (like `hexga_image`) can't implement
 //! `Debug` or `Save` for `GridOf`, but it can implement these policies for its own markers.
 //! [`SavePolicy`] and [`LoadPolicy`] come from `hexga_encoding`.
-use hexga_encoding::{LoadPolicy, SavePolicy};
+use hexga_encoding::{LoadAs, SaveAs};
 
 use super::*;
 use std::io::{Read, Write};
@@ -22,15 +22,15 @@ pub trait FmtPolicy<R> {
 
 /// Redirects [`Serialize`] to a view built from the value.
 ///
-/// `R` is usually a reference: `SerializePolicy<&'a G>`.
-pub trait SerializePolicy<R> {
+/// `R` is usually a reference: `SerializeAs<&'a G>`.
+pub trait SerializeAs<R> {
     type View;
     fn view(value: R) -> Self::View;
 }
 
 /// How a `G` is deserialized.
 #[cfg(feature = "serde")]
-pub trait DeserializePolicy<'de, G> {
+pub trait DeserializeAs<'de, G> {
     fn deserialize<De>(deserializer: De) -> Result<G, De::Error>
     where
         De: Deserializer<'de>;
@@ -56,8 +56,8 @@ map_on_std_fmt!(
 impl<T, Idx, const N: usize, B, F, S, A: Allocator> Serialize for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
-    for<'a> S: SerializePolicy<&'a Self>,
-    for<'a> <S as SerializePolicy<&'a Self>>::View: Serialize,
+    for<'a> S: SerializeAs<&'a Self>,
+    for<'a> <S as SerializeAs<&'a Self>>::View: Serialize,
 {
     fn serialize<Ser>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error>
     where
@@ -71,7 +71,7 @@ where
 impl<'de, T, Idx, const N: usize, B, F, S, A: Allocator> Deserialize<'de> for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
-    S: DeserializePolicy<'de, Self>,
+    S: DeserializeAs<'de, Self>,
 {
     fn deserialize<De>(deserializer: De) -> Result<Self, De::Error>
     where
@@ -84,7 +84,7 @@ where
 impl<T, Idx, const N: usize, B, F, S, A: Allocator> MediaType for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
-    S: SavePolicy<Self>,
+    S: SaveAs<Self>,
 {
     fn media_type() -> &'static str {
         S::media_type()
@@ -94,7 +94,7 @@ where
 impl<T, Idx, const N: usize, B, F, S, A: Allocator> Save for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
-    S: SavePolicy<Self>,
+    S: SaveAs<Self>,
     Self: CfgSerialize,
 {
     fn save_custom_extensions() -> impl Iterator<Item = &'static extension> {
@@ -112,7 +112,7 @@ where
 impl<T, Idx, const N: usize, B, F, S, A: Allocator> Load for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
-    S: LoadPolicy<Self>,
+    S: LoadAs<Self>,
     Self: for<'de> CfgDeserialize<'de>,
 {
     fn load_custom_extensions() -> impl Iterator<Item = &'static extension> {
@@ -154,14 +154,14 @@ where
 #[doc(hidden)]
 pub struct SerdeGrid;
 
-impl<G> SavePolicy<G> for SerdeGrid {}
-impl<G> LoadPolicy<G> for SerdeGrid {}
+impl<G> SaveAs<G> for SerdeGrid {}
+impl<G> LoadAs<G> for SerdeGrid {}
 
 /// The view serialized by `SerdeGrid`.
 #[doc(hidden)]
 pub struct GridSerializeView<'a, G>(pub &'a G);
 
-impl<'a, T, Idx, const N: usize, B, F, A> SerializePolicy<&'a GridOf<T, Idx, N, B, F, SerdeGrid, A>> for SerdeGrid
+impl<'a, T, Idx, const N: usize, B, F, A> SerializeAs<&'a GridOf<T, Idx, N, B, F, SerdeGrid, A>> for SerdeGrid
 where
     Idx: Integer,
     A: Allocator,
@@ -215,7 +215,7 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T, Idx, const N: usize, B, F, A> DeserializePolicy<'de, GridOf<T, Idx, N, B, F, SerdeGrid, A>> for SerdeGrid
+impl<'de, T, Idx, const N: usize, B, F, A> DeserializeAs<'de, GridOf<T, Idx, N, B, F, SerdeGrid, A>> for SerdeGrid
 where
     Idx: Integer + Deserialize<'de>,
     T: Deserialize<'de>,

@@ -155,13 +155,13 @@ where
     const VERTEX_FORMAT: WgpuVertexFormat = <[T; 4]>::VERTEX_FORMAT;
 }
 
-impl<T> WgpuVertex for Time<T>
+impl<T> WgpuVertex for TimeOf<T>
 where
     T: WgpuVertex,
 {
     const VERTEX_FORMAT: WgpuVertexFormat = <T>::VERTEX_FORMAT;
 }
-impl<T> WgpuVertex for Angle<T>
+impl<T> WgpuVertex for AngleOf<T>
 where
     T: WgpuVertex,
 {

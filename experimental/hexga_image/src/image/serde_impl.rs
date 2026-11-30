@@ -1,5 +1,5 @@
 use super::*;
-use hexga_encoding::{BytesVisitor, FromUrl, ToUrl, LoadPolicy, SavePolicy};
+use hexga_encoding::{BytesVisitor, FromUrl, ToUrl, LoadAs, SaveAs};
 
 // Todo : check https://github.com/RReverser/serde-ndim/tree/main
 // Support nested array during deserialization
@@ -8,7 +8,7 @@ use hexga_encoding::{BytesVisitor, FromUrl, ToUrl, LoadPolicy, SavePolicy};
 #[doc(hidden)]
 pub struct ImageSerializeView<'a, G>(pub &'a G);
 
-impl<'a, C, Idx, A: Allocator> SerializePolicy<&'a ImageBaseOf<C, Idx, A>> for SerdeImage
+impl<'a, C, Idx, A: Allocator> SerializeAs<&'a ImageBaseOf<C, Idx, A>> for SerdeImage
 where
     Idx: Integer,
 {
@@ -21,7 +21,7 @@ where
 impl<'a, C, Idx, A: Allocator> Serialize for ImageSerializeView<'a, ImageBaseOf<C, Idx, A>>
 where
     Idx: Integer,
-    SerdeImage: SavePolicy<ImageBaseOf<C, Idx, A>>,
+    SerdeImage: SaveAs<ImageBaseOf<C, Idx, A>>,
 {
     fn serialize<Ser>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error>
     where
@@ -38,10 +38,10 @@ where
     }
 }
 
-impl<'de, C, Idx, A: Allocator> DeserializePolicy<'de, ImageBaseOf<C, Idx, A>> for SerdeImage
+impl<'de, C, Idx, A: Allocator> DeserializeAs<'de, ImageBaseOf<C, Idx, A>> for SerdeImage
 where
     Idx: Integer,
-    SerdeImage: LoadPolicy<ImageBaseOf<C, Idx, A>>,
+    SerdeImage: LoadAs<ImageBaseOf<C, Idx, A>>,
 {
     fn deserialize<De>(deserializer: De) -> Result<ImageBaseOf<C, Idx, A>, De::Error>
     where

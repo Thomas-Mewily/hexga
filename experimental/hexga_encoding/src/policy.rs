@@ -10,7 +10,7 @@
 use super::*;
 
 /// How a `T` is saved: the customizable part of [`Save`], and its [`MediaType`].
-pub trait SavePolicy<T: ?Sized> {
+pub trait SaveAs<T: ?Sized> {
     /// See [`MediaType::media_type`].
     fn media_type() -> &'static str {
         "application"
@@ -32,7 +32,7 @@ pub trait SavePolicy<T: ?Sized> {
 }
 
 /// How a `T` is loaded: the customizable part of [`Load`].
-pub trait LoadPolicy<T> {
+pub trait LoadAs<T> {
     /// See [`Load::load_custom_extensions`].
     fn load_custom_extensions() -> impl Iterator<Item = &'static extension> {
         std::iter::empty()
@@ -52,5 +52,5 @@ pub trait LoadPolicy<T> {
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct DefaultPolicy;
 
-impl<T: ?Sized> SavePolicy<T> for DefaultPolicy {}
-impl<T> LoadPolicy<T> for DefaultPolicy {}
+impl<T: ?Sized> SaveAs<T> for DefaultPolicy {}
+impl<T> LoadAs<T> for DefaultPolicy {}

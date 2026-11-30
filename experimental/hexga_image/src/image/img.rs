@@ -282,7 +282,7 @@ where
 /// Saves an image of `$color`, with `$save: fn(&ImageBaseOf<$color>, writer, extension) -> EncodeResult<DeducedExtension>`.
 macro_rules! impl_save_policy {
     ($color:ty, |$image:ident, $writer:ident, $extension:ident| $save:expr) => {
-        impl<Idx, A: Allocator + Clone> hexga_encoding::SavePolicy<ImageBaseOf<$color, Idx, A>> for SerdeImage
+        impl<Idx, A: Allocator + Clone> hexga_encoding::SaveAs<ImageBaseOf<$color, Idx, A>> for SerdeImage
         where
             Idx: Integer + CfgSerialize,
         {
@@ -316,7 +316,7 @@ impl_save_policy!(Rgba<bool>, |image, writer, extension| {
 /// Loads an image of `$color`, with `$load: fn(reader, extension) -> EncodeResult<ImageBaseOf<$color>>`.
 macro_rules! impl_load_policy {
     ($color:ty, |$reader:ident, $extension:ident| $load:expr) => {
-        impl<Idx, A: Allocator + Clone + Default> hexga_encoding::LoadPolicy<ImageBaseOf<$color, Idx, A>> for SerdeImage
+        impl<Idx, A: Allocator + Clone + Default> hexga_encoding::LoadAs<ImageBaseOf<$color, Idx, A>> for SerdeImage
         where
             Idx: Integer + for<'de> CfgDeserialize<'de>,
         {
@@ -426,10 +426,10 @@ impl_load_policy!(ColorF64, |reader, extension| load_from_reader(reader, extensi
 }));
 
 impl_load_policy!(HslaF32, |reader, extension| {
-    <SerdeImage as hexga_encoding::LoadPolicy<ImageBaseOf<ColorF32, Idx, A>>>::load_from_reader_with_custom_extension(reader, extension).map(|img| img.map_into(|c| c.to_hsla_f32()))
+    <SerdeImage as hexga_encoding::LoadAs<ImageBaseOf<ColorF32, Idx, A>>>::load_from_reader_with_custom_extension(reader, extension).map(|img| img.map_into(|c| c.to_hsla_f32()))
 });
 impl_load_policy!(HslaF64, |reader, extension| {
-    <SerdeImage as hexga_encoding::LoadPolicy<ImageBaseOf<ColorF32, Idx, A>>>::load_from_reader_with_custom_extension(reader, extension).map(|img| img.map_into(|c| c.to_hsla_f64()))
+    <SerdeImage as hexga_encoding::LoadAs<ImageBaseOf<ColorF32, Idx, A>>>::load_from_reader_with_custom_extension(reader, extension).map(|img| img.map_into(|c| c.to_hsla_f64()))
 });
 
 #[cfg(test)]

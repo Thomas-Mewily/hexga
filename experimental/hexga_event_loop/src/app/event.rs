@@ -1,10 +1,10 @@
 use super::*;
 
-pub trait IAppEvent: Async {}
-impl<E> IAppEvent for E where E: Async {}
+pub trait AsyncEvent: Async {}
+impl<E> AsyncEvent for E where E: Async {}
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AppEvent {
+pub enum AppEventAction {
     Key(KeyEvent),
     KeyModifiers(KeyModifiersFlags),
 
@@ -42,30 +42,34 @@ pub enum AppEvent {
     WindowDestroy,
     /// The window gain/lose focus
     WindowFocus(bool),
-    MouseButtonEvent {},
+    //MouseClick(MouseClick),
     //Custom(Ev),
 }
 
-impl From<KeyEvent> for AppEvent {
+impl From<KeyEvent> for AppEventAction {
     fn from(key: KeyEvent) -> Self {
         Self::Key(key)
     }
 }
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum AppMessage<Ev = ()> {
-    Event(AppEvent),
+pub enum AppEventCustom<Ev = ()> {
+    Event(AppEventAction),
     Flow(AppFlow),
     Custom(Ev),
 }
 
+
+
+pub type AppTime = Duration;
+
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
-pub enum AppFlow {
-    Update(Duration),
-    Draw,
-    Resume,
-    Pause,
-    Exit,
+pub enum AppFlow<Ctx=Duration> {
+    Update(Ctx),
+    Draw(Ctx),
+    Resume(Ctx),
+    Pause(Ctx),
+    Exit(Ctx),
 }
 
 /*
@@ -107,34 +111,46 @@ impl<Ev> PlatformMessage<Ev>
 }
 */
 
-impl<Ev> AppMessage<Ev> {
-    pub fn replace_custom_event_from_fn<Ev2, F>(self, init: F) -> (AppMessage<Ev2>, Option<Ev>)
+impl<Ev> AppEventCustom<Ev> {
+    pub fn replace_custom_event_from_fn<Ev2, F>(self, init: F) -> (AppEventCustom<Ev2>, Option<Ev>)
     where
         F: FnOnce() -> Ev2,
     {
         match self {
-            AppMessage::Event(v) => (AppMessage::Event(v), None),
-            AppMessage::Flow(v) => (AppMessage::Flow(v), None),
-            AppMessage::Custom(c) => (AppMessage::Custom(init()), Some(c)),
+            AppEventCustom::Event(v) => (AppEventCustom::Event(v), None),
+            AppEventCustom::Flow(v) => (AppEventCustom::Flow(v), None),
+            AppEventCustom::Custom(c) => (AppEventCustom::Custom(init()), Some(c)),
         }
     }
 
-    pub fn remove_custom<Ev2>(self) -> Option<AppMessage<Ev2>> {
+    pub fn remove_custom<Ev2>(self) -> Option<AppEventCustom<Ev2>> {
         match self {
-            AppMessage::Event(ev) => Some(AppMessage::Event(ev)),
-            AppMessage::Flow(flow) => Some(AppMessage::Flow(flow)),
-            AppMessage::Custom(_) => None,
+            AppEventCustom::Event(ev) => Some(AppEventCustom::Event(ev)),
+            AppEventCustom::Flow(flow) => Some(AppEventCustom::Flow(flow)),
+            AppEventCustom::Custom(_) => None,
         }
     }
 }
 
-impl<Ev> From<AppEvent> for AppMessage<Ev> {
-    fn from(event: AppEvent) -> Self {
+impl<Ev> From<AppEventAction> for AppEventCustom<Ev> {
+    fn from(event: AppEventAction) -> Self {
         Self::Event(event)
     }
 }
-impl<Ev> From<AppFlow> for AppMessage<Ev> {
+impl<Ev> From<AppFlow> for AppEventCustom<Ev> {
     fn from(flow: AppFlow) -> Self {
         Self::Flow(flow)
+    }
+}
+
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum AppEvent<E=AppEventAction> {
+    Event(E),
+    Flow(AppFlow),
+}
+impl<E> From<E> for AppEvent<E> {
+    fn from(event: E) -> Self {
+        Self::Event(event)
     }
 }

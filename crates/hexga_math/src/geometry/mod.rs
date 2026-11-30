@@ -22,7 +22,7 @@ use coefficient::*;
 
 pub(crate) mod _prelude {
     pub use super::{
-        angle::Angle,
+        angle::{Angle, AngleOf},
         coefficient::Coef,
         matrix::prelude::*,
         rectangle::prelude::*,

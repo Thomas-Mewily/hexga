@@ -70,7 +70,7 @@ where
     F: Float,
 {
     pub aspect: F,
-    pub fovy: Angle<F>,
+    pub fovy: AngleOf<F>,
     pub znear: F,
     pub zfar: F,
 }
@@ -79,7 +79,7 @@ impl<F> Default for CameraPerspective<F> where F:Float
 {
     fn default() -> Self
     {
-        Self { aspect: (16. / 9.).cast_into(), fovy: Angle::from_degree(F::cast_from(45.)), znear: F::cast_from(0.1), zfar: F::cast_from(100.0) }
+        Self { aspect: (16. / 9.).cast_into(), fovy: AngleOf::from_degree(F::cast_from(45.)), znear: F::cast_from(0.1), zfar: F::cast_from(100.0) }
     }
 }*/
 impl<F> From<CameraPerspective<F>> for Matrix4<F>
@@ -88,7 +88,7 @@ where
 {
     // Based on https://docs.rs/cgmath/latest/src/cgmath/projection.rs.html#108
     fn from(p: CameraPerspective<F>) -> Self {
-        debug_assert!(p.fovy > Angle::ZERO && p.fovy < Angle::HALF);
+        debug_assert!(p.fovy > AngleOf::ZERO && p.fovy < AngleOf::HALF);
         debug_assert!(p.aspect != F::ZERO);
         debug_assert!(p.znear > F::ZERO && p.zfar > F::ZERO && p.zfar != p.znear);
 
@@ -223,7 +223,7 @@ impl<F> RotateX<F> for Camera<F>
 where
     F: Float,
 {
-    fn rotate_x(&mut self, angle: Angle<F>) -> &mut Self {
+    fn rotate_x(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.matrix.rotate_x(angle);
         self
     }
@@ -232,7 +232,7 @@ impl<F> RotateY<F> for Camera<F>
 where
     F: Float,
 {
-    fn rotate_y(&mut self, angle: Angle<F>) -> &mut Self {
+    fn rotate_y(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.matrix.rotate_y(angle);
         self
     }
@@ -241,7 +241,7 @@ impl<F> RotateZ<F> for Camera<F>
 where
     F: Float,
 {
-    fn rotate_z(&mut self, angle: Angle<F>) -> &mut Self {
+    fn rotate_z(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.matrix.rotate_z(angle);
         self
     }

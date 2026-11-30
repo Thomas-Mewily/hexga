@@ -50,4 +50,4 @@ There are some quick typedef in the prelude :
 
 If you need more control about the precision, each type have another more generic base type :
 
-- [`Angle`] and [`Time`] use a [`float`] precision by default, that can be changed: `Angle<f64>`, `Time<f32>`...
+- [`Angle`] and [`Time`] use a [`float`] precision that can be changed using [`AngleOf`] and [`TimeOf`]

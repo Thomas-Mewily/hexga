@@ -24,19 +24,18 @@ macro_rules! impl_new_unit_or_number {
     };
 }
 
-/// Defines a new unit type `$name<P>` (ex: `Angle<P>`, `Time<P>`) that wraps a precision `P`,
-/// with an optional default precision: `new_unit!(Angle = float)`,
+/// Defines a new unit type `$name<P>` (ex: `AngleOf<P>`, `TimeOf<P>`) that wraps a precision `P`,
 /// and implements [`Unit`](crate::Unit) and the arithmetic operators for it.
 ///
 /// `Neg` and `Abs` must be in scope where the macro is called.
 #[macro_export]
 macro_rules! new_unit
 {
-    ($(#[$attr:meta])* $name:ident $(= $default:ty)?) => {
+    ($(#[$attr:meta])* $name:ident) => {
 
         $(#[$attr])*
         #[derive(Clone, Copy, Default, PartialEq, Eq, Ord, PartialOrd, Hash)]
-        pub struct $name<P $(= $default)?>(pub(crate) P);
+        pub struct $name<P>(pub(crate) P);
 
         impl<P> $crate::Unit for $name<P> where P: $crate::Number + $crate::PrimitiveType + $crate::OverflowBehavior
         {

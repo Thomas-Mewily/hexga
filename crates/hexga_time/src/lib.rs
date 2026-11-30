@@ -16,7 +16,7 @@ pub use change::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{Duration, Time};
+    pub use super::{Duration, DurationOf, Time, TimeOf};
 }
 
 pub mod traits {

@@ -5,7 +5,7 @@ use super::*;
 
 pub(crate) type AppInternalEventLoop<'a> = EventLoop<'a, AppCustomEvent>;
 pub(crate) type AppInternalProxy = AppProxy<AppCustomEvent>;
-pub(crate) type AppInternalMessage = AppMessage<AppCustomEvent>;
+pub(crate) type AppInternalMessage = AppEventCustom<AppCustomEvent>;
 pub(crate) type AppInternalEventLoopMessage<'a> = EventLoopMessage<'a, AppCustomEvent>;
 
 pub(crate) enum AppCustomEvent {

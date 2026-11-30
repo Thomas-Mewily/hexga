@@ -27,13 +27,13 @@ impl MyApp {
     }
 }
 
-impl EventHandler<AppMessage> for MyApp {
+impl EventHandler<AppEventCustom> for MyApp {
     type Error = AppError;
 
-    fn handle_event(&mut self, message: AppMessage) -> EventResult<AppMessage, Self::Error> {
+    fn handle_event(&mut self, message: AppEventCustom) -> EventResult<AppEventCustom, Self::Error> {
         match message {
-            AppMessage::Event(ev) => println!("{:?}", ev),
-            AppMessage::Flow(AppFlow::Draw) => self.draw(),
+            AppEventCustom::Event(ev) => println!("{:?}", ev),
+            AppEventCustom::Flow(AppFlow::Draw(_dt)) => self.draw(),
             _ => {}
         }
         Ok(None)

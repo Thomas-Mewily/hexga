@@ -8,7 +8,7 @@ const DEFAULT_WRITER_CAPACITY: usize = 1024;
 
 pub trait Save: CfgSerialize {
     fn save_custom_extensions() -> impl Iterator<Item = &'static extension> {
-        <DefaultPolicy as SavePolicy<Self>>::save_custom_extensions()
+        <DefaultPolicy as SaveAs<Self>>::save_custom_extensions()
     }
     fn save_prefered_extension() -> &'static extension {
         Self::save_custom_extensions().next().unwrap_or(Extension::PREFERED)
@@ -35,7 +35,7 @@ pub trait Save: CfgSerialize {
     where
         W: Write,
     {
-        <DefaultPolicy as SavePolicy<Self>>::save_to_writer_with_custom_extension(self, writer, extension)
+        <DefaultPolicy as SaveAs<Self>>::save_to_writer_with_custom_extension(self, writer, extension)
     }
 }
 

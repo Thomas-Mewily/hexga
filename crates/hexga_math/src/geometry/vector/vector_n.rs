@@ -432,7 +432,7 @@ where
     }
 
     /// set the angle of the `(x, y)` axis
-    pub fn set_angle(&mut self, angle: Angle<T>) -> &mut Self
+    pub fn set_angle(&mut self, angle: AngleOf<T>) -> &mut Self
     where
         Self: HaveY<T>,
     {
@@ -442,11 +442,11 @@ where
     }
 
     /// Using the `(x, y)` axis
-    pub fn angle(self) -> Angle<T>
+    pub fn angle(self) -> AngleOf<T>
     where
         Self: HaveY<T>,
     {
-        Angle::from_radian(self.y().atan2(self.x()))
+        AngleOf::from_radian(self.y().atan2(self.x()))
     }
 
     pub fn set_length(&mut self, length: T) {

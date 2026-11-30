@@ -24,7 +24,7 @@ impl WindowInitGpu for WindowType {
             Ok(())
         } else {
             let surface = Gpu.instance().create_surface(self.lib_winit_window())?.into();
-            event_loop.send_event(AppMessage::Custom(AppCustomEvent::SurfaceReady(surface)));
+            event_loop.send_event(AppEventCustom::Custom(AppCustomEvent::SurfaceReady(surface)));
             Ok(())
         }
     }
@@ -43,11 +43,11 @@ impl WindowInitGpu for WindowType {
 pub(crate) async fn async_init_gpu_in_proxy(instance: GpuInstance, param: GpuParam, surface: GpuSurface<'static>, proxy: AppInternalProxy) {
     match async_init_gpu(instance, param, surface).await {
         Ok((surface, gpu)) => {
-            proxy.send_event(AppMessage::Custom(AppCustomEvent::GpuReady(gpu)));
-            proxy.send_event(AppMessage::Custom(AppCustomEvent::SurfaceReady(surface)));
+            proxy.send_event(AppEventCustom::Custom(AppCustomEvent::GpuReady(gpu)));
+            proxy.send_event(AppEventCustom::Custom(AppCustomEvent::SurfaceReady(surface)));
         }
         Err(e) => {
-            proxy.send_event(AppMessage::Custom(AppCustomEvent::GpuError(e)));
+            proxy.send_event(AppEventCustom::Custom(AppCustomEvent::GpuError(e)));
         }
     };
 }
