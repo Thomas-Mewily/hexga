@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub trait AppInit<A>: Fn() -> A + Async {}
 impl<S, A> AppInit<A> for S where S: Fn() -> A + Async {}
 
-/// Run an [`EventHandler`] of [`AppEventCustom`] with the engine (window, gpu, graphics...).
+/// Run an [`EventHandler`] of [`AppEvent`] with the engine (window, gpu, graphics...).
 ///
 /// If the handler returns an error, it is logged and the app exits.
-pub trait AppRun: EventHandler<AppEventCustom, Error: Debug> + Sized + 'static {
+pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
     fn run<F>(init: F) -> AppResult
     where
         F: AppInit<Self>,
@@ -29,14 +29,14 @@ pub trait AppRun: EventHandler<AppEventCustom, Error: Debug> + Sized + 'static {
         AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner { init, app: None, param, proxy }, p)
     }
 }
-impl<S> AppRun for S where S: EventHandler<AppEventCustom, Error: Debug> + Sized + 'static {}
+impl<S> AppRun for S where S: EventHandler<AppEvent, Error: Debug> + Sized + 'static {}
 
 //pub type AppCtx<'a> = ();
 
 pub(crate) struct AppRunner<F, A>
 where
     F: AppInit<A>,
-    A: EventHandler<AppEventCustom, Error: Debug>,
+    A: EventHandler<AppEvent, Error: Debug>,
 {
     init: F,
     app: Option<A>,
@@ -47,7 +47,7 @@ where
 impl<F, A> AppRunner<F, A>
 where
     F: AppInit<A>,
-    A: EventHandler<AppEventCustom, Error: Debug>,
+    A: EventHandler<AppEvent, Error: Debug>,
 {
     fn exit(&mut self) {
         WINDOW.reset();
@@ -57,7 +57,7 @@ where
     /// Send the message to the user app. Return the message if it was not consumed.
     ///
     /// If the app is not initialized yet, the message is dropped.
-    fn send(&mut self, message: AppEventCustom) -> AppResult<Option<AppEventCustom>> {
+    fn send(&mut self, message: AppEvent) -> AppResult<Option<AppEvent>> {
         let Some(app) = &mut self.app else {
             return Ok(None);
         };
@@ -98,8 +98,8 @@ where
         }
 
         self.app = Some((self.init)());
-        self.send(AppEventCustom::Event(AppEventAction::WindowOpen))?;
-        self.send(AppEventCustom::Flow(AppFlow::Resume(zero())))?;
+        self.send(AppEvent::Event(AppEventAction::WindowOpen))?;
+        self.send(AppEvent::Flow(AppFlow::Resume(zero())))?;
         if let Ok(mut w) = WINDOW.try_get_mut() {
             w.request_draw();
         }
@@ -144,14 +144,14 @@ where
         {
             window.configure_surface();
         }
-        match self.send(AppEventCustom::Event(ev))? {
-            Some(AppEventCustom::Event(event)) => Ok(Some(event)),
+        match self.send(AppEvent::Event(ev))? {
+            Some(AppEvent::Event(event)) => Ok(Some(event)),
             _ => Ok(None),
         }
     }
 
     fn update(&mut self, dt: Duration) -> AppResult {
-        self.send(AppEventCustom::Flow(AppFlow::Update(dt)))?;
+        self.send(AppEvent::Flow(AppFlow::Update(dt)))?;
         Ok(())
     }
 
@@ -167,7 +167,7 @@ where
         } else {
             return Ok(());
         }
-        let result = self.send(AppEventCustom::Flow(AppFlow::Draw(dt)));
+        let result = self.send(AppEvent::Flow(AppFlow::Draw(dt)));
         if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
             graphics.end_draw();
         }
@@ -190,12 +190,12 @@ where
         }
         drop(window);
 
-        self.send(AppEventCustom::Flow(AppFlow::Resume(dt)))?;
+        self.send(AppEvent::Flow(AppFlow::Resume(dt)))?;
         Ok(())
     }
 
     fn pause(&mut self, dt: Duration) -> AppResult {
-        let result = self.send(AppEventCustom::Flow(AppFlow::Pause(dt)));
+        let result = self.send(AppEvent::Flow(AppFlow::Pause(dt)));
         if let Ok(mut window) = WINDOW.try_get_mut() {
             window.destroy_surface();
         }
@@ -204,7 +204,7 @@ where
     }
 
     fn on_exit(&mut self, dt: Duration) -> AppResult {
-        let result = self.send(AppEventCustom::Flow(AppFlow::Exit(dt)));
+        let result = self.send(AppEvent::Flow(AppFlow::Exit(dt)));
         self.exit();
         result?;
         Ok(())
@@ -214,7 +214,7 @@ where
 impl<F, A> Drop for AppRunner<F, A>
 where
     F: AppInit<A>,
-    A: EventHandler<AppEventCustom, Error: Debug>,
+    A: EventHandler<AppEvent, Error: Debug>,
 {
     fn drop(&mut self) {
         self.exit();
@@ -224,12 +224,12 @@ where
 impl<'a, F, A> EventHandler<AppInternalEventLoopMessage<'a>> for AppRunner<F, A>
 where
     F: AppInit<A>,
-    A: EventHandler<AppEventCustom, Error: Debug>,
+    A: EventHandler<AppEvent, Error: Debug>,
 {
     type Error = AppError;
 
     fn handle_event(&mut self, message: AppInternalEventLoopMessage<'a>) -> EventResult<AppInternalEventLoopMessage<'a>, Self::Error> {
-        let EventLoopMessage { message, mut event_loop } = message;
+        let AppEventLoopPlatform { event: message, mut event_loop } = message;
         let unconsumed = match message {
             AppEventCustom::Custom(custom) => {
                 self.custom(custom)?;
@@ -244,7 +244,7 @@ where
         if EXIT_REQUESTED.swap(false, Ordering::Relaxed) {
             event_loop.lib_winit_event_loop().exit();
         }
-        Ok(unconsumed.map(|event| EventLoopMessage::new(AppEventCustom::Event(event), event_loop)))
+        Ok(unconsumed.map(|event| AppEventLoopPlatform::new(AppEventCustom::Event(event), event_loop)))
     }
 }
 

@@ -1,4 +1,3 @@
-#![recursion_limit = "256"]
 use hexga_engine::prelude::*;
 
 pub struct MyApp;
@@ -27,13 +26,13 @@ impl MyApp {
     }
 }
 
-impl EventHandler<AppEventCustom> for MyApp {
+impl EventHandler<AppEvent> for MyApp {
     type Error = AppError;
 
-    fn handle_event(&mut self, message: AppEventCustom) -> EventResult<AppEventCustom, Self::Error> {
+    fn handle_event(&mut self, message: AppEvent) -> EventResult<AppEvent, Self::Error> {
         match message {
-            AppEventCustom::Event(ev) => println!("{:?}", ev),
-            AppEventCustom::Flow(AppFlow::Draw(_dt)) => self.draw(),
+            AppEvent::Event(ev) => println!("{:?}", ev),
+            AppEvent::Flow(AppFlow::Draw(_dt)) => self.draw(),
             _ => {}
         }
         Ok(None)

@@ -5,7 +5,7 @@ where
     Ev: AsyncEvent,
 {
     lib_winit: &'a WinitEventLoopActive,
-    state: &'a mut AppState,
+    //state: &'a mut AppState,
     //pub time : &'a mut TimeManager,
     proxy: &'a AppProxy<Ev>,
 }
@@ -17,7 +17,7 @@ where
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         f.debug_struct("EventLoop")
             .field("winit", &self.lib_winit)
-            .field("state", &self.state)
+            //.field("state", &self.state)
             .field("proxy", &self.proxy)
             .finish()
     }
@@ -49,24 +49,28 @@ impl<'a, Ev> EventLoop<'a, Ev>
 where
     Ev: AsyncEvent,
 {
+    /*
     pub fn dt(&self) -> Duration {
         self.state.dt
     }
     pub fn time(&self) -> Time {
         self.state.time
     }
+    */
     pub fn proxy(&self) -> &'a AppProxy<Ev> {
         self.proxy
     }
 
-    pub(crate) fn new(lib_winit: &'a WinitEventLoopActive, state: &'a mut AppState, proxy: &'a AppProxy<Ev>) -> Self {
-        Self { lib_winit, state, proxy }
+    pub(crate) fn new(lib_winit: &'a WinitEventLoopActive /*, state: &'a mut AppState*/, proxy: &'a AppProxy<Ev>) -> Self {
+        Self { lib_winit, /*state*/ proxy }
     }
 
     pub fn lib_winit_event_loop(&self) -> &'a WinitEventLoopActive {
         self.lib_winit
     }
 }
+
+/*
 impl<'a, Ev> Clipboardable for EventLoop<'a, Ev>
 where
     Ev: AsyncEvent,
@@ -79,6 +83,8 @@ where
         self.state.set_clipboard(paste)
     }
 }
+*/
+
 impl<'a, Ev> AppSendEvent<AppEventCustom<Ev>> for EventLoop<'a, Ev>
 where
     Ev: AsyncEvent,
@@ -109,21 +115,26 @@ impl Clipboardable for AppState {
 ///
 /// It carries the [`EventLoop`] because some operations (like creating a window)
 /// are only possible while the winit event loop is active.
+///
+/// `E` is the carried event, `Ev` the custom event of the [`EventLoop`] (the one its proxy can send).
 #[derive(Debug)]
-pub struct EventLoopMessage<'a, Ev>
+pub struct AppEventLoop<'a, E, Ev = ()>
 where
     Ev: AsyncEvent,
 {
-    pub message: AppEventCustom<Ev>,
+    pub event: E,
     pub event_loop: EventLoop<'a, Ev>,
 }
 
-impl<'a, Ev> EventLoopMessage<'a, Ev>
+/// The [`AppEventLoop`] of [`AppRunRaw`](super::AppRunRaw): a platform event, with an event loop of the same custom event.
+pub type AppEventLoopPlatform<'a, Ev = ()> = AppEventLoop<'a, AppEventCustom<Ev>, Ev>;
+
+impl<'a, E, Ev> AppEventLoop<'a, E, Ev>
 where
     Ev: AsyncEvent,
 {
-    pub fn new(message: AppEventCustom<Ev>, event_loop: EventLoop<'a, Ev>) -> Self {
-        Self { message, event_loop }
+    pub fn new(event: E, event_loop: EventLoop<'a, Ev>) -> Self {
+        Self { event, event_loop }
     }
 }
 

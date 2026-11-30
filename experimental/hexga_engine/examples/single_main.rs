@@ -1,6 +1,4 @@
-#![recursion_limit = "256"]
 use hexga_engine::prelude::*;
-
 
 #[hexga_engine::main]
 async fn main() {

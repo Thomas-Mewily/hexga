@@ -4,14 +4,15 @@ mod main_window;
 use hexga_event_loop::app::AppProxy;
 pub use main_window::*;
 
-pub(crate) type WindowType = hexga_event_loop::window::Window<GpuSurfaceConfigured<'static>>;
+pub type AppWindowSurface = GpuSurfaceConfigured<'static>;
+pub type AppWindow = hexga_event_loop::window::Window<AppWindowSurface>;
 
 pub(crate) trait WindowInitGpu {
     fn initialize_surface(&mut self, param: &GpuParam, event_loop: &AppInternalEventLoop) -> GpuResult;
     fn configure_surface(&mut self);
 }
 
-impl WindowInitGpu for WindowType {
+impl WindowInitGpu for AppWindow {
     fn initialize_surface(&mut self, param: &GpuParam, event_loop: &AppInternalEventLoop) -> GpuResult {
         let size = self.size().max(one());
 
@@ -87,7 +88,7 @@ pub(crate) async fn async_init_gpu(instance: GpuInstance, param: GpuParam, surfa
 }
 
 pub mod prelude {
-    pub(crate) use super::WindowType;
+    pub(crate) use super::AppWindow;
     pub use super::main_window::CurrentWindow;
     pub use super::traits::*;
 }

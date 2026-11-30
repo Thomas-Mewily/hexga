@@ -9,7 +9,7 @@ impl SingletonEmptyStruct for Pen {
     }
 }
 
-impl BuilderMesh for Pen {
+impl MeshExtend for Pen {
     fn extend(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
         GRAPHICS.get_mut().extend(vertex, index)
     }

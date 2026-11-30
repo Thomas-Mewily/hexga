@@ -13,7 +13,7 @@ impl<const N: usize> Default for Mesh<N> {
     }
 }
 
-impl<const N: usize> BuilderMesh<N> for Mesh<N> {
+impl<const N: usize> MeshExtend<N> for Mesh<N> {
     fn extend(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
         self.builder.extend(vertex, index);
     }

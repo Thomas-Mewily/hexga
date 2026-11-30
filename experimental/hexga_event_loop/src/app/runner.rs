@@ -170,7 +170,7 @@ impl From<AppControlFlow> for ::winit::event_loop::ControlFlow {
 }
 
 /// Run the app from an OS pov, but the user need to manually initialize all the other system like the window, the rendering...
-pub trait AppRunRaw<CustomEvent = ()>: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError> + Sized + 'static
+pub trait AppRunRaw<CustomEvent = ()>: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError> + Sized + 'static
 where
     CustomEvent: AsyncEvent,
 {
@@ -220,14 +220,14 @@ where
 
 impl<S, CustomEvent> AppRunRaw<CustomEvent> for S
 where
-    S: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError> + Sized + 'static,
+    S: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError> + Sized + 'static,
     CustomEvent: AsyncEvent,
 {
 }
 
 struct AppRunner<A, CustomEvent>
 where
-    A: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
+    A: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
     CustomEvent: AsyncEvent,
 {
     event_handler: A,
@@ -238,7 +238,7 @@ where
 
 impl<A, CustomEvent> AppSendEvent<AppEventAction> for AppRunner<A, CustomEvent>
 where
-    A: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
+    A: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
     CustomEvent: AsyncEvent,
 {
     fn send_event(&self, ev: AppEventAction) -> ProxyResult {
@@ -248,7 +248,7 @@ where
 
 impl<H, CustomEvent> AppRunner<H, CustomEvent>
 where
-    H: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
+    H: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
     CustomEvent: AsyncEvent,
 {
     fn event(&mut self, active: &WinitEventLoopActive, ev: impl Into<AppEventCustom<CustomEvent>>) {
@@ -345,9 +345,9 @@ where
     ///
     /// If the event handler fails, the event loop exits.
     fn dispatch(&mut self, active: &WinitEventLoopActive, message: AppEventCustom<CustomEvent>) -> Option<AppEventCustom<CustomEvent>> {
-        let event_loop = EventLoop::new(active, &mut self.state, &self.proxy);
-        match self.event_handler.handle_event(EventLoopMessage::new(message, event_loop)) {
-            Ok(unconsumed) => unconsumed.map(|m| m.message),
+        let event_loop = EventLoop::new(active, &self.proxy);
+        match self.event_handler.handle_event(AppEventLoopPlatform::new(message, event_loop)) {
+            Ok(unconsumed) => unconsumed.map(|m| m.event),
             Err(err) => {
                 error!("event handler failed: {err:?}, exiting the event loop");
                 active.exit();
@@ -358,7 +358,7 @@ where
 }
 impl<H, CustomEvent> ::winit::application::ApplicationHandler<AppEventCustom<CustomEvent>> for AppRunner<H, CustomEvent>
 where
-    H: for<'a> EventHandler<EventLoopMessage<'a, CustomEvent>, Error = AppError>,
+    H: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
     CustomEvent: AsyncEvent,
 {
     fn resumed(&mut self, active: &WinitEventLoopActive) {

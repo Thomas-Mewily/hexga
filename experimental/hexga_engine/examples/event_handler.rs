@@ -4,7 +4,6 @@
 //! Escape quits with the default exit shortcut, because the events are returned unhandled.
 //!
 //! `cargo run -p hexga_engine --example event_handler`
-#![recursion_limit = "256"]
 use hexga_engine::event_loop::window::traits::Windowable;
 use hexga_engine::prelude::*;
 use std::convert::Infallible;
@@ -37,19 +36,19 @@ impl SpinningTriangle {
     }
 }
 
-impl EventHandler<AppEventCustom> for SpinningTriangle {
+impl EventHandler<AppEvent> for SpinningTriangle {
     type Error = Infallible;
 
-    fn handle_event(&mut self, event: AppEventCustom) -> EventResult<AppEventCustom, Self::Error> {
+    fn handle_event(&mut self, event: AppEvent) -> EventResult<AppEvent, Self::Error> {
         match event {
-            AppEventCustom::Flow(AppFlow::Draw(dt)) => {
+            AppEvent::Flow(AppFlow::Draw(dt)) => {
                 self.draw(dt);
                 Ok(None)
             }
-            AppEventCustom::Event(action) => {
+            AppEvent::Event(action) => {
                 println!("{:?}", action);
                 // Not handled: the engine applies its default behavior (like the exit shortcut).
-                Ok(Some(AppEventCustom::Event(action)))
+                Ok(Some(AppEvent::Event(action)))
             }
             event => Ok(Some(event)),
         }

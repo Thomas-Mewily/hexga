@@ -374,8 +374,8 @@ impl<const N: usize> Pop<Scissor> for ImmediateRenderBuilder<N> {
 }
 
 /// The combined interface for building immediate geometry and setting its draw parameters.
-pub trait ImmediateRendering<const N: usize = 3>: BuilderMesh<N> + GetDrawParam + SetDrawParam {}
-impl<T, const N: usize> ImmediateRendering<N> for T where T: BuilderMesh<N> + GetDrawParam + SetDrawParam {}
+pub trait ImmediateRendering<const N: usize = 3>: MeshExtend<N> + GetDrawParam + SetDrawParam {}
+impl<T, const N: usize> ImmediateRendering<N> for T where T: MeshExtend<N> + GetDrawParam + SetDrawParam {}
 
 /// Immediate rendering with support for scoped draw parameter changes.
 pub trait ImmediateStackableRendering<const N: usize = 3>: ImmediateRendering<N> + DrawStackExt {}

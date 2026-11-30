@@ -1,7 +1,6 @@
 //! Waits for events with `AppLoop.next_event()`, then draws with `AppLoop.next_frame()`.
 //!
 //! `cargo run -p hexga_engine --example next_event`
-#![recursion_limit = "256"]
 use hexga_engine::event_loop::prelude::KeyCode;
 use hexga_engine::prelude::*;
 

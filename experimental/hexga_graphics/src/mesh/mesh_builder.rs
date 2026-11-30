@@ -1,28 +1,5 @@
 use super::*;
 
-pub trait BuilderMesh<const N: usize = 3> {
-    /// Index are relative to the vertex passed
-    fn extend(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>);
-    fn geometry(&mut self, vertex: &[VertexOf<N>], index: &[VertexIndex]);
-
-    /*
-    fn triangles_indexed(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = TriangleVertexIndex>)
-    {
-        self.extend(vertex, index.into_iter().flatten())
-    }
-    */
-
-    fn triangle(&mut self, triangle: TriangleVertex<N>) {
-        self.extend(triangle.points, [0, 1, 2]);
-    }
-    fn triangles(&mut self, triangles: impl IntoIterator<Item = TriangleVertex<N>>) {
-        for triangle in triangles.into_iter() {
-            self.triangle(triangle)
-        }
-    }
-    // circle, oval...
-}
-
 #[derive(Default, Clone, PartialEq, PartialOrd, Debug)]
 pub struct MeshBuilder<const N: usize = 3> {
     vertices: Vec<VertexOf<N>>,
@@ -138,7 +115,7 @@ impl<const N: usize> Clear for MeshBuilder<N> {
     }
 }
 
-impl<const N: usize> BuilderMesh<N> for MeshBuilder<N> {
+impl<const N: usize> MeshExtend<N> for MeshBuilder<N> {
     fn extend(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
         let vertices_prev_len = self.nb_vertex();
         self.vertices.extend(vertex);

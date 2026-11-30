@@ -22,7 +22,7 @@ impl<const N: usize> Default for ImmediateRenderBuilder<N> {
     }
 }
 
-impl<const N: usize> BuilderMesh<N> for ImmediateRenderBuilder<N> {
+impl<const N: usize> MeshExtend<N> for ImmediateRenderBuilder<N> {
     fn extend(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
         self.ensure_immediate_draw_call();
         self.render.geometry.extend(vertex, index);

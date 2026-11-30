@@ -288,19 +288,19 @@ where
     }
 }
 
-impl<F> EventHandler<AppEventCustom> for AsyncApp<F>
+impl<F> EventHandler<AppEvent> for AsyncApp<F>
 where
     F: Future,
     F::Output: AppMainOutput,
 {
     type Error = <F::Output as AppMainOutput>::Error;
 
-    fn handle_event(&mut self, event: AppEventCustom) -> EventResult<AppEventCustom, Self::Error> {
+    fn handle_event(&mut self, event: AppEvent) -> EventResult<AppEvent, Self::Error> {
         if self.main.is_none() {
             return Ok(Some(event));
         }
 
-        let is_draw = matches!(event, AppEventCustom::Flow(AppFlow::Draw(_)));
+        let is_draw = matches!(event, AppEvent::Flow(AppFlow::Draw(_)));
         if is_draw {
             let now = Time::since_launch();
             self.state.dt = now - self.state.time_draw;
@@ -310,15 +310,14 @@ where
 
         let waiting_event = self.state.waiting == AppWaiting::Event;
         let unhandled = match event {
-            AppEventCustom::Event(action) if waiting_event => self.give_event(AppEvent::Event(action))?,
-            AppEventCustom::Flow(flow) if waiting_event => self.give_event(AppEvent::Flow(flow))?,
+            event if waiting_event => self.give_event(event)?,
             // Kept for the next frame.
-            AppEventCustom::Event(action) => {
+            AppEvent::Event(action) => {
                 self.state.events.push(action);
                 None
             }
             // Wakes up `AppLoop::next_frame`.
-            AppEventCustom::Flow(AppFlow::Draw(_)) => {
+            AppEvent::Flow(AppFlow::Draw(_)) => {
                 self.poll_main()?;
                 None
             }
@@ -328,10 +327,7 @@ where
         if is_draw && self.main.is_some() {
             CurrentWindow.request_draw();
         }
-        Ok(unhandled.map(|event| match event {
-            AppEvent::Event(action) => AppEventCustom::Event(action),
-            AppEvent::Flow(flow) => AppEventCustom::Flow(flow),
-        }))
+        Ok(unhandled)
     }
 }
 

@@ -307,7 +307,7 @@ impl Graphics {
     }
 }
 
-impl BuilderMesh for Graphics {
+impl MeshExtend for Graphics {
     fn extend(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
         self.immediate.extend(vertex, index);
     }

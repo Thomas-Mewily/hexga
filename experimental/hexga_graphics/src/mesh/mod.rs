@@ -3,6 +3,9 @@ use super::*;
 mod mesh_builder;
 pub use mesh_builder::*;
 
+mod extend;
+pub use extend::*;
+
 mod mesh_geometry;
 pub use mesh_geometry::*;
 
@@ -20,5 +23,5 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::mesh_builder::BuilderMesh;
+    pub use super::extend::{MeshExtend, MeshExtendTriangle};
 }
