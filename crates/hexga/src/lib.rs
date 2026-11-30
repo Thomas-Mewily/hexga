@@ -17,6 +17,7 @@ pub use hexga_log as log;
 pub use hexga_map_on as map_on;
 pub use hexga_math as math;
 pub use hexga_spatial as spatial;
+pub use hexga_time as time;
 pub use hexga_utils as utils;
 //pub use hexga_random as random;
 pub use hexga_encoding as encoding;

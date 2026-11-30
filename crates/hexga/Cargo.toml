@@ -25,15 +25,15 @@ default = [
 # Log to the terminal (native) or the console (web) by default (see `hexga_log`)
 log_env = ["hexga_log/log_env"]
 
-int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_asset/int_are_8_bits"]
-int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_asset/int_are_16_bits"]
-int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_asset/int_are_32_bits"]
-int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_asset/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_asset/int_are_size_bits"]
+int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_asset/int_are_8_bits", "hexga_time/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_asset/int_are_16_bits", "hexga_time/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_asset/int_are_32_bits", "hexga_time/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_asset/int_are_64_bits", "hexga_time/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_asset/int_are_size_bits", "hexga_time/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_asset/float_are_32_bits"]
-float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_asset/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_asset/float_are_size_bits"]
+float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_asset/float_are_32_bits", "hexga_time/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_asset/float_are_64_bits", "hexga_time/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_asset/float_are_size_bits", "hexga_time/float_are_size_bits"]
 
 hexga_encoding_derive = ["hexga_encoding/derive"]
 #hexga_encoding_derive = ["hexga_save/hexga_encoding_derive"]
@@ -55,6 +55,7 @@ serde = ["dep:serde",
   "hexga_utils/serde",
   "hexga_array_vec/serde",
   "hexga_log/serde",
+  "hexga_time/serde",
 ]
 
 serde_rc = ["serde/rc",
@@ -71,7 +72,8 @@ serde_rc = ["serde/rc",
   "hexga_arena/serde_rc", 
   "hexga_asset/serde_rc", 
   "hexga_utils/serde_rc", 
-  "hexga_array_vec/serde_rc"
+  "hexga_array_vec/serde_rc",
+  "hexga_time/serde_rc"
 ]
 
 #hexga_io = ["dep:hexga_io"]
@@ -91,6 +93,7 @@ hexga_utils.workspace = true
 hexga_map_on.workspace = true
 hexga_image.workspace = true
 hexga_event.workspace = true
+hexga_time.workspace = true
 
 #hexga_save.workspace = true
 hexga_encoding.workspace = true

@@ -1,6 +1,6 @@
 //! Macroquad style main loop: an `async fn` polled once per frame (see `#[hexga_engine::main]`).
 use super::*;
-use std::cell::RefCell;
+use hexga::singleton::{SingletonOptionCell, SingletonOptionable};
 use std::convert::Infallible;
 use std::pin::Pin;
 use std::task::{Context, Poll, Waker};
@@ -8,7 +8,7 @@ use std::task::{Context, Poll, Waker};
 /// A frame, returned by [`AppLoop::next_frame`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppFrame {
-    pub time: AppTime,
+    pub dt: Dt,
     /// Events received since the previous frame.
     pub events: Vec<AppEventAction>,
 }
@@ -55,7 +55,7 @@ impl AppLoop {
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppEventHandle {
     event: AppEvent,
-    /// Identifies the event in [`AppLoopState`], to detect a late [`AppEventHandle::set_handled`].
+    /// Identifies the event in [`AppLoopState`], to detect a late [`AppEventHandle::set_unhandled`].
     id: u64,
 }
 
@@ -67,26 +67,29 @@ impl AppEventHandle {
         self.event
     }
 
-    /// Whether the event was handled. If not, the engine applies its default behavior (like the exit shortcut).
+    /// The event the engine gets back, to apply its default behavior on (like the exit shortcut).
+    /// `None` if the event was handled.
     ///
-    /// No effect for an [`AppEvent::Flow`]: the engine always applies its behavior.
+    /// By default, it is the received event, unchanged. It can be replaced by another one (to transform the event).
+    ///
+    /// The engine always applies its behavior for an [`AppEvent::Flow`], regardless of the unhandled event.
     ///
     /// Must be called before the next `.await` of the main loop: after it, the engine already applied (or skipped) its default behavior.
     #[track_caller]
-    pub fn set_handled(&self, handled: bool) {
-        APP_LOOP_STATE.with_borrow_mut(|state| {
-            let state = state.as_mut().expect("`AppEventHandle::set_handled` can only be called inside the main future of `#[hexga_engine::main]`");
-            assert_eq!(
-                state.event_id, self.id,
-                "`AppEventHandle::set_handled` must be called before the next `.await` of the main loop"
-            );
-            state.event_handled = handled;
-        })
+    pub fn set_unhandled(&self, unhandled: Option<AppEvent>) {
+        let mut state = APP_LOOP_STATE
+            .try_get_mut()
+            .expect("`AppEventHandle::set_unhandled` can only be called inside the main future of `#[hexga_engine::main]`");
+        assert_eq!(
+            state.event_id, self.id,
+            "`AppEventHandle::set_unhandled` must be called before the next `.await` of the main loop"
+        );
+        state.unhandled_event = unhandled;
     }
-    /// Same as `.set_handled(true)`.
+    /// Same as `.set_unhandled(None)`.
     #[track_caller]
     pub fn mark_handled(&self) {
-        self.set_handled(true);
+        self.set_unhandled(None);
     }
 }
 
@@ -108,18 +111,16 @@ impl Future for AppNextEvent {
     type Output = AppEventHandle;
 
     fn poll(self: Pin<&mut Self>, _ctx: &mut Context<'_>) -> Poll<AppEventHandle> {
-        APP_LOOP_STATE.with_borrow_mut(|state| {
-            let state = state
-                .as_mut()
-                .expect("`AppLoop.next_event()` can only be awaited inside the main future of `#[hexga_engine::main]`");
-            match state.current_event.take() {
-                Some(event) => Poll::Ready(AppEventHandle { event, id: state.event_id }),
-                None => {
-                    state.waiting = AppWaiting::Event;
-                    Poll::Pending
-                }
+        let mut state = APP_LOOP_STATE
+            .try_get_mut()
+            .expect("`AppLoop.next_event()` can only be awaited inside the main future of `#[hexga_engine::main]`");
+        match state.current_event.take() {
+            Some(event) => Poll::Ready(AppEventHandle { event, id: state.event_id }),
+            None => {
+                state.waiting = AppWaiting::Event;
+                Poll::Pending
             }
-        })
+        }
     }
 }
 
@@ -135,26 +136,24 @@ impl Future for AppNextFrame {
     type Output = AppFrame;
 
     fn poll(mut self: Pin<&mut Self>, _ctx: &mut Context<'_>) -> Poll<AppFrame> {
-        APP_LOOP_STATE.with_borrow_mut(|state| {
-            let state = state
-                .as_mut()
-                .expect("`AppLoop.next_frame()` can only be awaited inside the main future of `#[hexga_engine::main]`");
-            match self.after {
-                None => {
-                    self.after = Some(state.time.tick_draw);
-                    state.waiting = AppWaiting::Frame;
-                    Poll::Pending
-                }
-                Some(after) if state.time.tick_draw > after => Poll::Ready(AppFrame {
-                    time: state.time,
-                    events: std::mem::take(&mut state.events),
-                }),
-                Some(_) => {
-                    state.waiting = AppWaiting::Frame;
-                    Poll::Pending
-                }
+        let mut state = APP_LOOP_STATE
+            .try_get_mut()
+            .expect("`AppLoop.next_frame()` can only be awaited inside the main future of `#[hexga_engine::main]`");
+        match self.after {
+            None => {
+                self.after = Some(state.tick_draw);
+                state.waiting = AppWaiting::Frame;
+                Poll::Pending
             }
-        })
+            Some(after) if state.tick_draw > after => Poll::Ready(AppFrame {
+                dt: state.dt,
+                events: std::mem::take(&mut state.events),
+            }),
+            Some(_) => {
+                state.waiting = AppWaiting::Frame;
+                Poll::Pending
+            }
+        }
     }
 }
 
@@ -170,7 +169,12 @@ enum AppWaiting {
 
 #[derive(Debug, Default)]
 struct AppLoopState {
-    time: AppTime,
+    /// Time elapsed between the last two draws.
+    dt: Dt,
+    /// Time of the last draw, since launch.
+    time_draw: Time,
+    /// The global [`Tick`] of the last draw (each draw advances it). Wakes up [`AppNextFrame`] when it grows.
+    tick_draw: Tick,
     /// Events for the next [`AppFrame`].
     events: Vec<AppEventAction>,
 
@@ -179,14 +183,14 @@ struct AppLoopState {
     current_event: Option<AppEvent>,
     /// Incremented for each event given to [`AppNextEvent`].
     event_id: u64,
-    /// Whether the current event of [`AppNextEvent`] was handled.
-    event_handled: bool,
+    /// What the engine gets back from the current event of [`AppNextEvent`] (see [`AppEventHandle::set_unhandled`]).
+    unhandled_event: Option<AppEvent>,
 }
 
-thread_local! {
-    /// Lent by [`AsyncApp`] to [`AppLoop`], only while the main future is polled.
-    static APP_LOOP_STATE: RefCell<Option<AppLoopState>> = const { RefCell::new(None) };
-}
+/// Lent by [`AsyncApp`] to [`AppLoop`], only while the main future is polled.
+///
+/// Owned by the first thread that uses it (the event loop thread).
+static APP_LOOP_STATE: SingletonOptionCell<AppLoopState> = SingletonOptionCell::uninit();
 
 /// What the main future of `#[hexga_engine::main]` can return: `()` or `Result<(), E>`.
 pub trait AppMainOutput {
@@ -224,15 +228,11 @@ where
     F::Output: AppMainOutput,
 {
     pub fn new(main: F) -> Self {
-        let now = Time::since_launch();
         Self {
             main: Some(Box::pin(main)),
             state: AppLoopState {
-                time: AppTime {
-                    time_update: now,
-                    time_draw: now,
-                    ..Default::default()
-                },
+                time_draw: Time::since_launch(),
+                tick_draw: Tick::since_launch(),
                 ..Default::default()
             },
         }
@@ -247,9 +247,14 @@ where
         };
 
         self.state.waiting = AppWaiting::Nothing;
-        APP_LOOP_STATE.set(Some(std::mem::take(&mut self.state)));
+        APP_LOOP_STATE
+            .replace(Some(std::mem::take(&mut self.state)))
+            .expect("the app loop state must be accessed from the event loop thread");
         let poll = main.as_mut().poll(&mut Context::from_waker(Waker::noop()));
-        self.state = APP_LOOP_STATE.take().expect("the app loop state is lent during the poll");
+        self.state = APP_LOOP_STATE
+            .take()
+            .expect("the app loop state must be accessed from the event loop thread")
+            .expect("the app loop state is lent during the poll");
 
         match poll {
             Poll::Pending => Ok(true),
@@ -263,13 +268,14 @@ where
 
     /// Gives the event to the main future, which waits for one (see [`AppLoop::next_event`]).
     ///
-    /// Returns the event if it was not handled.
+    /// Returns the unhandled event (see [`AppEventHandle::set_unhandled`]).
     fn give_event(&mut self, event: AppEvent) -> Result<Option<AppEvent>, <F::Output as AppMainOutput>::Error> {
         self.state.event_id += 1;
-        self.state.event_handled = false;
-        self.state.current_event = Some(event.clone());
+        self.state.unhandled_event = Some(event.clone());
+        self.state.current_event = Some(event);
         self.poll_main()?;
 
+        let unhandled = self.state.unhandled_event.take();
         match self.state.current_event.take() {
             // Not taken (the main future returned without awaiting it): keep it for the next frame.
             Some(AppEvent::Event(action)) => {
@@ -277,7 +283,7 @@ where
                 Ok(None)
             }
             Some(event) => Ok(Some(event)),
-            None => Ok((!self.state.event_handled).then_some(event)),
+            None => Ok(unhandled),
         }
     }
 }
@@ -294,22 +300,13 @@ where
             return Ok(Some(event));
         }
 
-        let now = Time::since_launch();
-        let time = &mut self.state.time;
-        let is_draw = match &event {
-            AppEventCustom::Flow(AppFlow::Update(_)) => {
-                time.time_update = now;
-                time.tick_update += 1;
-                false
-            }
-            AppEventCustom::Flow(AppFlow::Draw(_)) => {
-                time.dt = now - time.time_draw;
-                time.time_draw = now;
-                time.tick_draw += 1;
-                true
-            }
-            _ => false,
-        };
+        let is_draw = matches!(event, AppEventCustom::Flow(AppFlow::Draw(_)));
+        if is_draw {
+            let now = Time::since_launch();
+            self.state.dt = now - self.state.time_draw;
+            self.state.time_draw = now;
+            self.state.tick_draw = Tick::advance();
+        }
 
         let waiting_event = self.state.waiting == AppWaiting::Event;
         let unhandled = match event {

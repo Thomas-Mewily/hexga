@@ -20,5 +20,5 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{TimeNow, ToTime, ToTimeComposite, TimeLastChange};
+    pub use super::{SinceLaunch, AdvanceTick, ToTime, ToTimeComposite, TimeLastChange};
 }

@@ -1040,6 +1040,7 @@ dependencies = [
  "hexga_map_on",
  "hexga_math",
  "hexga_spatial",
+ "hexga_time",
  "hexga_utils",
  "serde",
 ]

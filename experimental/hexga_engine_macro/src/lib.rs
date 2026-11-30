@@ -13,7 +13,7 @@ use syn::{Expr, Ident, ItemFn, parse_macro_input};
 /// async fn main() {
 ///     loop {
 ///         let frame = AppLoop.next_frame().await;
-///         // update with `frame.time.dt`, read `frame.events`, draw with `Pen`...
+///         // update with `frame.dt`, read `frame.events`, draw with `Pen`...
 ///     }
 /// }
 /// ```

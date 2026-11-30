@@ -449,7 +449,7 @@ where
     }
 }
 
-pub trait TimeNow: Additive {
+pub trait SinceLaunch: Additive {
     /// Provides access to a notion of "current time" relative to some starting point.
     ///
     /// The launch point may be program start, the first measurement,
@@ -460,7 +460,7 @@ pub trait TimeNow: Additive {
     fn since_launch() -> Self;
 }
 
-impl<F> TimeNow for TimeOf<F>
+impl<F> SinceLaunch for TimeOf<F>
 where
     F: Float + CastFrom<f64>,
 {
@@ -491,5 +491,37 @@ where
             let elapsed = unsafe { ::web_time::Instant::now() - START_TIME.unwrap() };
             TimeOf::from_secs(F::cast_from(elapsed.as_secs_f64()))
         }
+    }
+}
+
+
+
+/// Number of update or draw steps since the start.
+pub type Tick = u64;
+
+pub type Dt = Duration;
+
+/// Global tick counter, shared by [`Tick::since_launch`] and [`AdvanceTick::advance`].
+static TICK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+impl SinceLaunch for Tick
+{
+    /// The current tick. Starts at `0` and only grows via [`AdvanceTick::advance`].
+    fn since_launch() -> Self {
+        TICK.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// A monotonically increasing counter that can be advanced step by step.
+pub trait AdvanceTick: SinceLaunch
+{
+    /// Increments the current tick by one and returns the new value.
+    fn advance() -> Self;
+}
+
+impl AdvanceTick for Tick
+{
+    fn advance() -> Self {
+        TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
     }
 }

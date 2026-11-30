@@ -1,10 +1,6 @@
-//! A single async main configured macroquad style: a custom app name and an icon.
-//!
-//! `cargo run -p hexga_engine --example single_main_param`
 #![recursion_limit = "256"]
 use hexga_engine::prelude::*;
 
-/// The app configuration, like the `window_conf` function of macroquad.
 fn app_param() -> AppParam {
     AppParam::default()
         .with_title("Hexga single main".to_owned())
