@@ -6,7 +6,7 @@ use super::*;
 ///
 /// - `B`: the memory layout, a [`GridBijection`] between a position and the index of its value.
 /// - `F`: how the grid is formatted, see [`FmtPolicy`].
-/// - `S`: how the grid is serialized, saved and loaded, see [`SerializeAs`], [`SavePolicy`] and [`LoadPolicy`].
+/// - `S`: how the grid is serialized, saved and loaded, see [`SerializeAs`], [`SaveAs`] and [`LoadAs`].
 ///
 /// Every trait impl only requires what it uses, so the markers don't need to implement anything by themselves.
 pub struct GridOf<T, Idx, const N: usize, B = BijectionVectorToUsize, F = FmtGrid, S = SerdeGrid, A: Allocator = AllocGlobal>

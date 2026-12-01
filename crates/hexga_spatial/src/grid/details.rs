@@ -5,7 +5,7 @@
 //!
 //! This redirection is needed because of the orphan rule: another crate (like `hexga_image`) can't implement
 //! `Debug` or `Save` for `GridOf`, but it can implement these policies for its own markers.
-//! [`SavePolicy`] and [`LoadPolicy`] come from `hexga_encoding`.
+//! [`SaveAs`] and [`LoadAs`] come from `hexga_encoding`.
 use hexga_compress::CompressNone;
 #[cfg(feature = "serde")]
 use hexga_compress::{CompressDeserialize, CompressSerialize, Decompressed};
