@@ -15,6 +15,62 @@ impl Default for Viewport {
     }
 }
 
+impl Viewport {
+    /// Splits the area in `nb` columns of the same width, with the same depth.
+    ///
+    /// ```ignore
+    /// // Split screen: draws the scene twice, side by side.
+    /// for viewport in Draw.viewport().split_x(2) {
+    ///     Draw.set_viewport(viewport);
+    ///     draw_scene();
+    /// }
+    /// ```
+    pub fn split_x(&self, nb: usize) -> impl Iterator<Item = Viewport> + use<> {
+        self.split_axis(nb, 0)
+    }
+    /// Splits the area in `nb` rows of the same height, with the same depth.
+    pub fn split_y(&self, nb: usize) -> impl Iterator<Item = Viewport> + use<> {
+        self.split_axis(nb, 1)
+    }
+
+    /// Splits the area in `nb` parts of the same size along the axis, with the same depth.
+    pub fn split_axis(&self, nb: usize, axis: usize) -> impl Iterator<Item = Viewport> + use<> {
+        let viewport = *self;
+        let begin = viewport.area.pos[axis];
+        let size = viewport.area.size[axis];
+        // Computed from the index (not by adding a step), so the last part always ends at the edge.
+        let cut = move |i: usize| begin + size * (i as float / nb as float);
+        (0..nb).map(move |i| {
+            let mut area = viewport.area;
+            area.pos[axis] = cut(i);
+            area.size[axis] = cut(i + 1) - cut(i);
+            Viewport { area, ..viewport }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_covers_the_whole_area_with_nb_parts() {
+        let viewport = Viewport {
+            area: Rect2::new(vec2(0., 0.), vec2(800., 600.)),
+            depth: Range { start: 0.25, end: 0.75 },
+        };
+        let columns: Vec<_> = viewport.split_x(3).collect();
+        assert_eq!(columns.len(), 3);
+        assert_eq!(columns[0].area.pos.x, 0.);
+        assert_eq!(columns[2].area.pos.x + columns[2].area.size.x, 800.);
+        assert!(columns.iter().all(|v| v.area.size.y == 600. && v.depth == viewport.depth));
+
+        let rows: Vec<_> = viewport.split_y(2).collect();
+        assert_eq!(rows[1].area.pos.y, 300.);
+        assert_eq!(viewport.split_x(0).count(), 0);
+    }
+}
+
 pub trait GetViewport {
     fn viewport(&self) -> Viewport;
 }

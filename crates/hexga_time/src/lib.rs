@@ -14,11 +14,14 @@ pub use time::*;
 mod change;
 pub use change::*;
 
+mod update;
+pub use update::*;
+
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{Duration, DurationOf, Time, TimeOf};
 }
 
 pub mod traits {
-    pub use super::{SinceLaunch, AdvanceTick, ToTime, ToTimeComposite, TimeLastChange};
+    pub use super::{SinceLaunch, AdvanceTick, ToTime, ToTimeComposite, TimeLastChange, Updatable};
 }

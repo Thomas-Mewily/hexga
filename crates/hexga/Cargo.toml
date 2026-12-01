@@ -41,6 +41,7 @@ hexga_encoding_derive = ["hexga_encoding/derive"]
 
 serde = ["dep:serde",
   "hexga_generational/serde",
+  "hexga_compress/serde",
   "hexga_math/serde",
   "hexga_spatial/serde",
   "hexga_bit_set/serde",
@@ -85,6 +86,7 @@ hexga_log.workspace = true
 hexga_arena.workspace = true
 hexga_math.workspace = true
 hexga_spatial.workspace = true
+hexga_compress.workspace = true
 hexga_generational.workspace = true
 hexga_bit_set.workspace = true
 hexga_bit_flags.workspace = true

@@ -1,0 +1,26 @@
+[package]
+name = "hexga_compress"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+#homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+keywords = ["serde", "compression", "palette"]
+description = "Serde strategies to serialize a slice: as is, or indexed with a palette of its unique values"
+categories = ["encoding", "compression"]
+
+[features]
+default = ["serde"]
+
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1.0.0", features = ["derive"], optional = true }
+
+[dev-dependencies]
+serde_json = "1.0.150"
+ron = "0.12.1"
+bincode = "1.3.3"

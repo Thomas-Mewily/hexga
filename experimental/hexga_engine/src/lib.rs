@@ -20,13 +20,15 @@ pub use hexga_engine_macro::main;
 pub mod app;
 pub mod experimental;
 pub mod graphics;
+pub mod input;
 pub mod window;
 
 use prelude::*;
 pub mod prelude {
     pub(crate) use super::experimental::*;
+    pub(crate) use super::input::INPUT;
     pub use super::traits::*;
-    pub use super::{app::prelude::*, graphics::prelude::*, window::prelude::*};
+    pub use super::{app::prelude::*, graphics::prelude::*, input::prelude::*, window::prelude::*};
     pub use hexga::prelude::*;
 }
 

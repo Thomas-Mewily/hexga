@@ -374,7 +374,23 @@ impl<const N: usize> Pop<Scissor> for ImmediateRenderBuilder<N> {
 }
 
 /// The combined interface for building immediate geometry and setting its draw parameters.
-pub trait ImmediateRendering<const N: usize = 3>: MeshExtend<N> + GetDrawParam + SetDrawParam {}
+///
+/// The geometry is drawn with the current texture (see [`SetOptionalTexture::set_texture`]), sampled at the [`UV`] of each vertex
+/// and multiplied by the vertex color. Without texture, the vertex color is used as is.
+pub trait ImmediateRendering<const N: usize = 3>: MeshExtend<N> + GetDrawParam + SetDrawParam {
+    /// Draws with the texture inside `f`, then restores the previous texture.
+    ///
+    /// ```ignore
+    /// Draw.with_texture(texture.clone(), |pen| pen.geometry(&quad, &[0, 1, 2, 0, 2, 3]));
+    /// ```
+    fn with_texture<O>(&mut self, texture: impl Into<Option<Texture>>, f: impl FnOnce(&mut Self) -> O) -> O {
+        let previous = self.texture();
+        self.set_texture(texture);
+        let output = f(self);
+        self.set_texture(previous);
+        output
+    }
+}
 impl<T, const N: usize> ImmediateRendering<N> for T where T: MeshExtend<N> + GetDrawParam + SetDrawParam {}
 
 /// Immediate rendering with support for scoped draw parameter changes.

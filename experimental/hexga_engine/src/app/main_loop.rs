@@ -13,11 +13,12 @@ pub struct AppFrame {
     pub events: Vec<AppEventAction>,
 }
 
-/// The main loop of `#[hexga_engine::main]`.
-///
-/// Only usable inside the main future, while it is running.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct AppLoop;
+singleton_zst!(
+    /// The main loop of `#[hexga_engine::main]`.
+    ///
+    /// Only usable inside the main future, while it is running.
+    pub struct AppLoop;
+);
 
 impl AppLoop {
     /// Waits for the next frame. Draw calls made after it returns go to that frame.

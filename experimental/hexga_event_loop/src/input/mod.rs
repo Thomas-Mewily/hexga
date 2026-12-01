@@ -6,8 +6,17 @@ pub use keycode::*;
 mod key;
 pub use key::*;
 
+mod buttons;
+pub use buttons::*;
+
 mod keyboard;
 pub use keyboard::*;
+
+mod input_trait;
+pub use input_trait::*;
+
+mod state;
+pub use state::*;
 
 mod event;
 pub use event::*;
@@ -27,7 +36,8 @@ pub mod prelude {
     pub use super::key::{Key, KeyModifiers, KeyModifiersFlags};
     pub use super::keyboard::Keyboard;
     pub use super::keycode::{KeyCode, KeyCodeNative, KeyLocation};
-    pub use super::mouse::{MouseButton, MouseClick, MouseWheel, TouchPhase};
+    pub use super::mouse::{Mouse, MouseButton, MouseClick, MouseWheel, TouchPhase};
+    pub use super::state::InputState;
     pub use super::touch::Touch;
     pub use super::traits::*;
 }
@@ -35,6 +45,7 @@ pub mod prelude {
 pub mod traits {
     pub use super::clipboard::Clipboardable;
     pub use super::event::{KeyConstants, KeyboardShortcuts};
+    pub use super::input_trait::{ButtonInput, MouseInput};
     pub use super::key::KeyModifiersExtension;
     pub use super::mouse::TouchPhaseExtension;
 }

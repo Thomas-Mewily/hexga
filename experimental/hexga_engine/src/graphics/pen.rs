@@ -1,15 +1,17 @@
 use super::*;
 
-#[derive(Clone, Copy)]
-pub struct Pen;
+singleton_zst!(
+    /// Draws in the current frame, in immediate mode: meshes, with a camera, matrix, viewport, scissor, texture...
+    pub struct Draw;
+);
 
-impl SingletonEmptyStruct for Pen {
+impl SingletonEmptyStruct for Draw {
     fn is_init() -> bool {
         GRAPHICS.try_get_mut().is_ok()
     }
 }
 
-impl MeshExtend for Pen {
+impl MeshExtend for Draw {
     fn extend(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
         GRAPHICS.get_mut().extend(vertex, index)
     }
@@ -18,66 +20,66 @@ impl MeshExtend for Pen {
     }
 }
 
-impl SetDrawParam for Pen {
+impl SetDrawParam for Draw {
     fn set_draw_param(&mut self, param: DrawParam) -> &mut Self {
         GRAPHICS.get_mut().set_draw_param(param);
         self
     }
 }
-impl GetDrawParam for Pen {
+impl GetDrawParam for Draw {
     fn draw_param(&self) -> DrawParam {
         GRAPHICS.get_mut().draw_param()
     }
 }
 
-impl GetMatrix<float, 4, 4> for Pen {
+impl GetMatrix<float, 4, 4> for Draw {
     fn matrix(&self) -> Matrix<float, 4, 4> {
         GRAPHICS.get_mut().matrix()
     }
 }
-impl SetMatrix<float, 4, 4> for Pen {
+impl SetMatrix<float, 4, 4> for Draw {
     fn set_matrix(&mut self, matrix: Matrix<float, 4, 4>) -> &mut Self {
         GRAPHICS.get_mut().set_matrix(matrix);
         self
     }
 }
 
-impl GetCamera for Pen {
+impl GetCamera for Draw {
     fn have_depth(&self) -> bool {
         GRAPHICS.get_mut().have_depth()
     }
 }
-impl SetCamera for Pen {
+impl SetCamera for Draw {
     fn set_camera(&mut self, camera: Camera) -> &mut Self {
         GRAPHICS.get_mut().set_camera(camera);
         self
     }
 }
 
-impl GetPosition for Pen {
+impl GetPosition for Draw {
     fn pos(&self) -> Vec3 {
         GRAPHICS.get_mut().pos()
     }
 }
-impl SetPosition for Pen {
+impl SetPosition for Draw {
     fn set_pos(&mut self, pos: Vec3) -> &mut Self {
         GRAPHICS.get_mut().set_pos(pos);
         self
     }
 }
-impl GetScale for Pen {
+impl GetScale for Draw {
     fn scale(&self) -> Vec3 {
         GRAPHICS.get_mut().scale()
     }
 }
-impl SetScale for Pen {
+impl SetScale for Draw {
     fn set_scale(&mut self, scale: Vec3) -> &mut Self {
         GRAPHICS.get_mut().set_scale(scale);
         self
     }
 }
 
-impl<T> Push<T> for Pen
+impl<T> Push<T> for Draw
 where
     Graphics: Push<T>,
 {
@@ -86,7 +88,7 @@ where
         GRAPHICS.get_mut().push(value)
     }
 }
-impl<Output: ?Sized> Collection<Output> for Pen
+impl<Output: ?Sized> Collection<Output> for Draw
 where
     Graphics: Collection<Output>,
 {
@@ -97,7 +99,7 @@ where
         Output: 'a;
 }
 
-impl<Idx> CollectionIndex<Idx> for Pen
+impl<Idx> CollectionIndex<Idx> for Draw
 where
     Graphics: CollectionIndex<Idx>,
 {
@@ -108,25 +110,25 @@ where
         Self: 'a,
         Self::Output: 'a;
 }
-impl Dup<Matrix<float, 4, 4>> for Pen {
+impl Dup<Matrix<float, 4, 4>> for Draw {
     fn dup(&mut self) -> bool {
         Dup::<Matrix<float, 4, 4>>::dup(&mut *GRAPHICS.get_mut())
     }
 }
 
-impl Dup<Scissor> for Pen {
+impl Dup<Scissor> for Draw {
     fn dup(&mut self) -> bool {
         Dup::<Scissor>::dup(&mut *GRAPHICS.get_mut())
     }
 }
 
-impl Dup<Viewport> for Pen {
+impl Dup<Viewport> for Draw {
     fn dup(&mut self) -> bool {
         Dup::<Viewport>::dup(&mut *GRAPHICS.get_mut())
     }
 }
 
-impl<T> Pop<T> for Pen
+impl<T> Pop<T> for Draw
 where
     Graphics: Pop<T>,
 {
@@ -135,53 +137,53 @@ where
     }
 }
 
-impl RotateX for Pen {
+impl RotateX for Draw {
     fn rotate_x(&mut self, angle: Angle) -> &mut Self {
         GRAPHICS.get_mut().rotate_x(angle);
         self
     }
 }
-impl RotateY for Pen {
+impl RotateY for Draw {
     fn rotate_y(&mut self, angle: Angle) -> &mut Self {
         GRAPHICS.get_mut().rotate_y(angle);
         self
     }
 }
-impl RotateZ for Pen {
+impl RotateZ for Draw {
     fn rotate_z(&mut self, angle: Angle) -> &mut Self {
         GRAPHICS.get_mut().rotate_z(angle);
         self
     }
 }
 
-impl GetViewport for Pen {
+impl GetViewport for Draw {
     fn viewport(&self) -> Viewport {
         GRAPHICS.get_mut().viewport()
     }
 }
-impl SetViewport for Pen {
+impl SetViewport for Draw {
     fn set_viewport(&mut self, viewport: Viewport) -> &mut Self {
         GRAPHICS.get_mut().set_viewport(viewport);
         self
     }
 }
-impl GetScissor for Pen {
+impl GetScissor for Draw {
     fn scissor(&self) -> Scissor {
         GRAPHICS.get_mut().scissor()
     }
 }
-impl SetScissor for Pen {
+impl SetScissor for Draw {
     fn set_scissor(&mut self, scissor: Scissor) -> &mut Self {
         GRAPHICS.get_mut().set_scissor(scissor);
         self
     }
 }
-impl GetOptionalTexture for Pen {
+impl GetOptionalTexture for Draw {
     fn texture(&self) -> Option<Texture> {
         GRAPHICS.get_mut().texture()
     }
 }
-impl SetOptionalTexture for Pen {
+impl SetOptionalTexture for Draw {
     fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
         GRAPHICS.get_mut().set_texture(texture);
         self
@@ -189,7 +191,7 @@ impl SetOptionalTexture for Pen {
 }
 
 /*
-impl SetBackgroundColor for Pen
+impl SetBackgroundColor for Draw
 {
     fn set_background_color(&mut self, color: Color) -> &mut Self
     {

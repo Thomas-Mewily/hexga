@@ -1030,6 +1030,7 @@ dependencies = [
  "hexga_asset",
  "hexga_bit_flags",
  "hexga_bit_set",
+ "hexga_compress",
  "hexga_core",
  "hexga_encoding",
  "hexga_event",
@@ -1139,6 +1140,16 @@ dependencies = [
  "hexga_core",
  "hexga_number",
  "serde",
+]
+
+[[package]]
+name = "hexga_compress"
+version = "0.0.12-beta.2"
+dependencies = [
+ "bincode",
+ "ron",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1340,8 +1351,10 @@ dependencies = [
 name = "hexga_spatial"
 version = "0.0.12-beta.2"
 dependencies = [
+ "hexga_compress",
  "hexga_core",
  "hexga_encoding",
+ "hexga_generational",
  "hexga_math",
  "rayon",
  "serde",

@@ -29,7 +29,7 @@ impl SpinningTriangle {
             Vertex::new().with_position(corner(1.0)).with_color(Color::GREEN),
             Vertex::new().with_position(corner(2.0)).with_color(Color::BLUE),
         ];
-        Pen.geometry(&triangle, &[0, 1, 2]);
+        Draw.geometry(&triangle, &[0, 1, 2]);
 
         // Keep drawing: the engine only draws when requested.
         CurrentWindow.request_draw();

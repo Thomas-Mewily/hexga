@@ -23,5 +23,5 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::extend::{MeshExtend, MeshExtendTriangle};
+    pub use super::extend::*;
 }

@@ -2,7 +2,7 @@ use super::*;
 use hexga::image::ImageBaseOf;
 
 #[repr(transparent)]
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct GpuTexture {
     pub lib_wgpu: wgpu::Texture,
 }

@@ -6,7 +6,16 @@ Use it at your own risk, and keep in mind that the API may change in future vers
 
 # HexGa Spatial
 
-Spatial containers, like the N-dimensional grid (2d, 3d, 4d, ... nd).
+Spatial containers in N dimensions (2d, 3d, 4d, ... nd):
+
+- `Grid`: a value for each cell of a rectangle, stored in a vector.
+- `InfiniteGrid`: a value at any position (an empty position has none), stored in chunks by default
+  (`InfiniteStorageChunk`, `InfiniteStorageHashMap`, `InfiniteStorageSpanningFromOrigin`).
+- `SpatialRect`: entities (a rectangle and a value) with an id, quickly found in a rectangle.
+- `Spatial`: the same for entities that move often: their speed is a margin around them, so most moves don't update the index.
+
+They share the `ISpatial` trait: find a value by its key (a position, an id), and query the values in a rectangle.
+See the examples: `cargo run -p hexga_spatial --example grid` (or `infinite_grid`, `spatial`).
 
 ```rust
 use hexga_math::prelude::*;

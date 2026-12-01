@@ -41,15 +41,18 @@ use std::ops::*;
 pub mod image;
 use image::*;
 pub mod color;
+pub mod animation;
 
 use prelude::*;
 pub mod prelude {
     pub use super::color::prelude::*;
     pub use super::image::prelude::*;
+    pub use super::animation::prelude::*;
     pub use super::traits::*;
 }
 
 pub mod traits {
     pub use super::color::traits::*;
     pub use super::image::traits::*;
+    pub use super::animation::traits::*;
 }

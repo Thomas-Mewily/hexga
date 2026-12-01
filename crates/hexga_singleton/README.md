@@ -19,6 +19,9 @@ Singleton types that expose the same methods (`get`, `get_mut`, `try_get`, `try_
 
 The single threaded singletons are backed by `SingleThreadCell`, a value that can only be accessed by the first thread that uses it.
 
+`singleton_zst!` declares a zero sized singleton: a unit struct used as a value (`Input.is_pressed(...)`) to reach a state stored somewhere else,
+with the basic traits derived. Like a tiny module, anyone can extend it with their own trait.
+
 They are also available through `hexga_core::singleton`.
 
 ## Main Hexga crate

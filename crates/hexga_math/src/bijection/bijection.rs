@@ -1,543 +1,619 @@
 use super::*;
 
-pub trait WithBijection: Sized + Collection
-{
-    fn with_bijection<B>(self, bijection: B) -> Bijection<Self, B>
-    {
-        Bijection::from_values_and_bijection(self, bijection)
-    }
-}
-impl<T> WithBijection for T where T: Sized + Collection {}
-
-pub trait WithBijectionExt: WithBijection
-{
-    fn bijection_identity(self) -> Bijection<Self, BijectionIdentity<usize>>
-    where
-        Self: Get<usize>,
-    {
-        self.with_bijection(BijectionIdentity::new())
-    }
-    fn bijection_rev(self) -> Bijection<Self, BijectionRev>
-    where
-        Self: Length,
-    {
-        let len = self.len();
-        self.with_bijection(BijectionRev::new(len))
-    }
-}
-impl<T> WithBijectionExt for T where T: WithBijection {}
-
-/*
-//TODO
-// Put common stuff to grid/griw view/bijection here
-pub trait BijectionView<C,Idx,T>:
-    View +
-    IntoIterator<Item =(Idx,T)>
-{
-    // Those expose the implementation, put in another trait like IGridVector
-    //fn values(&self) -> &C;
-    //fn values_mut(&mut self) -> &mut C;
-
-    fn subview<'s, const N:usize>(&'s self, rect : rectangle::RectangleOf<Idx>) -> Option<Self::View<'s>>
-        where Self: GetRectangle<Idx,N>, Idx: Number
-    {
-        let r = self.rect();
-        r.cro
-    }
-    //fn subview_intersect...
-}
-*/
-//pub trait TODOBijectionBaseMut<C,Idx,T>:
-
-/// A View Type with bijection
+/// A collection with a bijection applied to its keys: the value at `source` is the value of the wrapped collection at `B::to_target(&ctx, source)`.
 ///
-/// Can be used for N-dimensional grid. Can have a finite or infinite size
-//#[cfg_attr(feature = "serde", derive(Serialize))]
-#[derive(Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub struct Bijection<C, B>
-//where C: Get<B::Target>, B: Bijection,
-{
-    pub(crate) values: C,
-    pub(crate) bijection_fn: B,
+/// - `C`: the wrapped collection (a `Vec`...).
+/// - `B`: the bijection, a zero sized [`BijectionFn`] marker from the keys of this collection (`B::Source`) to the keys of `C` (`B::Target`).
+/// - `Ctx`: the context of the bijection, like the size of a grid. `()` when the bijection doesn't need one.
+///
+/// Can be used for N-dimensional grids, with a finite or infinite size.
+///
+/// ```
+/// use hexga_math::prelude::*;
+/// use hexga_math::bijection::*;
+///
+/// // The keys are reversed: the key `0` is the last value.
+/// struct Reverse3;
+/// unsafe impl BijectionFn<()> for Reverse3 {
+///     type Source = usize;
+///     type Target = usize;
+///     fn to_target(_: &(), src: usize) -> Option<usize> { (src < 3).then(|| 2 - src) }
+///     fn to_source(_: &(), target: usize) -> Option<usize> { Self::to_target(&(), target) }
+/// }
+///
+/// let reversed = BijectiveCollection::<_, Reverse3>::from_values(vec!['a', 'b', 'c']);
+/// assert_eq!(reversed[0usize], 'c');
+/// assert_eq!(reversed[2usize], 'a');
+/// assert_eq!(reversed.iter().collect::<Vec<_>>(), [(2, &'a'), (1, &'b'), (0, &'c')]);
+/// ```
+pub struct BijectiveCollection<C, B, Ctx = ()> {
+    values: C,
+    ctx: Ctx,
+    marker: PhantomData<B>,
 }
-/*
-impl<'s, C, B> View<'s> for Bijection<C, B> where C: View<'s>, B: Copy + 's
-{
-    type View = Bijection<C::View, B>;
-    fn as_view(&'s self) -> Self::View {
-        Bijection::from_values_and_bijection(self.values.as_view(), self.bijection_fn)
-    }
-}
-impl<'s, C, B> ViewMut<'s> for Bijection<C, B> where C: ViewMut<'s>, B: Copy + 's
-{
-    type ViewMut = Bijection<C::ViewMut, B>;
-    fn as_mut_view(&'s mut self) -> Self::ViewMut {
-        Bijection::from_values_and_bijection(self.values.as_mut_view(), self.bijection_fn)
-    }
-}
-*/
 
-impl<C, B> Bijection<C, B>
-{
-    pub fn from_values_and_bijection(values: C, bijection: B) -> Self
-    {
+impl<C, B, Ctx> BijectiveCollection<C, B, Ctx> {
+    pub const fn new(values: C, ctx: Ctx) -> Self {
         Self {
             values,
-            bijection_fn: bijection,
+            ctx,
+            marker: PhantomData,
         }
     }
-    pub fn into_values_and_bijection(self) -> (C, B)
-    {
-        let Self {
-            values,
-            bijection_fn: bijection,
-        } = self;
-        (values, bijection)
-    }
-
-    //pub fn values_view<'v>(&'v self) -> C::View where C: View<'v> { self.values.as_view() }
-    //pub fn values_view_mut<'v>(&'v mut self) -> C::ViewMut where C: ViewMut<'v> { self.values.as_mut_view() }
-    //pub fn values(&self) -> &C { &self.values }
-    //pub fn values_mut(&mut self) -> &mut C { &mut self.values }
-
-    pub fn bijection_fn(&self) -> &B { &self.bijection_fn }
-    pub fn bijection_fn_mut(&mut self) -> &mut B { &mut self.bijection_fn }
-}
-
-impl<C, B> Map for Bijection<C, B>
-where
-    C: Map,
-{
-    type Item = C::Item;
-
-    fn map<F>(mut self, f: F) -> Self
+    pub fn from_values(values: C) -> Self
     where
-        F: FnMut(Self::Item) -> Self::Item,
+        Ctx: Default,
     {
-        self.values = self.values.map(f);
-        self
+        Self::new(values, Ctx::default())
     }
-}
-impl<C, B> MapInto for Bijection<C, B>
-where
-    C: MapInto,
-{
-    type Item = C::Item;
-    type WithType<R> = Bijection<C::WithType<R>, B>;
 
-    fn map_into<F, R>(self, f: F) -> Self::WithType<R>
+    /// The wrapped collection, in the order of its own keys (the targets of the bijection).
+    pub fn values(&self) -> &C {
+        &self.values
+    }
+    pub fn values_mut(&mut self) -> &mut C {
+        &mut self.values
+    }
+    pub fn ctx(&self) -> &Ctx {
+        &self.ctx
+    }
+    pub fn into_values(self) -> C {
+        self.values
+    }
+    pub fn into_parts(self) -> (C, Ctx) {
+        (self.values, self.ctx)
+    }
+
+    /// The key of the wrapped collection for `source`. `None` when the bijection doesn't map it.
+    pub fn to_target(&self, source: B::Source) -> Option<B::Target>
     where
-        F: FnMut(Self::Item) -> R,
+        B: BijectionFn<Ctx>,
     {
-        Bijection { bijection_fn: self.bijection_fn, values: self.values.map_into(f) }
+        B::to_target(&self.ctx, source)
+    }
+    /// The key of this collection for `target`, a key of the wrapped collection.
+    pub fn to_source(&self, target: B::Target) -> Option<B::Source>
+    where
+        B: BijectionFn<Ctx>,
+    {
+        B::to_source(&self.ctx, target)
     }
 }
 
-
-/*
-// Todo: re impl it
-impl<C, B> ContainerBijection<C, B>
-    where C: GetManyMut<B::Target>, B: Bijection,
-{
-    impl_number_basic_trait!();
-}
-*/
-
-/*
-impl<C, B> GetPosition<Idx, N> for ContainerBijection<C, B>
-    where C: GetManyMut<B::Target>, B: Bijection,
-{
-    #[inline(always)]
-    fn pos(&self) -> Vector<Idx,N> { zero() }
-}
-impl<C, B> GetSize<Idx, N> for ContainerBijection<C, B>
-    where C: GetManyMut<B::Target>, B: Bijection,
-{
-    #[inline(always)]
-    fn size(&self) -> Vector<Idx, N> { self.size }
-}
-*/
-
-impl<C, B> Collection for Bijection<C, B> where C: Collection {}
-impl<C, B> CollectionBijective for Bijection<C, B> where C: CollectionBijective {}
-
-impl<Idx, C, B> Get<Idx> for Bijection<C, B>
+impl<C, B, Ctx> Default for BijectiveCollection<C, B, Ctx>
 where
-    B: BijectionFn,
-    C: Get<B::Target>,
-    Idx: Into<B::Source>,
+    C: Default,
+    Ctx: Default,
 {
-    type Output = C::Output;
-    fn get(&self, index: Idx) -> Option<&Self::Output>
-    {
-        let target_idx = self.bijection_fn.to_target(index.into())?;
-        self.values.get(target_idx)
-    }
-
-    #[track_caller]
-    unsafe fn get_unchecked(&self, index: Idx) -> &Self::Output
-    {
-        let target_idx = self
-            .bijection_fn
-            .to_target(index.into())
-            .expect("bijection fail");
-        unsafe { self.values.get_unchecked(target_idx) }
+    fn default() -> Self {
+        Self::new(C::default(), Ctx::default())
     }
 }
-impl<Idx, C, B> Index<Idx> for Bijection<C, B>
+
+// Manual impls: the bijection marker must not require anything.
+impl<C, B, Ctx> Clone for BijectiveCollection<C, B, Ctx>
 where
-    B: BijectionFn,
-    C: Get<B::Target>,
-    Idx: Into<B::Source>,
+    C: Clone,
+    Ctx: Clone,
 {
-    type Output = C::Output;
-    #[inline(always)]
-    #[track_caller]
-    fn index(&self, index: Idx) -> &Self::Output { self.get_or_panic(index) }
+    fn clone(&self) -> Self {
+        Self::new(self.values.clone(), self.ctx.clone())
+    }
 }
-
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
-pub enum BijectionError<Bijection, Container>
-{
-    Bijection(Bijection),
-    Container(Container),
-}
-
-impl<Idx, C, B> TryGet<Idx> for Bijection<C, B>
+impl<C, B, Ctx> Copy for BijectiveCollection<C, B, Ctx>
 where
-    B: TryBijectionFn,
-    C: TryGet<B::Target>,
-    Idx: Into<B::Source>,
+    C: Copy,
+    Ctx: Copy,
 {
-    type Error = BijectionError<B::SourceToTargetError, C::Error>;
-    fn try_get(&self, index: Idx) -> Result<&Self::Output, Self::Error>
-    {
-        let target_idx = self
-            .bijection_fn
-            .try_to_target(index.into())
-            .map_err(|b| BijectionError::Bijection(b))?;
-        self.values
-            .try_get(target_idx)
-            .map_err(|c| BijectionError::Container(c))
+}
+impl<C, B, Ctx> PartialEq for BijectiveCollection<C, B, Ctx>
+where
+    C: PartialEq,
+    Ctx: PartialEq,
+{
+    fn eq(&self, other: &Self) -> bool {
+        self.values == other.values && self.ctx == other.ctx
+    }
+}
+impl<C, B, Ctx> Eq for BijectiveCollection<C, B, Ctx>
+where
+    C: Eq,
+    Ctx: Eq,
+{
+}
+impl<C, B, Ctx> Hash for BijectiveCollection<C, B, Ctx>
+where
+    C: Hash,
+    Ctx: Hash,
+{
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.values.hash(state);
+        self.ctx.hash(state);
+    }
+}
+impl<C, B, Ctx> fmt::Debug for BijectiveCollection<C, B, Ctx>
+where
+    C: fmt::Debug,
+    Ctx: fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BijectiveCollection").field("values", &self.values).field("ctx", &self.ctx).finish()
     }
 }
 
-impl<Idx, C, B> GetMut<Idx> for Bijection<C, B>
-where
-    B: BijectionFn,
-    C: GetMut<B::Target>,
-    Idx: Into<B::Source>,
-{
-    fn get_mut(&mut self, index: Idx) -> Option<&mut Self::Output>
-    {
-        let target_idx = self.bijection_fn.to_target(index.into())?;
-        self.values.get_mut(target_idx)
-    }
-
-    unsafe fn get_unchecked_mut(&mut self, index: Idx) -> &mut Self::Output
-    {
-        let target_idx = self
-            .bijection_fn
-            .to_target(index.into())
-            .expect("bijection fail");
-        unsafe { self.values.get_unchecked_mut(target_idx) }
-    }
-}
-impl<Idx, C, B> IndexMut<Idx> for Bijection<C, B>
-where
-    B: BijectionFn,
-    C: GetMut<B::Target>,
-    Idx: Into<B::Source>,
-{
-    #[inline(always)]
-    #[track_caller]
-    fn index_mut(&mut self, index: Idx) -> &mut Self::Output { self.get_mut_or_panic(index) }
-}
-
-impl<Idx, C, B> TryGetMut<Idx> for Bijection<C, B>
-where
-    B: TryBijectionFn,
-    C: TryGetMut<B::Target>,
-    Idx: Into<B::Source>,
-{
-    fn try_get_mut(&mut self, index: Idx) -> Result<&mut Self::Output, Self::Error>
-    {
-        let target_idx = self
-            .bijection_fn
-            .try_to_target(index.into())
-            .map_err(|b| BijectionError::Bijection(b))?;
-        self.values
-            .try_get_mut(target_idx)
-            .map_err(|c| BijectionError::Container(c))
-    }
-}
-
-impl<Idx, C, B> GetManyMut<Idx> for Bijection<C, B>
-where
-    B: TryBijectionFn,
-    C: GetManyMut<B::Target>,
-    Idx: Into<B::Source>,
-{
-    fn try_get_many_mut<const N: usize>(
-        &mut self,
-        indices: [Idx; N],
-    ) -> Result<[Self::GuardMut<'a>; N], ManyMutError> where Self::Output: 'a
-    {
-        let idx = indices
-            .try_map(|idx| self.bijection_fn.to_target(idx.into()))
-            .ok_or(ManyMutError::IndexOutOfBounds)?;
-        self.values.try_get_many_mut(idx)
-    }
-}
-
-impl<C, B> Length for Bijection<C, B>
+impl<C, B, Ctx> Length for BijectiveCollection<C, B, Ctx>
 where
     C: Length,
 {
     #[inline(always)]
-    fn len(&self) -> usize { self.values.len() }
+    fn len(&self) -> usize {
+        self.values.len()
+    }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct IntoIter<I, B>
+impl<C, B, Ctx> Clear for BijectiveCollection<C, B, Ctx>
+where
+    C: Clear,
 {
-    it: I,
-    bijection: B,
-    idx: usize,
+    fn clear(&mut self) {
+        self.values.clear()
+    }
+}
+impl<C, B, Ctx> CollectionBijective for BijectiveCollection<C, B, Ctx> where C: CollectionBijective {}
+
+impl<Output: ?Sized, C, B, Ctx> Collection<Output> for BijectiveCollection<C, B, Ctx>
+where
+    C: Collection<Output>,
+{
+    type Ref<'a>
+        = C::Ref<'a>
+    where
+        Self: 'a,
+        Output: 'a;
+}
+impl<Output: ?Sized, C, B, Ctx> CollectionMut<Output> for BijectiveCollection<C, B, Ctx>
+where
+    C: CollectionMut<Output>,
+{
+    type RefMut<'a>
+        = C::RefMut<'a>
+    where
+        Self: 'a,
+        Output: 'a;
 }
 
-impl<C, B> IntoIterator for Bijection<C, B>
+impl<I, C, B, Ctx> CollectionIndex<I> for BijectiveCollection<C, B, Ctx>
+where
+    B: BijectionFn<Ctx>,
+    C: CollectionIndex<B::Target>,
+    I: Into<B::Source>,
+{
+    type Output = C::Output;
+    type Ref<'a>
+        = C::Ref<'a>
+    where
+        Self: 'a,
+        Self::Output: 'a;
+}
+impl<I, C, B, Ctx> CollectionIndexMut<I> for BijectiveCollection<C, B, Ctx>
+where
+    B: BijectionFn<Ctx>,
+    C: CollectionIndexMut<B::Target>,
+    I: Into<B::Source>,
+{
+    type RefMut<'a>
+        = C::RefMut<'a>
+    where
+        Self: 'a,
+        Self::Output: 'a;
+}
+
+impl<I, C, B, Ctx> Get<I> for BijectiveCollection<C, B, Ctx>
+where
+    B: BijectionFn<Ctx>,
+    C: Get<B::Target>,
+    I: Into<B::Source>,
+{
+    #[inline(always)]
+    fn get<'a>(&'a self, index: I) -> Option<Self::Ref<'a>>
+    where
+        Self::Output: 'a,
+    {
+        self.values.get(B::to_target(&self.ctx, index.into())?)
+    }
+
+    #[inline(always)]
+    #[track_caller]
+    unsafe fn get_unchecked<'a>(&'a self, index: I) -> Self::Ref<'a>
+    where
+        Self::Output: 'a,
+    {
+        unsafe { self.values.get_unchecked(B::to_target_unchecked(&self.ctx, index.into())) }
+    }
+}
+
+impl<I, C, B, Ctx> GetMut<I> for BijectiveCollection<C, B, Ctx>
+where
+    B: BijectionFn<Ctx>,
+    C: GetMut<B::Target>,
+    I: Into<B::Source>,
+{
+    #[inline(always)]
+    fn get_mut<'a>(&'a mut self, index: I) -> Option<Self::RefMut<'a>>
+    where
+        Self::Output: 'a,
+    {
+        let target = B::to_target(&self.ctx, index.into())?;
+        self.values.get_mut(target)
+    }
+
+    #[inline(always)]
+    #[track_caller]
+    unsafe fn get_unchecked_mut<'a>(&'a mut self, index: I) -> Self::RefMut<'a>
+    where
+        Self::Output: 'a,
+    {
+        let target = unsafe { B::to_target_unchecked(&self.ctx, index.into()) };
+        unsafe { self.values.get_unchecked_mut(target) }
+    }
+}
+
+impl<I, C, B, Ctx> Index<I> for BijectiveCollection<C, B, Ctx>
+where
+    B: BijectionFn<Ctx>,
+    C: Index<B::Target>,
+    I: Into<B::Source>,
+{
+    type Output = C::Output;
+    #[inline(always)]
+    #[track_caller]
+    fn index(&self, index: I) -> &Self::Output {
+        &self.values[B::to_target(&self.ctx, index.into()).expect("invalid index")]
+    }
+}
+impl<I, C, B, Ctx> IndexMut<I> for BijectiveCollection<C, B, Ctx>
+where
+    B: BijectionFn<Ctx>,
+    C: IndexMut<B::Target>,
+    I: Into<B::Source>,
+{
+    #[inline(always)]
+    #[track_caller]
+    fn index_mut(&mut self, index: I) -> &mut Self::Output {
+        let target = B::to_target(&self.ctx, index.into()).expect("invalid index");
+        &mut self.values[target]
+    }
+}
+
+/// A `Vec` that grows when a value is set at a key past its end, like an infinite grid.
+impl<T, A: Allocator, B, Ctx> BijectiveCollection<Vec<T, A>, B, Ctx>
+where
+    B: BijectionFn<Ctx, Target = usize>,
+{
+    /// The value at `source`, growing the vector when needed: the new places are filled with `fill`.
+    ///
+    /// `None` when the bijection doesn't map `source`.
+    pub fn get_mut_or_grow_with<F>(&mut self, source: impl Into<B::Source>, fill: F) -> Option<&mut T>
+    where
+        F: FnMut() -> T,
+    {
+        let index = B::to_target(&self.ctx, source.into())?;
+        if index >= self.values.len() {
+            self.values.resize_with(index + 1, fill);
+        }
+        Some(&mut self.values[index])
+    }
+
+    /// The value at `source`, growing the vector with default values when needed.
+    ///
+    /// `None` when the bijection doesn't map `source`.
+    pub fn get_mut_or_grow(&mut self, source: impl Into<B::Source>) -> Option<&mut T>
+    where
+        T: Default,
+    {
+        self.get_mut_or_grow_with(source, T::default)
+    }
+}
+
+/// Grows the vector with default values when needed.
+///
+/// Returns the previous value when it was stored (a default value filling the vector counts as stored).
+///
+/// # Panics
+///
+/// When the bijection doesn't map the key.
+impl<I, T, A: Allocator, B, Ctx> Insert<I, T> for BijectiveCollection<Vec<T, A>, B, Ctx>
+where
+    B: BijectionFn<Ctx, Target = usize>,
+    I: Into<B::Source>,
+    T: Default,
+{
+    #[track_caller]
+    fn insert(&mut self, key: I, value: T) -> Option<T> {
+        let index = B::to_target(&self.ctx, key.into()).expect("the bijection doesn't map this key");
+        if index < self.values.len() {
+            Some(std::mem::replace(&mut self.values[index], value))
+        } else {
+            self.values.resize_with(index, T::default);
+            self.values.push(value);
+            None
+        }
+    }
+}
+
+
+impl<C, B, Ctx> BijectiveCollection<C, B, Ctx>
+where
+    B: BijectionFn<Ctx, Target = usize>,
+{
+    /// The values with their key, in the order of the wrapped collection.
+    pub fn iter<'a>(&'a self) -> Iter<'a, <&'a C as IntoIterator>::IntoIter, B, Ctx>
+    where
+        &'a C: IntoIterator,
+    {
+        self.into_iter()
+    }
+    /// The values with their key, in the order of the wrapped collection.
+    pub fn iter_mut<'a>(&'a mut self) -> Iter<'a, <&'a mut C as IntoIterator>::IntoIter, B, Ctx>
+    where
+        &'a mut C: IntoIterator,
+    {
+        self.into_iter()
+    }
+}
+
+/// Iterates the values of a [`BijectiveCollection`] with their key, `(B::Source, value)`, borrowing the context.
+///
+/// The `i`-th value of the wrapped collection has the key `B::to_source(ctx, i)`.
+pub struct Iter<'a, It, B, Ctx> {
+    it: It,
+    ctx: &'a Ctx,
+    index: usize,
+    marker: PhantomData<B>,
+}
+
+/// Iterates the values of a [`BijectiveCollection`] with their key, `(B::Source, value)`, owning the context.
+pub struct IntoIter<It, B, Ctx> {
+    it: It,
+    ctx: Ctx,
+    index: usize,
+    marker: PhantomData<B>,
+}
+
+/// The key of the `index`-th value of the wrapped collection.
+#[track_caller]
+fn source_of<B, Ctx>(ctx: &Ctx, index: usize) -> B::Source
+where
+    B: BijectionFn<Ctx, Target = usize>,
+{
+    B::to_source(ctx, index).expect("the wrapped collection has more values than the bijection maps")
+}
+
+macro_rules! impl_bijection_iter {
+    ($name:ident $(<$lt:lifetime>)?) => {
+        impl<$($lt,)? It, B, Ctx> Iterator for $name<$($lt,)? It, B, Ctx>
+        where
+            It: Iterator,
+            B: BijectionFn<Ctx, Target = usize>,
+        {
+            type Item = (B::Source, It::Item);
+
+            fn next(&mut self) -> Option<Self::Item> {
+                let value = self.it.next()?;
+                let source = source_of::<B, Ctx>(&self.ctx, self.index);
+                self.index += 1;
+                Some((source, value))
+            }
+            fn size_hint(&self) -> (usize, Option<usize>) {
+                self.it.size_hint()
+            }
+        }
+
+        impl<$($lt,)? It, B, Ctx> DoubleEndedIterator for $name<$($lt,)? It, B, Ctx>
+        where
+            It: DoubleEndedIterator + ExactSizeIterator,
+            B: BijectionFn<Ctx, Target = usize>,
+        {
+            fn next_back(&mut self) -> Option<Self::Item> {
+                let value = self.it.next_back()?;
+                // The values left are before this one.
+                let source = source_of::<B, Ctx>(&self.ctx, self.index + self.it.len());
+                Some((source, value))
+            }
+        }
+
+        impl<$($lt,)? It, B, Ctx> ExactSizeIterator for $name<$($lt,)? It, B, Ctx>
+        where
+            It: ExactSizeIterator,
+            B: BijectionFn<Ctx, Target = usize>,
+        {
+        }
+        impl<$($lt,)? It, B, Ctx> FusedIterator for $name<$($lt,)? It, B, Ctx>
+        where
+            It: FusedIterator,
+            B: BijectionFn<Ctx, Target = usize>,
+        {
+        }
+
+        impl<$($lt,)? It, B, Ctx> fmt::Debug for $name<$($lt,)? It, B, Ctx>
+        where
+            It: fmt::Debug,
+            Ctx: fmt::Debug,
+        {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.debug_struct(stringify!($name)).field("it", &self.it).field("ctx", &self.ctx).field("index", &self.index).finish()
+            }
+        }
+    };
+}
+impl_bijection_iter!(Iter<'a>);
+impl_bijection_iter!(IntoIter);
+
+impl<'a, It, B, Ctx> Clone for Iter<'a, It, B, Ctx>
+where
+    It: Clone,
+{
+    fn clone(&self) -> Self {
+        Self {
+            it: self.it.clone(),
+            ctx: self.ctx,
+            index: self.index,
+            marker: PhantomData,
+        }
+    }
+}
+impl<It, B, Ctx> Clone for IntoIter<It, B, Ctx>
+where
+    It: Clone,
+    Ctx: Clone,
+{
+    fn clone(&self) -> Self {
+        Self {
+            it: self.it.clone(),
+            ctx: self.ctx.clone(),
+            index: self.index,
+            marker: PhantomData,
+        }
+    }
+}
+
+impl<C, B, Ctx> IntoIterator for BijectiveCollection<C, B, Ctx>
 where
     C: IntoIterator,
-    B: BijectionFn<Target = usize>,
+    B: BijectionFn<Ctx, Target = usize>,
 {
     type Item = (B::Source, C::Item);
-    type IntoIter = IntoIter<C::IntoIter, B>;
-
-    fn into_iter(self) -> Self::IntoIter
-    {
-        IntoIter {
-            it: self.values.into_iter(),
-            bijection: self.bijection_fn,
-            idx: 0,
-        }
-    }
-}
-
-impl<I, B> Iterator for IntoIter<I, B>
-where
-    I: Iterator,
-    B: BijectionFn<Target = usize>,
-{
-    type Item = (B::Source, I::Item);
-
-    fn next(&mut self) -> Option<Self::Item>
-    {
-        let value = self.it.next()?;
-        debug_assert!(self.bijection.to_source(self.idx).is_some());
-        let src = self.bijection.to_source_unchecked(self.idx);
-        self.idx += 1;
-        Some((src, value))
-    }
-    fn size_hint(&self) -> (usize, Option<usize>) { self.it.size_hint() }
-}
-impl<I, B> FusedIterator for IntoIter<I, B>
-where
-    I: FusedIterator,
-    B: BijectionFn<Target = usize>,
-{
-}
-impl<I, B> ExactSizeIterator for IntoIter<I, B>
-where
-    I: ExactSizeIterator,
-    B: BijectionFn<Target = usize>,
-{
-}
-
-impl<I, B> DoubleEndedIterator for IntoIter<I, B>
-where
-    I: DoubleEndedIterator + ExactSizeIterator,
-    B: BijectionFn<Target = usize>,
-{
-    fn next_back(&mut self) -> Option<Self::Item>
-    {
-        let value = self.it.next_back()?;
-        let target_idx = self.idx + self.it.len();
-        debug_assert!(self.bijection.to_source(target_idx).is_some());
-        let src = self.bijection.to_source_unchecked(target_idx);
-        Some((src, value))
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Iter<'a, I, B>
-{
-    it: I,
-    bijection: &'a B,
-    idx: usize,
-}
-
-impl<'a, C, B> Bijection<C, B>
-where
-    B: BijectionFn<Target = usize>,
-{
-    pub fn iter<'b>(&'b self) -> Iter<'b, <&'b C as IntoIterator>::IntoIter, B>
-    where
-        &'b C: IntoIterator,
-    {
-        Iter {
-            it: (&self.values).into_iter(),
-            bijection: &self.bijection_fn,
-            idx: 0,
-        }
-    }
-
-    pub fn iter_mut<'b>(&'b mut self) -> Iter<'b, <&'b mut C as IntoIterator>::IntoIter, B>
-    where
-        &'b mut C: IntoIterator,
-    {
-        Iter {
-            it: (&mut self.values).into_iter(),
-            bijection: &self.bijection_fn,
-            idx: 0,
-        }
-    }
-}
-
-impl<'a, C, B> IntoIterator for &'a Bijection<C, B>
-where
-    &'a C: IntoIterator,
-    B: BijectionFn<Target = usize>,
-{
-    type Item = (B::Source, <&'a C as IntoIterator>::Item);
-    type IntoIter = Iter<'a, <&'a C as IntoIterator>::IntoIter, B>;
-
-    fn into_iter(self) -> Self::IntoIter
-    {
-        Iter {
-            it: (&self.values).into_iter(),
-            bijection: &self.bijection_fn,
-            idx: 0,
-        }
-    }
-}
-
-impl<'a, I, B> Iterator for Iter<'a, I, B>
-where
-    I: Iterator,
-    B: BijectionFn<Target = usize>,
-{
-    type Item = (B::Source, I::Item);
-
-    fn next(&mut self) -> Option<Self::Item>
-    {
-        let value = self.it.next()?;
-        debug_assert!(self.bijection.to_source(self.idx).is_some());
-        let src = self.bijection.to_source_unchecked(self.idx);
-        self.idx += 1;
-        Some((src, value))
-    }
-    fn size_hint(&self) -> (usize, Option<usize>) { self.it.size_hint() }
-}
-impl<'a, I, B> FusedIterator for Iter<'a, I, B>
-where
-    I: FusedIterator,
-    B: BijectionFn<Target = usize>,
-{
-}
-impl<'a, I, B> ExactSizeIterator for Iter<'a, I, B>
-where
-    I: ExactSizeIterator,
-    B: BijectionFn<Target = usize>,
-{
-}
-
-impl<'a, I, B> DoubleEndedIterator for Iter<'a, I, B>
-where
-    I: DoubleEndedIterator + ExactSizeIterator,
-    B: BijectionFn<Target = usize>,
-{
-    fn next_back(&mut self) -> Option<Self::Item>
-    {
-        let value = self.it.next_back()?;
-        let target_idx = self.idx + self.it.len();
-        debug_assert!(self.bijection.to_source(target_idx).is_some());
-        let src = self.bijection.to_source_unchecked(target_idx);
-        Some((src, value))
-    }
-}
-
-impl<'a, C, B> IntoIterator for &'a mut Bijection<C, B>
-where
-    &'a mut C: IntoIterator,
-    B: BijectionFn<Target = usize>,
-{
-    type Item = (B::Source, <&'a mut C as IntoIterator>::Item);
-    type IntoIter = Iter<'a, <&'a mut C as IntoIterator>::IntoIter, B>;
-
-    fn into_iter(self) -> Self::IntoIter
-    {
-        Iter {
-            it: (&mut self.values).into_iter(),
-            bijection: &self.bijection_fn,
-            idx: 0,
-        }
-    }
-}
-
-/*
-
-
-impl<'a, C, B> IntoIterator for &'a mut Bijection<C, B>
-where
-    &'a mut C: IntoIterator,
-    B: BijectionFn<Target = usize>,
-{
-    type Item = (B::Source, <&'a mut C as IntoIterator>::Item);
-    type IntoIter = Iter<'a, <&'a mut C as IntoIterator>::IntoIter, B>;
+    type IntoIter = IntoIter<C::IntoIter, B, Ctx>;
 
     fn into_iter(self) -> Self::IntoIter {
-        Iter
-        {
-            it: (&self.values).into_iter(),
-            bijection: &self.bijection_fn,
-            idx: 0,
+        IntoIter {
+            it: self.values.into_iter(),
+            ctx: self.ctx,
+            index: 0,
+            marker: PhantomData,
         }
     }
 }
-*/
-
-/*
-impl<C, B> IntoIterator for Bijection<C, B> where C: IntoIterator
+impl<'a, C, B, Ctx> IntoIterator for &'a BijectiveCollection<C, B, Ctx>
+where
+    &'a C: IntoIterator,
+    B: BijectionFn<Ctx, Target = usize>,
 {
-    type Item=C::Item;
-    type IntoIter=C::IntoIter;
-    fn into_iter(self) -> Self::IntoIter { self.values.into_iter() }
+    type Item = (B::Source, <&'a C as IntoIterator>::Item);
+    type IntoIter = Iter<'a, <&'a C as IntoIterator>::IntoIter, B, Ctx>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        Iter {
+            it: (&self.values).into_iter(),
+            ctx: &self.ctx,
+            index: 0,
+            marker: PhantomData,
+        }
+    }
 }
-*/
-
-/*
-impl<C, B> Crop<Idx,N> for ContainerBijection<C, B>
-    where C: GetManyMut<B::Target>, B: Bijection,, T: Clone
+impl<'a, C, B, Ctx> IntoIterator for &'a mut BijectiveCollection<C, B, Ctx>
+where
+    &'a mut C: IntoIterator,
+    B: BijectionFn<Ctx, Target = usize>,
 {
-    fn crop(self, subrect: Rectangle<Idx, N>) -> Option<Self> {
-        self.view().crop(subrect).map(|v| v.to_grid())
+    type Item = (B::Source, <&'a mut C as IntoIterator>::Item);
+    type IntoIter = Iter<'a, <&'a mut C as IntoIterator>::IntoIter, B, Ctx>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        Iter {
+            it: (&mut self.values).into_iter(),
+            ctx: &self.ctx,
+            index: 0,
+            marker: PhantomData,
+        }
     }
 }
 
-pub struct Grid2ViewOf<T, Idx, N>
+/// Serialized as `{ values, ctx }`: the wrapped collection in its own order, and the context.
+#[cfg(feature = "serde")]
+impl<C, B, Ctx> Serialize for BijectiveCollection<C, B, Ctx>
+where
+    C: Serialize,
+    Ctx: Serialize,
 {
-
-}
-
-impl<C, B> View for ContainerBijection<C, B>
-    where C: GetManyMut<B::Target>, B: Bijection,,
-{
-    type View<'v> where Self: 'v;
-
-    fn view<'s>(&'s self) -> Self::View<'s> {
-        todo!()
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut state = serializer.serialize_struct("BijectiveCollection", 2)?;
+        state.serialize_field("values", &self.values)?;
+        state.serialize_field("ctx", &self.ctx)?;
+        state.end()
     }
 }
-*/
+
+#[cfg(feature = "serde")]
+impl<'de, C, B, Ctx> Deserialize<'de> for BijectiveCollection<C, B, Ctx>
+where
+    C: Deserialize<'de>,
+    Ctx: Deserialize<'de>,
+{
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(rename = "BijectiveCollection")]
+        struct Raw<C, Ctx> {
+            values: C,
+            ctx: Ctx,
+        }
+        let Raw { values, ctx } = Raw::deserialize(deserializer)?;
+        Ok(Self::new(values, ctx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `0, -1, 1, -2, 2...` to the indices `0, 1, 2, 3, 4...`.
+    struct ZigZag;
+    unsafe impl BijectionFn<()> for ZigZag {
+        type Source = i32;
+        type Target = usize;
+        fn to_target(_: &(), src: i32) -> Option<usize> {
+            Some(if src >= 0 { 2 * src as usize } else { 2 * (-(src as i64)) as usize - 1 })
+        }
+        fn to_source(_: &(), target: usize) -> Option<i32> {
+            Some(if target % 2 == 0 { (target / 2) as i32 } else { -(((target + 1) / 2) as i32) })
+        }
+    }
+
+    #[test]
+    fn get_goes_through_the_bijection() {
+        let mut values = BijectiveCollection::<_, ZigZag>::from_values(vec!['a', 'b', 'c']);
+        assert_eq!(values.get(0).copied(), Some('a'));
+        assert_eq!(values.get(-1).copied(), Some('b'));
+        assert_eq!(values.get(1).copied(), Some('c'));
+        assert_eq!(values.get(-2), None);
+
+        *values.get_mut(-1).unwrap() = 'B';
+        values[1] = 'C';
+        assert_eq!(values.values(), &['a', 'B', 'C']);
+        assert_eq!(values.len(), 3);
+    }
+
+    #[test]
+    fn a_vec_grows_on_insert() {
+        let mut values = BijectiveCollection::<Vec<u8>, ZigZag>::default();
+        assert_eq!(values.insert(-2, 7), None);
+        // -2 is the index 3: the indices before it are filled with the default value.
+        assert_eq!(values.values(), &[0, 0, 0, 7]);
+        assert_eq!(values.insert(0, 1), Some(0));
+        *values.get_mut_or_grow(2).unwrap() += 5;
+        assert_eq!(values.values(), &[1, 0, 0, 7, 5]);
+    }
+
+    #[test]
+    fn iteration_gives_the_keys() {
+        let values = BijectiveCollection::<_, ZigZag>::from_values(vec![10, 11, 12]);
+        assert_eq!(values.iter().collect::<Vec<_>>(), [(0, &10), (-1, &11), (1, &12)]);
+        assert_eq!(values.iter().rev().collect::<Vec<_>>(), [(1, &12), (-1, &11), (0, &10)]);
+        assert_eq!(values.into_iter().map(|(key, _)| key).collect::<Vec<_>>(), [0, -1, 1]);
+    }
+}

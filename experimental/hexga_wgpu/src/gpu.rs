@@ -2,8 +2,10 @@ use crate::experimental::GPU;
 
 use super::*;
 
-#[derive(Clone, Copy)]
-pub struct Gpu;
+singleton_zst!(
+    /// The GPU, once initialized: dereferences to its [`GpuContext`].
+    pub struct Gpu;
+);
 
 impl SingletonEmptyStruct for Gpu {
     fn is_init() -> bool {

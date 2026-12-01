@@ -92,6 +92,10 @@ where
     Idx: Integer,
 {
     fn len(&self) -> usize {
+        // Empty or exhausted: `next` sets `end` to zero after the last position.
+        if self.end.all_zero() {
+            return 0;
+        }
         self.end.area_usize() - unsafe { Vector::<Idx, N>::to_index_unchecked(self.cur, self.end) }
     }
 }
@@ -104,5 +108,21 @@ where
 
     fn iter_index(&self) -> Self::IterIndex {
         Self::IterIndex::new(*self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn len_is_zero_once_exhausted() {
+        let mut iter = Vector::<i32, 2>::from([2, 3]).iter_index();
+        assert_eq!(ExactSizeIterator::len(&iter), 6);
+        iter.next();
+        assert_eq!(ExactSizeIterator::len(&iter), 5);
+        iter.by_ref().for_each(drop);
+        assert_eq!(ExactSizeIterator::len(&iter), 0);
+        assert_eq!(ExactSizeIterator::len(&Vector::<i32, 2>::from([0, 3]).iter_index()), 0);
     }
 }

@@ -6,11 +6,13 @@ pub use surface::*;
 mod sampler;
 pub use sampler::*;
 
-// Todo change it / Make a proper type and auto pack / atlas texture
-pub type Texture = experimental::GpuTexture;
+// Todo: auto pack / atlas texture
+mod texture;
+pub use texture::*;
 
 pub mod prelude {
-    pub use super::Texture;
+    pub use super::sampler::GpuSampler;
+    pub use super::texture::Texture;
     pub use super::surface::{GpuSurface, GpuSurfaceConfigured};
     pub use super::traits::*;
 }

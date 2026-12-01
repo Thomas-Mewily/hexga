@@ -1,7 +1,10 @@
 use super::*;
 
+/// The state of the keyboard during a frame. Read it with [`ButtonInput<KeyCode>`].
+#[derive(Clone, PartialEq, Debug)]
 pub struct Keyboard {
     pub(crate) key: KeyCodeManager,
+    /// Also counts each auto repeated event of a held key as a press (ex: to move in a text field).
     pub(crate) key_repeated: KeyCodeManager,
 }
 
@@ -15,8 +18,22 @@ impl Default for Keyboard {
 }
 
 impl Keyboard {
-    pub fn handle_event(&mut self, ev: KeyEvent) {
-        self.key_manager_mut(ev.repeat).handle_event(ev.code, ev.state);
+    pub fn handle_event(&mut self, ev: &KeyEvent) {
+        if ev.repeat.is_not_repeated() {
+            self.key.handle_event(ev.code, ev.state);
+        }
+        self.key_repeated.handle_event(ev.code, ev.state);
+    }
+
+    /// Starts the next frame (see [`ButtonManager::end_frame`]).
+    pub fn end_frame(&mut self) {
+        self.key.end_frame();
+        self.key_repeated.end_frame();
+    }
+    /// Releases every key, ex: when the window loses the focus.
+    pub fn release_all(&mut self) {
+        self.key.release_all();
+        self.key_repeated.release_all();
     }
 
     pub fn keys(&self) -> &KeyCodeManager {
@@ -26,6 +43,7 @@ impl Keyboard {
         &mut self.key
     }
 
+    /// Like [`Self::keys`], but each auto repeated event of a held key is also a press.
     pub fn keys_repeated(&self) -> &KeyCodeManager {
         &self.key_repeated
     }
@@ -49,81 +67,18 @@ impl Keyboard {
     }
 }
 
-#[derive(Clone, PartialEq, Debug, Default)]
-pub struct KeyCodeManager {
-    pub(crate) repeat: ButtonRepeat,
-    pub(crate) down: HashSet<KeyCode>,
-    pub(crate) old_down: HashSet<KeyCode>,
-    pub(crate) pressed: HashSet<KeyCode>,
-    pub(crate) released: HashSet<KeyCode>,
-}
-
-impl KeyCodeManager {
-    pub fn new(repeat: ButtonRepeat) -> Self {
-        Self {
-            repeat,
-            down: ___(),
-            old_down: ___(),
-            pressed: ___(),
-            released: ___(),
-        }
+impl ButtonInput<KeyCode> for Keyboard {
+    fn button_state(&self, code: KeyCode) -> ButtonState {
+        self.key.button_state(code)
     }
-
-    pub fn handle_event(&mut self, code: KeyCode, pressed: ButtonState) {
-        match pressed {
-            ButtonState::Up => {
-                self.down.remove(&code);
-                self.released.insert(code);
-            }
-            ButtonState::Down => {
-                if !self.down.contains(&code) {
-                    self.pressed.insert(code);
-                }
-                self.down.insert(code);
-            }
-        }
+    fn old_button_state(&self, code: KeyCode) -> ButtonState {
+        self.key.old_button_state(code)
     }
-
-    pub fn pressed(&self) -> impl Iterator<Item = KeyCode> {
-        self.pressed.iter().copied()
+    fn is_pressed(&self, code: KeyCode) -> bool {
+        self.key.is_pressed(code)
     }
-    pub fn released(&self) -> impl Iterator<Item = KeyCode> {
-        self.released.iter().copied()
-    }
-    pub fn down(&self) -> impl Iterator<Item = KeyCode> {
-        self.down.iter().copied()
-    }
-
-    pub fn is_down(&self, code: KeyCode) -> bool {
-        self.button_state(code).is_down()
-    }
-    pub fn is_up(&self, code: KeyCode) -> bool {
-        self.button_state(code).is_up()
-    }
-
-    pub fn was_down(&self, code: KeyCode) -> bool {
-        self.old_button_state(code).is_down()
-    }
-    pub fn was_up(&self, code: KeyCode) -> bool {
-        self.old_button_state(code).is_up()
-    }
-
-    pub fn is_pressed(&self, code: KeyCode) -> bool {
-        self.evolution(code).is_pressed()
-    }
-    pub fn is_released(&self, code: KeyCode) -> bool {
-        self.evolution(code).is_released()
-    }
-
-    pub fn button_state(&self, code: KeyCode) -> ButtonState {
-        self.down.contains(&code).into()
-    }
-    pub fn old_button_state(&self, code: KeyCode) -> ButtonState {
-        self.old_down.contains(&code).into()
-    }
-
-    pub fn evolution(&self, code: KeyCode) -> ButtonEvolution {
-        PreviousValue::new(self.button_state(code), self.old_button_state(code))
+    fn is_released(&self, code: KeyCode) -> bool {
+        self.key.is_released(code)
     }
 }
 

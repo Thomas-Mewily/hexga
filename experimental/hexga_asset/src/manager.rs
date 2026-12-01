@@ -617,9 +617,10 @@ where
     }
 }
 
-/// Handle to all the (global) assets of all types.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Assets;
+singleton_zst!(
+    /// Handle to all the (global) assets of all types.
+    pub struct Assets;
+);
 
 impl Length for Assets {
     /// The number of loaded assets of all types.

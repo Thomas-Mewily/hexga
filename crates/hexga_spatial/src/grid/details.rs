@@ -6,6 +6,9 @@
 //! This redirection is needed because of the orphan rule: another crate (like `hexga_image`) can't implement
 //! `Debug` or `Save` for `GridOf`, but it can implement these policies for its own markers.
 //! [`SavePolicy`] and [`LoadPolicy`] come from `hexga_encoding`.
+use hexga_compress::CompressNone;
+#[cfg(feature = "serde")]
+use hexga_compress::{CompressDeserialize, CompressSerialize, Decompressed};
 use hexga_encoding::{LoadAs, SaveAs};
 
 use super::*;
@@ -150,49 +153,57 @@ where
 ///
 /// Serialized as `{ size, values }`, with the values in the order of [`BijectionVectorToUsize`] whatever the grid bijection is:
 /// the bijection is an implementation detail, it doesn't change the serialized grid.
+///
+/// `C` is how the values are compressed (see `hexga_compress`). [`CompressNone`] by default: the values as a sequence.
+/// With an indexed compression (like `CompressIndexedHash`), `values` is a palette of the unique values and an index per value,
+/// much smaller when the values repeat (the tiles of a map...):
+///
+/// ```ignore
+/// let compressed = grid.with_serde::<SerdeGrid<CompressIndexedHash>>();
+/// ```
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[doc(hidden)]
-pub struct SerdeGrid;
+pub struct SerdeGrid<C = CompressNone>(PhantomData<C>);
 
-impl<G> SaveAs<G> for SerdeGrid {}
-impl<G> LoadAs<G> for SerdeGrid {}
+impl<G, C> SaveAs<G> for SerdeGrid<C> {}
+impl<G, C> LoadAs<G> for SerdeGrid<C> {}
 
 /// The view serialized by `SerdeGrid`.
 #[doc(hidden)]
 pub struct GridSerializeView<'a, G>(pub &'a G);
 
-impl<'a, T, Idx, const N: usize, B, F, A> SerializeAs<&'a GridOf<T, Idx, N, B, F, SerdeGrid, A>> for SerdeGrid
+impl<'a, T, Idx, const N: usize, B, F, A, C> SerializeAs<&'a GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>> for SerdeGrid<C>
 where
     Idx: Integer,
     A: Allocator,
 {
-    type View = GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid, A>>;
-    fn view(grid: &'a GridOf<T, Idx, N, B, F, SerdeGrid, A>) -> Self::View {
+    type View = GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>>;
+    fn view(grid: &'a GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>) -> Self::View {
         GridSerializeView(grid)
     }
 }
 
 #[cfg(feature = "serde")]
-impl<'a, T, Idx, const N: usize, B, F, A> Serialize for GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid, A>>
+impl<'a, T, Idx, const N: usize, B, F, A, C> Serialize for GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>>
 where
     Idx: Integer + Serialize,
-    T: Serialize,
     B: GridBijection<Idx, N>,
     A: Allocator + Clone,
+    C: CompressSerialize<T>,
 {
     fn serialize<Ser>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error>
     where
         Ser: Serializer,
     {
-        /// The values in the order of [`BijectionVectorToUsize`].
+        /// The values in the order of [`BijectionVectorToUsize`], compressed with `C`.
         struct CanonicalValues<'a, G>(&'a G);
 
-        impl<'a, T, Idx, const N: usize, B, F, A> Serialize for CanonicalValues<'a, GridOf<T, Idx, N, B, F, SerdeGrid, A>>
+        impl<'a, T, Idx, const N: usize, B, F, A, C> Serialize for CanonicalValues<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>>
         where
             Idx: Integer,
-            T: Serialize,
             B: GridBijection<Idx, N>,
             A: Allocator + Clone,
+            C: CompressSerialize<T>,
         {
             fn serialize<Ser>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error>
             where
@@ -200,10 +211,13 @@ where
             {
                 let grid = self.0;
                 let size = grid.size();
-                serializer.collect_seq((0..grid.len()).map(|index| unsafe {
-                    let pos = <BijectionVectorToUsize as BijectionFn<Vector<Idx, N>>>::to_source_unchecked(&size, index);
-                    grid.get_unchecked(pos)
-                }))
+                C::serialize_iter(
+                    (0..grid.len()).map(|index| unsafe {
+                        let pos = <BijectionVectorToUsize as BijectionFn<Vector<Idx, N>>>::to_source_unchecked(&size, index);
+                        grid.get_unchecked(pos)
+                    }),
+                    serializer,
+                )
             }
         }
 
@@ -215,19 +229,20 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T, Idx, const N: usize, B, F, A> DeserializeAs<'de, GridOf<T, Idx, N, B, F, SerdeGrid, A>> for SerdeGrid
+impl<'de, T, Idx, const N: usize, B, F, A, C> DeserializeAs<'de, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>> for SerdeGrid<C>
 where
     Idx: Integer + Deserialize<'de>,
-    T: Deserialize<'de>,
     B: GridBijection<Idx, N> + 'static,
     A: Allocator + Clone + Default,
+    C: CompressDeserialize<'de, T>,
 {
-    fn deserialize<De>(deserializer: De) -> Result<GridOf<T, Idx, N, B, F, SerdeGrid, A>, De::Error>
+    fn deserialize<De>(deserializer: De) -> Result<GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>, De::Error>
     where
         De: Deserializer<'de>,
     {
         #[derive(Deserialize)]
-        struct Grid<T, Idx, const N: usize>
+        #[serde(bound(deserialize = "Idx: Integer + Deserialize<'de>, C: CompressDeserialize<'de, T>"))]
+        struct Grid<T, Idx, const N: usize, C>
         where
             Idx: Integer,
         {
@@ -235,13 +250,14 @@ where
             // The size is will be deserialized first before the values,
             // then we can give a hint to serde about the size of the vector to alloc when deserializing
             size: Vector<Idx, N>,
-            values: Vec<T>,
+            values: Decompressed<T, C>,
         }
 
-        let Grid { size, values } = Grid::deserialize(deserializer)?;
+        let Grid { size, values } = Grid::<T, Idx, N, C>::deserialize(deserializer)?;
+        let values = values.into_values();
         let mut storage = Vec::with_capacity_in(values.len(), A::default());
         storage.extend(values);
-        let canonical = GridOf::<T, Idx, N, BijectionVectorToUsize, F, SerdeGrid, A>::try_from_vec(size, storage).map_err(serde::de::Error::custom)?;
+        let canonical = GridOf::<T, Idx, N, BijectionVectorToUsize, F, SerdeGrid<C>, A>::try_from_vec(size, storage).map_err(serde::de::Error::custom)?;
         Ok(canonical.with_bijection::<B>())
     }
 }
@@ -288,6 +304,30 @@ mod tests {
         assert_eq!(back, flipped);
         let back: Grid2<int> = Grid2::from_json(&json).unwrap();
         assert_eq!(back, grid);
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn serde_grid_can_compress_the_values() {
+        use hexga_compress::CompressIndexedHash;
+        use hexga_encoding::markup::*;
+
+        type Compressed = GridOf<int, int, 2, BijectionVectorToUsize, FmtGrid, SerdeGrid<CompressIndexedHash>>;
+
+        // The values in the order of `BijectionVectorToUsize`: 1 on the diagonal.
+        let grid = Grid2::from_fn(vec2i(3, 2), |p| if p.x == p.y { 1 } else { 0 });
+        let compressed: Compressed = grid.clone().with_serde();
+
+        let json = compressed.to_json().unwrap();
+        assert_eq!(
+            json.split_whitespace().collect::<String>(),
+            r#"{"size":[3,2],"values":{"palette":[1,0],"indices":[0,1,1,1,0,1]}}"#
+        );
+        assert_eq!(Compressed::from_json(&json).unwrap(), compressed);
+
+        // The bijection still doesn't change the format.
+        let flipped = compressed.clone().with_bijection::<RowMajorYDown>();
+        assert_eq!(flipped.to_json().unwrap(), json);
     }
 
     #[cfg(feature = "serde")]

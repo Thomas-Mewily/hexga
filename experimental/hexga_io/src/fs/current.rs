@@ -15,25 +15,26 @@ thread_local! {
 /// The disk, at the current directory of the process when it is first used.
 static GLOBAL: LazyLock<FsCwd> = LazyLock::new(|| FsCwd::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current()));
 
-/// The swappable file system of the current thread. It can be sandboxed.
-///
-/// A file system (the disk by default) + a current directory (see [`FsCwd`]).
-///
-/// ```ignore
-/// // Sandboxed for a scope: the paths can't go outside of `mods/foo`
-/// Fs.sandbox_root("mods/foo", || {
-///     Fs.read_bytes("level1.ron")?;                         // mods/foo/level1.ron
-///     assert!(Fs.read_bytes("../bar/level1.ron").is_err()); // outside of the root
-///     IoResult::Ok(())
-/// })?;
-///
-/// // Printed for a scope: every operation is printed
-/// Fs.scope_fs(FileSystem::new(FsPrint::new(FsGlobal)), || {
-///     Fs.read_bytes("notes.txt") // will also print: fs: read_bytes "notes.txt" -> X bytes
-/// })?;
-/// ```
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Fs;
+singleton_zst!(
+    /// The swappable file system of the current thread. It can be sandboxed.
+    ///
+    /// A file system (the disk by default) + a current directory (see [`FsCwd`]).
+    ///
+    /// ```ignore
+    /// // Sandboxed for a scope: the paths can't go outside of `mods/foo`
+    /// Fs.sandbox_root("mods/foo", || {
+    ///     Fs.read_bytes("level1.ron")?;                         // mods/foo/level1.ron
+    ///     assert!(Fs.read_bytes("../bar/level1.ron").is_err()); // outside of the root
+    ///     IoResult::Ok(())
+    /// })?;
+    ///
+    /// // Printed for a scope: every operation is printed
+    /// Fs.scope_fs(FileSystem::new(FsPrint::new(FsGlobal)), || {
+    ///     Fs.read_bytes("notes.txt") // will also print: fs: read_bytes "notes.txt" -> X bytes
+    /// })?;
+    /// ```
+    pub struct Fs;
+);
 
 impl CloneHandle for Fs {}
 

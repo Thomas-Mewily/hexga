@@ -16,7 +16,7 @@ pub mod prelude
 {
     //pub(crate) use super::{Graphics, GpuEvent, wgpu};
     pub(crate) use super::Graphics;
-    pub use super::Pen;
+    pub use super::Draw;
     pub use super::traits::*;
     pub use hexga_graphics::prelude::*;
 }

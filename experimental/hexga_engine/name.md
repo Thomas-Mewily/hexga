@@ -5,7 +5,7 @@ Singleton name
   - Keyboard
   - Mouse
   - Clipboard
-- Pen
+- Draw
   - Camera 
 - Audio
 

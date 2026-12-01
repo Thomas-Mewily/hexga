@@ -32,18 +32,23 @@ serde = ["dep:serde",
     "hexga_core/serde",
     "hexga_math/serde",
     "hexga_encoding/serde",
+    "hexga_generational/serde",
+    "hexga_compress/serde",
 ]
 
 serde_rc = ["serde/rc",
     "hexga_core/serde_rc",
     "hexga_math/serde_rc",
     "hexga_encoding/serde_rc",
+    "hexga_generational/serde_rc",
 ]
 
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
 hexga_math.workspace = true
 hexga_encoding.workspace = true
+hexga_generational.workspace = true
+hexga_compress.workspace = true
 
 rayon = "1.10.0"
 

@@ -8,19 +8,10 @@ pub struct Graphics {
     pub(crate) immediate: ImmediateRenderBuilder,
     pub(crate) immediate_mesh: Option<GMesh>,
 
-    //pub(crate) camera_buffer: GpuVec<Camera>,
-    pub(crate) camera_buffer: GBuffer<GMat4>,
-    pub(crate) camera_bind_group: wgpu::BindGroup,
-    pub(crate) texture_bind_group: wgpu::BindGroupLayout,
-
     //pub(crate) binding: GpuBinding,
-    //pub(crate) render: GpuRender,
-
+    pub(crate) render: GpuRender,
     //pub(crate) immediate_mesh: Option<Mesh>,
     //pub(crate) background_color : Option<Color>,
-    //pub(crate) white_pixel: Option<Texture>,
-    pub(crate) pipeline: RenderPipeline,
-    pub(crate) white_pixel: Option<Texture>,
 }
 
 /*
@@ -47,119 +38,11 @@ impl Graphics {
             desired_maximum_frame_latency: 2,
         };
 
-        let shader = Gpu.device().create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
-        });
-
-        let render_pipeline_layout = Gpu.device().create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Render Pipeline Layout"),
-            bind_group_layouts: &[],
-            push_constant_ranges: &[],
-        });
-
-        let pipeline = Gpu.device().create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Render Pipeline"),
-            layout: Some(&render_pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Vertex::lib_wgpu_vertex_description()],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: config.format,
-                    blend: Some(wgpu::BlendState {
-                        color: wgpu::BlendComponent::REPLACE,
-                        alpha: wgpu::BlendComponent::REPLACE,
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None, //Some(VertexIndex::GPU_INDEX_FORMAT),
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                // Setting this to anything other than Fill requires Features::POLYGON_MODE_LINE
-                // or Features::POLYGON_MODE_POINT
-                polygon_mode: wgpu::PolygonMode::Fill,
-                // Requires Features::DEPTH_CLIP_CONTROL
-                unclipped_depth: false,
-                // Requires Features::CONSERVATIVE_RASTERIZATION
-                conservative: false,
-            },
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState {
-                count: 1,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            // Useful for optimizing shader compilation on Android
-            cache: None,
-            multiview: None,
-        });
-
-        let camera_buffer = GBuffer::new(&[Mat4::IDENTITY], GBufferUsageFlags::Uniform | GBufferUsageFlags::CopySource);
-
-        let camera_bind_group_layout = Gpu.device().create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-            label: Some("camera_bind_group_layout"),
-        });
-
-        let camera_bind_group = Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-            layout: &camera_bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: camera_buffer.lib_wgpu_buffer_ref().as_entire_binding(),
-            }],
-            label: Some("camera_bind_group"),
-        });
-
-        let texture_bind_group = Gpu.device().create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        multisampled: false,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-            label: Some("texture_bind_group_layout"),
-        });
-
         Graphics {
-            pipeline,
             background_color: Color::WHITE,
             immediate: ___(),
             immediate_mesh: None,
-            white_pixel: None,
-            camera_buffer,
-            camera_bind_group,
-            texture_bind_group,
+            render: GpuRender::new(config.format),
         }
     }
 
@@ -179,10 +62,6 @@ impl Graphics {
     }
 
     pub(crate) fn end_draw(&mut self) {
-        if self.white_pixel.is_none() {
-            self.white_pixel = Some(Texture::from(Image::sized_one(ColorU8::WHITE)));
-        }
-
         let Ok(mut window) = WINDOW.try_get_mut() else {
             return;
         };
@@ -219,7 +98,8 @@ impl Graphics {
                 occlusion_query_set: None,
             });
 
-            rpass.set_pipeline(&self.pipeline);
+            rpass.set_pipeline(&self.render.pipeline);
+            self.render.begin_frame();
 
             if !self.immediate.render.draw_call.is_empty() {
                 if !self.immediate.render.geometry.is_empty() {
@@ -259,23 +139,7 @@ impl Graphics {
                     );
                     rpass.set_scissor_rect(scissor.pos.x as _, scissor.pos.y as _, scissor.size.x as _, scissor.size.y as _);
 
-                    let texture_index = 1;
-                    //let offset = &[];
-
-                    /*
-                    match &dc.texture
-                    {
-                        Some(_) => todo!(),
-                        None =>
-                        {
-                            rpass.set_bind_group(texture_index, &self.white_pixel.as_ref().unwrap().shared.bind_group, offset)
-                        },
-                    }
-                    rpass.set_bind_group(texture_index, &dc.texture.shared.bind_group, offset);
-                    */
-
-                    //let texture = dc.texture.as_ref().unwrap_or(self.white_pixel.as_ref().unwrap());
-                    //rpass.set_bind_group(1, bindgroup, &[]);
+                    rpass.set_bind_group(0, self.render.texture_bind_group(dc.texture.as_ref()), &[]);
 
                     match &dc.geometry {
                         DrawGeometry::Immediate(im) => {
@@ -300,6 +164,7 @@ impl Graphics {
                     }
                 }
             }
+            self.render.end_frame();
         }
 
         Gpu.queue().submit(std::iter::once(encoder.finish()));

@@ -7,7 +7,7 @@ Open questions about the main loop design, with pros and cons. State as of 2026-
 - The engine only uses [`EventHandler<E>`](../../crates/hexga_event/src/lib.rs). The old `App` trait is commented out in [app.rs](../../experimental/hexga_event_loop/src/app/app.rs).
 - Raw layer (`hexga_event_loop`): the handler receives `EventLoopMessage<'a, Ev> { message, event_loop }` and must use `Error = AppError`. The event loop travels inside the event because winit only creates windows while the loop is active.
 - Engine layer (`hexga_engine`): the game implements `EventHandler<AppMessage>` with `Error: Debug`. The engine runner initializes the GPU and the surface, then forwards messages. An error is logged and the app exits.
-- Still singletons: `Pen`, `WINDOW`, `GRAPHICS`. `dt` is still a bare `Duration` in `AppFlow::Update(dt)`.
+- Still singletons: `Draw`, `WINDOW`, `GRAPHICS`. `dt` is still a bare `Duration` in `AppFlow::Update(dt)`.
 
 ## Core idea
 
@@ -165,7 +165,7 @@ No context: components emit messages (draw commands, load requests) instead of c
 - Con: overhead of building commands.
 - Con: queries that need an answer now (text size, input state) don't fit.
 
-Singleton or thread-local (macroquad, today's `Pen`):
+Singleton or thread-local (macroquad, today's `Draw`):
 - Pro: simplest to use.
 - Con: hard to test, one game per thread, hidden dependencies.
 
@@ -181,7 +181,7 @@ async fn main() -> AppResult {
     let tex = load_texture("player.png").await?;
     loop {
         let frame = AppLoop.next_frame().await; // frame.time: AppTime, by value
-        Pen.geometry(&triangle, &[0, 1, 2]);
+        Draw.geometry(&triangle, &[0, 1, 2]);
     }
 }
 ```
@@ -195,7 +195,7 @@ The macro wraps the future in a type that implements `EventHandler` and polls it
 - Con: no borrow from the engine can be held across an `.await`.
 
 `AppLoop` as a ZST:
-- Pro: `AppLoop.next_frame()` reads well, same style as `Pen` ([zst_struct.md](zst_struct.md)).
+- Pro: `AppLoop.next_frame()` reads well, same style as `Draw` ([zst_struct.md](zst_struct.md)).
 - Con: a ZST holds nothing, so there is a global or thread-local behind it.
 
 `AppLoop` as a value injected by the macro (`async fn main(mut app: AppLoop)`):
@@ -212,6 +212,6 @@ Status: wanted. The `AppLoop` form is open.
 
 ## Tensions
 
-- "No singleton" vs. "macroquad style": `Pen`, `WINDOW`, `GRAPHICS` and a ZST `AppLoop` are all singletons underneath.
+- "No singleton" vs. "macroquad style": `Draw`, `WINDOW`, `GRAPHICS` and a ZST `AppLoop` are all singletons underneath.
 - "No `&mut ctx`" vs. "components need context" vs. "no singleton": one of the three has to give.
 - "Update and draw are events" vs. "time by value": the time has to travel inside the message.

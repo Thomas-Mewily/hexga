@@ -1,10 +1,10 @@
 
 ZST struct are like extensible module by user :
 
-struct Pen;
+struct Draw;
 
-Pen.fill_background(Color::RED);
-Pen.draw_triangle();
+Draw.fill_background(Color::RED);
+Draw.draw_triangle();
 
 They also keep the code coherent.
 

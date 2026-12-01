@@ -144,6 +144,8 @@ where
         {
             window.configure_surface();
         }
+        // Before the app, so `Input` already sees the event when the app receives it.
+        INPUT.get_mut().handle_event(&ev);
         match self.send(AppEvent::Event(ev))? {
             Some(AppEvent::Event(event)) => Ok(Some(event)),
             _ => Ok(None),
@@ -171,6 +173,8 @@ where
         if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
             graphics.end_draw();
         }
+        // The frame is over: the presses and releases of `Input` are reset.
+        INPUT.get_mut().end_frame();
         result?;
         Ok(())
     }

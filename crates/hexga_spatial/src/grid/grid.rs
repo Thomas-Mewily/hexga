@@ -386,6 +386,57 @@ where
     }
 }
 
+/// The values are the cells of the grid, found by their position.
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ISpatial<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+    B: GridBijection<Idx, N>,
+{
+    type Key = Vector<Idx, N>;
+    type Value = T;
+
+    fn value(&self, pos: Vector<Idx, N>) -> Option<&T> {
+        self.get(pos)
+    }
+    fn value_mut(&mut self, pos: Vector<Idx, N>) -> Option<&mut T> {
+        self.get_mut(pos)
+    }
+    fn rect_of(&self, pos: Vector<Idx, N>) -> Option<Rectangle<Idx, N>> {
+        self.rect().is_inside(pos).then(|| Rectangle::new(pos, Vector::ONE))
+    }
+
+    fn entries<'a>(&'a self) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    where
+        T: 'a,
+    {
+        IGridView::iter(self)
+    }
+    fn entries_mut<'a>(&'a mut self) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
+    where
+        T: 'a,
+    {
+        IGridViewMut::iter_mut(self)
+    }
+
+    fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    where
+        T: 'a,
+    {
+        // Every position of the intersection is inside the grid.
+        self.rect().intersect_or_empty(rect).iter_index().map(move |pos| (pos, unsafe { self.get_unchecked(pos) }))
+    }
+    fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
+    where
+        T: 'a,
+    {
+        GridViewIterMut::from_rect_intersect(self, rect)
+    }
+
+    fn bounds(&self) -> Option<Rectangle<Idx, N>> {
+        (self.len() > 0).then(|| self.rect())
+    }
+}
+
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GetPosition<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,

@@ -1,7 +1,7 @@
 use super::*;
 
 #[repr(transparent)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct GpuSampler {
     pub lib_wgpu: wgpu::Sampler,
 }

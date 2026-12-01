@@ -40,6 +40,8 @@ pub use once_lock::{SingletonOnceRw, SingletonOnceLazyRw};
 mod single_thread_cell;
 pub use single_thread_cell::{DifferentThreadError, SingleThreadCell, SingleThreadError, SingleThreadMutError};
 
+mod zst;
+
 //#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 //pub struct NotInitError;
 
@@ -74,6 +76,7 @@ pub mod prelude {
     pub use super::once_lock::{SingletonOnceRw, SingletonOnceLazyRw};
     pub use super::rw::{SingletonLazyRw, SingletonOptionRw, SingletonRw};
     pub use super::traits::*;
+    pub use crate::singleton_zst;
 }
 
 pub mod traits {

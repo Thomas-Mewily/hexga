@@ -1,14 +1,14 @@
 use super::*;
 
 #[derive(Clone, Copy)]
-pub struct Pen;
+pub struct Draw;
 
-impl SingletonEmptyStruct for Pen
+impl SingletonEmptyStruct for Draw
 {
     fn is_init() -> bool { GRAPHICS.try_get_mut().is_ok() }
 }
 
-impl BuilderMesh for Pen
+impl BuilderMesh for Draw
 {
     fn extend(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>)
     {
@@ -17,11 +17,11 @@ impl BuilderMesh for Pen
     fn geometry(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) { GRAPHICS.get_mut().geometry(vertex, index); }
 }
 
-impl GetMatrix<float, 4, 4> for Pen
+impl GetMatrix<float, 4, 4> for Draw
 {
     fn matrix(&self) -> Matrix<float, 4, 4> { GRAPHICS.get_mut().matrix() }
 }
-impl SetMatrix<float, 4, 4> for Pen
+impl SetMatrix<float, 4, 4> for Draw
 {
     fn set_matrix(&mut self, matrix: Matrix<float, 4, 4>) -> &mut Self
     {
@@ -30,11 +30,11 @@ impl SetMatrix<float, 4, 4> for Pen
     }
 }
 
-impl GetCamera for Pen
+impl GetCamera for Draw
 {
     fn have_depth(&self) -> bool { GRAPHICS.get_mut().have_depth() }
 }
-impl SetCamera for Pen
+impl SetCamera for Draw
 {
     fn set_camera(&mut self, camera: Camera) -> &mut Self
     {
@@ -43,11 +43,11 @@ impl SetCamera for Pen
     }
 }
 
-impl GetPosition for Pen
+impl GetPosition for Draw
 {
     fn pos(&self) -> Vec3 { GRAPHICS.get_mut().pos() }
 }
-impl SetPosition for Pen
+impl SetPosition for Draw
 {
     fn set_pos(&mut self, pos: Vec3) -> &mut Self
     {
@@ -55,11 +55,11 @@ impl SetPosition for Pen
         self
     }
 }
-impl GetScale for Pen
+impl GetScale for Draw
 {
     fn scale(&self) -> Vec3 { GRAPHICS.get_mut().scale() }
 }
-impl SetScale for Pen
+impl SetScale for Draw
 {
     fn set_scale(&mut self, scale: Vec3) -> &mut Self
     {
@@ -67,7 +67,7 @@ impl SetScale for Pen
         self
     }
 }
-impl RotateX for Pen
+impl RotateX for Draw
 {
     fn rotate_x(&mut self, angle: Angle) -> &mut Self
     {
@@ -75,7 +75,7 @@ impl RotateX for Pen
         self
     }
 }
-impl RotateY for Pen
+impl RotateY for Draw
 {
     fn rotate_y(&mut self, angle: Angle) -> &mut Self
     {
@@ -83,7 +83,7 @@ impl RotateY for Pen
         self
     }
 }
-impl RotateZ for Pen
+impl RotateZ for Draw
 {
     fn rotate_z(&mut self, angle: Angle) -> &mut Self
     {
@@ -92,7 +92,7 @@ impl RotateZ for Pen
     }
 }
 
-impl DrawParamAttribute for Pen
+impl DrawParamAttribute for Draw
 {
     fn viewport(&self) -> Viewport { GRAPHICS.get_mut().viewport() }
     fn set_viewport(&mut self, viewport: Viewport) -> &mut Self
