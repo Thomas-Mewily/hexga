@@ -57,7 +57,7 @@ compress_marker!(
 /// Deserializing checks that every index is in the palette.
 #[derive(Clone, Default, PartialEq, Eq, Hash, Debug)]
 pub struct Indexed<P> {
-    pub palette: P,
+    pub values: P,
     pub indices: Vec<usize>,
 }
 
@@ -72,7 +72,7 @@ where
     where
         T: 's,
     {
-        let palette: &[T] = &self.palette;
+        let palette: &[T] = &self.values;
         self.indices.iter().map(move |&i| &palette[i])
     }
 }
@@ -84,7 +84,7 @@ impl<'a, T> Indexed<Vec<&'a T>> {
         T: Clone,
     {
         Indexed {
-            palette: self.palette.into_iter().cloned().collect(),
+            values: self.values.into_iter().cloned().collect(),
             indices: self.indices,
         }
     }
@@ -92,8 +92,8 @@ impl<'a, T> Indexed<Vec<&'a T>> {
 
 impl<T> Indexed<Vec<T>> {
     fn add_new(&mut self, value: T) -> usize {
-        self.palette.push(value);
-        self.palette.len() - 1
+        self.values.push(value);
+        self.values.len() - 1
     }
 }
 
@@ -118,7 +118,7 @@ where
     {
         let mut indexed = Indexed::<Vec<&'a T>>::default();
         for value in values {
-            let index = match indexed.palette.iter().position(|p| *p == value) {
+            let index = match indexed.values.iter().position(|p| *p == value) {
                 Some(index) => index,
                 None => indexed.add_new(value),
             };
@@ -155,7 +155,7 @@ fn index_sorted<'a, T>(indexed: &mut Indexed<Vec<&'a T>>, sorted: &mut Vec<usize
         return indexed.add_new(value);
     }
     // An incomparable pair only costs a duplicated palette entry, the indices stay right.
-    match sorted.binary_search_by(|&p| cmp(indexed.palette[p], value).unwrap_or(Ordering::Less)) {
+    match sorted.binary_search_by(|&p| cmp(indexed.values[p], value).unwrap_or(Ordering::Less)) {
         Ok(position) => sorted[position],
         Err(position) => {
             let index = indexed.add_new(value);
@@ -321,6 +321,16 @@ impl IndexWidth {
     }
 }
 
+/// The serialized names of [`Indexed`] and its fields.
+#[cfg(feature = "serde")]
+const INDEXED_NAME: &str = "Indexed";
+#[cfg(feature = "serde")]
+const VALUES_FIELD: &str = "values";
+#[cfg(feature = "serde")]
+const INDICES_FIELD: &str = "indices";
+#[cfg(feature = "serde")]
+const INDEXED_FIELDS: &[&str] = &[VALUES_FIELD, INDICES_FIELD];
+
 #[cfg(feature = "serde")]
 impl<P, T> Serialize for Indexed<P>
 where
@@ -347,10 +357,10 @@ where
             }
         }
 
-        let palette: &[T] = &self.palette;
-        let mut state = serializer.serialize_struct("Indexed", 2)?;
-        state.serialize_field("palette", palette)?;
-        state.serialize_field("indices", &Indices(&self.indices, IndexWidth::of(palette.len())))?;
+        let palette: &[T] = &self.values;
+        let mut state = serializer.serialize_struct(INDEXED_NAME, 2)?;
+        state.serialize_field(VALUES_FIELD, palette)?;
+        state.serialize_field(INDICES_FIELD, &Indices(&self.indices, IndexWidth::of(palette.len())))?;
         state.end()
     }
 }
@@ -411,7 +421,7 @@ where
 {
     match indices.iter().find(|&&i| i >= palette.len()) {
         Some(i) => Err(E::custom(format_args!("index {i} outside of the palette of {} values", palette.len()))),
-        None => Ok(Indexed { palette, indices }),
+        None => Ok(Indexed { values: palette, indices }),
     }
 }
 
@@ -424,11 +434,39 @@ where
     where
         D: Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        #[serde(field_identifier, rename_all = "snake_case")]
         enum Field {
-            Palette,
+            Values,
             Indices,
+        }
+
+        impl<'de> Deserialize<'de> for Field {
+            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                struct FieldVisitor;
+
+                impl<'de> Visitor<'de> for FieldVisitor {
+                    type Value = Field;
+
+                    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                        write!(f, "`{VALUES_FIELD}` or `{INDICES_FIELD}`")
+                    }
+
+                    fn visit_str<E>(self, field: &str) -> Result<Field, E>
+                    where
+                        E: de::Error,
+                    {
+                        match field {
+                            VALUES_FIELD => Ok(Field::Values),
+                            INDICES_FIELD => Ok(Field::Indices),
+                            _ => Err(de::Error::unknown_field(field, INDEXED_FIELDS)),
+                        }
+                    }
+                }
+
+                deserializer.deserialize_identifier(FieldVisitor)
+            }
         }
 
         struct IndexedVisitor<P>(PhantomData<P>);
@@ -440,7 +478,7 @@ where
             type Value = Indexed<P>;
 
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("indexed values `{ palette, indices }`")
+                write!(f, "indexed values `{{ {VALUES_FIELD}, {INDICES_FIELD} }}`")
             }
 
             fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
@@ -462,15 +500,15 @@ where
                 let mut indices = None;
                 while let Some(field) = map.next_key()? {
                     match field {
-                        Field::Palette => {
+                        Field::Values => {
                             if palette.is_some() {
-                                return Err(de::Error::duplicate_field("palette"));
+                                return Err(de::Error::duplicate_field(VALUES_FIELD));
                             }
                             palette = Some(map.next_value()?);
                         }
                         Field::Indices => {
                             if indices.is_some() {
-                                return Err(de::Error::duplicate_field("indices"));
+                                return Err(de::Error::duplicate_field(INDICES_FIELD));
                             }
                             // A map comes from a self-describing format: any integer width can be read as `u64`.
                             let width = palette.as_ref().map_or(IndexWidth::U64, |p| IndexWidth::of(p.len()));
@@ -478,13 +516,13 @@ where
                         }
                     }
                 }
-                let palette = palette.ok_or_else(|| de::Error::missing_field("palette"))?;
-                let indices = indices.ok_or_else(|| de::Error::missing_field("indices"))?;
+                let palette = palette.ok_or_else(|| de::Error::missing_field(VALUES_FIELD))?;
+                let indices = indices.ok_or_else(|| de::Error::missing_field(INDICES_FIELD))?;
                 checked(palette, indices)
             }
         }
 
-        deserializer.deserialize_struct("Indexed", &["palette", "indices"], IndexedVisitor(PhantomData))
+        deserializer.deserialize_struct(INDEXED_NAME, INDEXED_FIELDS, IndexedVisitor(PhantomData))
     }
 }
 
@@ -618,7 +656,7 @@ mod tests {
     #[test]
     fn every_indexed_strategy_gives_the_same_palette() {
         let values = [5, 2, 5, 5, 9, 2];
-        let expected = r#"{"palette":[5,2,9],"indices":[0,1,0,0,2,1]}"#;
+        let expected = r#"{"values":[5,2,9],"indices":[0,1,0,0,2,1]}"#;
         assert_eq!(json::<CompressIndexedEq, _>(&values), expected);
         assert_eq!(json::<CompressIndexedHash, _>(&values), expected);
         assert_eq!(json::<CompressIndexedOrd, _>(&values), expected);
@@ -630,7 +668,7 @@ mod tests {
     fn empty() {
         let empty: [u8; 0] = [];
         let json = json::<CompressIndexedOrd, _>(&empty);
-        assert_eq!(json, r#"{"palette":[],"indices":[]}"#);
+        assert_eq!(json, r#"{"values":[],"indices":[]}"#);
         assert!(from_json::<CompressIndexedOrd, u8>(&json).is_empty());
     }
 
@@ -649,7 +687,7 @@ mod tests {
         let values = ['a', 'b', 'a'];
         let borrowed: Indexed<Vec<&char>> = CompressIndexedOrd::index(&values);
         let owned: Indexed<Vec<char>> = borrowed.clone().cloned();
-        assert_eq!(owned, Indexed { palette: vec!['a', 'b'], indices: vec![0, 1, 0] });
+        assert_eq!(owned, Indexed { values: vec!['a', 'b'], indices: vec![0, 1, 0] });
         assert!(owned.values().eq(&values));
 
         // Same format whatever the palette is.
@@ -657,7 +695,7 @@ mod tests {
         assert_eq!(json, serde_json::to_string(&owned).unwrap());
         let boxed: Indexed<Box<[char]>> = serde_json::from_str(&json).unwrap();
         assert!(boxed.values().eq(&values));
-        assert!(serde_json::from_str::<Indexed<Vec<char>>>(r#"{"palette":[],"indices":[0]}"#).is_err());
+        assert!(serde_json::from_str::<Indexed<Vec<char>>>(r#"{"values":[],"indices":[0]}"#).is_err());
     }
 
     #[test]
@@ -669,6 +707,62 @@ mod tests {
         assert_eq!(back.values, values);
         // Palette (8 bytes of length + 300 * 4) + indices (8 bytes of length + 600 * 2).
         assert_eq!(indexed_u16.len(), 8 + 300 * 4 + 8 + 600 * 2);
+    }
+
+    /// Round trips `unique` distinct `u32` values (each repeated twice) through `to_tmp_bin` / `from_tmp_bin_bytes`,
+    /// and checks the indices are written with `index_bytes` bytes each.
+    fn tmp_bin_round_trip(unique: u32, index_bytes: usize) {
+        use hexga_encoding::markup::{FromTmpBin, ToTmpBin};
+
+        let values: Vec<u32> = (0..unique * 2).map(|i| i % unique).collect();
+        let bin = Compressed::<_, CompressIndexedHash>::new(&values).to_tmp_bin().unwrap();
+        // Palette (8 bytes of length + 4 per value) + indices (8 bytes of length + `index_bytes` per index).
+        assert_eq!(bin.len(), 8 + unique as usize * 4 + 8 + values.len() * index_bytes, "{unique} unique values");
+
+        let back = Decompressed::<u32, CompressIndexedHash>::from_tmp_bin_bytes(&bin).unwrap();
+        assert_eq!(back.values, values, "{unique} unique values");
+
+        // Also as the raw `Indexed`.
+        let indexed: Indexed<Vec<u32>> = Indexed::from_tmp_bin_bytes(&bin).unwrap();
+        assert_eq!(indexed.values.len(), unique as usize);
+        assert_eq!(indexed.to_tmp_bin().unwrap(), bin);
+    }
+
+    #[test]
+    fn tmp_bin_empty() {
+        tmp_bin_round_trip(0, 1);
+    }
+
+    #[test]
+    fn tmp_bin_u8_indices() {
+        tmp_bin_round_trip(1, 1);
+        tmp_bin_round_trip(0x100, 1); // Last palette size for `u8`: indices 0..=255.
+    }
+
+    #[test]
+    fn tmp_bin_u16_indices() {
+        tmp_bin_round_trip(0x100 + 1, 2);
+        tmp_bin_round_trip(0x1_0000, 2); // Last palette size for `u16`.
+    }
+
+    #[test]
+    fn tmp_bin_u32_indices() {
+        tmp_bin_round_trip(0x1_0000 + 1, 4);
+    }
+    // `u64` indices need more than 2^32 unique values: too big to test.
+
+    #[test]
+    fn tmp_bin_wrong_width_is_an_error() {
+        use hexga_encoding::markup::{FromTmpBin, ToTmpBin};
+
+        // A palette of 300 values expects u16 indices: u8 ones are too short.
+        let palette: Vec<u32> = (0..300).collect();
+        let bin = (&palette, vec![0u8, 1, 255]).to_tmp_bin().unwrap();
+        assert!(Indexed::<Vec<u32>>::from_tmp_bin_bytes(&bin).is_err());
+        // Written as u16: fine.
+        let bin = (&palette, vec![0u16, 1, 299]).to_tmp_bin().unwrap();
+        let indexed = Indexed::<Vec<u32>>::from_tmp_bin_bytes(&bin).unwrap();
+        assert_eq!(indexed.indices, [0, 1, 299]);
     }
 
     #[test]
@@ -691,12 +785,12 @@ mod tests {
 
     #[test]
     fn indices_can_come_before_the_palette() {
-        assert_eq!(from_json::<CompressIndexedHash, char>(r#"{"indices":[1,0,1],"palette":["a","b"]}"#), ['b', 'a', 'b']);
+        assert_eq!(from_json::<CompressIndexedHash, char>(r#"{"indices":[1,0,1],"values":["a","b"]}"#), ['b', 'a', 'b']);
     }
 
     #[test]
     fn an_index_outside_of_the_palette_is_an_error() {
-        let result = serde_json::from_str::<Decompressed<u8, CompressIndexedHash>>(r#"{"palette":[7],"indices":[0,1]}"#);
+        let result = serde_json::from_str::<Decompressed<u8, CompressIndexedHash>>(r#"{"values":[7],"indices":[0,1]}"#);
         assert!(result.unwrap_err().to_string().contains("outside of the palette"));
     }
 }

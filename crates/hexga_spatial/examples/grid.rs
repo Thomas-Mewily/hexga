@@ -16,21 +16,22 @@ fn main() {
 
     // The cells inside a rectangle (its end excluded): the 5x5 cells around the player.
     let around = rect2i(0, 0, 5, 5);
-    let walls = room.query(around).filter(|(_, cell)| **cell == '#').count();
+    let walls = room.query_rect(around).filter(|cell| *cell.value == '#').count();
     println!("walls around the player: {walls}");
 
     // Changed through a rectangle: a pond.
-    for (_, cell) in room.query_mut(rect2i(5, 1, 3, 2)) {
-        *cell = '~';
+    for cell in room.query_rect_mut(rect2i(5, 1, 3, 2)) {
+        *cell.value = '~';
     }
     println!("{room}");
 
-    // Like every spatial data structure (`ISpatial`): the cell of a value, the bounds of all of them.
-    println!("cell of the player: {:?}", room.rect_of(vec2i(2, 2)));
-    println!("bounds: {:?}", room.bounds());
+    // Like every spatial data structure: an entry is the key (the position), where it is (its cell) and the value.
+    let player = room.at(vec2i(2, 2)).next().unwrap();
+    println!("player: {player:?}");
+    println!("bounding box: {:?}", room.bounding_box());
 
     // Serialized as is, or with a palette of the unique values (the tiles repeat a lot).
-    let compact = |json: String| json.split_whitespace().collect::<String>();
-    println!("as is: {}", compact(room.to_json().unwrap()));
-    println!("with a palette: {}", compact(room.with_serde::<SerdeGrid<CompressIndexedHash>>().to_json().unwrap()));
+    let compact = |ron: String| ron.split_whitespace().collect::<String>();
+    println!("as is: {}", compact(room.to_ron().unwrap()));
+    println!("with a palette: {}", compact(room.with_serde::<SerdeGrid<CompressIndexedHash>>().to_ron().unwrap()));
 }
