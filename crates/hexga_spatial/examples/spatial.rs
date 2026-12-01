@@ -6,16 +6,16 @@ use hexga_math::prelude::*;
 use hexga_spatial::prelude::*;
 
 /// Works with every spatial data structure, grids included.
-fn count_in<S: ISpatial<float, 2>>(spatial: &S, rect: Rect2) -> usize {
-    spatial.query(rect).count()
+fn count_in<S: ISpatialRef<float, 2>>(spatial: &S, rect: Rect2) -> usize {
+    spatial.iter_rect(rect).count()
 }
 
 fn main() {
     // The walls of the level: they never move.
-    let mut walls = SpatialRect2::<&str>::new();
-    walls.insert(rect2(10., -5., 1., 10.), "east wall");
-    walls.insert(rect2(-11., -5., 1., 10.), "west wall");
-    walls.insert(rect2(-10., 4., 20., 1.), "roof");
+    let mut walls = SpatialRect2::<String>::new();
+    walls.insert(rect2(10., -5., 1., 10.), "east wall".to_owned());
+    walls.insert(rect2(-11., -5., 1., 10.), "west wall".to_owned());
+    walls.insert(rect2(-10., 4., 20., 1.), "roof".to_owned());
 
     // Bullets, with their velocity as value. They move every frame: their speed (about the distance per second)
     // is a margin around them in the index, so most moves don't move them in the index.
@@ -29,17 +29,20 @@ fn main() {
 
     let dt: float = 1. / 60.;
     for frame in 1..=180 {
-        let moves: Vec<_> = bullets.entries().map(|(id, velocity)| (id, *velocity * dt)).collect();
+        let moves: Vec<_> = bullets.entries().map(|bullet| (bullet.id, *bullet.value * dt)).collect();
         for (id, delta) in moves {
             bullets.translate(id, delta);
         }
 
         // A bullet touching a wall is removed.
-        let hits: Vec<_> = bullets.iter().filter_map(|(id, bullet)| walls.query(bullet.rect).next().map(|(_, wall)| (id, *wall))).collect();
+        let hits: Vec<_> = bullets
+            .entries()
+            .filter_map(|bullet| walls.iter_rect(bullet.bounding_box).next().map(|wall| (bullet.id, wall.value.to_owned())))
+            .collect();
         for (id, wall) in hits {
             let bullet = bullets.remove(id).unwrap();
             println!("frame {frame:3}: a bullet hit the {wall} at {:?}", bullet.rect.pos);
         }
     }
-    println!("still flying: {} bullet(s), at {:?}", bullets.len(), bullets.iter().map(|(_, b)| b.rect.pos).collect::<Vec<_>>());
+    println!("still flying: {:?}", bullets.entries().map(|bullet| bullet.bounding_box.pos).collect::<Vec<_>>());
 }

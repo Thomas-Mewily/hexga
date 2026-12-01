@@ -18,7 +18,7 @@ use super::*;
 /// let bullet = world.insert_with_speed(rect2(0., 0., 0.1, 0.1), 30., "bullet");
 ///
 /// let mut frames = 0;
-/// while world.query(world.rect(bullet).unwrap()).all(|(id, _)| id == bullet) {
+/// while world.iter_rect(world.rect(bullet).unwrap()).all(|entity| entity.id == bullet) {
 ///     world.translate(bullet, vec2(0.5, 0.));
 ///     frames += 1;
 /// }

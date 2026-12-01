@@ -39,22 +39,15 @@ pub trait MapInto: Sized {
 pub trait MapZip: Map {
     /// Elementwise apply `f` to the corresponding items across `M` containers.
     ///
-    /// # Panics
-    ///
-    /// May panic if `M == 0`, or if the containers shapes mismatch (ex two `Grid` of different size).
-    ///
-    /// For [`Vec`], a length mismatch is fine because it zips to the shortest length.
+    /// When the shapes differ, only their common part is zipped: the shortest length for a [`Vec`],
+    /// the intersection (the smallest size on each axis) for a `Grid`. Nothing panics.
     fn map_zip<F, const M: usize>(this: [Self; M], f: F) -> Self
     where
         F: FnMut([Self::Item; M]) -> Self::Item;
 
     /// Elementwise apply `f` to `self` and `other`.
     ///
-    /// # Panics
-    ///
-    /// May panic if the containers shapes mismatch (ex two `Grid` of different size).
-    ///
-    /// For [`Vec`], a length mismatch is fine because it zips to the shortest length.
+    /// When the shapes differ, only their common part is zipped (see [`MapZip::map_zip`]).
     fn map_with<F>(self, other: Self, mut f: F) -> Self
     where
         F: FnMut(Self::Item, Self::Item) -> Self::Item,
@@ -67,22 +60,15 @@ pub trait MapZip: Map {
 pub trait MapZipInto: MapZip + MapInto<Item = <Self as Map>::Item> {
     /// Elementwise apply `f` to the corresponding items across `M` containers.
     ///
-    /// # Panics
-    ///
-    /// May panic if `M == 0`, or if the containers shapes mismatch (ex two `Grid` of different size).
-    ///
-    /// For [`Vec`], a length mismatch is fine because it zips to the shortest length.
+    /// When the shapes differ, only their common part is zipped: the shortest length for a [`Vec`],
+    /// the intersection (the smallest size on each axis) for a `Grid`. Nothing panics.
     fn map_zip_into<F, R, const M: usize>(this: [Self; M], f: F) -> Self::WithType<R>
     where
         F: FnMut([<Self as Map>::Item; M]) -> R;
 
     /// Combine `self` and `other` elementwise with `f`.
     ///
-    /// # Panics
-    ///
-    /// May panic if the containers shapes mismatch (ex two `Grid` of different size).
-    ///
-    /// For [`Vec`], a length mismatch is fine because it zips to the shortest length.
+    /// When the shapes differ, only their common part is zipped (see [`MapZipInto::map_zip_into`]).
     fn map_with_into<F, R>(self, other: Self, mut f: F) -> Self::WithType<R>
     where
         F: FnMut(<Self as Map>::Item, <Self as Map>::Item) -> R,

@@ -1,4 +1,4 @@
-//! How an [`InfiniteGridOf`] stores its values: [`InfiniteStorage`] and [`InfiniteStore`].
+//! How an [`InfiniteGridOf`] stores its values: [`InfiniteStorage`] and [`InfiniteStore`] ([`InfiniteStoreRef`], [`InfiniteStoreMut`]).
 use super::*;
 
 /// The coordinates of an [`InfiniteGridOf`]: an integer that fits in an `i64`.
@@ -18,40 +18,75 @@ pub trait InfiniteStorage {
         Idx: InfiniteGridIdx;
 }
 
-/// The values of an [`InfiniteGridOf`] by position, made by an [`InfiniteStorage`].
-pub trait InfiniteStore<T, Idx, const N: usize>: Default {
-    /// The number of values.
-    fn len(&self) -> usize;
-    fn get(&self, pos: Vector<Idx, N>) -> Option<&T>;
-    fn get_mut(&mut self, pos: Vector<Idx, N>) -> Option<&mut T>;
-    /// The values at different positions: [`ManyMutError::OverlappingIndices`] when two positions are equal,
-    /// [`ManyMutError::IndexOutOfBounds`] when one is empty.
-    fn get_many_mut<const K: usize>(&mut self, positions: [Vector<Idx, N>; K]) -> Result<[&mut T; K], ManyMutError>;
-    /// Stores the value, and returns the previous one. `Err(value)` when this position can't be stored.
-    fn insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T>;
-    fn remove(&mut self, pos: Vector<Idx, N>) -> Option<T>;
-    fn clear(&mut self);
+/// The reference returned by [`Get`] on a store.
+pub type StoreRef<'a, S, Idx, const N: usize> = <S as CollectionIndex<Vector<Idx, N>>>::Ref<'a>;
+/// The mutable reference returned by [`GetMut`] on a store.
+pub type StoreRefMut<'a, S, Idx, const N: usize> = <S as CollectionIndexMut<Vector<Idx, N>>>::RefMut<'a>;
 
+/// Reads the values of an [`InfiniteGridOf`] by position: [`Get`] and [`Length`], plus the iteration and the queries.
+pub trait InfiniteStoreRef<T, Idx, const N: usize>: Length + Get<Vector<Idx, N>, Output = T> {
     /// Every value with its position, in any order.
-    fn iter<'a>(&'a self) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    type Iter<'a>: Iterator<Item = (Vector<Idx, N>, &'a T)>
+    where
+        Self: 'a,
+        T: 'a;
+
+    /// The reference returned by [`Get::get`] as a plain reference: the identity, since it is one.
+    ///
+    /// A bound `for<'a> Get<.., Ref<'a> = &'a T>` would say the same, but Rust then requires `Self: 'static`
+    /// (the `where Self: 'a` of the reference type has to hold for every `'a`).
+    fn to_ref<'a>(value: StoreRef<'a, Self, Idx, N>) -> &'a T
+    where
+        Self: 'a;
+
+    fn iter<'a>(&'a self) -> Self::Iter<'a>
     where
         T: 'a;
-    /// Every value with its position, in any order.
-    fn iter_mut<'a>(&'a mut self) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
-    where
-        T: 'a;
-    /// Every value with its position, in any order.
-    fn into_entries(self) -> impl Iterator<Item = (Vector<Idx, N>, T)>;
 
     /// The values inside the rectangle (its end excluded), in any order.
     fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
     where
         T: 'a;
+}
+
+/// Changes the values of an [`InfiniteGridOf`] by position: [`GetMut`], [`GetManyMut`], [`Insert`], [`TryInsert`],
+/// [`Remove`] and [`Clear`], plus the iteration and the queries.
+///
+/// When the store can't hold the position (only [`InfiniteStorageSpanningFromOrigin`], far from the origin),
+/// [`TryInsert::try_insert`] gives the value back in `Err`, and [`Insert::insert`] drops it and returns `None`.
+pub trait InfiniteStoreMut<T, Idx, const N: usize>:
+    InfiniteStoreRef<T, Idx, N>
+    + GetManyMut<Vector<Idx, N>>
+    + TryInsert<Vector<Idx, N>, T, Error = T>
+    + Remove<Vector<Idx, N>, Output = T>
+    + Clear
+{
+    /// Every value with its position, in any order.
+    type IterMut<'a>: Iterator<Item = (Vector<Idx, N>, &'a mut T)>
+    where
+        Self: 'a,
+        T: 'a;
+
+    /// The reference returned by [`GetMut::get_mut`] as a plain mutable reference: the identity, since it is one
+    /// (see [`InfiniteStoreRef::to_ref`]).
+    fn to_mut<'a>(value: StoreRefMut<'a, Self, Idx, N>) -> &'a mut T
+    where
+        Self: 'a;
+
+    fn iter_mut<'a>(&'a mut self) -> Self::IterMut<'a>
+    where
+        T: 'a;
+
     /// The values inside the rectangle (its end excluded), in any order.
     fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
     where
         T: 'a;
 }
+
+/// The values of an [`InfiniteGridOf`] by position, made by an [`InfiniteStorage`]: read ([`InfiniteStoreRef`]),
+/// changed ([`InfiniteStoreMut`]) and moved out with their position ([`IntoIterator`], in any order).
+pub trait InfiniteStore<T, Idx, const N: usize>: InfiniteStoreMut<T, Idx, N> + IntoIterator<Item = (Vector<Idx, N>, T)> + Default {}
+impl<S, T, Idx, const N: usize> InfiniteStore<T, Idx, N> for S where S: InfiniteStoreMut<T, Idx, N> + IntoIterator<Item = (Vector<Idx, N>, T)> + Default {}
 
 /// The coordinates of a position, as `i64`.
 pub(crate) fn pos_to_i64<Idx, const N: usize>(pos: Vector<Idx, N>) -> [i64; N]

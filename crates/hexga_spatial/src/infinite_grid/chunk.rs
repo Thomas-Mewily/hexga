@@ -128,31 +128,146 @@ where
     fn range_of(rect: Rectangle<Idx, N>) -> ([i64; N], [i64; N]) {
         rect_to_range(rect).unwrap_or(([0; N], [-1; N]))
     }
+
+    /// The position of the cell at `index` in `cells`, a cell with a value: its chunk is used.
+    fn cell_position(keys: &[Option<[i64; N]>], index: usize) -> Vector<Idx, N> {
+        let chunk = keys[index / Self::CELLS].expect("a chunk with a value is used");
+        pos_from_i64(Self::position(chunk, index % Self::CELLS))
+    }
 }
 
-impl<T, Idx, const N: usize, const SIZE: usize> InfiniteStore<T, Idx, N> for ChunkStore<T, Idx, N, SIZE>
+/// The values of a [`ChunkStore`] with their position: [`InfiniteStoreRef::iter`].
+pub struct ChunkIter<'a, T, Idx, const N: usize, const SIZE: usize> {
+    cells: std::iter::Enumerate<std::slice::Iter<'a, Option<T>>>,
+    keys: &'a [Option<[i64; N]>],
+    marker: PhantomData<Idx>,
+}
+impl<'a, T, Idx, const N: usize, const SIZE: usize> Iterator for ChunkIter<'a, T, Idx, N, SIZE>
 where
     Idx: InfiniteGridIdx,
 {
+    type Item = (Vector<Idx, N>, &'a T);
+    fn next(&mut self) -> Option<Self::Item> {
+        let keys = self.keys;
+        self.cells.find_map(|(index, value)| {
+            let value = value.as_ref()?;
+            Some((ChunkStore::<T, Idx, N, SIZE>::cell_position(keys, index), value))
+        })
+    }
+}
+
+/// The values of a [`ChunkStore`] with their position: [`InfiniteStoreMut::iter_mut`].
+pub struct ChunkIterMut<'a, T, Idx, const N: usize, const SIZE: usize> {
+    cells: std::iter::Enumerate<std::slice::IterMut<'a, Option<T>>>,
+    keys: &'a [Option<[i64; N]>],
+    marker: PhantomData<Idx>,
+}
+impl<'a, T, Idx, const N: usize, const SIZE: usize> Iterator for ChunkIterMut<'a, T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Item = (Vector<Idx, N>, &'a mut T);
+    fn next(&mut self) -> Option<Self::Item> {
+        let keys = self.keys;
+        self.cells.find_map(|(index, value)| {
+            let value = value.as_mut()?;
+            Some((ChunkStore::<T, Idx, N, SIZE>::cell_position(keys, index), value))
+        })
+    }
+}
+
+/// The values of a [`ChunkStore`] with their position: its [`IntoIterator`].
+pub struct ChunkIntoIter<T, Idx, const N: usize, const SIZE: usize> {
+    cells: std::iter::Enumerate<<Vec<Option<T>> as IntoIterator>::IntoIter>,
+    keys: Vec<Option<[i64; N]>>,
+    marker: PhantomData<Idx>,
+}
+impl<T, Idx, const N: usize, const SIZE: usize> Iterator for ChunkIntoIter<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Item = (Vector<Idx, N>, T);
+    fn next(&mut self) -> Option<Self::Item> {
+        let keys = &self.keys;
+        self.cells.find_map(|(index, value)| {
+            let value = value?;
+            Some((ChunkStore::<T, Idx, N, SIZE>::cell_position(keys, index), value))
+        })
+    }
+}
+
+impl<T, Idx, const N: usize, const SIZE: usize> ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    /// The index in `cells` of a position, when its chunk exists.
+    fn cell_index(&self, pos: Vector<Idx, N>) -> Option<usize> {
+        let (chunk, cell) = Self::locate(pos_to_i64(pos));
+        let number = *self.numbers.get(&chunk)?;
+        Some(number * Self::CELLS + cell)
+    }
+}
+
+impl<T, Idx, const N: usize, const SIZE: usize> CollectionIndex<Vector<Idx, N>> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Output = T;
+    type Ref<'a>
+        = &'a T
+    where
+        Self: 'a,
+        Self::Output: 'a;
+}
+impl<T, Idx, const N: usize, const SIZE: usize> CollectionIndexMut<Vector<Idx, N>> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type RefMut<'a>
+        = &'a mut T
+    where
+        Self: 'a,
+        Self::Output: 'a;
+}
+impl<T, Idx, const N: usize, const SIZE: usize> Length for ChunkStore<T, Idx, N, SIZE> {
     fn len(&self) -> usize {
         self.len
     }
-    fn get(&self, pos: Vector<Idx, N>) -> Option<&T> {
-        let (chunk, cell) = Self::locate(pos_to_i64(pos));
-        let number = *self.numbers.get(&chunk)?;
-        self.cells[number * Self::CELLS + cell].as_ref()
+}
+impl<T, Idx, const N: usize, const SIZE: usize> Get<Vector<Idx, N>> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    fn get<'a>(&'a self, pos: Vector<Idx, N>) -> Option<Self::Ref<'a>>
+    where
+        T: 'a,
+    {
+        self.cells[self.cell_index(pos)?].as_ref()
     }
-    fn get_mut(&mut self, pos: Vector<Idx, N>) -> Option<&mut T> {
-        let (chunk, cell) = Self::locate(pos_to_i64(pos));
-        let number = *self.numbers.get(&chunk)?;
-        self.cells[number * Self::CELLS + cell].as_mut()
+}
+impl<T, Idx, const N: usize, const SIZE: usize> GetMut<Vector<Idx, N>> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    fn get_mut<'a>(&'a mut self, pos: Vector<Idx, N>) -> Option<Self::RefMut<'a>>
+    where
+        T: 'a,
+    {
+        let index = self.cell_index(pos)?;
+        self.cells[index].as_mut()
     }
-    fn get_many_mut<const K: usize>(&mut self, positions: [Vector<Idx, N>; K]) -> Result<[&mut T; K], ManyMutError> {
+}
+impl<T, Idx, const N: usize, const SIZE: usize> GetManyMut<Vector<Idx, N>> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    fn try_get_many_mut<'a, const K: usize>(&'a mut self, positions: [Vector<Idx, N>; K]) -> Result<[Self::RefMut<'a>; K], ManyMutError>
+    where
+        T: 'a,
+    {
         let mut indices = [0; K];
         for (index, pos) in indices.iter_mut().zip(positions) {
-            let (chunk, cell) = Self::locate(pos_to_i64(pos));
-            let number = *self.numbers.get(&chunk).ok_or(ManyMutError::IndexOutOfBounds)?;
-            *index = number * Self::CELLS + cell;
+            *index = self.cell_index(pos).ok_or(ManyMutError::IndexOutOfBounds)?;
         }
         let cells = self.cells.get_disjoint_mut(indices)?;
         if cells.iter().any(|cell| cell.is_none()) {
@@ -160,7 +275,12 @@ where
         }
         Ok(cells.map(|cell| cell.as_mut().unwrap()))
     }
-    fn insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
+}
+impl<T, Idx, const N: usize, const SIZE: usize> Insert<Vector<Idx, N>, T> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    fn insert(&mut self, pos: Vector<Idx, N>, value: T) -> Option<T> {
         let (chunk, cell) = Self::locate(pos_to_i64(pos));
         let number = self.number_or_create(chunk);
         let previous = self.cells[number * Self::CELLS + cell].replace(value);
@@ -168,8 +288,24 @@ where
             self.counts[number] += 1;
             self.len += 1;
         }
-        Ok(previous)
+        previous
     }
+}
+/// Never fails.
+impl<T, Idx, const N: usize, const SIZE: usize> TryInsert<Vector<Idx, N>, T> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Error = T;
+    fn try_insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
+        Ok(self.insert(pos, value))
+    }
+}
+impl<T, Idx, const N: usize, const SIZE: usize> Remove<Vector<Idx, N>> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Output = T;
     fn remove(&mut self, pos: Vector<Idx, N>) -> Option<T> {
         let (chunk, cell) = Self::locate(pos_to_i64(pos));
         let number = *self.numbers.get(&chunk)?;
@@ -184,6 +320,8 @@ where
         }
         Some(value)
     }
+}
+impl<T, Idx, const N: usize, const SIZE: usize> Clear for ChunkStore<T, Idx, N, SIZE> {
     fn clear(&mut self) {
         self.numbers.clear();
         self.keys.clear();
@@ -192,32 +330,50 @@ where
         self.free.clear();
         self.len = 0;
     }
+}
+impl<T, Idx, const N: usize, const SIZE: usize> IntoIterator for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Item = (Vector<Idx, N>, T);
+    type IntoIter = ChunkIntoIter<T, Idx, N, SIZE>;
 
-    fn iter<'a>(&'a self) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    fn into_iter(self) -> Self::IntoIter {
+        ChunkIntoIter {
+            cells: self.cells.into_iter().enumerate(),
+            keys: self.keys,
+            marker: PhantomData,
+        }
+    }
+}
+
+impl<T, Idx, const N: usize, const SIZE: usize> InfiniteStoreRef<T, Idx, N> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Iter<'a>
+        = ChunkIter<'a, T, Idx, N, SIZE>
+    where
+        Self: 'a,
+        T: 'a;
+
+    fn to_ref<'a>(value: StoreRef<'a, Self, Idx, N>) -> &'a T
+    where
+        Self: 'a,
+    {
+        value
+    }
+
+    fn iter<'a>(&'a self) -> Self::Iter<'a>
     where
         T: 'a,
     {
-        self.cells.chunks(Self::CELLS).zip(&self.keys).filter_map(|(cells, chunk)| Some(((*chunk)?, cells))).flat_map(|(chunk, cells)| {
-            cells.iter().enumerate().filter_map(move |(cell, value)| Some((pos_from_i64(Self::position(chunk, cell)), value.as_ref()?)))
-        })
+        ChunkIter {
+            cells: self.cells.iter().enumerate(),
+            keys: &self.keys,
+            marker: PhantomData,
+        }
     }
-    fn iter_mut<'a>(&'a mut self) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
-    where
-        T: 'a,
-    {
-        self.cells.chunks_mut(Self::CELLS).zip(&self.keys).filter_map(|(cells, chunk)| Some(((*chunk)?, cells))).flat_map(|(chunk, cells)| {
-            cells.iter_mut().enumerate().filter_map(move |(cell, value)| Some((pos_from_i64(Self::position(chunk, cell)), value.as_mut()?)))
-        })
-    }
-    fn into_entries(self) -> impl Iterator<Item = (Vector<Idx, N>, T)> {
-        let keys = self.keys;
-        self.cells.into_iter().enumerate().filter_map(move |(index, value)| {
-            let value = value?;
-            let chunk = keys[index / Self::CELLS]?;
-            Some((pos_from_i64(Self::position(chunk, index % Self::CELLS)), value))
-        })
-    }
-
     fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
     where
         T: 'a,
@@ -233,6 +389,35 @@ where
                 Some((pos_from_i64(pos), value))
             })
         })
+    }
+}
+
+impl<T, Idx, const N: usize, const SIZE: usize> InfiniteStoreMut<T, Idx, N> for ChunkStore<T, Idx, N, SIZE>
+where
+    Idx: InfiniteGridIdx,
+{
+    type IterMut<'a>
+        = ChunkIterMut<'a, T, Idx, N, SIZE>
+    where
+        Self: 'a,
+        T: 'a;
+
+    fn to_mut<'a>(value: StoreRefMut<'a, Self, Idx, N>) -> &'a mut T
+    where
+        Self: 'a,
+    {
+        value
+    }
+
+    fn iter_mut<'a>(&'a mut self) -> Self::IterMut<'a>
+    where
+        T: 'a,
+    {
+        ChunkIterMut {
+            cells: self.cells.iter_mut().enumerate(),
+            keys: &self.keys,
+            marker: PhantomData,
+        }
     }
     fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
     where

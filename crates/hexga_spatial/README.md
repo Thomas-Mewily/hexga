@@ -14,7 +14,9 @@ Spatial containers in N dimensions (2d, 3d, 4d, ... nd):
 - `SpatialRect`: entities (a rectangle and a value) with an id, quickly found in a rectangle.
 - `Spatial`: the same for entities that move often: their speed is a margin around them, so most moves don't update the index.
 
-They share the `ISpatial` trait: find a value by its key (a position, an id), and query the values in a rectangle.
+They share three traits: `ISpatialRef` reads (`at`, `entries`, `iter_rect`, `bounding_box`...), `ISpatialMut` also writes the values,
+and `ISpatial` owns them (it iterates over them by value). A value comes as a `SpatialEntry`: its key (a position, an id),
+where it is (its bounding box), and the value.
 See the examples: `cargo run -p hexga_spatial --example grid` (or `infinite_grid`, `spatial`).
 
 ```rust

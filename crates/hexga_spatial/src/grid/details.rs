@@ -321,7 +321,7 @@ mod tests {
         let json = compressed.to_json().unwrap();
         assert_eq!(
             json.split_whitespace().collect::<String>(),
-            r#"{"size":[3,2],"values":{"palette":[1,0],"indices":[0,1,1,1,0,1]}}"#
+            r#"{"size":[3,2],"values":{"values":[1,0],"indices":[0,1,1,1,0,1]}}"#
         );
         assert_eq!(Compressed::from_json(&json).unwrap(), compressed);
 

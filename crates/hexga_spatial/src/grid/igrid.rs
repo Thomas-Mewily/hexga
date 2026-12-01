@@ -42,7 +42,7 @@ where
 
 /// A dense grid: a value for each position of its rectangle, stored in a vector.
 ///
-/// The generic part, shared with the other spatial data structures, is [`ISpatial`].
+/// The generic part, shared with the other spatial data structures, is [`ISpatial`] (with [`ISpatialRef`] and [`ISpatialMut`]).
 pub trait IGrid<T, Idx, const N: usize> :
       ISpatial<Idx, N, Key = Vector<Idx, N>, Value = T>
     + GetRectangle<Idx,N> + GetPosition<Idx,N>

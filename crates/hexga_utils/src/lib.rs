@@ -8,6 +8,7 @@ use std::ops::*;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeSeq};
 
 pub mod non_empty_stack;
+pub mod non_empty_vec;
 // pub mod asset;
 pub mod button;
 pub use hexga_core::byte_str;
@@ -27,6 +28,7 @@ pub mod stable_set;
 use prelude::*;
 pub mod prelude {
     pub use super::non_empty_stack::prelude::*;
+    pub use super::non_empty_vec::prelude::*;
     // pub use super::asset::*;
     pub use super::button::prelude::*;
     pub use super::dirty::prelude::*;

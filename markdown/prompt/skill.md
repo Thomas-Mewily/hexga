@@ -1,0 +1,2 @@
+inspect this code base (the uncommit code is still fragile i'm working on it partially ignore it).
+Write every good design pattern, architecture, decision, design phylosophie, pro and also con and limitation inside SKILLS.md . Write it in a simple way readable by an human, with some example. Always justify your choice

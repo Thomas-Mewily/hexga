@@ -46,6 +46,7 @@ use crate::prelude::*;
 pub mod prelude {
     pub use super::grid::prelude::*;
     pub use super::infinite_grid::prelude::*;
+    pub use super::ispatial::{SpatialEntry, SpatialEntryMut, SpatialEntryRef};
     pub use super::spatial::prelude::*;
     pub use super::traits::*;
 }
@@ -53,6 +54,6 @@ pub mod prelude {
 pub mod traits {
     pub use super::grid::traits::*;
     pub use super::infinite_grid::traits::*;
-    pub use super::ispatial::ISpatial;
+    pub use super::ispatial::{ISpatial, ISpatialKey, ISpatialMut, ISpatialRef};
     pub use super::spatial::traits::*;
 }

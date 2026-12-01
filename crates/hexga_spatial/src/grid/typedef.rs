@@ -1,5 +1,7 @@
 use super::*;
 
+// TODO: use a better compact policy by default with Eq + PartialOrd for compressing the grid ?
+
 pub type Grid1<T> = Grid<T, 1>;
 pub type Grid2<T> = Grid<T, 2>;
 pub type Grid3<T> = Grid<T, 3>;

@@ -106,7 +106,7 @@ trait_marker!(
 
 trait_marker!(
     // uX
-    IntegerUnsigned: Primitive
+    IntegerUnsigned: Integer
 );
 
 trait_marker!(

@@ -50,16 +50,6 @@ gpu_backend_noop = ["hexga_graphics/gpu_backend_noop"]
 gpu_strict_asserts = ["hexga_graphics/gpu_strict_asserts"]
 gpu_wgsl = ["hexga_graphics/gpu_wgsl"]
 
-[target.'cfg(target_arch = "wasm32")'.features]
-default = [
-            "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "log_env", "hexga_encoding_derive",
-
-            "gpu_backend_webgpu", # only on wasm ?
-            "gpu_backend_gles", "gpu_backend_noop", 
-            "gpu_strict_asserts", "gpu_wgsl"
-          ]
-
 [dependencies]
 hexga.workspace = true
 hexga_event_loop.workspace = true

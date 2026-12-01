@@ -14,13 +14,28 @@ fn main() {
     room[vec2i(2, 2)] = '@';
     println!("{room}");
 
+    for g in room.iter()
+    {
+        
+    }
+
+    for g in hexga_spatial::IGridView::iter(&room)
+    {
+
+    }
+    for g in hexga_core::iter::IterExt::iter(&room)
+    {
+
+    }
+
+
     // The cells inside a rectangle (its end excluded): the 5x5 cells around the player.
     let around = rect2i(0, 0, 5, 5);
-    let walls = room.query_rect(around).filter(|cell| *cell.value == '#').count();
+    let walls = room.iter_rect(around).filter(|cell| *cell.value == '#').count();
     println!("walls around the player: {walls}");
 
     // Changed through a rectangle: a pond.
-    for cell in room.query_rect_mut(rect2i(5, 1, 3, 2)) {
+    for cell in room.iter_rect_mut(rect2i(5, 1, 3, 2)) {
         *cell.value = '~';
     }
     println!("{room}");
