@@ -104,11 +104,20 @@ pub struct SpatialEntryMove<'a,S, K, V, H, T, const N: usize>
     //pub(crate) hitbox: Dirty<&'a mut H>,
     //pub(crate) bounding_box : Dirty<Rectangle<T, N>>,
     /// Is the hitbox dirty. If true, when dropped, will update the hitbox in the spatial structure
-    pub(crate) spatial : Dirty<&'a mut S>, 
+    pub(crate) spatial : &'a mut S,
+    pub(crate) dirty_hitbox: bool, 
     pub(crate) phantom: PhantomData<(V,H,T)>,
 }
-
-
+impl<'a,S, K, V, H, T, const N: usize> Drop for SpatialEntryMove<'a,S, K, V, H, T, N>
+    where S: ISpatialViewMove<'a,K,V,H,T,N>, H: Hitbox<T, N>, T: Number, V: 'a, H: 'a
+{
+    fn drop(&mut self) {
+        if self.dirty_hitbox
+        {
+            let bounding_box = self.spatial.view().
+        }
+    }
+}
 
 pub trait ISpatialEntry<K, V, H, T, const N: usize> : Hitbox<T,N>
     where T: Number, H: Hitbox<T,N>
@@ -124,12 +133,15 @@ pub trait ISpatialEntryMut<K, V, H, T, const N: usize> : ISpatialEntry<K, V, H, 
     fn value_mut(&mut self) -> &mut V;
 }
 pub trait ISpatialEntryMove<'a, S, K, V, H, T, const N: usize> : 
-ISpatialEntryMut<K, V, H, T, N>  + SetRectangle<T,N>
-where T: Number, H: Hitbox<T,N>, S: ISpatialViewMove<'a,K,V,H,T,N>, V: 'a, H: 'a
+    ISpatialEntryMut<K, V, H, T, N>  + SetRectangle<T,N>
+    where T: Number, H: Hitbox<T,N>, S: ISpatialViewMove<'a,K,V,H,T,N>, V: 'a, H: 'a
 {
     //fn bounding_box(&mut self) -> &mut Rectangle<T, N>;
     //fn hitbox_mut(&mut self) -> &mut H;
 
+    fn hitbox_mut(&mut self) -> &mut H;
+
+    /*
     fn set_hitbox(&mut self, hitbox: H) -> H {
         let key: K = self.key();
         unsafe { self.view_move_unchecked() }.set_hitbox(key, hitbox).unwrap()
@@ -142,6 +154,7 @@ where T: Number, H: Hitbox<T,N>, S: ISpatialViewMove<'a,K,V,H,T,N>, V: 'a, H: 'a
         let key: K = self.key();
         unsafe { self.view_move_unchecked() }.hitbox_map(key, f).unwrap()
     }
+    */
 
     #[doc(hidden)]
     /// # Safety
