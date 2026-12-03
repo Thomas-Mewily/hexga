@@ -98,14 +98,27 @@ pub struct SpatialGetMut<K, V, S>
 */
 
 
-pub trait ISpatialQuery<K, V, S, T, const N: usize> : GetRectangle<T,N> + SetRectangle<T,N>
+pub trait ISpatialBase<K, V, S, T, const N: usize> : GetRectangle<T,N> + SetRectangle<T,N>
+    where T: Number
+{
+}
+
+pub trait ISpatialGetView<K, V, S, T, const N: usize> : 
+    ISpatialBase<K,V,S,T,N>
+    where T: Number
+{
+    type View<'a>: ISpatialView<K,V,S,T,N>;
+}
+pub trait ISpatialView<K, V, S, T, const N: usize> : ISpatialBase<K,V,S,T,N> //+ IntoIterator<Item =  
     where T: Number
 {
     //fn key<'a>(&'a self) -> impl Iterator<Item = K> where V: 'a, S: 'a { self.entries().map(|e| e.key) } 
     fn entries<'a>(&'a self) -> impl Iterator<Item = SpatialEntry<K,&'a V,&'a S,T,N>> where V: 'a, S: 'a;
 }
 
-pub trait ISpatialQueryMut<K, V, S, T, const N: usize> : ISpatialQuery<K,V,S,T,N>
+
+/*
+pub trait ISpatialQueryMut<K, V, S, T, const N: usize> : ISpatialView<K,V,S,T,N>
     where T: Number
 {
     fn entries_mut<'a>(&'a self) -> impl Iterator<Item = SpatialEntry<K,&'a V,&'a S,T,N>> where V: 'a, S: 'a;
@@ -115,19 +128,29 @@ pub trait ISpatialQueryMutMove<K, V, S, T, const N: usize> : GetRectangle<T,N> +
 {
 
 }
+*/
+
+
 
 pub trait ISpatial<K, V, S, T, const N: usize> : 
-    GetRectangle<T,N> + SetRectangle<T,N> +
-    ISpatialQuery<K,V,S,T,N> +
-    ISpatialQueryMut<K,V,S,T,N> +
-    ISpatialQueryMutMove<K,V,S,T,N> +
+    ISpatialBase<K,V,S,T,N>
+    //ISpatialView<K,V,S,T,N> +
+    //ISpatialQueryMut<K,V,S,T,N> +
+    //ISpatialQueryMutMove<K,V,S,T,N> +
 
     //Insert
     where T: Number
 {
+    type View<'a>: ISpatialView<K,V,S,T,N>;
+    /// Can mutate the data, without changing the position/size/rectangle/shape
+    type ViewMut<'a>: ISpatialViewMut<K,V,S,T,N>;
+    /// Can mutate the data, as well as changing the position/size/rectangle/shape
+    type ViewMove<'a>: ISpatialViewMove<K,V,S,T,N>; 
+
+
+
     //fn bounding_box(&self) -> Rectangle<T,N>;
     //fn into_iter(self) ->  impl IntoIterator<Item = SpatialEntry<K,V,S>>
-
     //fn 
 }
 
