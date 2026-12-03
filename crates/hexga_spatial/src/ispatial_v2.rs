@@ -84,9 +84,9 @@ pub struct SpatialShapeGuardMut<'a, S>,
 }
 */
 
-pub trait ISpatialIterPoint<K, V, S> : IntoIterator<Item = SpatialEntry<K,V,S>> {}
-pub trait ISpatialIterPointRef<'a, K, V: 'a, S> : IntoIterator<Item = SpatialEntry<K,&'a V,S>> {}
-pub trait ISpatialIterPointMut<'a, K, V: 'a, S> : IntoIterator<Item = SpatialEntry<K,&'a mut V,S>> {}
+//pub trait ISpatialIterPoint<K, V, S> : IntoIterator<Item = SpatialEntry<K,V,S>> {}
+//pub trait ISpatialIterPointRef<'a, K, V: 'a, S> : IntoIterator<Item = SpatialEntry<K,&'a V,S>> {}
+//pub trait ISpatialIterPointMut<'a, K, V: 'a, S> : IntoIterator<Item = SpatialEntry<K,&'a mut V,S>> {}
 
 /*
 pub struct SpatialGetMut<K, V, S>
@@ -107,14 +107,22 @@ pub trait ISpatialGetView<K, V, S, T, const N: usize> :
     ISpatialBase<K,V,S,T,N>
     where T: Number
 {
-    type View<'a>: ISpatialView<K,V,S,T,N>;
+    type View<'a>: ISpatialView<'a,K,V,S,T,N> where Self: 'a;
+    fn view<'a>(&'a self) -> Self::View<'a>;
 }
-pub trait ISpatialView<K, V, S, T, const N: usize> : ISpatialBase<K,V,S,T,N> //+ IntoIterator<Item =  
-    where T: Number
+/// Read only view to a rectangle portion of the space
+pub trait ISpatialView<'a, K, V: 'a, S: 'a, T, const N: usize> : 
+    ISpatialBase<K,V,S,T,N>
+    where
+    &'a Self: IntoIterator<Item =  SpatialEntry<K,&'a V,&'a S,T,N>>,
+    T: Number, Self: 'a
 {
+    fn entries(&self) -> <&'a Self as IntoIterator<Item =  SpatialEntry<K,&'a V,&'a S,T,N>>>::IntoIter { self.into_iter() }
+    // fn at(self, point: Vector<T, N>) -> 
     //fn key<'a>(&'a self) -> impl Iterator<Item = K> where V: 'a, S: 'a { self.entries().map(|e| e.key) } 
-    fn entries<'a>(&'a self) -> impl Iterator<Item = SpatialEntry<K,&'a V,&'a S,T,N>> where V: 'a, S: 'a;
+    //fn entries<'a>(&'a self) -> impl Iterator<Item = SpatialEntry<K,&'a V,&'a S,T,N>> where V: 'a, S: 'a;
 }
+
 
 
 /*
@@ -139,7 +147,9 @@ pub trait ISpatial<K, V, S, T, const N: usize> :
     //ISpatialQueryMutMove<K,V,S,T,N> +
 
     //Insert
-    where T: Number
+    where T: Number,
+    for<'a> &'a Self: View<'a>,
+    for<'a> &'a mut Self: ViewMut<'a>,
 {
     type View<'a>: ISpatialView<K,V,S,T,N>;
     /// Can mutate the data, without changing the position/size/rectangle/shape
