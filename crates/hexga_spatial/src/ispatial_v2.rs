@@ -69,7 +69,163 @@ pub trait ISpatial<K,V,GetShape,const N:  usize> : GetManyMut<K, Output = V> //+
 // Currently just a rectangle
 */
 
+#[derive(Clone, Copy, Debug)]
+pub struct SpatialEntry<K, V, H, T, const N: usize>
+{
+    pub key  : K,
+    pub value: V,
+    pub hitbox: H,
+    pub bounding_box : Rectangle<T, N>,
+}
 
+#[derive(Debug)]
+pub struct SpatialEntryRef<'a,K, V, H, T, const N: usize>
+{
+    pub(crate) key : K,
+    pub(crate) value: &'a V,
+    pub(crate) hitbox: &'a H,
+    pub(crate) bounding_box : Rectangle<T, N>,
+}
+#[derive(Debug)]
+pub struct SpatialEntryMut<'a,K, V, H, T, const N: usize> 
+    where H: Hitbox<T, N>, T: Number
+{
+    pub(crate) key : K,
+    pub(crate) value: &'a mut V,
+    pub(crate) hitbox: &'a H,
+    pub(crate) bounding_box : Rectangle<T, N>,
+}
+
+pub struct SpatialEntryMove<'a,S, K, V, H, T, const N: usize>
+    where S: ISpatialViewMove<'a,K,V,H,T,N>, H: Hitbox<T, N>, T: Number, V: 'a, H: 'a
+{
+    pub(crate) key : K,
+    //pub value: &'a mut V,
+    //pub(crate) hitbox: Dirty<&'a mut H>,
+    //pub(crate) bounding_box : Dirty<Rectangle<T, N>>,
+    /// Is the hitbox dirty. If true, when dropped, will update the hitbox in the spatial structure
+    pub(crate) spatial : Dirty<&'a mut S>, 
+    pub(crate) phantom: PhantomData<(V,H,T)>,
+}
+
+
+
+pub trait ISpatialEntry<K, V, H, T, const N: usize> : Hitbox<T,N>
+    where T: Number, H: Hitbox<T,N>
+{
+    fn key(&self) -> K;
+    fn bounding_box(&self) -> Rectangle<T, N> { self.rect() }
+    fn value(&self) -> &V;
+    fn hitbox(&self) -> &H;
+}
+pub trait ISpatialEntryMut<K, V, H, T, const N: usize> : ISpatialEntry<K, V, H, T, N>
+    where T: Number, H: Hitbox<T,N>
+{
+    fn value_mut(&mut self) -> &mut V;
+}
+pub trait ISpatialEntryMove<'a, S, K, V, H, T, const N: usize> : 
+ISpatialEntryMut<K, V, H, T, N>  + SetRectangle<T,N>
+where T: Number, H: Hitbox<T,N>, S: ISpatialViewMove<'a,K,V,H,T,N>, V: 'a, H: 'a
+{
+    //fn bounding_box(&mut self) -> &mut Rectangle<T, N>;
+    //fn hitbox_mut(&mut self) -> &mut H;
+
+    fn set_hitbox(&mut self, hitbox: H) -> H {
+        let key: K = self.key();
+        unsafe { self.view_move_unchecked() }.set_hitbox(key, hitbox).unwrap()
+    }
+
+    fn hitbox_map<F,R>(&mut self, f: F) -> R
+    where
+        F: FnOnce(&mut H) -> R
+    {
+        let key: K = self.key();
+        unsafe { self.view_move_unchecked() }.hitbox_map(key, f).unwrap()
+    }
+
+    #[doc(hidden)]
+    /// # Safety
+    /// This function is unsafe because it allows to get a multiple mutable reference to the spatial structure.
+    /// It also make sure to only mutate the hitbox of the current entry, and not any other entry.
+    unsafe fn view_move_unchecked(&mut self) -> &mut S;
+}
+
+
+pub trait Hitbox<T, const N: usize> : GetRectangle<T,N>
+    where T: Number
+{
+    /// Generally
+    fn extra_margin(&self) -> T { T::ZERO }
+    fn bounding_box(&self) -> Rectangle<T,N> { self.rect() }
+    fn bounding_box_with_margin(&self) -> Rectangle<T,N> { self.bounding_box().expand(self.extra_margin()) }
+}
+
+
+
+pub trait ISpatialView<'a,K, V: 'a, H:'a, T, const N: usize> : 
+    Iterator<Item = SpatialEntryRef<'a, K, V, H, T, N>> + 
+    ISpatialGetView<K, V, H, T, N> +
+    GetRectangle<T,N> + SetRectangle<T,N>
+    where T: Number, H: Hitbox<T,N>
+{
+}
+pub trait ISpatialViewMut<'a,K, V: 'a, H:'a, T, const N: usize> : 
+    Iterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> +
+    ISpatialGetViewMut<K, V, H, T, N>
+    + GetRectangle<T,N> + SetRectangle<T,N>
+    where T: Number, H: Hitbox<T,N>
+{
+}
+
+pub trait ISpatialViewMove<'a, K, V: 'a, H: 'a, T, const N: usize>:
+    Sized +
+    Iterator<Item = SpatialEntryMove<'a, Self, K, V, H, T, N>> +
+    ISpatialGetViewMove<K, V, H, T, N>
+    + GetRectangle<T, N>
+    + SetRectangle<T, N>
+where
+    T: Number,
+    H: Hitbox<T, N>,
+    Self: 'a
+{
+    fn set_hitbox(&mut self, id: K, hitbox: H) -> Option<H> {
+        self.hitbox_map(id, |h| mem::replace(h, hitbox))
+    }
+
+    fn hitbox_map<F,R>(&mut self, id: K, f: F) -> Option<R>
+    where
+        F: FnOnce(&mut H) -> R;
+}
+
+pub trait ISpatialGetView<K, V, H, T, const N: usize>
+    where T: Number, H: Hitbox<T,N>
+{
+    type View<'a>: ISpatialView<'a,K,V,H,T,N> where Self: 'a, V:'a, H:'a;
+    fn view<'a>(&'a self) -> Self::View<'a>;
+}
+pub trait ISpatialGetViewMut<K, V, H, T, const N: usize> : ISpatialGetView<K,V,H,T,N>
+    where T: Number, H: Hitbox<T,N>
+{
+    type ViewMut<'a>: ISpatialViewMut<'a,K,V,H,T,N> where Self: 'a, V:'a, H:'a;
+    fn view_mut<'a>(&'a mut self) -> Self::ViewMut<'a>;
+}
+
+pub trait ISpatialGetViewMove<K, V, H, T, const N: usize> : ISpatialGetView<K,V,H,T,N>
+    where T: Number, H: Hitbox<T,N>
+{
+    type ViewMove<'a>: ISpatialViewMove<'a,K,V,H,T,N> where Self: 'a, V:'a, H:'a;
+    fn view_move<'a>(&'a mut self) -> Self::ViewMove<'a>;
+}
+
+// By value
+pub trait ISpatial<K, V, H, T, const N: usize> : 
+    ISpatialGetViewMove<K,V,H,T,N> + 
+    IntoIterator<Item = SpatialEntry<K,V,H,T,N>>
+    where T: Number, H: Hitbox<T,N>
+{
+    //fn set_bounding_box(&mut self, bounding_box: Rectangle<T,N>);
+    //fn set_bounding_box(&mut self, key: K, bounding_box: Rectangle<T,N>);
+}
 
 
 
@@ -182,6 +338,11 @@ pub trait ISpatial<K, V, S, T, const N: usize> :
     //fn 
 }
 */
+
+fn foo<S: >(mut s: S)
+{
+    
+}
 
 
 /*
