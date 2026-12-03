@@ -192,8 +192,8 @@ pub trait ISpatialView<'a,K, V: 'a, H:'a, T, const N: usize> :
 }
 pub trait ISpatialViewMut<'a,K, V: 'a, H:'a, T, const N: usize> : 
     Iterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> +
-    ISpatialGetViewMut<K, V, H, T, N>
-    + GetRectangle<T,N> + SetRectangle<T,N>
+    //ISpatialGetViewMut<K, V, H, T, N>
+    GetRectangle<T,N> + SetRectangle<T,N>
     where 
     K: ISpatialID,
     H: Hitbox<T,N>,
