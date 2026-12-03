@@ -274,8 +274,8 @@ fn grid_test() {
     assert_ne!(grid1.view_mut(), grid2.view_mut());
 
     let rect = rect2i(0, 0, 1, size.y);
-    assert_eq!(grid1.view().crop_intersect(rect), grid2.view().crop_intersect(rect));
-    assert_eq!(grid1.view_mut().crop_intersect(rect), grid2.view_mut().crop_intersect(rect));
+    assert_eq!(grid1.view().crop(rect), grid2.view().crop(rect));
+    assert_eq!(grid1.view_mut().crop(rect), grid2.view_mut().crop(rect));
     assert_eq!(grid1.view_mut().subview(rect), grid2.view_mut().subview(rect));
 }
 

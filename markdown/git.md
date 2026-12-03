@@ -1,1 +1,0 @@
-git reset head~1

@@ -259,9 +259,24 @@ where
     T: Number,
 {
     #[inline(always)]
-    fn set_size(&mut self, size: Vector<T, N>) -> &mut Self {
+    fn set_size(&mut self, size: Vector<T, N>) -> bool {
         self.size = size;
-        self
+        true
+    }
+}
+
+impl<T, const N: usize> SetRectangle<T, N> for Rectangle<T, N>
+where
+    T: Number,
+{
+    #[inline(always)]
+    fn set_rect(&mut self, rect: Rectangle<T, N>) -> bool {
+        *self = rect;
+        true
+    }
+    #[inline(always)]
+    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<T, N>) {
+        *self = rect;
     }
 }
 
@@ -398,7 +413,7 @@ where
         Vector<T, N>: Max + Min,
     {
         let intersect = self.intersect_or_empty(other);
-        if intersect.size.is_zero() { Some(intersect) } else { None }
+        if intersect.is_empty() { None } else { Some(intersect) }
     }
 }
 
@@ -417,39 +432,53 @@ impl<T> RectangleOf<T> {
 }
 
 /// Crop a selection to a sub selection, where the sub selection is contained in the selection.
-pub trait Crop<T, const N: usize>: GetRectangle<T, N> + Sized
+///
+/// `subrect` is in the coordinates of [`GetRectangle::rect`]: relative to the view for a grid view (its `pos` is zero).
+pub trait Crop<T, const N: usize>: GetRectangle<T, N> + SetRectangle<T, N> + Sized
 where
     T: Number,
 {
     /// Crop the current rectangle to the given sub rectangle.
     ///
     /// The sub rectangle will always be inside the current rectangle.
-    fn crop(self, subrect: Rectangle<T, N>) -> Option<Self>;
-
-    /// Crop the current rectangle to the given sub rectangle.
-    ///
-    /// The sub rectangle will always be inside the current rectangle.
-    unsafe fn crop_unchecked(self, subrect: Rectangle<T, N>) -> Self {
-        self.crop(subrect).expect("invalid subrect")
-    }
-
-    /// Crop the current rectangle to the given sub rectangle.
-    ///
-    /// The sub rectangle will always be inside the current rectangle.
-    #[track_caller]
-    fn crop_or_panic(self, subrect: Rectangle<T, N>) -> Self {
-        self.crop(subrect).expect("invalid subrect")
-    }
-
-    /// Crop the current rectangle to the given sub rectangle.
-    ///
-    /// The sub rectangle will always be inside the current rectangle.
     /// If the sub rectangle is outside or partially outside the current view, it will be intersected with the current rectangle.
-    fn crop_intersect(self, subrect: Rectangle<T, N>) -> Self {
+    fn crop(&mut self, subrect: Rectangle<T, N>) {
         let rect = self.rect().intersect_or_empty(subrect);
         unsafe { self.crop_unchecked(rect) }
     }
 
+    /// Crop the current rectangle to the given sub rectangle.
+    ///
+    /// The sub rectangle need to be inside the current rectangle.
+    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<T, N>);
+
+    /// Crop the current rectangle to the given sub rectangle.
+    ///
+    /// The sub rectangle must be inside the current rectangle, otherwise it return an [`Err`] with `self` unchanged.
+    fn try_crop(mut self, subrect: Rectangle<T, N>) -> Result<Self, Self>
+    {
+        if self.rect().is_rect_inside(subrect)
+        {
+            unsafe { self.crop_unchecked(subrect) };
+            Ok(self)
+        }
+        else
+        {
+            Err(self)
+        }
+    }
+
+    /// Crop the current rectangle to the given sub rectangle.
+    ///
+    /// Panics if the sub rectangle is not inside the current rectangle.
+    #[track_caller]
+    fn crop_or_panic(&mut self, subrect: Rectangle<T, N>) {
+        assert!(self.rect().is_rect_inside(subrect), "invalid subrect");
+        unsafe { self.crop_unchecked(subrect) }
+    }
+
+
+    /*
     fn crop_margin(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Option<Self> {
         if margin_start.any(|a| a < zero()) || margin_end.any(|a| a < zero()) {
             return None;
@@ -480,30 +509,34 @@ where
     /// The sub self will always be inside the self.
     fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         let size = self.size() - margin_start - margin_end;
-        self.crop_intersect(Rectangle::new(margin_start, size))
+        self.crop(Rectangle::new(margin_start, size))
     }
+    */
 }
 
 impl<T, const N: usize> Crop<T, N> for Rectangle<T, N>
 where
     T: Number,
 {
-    // The Behavior is not well defined with zero sized subrect
-    // Currently it will return None
+    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<T, N>) {
+        *self = subrect;
+    }
+}
 
-    fn crop(self, mut subrect: Rectangle<T, N>) -> Option<Self> {
-        subrect.move_by(self.pos);
-        if self.is_rect_inside(subrect) { Some(subrect) } else { None }
-    }
-    unsafe fn crop_unchecked(self, subrect: Rectangle<T, N>) -> Self {
-        subrect.moved_by(self.pos)
-    }
-
-    fn crop_intersect(self, subrect: Rectangle<T, N>) -> Self {
-        self.intersect_or_empty(subrect.moved_by(self.pos))
-    }
-    unsafe fn crop_margin_unchecked(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
+impl<T, const N: usize> Rectangle<T, N>
+where
+    T: Number,
+{
+    /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end, without any check.
+    /// Negative margins grow it.
+    pub fn crop_margin_unchecked(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         Self::new(self.pos + margin_start, self.size - margin_start - margin_end)
+    }
+
+    /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end.
+    /// The result always stays inside `self`.
+    pub fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
+        self.intersect_or_empty(self.crop_margin_unchecked(margin_start, margin_end))
     }
 }
 
@@ -513,7 +546,7 @@ mod rect_crop_test {
 
     #[test]
     fn crop_margin_unchecked() {
-        unsafe {
+        {
             assert_eq!(rect2i(5, 5, 10, 10).crop_margin_unchecked(2.splat2(), 2.splat2()), rect2i(7, 7, 6, 6));
             assert_eq!(rect2i(5, 5, 10, 10).crop_margin_unchecked(-1.splat2(), zero()), rect2i(4, 4, 11, 11));
         }
@@ -549,9 +582,9 @@ where
     T: Number,
 {
     #[inline(always)]
-    fn set_pos(&mut self, pos: Vector<T, N>) -> &mut Self {
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
         self.pos = pos;
-        self
+        true
     }
 }
 
@@ -760,56 +793,72 @@ where
 {
 }
 
-pub trait SetSize<T, const N: usize>: GetSize<T, N>
+/// Changes the size of something.
+///
+/// Not every size can be applied (a grid view can not grow past its grid...).
+/// The `set_size*` methods return `false` when the size was refused, and the `with_size*` methods ignore it.
+pub trait SetSize<T, const N: usize>
 where
     T: Number,
 {
-    fn set_size(&mut self, size: Vector<T, N>) -> &mut Self;
+    /// Changes the size.
+    ///
+    /// Returns `false` if this size can not be applied: `self` is then left as it was.
+    fn set_size(&mut self, size: Vector<T, N>) -> bool;
+    /// Same as [`Self::set_size`].
     #[inline(always)]
-    fn resize(&mut self, size: Vector<T, N>) -> &mut Self {
+    fn resize(&mut self, size: Vector<T, N>) -> bool {
         self.set_size(size)
     }
 
-    fn set_size_x(&mut self, x: T) -> &mut Self
+    /// Changes the size on the x axis only, see [`Self::set_size`].
+    fn set_size_x(&mut self, x: T) -> bool
     where
+        Self: GetSize<T, N>,
         Vector<T, N>: HaveX<T>,
     {
         let mut p = self.size();
         p.set_x(x);
-        self.set_size(p);
-        self
+        self.set_size(p)
     }
+    /// Changes the size on the y axis only, see [`Self::set_size`].
     #[inline(always)]
-    fn set_size_y(&mut self, y: T) -> &mut Self
+    fn set_size_y(&mut self, y: T) -> bool
     where
+        Self: GetSize<T, N>,
         Vector<T, N>: HaveY<T>,
     {
         let mut p = self.size();
         p.set_y(y);
-        self.set_size(p);
-        self
+        self.set_size(p)
     }
+    /// Changes the size on the z axis only, see [`Self::set_size`].
     #[inline(always)]
-    fn set_size_z(&mut self, z: T) -> &mut Self
+    fn set_size_z(&mut self, z: T) -> bool
     where
+        Self: GetSize<T, N>,
         Vector<T, N>: HaveZ<T>,
     {
         let mut p = self.size();
         p.set_z(z);
-        self.set_size(p);
-        self
+        self.set_size(p)
     }
+    /// Changes the size on the w axis only, see [`Self::set_size`].
     #[inline(always)]
-    fn set_size_w(&mut self, w: T) -> &mut Self
+    fn set_size_w(&mut self, w: T) -> bool
     where
+        Self: GetSize<T, N>,
         Vector<T, N>: HaveW<T>,
     {
         let mut p = self.size();
         p.set_w(w);
-        self.set_size(p);
-        self
+        self.set_size(p)
     }
 
+    /// Builder version of [`Self::set_size`].
+    ///
+    /// If the size is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_size`] to know if it was applied.
     #[inline(always)]
     fn with_size(mut self, size: Vector<T, N>) -> Self
     where
@@ -818,53 +867,75 @@ where
         self.set_size(size);
         self
     }
+    /// Builder version of [`Self::set_size_x`].
+    ///
+    /// If the size is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_size_x`] to know if it was applied.
     #[inline(always)]
     fn with_size_x(mut self, x: T) -> Self
     where
+        Self: GetSize<T, N> + Sized,
         Vector<T, N>: HaveX<T>,
-        Self: Sized,
     {
         self.set_size_x(x);
         self
     }
+    /// Builder version of [`Self::set_size_y`].
+    ///
+    /// If the size is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_size_y`] to know if it was applied.
     #[inline(always)]
     fn with_size_y(mut self, y: T) -> Self
     where
+        Self: GetSize<T, N> + Sized,
         Vector<T, N>: HaveY<T>,
-        Self: Sized,
     {
         self.set_size_y(y);
         self
     }
+    /// Builder version of [`Self::set_size_z`].
+    ///
+    /// If the size is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_size_z`] to know if it was applied.
     #[inline(always)]
     fn with_size_z(mut self, z: T) -> Self
     where
+        Self: GetSize<T, N> + Sized,
         Vector<T, N>: HaveZ<T>,
-        Self: Sized,
     {
         self.set_size_z(z);
         self
     }
+    /// Builder version of [`Self::set_size_w`].
+    ///
+    /// If the size is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_size_w`] to know if it was applied.
     #[inline(always)]
     fn with_size_w(mut self, w: T) -> Self
     where
+        Self: GetSize<T, N> + Sized,
         Vector<T, N>: HaveW<T>,
-        Self: Sized,
     {
         self.set_size_w(w);
         self
     }
 }
-pub trait SetRectangle<T, const N: usize>: GetRectangle<T, N> + SetPosition<T, N> + SetSize<T, N>
+/// Changes the position and the size of something at once.
+pub trait SetRectangle<T, const N: usize>: /*GetRectangle<T, N> +*/ SetPosition<T, N> + SetSize<T, N>
 where
     T: Number,
 {
-}
-impl<S, T, const N: usize> SetRectangle<T, N> for S
-where
-    S: GetRectangle<T, N> + GetSize<T, N> + SetPosition<T, N> + SetSize<T, N>,
-    T: Number,
-{
+    /// Changes the position and the size.
+    ///
+    /// `rect` is in the coordinates of [`GetRectangle::rect`].
+    /// Returns `false` if this rectangle can not be applied: `self` is then left as it was.
+    fn set_rect(&mut self, rect: Rectangle<T, N>) -> bool;
+    /// Changes the position and the size, without checking that `rect` can be applied.
+    ///
+    /// # Safety
+    ///
+    /// `rect` must be a rectangle that [`Self::set_rect`] would accept.
+    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<T, N>) { self.set_rect(rect); }
 }
 
 /*
@@ -943,7 +1014,7 @@ mod rect_test {
 
     #[test]
     fn crop_margin_unchecked() {
-        unsafe {
+        {
             assert_eq!(rect2i(5, 5, 10, 10).crop_margin_unchecked(2.splat2(), 2.splat2()), rect2i(7, 7, 6, 6));
 
             assert_eq!(rect2i(5, 5, 10, 10).crop_margin_unchecked(2.splat2(), zero()), rect2i(7, 7, 8, 8));
@@ -996,9 +1067,13 @@ mod rect_test {
     #[test]
     fn crop_2() {
         let r = rect2i(0, 0, 2, 3);
-        assert_eq!(r.crop(rect2i(0, 0, 0, 0)), Some(rect2i(0, 0, 0, 0)));
-        assert_eq!(r.crop(r), Some(r));
-        assert_eq!(r.crop(rect2i(0, 0, 2, 4)), None);
+        assert_eq!(r.try_crop(rect2i(0, 0, 0, 0)), Ok(rect2i(0, 0, 0, 0)));
+        assert_eq!(r.try_crop(r), Ok(r));
+        assert_eq!(r.try_crop(rect2i(0, 0, 2, 4)), Err(r));
+
+        let mut r2 = rect2i(5, 5, 10, 10);
+        r2.crop(rect2i(0, 0, 8, 8));
+        assert_eq!(r2, rect2i(5, 5, 3, 3));
 
         for idx in r.iter_index() {
             assert_eq!(r.is_inside(idx), true);

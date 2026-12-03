@@ -21,7 +21,7 @@ use super::*;
 /// let player = world.insert(rect2(0., 0., 1., 2.), "player");
 /// let tree = world.insert(rect2(10., 0., 2., 5.), "tree");
 ///
-/// let near: Vec<_> = world.query(rect2(-1., -1., 3., 3.)).map(|(_, name)| *name).collect();
+/// let near: Vec<_> = world.iter_rect(rect2(-1., -1., 3., 3.)).map(|entity| *entity.value).collect();
 /// assert_eq!(near, ["player"]);
 ///
 /// world.translate(player, vec2(9., 0.));

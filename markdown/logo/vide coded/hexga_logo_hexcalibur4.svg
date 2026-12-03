@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="128" height="128">
+  <title>HexGa: a faceted sword in a low-poly stone, breaking out of a hexagon</title>
+  <defs>
+    <!-- Sword and stone, drawn on the original grid, then scaled up around the center. -->
+    <g id="sword" transform="translate(64 64) scale(1.2) translate(-64 -62)">
+      <!-- Blade: lit and shadowed facets. -->
+      <polygon points="58,46 64,46 64,100 58,90" fill="#f5f1e8"/>
+      <polygon points="64,46 70,46 70,90 64,100" fill="#bdb8cf"/>
+
+      <!-- Stone: low-poly block, three faces. -->
+      <polygon points="38,88 64,81 90,88 64,95" fill="#6e6a8a"/>
+      <polygon points="38,88 64,95 64,111 34,102" fill="#4a4764"/>
+      <polygon points="90,88 94,102 64,111 64,95" fill="#36334d"/>
+
+      <!-- Guard, grip and a hexagonal pommel. -->
+      <polygon points="40,38 64,38 64,46 45,46" fill="#ff8a3d"/>
+      <polygon points="64,38 88,38 83,46 64,46" fill="#d4561a"/>
+      <rect x="61" y="26" width="6" height="12" fill="#9c3d14"/>
+      <polygon points="64,13 70,16.5 70,23.5 64,27 58,23.5 58,16.5" fill="#ff8a3d"/>
+      <polygon points="64,13 70,16.5 70,23.5 64,27" fill="#d4561a"/>
+    </g>
+  </defs>
+
+  <!-- Hexagon: one purple, light violet frame. -->
+  <polygon points="64,18 107,43 107,93 64,118 21,93 21,43" fill="#3d2c74" stroke="#8b6fe0" stroke-width="5" stroke-linejoin="round"/>
+
+  <use xlink:href="#sword" href="#sword"/>
+</svg>

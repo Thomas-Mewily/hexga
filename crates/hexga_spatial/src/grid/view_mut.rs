@@ -17,26 +17,18 @@ where
     where
         'a: 'b;
 
-    fn iter_mut(&mut self) -> GridViewIterMut<'_, G, T, Idx, N>;
-    fn for_each_mut<F>(&mut self, f: F)
+    fn cells_mut(&mut self) -> GridViewIterMut<'_, G, T, Idx, N>;
+    fn for_each_cells_mut<F>(&mut self, f: F)
     where
         F: FnMut((Vector<Idx, N>, &mut T));
 
-    fn fill_fn<F>(&mut self, mut f: F)
-    where
-        F: FnMut(Vector<Idx, N>) -> T,
-    {
-        self.for_each_mut(|(idx, v)| {
-            *v = f(idx);
-        })
-    }
     //fn fill_fn_par<F>(&mut self, f : F) -> Self where F : Fn(Vector::<Idx,N>) -> T + Sync, T : Send, Idx : Sync;
 
     fn fill_uniform(&mut self, value: T)
     where
         T: Clone,
     {
-        self.for_each_mut(|(_, v)| {
+        self.for_each_cells_mut(|(_, v)| {
             *v = value.clone();
         });
     }
@@ -136,14 +128,14 @@ where
         }
     }
 
-    fn iter_mut(&mut self) -> GridViewIterMut<'_, G, T, Idx, N> {
+    fn cells_mut(&mut self) -> GridViewIterMut<'_, G, T, Idx, N> {
         GridViewIterMut::from_rect(self.grid, self.rect()).unwrap()
     }
-    fn for_each_mut<F>(&mut self, f: F)
+    fn for_each_cells_mut<F>(&mut self, f: F)
     where
         F: FnMut((Vector<Idx, N>, &mut T)),
     {
-        self.iter_mut().for_each(f);
+        self.cells_mut().for_each(f);
     }
 
     #[doc(hidden)]
@@ -159,7 +151,7 @@ where
     T: PartialEq,
 {
     fn eq(&self, other: &Self) -> bool {
-        self.rect == other.rect && self.iter().eq(other.iter())
+        self.rect == other.rect && self.cells().eq(other.cells())
     }
 }
 
@@ -179,7 +171,7 @@ where
 {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.rect.hash(state);
-        for (_, v) in self.iter() {
+        for (_, v) in self.cells() {
             v.hash(state);
         }
     }
@@ -193,7 +185,7 @@ where
 {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         if self.rect == other.rect {
-            self.iter().partial_cmp(other.iter())
+            self.cells().partial_cmp(other.cells())
         } else {
             self.rect.partial_cmp(&other.rect)
         }
@@ -208,7 +200,7 @@ where
 {
     fn cmp(&self, other: &Self) -> Ordering {
         if self.rect == other.rect {
-            self.iter().cmp(other.iter())
+            self.cells().cmp(other.cells())
         } else {
             self.rect.cmp(&other.rect)
         }
@@ -453,12 +445,161 @@ where
     }
 }
 
+/// The view is relative to itself (its `pos` stays zero): moves the view by `pos`.
+/// Returns `false` (and does nothing) if it would go outside the grid.
+impl<'a, G, T, Idx, const N: usize> SetPosition<Idx, N> for GridViewMut<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    fn set_pos(&mut self, pos: Vector<Idx, N>) -> bool {
+        self.set_rect(Rectangle::new(pos, self.size()))
+    }
+}
+/// Resizes the view from its start. Returns `false` (and does nothing) if it would go outside the grid.
+impl<'a, G, T, Idx, const N: usize> SetSize<Idx, N> for GridViewMut<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    fn set_size(&mut self, size: Vector<Idx, N>) -> bool {
+        self.set_rect(Rectangle::new(zero(), size))
+    }
+}
+/// `rect` is relative to the view (its `pos` is zero).
+/// Returns `false` (and does nothing) if `rect` would go outside the grid.
+impl<'a, G, T, Idx, const N: usize> SetRectangle<Idx, N> for GridViewMut<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    fn set_rect(&mut self, rect: Rectangle<Idx, N>) -> bool {
+        let rect = rect.moved_by(self.rect.pos);
+        if !self.grid.rect().is_rect_inside(rect) {
+            return false;
+        }
+        self.rect = rect;
+        true
+    }
+    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<Idx, N>) {
+        self.rect = rect.moved_by(self.rect.pos);
+    }
+}
+
 impl<'a, G, T, Idx, const N: usize> Crop<Idx, N> for GridViewMut<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
 {
-    fn crop(self, subrect: Rectangle<Idx, N>) -> Option<Self> {
-        self.rect.crop(subrect).map(|r| unsafe { Self::from_rect_unchecked(self.grid, r) })
+    /// `subrect` is relative to the view.
+    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<Idx, N>) {
+        self.rect = Rectangle::new(self.rect.pos + subrect.pos, subrect.size);
+    }
+}
+
+impl<'s, G, T, Idx, const N: usize> Length for GridViewMut<'s, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    #[inline(always)]
+    fn len(&self) -> usize {
+        self.rect.size.area_usize()
+    }
+}
+
+/// The cells of the view, found by their position relative to the view (like [`Get`]).
+impl<'s, G, T, Idx, const N: usize> ISpatialRef<Idx, N> for GridViewMut<'s, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    type Key = Vector<Idx, N>;
+    type Value = T;
+
+    fn at<'a>(&'a self, pos: Vector<Idx, N>) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
+    where
+        T: 'a,
+    {
+        self.iter_rect(Rectangle::new(pos, Vector::ONE))
+    }
+    fn rect_of(&self, pos: Vector<Idx, N>) -> Option<Rectangle<Idx, N>> {
+        Rectangle::new(Vector::ZERO, self.rect.size).is_inside(pos).then(|| Rectangle::new(pos, Vector::ONE))
+    }
+
+    fn entries<'a>(&'a self) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
+    where
+        T: 'a,
+    {
+        self.iter_rect(Rectangle::new(Vector::ZERO, self.rect.size))
+    }
+
+    fn iter_rect<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
+    where
+        T: 'a,
+    {
+        let origin = self.rect.pos;
+        // The view is inside its grid.
+        let rect = self.rect.intersect_or_empty(Rectangle::new(rect.pos + origin, rect.size));
+        unsafe { GridViewIter::from_rect_unchecked(&*self.grid, rect) }.map(move |(pos, value)| cell_entry((pos - origin, value)))
+    }
+
+    fn bounding_box(&self) -> Option<Rectangle<Idx, N>> {
+        (self.len() > 0).then(|| Rectangle::new(Vector::ZERO, self.rect.size))
+    }
+}
+
+/// The cells of the view, found by their position relative to the view (like [`GetMut`]).
+///
+/// ```
+/// use hexga_core::prelude::*;
+/// use hexga_math::prelude::*;
+/// use hexga_spatial::prelude::*;
+///
+/// let mut grid = Grid2::from_fn(vec2i(4, 4), |p| p.x + 10 * p.y);
+/// {
+///     let view = grid.subview(rect2i(1, 1, 2, 2)).unwrap();
+///     assert_eq!(view.len(), 4);
+///     let entry = view.at(vec2i(0, 0)).next().unwrap();
+///     assert_eq!((entry.id, *entry.value), (vec2i(0, 0), 11));
+///     // Positions relative to the view, clipped to it.
+///     assert_eq!(view.iter_rect(rect2i(1, 1, 5, 5)).map(|e| (e.id, *e.value)).collect::<Vec<_>>(), vec![(vec2i(1, 1), 22)]);
+/// }
+/// let mut view = grid.view_mut();
+/// view.crop_or_panic(rect2i(1, 1, 2, 2));
+/// for entry in view.entries_mut() {
+///     *entry.value = -1;
+/// }
+/// assert_eq!(grid[vec2i(2, 2)], -1);
+/// assert_eq!(grid[vec2i(3, 3)], 33);
+/// ```
+impl<'s, G, T, Idx, const N: usize> ISpatialMut<Idx, N> for GridViewMut<'s, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    fn at_mut<'a>(&'a mut self, pos: Vector<Idx, N>) -> impl Iterator<Item = GridEntry<&'a mut T, Idx, N>>
+    where
+        T: 'a,
+    {
+        self.iter_rect_mut(Rectangle::new(pos, Vector::ONE))
+    }
+
+    fn entries_mut<'a>(&'a mut self) -> impl Iterator<Item = GridEntry<&'a mut T, Idx, N>>
+    where
+        T: 'a,
+    {
+        let size = self.rect.size;
+        self.iter_rect_mut(Rectangle::new(Vector::ZERO, size))
+    }
+
+    fn iter_rect_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = GridEntry<&'a mut T, Idx, N>>
+    where
+        T: 'a,
+    {
+        let origin = self.rect.pos;
+        // The view is inside its grid.
+        let rect = self.rect.intersect_or_empty(Rectangle::new(rect.pos + origin, rect.size));
+        unsafe { GridViewIterMut::from_rect_unchecked(&mut *self.grid, rect) }.map(move |(pos, value)| cell_entry((pos - origin, value)))
     }
 }

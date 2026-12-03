@@ -13,7 +13,7 @@ This crate was mainly inspired by
 
 ## HexGa Generational
 
-Provide, `GenVec`, a generational index-based vector for and efficient element storage and retrieval, ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.
+Provides `GenVec`, a generational index-based vector for efficient element storage and retrieval, ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.
 
 Provides a stable `GenID` for each inserted element.
 
@@ -24,25 +24,28 @@ Provides a stable `GenID` for each inserted element.
 
 A `GenID` is just a pair of integer `(index : usize, generation : Gen)`, where you choose the precision of the Generation.
 
-By default `GenVen<T>` and `GenId<T>` use `u32` bits generation, but you can change it by using the full type `GenVecOf<T,Gen>`, `GenIDOf<Gen>`.
+By default `GenVec<T>` and `GenID<T>` use a `u32` generation, but you can change it by using the full types `GenSeq<T, Gen>` and `GenIDOf<T, Gen>`.
 
 Contrary to [slotmap](https://crates.io/crates/slotmap),
-once the generation reach the max value, the slot of a `GenVen<T>` will be saturated and can't be reused by default.
+once the generation reach the max value, the slot of a `GenVec<T>` will be saturated and can't be reused by default.
 (Read the `#Choose your policy !` for more information!)
 
 
 ## Example
 
 ```rust
-let mut entities = GenVec::new();
-let enemy = entities.insert("zoombie");
+use hexga_core::prelude::*;         // `enemy.get(&entities)` comes from the `IndexID` trait
+use hexga_generational::prelude::*; // or `use hexga::prelude::*;` with the `hexga` crate
 
-assert_eq!(enemy.get(&entities), Some(&"zoombie"));
-assert_eq!(entities.get(enemy), Some(&"zoombie"));
-assert_eq!(entities[enemy], "zoombie");
+let mut entities = GenVec::new();
+let enemy = entities.insert("zombie");
+
+assert_eq!(enemy.get(&entities), Some(&"zombie"));
+assert_eq!(entities.get(enemy), Some(&"zombie"));
+assert_eq!(entities[enemy], "zombie");
 
 entities.remove(enemy); // the key is no longer valid
-assert!(entities.get(enemy).is_none()); // the value don't exist
+assert!(entities.get(enemy).is_none()); // the value doesn't exist
 
 entities.insert("slime");
 entities.insert("skeleton");
@@ -57,10 +60,21 @@ for (id, entity) in entities
 
 By default, slots have a saturated behavior. This means that once the generation reaches the maximum index, the slot becomes invalid and will not be reused.
 
-Inside this crate, `GenVec` is a type alias for `type GenVec<T> = GenVecOf<T,u32>`. To modify the policy, you can use the more general type, `GenVecOf` :
+Inside this crate, `GenVec<T>` is a type alias for `GenSeq<T, u32>`, stored in a `Vec`. To modify the policy, you can use the more general type, `GenSeq<T, Gen>`, with `GenIDOf<T, Gen>` for its keys:
 
-- `GenVecOf::<T, u32>` for a saturating generation approch (by default)
-- `GenVecOf::<T, Wrapping<u8>>` for a wrapping generation approch (This means that after many insertions and deletions, there is a small chance that an invalid key could become valid again and point to an unintended element. (`u8::MAX` in this case))
+- `GenSeq::<T, u32>` for a saturating generation approach (by default, the same type as `GenVec<T>`)
+- `GenSeq::<T, Wrapping<u8>>` for a wrapping generation approach (This means that after many insertions and deletions, there is a small chance that an invalid key could become valid again and point to an unintended element. (`u8::MAX` in this case))
+
+```rust
+use hexga_generational::{gen_id::GenIDOf, gen_seq::GenSeq};
+use std::num::Wrapping;
+
+let mut particles = GenSeq::<&str, Wrapping<u8>>::new();
+let spark: GenIDOf<&str, Wrapping<u8>> = particles.insert("spark");
+assert_eq!(particles[spark], "spark");
+```
+
+`GenSeq<T, Gen, C>` is also generic over its storage `C`: `GenVec<T>` uses a `Vec`, `GenView<'a, T>` and `GenViewMut<'a, T>` borrow a slice, and `GenArrayVec<T, N>` uses a fixed capacity array (no heap allocation).
 
 ## Use case
 

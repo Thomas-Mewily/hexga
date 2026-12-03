@@ -50,14 +50,12 @@ pub trait Reserve<T>: Capacity<T> {
     where
         Self: Length,
     {
-        let cap = self.capacity();
-
-        if total <= cap {
+        if total <= self.capacity() {
             return;
         }
 
-        let additional = total - cap;
-        self.reserve(additional);
+        // `reserve` counts from the length, not from the capacity.
+        self.reserve(total.saturating_sub(self.len()));
     }
     /// Ensure total capacity is at least `total`.
     /// Does nothing if the current capacity is already >= `total`.
@@ -65,14 +63,12 @@ pub trait Reserve<T>: Capacity<T> {
     where
         Self: Length,
     {
-        let cap = self.capacity();
-
-        if total <= cap {
+        if total <= self.capacity() {
             return Ok(());
         }
 
-        let additional = total - cap;
-        self.try_reserve(additional)
+        // `try_reserve` counts from the length, not from the capacity.
+        self.try_reserve(total.saturating_sub(self.len()))
     }
 
     /// Ensure total capacity is at least `total`.
@@ -81,14 +77,12 @@ pub trait Reserve<T>: Capacity<T> {
     where
         Self: Length,
     {
-        let cap = self.capacity();
-
-        if total <= cap {
+        if total <= self.capacity() {
             return;
         }
 
-        let additional = total - cap;
-        self.reserve_exact(additional);
+        // `reserve_exact` counts from the length, not from the capacity.
+        self.reserve_exact(total.saturating_sub(self.len()));
     }
     /// Ensure total capacity is at least `total`.
     /// Does nothing if the current capacity is already >= `total`.
@@ -96,14 +90,12 @@ pub trait Reserve<T>: Capacity<T> {
     where
         Self: Length,
     {
-        let cap = self.capacity();
-
-        if total <= cap {
+        if total <= self.capacity() {
             return Ok(());
         }
 
-        let additional = total - cap;
-        self.try_reserve_exact(additional)
+        // `try_reserve_exact` counts from the length, not from the capacity.
+        self.try_reserve_exact(total.saturating_sub(self.len()))
     }
 }
 
@@ -564,5 +556,46 @@ where
     #[inline(always)]
     fn with_capacity_and_param(_capacity: usize, _: Self::Param) -> Self {
         Err(___())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 2 values, with room for 10.
+    fn len_2_capacity_10() -> Vec<i32> {
+        let mut values = Vec::with_capacity(10);
+        values.extend([1, 2]);
+        assert_eq!((values.len(), values.capacity()), (2, 10));
+        values
+    }
+
+    #[test]
+    fn reserve_total_reaches_the_total() {
+        let mut values = len_2_capacity_10();
+        Reserve::reserve_total(&mut values, 20);
+        assert!(values.capacity() >= 20);
+
+        let mut values = len_2_capacity_10();
+        Reserve::try_reserve_total(&mut values, 20).unwrap();
+        assert!(values.capacity() >= 20);
+
+        // The exact versions don't over-allocate: before the fix, they stopped at 12 (2 + 20 - 10).
+        let mut values = len_2_capacity_10();
+        Reserve::reserve_total_exact(&mut values, 20);
+        assert!(values.capacity() >= 20);
+
+        let mut values = len_2_capacity_10();
+        Reserve::try_reserve_total_exact(&mut values, 20).unwrap();
+        assert!(values.capacity() >= 20);
+    }
+
+    #[test]
+    fn reserve_total_does_nothing_when_the_capacity_is_enough() {
+        let mut values = len_2_capacity_10();
+        Reserve::reserve_total_exact(&mut values, 5);
+        Reserve::try_reserve_total(&mut values, 10).unwrap();
+        assert_eq!(values.capacity(), 10);
     }
 }

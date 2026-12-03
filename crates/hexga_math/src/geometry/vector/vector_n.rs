@@ -51,9 +51,9 @@ where
     Self: Copy,
     T: Copy,
 {
-    fn set_pos(&mut self, pos: Vector<T, N>) -> &mut Self {
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
         *self = pos;
-        self
+        true
     }
 }
 impl<T, const N: usize> GetScale<T, N> for Vector<T, N>
@@ -437,7 +437,8 @@ where
         Self: HaveY<T>,
     {
         let a = angle.to_vector2(self.length());
-        self.set_x(a.x).set_y(a.y);
+        self.set_x(a.x);
+        self.set_y(a.y);
         self
     }
 

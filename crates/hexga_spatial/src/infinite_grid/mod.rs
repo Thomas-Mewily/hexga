@@ -24,7 +24,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::storage::{InfiniteGridIdx, InfiniteStorage, InfiniteStore};
+    pub use super::storage::{InfiniteGridIdx, InfiniteStorage, InfiniteStore, InfiniteStoreMut, InfiniteStoreRef};
 }
 
 #[cfg(test)]

@@ -103,9 +103,8 @@ impl GetPosition for DrawParam {
     }
 }
 impl SetPosition for DrawParam {
-    fn set_pos(&mut self, pos: Vec3) -> &mut Self {
-        self.camera.set_pos(pos);
-        self
+    fn set_pos(&mut self, pos: Vec3) -> bool {
+        self.camera.set_pos(pos)
     }
 }
 impl GetScale for DrawParam {

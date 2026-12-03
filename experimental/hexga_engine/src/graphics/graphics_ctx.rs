@@ -250,9 +250,8 @@ impl GetPosition for Graphics {
     }
 }
 impl SetPosition for Graphics {
-    fn set_pos(&mut self, pos: Vec3) -> &mut Self {
-        self.immediate.set_pos(pos);
-        self
+    fn set_pos(&mut self, pos: Vec3) -> bool {
+        self.immediate.set_pos(pos)
     }
 }
 impl GetScale for Graphics {

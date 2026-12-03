@@ -54,6 +54,13 @@ where
 {
     const ZERO: Self = [T::ZERO; N];
 }
+/// An empty vector: like an array of zeros, but of length 0 (the length of a constant can't be chosen).
+impl<T> Zero for Vec<T>
+where
+    T: Zero,
+{
+    const ZERO: Self = Vec::new();
+}
 impl Zero for bool {
     const ZERO: Self = false;
 }

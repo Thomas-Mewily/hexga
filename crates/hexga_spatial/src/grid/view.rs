@@ -48,14 +48,14 @@ where
         unsafe { self.subview_from_translated_rect_unchecked(self.rect().intersect_or_empty(rect)) }
     }
 
-    fn iter(&self) -> GridViewIter<'_, G, T, Idx, N> {
+    fn cells(&self) -> GridViewIter<'_, G, T, Idx, N> {
         unsafe { GridViewIter::from_rect_unchecked(self.grid_unchecked(), self.rect()) }
     }
-    fn for_each<F>(&self, f: F)
+    fn for_each_cells<F>(&self, f: F)
     where
         F: FnMut((Vector<Idx, N>, &T)),
     {
-        self.iter().for_each(f);
+        self.cells().for_each(f);
     }
 
     /// `self.crop_intersect(subrect).to_grid()`
@@ -191,7 +191,7 @@ where
     T: PartialEq,
 {
     fn eq(&self, other: &Self) -> bool {
-        self.rect == other.rect && self.iter().eq(other.iter())
+        self.rect == other.rect && self.cells().eq(other.cells())
     }
 }
 
@@ -211,7 +211,7 @@ where
 {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.rect.hash(state);
-        for (_, v) in self.iter() {
+        for (_, v) in self.cells() {
             v.hash(state);
         }
     }
@@ -225,7 +225,7 @@ where
 {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         if self.rect == other.rect {
-            self.iter().partial_cmp(other.iter())
+            self.cells().partial_cmp(other.cells())
         } else {
             self.rect.partial_cmp(&other.rect)
         }
@@ -240,7 +240,7 @@ where
 {
     fn cmp(&self, other: &Self) -> Ordering {
         if self.rect == other.rect {
-            self.iter().cmp(other.iter())
+            self.cells().cmp(other.cells())
         } else {
             self.rect.cmp(&other.rect)
         }
@@ -381,12 +381,106 @@ where
     }
 }
 
+/// The view is relative to itself (its `pos` stays zero): moves the view by `pos`.
+/// Returns `false` (and does nothing) if it would go outside the grid.
+impl<'a, G, T, Idx, const N: usize> SetPosition<Idx, N> for GridView<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    fn set_pos(&mut self, pos: Vector<Idx, N>) -> bool {
+        self.set_rect(Rectangle::new(pos, self.size()))
+    }
+}
+/// Resizes the view from its start. Returns `false` (and does nothing) if it would go outside the grid.
+impl<'a, G, T, Idx, const N: usize> SetSize<Idx, N> for GridView<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    fn set_size(&mut self, size: Vector<Idx, N>) -> bool {
+        self.set_rect(Rectangle::new(zero(), size))
+    }
+}
+/// `rect` is relative to the view (its `pos` is zero).
+/// Returns `false` (and does nothing) if `rect` would go outside the grid.
+impl<'a, G, T, Idx, const N: usize> SetRectangle<Idx, N> for GridView<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    fn set_rect(&mut self, rect: Rectangle<Idx, N>) -> bool {
+        let rect = rect.moved_by(self.rect.pos);
+        if !self.grid.rect().is_rect_inside(rect) {
+            return false;
+        }
+        self.rect = rect;
+        true
+    }
+    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<Idx, N>) {
+        self.rect = rect.moved_by(self.rect.pos);
+    }
+}
+
 impl<'a, G, T, Idx, const N: usize> Crop<Idx, N> for GridView<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
 {
-    fn crop(self, subrect: Rectangle<Idx, N>) -> Option<Self> {
-        self.rect.crop(subrect).map(|r| unsafe { Self::from_rect_unchecked(self.grid, r) })
+    /// `subrect` is relative to the view.
+    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<Idx, N>) {
+        self.rect = Rectangle::new(self.rect.pos + subrect.pos, subrect.size);
+    }
+}
+
+impl<'s, G, T, Idx, const N: usize> Length for GridView<'s, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    #[inline(always)]
+    fn len(&self) -> usize {
+        self.rect.size.area_usize()
+    }
+}
+
+/// The cells of the view, found by their position relative to the view (like [`Get`]).
+impl<'s, G, T, Idx, const N: usize> ISpatialRef<Idx, N> for GridView<'s, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    Idx: Integer,
+{
+    type Key = Vector<Idx, N>;
+    type Value = T;
+
+    fn at<'a>(&'a self, pos: Vector<Idx, N>) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
+    where
+        T: 'a,
+    {
+        self.iter_rect(Rectangle::new(pos, Vector::ONE))
+    }
+    fn rect_of(&self, pos: Vector<Idx, N>) -> Option<Rectangle<Idx, N>> {
+        Rectangle::new(Vector::ZERO, self.rect.size).is_inside(pos).then(|| Rectangle::new(pos, Vector::ONE))
+    }
+
+    fn entries<'a>(&'a self) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
+    where
+        T: 'a,
+    {
+        self.iter_rect(Rectangle::new(Vector::ZERO, self.rect.size))
+    }
+
+    fn iter_rect<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
+    where
+        T: 'a,
+    {
+        let origin = self.rect.pos;
+        // The view is inside its grid.
+        let rect = self.rect.intersect_or_empty(Rectangle::new(rect.pos + origin, rect.size));
+        unsafe { GridViewIter::from_rect_unchecked(self.grid, rect) }.map(move |(pos, value)| cell_entry((pos - origin, value)))
+    }
+
+    fn bounding_box(&self) -> Option<Rectangle<Idx, N>> {
+        (self.len() > 0).then(|| Rectangle::new(Vector::ZERO, self.rect.size))
     }
 }

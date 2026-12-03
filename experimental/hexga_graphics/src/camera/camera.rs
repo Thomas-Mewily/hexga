@@ -197,9 +197,8 @@ impl<F> SetPosition<F, 3> for Camera<F>
 where
     F: Float,
 {
-    fn set_pos(&mut self, pos: Vector<F, 3>) -> &mut Self {
-        self.matrix.set_pos(pos);
-        self
+    fn set_pos(&mut self, pos: Vector<F, 3>) -> bool {
+        self.matrix.set_pos(pos)
     }
 }
 impl<F> GetScale<F, 3> for Camera<F>

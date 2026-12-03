@@ -5,7 +5,7 @@
 //!
 //! This redirection is needed because of the orphan rule: another crate (like `hexga_image`) can't implement
 //! `Debug` or `Save` for `GridOf`, but it can implement these policies for its own markers.
-//! [`SavePolicy`] and [`LoadPolicy`] come from `hexga_encoding`.
+//! [`SaveAs`] and [`LoadAs`] come from `hexga_encoding`.
 use hexga_compress::CompressNone;
 #[cfg(feature = "serde")]
 use hexga_compress::{CompressDeserialize, CompressSerialize, Decompressed};
@@ -321,7 +321,7 @@ mod tests {
         let json = compressed.to_json().unwrap();
         assert_eq!(
             json.split_whitespace().collect::<String>(),
-            r#"{"size":[3,2],"values":{"palette":[1,0],"indices":[0,1,1,1,0,1]}}"#
+            r#"{"size":[3,2],"values":{"values":[1,0],"indices":[0,1,1,1,0,1]}}"#
         );
         assert_eq!(Compressed::from_json(&json).unwrap(), compressed);
 

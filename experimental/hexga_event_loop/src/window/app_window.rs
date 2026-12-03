@@ -367,11 +367,12 @@ impl<Surface> GetPosition<int, 2> for Window<Surface> {
     }
 }
 impl<Surface> SetPosition<int, 2> for Window<Surface> {
-    fn set_pos(&mut self, pos: Vector<int, 2>) -> &mut Self {
+    /// Only requests the new position: the platform may apply it later, or not at all.
+    fn set_pos(&mut self, pos: Vector<int, 2>) -> bool {
         self.pos = pos;
         let p: WinitPhysicialPos = pos.convert();
         self.window.set_outer_position(p);
-        self
+        true
     }
 }
 impl<Surface> GetSize<int, 2> for Window<Surface> {
@@ -380,11 +381,12 @@ impl<Surface> GetSize<int, 2> for Window<Surface> {
     }
 }
 impl<Surface> SetSize<int, 2> for Window<Surface> {
-    fn set_size(&mut self, size: Vector<int, 2>) -> &mut Self {
+    /// Only requests the new size: the platform may apply it later, or not at all.
+    fn set_size(&mut self, size: Vector<int, 2>) -> bool {
         self.size = size;
         let size: WinitPhysicialSize = size.convert();
         self.window.request_inner_size(size);
-        self
+        true
     }
 }
 

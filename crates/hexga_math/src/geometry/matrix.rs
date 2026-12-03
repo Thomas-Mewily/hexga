@@ -1039,9 +1039,9 @@ impl<T> SetPosition<T, 2> for MatrixSquare<T, 3>
 where
     T: Copy,
 {
-    fn set_pos(&mut self, pos: Vector<T, 2>) -> &mut Self {
+    fn set_pos(&mut self, pos: Vector<T, 2>) -> bool {
         self.columns[2] = pos.with_z(self[2][2]);
-        self
+        true
     }
 }
 impl<T> GetPosition<T, 3> for MatrixSquare<T, 4>
@@ -1056,9 +1056,9 @@ impl<T> SetPosition<T, 3> for MatrixSquare<T, 4>
 where
     T: Copy,
 {
-    fn set_pos(&mut self, pos: Vector<T, 3>) -> &mut Self {
+    fn set_pos(&mut self, pos: Vector<T, 3>) -> bool {
         self.columns[3] = pos.with_w(self[3][3]);
-        self
+        true
     }
 }
 

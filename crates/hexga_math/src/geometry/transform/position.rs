@@ -37,61 +37,77 @@ where
     }
 }
 
+/// Changes the position of something.
+///
+/// Not every position can be applied (a grid view can not move outside its grid...).
+/// The methods taking `&mut self` (`set_*`, `move_*`) return `false` when the position was refused,
+/// and the builder methods taking `self` (`with_*`, `moved_*`) ignore it.
 pub trait SetPosition<T = float, const N: usize = 3>
 where
     Vector<T, N>: Copy,
     T: Copy,
 {
-    fn set_pos(&mut self, pos: Vector<T, N>) -> &mut Self;
+    /// Changes the position.
+    ///
+    /// Returns `false` if this position can not be applied: `self` is then left as it was.
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool;
 
-    fn set_x(&mut self, x: T) -> &mut Self
+    /// Changes the position on the x axis only, see [`Self::set_pos`].
+    fn set_x(&mut self, x: T) -> bool
     where
         Vector<T, N>: HaveX<T>,
         Self: GetPosition<T, N>,
     {
         let mut p = self.pos();
         p.set(Vector::<T, N>::X_INDEX, x);
-        self.set_pos(p);
-        self
+        self.set_pos(p)
     }
-    fn set_y(&mut self, y: T) -> &mut Self
+    /// Changes the position on the y axis only, see [`Self::set_pos`].
+    fn set_y(&mut self, y: T) -> bool
     where
         Vector<T, N>: HaveY<T>,
         Self: GetPosition<T, N>,
     {
         let mut p = self.pos();
         p.set(Vector::<T, N>::Y_INDEX, y);
-        self.set_pos(p);
-        self
+        self.set_pos(p)
     }
-    fn set_z(&mut self, z: T) -> &mut Self
+    /// Changes the position on the z axis only, see [`Self::set_pos`].
+    fn set_z(&mut self, z: T) -> bool
     where
         Vector<T, N>: HaveZ<T>,
         Self: GetPosition<T, N>,
     {
         let mut p = self.pos();
         p.set(Vector::<T, N>::Z_INDEX, z);
-        self.set_pos(p);
-        self
+        self.set_pos(p)
     }
-    fn set_w(&mut self, w: T) -> &mut Self
+    /// Changes the position on the w axis only, see [`Self::set_pos`].
+    fn set_w(&mut self, w: T) -> bool
     where
         Vector<T, N>: HaveW<T>,
         Self: GetPosition<T, N>,
     {
         let mut p = self.pos();
         p.set(Vector::<T, N>::W_INDEX, w);
-        self.set_pos(p);
-        self
+        self.set_pos(p)
     }
 
+    /// Builder version of [`Self::set_pos`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_pos`] to know if it was applied.
     fn with_pos(mut self, pos: Vector<T, N>) -> Self
     where
-        Self: Sized + GetPosition<T, N> + GetPosition<T, N>,
+        Self: Sized,
     {
         self.set_pos(pos);
         self
     }
+    /// Builder version of [`Self::set_x`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_x`] to know if it was applied.
     fn with_x(mut self, x: T) -> Self
     where
         Vector<T, N>: HaveX<T>,
@@ -100,6 +116,10 @@ where
         self.set_x(x);
         self
     }
+    /// Builder version of [`Self::set_y`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_y`] to know if it was applied.
     fn with_y(mut self, y: T) -> Self
     where
         Vector<T, N>: HaveY<T>,
@@ -108,6 +128,10 @@ where
         self.set_y(y);
         self
     }
+    /// Builder version of [`Self::set_z`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_z`] to know if it was applied.
     fn with_z(mut self, z: T) -> Self
     where
         Vector<T, N>: HaveZ<T>,
@@ -116,6 +140,10 @@ where
         self.set_z(z);
         self
     }
+    /// Builder version of [`Self::set_w`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::set_w`] to know if it was applied.
     fn with_w(mut self, w: T) -> Self
     where
         Vector<T, N>: HaveW<T>,
@@ -125,14 +153,16 @@ where
         self
     }
 
-    fn move_by(&mut self, v: impl Into<Vector<T, N>>) -> &mut Self
+    /// Moves by `v`, see [`Self::set_pos`].
+    fn move_by(&mut self, v: impl Into<Vector<T, N>>) -> bool
     where
         Vector<T, N>: Add<Vector<T, N>, Output = Vector<T, N>>,
         Self: GetPosition<T, N>,
     {
         self.set_pos(self.pos() + v.into())
     }
-    fn move_neg_by(&mut self, v: impl Into<Vector<T, N>>) -> &mut Self
+    /// Moves by `-v`, see [`Self::set_pos`].
+    fn move_neg_by(&mut self, v: impl Into<Vector<T, N>>) -> bool
     where
         Vector<T, N>: Sub<Vector<T, N>, Output = Vector<T, N>>,
         Self: GetPosition<T, N>,
@@ -140,28 +170,32 @@ where
         self.set_pos(self.pos() - v.into())
     }
 
-    fn move_x(&mut self, x: T) -> &mut Self
+    /// Moves on the x axis only, see [`Self::set_pos`].
+    fn move_x(&mut self, x: T) -> bool
     where
         Vector<T, N>: HaveX<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
         Self: GetPosition<T, N>,
     {
         self.move_by(Vector::<T, N>::ZERO.with_x(x))
     }
-    fn move_y(&mut self, y: T) -> &mut Self
+    /// Moves on the y axis only, see [`Self::set_pos`].
+    fn move_y(&mut self, y: T) -> bool
     where
         Vector<T, N>: HaveY<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
         Self: GetPosition<T, N>,
     {
         self.move_by(Vector::<T, N>::ZERO.with_y(y))
     }
-    fn move_z(&mut self, z: T) -> &mut Self
+    /// Moves on the z axis only, see [`Self::set_pos`].
+    fn move_z(&mut self, z: T) -> bool
     where
         Vector<T, N>: HaveZ<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
         Self: GetPosition<T, N>,
     {
         self.move_by(Vector::<T, N>::ZERO.with_z(z))
     }
-    fn move_w(&mut self, w: T) -> &mut Self
+    /// Moves on the w axis only, see [`Self::set_pos`].
+    fn move_w(&mut self, w: T) -> bool
     where
         Vector<T, N>: HaveW<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
         Self: GetPosition<T, N>,
@@ -169,7 +203,8 @@ where
         self.move_by(Vector::<T, N>::ZERO.with_w(w))
     }
 
-    fn move_neg_x(&mut self, x: T) -> &mut Self
+    /// Moves backward on the x axis only, see [`Self::set_pos`].
+    fn move_neg_x(&mut self, x: T) -> bool
     where
         Vector<T, N>: HaveX<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
         T: Neg<Output = T>,
@@ -177,7 +212,8 @@ where
     {
         self.move_x(-x)
     }
-    fn move_neg_y(&mut self, y: T) -> &mut Self
+    /// Moves backward on the y axis only, see [`Self::set_pos`].
+    fn move_neg_y(&mut self, y: T) -> bool
     where
         Vector<T, N>: HaveY<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
         T: Neg<Output = T>,
@@ -185,7 +221,8 @@ where
     {
         self.move_y(-y)
     }
-    fn move_neg_z(&mut self, z: T) -> &mut Self
+    /// Moves backward on the z axis only, see [`Self::set_pos`].
+    fn move_neg_z(&mut self, z: T) -> bool
     where
         Vector<T, N>: HaveZ<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
         T: Neg<Output = T>,
@@ -193,7 +230,8 @@ where
     {
         self.move_z(-z)
     }
-    fn move_neg_w(&mut self, w: T) -> &mut Self
+    /// Moves backward on the w axis only, see [`Self::set_pos`].
+    fn move_neg_w(&mut self, w: T) -> bool
     where
         Vector<T, N>: HaveW<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
         T: Neg<Output = T>,
@@ -202,6 +240,10 @@ where
         self.move_w(-w)
     }
 
+    /// Builder version of [`Self::move_by`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_by`] to know if it was applied.
     fn moved_by(mut self, v: impl Into<Vector<T, N>>) -> Self
     where
         Vector<T, N>: Add<Vector<T, N>, Output = Vector<T, N>>,
@@ -210,6 +252,10 @@ where
         self.move_by(v);
         self
     }
+    /// Builder version of [`Self::move_neg_by`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_neg_by`] to know if it was applied.
     fn moved_neg_by(mut self, v: impl Into<Vector<T, N>>) -> Self
     where
         Vector<T, N>: Sub<Vector<T, N>, Output = Vector<T, N>>,
@@ -219,6 +265,10 @@ where
         self
     }
 
+    /// Builder version of [`Self::move_x`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_x`] to know if it was applied.
     fn moved_x(mut self, x: T) -> Self
     where
         Vector<T, N>: HaveX<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
@@ -227,6 +277,10 @@ where
         self.move_x(x);
         self
     }
+    /// Builder version of [`Self::move_y`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_y`] to know if it was applied.
     fn moved_y(mut self, y: T) -> Self
     where
         Vector<T, N>: HaveY<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
@@ -235,6 +289,10 @@ where
         self.move_y(y);
         self
     }
+    /// Builder version of [`Self::move_z`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_z`] to know if it was applied.
     fn moved_z(mut self, z: T) -> Self
     where
         Vector<T, N>: HaveZ<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
@@ -243,6 +301,10 @@ where
         self.move_z(z);
         self
     }
+    /// Builder version of [`Self::move_w`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_w`] to know if it was applied.
     fn moved_w(mut self, w: T) -> Self
     where
         Vector<T, N>: HaveW<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
@@ -251,7 +313,10 @@ where
         self.move_w(w);
         self
     }
-
+    /// Builder version of [`Self::move_neg_x`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_neg_x`] to know if it was applied.
     fn moved_neg_x(mut self, x: T) -> Self
     where
         Vector<T, N>: HaveX<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
@@ -261,6 +326,10 @@ where
         self.move_neg_x(x);
         self
     }
+    /// Builder version of [`Self::move_neg_y`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_neg_y`] to know if it was applied.
     fn moved_neg_y(mut self, y: T) -> Self
     where
         Vector<T, N>: HaveY<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
@@ -270,6 +339,10 @@ where
         self.move_neg_y(y);
         self
     }
+    /// Builder version of [`Self::move_neg_z`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_neg_z`] to know if it was applied.
     fn moved_neg_z(mut self, z: T) -> Self
     where
         Vector<T, N>: HaveZ<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,
@@ -279,6 +352,10 @@ where
         self.move_neg_z(z);
         self
     }
+    /// Builder version of [`Self::move_neg_w`].
+    ///
+    /// If the position is refused, `self` is returned as it was, without any error:
+    /// use [`Self::move_neg_w`] to know if it was applied.
     fn moved_neg_w(mut self, w: T) -> Self
     where
         Vector<T, N>: HaveW<T> + Zero + Add<Vector<T, N>, Output = Vector<T, N>>,

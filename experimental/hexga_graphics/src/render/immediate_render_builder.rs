@@ -67,12 +67,13 @@ impl<const N: usize> GetPosition for ImmediateRenderBuilder<N> {
     }
 }
 impl<const N: usize> SetPosition for ImmediateRenderBuilder<N> {
-    fn set_pos(&mut self, pos: Vec3) -> &mut Self {
+    fn set_pos(&mut self, pos: Vec3) -> bool {
+        let mut applied = false;
         self.map_draw_param(|p| {
-            p.camera.set_pos(pos);
+            applied = p.camera.set_pos(pos);
         });
         *self.matrix_stack.last_mut() = self.params.camera.matrix;
-        self
+        applied
     }
 }
 impl<const N: usize> GetScale for ImmediateRenderBuilder<N> {

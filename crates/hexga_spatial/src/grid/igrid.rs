@@ -42,7 +42,7 @@ where
 
 /// A dense grid: a value for each position of its rectangle, stored in a vector.
 ///
-/// The generic part, shared with the other spatial data structures, is [`ISpatial`].
+/// The generic part, shared with the other spatial data structures, is [`ISpatial`] (with [`ISpatialRef`] and [`ISpatialMut`]).
 pub trait IGrid<T, Idx, const N: usize> :
       ISpatial<Idx, N, Key = Vector<Idx, N>, Value = T>
     + GetRectangle<Idx,N> + GetPosition<Idx,N>
@@ -356,14 +356,14 @@ where
         GridViewMut::new(self)
     }
 
-    fn iter_mut(&mut self) -> GridViewIterMut<'_, Self, T, Idx, N> {
+    fn cells_mut(&mut self) -> GridViewIterMut<'_, Self, T, Idx, N> {
         GridViewIterMut::new(self)
     }
-    fn for_each_mut<F>(&mut self, f: F)
+    fn for_each_cells_mut<F>(&mut self, f: F)
     where
         F: FnMut((Vector<Idx, N>, &mut T)),
     {
-        self.view_mut().for_each_mut(f)
+        self.view_mut().for_each_cells_mut(f)
     }
 
     unsafe fn grid_mut_unchecked(&mut self) -> &mut Self {

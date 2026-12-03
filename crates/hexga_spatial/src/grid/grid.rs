@@ -6,7 +6,7 @@ use super::*;
 ///
 /// - `B`: the memory layout, a [`GridBijection`] between a position and the index of its value.
 /// - `F`: how the grid is formatted, see [`FmtPolicy`].
-/// - `S`: how the grid is serialized, saved and loaded, see [`SerializeAs`], [`SavePolicy`] and [`LoadPolicy`].
+/// - `S`: how the grid is serialized, saved and loaded, see [`SerializeAs`], [`SaveAs`] and [`LoadAs`].
 ///
 /// Every trait impl only requires what it uses, so the markers don't need to implement anything by themselves.
 pub struct GridOf<T, Idx, const N: usize, B = BijectionVectorToUsize, F = FmtGrid, S = SerdeGrid, A: Allocator = AllocGlobal>
@@ -104,7 +104,7 @@ macro_rules! impl_grid_fmt_method {
             use ::core::fmt::Write;
 
             let strings = self
-                .iter()
+                .cells()
                 .map(|(_, v)| {
                     let mut s = String::new();
                     let wrapper = fmt::from_fn(|f| ::core::fmt::$trait_name::fmt(v, f));
@@ -288,17 +288,19 @@ where
         // Safety: `B` and `B2` are bijections over `0..len`.
         let dest = |index: usize| unsafe { B2::to_target_unchecked(&size, B::to_source_unchecked(&size, index)) };
 
-        const BITS: usize = u64::BITS as usize;
-        let mut placed = vec![0u64; values.len().div_ceil(BITS)];
+        use hexga_bit_set::BitSet;
+
+        // The indices whose value was already moved to its destination.
+        let mut placed = BitSet::<Vec<u64>>::with_capacity(values.len());
         for start in 0..values.len() {
-            if placed[start / BITS] & (1 << (start % BITS)) != 0 {
+            if placed[start] {
                 continue;
             }
             // Each swap puts the value at `start` at its destination, and brings the next value of the cycle to `start`.
             let mut next = dest(start);
             while next != start {
                 values.swap(start, next);
-                placed[next / BITS] |= 1 << (next % BITS);
+                placed.set(next, true);
                 next = dest(next);
             }
         }
@@ -383,57 +385,6 @@ where
             values,
             marker: PhantomData,
         }
-    }
-}
-
-/// The values are the cells of the grid, found by their position.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ISpatial<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
-where
-    Idx: Integer,
-    B: GridBijection<Idx, N>,
-{
-    type Key = Vector<Idx, N>;
-    type Value = T;
-
-    fn value(&self, pos: Vector<Idx, N>) -> Option<&T> {
-        self.get(pos)
-    }
-    fn value_mut(&mut self, pos: Vector<Idx, N>) -> Option<&mut T> {
-        self.get_mut(pos)
-    }
-    fn rect_of(&self, pos: Vector<Idx, N>) -> Option<Rectangle<Idx, N>> {
-        self.rect().is_inside(pos).then(|| Rectangle::new(pos, Vector::ONE))
-    }
-
-    fn entries<'a>(&'a self) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
-    where
-        T: 'a,
-    {
-        IGridView::iter(self)
-    }
-    fn entries_mut<'a>(&'a mut self) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
-    where
-        T: 'a,
-    {
-        IGridViewMut::iter_mut(self)
-    }
-
-    fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
-    where
-        T: 'a,
-    {
-        // Every position of the intersection is inside the grid.
-        self.rect().intersect_or_empty(rect).iter_index().map(move |pos| (pos, unsafe { self.get_unchecked(pos) }))
-    }
-    fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
-    where
-        T: 'a,
-    {
-        GridViewIterMut::from_rect_intersect(self, rect)
-    }
-
-    fn bounds(&self) -> Option<Rectangle<Idx, N>> {
-        (self.len() > 0).then(|| self.rect())
     }
 }
 
@@ -648,14 +599,77 @@ where
     }
 }
 
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+    B: GridBijection<Idx, N>,
+    T: Clone,
+{
+    /// Only keeps the cells inside `rect`, moved so `rect` starts at zero.
+    ///
+    /// # Safety
+    /// `rect` must be inside the grid.
+    unsafe fn keep_rect_unchecked(&mut self, rect: Rectangle<Idx, N>) {
+        if rect != self.rect() {
+            *self = unsafe { GridView::from_rect_unchecked(self, rect) }.to_grid();
+        }
+    }
+}
+
+/// The grid always starts at zero: keeps the cells from `pos` to the end (they move to zero).
+/// Can only shrink the grid: returns `false` (and does nothing) if `pos` is outside the grid.
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> SetPosition<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+    B: GridBijection<Idx, N>,
+    T: Clone,
+{
+    fn set_pos(&mut self, pos: Vector<Idx, N>) -> bool {
+        self.set_rect(Rectangle::new(pos, self.size - pos))
+    }
+}
+/// Keeps the cells from zero to `size`.
+/// Can only shrink the grid: returns `false` (and does nothing) if `size` is bigger.
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> SetSize<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+    B: GridBijection<Idx, N>,
+    T: Clone,
+{
+    fn set_size(&mut self, size: Vector<Idx, N>) -> bool {
+        self.set_rect(Rectangle::new(zero(), size))
+    }
+}
+/// Keeps the cells inside `rect`, moved so `rect` starts at zero.
+/// Can only shrink the grid: returns `false` (and does nothing) if `rect` goes outside the grid.
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> SetRectangle<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+    B: GridBijection<Idx, N>,
+    T: Clone,
+{
+    fn set_rect(&mut self, rect: Rectangle<Idx, N>) -> bool {
+        if !self.rect().is_rect_inside(rect) {
+            return false;
+        }
+        unsafe { self.keep_rect_unchecked(rect) };
+        true
+    }
+    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<Idx, N>) {
+        unsafe { self.keep_rect_unchecked(rect) }
+    }
+}
+
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> Crop<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,
 {
-    fn crop(self, subrect: Rectangle<Idx, N>) -> Option<Self> {
-        self.view().crop(subrect).map(|v| v.to_grid())
+    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<Idx, N>) {
+        let mut view = self.view();
+        unsafe { view.crop_unchecked(subrect) };
+        *self = view.to_grid();
     }
 }
 
@@ -772,9 +786,61 @@ mod grid_test {
         assert_ne!(grid1.view_mut(), grid2.view_mut());
 
         let rect = rect2i(0, 0, 1, size.y);
-        assert_eq!(grid1.view().crop_intersect(rect), grid2.view().crop_intersect(rect));
-        assert_eq!(grid1.view_mut().crop_intersect(rect), grid2.view_mut().crop_intersect(rect));
+        let (mut v1, mut v2) = (grid1.view(), grid2.view());
+        v1.crop(rect);
+        v2.crop(rect);
+        assert_eq!(v1, v2);
+        let (mut v1, mut v2) = (grid1.view_mut(), grid2.view_mut());
+        v1.crop(rect);
+        v2.crop(rect);
+        assert_eq!(v1, v2);
         assert_eq!(grid1.view_mut().subview(rect), grid2.view_mut().subview(rect));
+    }
+
+    #[test]
+    fn crop_grid_and_views() {
+        let grid = Grid2::from_fn(vec2i(4, 4), |p| p.x + 10 * p.y);
+
+        let mut cropped = grid.clone();
+        cropped.crop(rect2i(1, 1, 2, 2));
+        assert_eq!(cropped, Grid2::from_fn(vec2i(2, 2), |p| (p.x + 1) + 10 * (p.y + 1)));
+
+        // Relative to the view, clipped to the grid.
+        let mut view = grid.view();
+        view.crop(rect2i(1, 1, 10, 10));
+        assert_eq!(view.size(), vec2i(3, 3));
+        view.crop(rect2i(1, 0, 1, 1));
+        assert_eq!(view.to_grid(), Grid2::from_fn(vec2i(1, 1), |_| 12));
+
+        assert!(grid.view().try_crop(rect2i(3, 3, 2, 2)).is_err());
+
+        let mut grid = grid;
+        let mut view = grid.view_mut();
+        view.crop_or_panic(rect2i(2, 2, 2, 2));
+        assert!(!view.set_pos(vec2i(1, 1))); // would go half outside: refused
+        assert!(!view.move_by(vec2i(-10, -10)));
+        assert_eq!(view.size(), vec2i(2, 2));
+        assert!(view.set_pos(vec2i(-1, -1))); // now at (1, 1) in the grid
+        assert!(view.set_size(vec2i(3, 3)));
+        let view = view.with_pos(vec2i(1, 0)); // would go outside: silently ignored
+        assert_eq!(view.size(), vec2i(3, 3));
+
+        // set_rect / set_size refuse to go outside the grid.
+        let mut view = grid.view_mut();
+        assert!(view.set_rect(rect2i(1, 1, 2, 2)));
+        assert!(!view.set_size(vec2i(4, 4)));
+        assert_eq!(view.size(), vec2i(2, 2));
+        assert!(view.set_size(vec2i(3, 3)));
+
+        let mut small = grid.clone();
+        assert!(!small.set_size(vec2i(5, 5)));
+        assert!(small.set_rect(rect2i(1, 2, 2, 2)));
+        assert_eq!(small, Grid2::from_fn(vec2i(2, 2), |p| (p.x + 1) + 10 * (p.y + 2)));
+
+        let mut from = grid.clone();
+        assert!(!from.set_pos(vec2i(5, 0)));
+        assert!(from.set_pos(vec2i(3, 1)));
+        assert_eq!(from, Grid2::from_fn(vec2i(1, 3), |p| (p.x + 3) + 10 * (p.y + 1)));
     }
 
     #[test]

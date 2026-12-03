@@ -95,9 +95,8 @@ impl GetPosition<int, 2> for CurrentWindow {
     }
 }
 impl SetPosition<int, 2> for CurrentWindow {
-    fn set_pos(&mut self, pos: Vector<int, 2>) -> &mut Self {
-        WINDOW.get_mut().set_pos(pos);
-        self
+    fn set_pos(&mut self, pos: Vector<int, 2>) -> bool {
+        WINDOW.get_mut().set_pos(pos)
     }
 }
 impl GetSize<int, 2> for CurrentWindow {
@@ -106,9 +105,8 @@ impl GetSize<int, 2> for CurrentWindow {
     }
 }
 impl SetSize<int, 2> for CurrentWindow {
-    fn set_size(&mut self, size: Vector<int, 2>) -> &mut Self {
-        WINDOW.get_mut().set_size(size);
-        self
+    fn set_size(&mut self, size: Vector<int, 2>) -> bool {
+        WINDOW.get_mut().set_size(size)
     }
 }
 

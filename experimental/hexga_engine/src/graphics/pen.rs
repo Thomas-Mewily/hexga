@@ -62,9 +62,8 @@ impl GetPosition for Draw {
     }
 }
 impl SetPosition for Draw {
-    fn set_pos(&mut self, pos: Vec3) -> &mut Self {
-        GRAPHICS.get_mut().set_pos(pos);
-        self
+    fn set_pos(&mut self, pos: Vec3) -> bool {
+        GRAPHICS.get_mut().set_pos(pos)
     }
 }
 impl GetScale for Draw {

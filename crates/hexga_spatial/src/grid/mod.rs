@@ -15,6 +15,9 @@ pub use grid::*;
 mod igrid;
 pub use igrid::*;
 
+mod entries;
+pub use entries::*;
+
 mod view;
 pub use view::*;
 

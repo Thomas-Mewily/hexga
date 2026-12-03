@@ -5,7 +5,7 @@ use hexga::prelude::*;
 fn grid_mapping_and_cropping_keep_the_allocator() {
     let allocator = AllocSystem;
     let source = Grid::<_, 2, _>::from_fn_in(vec2i(2, 3), |p| p.x + 10 * p.y, &allocator);
-    let cropped = source.crop(rect2i(1, 0, 1, 3)).unwrap();
+    let cropped = source.try_crop(rect2i(1, 0, 1, 3)).unwrap();
     let mapped = cropped.map_into(|value| value as i64 * 2);
     assert!(std::ptr::eq(*mapped.allocator(), &allocator));
     assert_eq!(mapped.into_values().as_slice(), &[2, 22, 42]);

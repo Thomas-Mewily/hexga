@@ -44,12 +44,15 @@ impl<'a> AsRef<GpuSurface<'a>> for GpuSurfaceConfigured<'a> {
 }
 
 impl<'a> SetSize<int, 2> for GpuSurfaceConfigured<'a> {
-    fn set_size(&mut self, size: Vector<int, 2>) -> &mut Self {
-        let size = size.max(one());
+    /// The size must be at least one on each axis: returns `false` (and does nothing) otherwise.
+    fn set_size(&mut self, size: Vector<int, 2>) -> bool {
+        if size.max(one()) != size {
+            return false;
+        }
         self.configuration.width = size.x as _;
         self.configuration.height = size.y as _;
         self.surface.lib_wgpu.configure(&Gpu.device(), &self.configuration);
-        self
+        true
     }
 }
 impl<'a> GetSize<int, 2> for GpuSurfaceConfigured<'a> {

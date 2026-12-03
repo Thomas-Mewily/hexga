@@ -1,0 +1,4 @@
+- refaire une maj sur hexga io / traits file system
+- refaire le système d'asset : le Fs est thread local + le sandbox n'est plus un paramètre générique
+- les images sont juste un typedef des grilles (avec ce que ça implique: bijection custom, serialization custom)
+- la event loop c'est juste un event handler (le trait littéralement) wip

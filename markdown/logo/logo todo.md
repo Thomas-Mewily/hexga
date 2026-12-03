@@ -1,0 +1,1 @@
+ask an artist to make a logo about it once it get serious

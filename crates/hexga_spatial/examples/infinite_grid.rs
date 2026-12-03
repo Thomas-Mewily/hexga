@@ -9,8 +9,8 @@ use hexga_spatial::prelude::*;
 /// The values inside the area, with a space for an empty position.
 fn print_area<S: InfiniteStorage>(grid: &InfiniteGrid<char, 2, S>, area: Rect2i) {
     let mut view = Grid2::new_uniform(area.size, ' ');
-    for (pos, value) in grid.query(area) {
-        view[pos - area.pos] = *value;
+    for cell in grid.iter_rect(area) {
+        view[cell.id - area.pos] = *cell.value;
     }
     println!("{view}");
 }
@@ -24,7 +24,7 @@ fn main() {
     }
     // A treasure far away: only its chunk is stored.
     world.insert(vec2i(1_000_000, -300), '$');
-    println!("{} values, bounds: {:?}", world.len(), world.bounds());
+    println!("{} values, bounding box: {:?}", world.len(), world.bounding_box());
 
     // An empty position has no value.
     assert_eq!(world.get(vec2i(5, 5)), None);
@@ -40,7 +40,7 @@ fn main() {
     assert_eq!(world, hash_map);
     // One vector growing from the origin: only for values packed around it (the treasure would need about 4 * 10^12 cells).
     let near_origin: InfiniteGrid<char, 2, InfiniteStorageSpanningFromOrigin> =
-        world.iter().filter(|(pos, _)| pos.x.abs() < 10).map(|(pos, value)| (pos, *value)).collect();
+        world.entries().filter(|cell| cell.id.x.abs() < 10).map(|cell| (cell.id, *cell.value)).collect();
     println!("{} values near the origin", near_origin.len());
 
     // The same serialization for every storage: the (position, value), sorted by position.

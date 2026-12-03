@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" width="760" height="256">
+  <title>HexGa wordmark</title>
+  <g>
+  <polygon points="128,12 228.5,70 228.5,186 128,244 27.5,186 27.5,70" fill="#1d1b2b" stroke="#f26b21" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="70" y="70" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="94" y="70" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="118" y="70" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="142" y="70" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="166" y="70" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="70" y="94" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="94" y="94" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="118" y="94" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="142" y="94" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="166" y="94" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="70" y="118" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="94" y="118" width="20" height="20" rx="3" fill="#f26b21"/>
+  <rect x="118" y="118" width="20" height="20" rx="3" fill="#f26b21"/>
+  <rect x="142" y="118" width="20" height="20" rx="3" fill="#f26b21"/>
+  <rect x="166" y="118" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="70" y="142" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="94" y="142" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="118" y="142" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="142" y="142" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="166" y="142" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="70" y="166" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  <rect x="94" y="166" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="118" y="166" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="142" y="166" width="20" height="20" rx="3" fill="#f5f1e8" opacity="0.08"/>
+  <rect x="166" y="166" width="20" height="20" rx="3" fill="#f5f1e8"/>
+  </g>
+  <text x="276" y="166" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="120" font-weight="800" letter-spacing="-2" fill="#1d1b2b">Hex<tspan fill="#f26b21">Ga</tspan></text>
+</svg>

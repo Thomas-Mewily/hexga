@@ -51,22 +51,64 @@ where
     }
 }
 
-impl<T, Idx, const N: usize> InfiniteStore<T, Idx, N> for OriginStore<T, Idx, N>
+impl<T, Idx, const N: usize> CollectionIndex<Vector<Idx, N>> for OriginStore<T, Idx, N>
 where
     Idx: InfiniteGridIdx,
 {
+    type Output = T;
+    type Ref<'a>
+        = &'a T
+    where
+        Self: 'a,
+        Self::Output: 'a;
+}
+impl<T, Idx, const N: usize> CollectionIndexMut<Vector<Idx, N>> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    type RefMut<'a>
+        = &'a mut T
+    where
+        Self: 'a,
+        Self::Output: 'a;
+}
+impl<T, Idx, const N: usize> Length for OriginStore<T, Idx, N> {
     fn len(&self) -> usize {
         self.len
     }
-    fn get(&self, pos: Vector<Idx, N>) -> Option<&T> {
+}
+impl<T, Idx, const N: usize> Get<Vector<Idx, N>> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    fn get<'a>(&'a self, pos: Vector<Idx, N>) -> Option<Self::Ref<'a>>
+    where
+        T: 'a,
+    {
         let index = self.cells.to_target(pos)?;
         self.cells.values().as_slice().get(index)?.as_ref()
     }
-    fn get_mut(&mut self, pos: Vector<Idx, N>) -> Option<&mut T> {
+}
+impl<T, Idx, const N: usize> GetMut<Vector<Idx, N>> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    fn get_mut<'a>(&'a mut self, pos: Vector<Idx, N>) -> Option<Self::RefMut<'a>>
+    where
+        T: 'a,
+    {
         let index = self.cells.to_target(pos)?;
         self.cells.values_mut().as_mut_slice().get_mut(index)?.as_mut()
     }
-    fn get_many_mut<const K: usize>(&mut self, positions: [Vector<Idx, N>; K]) -> Result<[&mut T; K], ManyMutError> {
+}
+impl<T, Idx, const N: usize> GetManyMut<Vector<Idx, N>> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    fn try_get_many_mut<'a, const K: usize>(&'a mut self, positions: [Vector<Idx, N>; K]) -> Result<[Self::RefMut<'a>; K], ManyMutError>
+    where
+        T: 'a,
+    {
         let mut indices = [0; K];
         for (index, pos) in indices.iter_mut().zip(positions) {
             *index = self.cells.to_target(pos).ok_or(ManyMutError::IndexOutOfBounds)?;
@@ -77,7 +119,23 @@ where
         }
         Ok(cells.map(|cell| cell.as_mut().unwrap()))
     }
-    fn insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
+}
+/// Drops the value and returns `None` when the position is too far from the origin (see [`TryInsert`]).
+impl<T, Idx, const N: usize> Insert<Vector<Idx, N>, T> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    fn insert(&mut self, pos: Vector<Idx, N>, value: T) -> Option<T> {
+        self.try_insert(pos, value).ok().flatten()
+    }
+}
+/// `Err(value)` when the position is too far from the origin: its index doesn't fit in a `usize`.
+impl<T, Idx, const N: usize> TryInsert<Vector<Idx, N>, T> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Error = T;
+    fn try_insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
         let Some(cell) = self.cells.get_mut_or_grow_with(pos, || None) else {
             return Err(value);
         };
@@ -87,6 +145,12 @@ where
         }
         Ok(previous)
     }
+}
+impl<T, Idx, const N: usize> Remove<Vector<Idx, N>> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Output = T;
     fn remove(&mut self, pos: Vector<Idx, N>) -> Option<T> {
         let index = self.cells.to_target(pos)?;
         let cells = self.cells.values_mut();
@@ -97,33 +161,53 @@ where
         cells.truncate(used);
         Some(value)
     }
+}
+impl<T, Idx, const N: usize> Clear for OriginStore<T, Idx, N> {
     fn clear(&mut self) {
         self.cells.values_mut().clear();
         self.len = 0;
     }
+}
+impl<T, Idx, const N: usize> IntoIterator for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Item = (Vector<Idx, N>, T);
+    type IntoIter = std::iter::FilterMap<std::iter::Enumerate<<Vec<Option<T>> as IntoIterator>::IntoIter>, fn((usize, Option<T>)) -> Option<(Vector<Idx, N>, T)>>;
 
-    fn iter<'a>(&'a self) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    fn into_iter(self) -> Self::IntoIter {
+        let entry: fn((usize, Option<T>)) -> Option<(Vector<Idx, N>, T)> = |(index, value)| Some((Self::position(index)?, value?));
+        self.cells.into_values().into_iter().enumerate().filter_map(entry)
+    }
+}
+
+impl<T, Idx, const N: usize> InfiniteStoreRef<T, Idx, N> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    type Iter<'a>
+        = std::iter::FilterMap<std::iter::Enumerate<std::slice::Iter<'a, Option<T>>>, fn((usize, &'a Option<T>)) -> Option<(Vector<Idx, N>, &'a T)>>
+    where
+        Self: 'a,
+        T: 'a;
+
+    fn to_ref<'a>(value: StoreRef<'a, Self, Idx, N>) -> &'a T
+    where
+        Self: 'a,
+    {
+        value
+    }
+
+    fn iter<'a>(&'a self) -> Self::Iter<'a>
     where
         T: 'a,
     {
-        self.cells.values().iter().enumerate().filter_map(|(index, value)| {
+        let entry: fn((usize, &'a Option<T>)) -> Option<(Vector<Idx, N>, &'a T)> = |(index, value)| {
             let value = value.as_ref()?;
             Some((Self::position(index)?, value))
-        })
+        };
+        self.cells.values().as_slice().iter().enumerate().filter_map(entry)
     }
-    fn iter_mut<'a>(&'a mut self) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
-    where
-        T: 'a,
-    {
-        self.cells.values_mut().iter_mut().enumerate().filter_map(|(index, value)| {
-            let value = value.as_mut()?;
-            Some((Self::position(index)?, value))
-        })
-    }
-    fn into_entries(self) -> impl Iterator<Item = (Vector<Idx, N>, T)> {
-        self.cells.into_values().into_iter().enumerate().filter_map(|(index, value)| Some((Self::position(index)?, value?)))
-    }
-
     fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
     where
         T: 'a,
@@ -131,10 +215,39 @@ where
         let positions = rect_to_range(rect).map_or(0, |(min, max)| range_count(min, max));
         if positions <= self.len as u64 {
             // Fewer positions than values: looks each position up.
-            Either::Left(rect.iter_index().filter_map(move |pos| Some((pos, self.get(pos)?))))
+            Either::Left(rect.iter_index().filter_map(move |pos| Some((pos, Get::get(self, pos)?))))
         } else {
             Either::Right(self.iter().filter(move |(pos, _)| rect.is_inside(*pos)))
         }
+    }
+}
+
+impl<T, Idx, const N: usize> InfiniteStoreMut<T, Idx, N> for OriginStore<T, Idx, N>
+where
+    Idx: InfiniteGridIdx,
+{
+    type IterMut<'a>
+        = std::iter::FilterMap<std::iter::Enumerate<std::slice::IterMut<'a, Option<T>>>, fn((usize, &'a mut Option<T>)) -> Option<(Vector<Idx, N>, &'a mut T)>>
+    where
+        Self: 'a,
+        T: 'a;
+
+    fn to_mut<'a>(value: StoreRefMut<'a, Self, Idx, N>) -> &'a mut T
+    where
+        Self: 'a,
+    {
+        value
+    }
+
+    fn iter_mut<'a>(&'a mut self) -> Self::IterMut<'a>
+    where
+        T: 'a,
+    {
+        let entry: fn((usize, &'a mut Option<T>)) -> Option<(Vector<Idx, N>, &'a mut T)> = |(index, value)| {
+            let value = value.as_mut()?;
+            Some((Self::position(index)?, value))
+        };
+        self.cells.values_mut().as_mut_slice().iter_mut().enumerate().filter_map(entry)
     }
     fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
     where

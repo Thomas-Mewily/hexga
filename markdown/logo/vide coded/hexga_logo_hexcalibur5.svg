@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>HexGa: a faceted sword in a low-poly stone that forms the bottom of a hexagon</title>
+
+  <!-- Hexagon background. -->
+  <polygon points="64,18 107,43 107,93 64,118 21,93 21,43" fill="#3d2c74"/>
+
+  <!-- Blade: lit and shadowed facets, its tip hidden in the stone. -->
+  <polygon points="57,51 64,51 64,90 57,82" fill="#f5f1e8"/>
+  <polygon points="64,51 71,51 71,82 64,90" fill="#bdb8cf"/>
+
+  <!-- Guard and grip. -->
+  <polygon points="36,42 64,42 64,51 42,51" fill="#ff8a3d"/>
+  <polygon points="64,42 92,42 86,51 64,51" fill="#d4561a"/>
+  <rect x="60.5" y="30" width="7" height="12" fill="#9c3d14"/>
+
+  <!-- Stone: the bottom of the hexagon, three low-poly faces. -->
+  <polygon points="21,84 64,74 107,84 64,94" fill="#6e6a8a"/>
+  <polygon points="21,84 64,94 64,118 21,93" fill="#4a4764"/>
+  <polygon points="107,84 107,93 64,118 64,94" fill="#36334d"/>
+
+  <!-- Frame. -->
+  <polygon points="64,18 107,43 107,93 64,118 21,93 21,43" fill="none" stroke="#8b6fe0" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- Hexagonal pommel, on the top corner of the hexagon. -->
+  <polygon points="64,15 70.5,18.75 70.5,26.25 64,30 57.5,26.25 57.5,18.75" fill="#ff8a3d"/>
+  <polygon points="64,15 70.5,18.75 70.5,26.25 64,30" fill="#d4561a"/>
+</svg>
