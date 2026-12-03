@@ -69,8 +69,11 @@ pub trait ISpatial<K,V,GetShape,const N:  usize> : GetManyMut<K, Output = V> //+
 // Currently just a rectangle
 */
 
+pub trait ISpatialID : Copy {}
+
 #[derive(Clone, Copy, Debug)]
 pub struct SpatialEntry<K, V, H, T, const N: usize>
+    where K: ISpatialID, H: Hitbox<T,N>, T: Number
 {
     pub key  : K,
     pub value: V,
@@ -80,6 +83,7 @@ pub struct SpatialEntry<K, V, H, T, const N: usize>
 
 #[derive(Debug)]
 pub struct SpatialEntryRef<'a,K, V, H, T, const N: usize>
+    where K: ISpatialID, H: Hitbox<T,N>, T: Number
 {
     pub(crate) key : K,
     pub(crate) value: &'a V,
@@ -88,7 +92,7 @@ pub struct SpatialEntryRef<'a,K, V, H, T, const N: usize>
 }
 #[derive(Debug)]
 pub struct SpatialEntryMut<'a,K, V, H, T, const N: usize> 
-    where H: Hitbox<T, N>, T: Number
+    where K: ISpatialID, H: Hitbox<T,N>, T: Number
 {
     pub(crate) key : K,
     pub(crate) value: &'a mut V,
@@ -97,7 +101,7 @@ pub struct SpatialEntryMut<'a,K, V, H, T, const N: usize>
 }
 
 pub struct SpatialEntryMove<'a,S, K, V, H, T, const N: usize>
-    where S: ISpatialViewMove<'a,K,V,H,T,N>, H: Hitbox<T, N>, T: Number, V: 'a, H: 'a
+    where S: ISpatialViewMove<'a,K,V,H,T,N>, K: ISpatialID, H: Hitbox<T, N>, T: Number, V: 'a, H: 'a
 {
     pub(crate) key : K,
     //pub value: &'a mut V,
@@ -109,12 +113,13 @@ pub struct SpatialEntryMove<'a,S, K, V, H, T, const N: usize>
     pub(crate) phantom: PhantomData<(V,H,T)>,
 }
 impl<'a,S, K, V, H, T, const N: usize> Drop for SpatialEntryMove<'a,S, K, V, H, T, N>
-    where S: ISpatialViewMove<'a,K,V,H,T,N>, H: Hitbox<T, N>, T: Number, V: 'a, H: 'a
+    where S: ISpatialViewMove<'a,K,V,H,T,N>, K: ISpatialID, H: Hitbox<T, N>, T: Number, V: 'a, H: 'a
 {
     fn drop(&mut self) {
         if self.dirty_hitbox
         {
-            let bounding_box = self.spatial.view().
+            let Self { key, spatial, dirty_hitbox: _, phantom: _ } = self;
+            spatial.view_move().update_bounding_box(*key);
         }
     }
 }
@@ -134,7 +139,7 @@ pub trait ISpatialEntryMut<K, V, H, T, const N: usize> : ISpatialEntry<K, V, H, 
 }
 pub trait ISpatialEntryMove<'a, S, K, V, H, T, const N: usize> : 
     ISpatialEntryMut<K, V, H, T, N>  + SetRectangle<T,N>
-    where T: Number, H: Hitbox<T,N>, S: ISpatialViewMove<'a,K,V,H,T,N>, V: 'a, H: 'a
+    where K: ISpatialID, H: Hitbox<T,N>, T: Number, S: ISpatialViewMove<'a,K,V,H,T,N>, V: 'a, H: 'a
 {
     //fn bounding_box(&mut self) -> &mut Rectangle<T, N>;
     //fn hitbox_mut(&mut self) -> &mut H;
@@ -179,14 +184,20 @@ pub trait ISpatialView<'a,K, V: 'a, H:'a, T, const N: usize> :
     Iterator<Item = SpatialEntryRef<'a, K, V, H, T, N>> + 
     ISpatialGetView<K, V, H, T, N> +
     GetRectangle<T,N> + SetRectangle<T,N>
-    where T: Number, H: Hitbox<T,N>
+    where 
+    K: ISpatialID,
+    H: Hitbox<T,N>,
+    T: Number, 
 {
 }
 pub trait ISpatialViewMut<'a,K, V: 'a, H:'a, T, const N: usize> : 
     Iterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> +
     ISpatialGetViewMut<K, V, H, T, N>
     + GetRectangle<T,N> + SetRectangle<T,N>
-    where T: Number, H: Hitbox<T,N>
+    where 
+    K: ISpatialID,
+    H: Hitbox<T,N>,
+    T: Number, 
 {
 }
 
@@ -197,8 +208,9 @@ pub trait ISpatialViewMove<'a, K, V: 'a, H: 'a, T, const N: usize>:
     + GetRectangle<T, N>
     + SetRectangle<T, N>
 where
-    T: Number,
+    K: ISpatialID,
     H: Hitbox<T, N>,
+    T: Number,
     Self: 'a
 {
     fn set_hitbox(&mut self, id: K, hitbox: H) -> Option<H> {
@@ -208,23 +220,37 @@ where
     fn hitbox_map<F,R>(&mut self, id: K, f: F) -> Option<R>
     where
         F: FnOnce(&mut H) -> R;
+
+    #[doc(hidden)]
+    unsafe fn hitbox_mut_no_update(&mut self, id: K) -> &mut H;
+    #[doc(hidden)]
+    fn update_bounding_box(&mut self, id: K);
 }
 
 pub trait ISpatialGetView<K, V, H, T, const N: usize>
-    where T: Number, H: Hitbox<T,N>
+    where 
+    K: ISpatialID,
+    H: Hitbox<T,N>,
+    T: Number, 
 {
     type View<'a>: ISpatialView<'a,K,V,H,T,N> where Self: 'a, V:'a, H:'a;
     fn view<'a>(&'a self) -> Self::View<'a>;
 }
 pub trait ISpatialGetViewMut<K, V, H, T, const N: usize> : ISpatialGetView<K,V,H,T,N>
-    where T: Number, H: Hitbox<T,N>
+    where 
+    K: ISpatialID,
+    H: Hitbox<T,N>,
+    T: Number, 
 {
     type ViewMut<'a>: ISpatialViewMut<'a,K,V,H,T,N> where Self: 'a, V:'a, H:'a;
     fn view_mut<'a>(&'a mut self) -> Self::ViewMut<'a>;
 }
 
 pub trait ISpatialGetViewMove<K, V, H, T, const N: usize> : ISpatialGetView<K,V,H,T,N>
-    where T: Number, H: Hitbox<T,N>
+    where 
+    K: ISpatialID,
+    H: Hitbox<T,N>,
+    T: Number, 
 {
     type ViewMove<'a>: ISpatialViewMove<'a,K,V,H,T,N> where Self: 'a, V:'a, H:'a;
     fn view_move<'a>(&'a mut self) -> Self::ViewMove<'a>;
@@ -234,7 +260,10 @@ pub trait ISpatialGetViewMove<K, V, H, T, const N: usize> : ISpatialGetView<K,V,
 pub trait ISpatial<K, V, H, T, const N: usize> : 
     ISpatialGetViewMove<K,V,H,T,N> + 
     IntoIterator<Item = SpatialEntry<K,V,H,T,N>>
-    where T: Number, H: Hitbox<T,N>
+    where 
+    K: ISpatialID,
+    H: Hitbox<T,N>,
+    T: Number, 
 {
     //fn set_bounding_box(&mut self, bounding_box: Rectangle<T,N>);
     //fn set_bounding_box(&mut self, key: K, bounding_box: Rectangle<T,N>);
