@@ -14,16 +14,16 @@ fn main() {
     room[vec2i(2, 2)] = '@';
     println!("{room}");
 
-    for g in room.iter()
+    for _g in room.iter()
     {
         
     }
 
-    for g in hexga_spatial::IGridView::cells(&room)
+    for _g in hexga_spatial::IGridView::cells(&room)
     {
 
     }
-    for g in hexga_core::iter::IterExt::iter(&room)
+    for _g in room.iter()
     {
 
     }
