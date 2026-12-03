@@ -1,5 +1,6 @@
 use super::*;
 
+/*
 pub trait InsertV2<K, V = ()> 
 {
     type Error;
@@ -18,6 +19,7 @@ pub trait InsertV2<K, V = ()>
     }
     // -> Option<V> + Self::Extra; // ex; passing an GenID ??
 }
+*/
 
 pub trait Insert<K, V = ()> {
     /// Insert the (key, value), and return the old value
@@ -25,12 +27,61 @@ pub trait Insert<K, V = ()> {
     // -> Option<V> + Self::Extra; // ex; passing an GenID ??
 }
 
-/// An insertion that can fail, for a collection that can't hold every key.
-pub trait TryInsert<K, V = ()>: Insert<K, V> {
-    type Error;
-    /// Insert the (key, value), and return the old value, or an error when the collection can't hold the key.
-    fn try_insert(&mut self, key: K, value: V) -> Result<Option<V>, Self::Error>;
+/// The value at a key, inserted first when the key is missing.
+///
+/// Implemented for every collection with [`GetMut`] and [`Insert`].
+pub trait GetOrInsert<K>: GetMut<K> {
+    /// The value at `key`, inserted with `f` first when the key is missing.
+    ///
+    /// Panics when the inserted value can't be found back (the collection rejected it).
+    fn get_or_insert_with<'a, F>(&'a mut self, key: K, f: F) -> Self::RefMut<'a>
+    where
+        F: FnOnce() -> Self::Output,
+        Self::Output: 'a + Sized;
+
+    /// The value at `key`, inserted first when the key is missing.
+    ///
+    /// Panics when the inserted value can't be found back (the collection rejected it).
+    #[inline(always)]
+    #[track_caller]
+    fn get_or_insert<'a>(&'a mut self, key: K, value: Self::Output) -> Self::RefMut<'a>
+    where
+        Self::Output: 'a + Sized,
+    {
+        self.get_or_insert_with(key, || value)
+    }
+
+    /// The value at `key`, inserted with [`Default::default`] first when the key is missing.
+    ///
+    /// Panics when the inserted value can't be found back (the collection rejected it).
+    #[inline(always)]
+    #[track_caller]
+    fn get_or_insert_default<'a>(&'a mut self, key: K) -> Self::RefMut<'a>
+    where
+        Self::Output: 'a + Sized + Default,
+    {
+        self.get_or_insert_with(key, Default::default)
+    }
 }
+impl<K, C> GetOrInsert<K> for C
+where
+    C: GetMut<K> + Insert<K, <C as CollectionIndex<K>>::Output> + ?Sized,
+    C::Output: Sized,
+    K: Clone,
+{
+    #[track_caller]
+    fn get_or_insert_with<'a, F>(&'a mut self, key: K, f: F) -> Self::RefMut<'a>
+    where
+        F: FnOnce() -> Self::Output,
+        Self::Output: 'a + Sized,
+    {
+        if self.get(key.clone()).is_none() {
+            self.insert(key.clone(), f());
+        }
+        self.get_mut(key).expect("the value was just inserted")
+    }
+}
+
 #[cfg(feature = "std")]
 impl<K, V, S> Insert<K, V> for HashMap<K, V, S>
 where

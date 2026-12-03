@@ -434,6 +434,8 @@ impl<T> RectangleOf<T> {
 /// Crop a selection to a sub selection, where the sub selection is contained in the selection.
 ///
 /// `subrect` is in the coordinates of [`GetRectangle::rect`]: relative to the view for a grid view (its `pos` is zero).
+///
+/// Implemented for every [`GetRectangle`] + [`SetRectangle`]: cropping sets the rectangle to a sub rectangle of it.
 pub trait Crop<T, const N: usize>: GetRectangle<T, N> + SetRectangle<T, N> + Sized
 where
     T: Number,
@@ -450,7 +452,13 @@ where
     /// Crop the current rectangle to the given sub rectangle.
     ///
     /// The sub rectangle need to be inside the current rectangle.
-    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<T, N>);
+    ///
+    /// # Safety
+    ///
+    /// `subrect` must be inside [`GetRectangle::rect`] (see [`SetRectangle::set_rect_unchecked`]).
+    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<T, N>) {
+        unsafe { self.set_rect_unchecked(subrect) }
+    }
 
     /// Crop the current rectangle to the given sub rectangle.
     ///
@@ -514,13 +522,11 @@ where
     */
 }
 
-impl<T, const N: usize> Crop<T, N> for Rectangle<T, N>
+impl<S, T, const N: usize> Crop<T, N> for S
 where
+    S: GetRectangle<T, N> + SetRectangle<T, N>,
     T: Number,
 {
-    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<T, N>) {
-        *self = subrect;
-    }
 }
 
 impl<T, const N: usize> Rectangle<T, N>
