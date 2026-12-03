@@ -1,5 +1,8 @@
+use core::{cmp::Ordering, fmt};
+use std::{marker::PhantomData, mem};
 use hexga_core::prelude::*;
 use hexga_math::prelude::*;
+use hexga_utils::dirty::Dirty;
 
 /*
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -66,13 +69,25 @@ pub trait ISpatial<K,V,GetShape,const N:  usize> : GetManyMut<K, Output = V> //+
 // Currently just a rectangle
 */
 
-pub struct SpatialEntry<K, V, S, T, const N: usize>
-{
-    pub(crate) key  : K,
-    pub(crate) rect : Rectangle<T, N>,
-    pub value: V,
-    pub(crate) shape: S,
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 /*
@@ -97,7 +112,7 @@ pub struct SpatialGetMut<K, V, S>
 }
 */
 
-
+/*
 pub trait ISpatialBase<K, V, S, T, const N: usize> : GetRectangle<T,N> + SetRectangle<T,N>
     where T: Number
 {
@@ -122,7 +137,7 @@ pub trait ISpatialView<'a, K, V: 'a, S: 'a, T, const N: usize> :
     //fn key<'a>(&'a self) -> impl Iterator<Item = K> where V: 'a, S: 'a { self.entries().map(|e| e.key) } 
     //fn entries<'a>(&'a self) -> impl Iterator<Item = SpatialEntry<K,&'a V,&'a S,T,N>> where V: 'a, S: 'a;
 }
-
+*/
 
 
 /*
@@ -140,6 +155,9 @@ pub trait ISpatialQueryMutMove<K, V, S, T, const N: usize> : GetRectangle<T,N> +
 
 
 
+// Note: speed (bounding box extra value) should be indicated inside the shape/hitbox it self, hitbox should define the average speed ?
+
+/*
 pub trait ISpatial<K, V, S, T, const N: usize> : 
     ISpatialBase<K,V,S,T,N>
     //ISpatialView<K,V,S,T,N> +
@@ -163,12 +181,7 @@ pub trait ISpatial<K, V, S, T, const N: usize> :
     //fn into_iter(self) ->  impl IntoIterator<Item = SpatialEntry<K,V,S>>
     //fn 
 }
-
-
-fn foo<S: >(mut s: S)
-{
-    
-}
+*/
 
 
 /*

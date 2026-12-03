@@ -1358,6 +1358,7 @@ dependencies = [
  "hexga_encoding",
  "hexga_generational",
  "hexga_math",
+ "hexga_utils",
  "rayon",
  "serde",
 ]

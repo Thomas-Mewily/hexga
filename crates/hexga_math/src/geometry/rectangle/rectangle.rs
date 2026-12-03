@@ -527,6 +527,12 @@ impl<T, const N: usize> Rectangle<T, N>
 where
     T: Number,
 {
+    /// Moves each side outward by `margin` along every axis.
+    /// A negative margin shrinks the rectangle without clamping its size.
+    pub fn expand(self, margin: T) -> Self {
+        Self::new(self.pos - Vector::splat(margin), self.size + Vector::splat(margin + margin))
+    }
+
     /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end, without any check.
     /// Negative margins grow it.
     pub fn crop_margin_unchecked(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
@@ -1011,6 +1017,14 @@ where
 #[cfg(test)]
 mod rect_test {
     use super::*;
+
+    #[test]
+    fn expand() {
+        let rect = rect2i(5, 6, 10, 12);
+        assert_eq!(rect.expand(2), rect2i(3, 4, 14, 16));
+        assert_eq!(rect.expand(0), rect);
+        assert_eq!(rect.expand(-2), rect2i(7, 8, 6, 8));
+    }
 
     #[test]
     fn crop_margin_unchecked() {
