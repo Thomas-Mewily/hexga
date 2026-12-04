@@ -158,7 +158,7 @@ pub struct DrawCircle {
     pub circle: Circle<float, 2>,
     pub color: Color,
     /// The number of triangles. At least 3.
-    pub segments: usize,
+    pub segments: usize, // Todo make this parameter generic, can use a policy depending on the radius / screen viewport size I guess
 }
 
 impl DrawCircle {

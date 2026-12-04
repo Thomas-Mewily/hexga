@@ -179,13 +179,8 @@ where
     }
 }
 
-/// The number of slots, free ones included.
-fn slot_count<E, Gen: GenerationalIndex>(entities: &GenVecOf<E, Gen>) -> usize {
-    entities.iter_index().size_hint().0
-}
-
-/// The largest side of the first entity (by slot), to choose the size of the first square searched.
-fn first_size<E, P, const N: usize, Gen>(entities: &GenVecOf<E, Gen>) -> Option<P>
+/// The largest side of the first stored entity, to choose the size of the first square searched.
+fn first_size<E, P, const N: usize, Gen>(entities: &impl GenStorage<E, Gen>) -> Option<P>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
@@ -197,36 +192,39 @@ where
 }
 
 /// The entities of a [`SpatialEntitiesView`], the nearest to a point first ([`SpatialEntitiesView::into_nearest`]).
-pub struct SpatialEntitiesNearest<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation>
+pub struct SpatialEntitiesNearest<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
-    spatial: &'a SpatialEntitiesOf<E, P, N, A, Gen>,
+    spatial: &'a SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     search: NearestSearch<P, N>,
 }
 
-impl<'a, E, P, const N: usize, A, Gen> SpatialEntitiesNearest<'a, E, P, N, A, Gen>
+impl<'a, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesNearest<'a, E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
-    pub(super) fn new(spatial: &'a SpatialEntitiesOf<E, P, N, A, Gen>, area: ViewArea<P, N>, point: Vector<P, N>) -> Self {
-        let search = NearestSearch::new(point, area, spatial.entities.len(), slot_count(&spatial.entities), first_size(&spatial.entities));
+    pub(super) fn new(spatial: &'a SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>, point: Vector<P, N>) -> Self {
+        let search = NearestSearch::new(point, area, spatial.entities.len(), spatial.entities.slot_count(), first_size(&spatial.entities));
         Self { spatial, search }
     }
 }
 
-impl<'a, E, P, const N: usize, A, Gen> Iterator for SpatialEntitiesNearest<'a, E, P, N, A, Gen>
+impl<'a, E, P, const N: usize, A, Gen, Storage> Iterator for SpatialEntitiesNearest<'a, E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     E::Value: 'a,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type Item = SpatialEntryRef<'a, GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
 
@@ -242,26 +240,28 @@ where
 }
 
 /// The entities of a [`SpatialEntitiesViewMut`], the nearest to a point first ([`SpatialEntitiesViewMut::into_nearest`]).
-pub struct SpatialEntitiesNearestMut<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation>
+pub struct SpatialEntitiesNearestMut<'a, E: 'a, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen> + 'a,
 {
-    entities: GenSeqDisjointMut<'a, E, Gen>,
+    entities: Storage::DisjointMut<'a>,
     index: &'a A::Index<P, N>,
     search: NearestSearch<P, N>,
 }
 
-impl<'a, E, P, const N: usize, A, Gen> SpatialEntitiesNearestMut<'a, E, P, N, A, Gen>
+impl<'a, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesNearestMut<'a, E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
+    E: ISpatialEntity<P, N> + 'a,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen> + 'a,
 {
-    pub(super) fn new(spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen>, area: ViewArea<P, N>, point: Vector<P, N>) -> Self {
-        let search = NearestSearch::new(point, area, spatial.entities.len(), slot_count(&spatial.entities), first_size(&spatial.entities));
+    pub(super) fn new(spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>, point: Vector<P, N>) -> Self {
+        let search = NearestSearch::new(point, area, spatial.entities.len(), spatial.entities.slot_count(), first_size(&spatial.entities));
         let SpatialEntitiesOf { entities, index, .. } = spatial;
         Self {
             entities: entities.disjoint_mut(),
@@ -271,13 +271,14 @@ where
     }
 }
 
-impl<'a, E, P, const N: usize, A, Gen> Iterator for SpatialEntitiesNearestMut<'a, E, P, N, A, Gen>
+impl<'a, E, P, const N: usize, A, Gen, Storage> Iterator for SpatialEntitiesNearestMut<'a, E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
+    E: ISpatialEntity<P, N> + 'a,
     E::Value: 'a,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen> + 'a,
 {
     type Item = SpatialEntryMut<'a, GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
 
@@ -296,29 +297,31 @@ where
 /// The entities of a [`SpatialEntitiesViewMove`], the nearest to a point first ([`SpatialEntitiesViewMove::into_nearest`]).
 ///
 /// An entry whose rectangle changed is moved in the index when dropped.
-pub struct SpatialEntitiesNearestMove<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation>
+pub struct SpatialEntitiesNearestMove<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
-    entities: GenSeqDisjointMut<'a, E, Gen>,
+    entities: Storage::DisjointMut<'a>,
     /// Only the index (and `indexed`) is accessed through it: the entities are borrowed by `entities`.
-    spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen>,
+    spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     search: NearestSearch<P, N>,
-    phantom: PhantomData<&'a mut SpatialEntitiesOf<E, P, N, A, Gen>>,
+    phantom: PhantomData<&'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>>,
 }
 
-impl<'a, E, P, const N: usize, A, Gen> SpatialEntitiesNearestMove<'a, E, P, N, A, Gen>
+impl<'a, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesNearestMove<'a, E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
-    pub(super) fn new(spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen>, area: ViewArea<P, N>, point: Vector<P, N>) -> Self {
-        let search = NearestSearch::new(point, area, spatial.entities.len(), slot_count(&spatial.entities), first_size(&spatial.entities));
-        let spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen> = spatial;
+    pub(super) fn new(spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>, point: Vector<P, N>) -> Self {
+        let search = NearestSearch::new(point, area, spatial.entities.len(), spatial.entities.slot_count(), first_size(&spatial.entities));
+        let spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage> = spatial;
         // Safety: everything goes through `spatial` from now on: the entities for `entities`, the index for the
         // search and the entries. `entities` only borrows the entities field.
         let entities = unsafe { &mut *(&raw mut (*spatial).entities) }.disjoint_mut();
@@ -331,14 +334,15 @@ where
     }
 }
 
-impl<'a, E, P, const N: usize, A, Gen> Iterator for SpatialEntitiesNearestMove<'a, E, P, N, A, Gen>
+impl<'a, E, P, const N: usize, A, Gen, Storage> Iterator for SpatialEntitiesNearestMove<'a, E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
-    type Item = SpatialEntryMove<'a, SpatialEntitiesOf<E, P, N, A, Gen>, GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
+    type Item = SpatialEntryMove<'a, SpatialEntitiesOf<E, P, N, A, Gen, Storage>, GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
 
     fn next(&mut self) -> Option<Self::Item> {
         // Safety: the entries only change the index when dropped, never while this reference lives
@@ -356,35 +360,38 @@ where
 }
 
 /// The entities of a [`SpatialEntitiesOf`] moved out, the nearest to a point first ([`SpatialEntitiesOf::into_nearest`]).
-pub struct SpatialEntitiesIntoNearest<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation>
+pub struct SpatialEntitiesIntoNearest<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
-    spatial: SpatialEntitiesOf<E, P, N, A, Gen>,
+    spatial: SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     search: NearestSearch<P, N>,
 }
 
-impl<E, P, const N: usize, A, Gen> SpatialEntitiesIntoNearest<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
-    pub(super) fn new(spatial: SpatialEntitiesOf<E, P, N, A, Gen>, point: Vector<P, N>) -> Self {
-        let search = NearestSearch::new(point, ViewArea::All, spatial.entities.len(), slot_count(&spatial.entities), first_size(&spatial.entities));
+    pub(super) fn new(spatial: SpatialEntitiesOf<E, P, N, A, Gen, Storage>, point: Vector<P, N>) -> Self {
+        let search = NearestSearch::new(point, ViewArea::All, spatial.entities.len(), spatial.entities.slot_count(), first_size(&spatial.entities));
         Self { spatial, search }
     }
 }
 
-impl<E, P, const N: usize, A, Gen> Iterator for SpatialEntitiesIntoNearest<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Iterator for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type Item = SpatialEntry<GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
 
@@ -396,7 +403,7 @@ where
         )?;
         // The index still has it, but it is never given twice.
         let id = entities.index_to_id(slot);
-        let entity = entities.remove_from_index(slot)?;
+        let entity = entities.remove(id)?;
         Some(entry_owned((id, entity)))
     }
 }

@@ -29,6 +29,8 @@ pub mod gen_id;
 pub mod gen_map;
 pub mod gen_seq;
 pub mod gen_set;
+pub mod gen_vec_dense;
+pub mod storage;
 
 /*
 // Todo: update it
@@ -39,11 +41,13 @@ pub mod table;
 
 pub(crate) use prelude::*;
 pub mod prelude {
+    pub use super::traits::*;
     pub use super::{
         gen_id::prelude::*,
         gen_map::prelude::*,
         gen_seq::prelude::*,
         gen_set::prelude::*,
+        gen_vec_dense::GenVecDense,
         //multi_map::prelude::*,
         //table::prelude::*,
     };
@@ -55,6 +59,7 @@ pub mod traits {
         gen_map::traits::*,
         gen_seq::traits::*,
         gen_set::traits::*,
+        storage::{GenDisjointMut, GenStorage},
         //multi_map::traits::*,
         //table::traits::*,
     };

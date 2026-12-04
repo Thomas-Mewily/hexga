@@ -1105,3 +1105,87 @@ fn a_custom_generation() {
     assert_eq!(world.nearest(vec2i(0, 0)).map(|entry| entry.key).collect::<Vec<_>>(), [b]);
     assert_eq!(world.into_nearest(vec2i(0, 0)).map(|entry| entry.value).collect::<Vec<_>>(), ['b']);
 }
+
+type DenseWorld = SpatialOf<
+    i32,
+    int,
+    2,
+    SpatialTreeR,
+    Generation,
+    hexga_generational::gen_vec_dense::GenVecDense<SpatialEntity<i32, int, 2>>,
+>;
+
+#[test]
+fn dense_spatial_storage_keeps_queries_and_moves_keyed_by_slot() {
+    let mut world = DenseWorld::new();
+    let a = world.insert_with_speed(rect2i(0, 0, 2, 2), 1, 10);
+    let b = world.insert(rect2i(10, 0, 2, 2), 20);
+    let c = world.insert(rect2i(20, 0, 2, 2), 30);
+    assert_eq!(world.remove(b).unwrap().value, 20);
+
+    let query = rect2i(-1, -1, 25, 4);
+    let [last, first] = world.get_many_mut([c, a]).unwrap();
+    *last += 1;
+    *first += 1;
+    {
+        let mut view = world.view_mut();
+        view.crop(query);
+        for entry in view {
+            *entry.value += 1;
+        }
+    }
+    {
+        let mut view = world.view_move();
+        view.crop(query);
+        let mut entries = view.into_iter();
+        let mut first = entries.next().unwrap();
+        let mut last = entries.next().unwrap();
+        assert_eq!(first.key(), a);
+        assert_eq!(last.key(), c);
+        first.set_pos(vec2i(40, 0));
+        last.set_pos(vec2i(50, 0));
+    }
+    assert_eq!(world.query_point(vec2i(40, 0)).next().unwrap().key, a);
+    assert_eq!(world.query_point(vec2i(50, 0)).next().unwrap().key, c);
+    assert!(world.get(b).is_none());
+
+    {
+        let mut nearest = world.nearest_mut(vec2i(50, 0));
+        let first = nearest.next().unwrap();
+        let second = nearest.next().unwrap();
+        assert_eq!((first.key, second.key), (c, a));
+        *first.value += 1;
+    }
+    {
+        let mut moving = world.nearest_move(vec2i(50, 0));
+        let mut first = moving.next().unwrap();
+        assert_eq!(first.key(), c);
+        first.set_pos(vec2i(60, 0));
+    }
+    assert_eq!(world.query_point(vec2i(60, 0)).next().unwrap().key, c);
+    let world = DenseWorld::from_entities(world.into_entities());
+    assert_eq!(world.into_nearest(vec2i(60, 0)).map(|entry| (entry.key, entry.value)).collect::<Vec<_>>(), [(c, 33), (a, 12)]);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn dense_spatial_serde_keeps_ids_and_rejects_bad_slot_mappings() {
+    use hexga_encoding::markup::*;
+
+    let mut world = DenseWorld::new();
+    let stale = world.insert(rect2i(0, 0, 2, 2), 10);
+    let live = world.insert(rect2i(10, 0, 2, 2), 20);
+    world.remove(stale);
+    let json: String = world.to_json().unwrap().split_whitespace().collect();
+    let mut restored = DenseWorld::from_json(&json).unwrap();
+    assert_eq!(restored.query_point(vec2i(10, 0)).next().unwrap().key, live);
+    let replacement = restored.insert(rect2i(20, 0, 2, 2), 30);
+    assert_eq!(replacement.index(), stale.index());
+    assert_ne!(replacement, stale);
+    assert!(restored.get(stale).is_none());
+
+    let valid_ids = format!(r#""ids":[[{},{}]]"#, live.index(), live.generation());
+    let invalid = json.replace(&valid_ids, r#""ids":[null]"#);
+    assert_ne!(invalid, json);
+    assert!(DenseWorld::from_json(&invalid).is_err());
+}
