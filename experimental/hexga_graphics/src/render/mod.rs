@@ -372,6 +372,7 @@ impl<const N: usize> Pop<Scissor> for ImmediateRenderBuilder<N> {
     }
 }
 
+
 /// The combined interface for building immediate geometry and setting its draw parameters.
 ///
 /// The geometry is drawn with the current texture (see [`SetOptionalTexture::set_texture`]), sampled at the [`UV`] of each vertex

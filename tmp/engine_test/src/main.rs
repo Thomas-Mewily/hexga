@@ -31,14 +31,14 @@ fn path() -> Animation<Vec2> {
 }
 
 /// A round dot: an ellipse that compensates the stretching of the viewport (`aspect` is its width / height).
-fn dot(center: Vec2, radius: float, aspect: float, color: Color) -> Ellipse {
-    Ellipse::new(center, vec2(radius, radius * aspect), color).with_segments(24)
+fn dot(center: Vec2, radius: float, aspect: float, color: Color) -> DrawEllipse {
+    DrawEllipse::new(center, vec2(radius, radius * aspect), color).with_segments(24)
 }
 
 pub struct MyApp {
-    checkerboard: Quad,
+    checkerboard: DrawQuad,
     /// Each frame is a textured quad: drawing the animation draws its current frame.
-    scanner: Animated<Quad>,
+    scanner: Animated<DrawQuad>,
     path: Animated<Vec2>,
     split_screen: bool,
 }
@@ -51,8 +51,8 @@ impl MyApp {
         let checkerboard_rect = Rect2::new(vec2(-0.3, 0.1), vec2(0.5, 0.8));
         let scanner_rect = Rect2::new(vec2(0.35, 0.1), vec2(0.55, 0.8));
         Self {
-            checkerboard: Quad::new(checkerboard_rect, Color::WHITE).with_texture(pixel_art(&checkerboard())),
-            scanner: Animated::new(scanner().map_ref(|image| Quad::new(scanner_rect, Color::WHITE).with_texture(pixel_art(image))).with_serde()),
+            checkerboard: DrawQuad::new(checkerboard_rect, Color::WHITE).with_texture(pixel_art(&checkerboard())),
+            scanner: Animated::new(scanner().map_ref(|image| DrawQuad::new(scanner_rect, Color::WHITE).with_texture(pixel_art(image))).with_serde()),
             path: Animated::new(path()),
             split_screen: false,
         }
@@ -102,7 +102,7 @@ impl MyApp {
         // The path: a line between each point of the animation, and the point it is at now.
         let points: Vec<Vec2> = self.path.animation.values().copied().collect();
         for pair in points.windows(2) {
-            Line::new(pair[0], pair[1], Color::WHITE).draw();
+            DrawLine::new(pair[0], pair[1], Color::WHITE).draw();
         }
         for &point in &points {
             dot(point, 0.015, aspect, rgb(0.6, 0.6, 0.6)).draw();

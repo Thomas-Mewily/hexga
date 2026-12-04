@@ -118,10 +118,10 @@ where
 
     /// The center of the coordinate, whatever the dimension
     pub fn middle(&self) -> Vector<T, N> {
-        self.pos + self.size.take_half()
+        self.center()
     }
     pub fn center(&self) -> Vector<T, N> {
-        self.pos + self.size.take_half()
+        RectangleGeometry::center(self)
     }
 
     pub fn middle_right(&self) -> Vector<T, N>
@@ -377,43 +377,42 @@ where
     ///
     /// ```
     pub fn is_inside(&self, pos: Vector<T, N>) -> bool {
-        self.bounds_min().all_with(pos, |axis, other_axis| other_axis >= axis) && self.bounds_max().all_with(pos, |axis, other_axis| other_axis < axis)
+        self.contains_point(pos)
     }
 
     /// Check if a position is inside the rectangle.
     /// Don't work for indexing
     pub fn is_inside_inclusif(&self, pos: Vector<T, N>) -> bool {
-        self.bounds_min().all_with(pos, |axis, other_axis| other_axis >= axis) && self.bounds_max().all_with(pos, |axis, other_axis| other_axis <= axis)
+        self.contains_point_inclusive(pos)
     }
 
     pub fn is_rect_inside(&self, rect: Rectangle<T, N>) -> bool {
-        self.is_inside(rect.bounds_min()) && self.is_inside_inclusif(rect.bounds_max())
+        self.contains_rectangle(&rect)
     }
 
     pub fn is_empty(&self) -> bool {
-        self.size.is_empty()
+        RectangleGeometry::is_empty(self)
     }
 
     pub fn clamp_vector(&self, vector: Vector<T, N>) -> Vector<T, N>
     where
         Vector<T, N>: Clamp,
     {
-        vector.clamp(self.bounds_min(), self.bounds_max())
+        RectangleGeometry::clamp_vector(self, vector)
     }
 
     pub fn intersect_or_empty(self, other: Self) -> Self
     where
         Vector<T, N>: Max + Min,
     {
-        Self::from_pos_to_pos(self.bounds_min().max(other.bounds_min()), self.bounds_max().min(other.bounds_max()))
+        RectangleGeometry::intersect_or_empty(self, other)
     }
     /// None if any rectangle is empty
     pub fn intersect(self, other: Self) -> Option<Self>
     where
         Vector<T, N>: Max + Min,
     {
-        let intersect = self.intersect_or_empty(other);
-        if intersect.is_empty() { None } else { Some(intersect) }
+        RectangleGeometry::intersect(self, other)
     }
 }
 
@@ -578,7 +577,14 @@ where
     T: Number,
 {
     pub fn from_pos_to_pos(start_pos: Vector<T, N>, end_pos: Vector<T, N>) -> Self {
-        Self::new(start_pos, (end_pos - start_pos).map_with(zero(), |a, b| a.max_partial(b)))
+        let size = end_pos.map_with(start_pos, |end, start| {
+            if end < start {
+                T::ZERO
+            } else {
+                (end - start).max_partial(T::ZERO)
+            }
+        });
+        Self::new(start_pos, size)
     }
 }
 

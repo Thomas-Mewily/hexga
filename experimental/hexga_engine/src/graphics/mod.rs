@@ -20,14 +20,14 @@ pub use graphics_ctx::*;
 pub mod prelude {
     //pub(crate) use super::{Graphics, GpuEvent, wgpu};
     pub(crate) use super::graphics_ctx::Graphics;
-    pub use super::draw::{Circle, Ellipse, Line, Quad};
+    pub use super::draw::{DrawCircle, DrawEllipse, DrawLine, DrawQuad};
     pub use super::pen::Draw;
     pub use super::traits::*;
     pub use hexga_graphics::prelude::*;
 }
 
 pub mod traits {
-    pub use super::draw::{Drawable, UpdateAndDraw};
+    pub use super::draw::{Drawable, Drawer, UpdateAndDraw};
     pub(crate) use super::graphics_ctx::ExternLibConvert;
     pub use hexga_graphics::traits::*;
 }

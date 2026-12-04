@@ -115,6 +115,26 @@ where
     }
 }
 
+/// The identity value for an operation, such as composing rotations or transforms.
+///
+/// The value normally has the implementing type. A layout can specify the
+/// identity of its associated storage type instead. Types that implement
+/// [`One`] automatically use their multiplicative unit as their identity.
+///
+/// ```
+/// use hexga_number::prelude::*;
+///
+/// const IDENTITY: u32 = <u32 as IdentityValue>::IDENTITY;
+/// assert_eq!(IDENTITY, u32::ONE);
+/// ```
+pub trait IdentityValue<Value = Self> {
+    const IDENTITY: Value;
+}
+
+impl<T: One> IdentityValue for T {
+    const IDENTITY: Self = Self::ONE;
+}
+
 /// Define the `1` representation : The neutral element of the multiplication such that `x * X::ONE = x`
 pub trait One: Sized {
     /// The neutral element of the multiplication such that `x * X::ONE = x`

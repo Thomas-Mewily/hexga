@@ -32,8 +32,14 @@
 //! - [`Crop`] trait for cropping operations
 use super::*;
 
+mod bound;
+pub use bound::*;
+
 mod typedef;
 pub use typedef::*;
+
+mod geometry;
+pub use geometry::RectangleGeometry;
 
 mod iter;
 pub use iter::*;
@@ -42,10 +48,17 @@ mod rectangle;
 pub use rectangle::*;
 
 pub mod prelude {
-    pub use super::*;
-    pub use super::{rectangle::Rectangle, typedef::*};
+    pub use super::{
+        bound::RectangleBound,
+        iter::RectangleIter,
+        rectangle::{Rectangle, RectangleOf, RectangleOfWithDefault},
+        typedef::*,
+    };
 }
 
 pub mod traits {
-    pub use super::rectangle::{Crop, GetRectangle, GetSize, SetRectangle, SetSize};
+    pub use super::{
+        geometry::RectangleGeometry,
+        rectangle::{Crop, GetRectangle, GetSize, SetRectangle, SetSize},
+    };
 }

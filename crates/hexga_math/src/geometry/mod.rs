@@ -6,10 +6,14 @@ use vector::*;
 pub mod matrix;
 use matrix::*;
 
+pub mod circle;
+pub mod line;
+
+mod orientation;
+pub use orientation::*;
+
 pub mod rectangle;
 use rectangle::*;
-
-
 
 pub mod transform;
 use transform::*;
@@ -22,20 +26,26 @@ use coefficient::*;
 
 pub(crate) mod _prelude {
     pub use super::{
-        angle::{Angle, AngleOf},
-        coefficient::Coef,
+        angle::prelude::*,
+        circle::prelude::*,
+        coefficient::prelude::*,
+        line::prelude::*,
         matrix::prelude::*,
+        orientation::prelude::*,
         rectangle::prelude::*,
+        transform::prelude::*,
         vector::prelude::*,
     };
 }
 
 pub(crate) mod _traits {
     pub use super::{
-        angle::{ToAngle, ToAngleComposite},
+        angle::traits::*,
+        line::traits::*,
         matrix::traits::*,
-        rectangle::prelude::*,
-        transform::*,
+        orientation::traits::*,
+        rectangle::traits::*,
+        transform::traits::*,
         vector::traits::*,
     };
 }

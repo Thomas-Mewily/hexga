@@ -431,8 +431,8 @@ impl<T, const N: usize> MatrixSquare<T, N>
 where
     T: One + Zero + Copy,
 {
-    /// Same as [`One`]
-    pub const IDENTITY: Self = Self::ONE;
+    /// Same as [`One::ONE`].
+    pub const IDENTITY: Self = <Self as IdentityValue>::IDENTITY;
 }
 
 impl<T, const N: usize> One for MatrixSquare<T, N>
