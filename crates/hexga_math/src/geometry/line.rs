@@ -3,6 +3,7 @@ use super::*;
 pub type Line<T, const N: usize> = LineOf<Vector<T, N>>;
 pub type Ray<T, const N: usize> = RayOf<Vector<T, N>>;
 pub type Segment<T, const N: usize> = SegmentOf<Vector<T, N>>;
+pub type LineRange<T, const N: usize> = LineRangeOf<Line<T, N>, Ray<T, N>, Segment<T,N>>;
 
 /// A line through two points, extending infinitely in both directions.
 #[math_vec]
@@ -25,139 +26,221 @@ pub struct SegmentOf<T> {
     pub to: T,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub enum EdgeBound {
-    Included,
-    /// The line extends infinitely beyond this point.
-    Unbounded,
+pub enum LineRangeOf<L,R,S> {
+    Line(L),
+    Ray(R),
+    Segment(S),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+impl<L,R,S> LineRangeOf<L,R,S>
+{
+    pub fn as_ref<'a>(&'a self) -> LineRangeOf<&'a L, &'a R, &'a S> 
+    {
+        match self
+        {
+            LineRangeOf::Line(v) => LineRangeOf::Line(v),
+            LineRangeOf::Ray(v) => LineRangeOf::Ray(v),
+            LineRangeOf::Segment(v) => LineRangeOf::Segment(v),
+        }
+    }
+
+    pub fn as_mut<'a>(&'a mut self) -> LineRangeOf<&'a mut L, &'a mut R, &'a mut S> 
+    {
+        match self
+        {
+            LineRangeOf::Line(v) => LineRangeOf::Line(v),
+            LineRangeOf::Ray(v) => LineRangeOf::Ray(v),
+            LineRangeOf::Segment(v) => LineRangeOf::Segment(v),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct LineEdge<T, const N: usize> {
-    pub pos: Vector<T, N>,
-    pub bounded: EdgeBound,
+pub enum LineBound<T, const N: usize>
+{
+    Included(Vector<T, N>),
+    Unbounded(Vector<T, N>),
 }
-
-impl<T, const N: usize> LineEdge<T, N> {
-    pub const fn new(pos: Vector<T, N>, bounded: EdgeBound) -> Self {
-        Self { pos, bounded }
+impl<T, const N: usize>  LineBound<T, N>
+{
+    pub fn pos(self) -> Vector<T, N>
+    {
+        match self
+        {
+            LineBound::Included(vector) => vector,
+            LineBound::Unbounded(vector) => vector,
+        }
     }
-}
 
-impl<T, const N: usize> Deref for LineEdge<T, N> {
-    type Target = Vector<T, N>;
+    pub fn is_included(&self) -> bool { match self  {
+        LineBound::Included(_) => true,
+        LineBound::Unbounded(_) => false,
+    }}
 
-    fn deref(&self) -> &Self::Target {
-        &self.pos
-    }
-}
-
-impl<T, const N: usize> DerefMut for LineEdge<T, N> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.pos
-    }
-}
-
-/// A line whose endpoints can each be finite or unbounded.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct LineBound<T, const N: usize> {
-    pub from: LineEdge<T, N>,
-    pub to: LineEdge<T, N>,
-}
-
-impl<T, const N: usize> LineBound<T, N> {
-    pub const fn new(from: LineEdge<T, N>, to: LineEdge<T, N>) -> Self {
-        Self { from, to }
-    }
+    pub fn is_unbounded(&self) -> bool { match self  {
+        LineBound::Included(_) => false,
+        LineBound::Unbounded(_) => true,
+    }}
 }
 
 /// Shared geometry for lines, rays, and segments.
-pub trait LineLike<T, const N: usize> {
-    fn from_pos(&self) -> &Vector<T, N>;
-    fn to_pos(&self) -> &Vector<T, N>;
-    fn edge_bounds(&self) -> (EdgeBound, EdgeBound);
+pub trait LineBounds<T, const N: usize>  : Into<LineRange<T,N>>
+    where T: Number
+{
+    fn start_bound(&self) -> LineBound<T,N>;
+    fn end_bound(&self) -> LineBound<T,N>;
 
-    /// The displacement from the first defining point to the second.
+    fn from_pos(&self) -> Vector<T, N> { self.start_bound().pos() }
+    fn to_pos(&self) -> Vector<T, N> { self.end_bound().pos() }
+
     fn direction(&self) -> Vector<T, N>
-    where
-        T: Copy + Sub<Output = T>,
     {
-        *self.to_pos() - *self.from_pos()
+        self.to_pos() - self.from_pos()
     }
 
-    /// Preserves the defining points and the finite or infinite extent of each edge.
-    ///
-    /// ```
-    /// use hexga_math::{line::EdgeBound, prelude::*};
-    ///
-    /// let start = vec2(1., 2.);
-    /// let through = vec2(4., 6.);
-    /// assert_eq!(Line::new(start, through).edge_bounds(), (EdgeBound::Unbounded, EdgeBound::Unbounded));
-    /// assert_eq!(Segment::new(start, through).edge_bounds(), (EdgeBound::Included, EdgeBound::Included));
-    ///
-    /// let ray = Ray::new(start, through).to_line_bound();
-    /// assert_eq!(ray.edge_bounds(), (EdgeBound::Included, EdgeBound::Unbounded));
-    /// assert_eq!(*ray.from, start);
-    /// assert_eq!(ray.direction(), vec2(3., 4.));
-    /// ```
-    fn to_line_bound(&self) -> LineBound<T, N>
-    where
-        T: Copy,
+    fn direction_normalized(&self) -> Vector<T, N>
+        where T: Float
     {
-        let (from, to) = self.edge_bounds();
-        LineBound::new(LineEdge::new(*self.from_pos(), from), LineEdge::new(*self.to_pos(), to))
+        self.direction().normalized()
     }
 }
 
-macro_rules! impl_line_like {
-    ($shape:ident, $from:ident, $to:ident) => {
+pub trait SetLineBounds<T, const N: usize>  : LineBounds<T,N>
+    where T: Number
+{
+    fn set_from_pos(&mut self, from_pos: Vector<T, N>);
+    fn set_to_pos(&mut self, to_pos: Vector<T, N>);
+}
+
+macro_rules! impl_line_bounds {
+    ($shape:ident, $variant:ident, $from:ident, $to:ident) => {
         impl<T> $shape<T> {
             pub const fn new(from: T, to: T) -> Self {
                 Self { from, to }
             }
         }
 
-        impl<T, const N: usize> LineLike<T, N> for $shape<Vector<T, N>> {
-            fn from_pos(&self) -> &Vector<T, N> {
-                &self.from
+        impl<T, const N: usize> From<$shape<Vector<T, N>>> for LineRange<T, N> {
+            fn from(value: $shape<Vector<T, N>>) -> Self {
+                LineRangeOf::$variant(value)
+            }
+        }
+
+        impl<T, const N: usize> LineBounds<T, N> for $shape<Vector<T, N>>
+        where
+            T: Number,
+        {
+            fn start_bound(&self) -> LineBound<T, N> {
+                LineBound::$from(self.from)
+            }
+            fn end_bound(&self) -> LineBound<T, N> {
+                LineBound::$to(self.to)
             }
 
-            fn to_pos(&self) -> &Vector<T, N> {
-                &self.to
+            fn from_pos(&self) -> Vector<T, N> {
+                self.from
             }
+            fn to_pos(&self) -> Vector<T, N> {
+                self.to
+            }
+        }
 
-            fn edge_bounds(&self) -> (EdgeBound, EdgeBound) {
-                (EdgeBound::$from, EdgeBound::$to)
+        impl<T, const N: usize> SetLineBounds<T, N> for $shape<Vector<T, N>>
+        where
+            T: Number,
+        {
+            fn set_from_pos(&mut self, from_pos: Vector<T, N>) {
+                self.from = from_pos;
+            }
+            fn set_to_pos(&mut self, to_pos: Vector<T, N>) {
+                self.to = to_pos;
             }
         }
     };
 }
 
-impl_line_like!(LineOf, Unbounded, Unbounded);
-impl_line_like!(RayOf, Included, Unbounded);
-impl_line_like!(SegmentOf, Included, Included);
+impl_line_bounds!(LineOf, Line, Unbounded, Unbounded);
+impl_line_bounds!(RayOf, Ray, Included, Unbounded);
+impl_line_bounds!(SegmentOf, Segment, Included, Included);
 
-impl<T, const N: usize> LineLike<T, N> for LineBound<T, N> {
-    fn from_pos(&self) -> &Vector<T, N> {
-        &self.from.pos
+impl<T, const N: usize> LineBounds<T, N> for LineRange<T, N>
+where
+    T: Number,
+{
+    fn start_bound(&self) -> LineBound<T, N> {
+        match self {
+            LineRangeOf::Line(v) => v.start_bound(),
+            LineRangeOf::Ray(v) => v.start_bound(),
+            LineRangeOf::Segment(v) => v.start_bound(),
+        }
     }
-
-    fn to_pos(&self) -> &Vector<T, N> {
-        &self.to.pos
+    fn end_bound(&self) -> LineBound<T, N> {
+        match self {
+            LineRangeOf::Line(v) => v.end_bound(),
+            LineRangeOf::Ray(v) => v.end_bound(),
+            LineRangeOf::Segment(v) => v.end_bound(),
+        }
     }
+}
 
-    fn edge_bounds(&self) -> (EdgeBound, EdgeBound) {
-        (self.from.bounded, self.to.bounded)
+impl<T, const N: usize> SetLineBounds<T, N> for LineRange<T, N>
+where
+    T: Number,
+{
+    fn set_from_pos(&mut self, from_pos: Vector<T, N>) {
+        match self {
+            LineRangeOf::Line(v) => v.set_from_pos(from_pos),
+            LineRangeOf::Ray(v) => v.set_from_pos(from_pos),
+            LineRangeOf::Segment(v) => v.set_from_pos(from_pos),
+        }
+    }
+    fn set_to_pos(&mut self, to_pos: Vector<T, N>) {
+        match self {
+            LineRangeOf::Line(v) => v.set_to_pos(to_pos),
+            LineRangeOf::Ray(v) => v.set_to_pos(to_pos),
+            LineRangeOf::Segment(v) => v.set_to_pos(to_pos),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_bounds() {
+        let ray = Ray::new(vec2i(1, 2), vec2i(4, 6));
+        assert_eq!(ray.start_bound(), LineBound::Included(vec2i(1, 2)));
+        assert_eq!(ray.end_bound(), LineBound::Unbounded(vec2i(4, 6)));
+        assert_eq!(ray.direction(), vec2i(3, 4));
+        assert!(ray.start_bound().is_included());
+        assert!(ray.end_bound().is_unbounded());
+
+        let range: LineRange<int, 2> = ray.into();
+        assert_eq!(range, LineRangeOf::Ray(ray));
+        assert_eq!(range.start_bound(), ray.start_bound());
+        assert_eq!(range.end_bound(), ray.end_bound());
+        assert_eq!(range.direction(), ray.direction());
+
+        let mut range = range;
+        range.set_from_pos(vec2i(0, 0));
+        range.set_to_pos(vec2i(5, 5));
+        assert_eq!(range, LineRangeOf::Ray(Ray::new(vec2i(0, 0), vec2i(5, 5))));
+
+        let segment = Segment::new(vec2i(0, 0), vec2i(2, 0));
+        assert!(segment.end_bound().is_included());
+        let line = Line::new(vec2i(0, 0), vec2i(2, 0));
+        assert!(line.start_bound().is_unbounded());
     }
 }
 
 pub mod prelude {
-    pub use super::{Line, Ray, Segment};
+    pub use super::{Line, LineBound, LineRange, LineRangeOf, Ray, Segment};
 }
 
 pub mod traits {
-    pub use super::LineLike;
+    pub use super::{LineBounds, SetLineBounds};
 }
