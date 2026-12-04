@@ -396,7 +396,12 @@ where
 }
 
 pub mod prelude {
-    pub use super::{Line, Ray, Segment};
+    pub use super::{
+        Line, Ray, Segment,
+        Line1, Line2, Line3, Line4,
+        Ray1, Ray2, Ray3, Ray4,
+        Segment1, Segment2, Segment3, Segment4,
+    };
 }
 
 pub mod traits {
