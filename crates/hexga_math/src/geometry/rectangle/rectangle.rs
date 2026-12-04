@@ -435,7 +435,8 @@ impl<T> RectangleOf<T> {
 ///
 /// `subrect` is in the coordinates of [`GetRectangle::rect`]: relative to the view for a grid view (its `pos` is zero).
 ///
-/// Implemented for every [`GetRectangle`] + [`SetRectangle`]: cropping sets the rectangle to a sub rectangle of it.
+/// Implemented for every [`GetRectangle`] + [`SetRectangle`]: cropping sets the rectangle to a sub rectangle of it,
+/// through [`SetRectangle::set_rect_cropped`].
 pub trait Crop<T, const N: usize>: GetRectangle<T, N> + SetRectangle<T, N> + Sized
 where
     T: Number,
@@ -445,8 +446,8 @@ where
     /// The sub rectangle will always be inside the current rectangle.
     /// If the sub rectangle is outside or partially outside the current view, it will be intersected with the current rectangle.
     fn crop(&mut self, subrect: Rectangle<T, N>) {
-        let rect = self.rect().intersect_or_empty(subrect);
-        unsafe { self.crop_unchecked(rect) }
+        let current = self.rect();
+        unsafe { self.set_rect_cropped(current, subrect) }
     }
 
     /// Crop the current rectangle to the given sub rectangle.
@@ -457,7 +458,8 @@ where
     ///
     /// `subrect` must be inside [`GetRectangle::rect`] (see [`SetRectangle::set_rect_unchecked`]).
     unsafe fn crop_unchecked(&mut self, subrect: Rectangle<T, N>) {
-        unsafe { self.set_rect_unchecked(subrect) }
+        let current = self.rect();
+        unsafe { self.set_rect_cropped(current, subrect) }
     }
 
     /// Crop the current rectangle to the given sub rectangle.
@@ -948,6 +950,19 @@ where
     ///
     /// `rect` must be a rectangle that [`Self::set_rect`] would accept.
     unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<T, N>) { self.set_rect(rect); }
+
+    /// Crops the rectangle `current` to `subrect`: called by [`Crop::crop`] and [`Crop::crop_unchecked`].
+    ///
+    /// Sets the intersection of both by default. Override it when the intersection alone isn't enough to know what is
+    /// left: with closed intervals (a spatial, where touching counts), a `subrect` outside of `current` and one touching
+    /// it can give the same intersection of size zero, but only the second one still touches something.
+    ///
+    /// # Safety
+    ///
+    /// `current` must be [`GetRectangle::rect`].
+    unsafe fn set_rect_cropped(&mut self, current: Rectangle<T, N>, subrect: Rectangle<T, N>) {
+        unsafe { self.set_rect_unchecked(current.intersect_or_empty(subrect)) }
+    }
 }
 
 /*

@@ -9,8 +9,8 @@ use super::*;
 ///
 /// For entities that move often, [`SpatialOf`] moves them less often in the index.
 ///
-/// The entities are stored in a [`GenVec`]: their id is a generational index.
-/// Serialized as this [`GenVec`] only: the acceleration is an implementation detail, rebuilt when deserializing.
+/// The entities are stored in a [`GenVecOf`]: their id is a generational index.
+/// Serialized as this [`GenVecOf`] only: the acceleration is an implementation detail, rebuilt when deserializing.
 ///
 /// ```
 /// use hexga_core::prelude::*;
@@ -32,10 +32,10 @@ use super::*;
 /// assert_eq!(world.query_point(vec2(10., 1.)).count(), 2);
 /// assert_eq!(world.remove(tree).map(|e| e.value), Some("tree"));
 /// ```
-pub type SpatialRectOf<T, P, const N: usize, A = SpatialAccelerationDefault> = SpatialEntitiesOf<SpatialEntityRect<T, P, N>, P, N, A>;
+pub type SpatialRectOf<T, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation> = SpatialEntitiesOf<SpatialEntityRect<T, P, N>, P, N, A, Gen>;
 
 /// The id of an entity of a [`SpatialRectOf`]. It stays valid until the entity is removed, also after a serialization.
-pub type SpatialRectID<T, P, const N: usize> = GenID<SpatialEntityRect<T, P, N>>;
+pub type SpatialRectID<T, P, const N: usize, Gen = Generation> = GenIDOf<SpatialEntityRect<T, P, N>, Gen>;
 
 pub type SpatialRect<T, const N: usize, A = SpatialAccelerationDefault> = SpatialRectOf<T, float, N, A>;
 pub type SpatialRect1<T> = SpatialRect<T, 1>;

@@ -30,10 +30,10 @@ use super::*;
 /// }
 /// assert_eq!(frames, 10);
 /// ```
-pub type SpatialOf<T, P, const N: usize, A = SpatialAccelerationDefault> = SpatialEntitiesOf<SpatialEntity<T, P, N>, P, N, A>;
+pub type SpatialOf<T, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation> = SpatialEntitiesOf<SpatialEntity<T, P, N>, P, N, A, Gen>;
 
 /// The id of an entity of a [`SpatialOf`]. It stays valid until the entity is removed, also after a serialization.
-pub type SpatialID<T, P, const N: usize> = GenID<SpatialEntity<T, P, N>>;
+pub type SpatialID<T, P, const N: usize, Gen = Generation> = GenIDOf<SpatialEntity<T, P, N>, Gen>;
 
 /// With a custom precision `P`.
 pub type Spatial1Of<T, P, A = SpatialAccelerationDefault> = SpatialOf<T, P, 1, A>;
@@ -54,20 +54,21 @@ pub type Spatial2i<T> = SpatialInt<T, 2>;
 pub type Spatial3i<T> = SpatialInt<T, 3>;
 pub type Spatial4i<T> = SpatialInt<T, 4>;
 
-impl<T, P, const N: usize, A> SpatialOf<T, P, N, A>
+impl<T, P, const N: usize, A, Gen> SpatialOf<T, P, N, A, Gen>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
+    Gen: GenerationalIndex,
 {
     /// Inserts an entity moving about `speed` per second: the margin kept around it in the index.
-    pub fn insert_with_speed(&mut self, rect: Rectangle<P, N>, speed: P, value: T) -> SpatialID<T, P, N> {
+    pub fn insert_with_speed(&mut self, rect: Rectangle<P, N>, speed: P, value: T) -> SpatialID<T, P, N, Gen> {
         self.insert_entity(SpatialEntity::new(rect, value).with_speed(speed))
     }
-    pub fn speed(&self, id: SpatialID<T, P, N>) -> Option<P> {
+    pub fn speed(&self, id: SpatialID<T, P, N, Gen>) -> Option<P> {
         self.entity(id).map(|entity| entity.speed)
     }
     /// Changes the speed of the entity, and its margin in the index. Returns `false` if there is no such entity.
-    pub fn set_speed(&mut self, id: SpatialID<T, P, N>, speed: P) -> bool {
+    pub fn set_speed(&mut self, id: SpatialID<T, P, N, Gen>, speed: P) -> bool {
         self.update(id, |entity| entity.speed = speed)
     }
 }
