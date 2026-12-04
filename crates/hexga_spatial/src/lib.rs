@@ -12,7 +12,8 @@ use hexga_encoding::{DeducedExtension, MediaType};
 use rayon::prelude::*;
 use hexga_generational::{
     gen_id::{GenID, GenIDOf, Generation, GenerationalIndex},
-    gen_seq::{GenSeqDisjointMut, GenVec, GenVecOf},
+    gen_seq::{GenVec, GenVecOf},
+    storage::{GenDisjointMut, GenStorage},
 };
 use std::cmp::Ordering;
 use std::collections::HashMap;

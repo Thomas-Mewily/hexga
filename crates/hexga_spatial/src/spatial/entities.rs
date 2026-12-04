@@ -16,15 +16,30 @@ pub use nearest::{SpatialEntitiesIntoNearest, SpatialEntitiesNearest, SpatialEnt
 /// - `A`: how the queries are accelerated, a zero sized marker ([`SpatialAccelerationDefault`] by default, [`SpatialHashGrid`], [`SpatialTreeBi`], [`SpatialTreeR`], [`SpatialLinear`]).
 /// - `Gen`: the generation of the ids ([`Generation`] by default).
 ///
-/// The entities are stored in a [`GenVecOf`]: their id is a generational index.
-/// Serialized as this [`GenVecOf`] only: the acceleration is an implementation detail, rebuilt when deserializing.
-pub struct SpatialEntitiesOf<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation>
+/// - `Storage`: a [`GenStorage`] implementation. Defaults to [`GenVecOf`].
+///
+/// The acceleration is rebuilt from the stored entities when deserializing.
+///
+/// ```
+/// use hexga_generational::prelude::GenVecDense;
+/// use hexga_math::prelude::*;
+/// use hexga_spatial::{prelude::*, spatial::SpatialLinear};
+///
+/// type Entity = SpatialEntityRect<&'static str, float, 2>;
+/// type World = SpatialEntitiesOf<Entity, float, 2, SpatialLinear, u32, GenVecDense<Entity>>;
+/// let mut world = World::new();
+/// let id = world.insert(rect2(0., 0., 2., 2.), "entity");
+/// assert_eq!(world.query_point(vec2(1., 1.)).next().unwrap().key, id);
+/// ```
+pub struct SpatialEntitiesOf<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
-    entities: GenVecOf<E, Gen>,
+    entities: Storage,
+    entity_type: PhantomData<fn() -> (E, Gen)>,
     /// The rectangle of each slot in the index, when the entities have a margin ([`ISpatialEntity::HAS_MARGIN`]).
     indexed: Vec<Rectangle<P, N>>,
     index: A::Index<P, N>,
@@ -97,33 +112,35 @@ fn reindex<P, const N: usize, I>(
     }
 }
 
-impl<E, P, const N: usize, A, Gen> SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     pub fn new() -> Self {
-        Self::from_entities(GenVecOf::new())
+        Self::from_entities(Storage::default())
     }
 
     /// Without entity, with this acceleration index: its settings, like the size of the cells of a
     /// [`SpatialHashGridRuntime`].
     pub fn with_index(index: A::Index<P, N>) -> Self {
-        Self::from_entities_with_index(GenVecOf::new(), index)
+        Self::from_entities_with_index(Storage::default(), index)
     }
 
     /// Builds the acceleration for the entities, keeping their ids.
-    pub fn from_entities(entities: GenVecOf<E, Gen>) -> Self {
+    pub fn from_entities(entities: Storage) -> Self {
         Self::from_entities_with_index(entities, Default::default())
     }
 
     /// Builds the acceleration for the entities in this index (emptied first), keeping their ids.
-    pub fn from_entities_with_index(entities: GenVecOf<E, Gen>, mut index: A::Index<P, N>) -> Self {
+    pub fn from_entities_with_index(entities: Storage, mut index: A::Index<P, N>) -> Self {
         index.clear();
         let mut spatial = Self {
             entities,
+            entity_type: PhantomData,
             indexed: Vec::new(),
             index,
         };
@@ -136,7 +153,7 @@ where
         }
         spatial
     }
-    pub fn into_entities(self) -> GenVecOf<E, Gen> {
+    pub fn into_entities(self) -> Storage {
         self.entities
     }
 
@@ -151,7 +168,7 @@ where
         *self = Self::from_entities_with_index(entities, index);
     }
     /// The entities, read only: their rectangle changes with [`Self::set_rect`].
-    pub fn entities(&self) -> &GenVecOf<E, Gen> {
+    pub fn entities(&self) -> &Storage {
         &self.entities
     }
 
@@ -226,39 +243,39 @@ where
         slots
     }
 
-    /// The entities containing the point (their border included), ordered by their slot in the [`GenVecOf`].
-    pub fn query_point(&self, pos: Vector<P, N>) -> SpatialEntitiesIter<'_, E, P, N, Gen> {
+    /// The entities containing the point (their border included), ordered by slot.
+    pub fn query_point(&self, pos: Vector<P, N>) -> SpatialEntitiesIter<'_, E, P, N, Gen, Storage> {
         let mut view = self.view();
         view.crop(Rectangle::new(pos, Vector::ZERO));
         view.into_iter()
     }
 
     /// Every entity, the nearest to `point` first (see [`SpatialEntitiesView::into_nearest`]).
-    pub fn nearest(&self, point: Vector<P, N>) -> SpatialEntitiesNearest<'_, E, P, N, A, Gen> {
+    pub fn nearest(&self, point: Vector<P, N>) -> SpatialEntitiesNearest<'_, E, P, N, A, Gen, Storage> {
         self.view().into_nearest(point)
     }
     /// Every entity, the nearest to `point` first: their value can change (see [`SpatialEntitiesViewMut::into_nearest`]).
-    pub fn nearest_mut(&mut self, point: Vector<P, N>) -> SpatialEntitiesNearestMut<'_, E, P, N, A, Gen> {
+    pub fn nearest_mut(&mut self, point: Vector<P, N>) -> SpatialEntitiesNearestMut<'_, E, P, N, A, Gen, Storage> {
         self.view_mut().into_nearest(point)
     }
     /// Every entity, the nearest to `point` first: their value and their rectangle can change
     /// (see [`SpatialEntitiesViewMove::into_nearest`]).
-    pub fn nearest_move(&mut self, point: Vector<P, N>) -> SpatialEntitiesNearestMove<'_, E, P, N, A, Gen> {
+    pub fn nearest_move(&mut self, point: Vector<P, N>) -> SpatialEntitiesNearestMove<'_, E, P, N, A, Gen, Storage> {
         self.view_move().into_nearest(point)
     }
     /// Every entity moved out, the nearest to `point` first (by the distance to its rectangle, `0` inside it, then by
     /// slot). Lazy: only the entities given are looked for.
-    pub fn into_nearest(self, point: Vector<P, N>) -> SpatialEntitiesIntoNearest<E, P, N, A, Gen> {
+    pub fn into_nearest(self, point: Vector<P, N>) -> SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage> {
         SpatialEntitiesIntoNearest::new(self, point)
     }
 
     pub fn ids(&self) -> impl Iterator<Item = GenIDOf<E, Gen>> {
-        self.entities.ids()
+        self.entities.iter().map(|(id, _)| id)
     }
 
     /// The smallest rectangle containing every entity, `None` when there is none.
     pub fn bounding_box(&self) -> Option<Rectangle<P, N>> {
-        self.entities.values().map(|entity| entity.rect()).reduce(rect_union)
+        self.entities.iter().map(|(_, entity)| entity.rect()).reduce(rect_union)
     }
 }
 
@@ -291,77 +308,83 @@ where
     SpatialEntry::with_bounding_box(id, entity.into_value(), rect, rect)
 }
 
-/// Every entity with its id, by slot.
-impl<'a, E, P, const N: usize, A, Gen> IntoIterator for &'a SpatialEntitiesOf<E, P, N, A, Gen>
+/// Every entity with its id, in storage order.
+impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for &'a SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type Item = SpatialEntryRef<'a, GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
-    type IntoIter = std::iter::Map<<&'a GenVecOf<E, Gen> as IntoIterator>::IntoIter, fn((GenIDOf<E, Gen>, &'a E)) -> Self::Item>;
+    type IntoIter = std::iter::Map<Storage::Iter<'a>, fn((GenIDOf<E, Gen>, &'a E)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        (&self.entities).into_iter().map(entry_ref as fn((GenIDOf<E, Gen>, &'a E)) -> Self::Item)
+        self.entities.iter().map(entry_ref as fn((GenIDOf<E, Gen>, &'a E)) -> Self::Item)
     }
 }
-/// Every entity with its id, by slot. Its rectangle is read only (see [`SpatialEntitiesOf::set_rect`]).
-impl<'a, E, P, const N: usize, A, Gen> IntoIterator for &'a mut SpatialEntitiesOf<E, P, N, A, Gen>
+/// Every entity with its id, in storage order. Its rectangle is read only (see [`SpatialEntitiesOf::set_rect`]).
+impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type Item = SpatialEntryMut<'a, GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
-    type IntoIter = std::iter::Map<<&'a mut GenVecOf<E, Gen> as IntoIterator>::IntoIter, fn((GenIDOf<E, Gen>, &'a mut E)) -> Self::Item>;
+    type IntoIter = std::iter::Map<Storage::IterMut<'a>, fn((GenIDOf<E, Gen>, &'a mut E)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        (&mut self.entities).into_iter().map(entry_mut as fn((GenIDOf<E, Gen>, &'a mut E)) -> Self::Item)
+        self.entities.iter_mut().map(entry_mut as fn((GenIDOf<E, Gen>, &'a mut E)) -> Self::Item)
     }
 }
-/// Every entity moved out, with its id and its rectangle (its hitbox), by slot.
-impl<E, P, const N: usize, A, Gen> IntoIterator for SpatialEntitiesOf<E, P, N, A, Gen>
+/// Every entity moved out, with its id and hitbox, in storage order.
+impl<E, P, const N: usize, A, Gen, Storage> IntoIterator for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type Item = SpatialEntry<GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
-    type IntoIter = std::iter::Map<<GenVecOf<E, Gen> as IntoIterator>::IntoIter, fn((GenIDOf<E, Gen>, E)) -> Self::Item>;
+    type IntoIter = std::iter::Map<Storage::IntoIter, fn((GenIDOf<E, Gen>, E)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.entities.into_iter().map(entry_owned as fn((GenIDOf<E, Gen>, E)) -> Self::Item)
     }
 }
 
-impl<E, P, const N: usize, A, Gen> Default for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Default for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn default() -> Self {
         Self {
-            entities: GenVecOf::new(),
+            entities: Storage::default(),
+            entity_type: PhantomData,
             indexed: Vec::new(),
             index: Default::default(),
         }
     }
 }
 
-impl<E, P, const N: usize, A, Gen> Clone for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Clone for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
-    E: Clone,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen> + Clone,
 {
     fn clone(&self) -> Self {
         Self {
             entities: self.entities.clone(),
+            entity_type: PhantomData,
             indexed: self.indexed.clone(),
             index: self.index.clone(),
         }
@@ -369,36 +392,39 @@ where
 }
 
 /// Compares the entities and their id, not how they are accelerated.
-impl<E, P, const N: usize, A, Gen> PartialEq for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> PartialEq for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: PartialEq,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn eq(&self, other: &Self) -> bool {
-        self.entities.iter().eq(other.entities.iter())
+        self.entities.len() == other.entities.len() && self.entities.iter().all(|(id, entity)| other.entities.get(id) == Some(entity))
     }
 }
 
-impl<E, P, const N: usize, A, Gen> fmt::Debug for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> fmt::Debug for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: fmt::Debug,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_map().entries(self.entities.iter()).finish()
     }
 }
 
-impl<E, P, const N: usize, A, Gen> FromIterator<(Rectangle<P, N>, E::Value)> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> FromIterator<(Rectangle<P, N>, E::Value)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn from_iter<I: IntoIterator<Item = (Rectangle<P, N>, E::Value)>>(iter: I) -> Self {
         let mut spatial = Self::new();
@@ -406,12 +432,13 @@ where
         spatial
     }
 }
-impl<E, P, const N: usize, A, Gen> Extend<(Rectangle<P, N>, E::Value)> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Extend<(Rectangle<P, N>, E::Value)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn extend<I: IntoIterator<Item = (Rectangle<P, N>, E::Value)>>(&mut self, iter: I) {
         for (rect, value) in iter {
@@ -420,21 +447,23 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen> Length for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Length for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn len(&self) -> usize {
         self.entities.len()
     }
 }
-impl<E, P, const N: usize, A, Gen> Clear for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Clear for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn clear(&mut self) {
         self.entities.clear();
@@ -443,12 +472,13 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen> CollectionIndex<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> CollectionIndex<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type Output = E::Value;
     type Ref<'a>
@@ -457,12 +487,13 @@ where
         Self: 'a,
         Self::Output: 'a;
 }
-impl<E, P, const N: usize, A, Gen> CollectionIndexMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> CollectionIndexMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type RefMut<'a>
         = &'a mut E::Value
@@ -471,12 +502,13 @@ where
         Self::Output: 'a;
 }
 /// The value of the entity: its rectangle changes with [`SpatialEntitiesOf::set_rect`].
-impl<E, P, const N: usize, A, Gen> Get<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Get<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn get<'a>(&'a self, id: GenIDOf<E, Gen>) -> Option<Self::Ref<'a>>
     where
@@ -486,12 +518,13 @@ where
     }
 }
 /// The value of the entity: its rectangle changes with [`SpatialEntitiesOf::set_rect`].
-impl<E, P, const N: usize, A, Gen> GetMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> GetMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn get_mut<'a>(&'a mut self, id: GenIDOf<E, Gen>) -> Option<Self::RefMut<'a>>
     where
@@ -500,28 +533,30 @@ where
         self.entities.get_mut(id).map(|entity| entity.value_mut())
     }
 }
-impl<E, P, const N: usize, A, Gen> GetManyMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> GetManyMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     fn try_get_many_mut<'a, const K: usize>(&'a mut self, ids: [GenIDOf<E, Gen>; K]) -> Result<[Self::RefMut<'a>; K], ManyMutError>
     where
         Self::Output: 'a,
     {
-        let entities = GetManyMut::try_get_many_mut(&mut self.entities, ids)?;
+        let entities = self.entities.try_get_many_values_mut(ids)?;
         Ok(entities.map(|entity| entity.value_mut()))
     }
 }
 /// Panics if there is no such entity.
-impl<E, P, const N: usize, A, Gen> Index<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Index<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type Output = E::Value;
     #[track_caller]
@@ -530,24 +565,26 @@ where
     }
 }
 /// Panics if there is no such entity.
-impl<E, P, const N: usize, A, Gen> IndexMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> IndexMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     #[track_caller]
     fn index_mut(&mut self, id: GenIDOf<E, Gen>) -> &mut E::Value {
         self.get_mut_or_panic(id)
     }
 }
-impl<E, P, const N: usize, A, Gen> Remove<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Remove<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
 {
     type Output = E;
     fn remove(&mut self, id: GenIDOf<E, Gen>) -> Option<E> {
@@ -555,15 +592,14 @@ where
     }
 }
 
-/// Serialized as its [`GenVecOf`] of entities only: how it is accelerated doesn't change the format.
+/// Serializes the storage. The acceleration does not affect the format.
 #[cfg(feature = "serde")]
-impl<E, P, const N: usize, A, Gen> Serialize for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<E, P, const N: usize, A, Gen, Storage> Serialize for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
-    E: Serialize,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    GenVecOf<E, Gen>: Serialize,
+    Storage: GenStorage<E, Gen> + Serialize,
 {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -574,18 +610,18 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, E, P, const N: usize, A, Gen> Deserialize<'de> for SpatialEntitiesOf<E, P, N, A, Gen>
+impl<'de, E, P, const N: usize, A, Gen, Storage> Deserialize<'de> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N> + Deserialize<'de>,
+    E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    GenVecOf<E, Gen>: Deserialize<'de>,
+    Storage: GenStorage<E, Gen> + Deserialize<'de>,
 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        GenVecOf::deserialize(deserializer).map(Self::from_entities)
+        Storage::deserialize(deserializer).map(Self::from_entities)
     }
 }

@@ -62,3 +62,33 @@ also make a Tick<V,T>{pub value: tickness: T}
 Tick<Line,float>::new(Line::default()).with_tickness(1.)
 
 Todo: iterate "face" for N dim ?
+
+
+In Math make a new struct also make a Tickness<V,T>{pub value: tickness: T}
+
+// to also support collision/nearest point from point/line/ray etc...
+
+Tickness<Line,float>::new(Line::default()).with_tickness(1.)
+
+Use tickness for DrawLine
+
+/// A segment between two points, with a thickness.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawLineOf< {
+    pub segment: Tickness<,
+    pub thickness: float,
+    pub color: Color,
+}
+
+Draw
+
+generic Line/Segemetn (not LineBound but add a policy if runtime of static)
+
+LineBound add => a policy if runtime bound or static generic.
+
+Tickness
+
+DrawLine should contains a Tick<Line> + Color (ie use the Tickness defined in math)
+
+make a generic DrawLineBound<Policty>
+
