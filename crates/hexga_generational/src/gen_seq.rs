@@ -1829,6 +1829,49 @@ where
     }
 }
 
+/// Uses the slice's pairwise check for small batches. For larger batches,
+/// sorting makes overlap detection O(N log N) and lets us split the slice
+/// safely while returning the entries in the original request order.
+fn get_many_entries_mut<T, Gen: GenerationalIndex, const N: usize>(
+    entries: &mut [Entry<T, Gen>],
+    indices: [usize; N],
+) -> Result<[&mut Entry<T, Gen>; N], ManyMutError> {
+    const PAIRWISE_LIMIT: usize = 16;
+    if N <= PAIRWISE_LIMIT {
+        return entries.try_get_many_mut(indices);
+    }
+
+    let mut sorted = core::array::from_fn::<_, N, _>(|position| (indices[position], position));
+    sorted.sort_unstable();
+
+    // Match the slice API: report whichever invalid request occurs first.
+    let first_out_of_bounds = indices.iter().position(|&index| index >= entries.len()).unwrap_or(N);
+    let first_overlap = sorted
+        .windows(2)
+        .filter(|pair| pair[0].0 == pair[1].0)
+        .map(|pair| pair[1].1)
+        .min()
+        .unwrap_or(N);
+    if first_overlap < first_out_of_bounds {
+        return Err(ManyMutError::OverlappingIndices);
+    }
+    if first_out_of_bounds < N {
+        return Err(ManyMutError::IndexOutOfBounds);
+    }
+
+    let mut result = [const { None }; N];
+    let mut tail = entries;
+    let mut start = 0;
+    for (index, position) in sorted {
+        let (_, at_index) = tail.split_at_mut(index - start);
+        let (entry, rest) = at_index.split_first_mut().expect("index was checked");
+        result[position] = Some(entry);
+        tail = rest;
+        start = index + 1;
+    }
+    Ok(result.map(Option::unwrap))
+}
+
 impl<T, Gen, C> GetManyMut<usize> for GenSeq<T, Gen, C>
 where
     C: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]>,
@@ -1839,41 +1882,11 @@ where
     where
         Self::Output: 'a,
     {
-        // TODO: check the SlotMap crate for a better implementation of any overlapping indices
-        // It is possible to it in O(n) be moving the value of the slot when iterating (thus, making the slot invalid),
-        // then move back the value to the original slot
-        //
-        // But because N is generally small, I keep it this way
-        //
-        // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
-        match self.values.as_mut().try_get_many_mut(indices).map(|entries| entries.map(|v| v.value_mut())) {
-            Ok(values) => {
-                if values.iter().any(|v| v.is_none()) {
-                    Err(ManyMutError::IndexOutOfBounds)
-                } else {
-                    Ok(values.map(|v| v.unwrap()))
-                }
-            }
-            Err(e) => Err(e),
+        let entries = get_many_entries_mut(self.values.as_mut(), indices)?;
+        if entries.iter().any(|entry| entry.is_vacant()) {
+            return Err(ManyMutError::IndexOutOfBounds);
         }
-    }
-
-    fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [usize; N]) -> Option<[Self::RefMut<'a>; N]>
-    where
-        Self::Output: 'a,
-    {
-        // TODO: check the SlotMap crate for a better implementation of any overlapping indices
-        // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
-        match self.values.as_mut().get_many_mut(indices).map(|entries| entries.map(|v| v.value_mut())) {
-            Some(values) => {
-                if values.iter().any(|v| v.is_none()) {
-                    None
-                } else {
-                    Some(values.map(|v| v.unwrap()))
-                }
-            }
-            None => None,
-        }
+        Ok(entries.map(|entry| entry.value_mut().unwrap()))
     }
 
     #[inline(always)]
@@ -1882,7 +1895,6 @@ where
     where
         Self::Output: 'a,
     {
-        // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
         unsafe { self.values.as_mut().get_many_unchecked_mut(indices).map(|v| v.value_mut().unwrap()) }
     }
 }
@@ -1951,48 +1963,11 @@ where
     where
         Self::Output: 'a,
     {
-        // Todo: use O(N) complexity to check the overlaping
-        // Check SlotMap imply that put tmp Free slot/entry in the current indices to
-
-        // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
-        match self.values.as_mut().try_get_many_mut(indices.map(|id| id.index())) {
-            Ok(values) => {
-                if values
-                    .iter()
-                    .enumerate()
-                    .any(|(index, v)| !v.have_value() || v.generation() != indices[index].generation())
-                {
-                    Err(std::slice::GetDisjointMutError::OverlappingIndices)
-                } else {
-                    Ok(values.map(|v| v.value_mut().unwrap()))
-                }
-            }
-            Err(e) => Err(e),
+        let entries = get_many_entries_mut(self.values.as_mut(), indices.map(|id| id.index()))?;
+        if entries.iter().zip(indices).any(|(entry, id)| entry.is_vacant() || entry.generation() != id.generation()) {
+            return Err(ManyMutError::OverlappingIndices);
         }
-    }
-
-    fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [GenIDOf<T, Gen>; N]) -> Option<[Self::RefMut<'a>; N]>
-    where
-        Self::Output: 'a,
-    {
-        // Todo: use O(N) complexity to check the overlaping
-        // Check SlotMap imply that put tmp Free slot/entry in the current indices to
-
-        // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
-        match self.values.as_mut().get_many_mut(indices.map(|id| id.index())) {
-            Some(values) => {
-                if values
-                    .iter()
-                    .enumerate()
-                    .any(|(index, v)| !v.have_value() || v.generation() != indices[index].generation())
-                {
-                    None
-                } else {
-                    Some(values.map(|v| v.value_mut().unwrap()))
-                }
-            }
-            None => None,
-        }
+        Ok(entries.map(|entry| entry.value_mut().unwrap()))
     }
 }
 
@@ -2045,15 +2020,6 @@ where
         Self::Output: 'a,
     {
         self.try_get_many_mut(indices.map(|idx| idx.typed::<T>()))
-    }
-
-    #[track_caller]
-    #[inline(always)]
-    fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [UntypedGenIDOf<Gen>; N]) -> Option<[Self::RefMut<'a>; N]>
-    where
-        Self::Output: 'a,
-    {
-        self.get_many_mut(indices.map(|idx| idx.typed::<T>()))
     }
 }
 
@@ -2433,6 +2399,41 @@ mod tests {
             *one += 10;
         }
         assert_eq!(g.values().copied().collect::<Vec<_>>(), [0, 11, 3, 14]);
+    }
+
+    #[test]
+    fn get_many_mut_preserves_order_for_large_batches() {
+        let mut seq = GenVec::new();
+        let ids = core::array::from_fn::<_, 32, _>(|index| seq.insert(index));
+        let ordered = core::array::from_fn::<_, 32, _>(|position| ids[31 - position]);
+
+        let values = seq.try_get_many_mut(ordered).unwrap();
+        for (position, value) in values.into_iter().enumerate() {
+            assert_eq!(*value, 31 - position);
+            *value += position;
+        }
+        assert!(seq.values().all(|&value| value == 31));
+        assert_eq!(seq.try_get_many_mut([] as [usize; 0]), Ok([]));
+    }
+
+    #[test]
+    fn get_many_mut_reports_invalid_indices_and_generations() {
+        let mut seq = GenVec::new();
+        let ids = core::array::from_fn::<_, 32, _>(|index| seq.insert(index));
+        let mut indices = core::array::from_fn::<_, 32, _>(|index| index);
+        indices[1] = indices[0];
+        indices[2] = 100;
+        assert_eq!(seq.try_get_many_mut(indices), Err(ManyMutError::OverlappingIndices));
+        indices.swap(1, 2);
+        assert_eq!(seq.try_get_many_mut(indices), Err(ManyMutError::IndexOutOfBounds));
+
+        seq.remove(ids[0]);
+        assert_eq!(seq.try_get_many_mut([0, 1]), Err(ManyMutError::IndexOutOfBounds));
+        assert_eq!(seq.try_get_many_mut(ids), Err(ManyMutError::OverlappingIndices));
+        let replacement = seq.insert(100);
+        assert_eq!(replacement.index(), ids[0].index());
+        assert_eq!(seq.try_get_many_mut(ids.map(|id| id.untyped())), Err(ManyMutError::OverlappingIndices));
+        assert_eq!(seq.get_many_mut([replacement, ids[1]]).map(|[a, b]| (*a, *b)), Some((100, 1)));
     }
 
     #[test]

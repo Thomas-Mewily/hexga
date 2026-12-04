@@ -351,3 +351,11 @@ impl<T:Float> Display for DisplayAngleDegree {
     }
 }
 */
+
+pub mod prelude {
+    pub use super::{Angle, AngleOf};
+}
+
+pub mod traits {
+    pub use super::{ToAngle, ToAngleComposite};
+}

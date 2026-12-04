@@ -20,7 +20,7 @@ pub type SpatialHashGrid<const CELL_SIZE: usize = 16> = SpatialHashGridOf<Spatia
 pub type SpatialHashGridRuntime = SpatialHashGridOf<SpatialHashGridPolicyRuntime>;
 /// A [`SpatialHashGridOf`] choosing the size of its cells itself ([`SpatialHashGridPolicyAdaptiveOf`]): smaller when the cells hold
 /// too many entities, bigger when the entities span too many cells. Tried again every `EVERY` changes at least.
-pub type SpatialHashGridAdaptive<const EVERY: usize = 256> = SpatialHashGridOf<SpatialHashGridPolicyAdaptive<EVERY>>;
+pub type SpatialHashGridAdaptive<const EVERY: usize = 4096 /*2^12*/> = SpatialHashGridOf<SpatialHashGridPolicyAdaptive<EVERY>>;
 
 impl<Policy: SpatialHashGridPolicy> SpatialAcceleration for SpatialHashGridOf<Policy> {
     type Index<P, const N: usize>

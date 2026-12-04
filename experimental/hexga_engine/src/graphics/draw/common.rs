@@ -1,0 +1,251 @@
+//! Common drawable types and implementations.
+//!
+//! Shapes use normalized device coordinates, with `(-1, -1)` at the bottom left
+//! and `(1, 1)` at the top right of the viewport.
+
+use super::*;
+
+/// Draws every value, in order.
+impl<T> Drawable for [T]
+where
+    T: Drawable,
+{
+    fn draw_in<R>(&mut self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        for value in self.iter_mut() {
+            value.draw_in(renderer);
+        }
+    }
+}
+
+impl<T> Drawable for Option<T>
+where
+    T: Drawable,
+{
+    fn draw_in<R>(&mut self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        if let Some(value) = self {
+            value.draw_in(renderer);
+        }
+    }
+}
+
+/// Draws the current frame.
+impl<T, S> Drawable for AnimatedOf<T, S>
+where
+    T: Drawable,
+{
+    fn draw_in<R>(&mut self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        if let Some(frame) = self.value_mut() {
+            frame.draw_in(renderer);
+        }
+    }
+}
+
+/// A filled rectangle, with an optional texture stretched on it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DrawQuad {
+    pub rect: Rect2,
+    /// Multiplied by the texture.
+    pub color: Color,
+    pub texture: Option<Texture>,
+}
+
+impl DrawQuad {
+    pub fn new(rect: Rect2, color: Color) -> Self {
+        Self { rect, color, texture: None }
+    }
+    /// The whole texture is stretched on the rectangle.
+    pub fn with_texture(self, texture: impl Into<Option<Texture>>) -> Self {
+        Self {
+            texture: texture.into(),
+            ..self
+        }
+    }
+    pub fn with_color(self, color: Color) -> Self {
+        Self { color, ..self }
+    }
+}
+
+impl Drawable for DrawQuad {
+    fn draw_in<R>(&mut self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let min = self.rect.pos;
+        let max = self.rect.pos + self.rect.size;
+        let vertex = |x: float, y: float, u: float, v: float| Vertex::new().with_position(vec3(x, y, 0.)).with_uv(vec2(u, v)).with_color(self.color);
+        // The uv (0, 0) is the top left pixel of the texture.
+        let vertices = [
+            vertex(min.x, min.y, 0., 1.),
+            vertex(max.x, min.y, 1., 1.),
+            vertex(max.x, max.y, 1., 0.),
+            vertex(min.x, max.y, 0., 0.),
+        ];
+        renderer.with_texture(self.texture.clone(), |r| r.geometry(&vertices, &[0, 1, 2, 0, 2, 3]));
+    }
+}
+
+/// A filled ellipse, made of `segments` triangles.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawEllipse {
+    pub ellipse: Ellipse<float, 2>,
+    pub color: Color,
+    /// The number of triangles. At least 3.
+    pub segments: usize,
+}
+
+impl DrawEllipse {
+    pub const DEFAULT_SEGMENTS: usize = 32;
+
+    pub fn new(center: Vec2, radius: Vec2, color: Color) -> Self {
+        Self::from_ellipse(Ellipse::new(center, radius), color)
+    }
+
+    pub fn from_ellipse(ellipse: Ellipse<float, 2>, color: Color) -> Self {
+        Self {
+            ellipse,
+            color,
+            segments: Self::DEFAULT_SEGMENTS,
+        }
+    }
+    pub fn with_segments(self, segments: usize) -> Self {
+        Self { segments, ..self }
+    }
+    pub fn with_color(self, color: Color) -> Self {
+        Self { color, ..self }
+    }
+}
+
+impl Drawable for DrawEllipse {
+    fn draw_in<R>(&mut self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let segments = Ord::max(self.segments, 3);
+        let vertex = |pos: Vec2| Vertex::new().with_position(vec3(pos.x, pos.y, 0.)).with_color(self.color);
+
+        // A triangle fan around the center, counterclockwise.
+        let mut vertices = Vec::with_capacity(segments + 1);
+        vertices.push(vertex(self.ellipse.center));
+        for i in 0..segments {
+            let angle = (std::f64::consts::TAU as float) * (i as float / segments as float);
+            vertices.push(vertex(
+                self.ellipse.center + vec2(angle.cos() * self.ellipse.radius.x, angle.sin() * self.ellipse.radius.y),
+            ));
+        }
+
+        let mut indices = Vec::with_capacity(segments * 3);
+        for i in 0..segments {
+            indices.extend([0, (i + 1) as VertexIndex, ((i + 1) % segments + 1) as VertexIndex]);
+        }
+        renderer.with_texture(None, |r| r.geometry(&vertices, &indices));
+    }
+}
+
+/// A filled circle, made of `segments` triangles.
+///
+/// In normalized device coordinates, a circle is stretched like the viewport: use an [`DrawEllipse`] to correct it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawCircle {
+    pub circle: Circle<float, 2>,
+    pub color: Color,
+    /// The number of triangles. At least 3.
+    pub segments: usize,
+}
+
+impl DrawCircle {
+    pub fn new(center: Vec2, radius: float, color: Color) -> Self {
+        Self::from_circle(Circle::new(center, radius), color)
+    }
+
+    pub fn from_circle(circle: Circle<float, 2>, color: Color) -> Self {
+        Self {
+            circle,
+            color,
+            segments: DrawEllipse::DEFAULT_SEGMENTS,
+        }
+    }
+    pub fn with_segments(self, segments: usize) -> Self {
+        Self { segments, ..self }
+    }
+    pub fn with_color(self, color: Color) -> Self {
+        Self { color, ..self }
+    }
+}
+
+impl From<DrawCircle> for DrawEllipse {
+    fn from(circle: DrawCircle) -> Self {
+        DrawEllipse::from_ellipse(circle.circle.into(), circle.color).with_segments(circle.segments)
+    }
+}
+
+impl Drawable for DrawCircle {
+    fn draw_in<R>(&mut self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        DrawEllipse::from(*self).draw_in(renderer)
+    }
+}
+
+/// A segment between two points, with a thickness.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawLine {
+    pub segment: Segment<float, 2>,
+    pub thickness: float,
+    pub color: Color,
+}
+
+impl DrawLine {
+    pub const DEFAULT_THICKNESS: float = 0.01;
+
+    pub fn new(from: Vec2, to: Vec2, color: Color) -> Self {
+        Self::from_segment(Segment::new(from, to), color)
+    }
+
+    pub fn from_segment(segment: Segment<float, 2>, color: Color) -> Self {
+        Self {
+            segment,
+            thickness: Self::DEFAULT_THICKNESS,
+            color,
+        }
+    }
+    pub fn with_thickness(self, thickness: float) -> Self {
+        Self { thickness, ..self }
+    }
+    pub fn with_color(self, color: Color) -> Self {
+        Self { color, ..self }
+    }
+}
+
+impl Drawable for DrawLine {
+    fn draw_in<R>(&mut self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let direction = self.segment.direction();
+        let length = (direction.x * direction.x + direction.y * direction.y).sqrt();
+        if length == 0. {
+            return;
+        }
+        // Half of the thickness, on the left of the direction.
+        let normal = vec2(-direction.y, direction.x) * (self.thickness / 2. / length);
+        let vertex = |pos: Vec2| Vertex::new().with_position(vec3(pos.x, pos.y, 0.)).with_color(self.color);
+        // Counterclockwise: along the right side, then back along the left side.
+        let vertices = [
+            vertex(self.segment.from - normal),
+            vertex(self.segment.to - normal),
+            vertex(self.segment.to + normal),
+            vertex(self.segment.from + normal),
+        ];
+        renderer.with_texture(None, |r| r.geometry(&vertices, &[0, 1, 2, 0, 2, 3]));
+    }
+}

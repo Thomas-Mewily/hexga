@@ -81,3 +81,7 @@ impl<W,const N : usize, Idx> IndexMut<Idx> for Coef<W> where W: IndexMut<Idx>
     fn index_mut(&mut self, index: Idx) -> &mut Self::Output { self.array_mut().index_mut(index) }
 }
 */
+
+pub mod prelude {
+    pub use super::Coef;
+}

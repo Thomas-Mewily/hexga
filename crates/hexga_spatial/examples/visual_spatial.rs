@@ -588,7 +588,7 @@ fn draw_nearest_path<A: SpatialAcceleration>(world: &World<A>, camera: &Camera, 
         let next = rect.pos + rect.size / 2.;
         let from = (previous - camera.center) / half;
         let to = (next - camera.center) / half;
-        Line::new(from, to, Color::rgb(0.5, 1., 0.3)).with_thickness(0.003).draw();
+        DrawLine::new(from, to, Color::rgb(0.5, 1., 0.3)).with_thickness(0.003).draw();
         previous = next;
     }
 }
@@ -662,7 +662,7 @@ impl Camera {
     }
 
     fn fill(&self, rect: Rect2, color: Color) {
-        Quad::new(self.to_ndc(rect), color).draw();
+        DrawQuad::new(self.to_ndc(rect), color).draw();
     }
 
     fn outline(&self, rect: Rect2, color: Color) {
@@ -670,7 +670,7 @@ impl Camera {
         let (min, max) = (rect.pos, rect.pos + rect.size);
         let corners = [min, vec2(max.x, min.y), max, vec2(min.x, max.y)];
         for i in 0..4 {
-            Line::new(corners[i], corners[(i + 1) % 4], color).with_thickness(0.003).draw();
+            DrawLine::new(corners[i], corners[(i + 1) % 4], color).with_thickness(0.003).draw();
         }
     }
 
