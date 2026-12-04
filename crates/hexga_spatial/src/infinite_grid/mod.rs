@@ -16,6 +16,9 @@ pub use hash_map::*;
 mod origin;
 pub use origin::*;
 
+mod ispatial;
+pub use ispatial::{InfiniteGridView, InfiniteGridViewMut};
+
 pub mod prelude {
     pub use super::chunk::InfiniteStorageChunk;
     pub use super::hash_map::InfiniteStorageHashMap;

@@ -1,123 +1,5 @@
 use super::*;
 
-/*
-/// Just for [`GridView`] and [`GridViewMut`] that don't own the underlying grid
-pub trait IGridViewNonOwned<G, T, Idx, const N : usize> :
-      IRectangle<Idx,N>
-    + Get<Vector<Idx,N>,Output=T>
-    + Index<Vector<Idx,N>,Output=T>
-    where
-    G : IGrid<T, Idx, N>,
-    Idx : Integer
-{
-}
-*/
-
-/// Trait to a view into an N-dimensional grid.
-///
-/// Can only shrink / be cropped.
-pub trait IGridView<G, T, Idx, const N: usize>:
-    GetRectangle<Idx, N> + Get<Vector<Idx, N>, Output = T> + TryGet<Vector<Idx, N>, Output = T> + Index<Vector<Idx, N>, Output = T>
-where
-    G: IGrid<T, Idx, N>,
-    Idx: Integer,
-{
-    type WithLifetime<'a>: IGridView<G, T, Idx, N>
-    where
-        Self: 'a;
-    fn view<'a, 'b>(&'a self) -> Self::WithLifetime<'b>
-    where
-        'a: 'b;
-
-    fn subview<'a, 'b>(&'a self, mut rect: Rectangle<Idx, N>) -> Option<Self::WithLifetime<'b>>
-    where
-        'a: 'b,
-    {
-        rect.move_by(self.pos());
-        if !self.rect().is_rect_inside(rect) {
-            None
-        } else {
-            Some(unsafe { self.subview_from_translated_rect_unchecked(rect) })
-        }
-    }
-    fn subview_intersect<'a, 'b>(&'a self, mut rect: Rectangle<Idx, N>) -> Self::WithLifetime<'b>
-    where
-        'a: 'b,
-    {
-        rect.move_by(self.pos());
-        unsafe { self.subview_from_translated_rect_unchecked(self.rect().intersect_or_empty(rect)) }
-    }
-
-    fn cells(&self) -> GridViewIter<'_, G, T, Idx, N> {
-        unsafe { GridViewIter::from_rect_unchecked(self.grid_unchecked(), self.rect()) }
-    }
-    fn for_each_cells<F>(&self, f: F)
-    where
-        F: FnMut((Vector<Idx, N>, &T)),
-    {
-        self.cells().for_each(f);
-    }
-
-    /// `self.crop_intersect(subrect).to_grid()`
-    fn subgrid<'a, 'b>(&'a self, subrect: Rectangle<Idx, N>) -> G
-    where
-        T: Clone,
-        Self: Crop<Idx, N>,
-        Self::WithLifetime<'b>: ToGrid<T, Idx, N, Output = G>,
-        'a: 'b,
-    {
-        self.subview_intersect(subrect).to_grid()
-    }
-
-    fn transform<Dest, F>(&self, mut f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
-    where
-        F: FnMut(&T) -> Dest,
-    {
-        let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
-        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_in(self.size(), |idx| f(&*unsafe { self.get_unchecked(idx) }), allocator)
-    }
-
-    fn transform_par<Dest, F>(&self, f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
-    where
-        F: Fn(&T) -> Dest + Sync,
-        T: Send + Sync,
-        Dest: Send,
-        Idx: Sync,
-        G: Sync,
-        Self: Sync,
-    {
-        let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
-        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_par_in(self.size(), |idx| f(&*unsafe { self.get_unchecked(idx) }), allocator)
-    }
-
-    fn update_into_or_panic<O, G2>(&self, other: &mut O)
-    where
-        O: IGridViewMut<G2, T, Idx, N>,
-        G2: IGrid<T, Idx, N>,
-        T: Clone,
-        Self: Sized,
-    {
-        self.update_into(other).unwrap()
-    }
-    fn update_into<O, G2>(&self, other: &mut O) -> Result<(), ()>
-    where
-        O: IGridViewMut<G2, T, Idx, N>,
-        G2: IGrid<T, Idx, N>,
-        T: Clone,
-        Self: Sized,
-    {
-        other.update_from(self)
-    }
-
-    #[doc(hidden)]
-    unsafe fn grid_unchecked(&self) -> &G;
-
-    #[doc(hidden)]
-    unsafe fn subview_from_translated_rect_unchecked<'a, 'b>(&'a self, rect: Rectangle<Idx, N>) -> Self::WithLifetime<'b>
-    where
-        'a: 'b;
-}
-
 /// A view to a N-dimensional grid.
 ///
 /// Can only shrink / be cropped.
@@ -131,36 +13,84 @@ where
     phantom: std::marker::PhantomData<T>,
 }
 
-/*
-impl<'c, G, T, Idx, const N : usize> IGridViewNonOwned<G, T, Idx, N> for GridView<'c, G, T, Idx, N> where
-    G : IGrid<T, Idx, N>,
-    Idx : Integer {}
-*/
 
-impl<'c, G, T, Idx, const N: usize> IGridView<G, T, Idx, N> for GridView<'c, G, T, Idx, N>
+impl<'a, G, T, Idx, const N: usize> GridView<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
 {
-    type WithLifetime<'a>
-        = GridView<'a, G, T, Idx, N>
-    where
-        Self: 'a;
-    fn view<'a, 'b>(&'a self) -> Self::WithLifetime<'b>
-    where
-        'a: 'b,
-    {
-        unsafe { GridView::from_rect_unchecked(self.grid, self.rect) }
+    /// The part of the view inside `rect` (relative to the view), `None` if `rect` isn't inside the view.
+    pub fn subview(&self, rect: Rectangle<Idx, N>) -> Option<Self> {
+        (*self).try_crop(rect).ok()
+    }
+    /// The part of the view inside `rect` (relative to the view), intersected with the view.
+    pub fn subview_intersect(&self, rect: Rectangle<Idx, N>) -> Self {
+        let mut view = *self;
+        view.crop(rect);
+        view
     }
 
-    unsafe fn grid_unchecked(&self) -> &G {
-        self.grid
+    /// The cells of the view, with their position in the grid.
+    pub fn cells(&self) -> GridViewIter<'a, G, T, Idx, N> {
+        // The rectangle of the view is always inside the grid.
+        unsafe { GridViewIter::from_rect_unchecked(self.grid, self.rect) }
     }
-    unsafe fn subview_from_translated_rect_unchecked<'a, 'b>(&'a self, rect: Rectangle<Idx, N>) -> Self::WithLifetime<'b>
+    pub fn for_each_cells<F>(&self, f: F)
     where
-        'a: 'b,
+        F: FnMut((Vector<Idx, N>, &T)),
     {
-        unsafe { GridView::from_rect_unchecked(self.grid, rect) }
+        self.cells().for_each(f);
+    }
+
+    /// `self.subview_intersect(subrect).to_grid()`
+    pub fn subgrid(&self, subrect: Rectangle<Idx, N>) -> G
+    where
+        T: Clone,
+        Self: ToGrid<T, Idx, N, Output = G>,
+    {
+        self.subview_intersect(subrect).to_grid()
+    }
+
+    pub fn transform<Dest, F>(&self, mut f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
+    where
+        F: FnMut(&T) -> Dest,
+    {
+        let allocator = self.grid.allocator().clone();
+        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_in(self.size(), |idx| f(&*unsafe { self.get_unchecked(idx) }), allocator)
+    }
+
+    pub fn transform_par<Dest, F>(&self, f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
+    where
+        F: Fn(&T) -> Dest + Sync,
+        T: Send + Sync,
+        Dest: Send,
+        Idx: Sync,
+        G: Sync,
+    {
+        let allocator = self.grid.allocator().clone();
+        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_par_in(self.size(), |idx| f(&*unsafe { self.get_unchecked(idx) }), allocator)
+    }
+
+    pub fn update_into_or_panic<G2>(&self, other: &mut GridViewMut<'_, G2, T, Idx, N>)
+    where
+        G2: IGrid<T, Idx, N>,
+        T: Clone,
+    {
+        self.update_into(other).unwrap()
+    }
+    /// `Err` if the sizes are different.
+    pub fn update_into<G2>(&self, other: &mut GridViewMut<'_, G2, T, Idx, N>) -> Result<(), ()>
+    where
+        G2: IGrid<T, Idx, N>,
+        T: Clone,
+    {
+        other.update_from(self)
+    }
+
+    /// The whole grid, also outside the view.
+    #[doc(hidden)]
+    pub unsafe fn grid_unchecked(&self) -> &'a G {
+        self.grid
     }
 }
 
@@ -422,16 +352,6 @@ where
     }
 }
 
-impl<'a, G, T, Idx, const N: usize> Crop<Idx, N> for GridView<'a, G, T, Idx, N>
-where
-    G: IGrid<T, Idx, N>,
-    Idx: Integer,
-{
-    /// `subrect` is relative to the view.
-    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<Idx, N>) {
-        self.rect = Rectangle::new(self.rect.pos + subrect.pos, subrect.size);
-    }
-}
 
 impl<'s, G, T, Idx, const N: usize> Length for GridView<'s, G, T, Idx, N>
 where
@@ -444,44 +364,19 @@ where
     }
 }
 
-/// The cells of the view, found by their position relative to the view (like [`Get`]).
-impl<'s, G, T, Idx, const N: usize> ISpatialRef<Idx, N> for GridView<'s, G, T, Idx, N>
+/// The cells of the view, keyed by their position in the grid (not relative to the view).
+/// Their hitbox is the cell: a [`Rectangle`] of size one.
+impl<'a, G, T, Idx, const N: usize> IntoIterator for GridView<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
+    T: 'a,
 {
-    type Key = Vector<Idx, N>;
-    type Value = T;
+    type Item = crate::ispatial::SpatialEntryRef<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+    type IntoIter = std::iter::Map<GridViewIter<'a, G, T, Idx, N>, fn((Vector<Idx, N>, &'a T)) -> Self::Item>;
 
-    fn at<'a>(&'a self, pos: Vector<Idx, N>) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.iter_rect(Rectangle::new(pos, Vector::ONE))
-    }
-    fn rect_of(&self, pos: Vector<Idx, N>) -> Option<Rectangle<Idx, N>> {
-        Rectangle::new(Vector::ZERO, self.rect.size).is_inside(pos).then(|| Rectangle::new(pos, Vector::ONE))
-    }
-
-    fn entries<'a>(&'a self) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.iter_rect(Rectangle::new(Vector::ZERO, self.rect.size))
-    }
-
-    fn iter_rect<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        let origin = self.rect.pos;
-        // The view is inside its grid.
-        let rect = self.rect.intersect_or_empty(Rectangle::new(rect.pos + origin, rect.size));
-        unsafe { GridViewIter::from_rect_unchecked(self.grid, rect) }.map(move |(pos, value)| cell_entry((pos - origin, value)))
-    }
-
-    fn bounding_box(&self) -> Option<Rectangle<Idx, N>> {
-        (self.len() > 0).then(|| Rectangle::new(Vector::ZERO, self.rect.size))
+    fn into_iter(self) -> Self::IntoIter {
+        // The rectangle of the view is always inside the grid.
+        unsafe { GridViewIter::from_rect_unchecked(self.grid, self.rect) }.map(crate::ispatial::cell_entry_ref as fn((Vector<Idx, N>, &'a T)) -> Self::Item)
     }
 }
-

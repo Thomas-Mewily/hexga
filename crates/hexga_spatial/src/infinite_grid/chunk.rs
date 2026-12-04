@@ -291,16 +291,6 @@ where
         previous
     }
 }
-/// Never fails.
-impl<T, Idx, const N: usize, const SIZE: usize> TryInsert<Vector<Idx, N>, T> for ChunkStore<T, Idx, N, SIZE>
-where
-    Idx: InfiniteGridIdx,
-{
-    type Error = T;
-    fn try_insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
-        Ok(self.insert(pos, value))
-    }
-}
 impl<T, Idx, const N: usize, const SIZE: usize> Remove<Vector<Idx, N>> for ChunkStore<T, Idx, N, SIZE>
 where
     Idx: InfiniteGridIdx,

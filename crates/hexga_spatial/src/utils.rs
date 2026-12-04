@@ -28,14 +28,6 @@ where
     }
 }
 
-/// The entry of a cell: its position, its rectangle (sized one) and its value.
-pub(crate) fn cell_entry<Idx, const N: usize, V>((pos, value): (Vector<Idx, N>, V)) -> SpatialEntry<Idx, Vector<Idx, N>, V, N>
-where
-    Idx: Integer,
-{
-    SpatialEntry::new(pos, Rectangle::new(pos, Vector::ONE), value)
-}
-
 /// The smallest rectangle containing both.
 pub(crate) fn rect_union<P, const N: usize>(a: Rectangle<P, N>, b: Rectangle<P, N>) -> Rectangle<P, N>
 where

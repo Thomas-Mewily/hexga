@@ -1025,6 +1025,18 @@ mod rect_test {
     use super::*;
 
     #[test]
+    fn is_finite() {
+        assert!(rect2(1., 2., 3., 4.).is_finite());
+        assert!(!rect2(1., float::NAN, 3., 4.).is_finite());
+        assert!(!rect2(1., 2., float::INFINITY, 4.).is_finite());
+        assert!(rect2i(1, 2, 3, 4).is_finite());
+        assert!(vec3(1., 2., 3.).is_finite());
+        assert!(vec3(1., -float::INFINITY, 3.).is_not_finite());
+        // Through the generic function too.
+        assert!(!hexga_number::is_finite(vec2(float::NAN, 0.)));
+    }
+
+    #[test]
     fn expand() {
         let rect = rect2i(5, 6, 10, 12);
         assert_eq!(rect.expand(2), rect2i(3, 4, 14, 16));

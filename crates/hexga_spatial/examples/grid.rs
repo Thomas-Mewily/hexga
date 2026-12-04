@@ -19,7 +19,7 @@ fn main() {
         
     }
 
-    for _g in hexga_spatial::IGridView::cells(&room)
+    for _g in room.view().cells()
     {
 
     }
@@ -31,19 +31,25 @@ fn main() {
 
     // The cells inside a rectangle (its end excluded): the 5x5 cells around the player.
     let around = rect2i(0, 0, 5, 5);
-    let walls = room.iter_rect(around).filter(|cell| *cell.value == '#').count();
+    let mut view = room.view();
+    view.crop(around);
+    let walls = view.into_iter().filter(|cell| *cell.value == '#').count();
     println!("walls around the player: {walls}");
 
     // Changed through a rectangle: a pond.
-    for cell in room.iter_rect_mut(rect2i(5, 1, 3, 2)) {
+    let mut pond = room.view_mut();
+    pond.crop(rect2i(5, 1, 3, 2));
+    for cell in pond {
         *cell.value = '~';
     }
     println!("{room}");
 
-    // Like every spatial data structure: an entry is the key (the position), where it is (its cell) and the value.
-    let player = room.at(vec2i(2, 2)).next().unwrap();
+    // Like every spatial data structure: an entry is the key (the position), its hitbox (its cell), its bounding box and the value.
+    let mut view = room.view();
+    view.crop(rect2i(2, 2, 1, 1));
+    let player = view.into_iter().next().unwrap();
     println!("player: {player:?}");
-    println!("bounding box: {:?}", room.bounding_box());
+    println!("rectangle: {:?}", room.rect());
 
     // Serialized as is, or with a palette of the unique values (the tiles repeat a lot).
     let compact = |ron: String| ron.split_whitespace().collect::<String>();

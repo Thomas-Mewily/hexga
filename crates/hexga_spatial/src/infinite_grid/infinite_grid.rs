@@ -25,7 +25,9 @@ use super::*;
 /// assert_eq!(world.len(), 2);
 ///
 /// // The values inside a rectangle (its end excluded).
-/// let found: Vec<_> = world.iter_rect(rect2i(-1, -1, 2, 2)).map(|cell| (cell.id, *cell.value)).collect();
+/// let mut view = world.view();
+/// view.crop(rect2i(-1, -1, 2, 2));
+/// let found: Vec<_> = view.into_iter().map(|cell| (cell.key, *cell.value)).collect();
 /// assert_eq!(found, [(vec2i(0, 0), '@')]);
 ///
 /// // Another storage: the same values, the same behavior.
@@ -37,7 +39,7 @@ where
     Idx: InfiniteGridIdx,
     S: InfiniteStorage,
 {
-    store: S::Store<T, Idx, N>,
+    pub(super) store: S::Store<T, Idx, N>,
 }
 
 pub type InfiniteGrid<T, const N: usize, S = InfiniteStorageChunk> = InfiniteGridOf<T, int, N, S>;
@@ -55,18 +57,14 @@ where
         Self { store: Default::default() }
     }
 
-    /// The value at `pos`, stored with `f` first when the position is empty.
-    #[track_caller]
-    pub fn get_or_insert_with<P, F>(&mut self, pos: P, f: F) -> &mut T
+    /// Inserts the value and returns the previous one.
+    ///
+    /// `Err(value)` when the storage can't hold this position: only [`InfiniteStorageSpanningFromOrigin`], far from the origin.
+    pub fn try_insert<P>(&mut self, pos: P, value: T) -> Result<Option<T>, T>
     where
         P: Into<Vector<Idx, N>>,
-        F: FnOnce() -> T,
     {
-        let pos = pos.into();
-        if self.get(pos).is_none() {
-            self.insert(pos, f());
-        }
-        self.get_mut(pos).expect("the value was just stored")
+        self.store.try_insert(pos.into(), value)
     }
 
     /// The same values in another storage.
@@ -81,8 +79,12 @@ where
     }
 }
 
-/// The entry of a cell of an infinite grid.
-pub type InfiniteGridEntry<T, Idx, const N: usize> = SpatialEntry<Idx, Vector<Idx, N>, T, N>;
+/// The entry of a cell of an infinite grid, moved out. Its hitbox (and its bounding box) is the cell, a [`Rectangle`] of size one.
+pub type InfiniteGridEntry<T, Idx, const N: usize> = SpatialEntry<Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+/// The entry of a cell of an infinite grid, borrowed.
+pub type InfiniteGridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+/// The entry of a cell of an infinite grid, borrowed mutably.
+pub type InfiniteGridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
 
 type StoreOf<T, Idx, const N: usize, S> = <S as InfiniteStorage>::Store<T, Idx, N>;
 
@@ -92,11 +94,11 @@ where
     Idx: InfiniteGridIdx,
     S: InfiniteStorage,
 {
-    type Item = InfiniteGridEntry<&'a T, Idx, N>;
+    type Item = InfiniteGridEntryRef<'a, T, Idx, N>;
     type IntoIter = std::iter::Map<<StoreOf<T, Idx, N, S> as InfiniteStoreRef<T, Idx, N>>::Iter<'a>, fn((Vector<Idx, N>, &'a T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.store.iter().map(cell_entry as fn((Vector<Idx, N>, &'a T)) -> Self::Item)
+        self.store.iter().map(crate::ispatial::cell_entry_ref as fn((Vector<Idx, N>, &'a T)) -> Self::Item)
     }
 }
 /// Every value with its position, in any order.
@@ -105,11 +107,11 @@ where
     Idx: InfiniteGridIdx,
     S: InfiniteStorage,
 {
-    type Item = InfiniteGridEntry<&'a mut T, Idx, N>;
+    type Item = InfiniteGridEntryMut<'a, T, Idx, N>;
     type IntoIter = std::iter::Map<<StoreOf<T, Idx, N, S> as InfiniteStoreMut<T, Idx, N>>::IterMut<'a>, fn((Vector<Idx, N>, &'a mut T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.store.iter_mut().map(cell_entry as fn((Vector<Idx, N>, &'a mut T)) -> Self::Item)
+        self.store.iter_mut().map(crate::ispatial::cell_entry_mut as fn((Vector<Idx, N>, &'a mut T)) -> Self::Item)
     }
 }
 /// Every value moved out, with its position, in any order.
@@ -122,7 +124,7 @@ where
     type IntoIter = std::iter::Map<<StoreOf<T, Idx, N, S> as IntoIterator>::IntoIter, fn((Vector<Idx, N>, T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.store.into_iter().map(cell_entry as fn((Vector<Idx, N>, T)) -> Self::Item)
+        self.store.into_iter().map(crate::ispatial::cell_entry as fn((Vector<Idx, N>, T)) -> Self::Item)
     }
 }
 
@@ -381,7 +383,7 @@ where
 /// Returns the previous value.
 ///
 /// Panics when the storage can't hold this position: only [`InfiniteStorageSpanningFromOrigin`], far from the origin
-/// (see [`TryInsert::try_insert`]).
+/// (see [`InfiniteGridOf::try_insert`]).
 impl<P, T, Idx, const N: usize, S> Insert<P, T> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
@@ -397,20 +399,6 @@ where
         }
     }
 }
-/// Returns the previous value.
-///
-/// `Err(value)` when the storage can't hold this position: only [`InfiniteStorageSpanningFromOrigin`], far from the origin.
-impl<P, T, Idx, const N: usize, S> TryInsert<P, T> for InfiniteGridOf<T, Idx, N, S>
-where
-    P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
-    S: InfiniteStorage,
-{
-    type Error = T;
-    fn try_insert(&mut self, pos: P, value: T) -> Result<Option<T>, T> {
-        self.store.try_insert(pos.into(), value)
-    }
-}
 impl<P, T, Idx, const N: usize, S> Remove<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
@@ -423,40 +411,13 @@ where
     }
 }
 
-/// The values are in cells, found by their position.
-impl<T, Idx, const N: usize, S> ISpatialRef<Idx, N> for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S> InfiniteGridOf<T, Idx, N, S>
 where
     Idx: InfiniteGridIdx,
     S: InfiniteStorage,
 {
-    type Key = Vector<Idx, N>;
-    type Value = T;
-
-    fn at<'a>(&'a self, pos: Vector<Idx, N>) -> impl Iterator<Item = InfiniteGridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.get(pos).map(|value| cell_entry((pos, value))).into_iter()
-    }
-    fn rect_of(&self, pos: Vector<Idx, N>) -> Option<Rectangle<Idx, N>> {
-        self.get(pos).map(|_| Rectangle::new(pos, Vector::ONE))
-    }
-
-    fn entries<'a>(&'a self) -> impl Iterator<Item = InfiniteGridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.into_iter()
-    }
-
-    fn iter_rect<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = InfiniteGridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.store.query(rect).map(cell_entry)
-    }
-
-    fn bounding_box(&self) -> Option<Rectangle<Idx, N>> {
+    /// The smallest rectangle containing every value, `None` when there is none.
+    pub fn bounding_box(&self) -> Option<Rectangle<Idx, N>> {
         let mut positions = self.store.iter().map(|(pos, _)| pos);
         let first = positions.next()?;
         let (min, max) = positions.fold((first, first), |(mut min, mut max), pos| {
@@ -471,33 +432,6 @@ where
             (min, max)
         });
         Some(Rectangle::new(min, max - min + Vector::ONE))
-    }
-}
-
-impl<T, Idx, const N: usize, S> ISpatialMut<Idx, N> for InfiniteGridOf<T, Idx, N, S>
-where
-    Idx: InfiniteGridIdx,
-    S: InfiniteStorage,
-{
-    fn at_mut<'a>(&'a mut self, pos: Vector<Idx, N>) -> impl Iterator<Item = InfiniteGridEntry<&'a mut T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.get_mut(pos).map(|value| cell_entry((pos, value))).into_iter()
-    }
-
-    fn entries_mut<'a>(&'a mut self) -> impl Iterator<Item = InfiniteGridEntry<&'a mut T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.into_iter()
-    }
-
-    fn iter_rect_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = InfiniteGridEntry<&'a mut T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.store.query_mut(rect).map(cell_entry)
     }
 }
 

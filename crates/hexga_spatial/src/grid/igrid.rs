@@ -42,10 +42,9 @@ where
 
 /// A dense grid: a value for each position of its rectangle, stored in a vector.
 ///
-/// The generic part, shared with the other spatial data structures, is [`ISpatial`] (with [`ISpatialRef`] and [`ISpatialMut`]).
+/// The generic part, shared with the other spatial data structures, is [`ISpatialGetView`] and [`ISpatialGetViewMut`] (see [`ispatial`]).
 pub trait IGrid<T, Idx, const N: usize> :
-      ISpatial<Idx, N, Key = Vector<Idx, N>, Value = T>
-    + GetRectangle<Idx,N> + GetPosition<Idx,N>
+      GetRectangle<Idx,N> + GetPosition<Idx,N>
 
     + Get<Vector<Idx,N>,Output=T> + TryGet<Vector<Idx,N>,Output=T>
     + Index<Vector<Idx,N>,Output=T>
@@ -310,65 +309,6 @@ pub trait IGrid<T, Idx, const N: usize> :
         unsafe { <Self as IGrid<T,Idx,N>>::WithType::from_vec_unchecked(size, self.into_values().into_iter().map(|v| f(v)).collect()) }
     }
     */
-}
-
-impl<T, Idx, const N: usize, S> IGridView<Self, T, Idx, N> for S
-where
-    S: IGrid<T, Idx, N>,
-    Idx: Integer,
-{
-    type WithLifetime<'a>
-        = GridView<'a, Self, T, Idx, N>
-    where
-        Self: 'a;
-    fn view<'a, 'b>(&'a self) -> Self::WithLifetime<'b>
-    where
-        'a: 'b,
-    {
-        GridView::new(self)
-    }
-
-    unsafe fn grid_unchecked(&self) -> &Self {
-        self
-    }
-
-    unsafe fn subview_from_translated_rect_unchecked<'a, 'b>(&'a self, rect: Rectangle<Idx, N>) -> Self::WithLifetime<'b>
-    where
-        'a: 'b,
-    {
-        unsafe { GridView::from_rect_unchecked(self, rect) }
-    }
-}
-
-impl<T, Idx, const N: usize, S> IGridViewMut<Self, T, Idx, N> for S
-where
-    S: IGrid<T, Idx, N>,
-    Idx: Integer,
-{
-    type WithLifetimeMut<'a>
-        = GridViewMut<'a, Self, T, Idx, N>
-    where
-        Self: 'a;
-    fn view_mut<'a, 'b>(&'a mut self) -> Self::WithLifetimeMut<'b>
-    where
-        'a: 'b,
-    {
-        GridViewMut::new(self)
-    }
-
-    fn cells_mut(&mut self) -> GridViewIterMut<'_, Self, T, Idx, N> {
-        GridViewIterMut::new(self)
-    }
-    fn for_each_cells_mut<F>(&mut self, f: F)
-    where
-        F: FnMut((Vector<Idx, N>, &mut T)),
-    {
-        self.view_mut().for_each_cells_mut(f)
-    }
-
-    unsafe fn grid_mut_unchecked(&mut self) -> &mut Self {
-        self
-    }
 }
 
 pub trait ToGrid<T, Idx, const N: usize>

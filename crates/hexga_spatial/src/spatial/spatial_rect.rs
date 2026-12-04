@@ -5,7 +5,7 @@ use super::*;
 ///
 /// - `T`: the value of an entity.
 /// - `P`: the coordinates, a float or an integer.
-/// - `A`: how the queries are accelerated, a zero sized marker ([`SpatialHashGrid`] by default, [`SpatialLinear`]).
+/// - `A`: how the queries are accelerated, a zero sized marker ([`SpatialAccelerationDefault`] by default, [`SpatialHashGrid`], [`SpatialTreeBi`], [`SpatialTreeR`], [`SpatialLinear`]).
 ///
 /// For entities that move often, [`SpatialOf`] moves them less often in the index.
 ///
@@ -21,7 +21,10 @@ use super::*;
 /// let player = world.insert(rect2(0., 0., 1., 2.), "player");
 /// let tree = world.insert(rect2(10., 0., 2., 5.), "tree");
 ///
-/// let near: Vec<_> = world.iter_rect(rect2(-1., -1., 3., 3.)).map(|entity| *entity.value).collect();
+/// // A query: a view, cropped to a rectangle.
+/// let mut view = world.view();
+/// view.crop(rect2(-1., -1., 3., 3.));
+/// let near: Vec<_> = view.into_iter().map(|entity| *entity.value).collect();
 /// assert_eq!(near, ["player"]);
 ///
 /// world.translate(player, vec2(9., 0.));
@@ -29,19 +32,19 @@ use super::*;
 /// assert_eq!(world.query_point(vec2(10., 1.)).count(), 2);
 /// assert_eq!(world.remove(tree).map(|e| e.value), Some("tree"));
 /// ```
-pub type SpatialRectOf<T, P, const N: usize, A = SpatialHashGrid> = SpatialEntitiesOf<SpatialEntityRect<T, P, N>, P, N, A>;
+pub type SpatialRectOf<T, P, const N: usize, A = SpatialAccelerationDefault> = SpatialEntitiesOf<SpatialEntityRect<T, P, N>, P, N, A>;
 
 /// The id of an entity of a [`SpatialRectOf`]. It stays valid until the entity is removed, also after a serialization.
 pub type SpatialRectID<T, P, const N: usize> = GenID<SpatialEntityRect<T, P, N>>;
 
-pub type SpatialRect<T, const N: usize, A = SpatialHashGrid> = SpatialRectOf<T, float, N, A>;
+pub type SpatialRect<T, const N: usize, A = SpatialAccelerationDefault> = SpatialRectOf<T, float, N, A>;
 pub type SpatialRect1<T> = SpatialRect<T, 1>;
 pub type SpatialRect2<T> = SpatialRect<T, 2>;
 pub type SpatialRect3<T> = SpatialRect<T, 3>;
 pub type SpatialRect4<T> = SpatialRect<T, 4>;
 
 /// With integer coordinates.
-pub type SpatialRectInt<T, const N: usize, A = SpatialHashGrid> = SpatialRectOf<T, int, N, A>;
+pub type SpatialRectInt<T, const N: usize, A = SpatialAccelerationDefault> = SpatialRectOf<T, int, N, A>;
 pub type SpatialRect1i<T> = SpatialRectInt<T, 1>;
 pub type SpatialRect2i<T> = SpatialRectInt<T, 2>;
 pub type SpatialRect3i<T> = SpatialRectInt<T, 3>;

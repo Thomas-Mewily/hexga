@@ -2,8 +2,8 @@
 use super::*;
 
 /// The coordinate type of a spatial: a float or an integer.
-pub trait SpatialScalar: Primitive + CastInto<i64> + CastInto<f64> {}
-impl<P> SpatialScalar for P where P: Primitive + CastInto<i64> + CastInto<f64> {}
+pub trait SpatialScalar: Primitive + CastIntoInteger + CastIntoFloat + IsFinite {}
+impl<P> SpatialScalar for P where P: Primitive + CastIntoInteger + CastIntoFloat + IsFinite {}
 
 /// An entity of a [`SpatialEntitiesOf`]: a rectangle and a value.
 ///
@@ -19,6 +19,8 @@ pub trait ISpatialEntity<P, const N: usize>: Sized {
     fn set_rect(&mut self, rect: Rectangle<P, N>);
     fn value(&self) -> &Self::Value;
     fn value_mut(&mut self) -> &mut Self::Value;
+    /// The rectangle and the value, both mutable. For an entity in a spatial, a changed rectangle must be updated in the index.
+    fn rect_and_value_mut(&mut self) -> (&mut Rectangle<P, N>, &mut Self::Value);
     fn into_value(self) -> Self::Value;
     /// The margin kept around the rectangle in the index, when [`ISpatialEntity::HAS_MARGIN`].
     fn margin(&self) -> P;
@@ -59,6 +61,9 @@ where
     }
     fn value_mut(&mut self) -> &mut T {
         &mut self.value
+    }
+    fn rect_and_value_mut(&mut self) -> (&mut Rectangle<P, N>, &mut T) {
+        (&mut self.rect, &mut self.value)
     }
     fn into_value(self) -> T {
         self.value
@@ -116,6 +121,9 @@ where
     }
     fn value_mut(&mut self) -> &mut T {
         &mut self.value
+    }
+    fn rect_and_value_mut(&mut self) -> (&mut Rectangle<P, N>, &mut T) {
+        (&mut self.rect, &mut self.value)
     }
     fn into_value(self) -> T {
         self.value

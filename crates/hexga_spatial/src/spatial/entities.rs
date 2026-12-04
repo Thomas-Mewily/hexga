@@ -1,17 +1,20 @@
 //! [`SpatialEntitiesOf`]: entities with an id, and quick queries of the ones in a rectangle.
 use super::*;
 
+mod ispatial;
+pub use ispatial::{SpatialEntitiesIter, SpatialEntitiesIterMove, SpatialEntitiesIterMut, SpatialEntitiesView, SpatialEntitiesViewMove, SpatialEntitiesViewMut};
+
 /// Entities ([`ISpatialEntity`]: a rectangle and a value) with an id: quickly finds the ones in a rectangle, even when they move.
 ///
 /// The base of [`SpatialRectOf`] and [`SpatialOf`]: use them instead.
 ///
 /// - `E`: the entities.
 /// - `P`: the coordinates, a float or an integer.
-/// - `A`: how the queries are accelerated, a zero sized marker ([`SpatialHashGrid`] by default, [`SpatialLinear`]).
+/// - `A`: how the queries are accelerated, a zero sized marker ([`SpatialAccelerationDefault`] by default, [`SpatialHashGrid`], [`SpatialTreeBi`], [`SpatialTreeR`], [`SpatialLinear`]).
 ///
 /// The entities are stored in a [`GenVec`]: their id is a generational index.
 /// Serialized as this [`GenVec`] only: the acceleration is an implementation detail, rebuilt when deserializing.
-pub struct SpatialEntitiesOf<E, P, const N: usize, A = SpatialHashGrid>
+pub struct SpatialEntitiesOf<E, P, const N: usize, A = SpatialAccelerationDefault>
 where
     P: SpatialScalar,
     A: SpatialAcceleration,
@@ -32,7 +35,14 @@ where
     if !E::HAS_MARGIN {
         return rect;
     }
-    let margin = entity.margin();
+    grown(rect, entity.margin())
+}
+
+/// The rectangle grown by the margin on each side.
+fn grown<P, const N: usize>(rect: Rectangle<P, N>, margin: P) -> Rectangle<P, N>
+where
+    P: SpatialScalar,
+{
     // No margin for 0, a negative or a NaN speed.
     if !(margin > P::ZERO) {
         return rect;
@@ -60,12 +70,24 @@ where
         Self::from_entities(GenVec::new())
     }
 
+    /// Without entity, with this acceleration index: its settings, like the size of the cells of a
+    /// [`SpatialHashGridRuntime`].
+    pub fn with_index(index: A::Index<P, N>) -> Self {
+        Self::from_entities_with_index(GenVec::new(), index)
+    }
+
     /// Builds the acceleration for the entities, keeping their ids.
     pub fn from_entities(entities: GenVec<E>) -> Self {
+        Self::from_entities_with_index(entities, Default::default())
+    }
+
+    /// Builds the acceleration for the entities in this index (emptied first), keeping their ids.
+    pub fn from_entities_with_index(entities: GenVec<E>, mut index: A::Index<P, N>) -> Self {
+        index.clear();
         let mut spatial = Self {
             entities,
             indexed: Vec::new(),
-            index: Default::default(),
+            index,
         };
         for (id, entity) in spatial.entities.iter() {
             let rect = indexed_rect(entity);
@@ -78,6 +100,17 @@ where
     }
     pub fn into_entities(self) -> GenVec<E> {
         self.entities
+    }
+
+    /// The acceleration index, read only.
+    pub fn index(&self) -> &A::Index<P, N> {
+        &self.index
+    }
+    /// Replaces the acceleration index (to change its settings, like the size of the cells of a
+    /// [`SpatialHashGridRuntime`]), and puts every entity in it. The ids don't change.
+    pub fn set_index(&mut self, index: A::Index<P, N>) {
+        let entities = std::mem::take(&mut self.entities);
+        *self = Self::from_entities_with_index(entities, index);
     }
     /// The entities, read only: their rectangle changes with [`Self::set_rect`].
     pub fn entities(&self) -> &GenVec<E> {
@@ -174,35 +207,46 @@ where
     }
 
     /// The entities containing the point (their border included), ordered by their slot in the [`GenVec`].
-    pub fn query_point(&self, pos: Vector<P, N>) -> impl Iterator<Item = SpatialEntryRef<'_, P, GenID<E>, E::Value, N>> {
-        self.iter_rect(Rectangle::new(pos, Vector::ZERO))
+    pub fn query_point(&self, pos: Vector<P, N>) -> SpatialEntitiesIter<'_, E, P, N> {
+        let mut view = self.view();
+        view.crop(Rectangle::new(pos, Vector::ZERO));
+        view.into_iter()
     }
 
     pub fn ids(&self) -> impl Iterator<Item = GenID<E>> {
         self.entities.ids()
     }
+
+    /// The smallest rectangle containing every entity, `None` when there is none.
+    pub fn bounding_box(&self) -> Option<Rectangle<P, N>> {
+        self.entities.values().map(|entity| entity.rect()).reduce(rect_union)
+    }
 }
 
 /// The entry of an entity: its id, its rectangle and its value.
-fn entry_ref<E, P, const N: usize>((id, entity): (GenID<E>, &E)) -> SpatialEntryRef<'_, P, GenID<E>, E::Value, N>
+fn entry_ref<E, P, const N: usize>((id, entity): (GenID<E>, &E)) -> SpatialEntryRef<'_, GenID<E>, E::Value, Rectangle<P, N>, P, N>
 where
     E: ISpatialEntity<P, N>,
+    P: SpatialScalar,
 {
-    SpatialEntry::new(id, entity.rect(), entity.value())
+    let rect = entity.rect();
+    SpatialEntryRef::with_bounding_box(id, entity.value(), rect, rect)
 }
-fn entry_mut<E, P, const N: usize>((id, entity): (GenID<E>, &mut E)) -> SpatialEntryMut<'_, P, GenID<E>, E::Value, N>
+fn entry_mut<E, P, const N: usize>((id, entity): (GenID<E>, &mut E)) -> SpatialEntryMut<'_, GenID<E>, E::Value, Rectangle<P, N>, P, N>
 where
     E: ISpatialEntity<P, N>,
+    P: SpatialScalar,
 {
-    let bounding_box = entity.rect();
-    SpatialEntry::new(id, bounding_box, entity.value_mut())
+    let rect = entity.rect();
+    SpatialEntryMut::with_bounding_box(id, entity.value_mut(), rect, rect)
 }
-fn entry_owned<E, P, const N: usize>((id, entity): (GenID<E>, E)) -> SpatialEntry<P, GenID<E>, E::Value, N>
+fn entry_owned<E, P, const N: usize>((id, entity): (GenID<E>, E)) -> SpatialEntry<GenID<E>, E::Value, Rectangle<P, N>, P, N>
 where
     E: ISpatialEntity<P, N>,
+    P: SpatialScalar,
 {
-    let bounding_box = entity.rect();
-    SpatialEntry::new(id, bounding_box, entity.into_value())
+    let rect = entity.rect();
+    SpatialEntry::with_bounding_box(id, entity.into_value(), rect, rect)
 }
 
 /// Every entity with its id, by slot.
@@ -212,7 +256,7 @@ where
     P: SpatialScalar,
     A: SpatialAcceleration,
 {
-    type Item = SpatialEntryRef<'a, P, GenID<E>, E::Value, N>;
+    type Item = SpatialEntryRef<'a, GenID<E>, E::Value, Rectangle<P, N>, P, N>;
     type IntoIter = std::iter::Map<<&'a GenVec<E> as IntoIterator>::IntoIter, fn((GenID<E>, &'a E)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -226,21 +270,21 @@ where
     P: SpatialScalar,
     A: SpatialAcceleration,
 {
-    type Item = SpatialEntryMut<'a, P, GenID<E>, E::Value, N>;
+    type Item = SpatialEntryMut<'a, GenID<E>, E::Value, Rectangle<P, N>, P, N>;
     type IntoIter = std::iter::Map<<&'a mut GenVec<E> as IntoIterator>::IntoIter, fn((GenID<E>, &'a mut E)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
         (&mut self.entities).into_iter().map(entry_mut as fn((GenID<E>, &'a mut E)) -> Self::Item)
     }
 }
-/// Every entity moved out, with its id, by slot.
+/// Every entity moved out, with its id and its rectangle (its hitbox), by slot.
 impl<E, P, const N: usize, A> IntoIterator for SpatialEntitiesOf<E, P, N, A>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
     A: SpatialAcceleration,
 {
-    type Item = SpatialEntry<P, GenID<E>, E::Value, N>;
+    type Item = SpatialEntry<GenID<E>, E::Value, Rectangle<P, N>, P, N>;
     type IntoIter = std::iter::Map<<GenVec<E> as IntoIterator>::IntoIter, fn((GenID<E>, E)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -447,91 +491,6 @@ where
     type Output = E;
     fn remove(&mut self, id: GenID<E>) -> Option<E> {
         Self::remove(self, id)
-    }
-}
-
-/// The values are the ones of the entities, found by their id.
-impl<E, P, const N: usize, A> ISpatialRef<P, N> for SpatialEntitiesOf<E, P, N, A>
-where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
-    A: SpatialAcceleration,
-{
-    type Key = GenID<E>;
-    type Value = E::Value;
-
-    fn at<'a>(&'a self, id: GenID<E>) -> impl Iterator<Item = SpatialEntryRef<'a, P, GenID<E>, E::Value, N>>
-    where
-        E::Value: 'a,
-    {
-        self.entities.get(id).map(|entity| entry_ref((id, entity))).into_iter()
-    }
-    fn rect_of(&self, id: GenID<E>) -> Option<Rectangle<P, N>> {
-        self.rect(id)
-    }
-
-    fn entries<'a>(&'a self) -> impl Iterator<Item = SpatialEntryRef<'a, P, GenID<E>, E::Value, N>>
-    where
-        E::Value: 'a,
-    {
-        self.into_iter()
-    }
-
-    /// Ordered by their slot in the [`GenVec`].
-    fn iter_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = SpatialEntryRef<'a, P, GenID<E>, E::Value, N>>
-    where
-        E::Value: 'a,
-    {
-        self.candidates(rect).into_iter().filter_map(move |slot| {
-            let entity = self.entities.get_from_index(slot)?;
-            if !overlaps(&entity.rect(), &rect) {
-                return None;
-            }
-            Some(entry_ref((self.entities.index_to_id(slot), entity)))
-        })
-    }
-}
-
-impl<E, P, const N: usize, A> ISpatialMut<P, N> for SpatialEntitiesOf<E, P, N, A>
-where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
-    A: SpatialAcceleration,
-{
-    fn at_mut<'a>(&'a mut self, id: GenID<E>) -> impl Iterator<Item = SpatialEntryMut<'a, P, GenID<E>, E::Value, N>>
-    where
-        E::Value: 'a,
-    {
-        self.entities.get_mut(id).map(|entity| entry_mut((id, entity))).into_iter()
-    }
-
-    fn entries_mut<'a>(&'a mut self) -> impl Iterator<Item = SpatialEntryMut<'a, P, GenID<E>, E::Value, N>>
-    where
-        E::Value: 'a,
-    {
-        self.into_iter()
-    }
-
-    /// Ordered by their slot in the [`GenVec`]. The entities are checked in order up to the last candidate
-    /// given by the acceleration (the [`GenVec`] has no access to several values by slot).
-    fn iter_rect_mut<'a>(&'a mut self, rect: Rectangle<P, N>) -> impl Iterator<Item = SpatialEntryMut<'a, P, GenID<E>, E::Value, N>>
-    where
-        E::Value: 'a,
-    {
-        let candidates = self.candidates(rect);
-        let last = candidates.last().copied();
-        let mut candidates = candidates.into_iter().peekable();
-        self.entities
-            .iter_mut()
-            .take_while(move |(id, _)| last.is_some_and(|last| id.index() <= last))
-            .filter_map(move |(id, entity)| {
-                while candidates.next_if(|slot| *slot < id.index()).is_some() {}
-                candidates.next_if_eq(&id.index())?;
-                if !overlaps(&entity.rect(), &rect) {
-                    return None;
-                }
-                Some(entry_mut((id, entity)))
-            })
     }
 }
 

@@ -30,6 +30,8 @@ pub use view_mut::*;
 mod iter_mut;
 pub use iter_mut::*;
 
+mod ispatial;
+
 pub mod prelude {
     use super::traits::*;
     pub use super::grid::GridOf;
@@ -41,7 +43,5 @@ pub mod traits {
     pub use super::{
         igrid::{IGrid, ToGrid, VectorToGrid},
         layout::GridBijection,
-        view::IGridView,
-        view_mut::IGridViewMut,
     };
 }

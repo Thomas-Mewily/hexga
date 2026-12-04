@@ -17,8 +17,15 @@ impl Lcg {
     }
 }
 
-fn sorted<'a>(cells: impl Iterator<Item = InfiniteGridEntry<&'a u32, int, 2>>) -> Vec<(Vec2i, u32)> {
-    let mut values: Vec<_> = cells.map(|cell| (cell.id, *cell.value)).collect();
+/// The cells of the grid inside the rectangle.
+fn in_rect<T, S: InfiniteStorage>(grid: &InfiniteGrid<T, 2, S>, rect: Rect2i) -> impl Iterator<Item = InfiniteGridEntryRef<'_, T, int, 2>> {
+    let mut view = grid.view();
+    view.crop(rect);
+    view.into_iter()
+}
+
+fn sorted<'a>(cells: impl Iterator<Item = InfiniteGridEntryRef<'a, u32, int, 2>>) -> Vec<(Vec2i, u32)> {
+    let mut values: Vec<_> = cells.map(|cell| (cell.key, *cell.value)).collect();
     values.sort();
     values
 }
@@ -45,13 +52,15 @@ where
             let rect = Rectangle::new(rng.pos(spread), vec2i(rng.range(0, spread), rng.range(0, spread)));
             let inside = |pos: &Vec2i| rect.is_inside(*pos);
             let want: Vec<_> = expected.iter().filter(|(pos, _)| inside(pos)).map(|(pos, value)| (*pos, *value)).collect();
-            assert_eq!(sorted(grid.iter_rect(rect)), want, "query {rect:?}");
+            assert_eq!(sorted(in_rect(&grid, rect)), want, "query {rect:?}");
 
-            for cell in grid.iter_rect_mut(rect) {
+            let mut view = grid.view_mut();
+            view.crop(rect);
+            for cell in view {
                 *cell.value += 1;
             }
             expected.iter_mut().filter(|(pos, _)| inside(pos)).for_each(|(_, value)| *value += 1);
-            assert_eq!(sorted(grid.entries()), expected.iter().map(|(pos, value)| (*pos, *value)).collect::<Vec<_>>());
+            assert_eq!(sorted(grid.view().into_iter()), expected.iter().map(|(pos, value)| (*pos, *value)).collect::<Vec<_>>());
         }
     }
 
@@ -67,7 +76,7 @@ where
     assert_eq!(grid.try_get(empty), Err(MissingKey::new(empty)));
 
     // Moved out, borrowed and borrowed mutably: the same cells.
-    let owned: Vec<_> = grid.clone().into_iter().map(|cell| (cell.id, cell.value)).collect();
+    let owned: Vec<_> = grid.clone().into_iter().map(|cell| (cell.key, cell.value)).collect();
     assert_eq!(owned.len(), grid.len());
     assert!(owned.iter().all(|(pos, value)| grid.get(*pos) == Some(value)));
     for cell in &mut grid {
@@ -75,7 +84,7 @@ where
     }
     assert_eq!(sorted((&grid).into_iter()), expected.iter().map(|(pos, value)| (*pos, *value + 1)).collect::<Vec<_>>());
     grid.clear();
-    assert!(grid.is_empty() && grid.entries().next().is_none());
+    assert!(grid.is_empty() && grid.view().into_iter().next().is_none());
 }
 
 #[test]
@@ -104,11 +113,13 @@ fn far_and_negative_positions() {
     assert_eq!(grid[vec2i(int::MIN, int::MAX)], 'a');
     assert_eq!(grid.get(vec2i(-1, -1)), Some(&'b'));
     assert_eq!(grid.get(vec2i(15, -16)), None);
-    assert_eq!(sorted_chars(grid.iter_rect(rect2i(-16, -1, 16, 17))), [(vec2i(-16, 15), 'c'), (vec2i(-1, -1), 'b')]);
+    assert_eq!(sorted_chars(in_rect(&grid, rect2i(-16, -1, 16, 17))), [(vec2i(-16, 15), 'c'), (vec2i(-1, -1), 'b')]);
+    // The whole grid, the far position included.
+    assert_eq!(grid.view().into_iter().count(), 3);
 }
 
-fn sorted_chars<'a>(cells: impl Iterator<Item = InfiniteGridEntry<&'a char, int, 2>>) -> Vec<(Vec2i, char)> {
-    let mut values: Vec<_> = cells.map(|cell| (cell.id, *cell.value)).collect();
+fn sorted_chars<'a>(cells: impl Iterator<Item = InfiniteGridEntryRef<'a, char, int, 2>>) -> Vec<(Vec2i, char)> {
+    let mut values: Vec<_> = cells.map(|cell| (cell.key, *cell.value)).collect();
     values.sort();
     values
 }
@@ -157,29 +168,26 @@ fn spatial_interface() {
     grid.insert(vec2i(-2, 3), 1);
     grid.insert(vec2i(5, -1), 2);
     assert_eq!(grid.bounding_box(), Some(rect2i(-2, -1, 8, 5)));
-    assert_eq!(grid.rect_of(vec2i(5, -1)), Some(rect2i(5, -1, 1, 1)));
-    assert_eq!(grid.rect_of(vec2i(0, 0)), None);
 
     *grid.get_or_insert_with(vec2i(0, 0), || 10) += 1;
     *grid.get_or_insert_with(vec2i(0, 0), || 100) += 1;
     assert_eq!(grid[vec2i(0, 0)], 12);
-    assert_eq!(grid.entries().count(), 3);
+    assert_eq!(grid.view().into_iter().count(), 3);
 
-    // At most one value for a key.
-    let cell = grid.at(vec2i(5, -1)).next().unwrap();
-    assert_eq!((cell.id, cell.bounding_box, *cell.value), (vec2i(5, -1), rect2i(5, -1, 1, 1), 2));
-    assert_eq!(grid.at(vec2i(1, 1)).count(), 0);
-    for cell in grid.at_mut(vec2i(5, -1)) {
+    // The hitbox and the bounding box of a cell: the cell.
+    let cell = in_rect(&grid, rect2i(5, -1, 1, 1)).next().unwrap();
+    let rect = rect2i(5, -1, 1, 1);
+    assert_eq!((cell.key, cell.hitbox, cell.bounding_box, *cell.value), (vec2i(5, -1), rect, rect, 2));
+    assert_eq!(in_rect(&grid, rect2i(1, 1, 1, 1)).count(), 0);
+    let mut view = grid.view_mut();
+    view.crop(rect);
+    for cell in view {
         *cell.value = 20;
     }
     assert_eq!(grid[vec2i(5, -1)], 20);
-    assert_eq!(grid.bounding_box_of([vec2i(0, 0), vec2i(5, -1), vec2i(100, 100)]), Some(rect2i(0, -1, 6, 2)));
 
-    /// Owns the values: moves them out.
-    fn values_of<S: ISpatial<int, 2, Value = u8>>(spatial: S) -> Vec<u8> {
-        let mut values: Vec<_> = spatial.into_iter().map(|entry| entry.value).collect();
-        values.sort();
-        values
-    }
-    assert_eq!(values_of(grid), [1, 12, 20]);
+    // Moved out.
+    let mut values: Vec<_> = grid.into_iter().map(|entry| entry.value).collect();
+    values.sort();
+    assert_eq!(values, [1, 12, 20]);
 }

@@ -75,7 +75,7 @@ where
     fn pixels(&self) -> &[C];
     /// The pixels, from the top row to the bottom one.
     fn pixels_mut(&mut self) -> &mut [C];
-    /// `self.subview_intersect(rect).to_image()`
+    /// `self.view().subview_intersect(rect).to_image()`
     fn subimage(&self, rect: Rectangle2<Idx>) -> Self
     where
         C: Clone;
@@ -95,7 +95,7 @@ where
     where
         C: Clone,
     {
-        self.subview_intersect(rect).to_image()
+        self.view().subview_intersect(rect).to_image()
     }
 }
 

@@ -18,25 +18,37 @@ use super::*;
 /// let bullet = world.insert_with_speed(rect2(0., 0., 0.1, 0.1), 30., "bullet");
 ///
 /// let mut frames = 0;
-/// while world.iter_rect(world.rect(bullet).unwrap()).all(|entity| entity.id == bullet) {
+/// // The entities overlapping the bullet: a view, cropped.
+/// let alone = |world: &Spatial2<&str>| {
+///     let mut view = world.view();
+///     view.crop(world.rect(bullet).unwrap());
+///     view.into_iter().all(|entity| entity.key == bullet)
+/// };
+/// while alone(&world) {
 ///     world.translate(bullet, vec2(0.5, 0.));
 ///     frames += 1;
 /// }
 /// assert_eq!(frames, 10);
 /// ```
-pub type SpatialOf<T, P, const N: usize, A = SpatialHashGrid> = SpatialEntitiesOf<SpatialEntity<T, P, N>, P, N, A>;
+pub type SpatialOf<T, P, const N: usize, A = SpatialAccelerationDefault> = SpatialEntitiesOf<SpatialEntity<T, P, N>, P, N, A>;
 
 /// The id of an entity of a [`SpatialOf`]. It stays valid until the entity is removed, also after a serialization.
 pub type SpatialID<T, P, const N: usize> = GenID<SpatialEntity<T, P, N>>;
 
-pub type Spatial<T, const N: usize, A = SpatialHashGrid> = SpatialOf<T, float, N, A>;
+/// With a custom precision `P`.
+pub type Spatial1Of<T, P, A = SpatialAccelerationDefault> = SpatialOf<T, P, 1, A>;
+pub type Spatial2Of<T, P, A = SpatialAccelerationDefault> = SpatialOf<T, P, 2, A>;
+pub type Spatial3Of<T, P, A = SpatialAccelerationDefault> = SpatialOf<T, P, 3, A>;
+pub type Spatial4Of<T, P, A = SpatialAccelerationDefault> = SpatialOf<T, P, 4, A>;
+
+pub type Spatial<T, const N: usize, A = SpatialAccelerationDefault> = SpatialOf<T, float, N, A>;
 pub type Spatial1<T> = Spatial<T, 1>;
 pub type Spatial2<T> = Spatial<T, 2>;
 pub type Spatial3<T> = Spatial<T, 3>;
 pub type Spatial4<T> = Spatial<T, 4>;
 
 /// With integer coordinates.
-pub type SpatialInt<T, const N: usize, A = SpatialHashGrid> = SpatialOf<T, int, N, A>;
+pub type SpatialInt<T, const N: usize, A = SpatialAccelerationDefault> = SpatialOf<T, int, N, A>;
 pub type Spatial1i<T> = SpatialInt<T, 1>;
 pub type Spatial2i<T> = SpatialInt<T, 2>;
 pub type Spatial3i<T> = SpatialInt<T, 3>;

@@ -6,8 +6,15 @@ use hexga_math::prelude::*;
 use hexga_spatial::prelude::*;
 
 /// Works with every spatial data structure, grids included.
-fn count_in<S: ISpatialRef<float, 2>>(spatial: &S, rect: Rect2) -> usize {
-    spatial.iter_rect(rect).count()
+fn count_in<S, K, V, H>(spatial: &S, rect: Rect2) -> usize
+where
+    S: ISpatialGetView<K, V, H, float, 2>,
+    K: SpatialKey,
+    H: SpatialHitbox<float, 2>,
+{
+    let mut view = spatial.view();
+    view.crop(rect);
+    view.into_iter().count()
 }
 
 fn main() {
@@ -29,20 +36,26 @@ fn main() {
 
     let dt: float = 1. / 60.;
     for frame in 1..=180 {
-        let moves: Vec<_> = bullets.entries().map(|bullet| (bullet.id, *bullet.value * dt)).collect();
-        for (id, delta) in moves {
-            bullets.translate(id, delta);
+        // A moving view: a bullet whose rectangle changed is moved in the index when its entry is dropped.
+        for mut bullet in bullets.view_move() {
+            let pos = bullet.pos() + *bullet.value() * dt;
+            bullet.set_pos(pos);
         }
 
         // A bullet touching a wall is removed.
         let hits: Vec<_> = bullets
-            .entries()
-            .filter_map(|bullet| walls.iter_rect(bullet.bounding_box).next().map(|wall| (bullet.id, wall.value.to_owned())))
+            .view()
+            .into_iter()
+            .filter_map(|bullet| {
+                let mut view = walls.view();
+                view.crop(bullet.bounding_box);
+                view.into_iter().next().map(|wall| (bullet.key, wall.value.to_owned()))
+            })
             .collect();
         for (id, wall) in hits {
             let bullet = bullets.remove(id).unwrap();
             println!("frame {frame:3}: a bullet hit the {wall} at {:?}", bullet.rect.pos);
         }
     }
-    println!("still flying: {:?}", bullets.entries().map(|bullet| bullet.bounding_box.pos).collect::<Vec<_>>());
+    println!("still flying: {:?}", bullets.view().into_iter().map(|bullet| bullet.bounding_box.pos).collect::<Vec<_>>());
 }

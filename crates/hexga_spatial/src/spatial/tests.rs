@@ -1,5 +1,39 @@
 use super::*;
 
+/// The ids of the entities overlapping the rectangle (touching it included), by slot: from a view.
+fn ids_in<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<GenID<E>>
+where
+    E: ISpatialEntity<P, N>,
+    P: SpatialScalar,
+    A: SpatialAcceleration,
+{
+    let mut view = world.view();
+    view.crop(rect);
+    view.into_iter().map(|entry| entry.key).collect()
+}
+/// [`ids_in`], from a mutable view.
+fn ids_in_mut<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<GenID<E>>
+where
+    E: ISpatialEntity<P, N>,
+    P: SpatialScalar,
+    A: SpatialAcceleration,
+{
+    let mut view = world.view_mut();
+    view.crop(rect);
+    view.into_iter().map(|entry| entry.key).collect()
+}
+/// [`ids_in`], from a moving view.
+fn ids_in_move<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<GenID<E>>
+where
+    E: ISpatialEntity<P, N>,
+    P: SpatialScalar,
+    A: SpatialAcceleration,
+{
+    let mut view = world.view_move();
+    view.crop(rect);
+    view.into_iter().map(|entry| entry.key()).collect()
+}
+
 /// A small deterministic random generator.
 struct Lcg(u64);
 
@@ -20,13 +54,13 @@ fn insert_query_move_remove() {
     let b = world.insert(rect2(5., 5., 1., 1.), "b");
     assert_eq!(world.len(), 2);
 
-    assert_eq!(world.iter_rect(rect2(-1., -1., 1.5, 1.5)).map(|e| e.id).collect::<Vec<_>>(), [a]);
+    assert_eq!(ids_in(&world, rect2(-1., -1., 1.5, 1.5)), [a]);
     // Touching is overlapping.
-    assert_eq!(world.iter_rect(rect2(1., 1., 1., 1.)).count(), 1);
-    assert_eq!(world.iter_rect(rect2(-10., -10., 100., 100.)).count(), 2);
+    assert_eq!(ids_in(&world, rect2(1., 1., 1., 1.)).len(), 1);
+    assert_eq!(ids_in(&world, rect2(-10., -10., 100., 100.)).len(), 2);
 
     assert!(world.set_pos(a, vec2(40., 40.)));
-    assert_eq!(world.iter_rect(rect2(-1., -1., 1.5, 1.5)).count(), 0);
+    assert_eq!(ids_in(&world, rect2(-1., -1., 1.5, 1.5)).len(), 0);
     assert_eq!(world.query_point(vec2(40.5, 40.5)).map(|e| *e.value).collect::<Vec<_>>(), ["a"]);
     assert!(world.translate(b, vec2(-5., -5.)));
     assert_eq!(world.rect(b), Some(rect2(0., 0., 1., 1.)));
@@ -90,10 +124,11 @@ where
 
     for _ in 0..300 {
         let query = random_rect(&mut rng);
-        let mut expected: Vec<_> = world.entries().filter(|e| overlaps(&e.bounding_box, &query)).map(|e| e.id).collect();
+        let mut expected: Vec<_> = (&world).into_iter().filter(|e| overlaps(&e.bounding_box, &query)).map(|e| e.key).collect();
         expected.sort();
-        assert_eq!(world.iter_rect(query).map(|e| e.id).collect::<Vec<_>>(), expected);
-        assert_eq!(world.iter_rect_mut(query).map(|e| e.id).collect::<Vec<_>>(), expected);
+        assert_eq!(ids_in(&world, query), expected);
+        assert_eq!(ids_in_mut(&mut world, query), expected);
+        assert_eq!(ids_in_move(&mut world, query), expected);
     }
 }
 
@@ -122,26 +157,171 @@ fn linear_finds_the_same_entities_as_checking_everything() {
     check_both::<float, SpatialLinear>(|v| v as float);
 }
 
+// Few entities per box: many splits and merges.
+#[test]
+fn tree_finds_the_same_entities_as_checking_everything_float() {
+    check_both::<float, SpatialTreeBi<2, 8>>(|v| v as float * 0.5);
+}
+#[test]
+fn tree_finds_the_same_entities_as_checking_everything_small_float() {
+    check_both::<float, SpatialTreeBi<1, 32>>(|v| v as float * 0.001);
+}
+#[test]
+fn tree_finds_the_same_entities_as_checking_everything_int() {
+    check_both::<int, SpatialTreeBi>(|v| v as int);
+}
+#[test]
+fn tree_finds_the_same_entities_as_checking_everything_shallow() {
+    check_both::<i64, SpatialTreeBi<4, 3>>(|v| v);
+}
+
+// Few children per node: many splits, and many entities inserted again on a removal.
+#[test]
+fn tree_r_finds_the_same_entities_as_checking_everything_float() {
+    check_both::<float, SpatialTreeR<2>>(|v| v as float * 0.5);
+}
+#[test]
+fn tree_r_finds_the_same_entities_as_checking_everything_small_float() {
+    check_both::<float, SpatialTreeR<3>>(|v| v as float * 0.001);
+}
+#[test]
+fn tree_r_finds_the_same_entities_as_checking_everything_int() {
+    check_both::<int, SpatialTreeR>(|v| v as int);
+}
+#[test]
+fn tree_r_finds_the_same_entities_as_checking_everything_wide() {
+    check_both::<i64, SpatialTreeR<32>>(|v| v);
+}
+
+#[test]
+fn tree_grows_to_contain_far_entities() {
+    let mut world = SpatialRectOf::<char, i64, 2, SpatialTreeBi<1, 64>>::new();
+    let near = world.insert(rectangle2(0, 0, 1, 1), 'a');
+    let far = world.insert(rectangle2(-1 << 40, 1 << 50, 3, 3), 'b');
+    let mid = world.insert(rectangle2(1 << 20, -(1 << 30), 1 << 20, 5), 'c');
+    assert_eq!(ids_in(&world, rectangle2(-1, -1, 3, 3)), [near]);
+    assert_eq!(ids_in(&world, rectangle2(-1 << 40, 1 << 50, 1, 1)), [far]);
+    assert_eq!(ids_in(&world, rectangle2((1 << 21) - 1, -(1 << 30), 1, 1)), [mid]);
+
+    world.set_rect(near, rectangle2(1 << 45, 1 << 45, 1, 1));
+    assert_eq!(ids_in(&world, rectangle2(1 << 45, 1 << 45, 0, 0)), [near]);
+    assert!(ids_in(&world, rectangle2(-1, -1, 3, 3)).is_empty());
+    assert!(world.remove(far).is_some());
+    assert!(ids_in(&world, rectangle2(-1 << 40, 1 << 50, 1, 1)).is_empty());
+}
+
+#[test]
+fn tree_in_3d() {
+    let mut world = SpatialRectOf::<usize, float, 3, SpatialTreeBi<2>>::new();
+    let mut rng = Lcg(3);
+    for value in 0..200 {
+        let pos = Vector3::new(rng.range(-50, 50) as float, rng.range(-50, 50) as float, rng.range(-50, 50) as float);
+        world.insert(Rectangle::new(pos, Vector3::splat(rng.range(0, 6) as float)), value);
+    }
+    for _ in 0..100 {
+        let query = Rectangle::new(
+            Vector3::new(rng.range(-60, 60) as float, rng.range(-60, 60) as float, rng.range(-60, 60) as float),
+            Vector3::splat(rng.range(0, 30) as float),
+        );
+        let mut expected: Vec<_> = (&world).into_iter().filter(|e| overlaps(&e.bounding_box, &query)).map(|e| e.key).collect();
+        expected.sort();
+        let mut view = world.view();
+        view.crop(query);
+        let mut found: Vec<_> = view.into_iter().map(|e| e.key).collect();
+        found.sort();
+        assert_eq!(found, expected);
+    }
+}
+
 #[test]
 fn hash_grid_cells_round_down() {
-    type Index = HashGridIndex<int, 1, 16>;
-    assert_eq!(Index::cell_of(0), 0);
-    assert_eq!(Index::cell_of(15), 0);
-    assert_eq!(Index::cell_of(16), 1);
-    assert_eq!(Index::cell_of(-1), -1);
-    assert_eq!(Index::cell_of(-16), -1);
-    assert_eq!(Index::cell_of(-17), -2);
-    assert_eq!(Index::cell_of(int::MAX), int::MAX as i64 / 16);
-    assert_eq!(HashGridIndex::<float, 1, 16>::cell_of(-0.5), -1);
+    let index = HashGridIndex::<int, 1, SpatialHashGridPolicyConst<16>>::default();
+    assert_eq!(index.cell_of(0), 0);
+    assert_eq!(index.cell_of(15), 0);
+    assert_eq!(index.cell_of(16), 1);
+    assert_eq!(index.cell_of(-1), -1);
+    assert_eq!(index.cell_of(-16), -1);
+    assert_eq!(index.cell_of(-17), -2);
+    assert_eq!(index.cell_of(int::MAX), int::MAX as i64 / 16);
+    assert_eq!(HashGridIndex::<float, 1, SpatialHashGridPolicyConst<16>>::default().cell_of(-0.5), -1);
+
+    // A size chosen at runtime, not an integer.
+    let index = HashGridIndex::<float, 1, SpatialHashGridPolicyRuntime>::new(SpatialHashGridPolicyRuntimeOf::new(0.5));
+    assert_eq!((index.cell_of(1.2), index.cell_of(-0.1), index.cell_of(0.)), (2, -1, 0));
+    let index = HashGridIndex::<int, 1, SpatialHashGridPolicyRuntime>::new(SpatialHashGridPolicyRuntimeOf::new(3));
+    assert_eq!((index.cell_of(5), index.cell_of(6), index.cell_of(-1), index.cell_of(-3), index.cell_of(-4)), (1, 2, -1, -1, -2));
+    // An unsigned integer past `i64::MAX`, and a small float.
+    assert_eq!(HashGridIndex::<u64, 1, SpatialHashGridPolicyConst<1>>::default().cell_of(u64::MAX), 1 << 62);
+    assert_eq!(HashGridIndex::<f32, 1, SpatialHashGridPolicyRuntime>::new(SpatialHashGridPolicyRuntimeOf::new(0.5)).cell_of(-0.25), -1);
+
+    // Clamped: the size of the cells touched by a rectangle can't overflow.
+    let index = HashGridIndex::<i64, 1, SpatialHashGridPolicyConst<1>>::default();
+    assert_eq!((index.cell_of(i64::MAX), index.cell_of(i64::MIN)), (1 << 62, -(1 << 62)));
+    let index = HashGridIndex::<float, 1, SpatialHashGridPolicyConst<1>>::default();
+    assert_eq!((index.cell_of(float::INFINITY), index.cell_of(float::NEG_INFINITY), index.cell_of(float::NAN)), (1 << 62, -(1 << 62), 0));
+}
+
+#[test]
+fn hash_grid_with_a_runtime_cell_size() {
+    let mut world = SpatialRectOf::<char, float, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(0.25)));
+    assert_eq!(world.index().cell_size(), 0.25);
+    let a = world.insert(rect2(0., 0., 1., 1.), 'a');
+    let b = world.insert(rect2(3., 3., 0.1, 0.1), 'b');
+    assert_eq!(ids_in(&world, rect2(0.5, 0.5, 0., 0.)), [a]);
+
+    // Another size: every entity is put in the new index, with the same id.
+    world.set_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(8.)));
+    assert_eq!(world.index().cell_size(), 8.);
+    assert_eq!(ids_in(&world, rect2(0.5, 0.5, 0., 0.)), [a]);
+    assert_eq!(ids_in(&world, rect2(-10., -10., 20., 20.)), [a, b]);
+    assert_eq!(world[b], 'b');
+}
+
+#[test]
+fn hash_grid_with_integer_positions_and_a_runtime_cell_size() {
+    let mut world = SpatialRectOf::<char, u32, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(5)));
+    assert_eq!(world.index().cell_size(), 5);
+    let a = world.insert(Rectangle::new(Vector2::new(3, 3), Vector2::new(4, 1)), 'a');
+    let b = world.insert(Rectangle::new(Vector2::new(10, 0), Vector2::new(0, 0)), 'b');
+    assert_eq!(world.index().cells().count(), 3);
+    assert_eq!(ids_in(&world, Rectangle::new(Vector2::new(6, 0), Vector2::new(4, 4))), [a, b]);
+    assert_eq!(ids_in(&world, Rectangle::new(Vector2::new(8, 0), Vector2::new(1, 9))), []);
+    assert_eq!(world.index().cell_rect(Vector2::new(2, 0)), Rectangle::new(Vector2::new(10, 0), Vector2::new(5, 5)));
+}
+
+#[test]
+fn trees_with_runtime_limits() {
+    let mut world = SpatialRectOf::<usize, float, 2, SpatialTreeBiRuntime>::with_index(TreeBiIndex::new(SpatialTreeBiPolicyRuntime::new(1, 3)));
+    let ids: Vec<_> = (0..20).map(|i| world.insert(rect2(i as float, 0., 0.5, 0.5), i)).collect();
+    assert_eq!(ids_in(&world, rect2(4.2, 0., 1., 1.)), [ids[4], ids[5]]);
+    // Spread on both axes: few entities cross the middle of a box.
+    for i in 0..40 {
+        world.insert(rect2((i * 7 % 40) as float + 0.1, (i * 13 % 40) as float + 0.1, 0.2, 0.2), 100 + i);
+    }
+    // Splits until the depth limit, and no further.
+    let mut depth = 0;
+    world.index().for_each_box(|_, d, _| depth = Ord::max(depth, d));
+    assert_eq!(depth, 3);
+    // Cleared: the limits are kept.
+    world.clear();
+    assert_eq!(*world.index().policy(), SpatialTreeBiPolicyRuntime::new(1, 3));
+
+    let mut world = SpatialRectOf::<usize, float, 2, SpatialTreeRRuntime>::with_index(TreeRIndex::new(SpatialTreeRPolicyRuntime::new(3)));
+    let ids: Vec<_> = (0..20).map(|i| world.insert(rect2(i as float, 0., 0.5, 0.5), i)).collect();
+    assert_eq!(ids_in(&world, rect2(4.2, 0., 1., 1.)), [ids[4], ids[5]]);
+    // At most 3 entities per leaf.
+    world.index().for_each_box(|_, _, count| assert!(count <= 3));
+    world.clear();
+    assert_eq!(*world.index().policy(), SpatialTreeRPolicyRuntime::new(3));
 }
 
 #[test]
 fn a_point_entity_is_found() {
     let mut world = SpatialRect2i::<()>::new();
     let point = world.insert(rect2i(3, 4, 0, 0), ());
-    assert_eq!(world.query_point(vec2i(3, 4)).map(|e| e.id).collect::<Vec<_>>(), [point]);
-    assert_eq!(world.iter_rect(rect2i(0, 0, 3, 4)).count(), 1);
-    assert_eq!(world.iter_rect(rect2i(0, 0, 2, 4)).count(), 0);
+    assert_eq!(world.query_point(vec2i(3, 4)).map(|e| e.key).collect::<Vec<_>>(), [point]);
+    assert_eq!(ids_in(&world, rect2i(0, 0, 3, 4)).len(), 1);
+    assert_eq!(ids_in(&world, rect2i(0, 0, 2, 4)).len(), 0);
 }
 
 #[test]
@@ -154,7 +334,7 @@ fn the_speed_is_a_margin_in_the_index() {
     // Inside its margin, then outside of it: always found at its new place.
     for step in 1..=10 {
         world.translate(a, vec2i(1, 0));
-        assert_eq!(world.query_point(vec2i(step, 0)).map(|e| e.id).collect::<Vec<_>>(), [a]);
+        assert_eq!(world.query_point(vec2i(step, 0)).map(|e| e.key).collect::<Vec<_>>(), [a]);
         assert_eq!(world.query_point(vec2i(step - 2, 0)).count(), 0);
     }
     assert!(world.set_speed(a, 0));
@@ -180,11 +360,11 @@ fn serde_keeps_the_ids_and_ignores_the_acceleration() {
     assert_eq!(linear.to_json().unwrap(), json);
     assert_eq!(linear.get(c), Some(&'c'));
     assert_eq!(linear.get(a), None);
-    assert_eq!(linear.query_point(vec2i(11, 11)).map(|e| e.id).collect::<Vec<_>>(), [b]);
+    assert_eq!(linear.query_point(vec2i(11, 11)).map(|e| e.key).collect::<Vec<_>>(), [b]);
 
     let back = SpatialRect2i::<char>::from_json(&json).unwrap();
     assert_eq!(back, world);
-    assert_eq!(back.iter_rect(rect2i(0, 0, 20, 20)).count(), 2);
+    assert_eq!(ids_in(&back, rect2i(0, 0, 20, 20)).len(), 2);
 }
 
 #[cfg(feature = "serde")]
@@ -213,22 +393,417 @@ fn entries_and_iteration() {
     let a = world.insert_with_speed(rect2i(0, 0, 2, 2), 3, 10);
     let b = world.insert(rect2i(5, 5, 1, 1), 20);
 
-    // At most one entity for an id.
-    let entry = world.at(a).next().unwrap();
-    assert_eq!((entry.id, entry.bounding_box, *entry.value), (a, rect2i(0, 0, 2, 2), 10));
-    for entry in world.at_mut(b) {
-        *entry.value += 1;
-    }
+    // The hitbox of an entity is its rectangle, its bounding box too (the speed is only a margin in the index).
+    let entry = (&world).into_iter().next().unwrap();
+    let rect = rect2i(0, 0, 2, 2);
+    assert_eq!((entry.key, entry.hitbox, entry.bounding_box, *entry.value), (a, rect, rect, 10));
+    world[b] += 1;
     assert_eq!(world[b], 21);
 
     for entry in &mut world {
         *entry.value *= 2;
     }
-    let borrowed: Vec<_> = (&world).into_iter().map(|e| (e.id, *e.value)).collect();
+    let borrowed: Vec<_> = (&world).into_iter().map(|e| (e.key, *e.value)).collect();
     assert_eq!(borrowed, [(a, 20), (b, 42)]);
-    assert_eq!(world.bounding_box_of([a, b]), Some(rect2i(0, 0, 6, 6)));
     assert_eq!(world.bounding_box(), Some(rect2i(0, 0, 6, 6)));
 
     let owned: Vec<_> = world.into_iter().collect();
-    assert_eq!(owned, [SpatialEntry::new(a, rect2i(0, 0, 2, 2), 20), SpatialEntry::new(b, rect2i(5, 5, 1, 1), 42)]);
+    assert_eq!(
+        owned,
+        [crate::ispatial::SpatialEntry::new(a, 20, rect2i(0, 0, 2, 2)), crate::ispatial::SpatialEntry::new(b, 42, rect2i(5, 5, 1, 1))]
+    );
+}
+
+/// Runs the checks with every acceleration: few entities per cell or box, and the defaults.
+macro_rules! test_every_acceleration {
+    ($($name:ident => $check:ident;)*) => {
+        $(
+            #[test]
+            fn $name() {
+                $check::<SpatialLinear>();
+                $check::<SpatialHashGrid<1>>();
+                $check::<SpatialHashGrid>();
+                $check::<SpatialHashGridRuntime>();
+                $check::<SpatialHashGridAdaptive<1>>();
+                $check::<SpatialHashGridAdaptive>();
+                $check::<SpatialTreeBi<1, 4>>();
+                $check::<SpatialTreeBi>();
+                $check::<SpatialTreeBiRuntime>();
+                $check::<SpatialTreeR<2>>();
+                $check::<SpatialTreeR>();
+                $check::<SpatialTreeRRuntime>();
+                $check::<SpatialAccelerationDefault>();
+                $check::<SpatialAdaptive<1>>();
+                $check::<SpatialAdaptive>();
+            }
+        )*
+    };
+}
+
+test_every_acceleration! {
+    every_acceleration_handles_dummy_situations => dummy_situations;
+    every_acceleration_keeps_the_bounding_box_after_an_edit => bounding_box_after_an_edit;
+    every_acceleration_works_with_every_precision => every_precision;
+}
+
+/// Empty, zero sized, stacked, huge, negative, removed, cleared...
+fn dummy_situations<A: SpatialAcceleration>() {
+    let everything = rect2(-1e9, -1e9, 2e9, 2e9);
+    let mut world = SpatialOf::<u32, float, 2, A>::new();
+
+    // Empty.
+    assert!(ids_in(&world, everything).is_empty());
+    assert_eq!(world.query_point(vec2(0., 0.)).count(), 0);
+    assert_eq!(world.bounding_box(), None);
+    assert_eq!(world.len(), 0);
+
+    // A query of size zero on the corner of an entity: touching is overlapping.
+    let a = world.insert(rect2(0., 0., 1., 1.), 0);
+    assert_eq!(ids_in(&world, rect2(1., 1., 0., 0.)), [a]);
+    assert!(ids_in(&world, rect2(1.001, 0., 0., 0.)).is_empty());
+    assert!(ids_in(&world, rect2(-0.001, -2., 0., 1.99)).is_empty());
+
+    // Many entities at the same place, some moving.
+    let stacked: Vec<_> = (0..50).map(|i| if i % 2 == 0 { world.insert(rect2(3., 3., 1., 1.), i) } else { world.insert_with_speed(rect2(3., 3., 1., 1.), 2., i) }).collect();
+    assert_eq!(ids_in(&world, rect2(3.5, 3.5, 0., 0.)), stacked);
+
+    // A huge entity, and an entity of size zero at negative coordinates.
+    let huge = world.insert(rect2(-1e6, -1e6, 2e6, 2e6), 100);
+    let point = world.insert(rect2(-7.5, -3.25, 0., 0.), 101);
+    assert_eq!(ids_in(&world, rect2(500., 500., 1., 1.)), [huge]);
+    // Ordered by slot.
+    assert_eq!(world.query_point(vec2(-7.5, -3.25)).map(|e| e.key).collect::<Vec<_>>(), [huge, point]);
+    assert_eq!(world.bounding_box(), Some(rect2(-1e6, -1e6, 2e6, 2e6)));
+
+    // Removed: not found anymore, and its id does nothing.
+    for &id in &stacked {
+        assert!(world.remove(id).is_some());
+    }
+    assert_eq!(ids_in(&world, rect2(3.5, 3.5, 0., 0.)), [huge]);
+    assert_eq!(world.remove(stacked[0]), None);
+    assert!(!world.set_rect(stacked[1], rect2(0., 0., 1., 1.)));
+    assert!(!world.translate(stacked[2], vec2(1., 1.)));
+    assert_eq!(world.rect(stacked[3]), None);
+    assert_eq!(world.len(), 3);
+
+    // The huge one removed: the bounding box shrinks.
+    world.remove(huge);
+    assert_eq!(world.bounding_box(), Some(rect2(-7.5, -3.25, 8.5, 4.25)));
+    assert_eq!(ids_in(&world, everything), [a, point]);
+
+    // Cleared, then used again.
+    world.clear();
+    assert_eq!(world.len(), 0);
+    assert!(ids_in(&world, everything).is_empty());
+    let b = world.insert(rect2(0., 0., 1., 1.), 200);
+    assert_eq!(ids_in(&world, everything), [b]);
+}
+
+/// The entity is found at `rect`, and its entries say so: not around it.
+fn assert_at<A: SpatialAcceleration>(world: &SpatialOf<char, int, 2, A>, id: SpatialID<char, int, 2>, rect: Rect2i) {
+    assert_eq!(world.rect(id), Some(rect));
+    let entry = world.into_iter().find(|e| e.key == id).unwrap();
+    assert_eq!((entry.hitbox, entry.bounding_box), (rect, rect));
+    assert!(ids_in(world, rect).iter().any(|found| *found == id));
+    assert!(world.query_point(rect.pos + rect.size).any(|e| e.key == id));
+    // Just beside each side, not touching it.
+    let (pos, size) = (rect.pos, rect.size);
+    for beside in [
+        rect2i(pos.x - 3, pos.y, 2, size.y),
+        rect2i(pos.x + size.x + 1, pos.y, 2, size.y),
+        rect2i(pos.x, pos.y - 3, size.x, 2),
+        rect2i(pos.x, pos.y + size.y + 1, size.x, 2),
+    ] {
+        assert!(!ids_in(world, beside).iter().any(|found| *found == id), "{rect:?} found at {beside:?}");
+    }
+}
+
+/// After every kind of edit, inside the margin of the speed and outside of it.
+fn bounding_box_after_an_edit<A: SpatialAcceleration>() {
+    let mut world = SpatialOf::<char, int, 2, A>::new();
+    let a = world.insert_with_speed(rect2i(0, 0, 2, 2), 3, 'a');
+    let b = world.insert(rect2i(10, 10, 1, 1), 'b');
+    assert_at(&world, a, rect2i(0, 0, 2, 2));
+    assert_at(&world, b, rect2i(10, 10, 1, 1));
+
+    // Inside the margin of `a`.
+    world.set_rect(a, rect2i(1, 0, 2, 2));
+    assert_at(&world, a, rect2i(1, 0, 2, 2));
+    // Outside of it.
+    world.set_pos(a, vec2i(-20, 5));
+    assert_at(&world, a, rect2i(-20, 5, 2, 2));
+    world.translate(a, vec2i(1, 1));
+    assert_at(&world, a, rect2i(-19, 6, 2, 2));
+    // Resized.
+    world.set_rect(a, rect2i(-19, 6, 5, 1));
+    assert_at(&world, a, rect2i(-19, 6, 5, 1));
+
+    // From a moving view: the entry knows its new bounding box before it is dropped.
+    for mut entry in world.view_move() {
+        if entry.key() == a {
+            entry.set_pos(vec2i(30, 30));
+            assert_eq!(entry.bounding_box(), rect2i(30, 30, 5, 1));
+        }
+    }
+    assert_at(&world, a, rect2i(30, 30, 5, 1));
+    for mut entry in world.view_move() {
+        if entry.key() == b {
+            *entry.hitbox_mut() = rect2i(-5, -5, 3, 3);
+        }
+    }
+    assert_at(&world, b, rect2i(-5, -5, 3, 3));
+    // The speed changes the margin, not the bounding box.
+    world.set_speed(a, 50);
+    world.translate(a, vec2i(0, 1));
+    assert_at(&world, a, rect2i(30, 31, 5, 1));
+
+    // The bounding box of every entity.
+    assert_eq!(world.bounding_box(), Some(rect2i(-5, -5, 40, 37)));
+    world.remove(a);
+    assert_eq!(world.bounding_box(), Some(rect2i(-5, -5, 3, 3)));
+}
+
+/// Random insertions, edits, removals and queries: everything the spatial returns, in order.
+fn scenario<A: SpatialAcceleration>(mut world: SpatialOf<usize, float, 2, A>) -> Vec<String> {
+    let mut rng = Lcg(11);
+    let mut log = Vec::new();
+    let random_rect = |rng: &mut Lcg| {
+        let max_size = if rng.range(0, 15) == 0 { 400 } else { 12 };
+        let coord = |rng: &mut Lcg, min, max| rng.range(min, max) as float * 0.25;
+        rect2(coord(rng, -400, 400), coord(rng, -400, 400), coord(rng, 0, max_size), coord(rng, 0, max_size))
+    };
+
+    // A NaN and an infinite rectangle: whatever is found, it is the same for every acceleration.
+    let mut ids = vec![world.insert(rect2(float::NAN, 0., 1., 1.), 0), world.insert(rect2(5., 5., float::INFINITY, 1.), 1)];
+    for step in 0..2000 {
+        match rng.range(0, 9) {
+            0 | 1 => ids.push(world.insert_with_speed(random_rect(&mut rng), rng.range(0, 4) as float, step)),
+            2 if !ids.is_empty() => {
+                let id = ids.swap_remove(rng.range(0, ids.len() as i64 - 1) as usize);
+                log.push(format!("remove {:?}", world.remove(id).map(|e| e.value)));
+            }
+            3 if !ids.is_empty() => {
+                let id = ids[rng.range(0, ids.len() as i64 - 1) as usize];
+                world.set_rect(id, random_rect(&mut rng));
+            }
+            4 if !ids.is_empty() => {
+                // Small moves: often inside the margin.
+                let id = ids[rng.range(0, ids.len() as i64 - 1) as usize];
+                world.translate(id, vec2(rng.range(-4, 4) as float * 0.25, rng.range(-4, 4) as float * 0.25));
+            }
+            5 => {
+                let mut view = world.view_move();
+                view.crop(random_rect(&mut rng));
+                for mut entry in view {
+                    let pos = entry.pos() + vec2(1., -0.5);
+                    entry.set_pos(pos);
+                }
+            }
+            6 => log.push(format!("point {:?}", world.query_point(random_rect(&mut rng).pos).map(|e| (e.key, *e.value)).collect::<Vec<_>>())),
+            7 => log.push(format!("bounding box {:?}", world.bounding_box())),
+            _ => {
+                let query = random_rect(&mut rng);
+                log.push(format!("view {:?}", ids_in(&world, query)));
+                log.push(format!("view mut {:?}", ids_in_mut(&mut world, query)));
+                log.push(format!("view move {:?}", ids_in_move(&mut world, query)));
+            }
+        }
+        if step == 1500 {
+            world.clear();
+            ids.clear();
+        }
+    }
+    log.push(format!("final {:?}", (&world).into_iter().map(|e| (e.key, e.bounding_box)).collect::<Vec<_>>()));
+    log
+}
+
+#[test]
+fn every_acceleration_gives_the_same_results() {
+    let expected = scenario(SpatialOf::<usize, float, 2, SpatialLinear>::new());
+    assert!(expected.len() > 1000);
+    let check = |name: &str, log: Vec<String>| {
+        if let Some(i) = (0..Ord::max(expected.len(), log.len())).find(|&i| expected.get(i) != log.get(i)) {
+            panic!("{name} differs at {i}:\n  linear: {:?}\n  {name}: {:?}", expected.get(i), log.get(i));
+        }
+    };
+    check("SpatialHashGrid<1>", scenario(SpatialOf::<usize, float, 2, SpatialHashGrid<1>>::new()));
+    check("SpatialHashGrid<16>", scenario(SpatialOf::<usize, float, 2, SpatialHashGrid<16>>::new()));
+    check("SpatialHashGrid<1024>", scenario(SpatialOf::<usize, float, 2, SpatialHashGrid<1024>>::new()));
+    check("SpatialTreeBi<1, 4>", scenario(SpatialOf::<usize, float, 2, SpatialTreeBi<1, 4>>::new()));
+    check("SpatialTreeBi<1, 64>", scenario(SpatialOf::<usize, float, 2, SpatialTreeBi<1, 64>>::new()));
+    check("SpatialTreeBi", scenario(SpatialOf::<usize, float, 2, SpatialTreeBi>::new()));
+    check("SpatialHashGridRuntime 0.3", scenario(SpatialOf::<usize, float, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(0.3)))));
+    check("SpatialHashGridRuntime 5", scenario(SpatialOf::<usize, float, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(5.)))));
+    check("SpatialTreeBiRuntime 1, 4", scenario(SpatialOf::<usize, float, 2, SpatialTreeBiRuntime>::with_index(TreeBiIndex::new(SpatialTreeBiPolicyRuntime::new(1, 4)))));
+    check("SpatialTreeR<2>", scenario(SpatialOf::<usize, float, 2, SpatialTreeR<2>>::new()));
+    check("SpatialTreeR<3>", scenario(SpatialOf::<usize, float, 2, SpatialTreeR<3>>::new()));
+    check("SpatialTreeR", scenario(SpatialOf::<usize, float, 2, SpatialTreeR>::new()));
+    check("SpatialHashGridAdaptive<4>", scenario(SpatialOf::<usize, float, 2, SpatialHashGridAdaptive<4>>::new()));
+    check("SpatialHashGridAdaptive", scenario(SpatialOf::<usize, float, 2, SpatialHashGridAdaptive>::new()));
+    check("SpatialAdaptive<4>", scenario(SpatialOf::<usize, float, 2, SpatialAdaptive<4>>::new()));
+    check("SpatialAdaptive", scenario(SpatialOf::<usize, float, 2, SpatialAdaptive>::new()));
+    check("SpatialTreeRRuntime 4", scenario(SpatialOf::<usize, float, 2, SpatialTreeRRuntime>::with_index(TreeRIndex::new(SpatialTreeRPolicyRuntime::new(4)))));
+}
+
+#[test]
+fn every_acceleration_gives_the_same_results_in_3d() {
+    fn found<A: SpatialAcceleration>() -> Vec<Vec<SpatialRectID<usize, int, 3>>> {
+        let mut rng = Lcg(5);
+        let mut world = SpatialRectOf::<usize, int, 3, A>::new();
+        let mut random_rect = || {
+            let mut coord = |min, max| rng.range(min, max) as int;
+            Rectangle::new(Vector3::new(coord(-60, 60), coord(-60, 60), coord(-60, 60)), Vector3::splat(coord(0, 8)))
+        };
+        let ids: Vec<_> = (0..300).map(|value| world.insert(random_rect(), value)).collect();
+        for id in ids.iter().step_by(3) {
+            world.set_rect(*id, random_rect());
+        }
+        for id in ids.iter().step_by(7) {
+            world.remove(*id);
+        }
+        (0..200).map(|_| ids_in(&world, random_rect())).collect()
+    }
+    let expected = found::<SpatialLinear>();
+    assert_eq!(found::<SpatialHashGrid<2>>(), expected);
+    assert_eq!(found::<SpatialHashGrid>(), expected);
+    assert_eq!(found::<SpatialTreeBi<1, 6>>(), expected);
+    assert_eq!(found::<SpatialTreeBi>(), expected);
+    assert_eq!(found::<SpatialTreeR<2>>(), expected);
+    assert_eq!(found::<SpatialTreeR>(), expected);
+    assert_eq!(found::<SpatialHashGridAdaptive<8>>(), expected);
+    assert_eq!(found::<SpatialAdaptive<8>>(), expected);
+}
+
+/// The trees compute in the type of the coordinates: no overflow near the limits of an integer.
+#[test]
+fn tree_with_integers_near_their_limits() {
+    fn check<P: SpatialScalar>(corners: [P; 4], sizes: [P; 3]) {
+        check_with::<P, SpatialTreeBi<1, 32>>(corners, sizes);
+        check_with::<P, SpatialTreeR<2>>(corners, sizes);
+    }
+    fn check_with<P: SpatialScalar, A: SpatialAcceleration>(corners: [P; 4], sizes: [P; 3]) {
+        let mut tree = SpatialRectOf::<usize, P, 2, A>::new();
+        let mut linear = SpatialRectOf::<usize, P, 2, SpatialLinear>::new();
+        let mut value = 0;
+        for &x in &corners {
+            for &y in &corners {
+                for &size in &sizes {
+                    let rect = Rectangle::new(Vector2::new(x, y), Vector2::new(size, size));
+                    tree.insert(rect, value);
+                    linear.insert(rect, value);
+                    value += 1;
+                }
+            }
+        }
+        for &x in &corners {
+            for &y in &corners {
+                for &size in &sizes {
+                    let query = Rectangle::new(Vector2::new(x, y), Vector2::new(size, size));
+                    assert_eq!(ids_in(&tree, query).len(), ids_in(&linear, query).len(), "{query:?}");
+                }
+            }
+        }
+    }
+    check::<u8>([0, 1, 120, 244], [0, 1, 11]);
+    // The rectangle around every entity fits in `i8`: 127 wide.
+    check::<i8>([-100, -1, 0, 20], [0, 1, 7]);
+    check::<i32>([-1_000_000_000, -1, 0, 1_000_000_000], [0, 1, 1000]);
+}
+
+/// Small coordinates, so every primitive holds them (an `i8`, an `u8`...): the same entities as checking everything.
+fn every_precision<A: SpatialAcceleration>() {
+    fn check<P: SpatialScalar, A: SpatialAcceleration>(coord: impl Fn(i64) -> P) {
+        let mut rng = Lcg(11);
+        let mut world = SpatialRectOf::<usize, P, 2, A>::new();
+        let random_rect = |rng: &mut Lcg| {
+            let (x, y, w, h) = (rng.range(0, 100), rng.range(0, 100), rng.range(0, 20), rng.range(0, 20));
+            Rectangle::new(Vector2::new(coord(x), coord(y)), Vector2::new(coord(w), coord(h)))
+        };
+        let mut ids: Vec<_> = (0..200).map(|value| world.insert(random_rect(&mut rng), value)).collect();
+        for _ in 0..200 {
+            let id = ids[rng.range(0, ids.len() as i64 - 1) as usize];
+            world.set_rect(id, random_rect(&mut rng));
+        }
+        for _ in 0..50 {
+            world.remove(ids.swap_remove(rng.range(0, ids.len() as i64 - 1) as usize));
+        }
+        for _ in 0..200 {
+            let query = random_rect(&mut rng);
+            let mut expected: Vec<_> = (&world).into_iter().filter(|e| overlaps(&e.bounding_box, &query)).map(|e| e.key).collect();
+            expected.sort();
+            assert_eq!(ids_in(&world, query), expected, "{} {} {query:?}", std::any::type_name::<A>(), std::any::type_name::<P>());
+        }
+    }
+    check::<f32, A>(|v| v as f32 * 0.37);
+    check::<f64, A>(|v| v as f64 * 0.37);
+    // `i8` is supported, but too small to be tested with these coordinates.
+    check::<i16, A>(|v| v as i16);
+    check::<i32, A>(|v| v as i32);
+    check::<i64, A>(|v| v);
+    check::<isize, A>(|v| v as isize);
+    check::<u8, A>(|v| v as u8);
+    check::<u16, A>(|v| v as u16);
+    check::<u32, A>(|v| v as u32);
+    check::<u64, A>(|v| v as u64);
+    check::<usize, A>(|v| v as usize);
+}
+
+/// Small entities close together: smaller cells. Big entities: bigger cells.
+#[test]
+fn adaptive_hash_grid_follows_the_size_of_the_entities() {
+    let cell_size_for = |size: float, spacing: float| {
+        let mut world = SpatialRectOf::<usize, float, 2, SpatialHashGridAdaptive<16>>::new();
+        for i in 0..400 {
+            let pos = Vector2::new((i % 20) as float * spacing, (i / 20) as float * spacing);
+            world.insert(Rectangle::new(pos, Vector2::splat(size)), i);
+        }
+        world.index().cell_size()
+    };
+    // Starts at 16.
+    let small = cell_size_for(0.1, 0.5);
+    assert!(small < 2., "{small}");
+    let big = cell_size_for(100., 120.);
+    assert!(big > 32., "{big}");
+
+    // With integer positions too.
+    let mut world = SpatialRectOf::<usize, u16, 2, SpatialHashGridAdaptive<16>>::new();
+    for i in 0..400u16 {
+        world.insert(Rectangle::new(Vector2::new(i % 20 * 3, i / 20 * 3), Vector2::splat(1)), i as usize);
+    }
+    let size = world.index().cell_size();
+    assert!((1..16).contains(&size), "{size}");
+    assert_eq!(ids_in(&world, Rectangle::new(Vector2::new(0, 0), Vector2::new(1, 1))).len(), 1);
+}
+
+/// Changes its acceleration, and still finds the same entities.
+#[test]
+fn adaptive_switches_and_still_finds_the_entities() {
+    let mut world = SpatialRectOf::<usize, float, 2, SpatialAdaptive<16>>::new();
+    let mut linear = SpatialRectOf::<usize, float, 2, SpatialLinear>::new();
+    let mut seen = Vec::new();
+    let mut rng = Lcg(3);
+    for round in 0..3 {
+        // Small entities everywhere, then entities of very different sizes, then stacked.
+        for i in 0..300 {
+            let (pos, size) = match round {
+                0 => (Vector2::new((i % 20) as float, (i / 20) as float), Vector2::splat(0.5)),
+                1 => (Vector2::new(rng.range(-500, 500) as float, rng.range(-500, 500) as float), Vector2::splat(rng.range(0, 300) as float)),
+                _ => (Vector2::splat(3.), Vector2::splat(1.)),
+            };
+            world.insert(Rectangle::new(pos, size), i);
+            linear.insert(Rectangle::new(pos, size), i);
+        }
+        let name = world.index().choice().name();
+        if !seen.iter().any(|seen| *seen == name) {
+            seen.push(name);
+        }
+        for _ in 0..50 {
+            let query = Rectangle::new(Vector2::new(rng.range(-500, 500) as float, rng.range(-500, 500) as float), Vector2::splat(rng.range(0, 200) as float));
+            assert_eq!(ids_in(&world, query), ids_in(&linear, query), "{name}");
+        }
+        world.clear();
+        linear.clear();
+    }
+    // A grid for small entities everywhere, a tree for entities of very different sizes.
+    assert!(seen.len() >= 2, "{seen:?}");
 }

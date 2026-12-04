@@ -98,16 +98,6 @@ where
         self.values.insert(pos, value)
     }
 }
-/// Never fails.
-impl<T, Idx, const N: usize> TryInsert<Vector<Idx, N>, T> for HashMapStore<T, Idx, N>
-where
-    Idx: InfiniteGridIdx,
-{
-    type Error = T;
-    fn try_insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
-        Ok(self.values.insert(pos, value))
-    }
-}
 impl<T, Idx, const N: usize> Remove<Vector<Idx, N>> for HashMapStore<T, Idx, N>
 where
     Idx: InfiniteGridIdx,

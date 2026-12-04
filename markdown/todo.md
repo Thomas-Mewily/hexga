@@ -244,3 +244,21 @@ fn get<'a>(&'a self, index: Idx) -> IterGet<'a>
     fn iter(&self) -> GridViewIter<'_, G, T, Idx, N> {
         unsafe { GridViewIter::from_rect_unchecked(self.grid_unchecked(), self.rect()) }
     }
+
+
+
+rename SpatialRect X ?
+change grid impl to serde compact/indexed by default (need partialOrd)
+
+
+world data structure: can contains multiple SpatialRectX of different kind (like float<F>, integer<I>...)
+
+
+iterating on a tree is non determinist right now
+
+
+view().iter_determinist_in(&mut MyVec);
+for v in MyVec
+{
+    // ...
+}

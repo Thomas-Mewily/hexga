@@ -49,18 +49,20 @@ pub trait InfiniteStoreRef<T, Idx, const N: usize>: Length + Get<Vector<Idx, N>,
         T: 'a;
 }
 
-/// Changes the values of an [`InfiniteGridOf`] by position: [`GetMut`], [`GetManyMut`], [`Insert`], [`TryInsert`],
+/// Changes the values of an [`InfiniteGridOf`] by position: [`GetMut`], [`GetManyMut`], [`Insert`],
 /// [`Remove`] and [`Clear`], plus the iteration and the queries.
 ///
 /// When the store can't hold the position (only [`InfiniteStorageSpanningFromOrigin`], far from the origin),
-/// [`TryInsert::try_insert`] gives the value back in `Err`, and [`Insert::insert`] drops it and returns `None`.
+/// [`InfiniteStoreMut::try_insert`] gives the value back in `Err`, and [`Insert::insert`] drops it and returns `None`.
 pub trait InfiniteStoreMut<T, Idx, const N: usize>:
-    InfiniteStoreRef<T, Idx, N>
-    + GetManyMut<Vector<Idx, N>>
-    + TryInsert<Vector<Idx, N>, T, Error = T>
-    + Remove<Vector<Idx, N>, Output = T>
-    + Clear
+    InfiniteStoreRef<T, Idx, N> + GetManyMut<Vector<Idx, N>> + Insert<Vector<Idx, N>, T> + Remove<Vector<Idx, N>, Output = T> + Clear
 {
+    /// Inserts the value and returns the previous one, or gives the value back in `Err` when the store can't hold
+    /// the position. Never fails by default: only a store that can't hold every position overrides it.
+    fn try_insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
+        Ok(self.insert(pos, value))
+    }
+
     /// Every value with its position, in any order.
     type IterMut<'a>: Iterator<Item = (Vector<Idx, N>, &'a mut T)>
     where

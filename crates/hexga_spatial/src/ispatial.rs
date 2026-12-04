@@ -1,179 +1,799 @@
-//! The common interface of the spatial data structures:
-//! [`ISpatialRef`] reads them, [`ISpatialMut`] writes their values, and [`ISpatial`] owns them.
+//! The spatial interface: a query is a view, cropped, then iterated.
+//!
+//! ```text
+//! let mut view = spatial.view(); // ISpatialGetView: a read only view of the whole space
+//! view.crop(rect);               // Crop: keeps the part inside `rect`
+//! for entry in view { }          // IntoIterator: the entries inside it
+//! ```
+//!
+//! | Get the view            | View                 | Iterates over        | Implemented by                    |
+//! |-------------------------|----------------------|----------------------|-----------------------------------|
+//! | [`ISpatialGetView`]     | [`ISpatialView`]     | [`SpatialEntryRef`]  | grids, infinite grids, spatials   |
+//! | [`ISpatialGetViewMut`]  | [`ISpatialViewMut`]  | [`SpatialEntryMut`]  | grids, infinite grids, spatials   |
+//! | [`ISpatialGetViewMove`] | [`ISpatialViewMove`] | [`SpatialEntryMove`] | spatials (a grid cell can't move) |
+//!
+//! [`ISpatial`] also owns its entries: it iterates over [`SpatialEntry`] by value.
+//!
+//! The rectangle of a view (and the one given to [`Crop`]) uses the coordinates of the view:
+//! relative to the view for a [`GridView`] (its position is zero), the ones of the space otherwise.
+//! The key of an entry is always the one of the spatial structure.
 use super::*;
+use std::mem;
 
-/// A key of a spatial data structure: the position of a cell in a grid, the id of an entity in a spatial...
-pub trait ISpatialKey: Copy + Eq + Hash + fmt::Debug {}
-impl<K> ISpatialKey for K where K: Copy + Eq + Hash + fmt::Debug {}
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::{SpatialEntry, SpatialEntryMove, SpatialEntryMut, SpatialEntryRef};
+}
 
-/// A value of a spatial data structure, with its key and where it is.
+pub mod traits {
+    pub use super::{
+        SpatialHitbox, ISpatial, ISpatialEntry, ISpatialEntryMove, ISpatialEntryMut, ISpatialGetView, ISpatialGetViewMove, ISpatialGetViewMut, SpatialKey,
+        ISpatialView, ISpatialViewMove, ISpatialViewMut,
+    };
+    /// Needed in the bounds of a generic [`ISpatialViewMove`].
+    #[doc(hidden)]
+    pub use super::ISpatialMoveHook;
+}
+
+
+/// The key of an entry of a spatial structure: the position of a cell in a grid, the id of an entity in a spatial...
+pub trait SpatialKey: Copy {}
+impl<K> SpatialKey for K where K: Copy {}
+
+/// The shape of an entry: where it is.
 ///
-/// [`SpatialEntryRef`] and [`SpatialEntryMut`] borrow the value.
+/// A grid cell is a [`Rectangle`] of size one, a spatial entity a [`Rectangle`].
+pub trait SpatialHitbox<T, const N: usize>: GetRectangle<T, N>
+where
+    T: Number,
+{
+    /// A margin kept around the hitbox, to move it less often in the acceleration structure (zero by default).
+    fn extra_margin(&self) -> T {
+        T::ZERO
+    }
+    fn bounding_box(&self) -> Rectangle<T, N> {
+        self.rect()
+    }
+    fn bounding_box_with_margin(&self) -> Rectangle<T, N> {
+        self.bounding_box().expand(self.extra_margin())
+    }
+}
+impl<T, const N: usize> SpatialHitbox<T, N> for Rectangle<T, N> where T: Number {}
+
+/// An entry moved out of a spatial structure ([`ISpatial`]): its key, its value, its hitbox and its bounding box.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct SpatialEntry<P, K, V, const N: usize> {
-    /// How the value is found: the position of its cell in a grid, the id of its entity in a spatial.
-    pub id: K,
-    /// Where the value is: its cell in a grid (sized one), the rectangle of its entity in a spatial.
-    pub bounding_box: Rectangle<P, N>,
+pub struct SpatialEntry<K, V, H, T, const N: usize> {
+    pub key: K,
     pub value: V,
+    pub hitbox: H,
+    /// The rectangle containing the hitbox: where the spatial structure finds the entry.
+    pub bounding_box: Rectangle<T, N>,
 }
 
-/// A [`SpatialEntry`] borrowing its value.
-pub type SpatialEntryRef<'a, P, K, V, const N: usize> = SpatialEntry<P, K, &'a V, N>;
-/// A [`SpatialEntry`] borrowing its value mutably.
-pub type SpatialEntryMut<'a, P, K, V, const N: usize> = SpatialEntry<P, K, &'a mut V, N>;
-
-impl<P, K, V, const N: usize> SpatialEntry<P, K, V, N> {
-    pub const fn new(id: K, bounding_box: Rectangle<P, N>, value: V) -> Self {
-        Self { id, bounding_box, value }
-    }
+/// An entry of a read only view ([`ISpatialView`]).
+///
+/// The hitbox is a copy: a grid cell doesn't store one.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SpatialEntryRef<'a, K, V, H, T, const N: usize> {
+    pub key: K,
+    pub value: &'a V,
+    pub hitbox: H,
+    /// The rectangle containing the hitbox: where the spatial structure finds the entry.
+    pub bounding_box: Rectangle<T, N>,
 }
 
-/// Maps the value, keeping the key and where it is.
-impl<P, K, V, const N: usize> Map for SpatialEntry<P, K, V, N> {
-    type Item = V;
+/// An entry of a mutable view ([`ISpatialViewMut`]): the value can change, not where it is.
+///
+/// The hitbox is a copy: changing it doesn't move the entry, use a [`SpatialEntryMove`] for this.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct SpatialEntryMut<'a, K, V, H, T, const N: usize> {
+    pub key: K,
+    pub value: &'a mut V,
+    pub hitbox: H,
+    /// The rectangle containing the hitbox: where the spatial structure finds the entry.
+    pub bounding_box: Rectangle<T, N>,
+}
 
-    fn map<F>(self, f: F) -> Self
+impl<K, V, H, T, const N: usize> SpatialEntry<K, V, H, T, N> {
+    /// The bounding box is the one of the hitbox.
+    pub fn new(key: K, value: V, hitbox: H) -> Self
     where
-        F: FnMut(V) -> V,
+        H: SpatialHitbox<T, N>,
+        T: Number,
     {
-        self.map_into(f)
+        let bounding_box = hitbox.bounding_box();
+        Self::with_bounding_box(key, value, hitbox, bounding_box)
+    }
+    pub const fn with_bounding_box(key: K, value: V, hitbox: H, bounding_box: Rectangle<T, N>) -> Self {
+        Self { key, value, hitbox, bounding_box }
     }
 }
-/// Maps the value into another type, keeping the key and where it is.
-impl<P, K, V, const N: usize> MapInto for SpatialEntry<P, K, V, N> {
-    type Item = V;
-    type WithType<R> = SpatialEntry<P, K, R, N>;
-
-    fn map_into<F, R>(self, mut f: F) -> Self::WithType<R>
+impl<'a, K, V, H, T, const N: usize> SpatialEntryRef<'a, K, V, H, T, N> {
+    /// The bounding box is the one of the hitbox.
+    pub fn new(key: K, value: &'a V, hitbox: H) -> Self
     where
-        F: FnMut(V) -> R,
+        H: SpatialHitbox<T, N>,
+        T: Number,
     {
-        SpatialEntry::new(self.id, self.bounding_box, f(self.value))
+        let bounding_box = hitbox.bounding_box();
+        Self::with_bounding_box(key, value, hitbox, bounding_box)
     }
-}
-
-impl<'a, P, K, V, const N: usize> SpatialEntryRef<'a, P, K, V, N> {
+    pub const fn with_bounding_box(key: K, value: &'a V, hitbox: H, bounding_box: Rectangle<T, N>) -> Self {
+        Self { key, value, hitbox, bounding_box }
+    }
     /// Owns a clone of the value.
-    pub fn cloned(self) -> SpatialEntry<P, K, V, N>
+    pub fn cloned(self) -> SpatialEntry<K, V, H, T, N>
     where
         V: Clone,
     {
-        self.map_into(V::clone)
+        SpatialEntry::with_bounding_box(self.key, self.value.clone(), self.hitbox, self.bounding_box)
     }
 }
-
-// trait KeyUnique = ID
-
-/// Reads a spatial data structure: values placed in a `N` dimensional space of `P` coordinates,
-/// found by their key or in a rectangle. Several values can be at the same place.
-///
-/// | Type                             | Key                      | Where a value is               |
-/// |----------------------------------|--------------------------|--------------------------------|
-/// | [`GridOf`], [`InfiniteGridOf`]   | the position of its cell | in its cell (sized one)        |
-/// | [`SpatialRectOf`], [`SpatialOf`] | the id of its entity     | in the rectangle of its entity |
-///
-/// [`ISpatialMut`] also writes the values, and [`ISpatial`] owns them.
-/// [`IGrid`] extends them for the dense grids: a vector of values with a size.
-///
-/// ```
-/// use hexga_core::prelude::*;
-/// use hexga_math::prelude::*;
-/// use hexga_spatial::prelude::*;
-///
-/// /// Works with every spatial data structure.
-/// fn count_in<S: ISpatialRef<int, 2>>(spatial: &S, rect: Rect2i) -> usize {
-///     spatial.iter_rect(rect).count()
-/// }
-///
-/// let grid = Grid2::from_fn(vec2i(4, 4), |p| p.x);
-/// assert_eq!(count_in(&grid, rect2i(1, 1, 2, 2)), 4);
-///
-/// let mut infinite = InfiniteGrid2::new();
-/// infinite.insert(vec2i(-100, 7), 'a');
-/// assert_eq!(count_in(&infinite, rect2i(-200, 0, 200, 10)), 1);
-///
-/// let mut entities = SpatialRect2i::new();
-/// let tree = entities.insert(rect2i(2, 2, 3, 3), "tree");
-/// // Touching counts for entities.
-/// assert_eq!(count_in(&entities, rect2i(0, 0, 2, 2)), 1);
-///
-/// // An entry: the key, where the value is, and the value.
-/// let entry = entities.at(tree).next().unwrap();
-/// assert_eq!((entry.id, entry.bounding_box, *entry.value), (tree, rect2i(2, 2, 3, 3), "tree"));
-/// ```
-pub trait ISpatialRef<P, const N: usize>: Length {
-    /// How a value is found: the position of its cell in a grid, the id of its entity in a spatial.
-    type Key: ISpatialKey;
-    type Value;
-
-    /// The values of the key, with where they are.
-    ///
-    /// At most one for the data structures of this crate: their keys are unique.
-    fn at<'a>(&'a self, key: Self::Key) -> impl Iterator<Item = SpatialEntryRef<'a, P, Self::Key, Self::Value, N>>
+impl<'a, K, V, H, T, const N: usize> SpatialEntryMut<'a, K, V, H, T, N> {
+    /// The bounding box is the one of the hitbox.
+    pub fn new(key: K, value: &'a mut V, hitbox: H) -> Self
     where
-        Self::Value: 'a;
-
-    /// Where the values of the key are: its cell in a grid (sized one), the rectangle of its entity in a spatial.
-    fn rect_of(&self, key: Self::Key) -> Option<Rectangle<P, N>>;
-
-    /// Every value, with its key and where it is.
-    fn entries<'a>(&'a self) -> impl Iterator<Item = SpatialEntryRef<'a, P, Self::Key, Self::Value, N>>
-    where
-        Self::Value: 'a;
-
-    /// The values in the rectangle:
-    ///
-    /// - in a grid, the cells inside it (its end excluded, like [`Rectangle::is_inside`]),
-    /// - in a spatial, the entities overlapping it (touching it included).
-    fn iter_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = SpatialEntryRef<'a, P, Self::Key, Self::Value, N>>
-    where
-        Self::Value: 'a;
-
-    /// The smallest rectangle containing every value, `None` when there is none.
-    fn bounding_box(&self) -> Option<Rectangle<P, N>>
-    where
-        P: Number,
+        H: SpatialHitbox<T, N>,
+        T: Number,
     {
-        self.entries().map(|entry| entry.bounding_box).reduce(rect_union)
+        let bounding_box = hitbox.bounding_box();
+        Self::with_bounding_box(key, value, hitbox, bounding_box)
     }
-    /// The smallest rectangle containing the values of the keys, `None` when there is none.
-    fn bounding_box_of<I>(&self, keys: I) -> Option<Rectangle<P, N>>
-    where
-        I: IntoIterator<Item = Self::Key>,
-        P: Number,
-    {
-        keys.into_iter().filter_map(|key| self.rect_of(key)).reduce(rect_union)
+    pub const fn with_bounding_box(key: K, value: &'a mut V, hitbox: H, bounding_box: Rectangle<T, N>) -> Self {
+        Self { key, value, hitbox, bounding_box }
     }
 }
 
-/// Writes the values of a spatial data structure (not where they are), see [`ISpatialRef`].
-pub trait ISpatialMut<P, const N: usize>: ISpatialRef<P, N> {
-    /// The values of the key, with where they are (see [`ISpatialRef::at`]).
-    fn at_mut<'a>(&'a mut self, key: Self::Key) -> impl Iterator<Item = SpatialEntryMut<'a, P, Self::Key, Self::Value, N>>
-    where
-        Self::Value: 'a;
-
-    /// Every value, with its key and where it is.
-    fn entries_mut<'a>(&'a mut self) -> impl Iterator<Item = SpatialEntryMut<'a, P, Self::Key, Self::Value, N>>
-    where
-        Self::Value: 'a;
-
-    /// The values in the rectangle (see [`ISpatialRef::iter_rect`]).
-    fn iter_rect_mut<'a>(&'a mut self, rect: Rectangle<P, N>) -> impl Iterator<Item = SpatialEntryMut<'a, P, Self::Key, Self::Value, N>>
-    where
-        Self::Value: 'a;
-}
-
-/// A spatial data structure owning its values: [`ISpatialMut`], and [`IntoIterator`] moves its entries out.
+/// Where the entries of a spatial structure are updated when their hitbox changed through a [`SpatialEntryMove`].
 ///
-/// Implemented for every [`ISpatialMut`] iterating over its [`SpatialEntry`]s.
-pub trait ISpatial<P, const N: usize>:
-    ISpatialMut<P, N> + IntoIterator<Item = SpatialEntry<P, <Self as ISpatialRef<P, N>>::Key, <Self as ISpatialRef<P, N>>::Value, N>>
+/// # Safety
+///
+/// [`Self::hitbox_moved`] is called while other [`SpatialEntryMove`]s of the same structure are alive:
+/// it must only access the parts of the structure that no entry borrows (the acceleration structure),
+/// through `this` (a raw pointer), never through a reference to the whole structure.
+#[doc(hidden)]
+pub unsafe trait ISpatialMoveHook<K, H> {
+    /// What the hook needs to know about the entry, saved when the entry is created (its old place...).
+    type Extra;
+
+    /// The hitbox of the entry `key` changed to `hitbox`.
+    ///
+    /// # Safety
+    ///
+    /// `this` is the pointer given to [`SpatialEntryMove`] when it was created, still valid.
+    unsafe fn hitbox_moved(this: *mut Self, key: &K, hitbox: &H, extra: &Self::Extra);
+}
+
+/// An entry of a moving view ([`ISpatialViewMove`]): the value and the hitbox can change.
+///
+/// When the hitbox changed ([`ISpatialEntryMove::hitbox_mut`], [`SetRectangle`]...), the entry is moved in the
+/// spatial structure when dropped. Forgetting it ([`mem::forget`]) is safe, but the structure then keeps looking
+/// for the entry at its old place.
+pub struct SpatialEntryMove<'a, S, K, V, H, T, const N: usize>
+where
+    S: ISpatialMoveHook<K, H>,
+{
+    key: K,
+    value: &'a mut V,
+    hitbox: &'a mut H,
+    /// The bounding box of the hitbox when the entry was created: computed again from the hitbox once it changed.
+    bounding_box: Rectangle<T, N>,
+    extra: S::Extra,
+    /// Only used to update the acceleration structure, see [`ISpatialMoveHook`].
+    /// Also makes the entry `!Send` and `!Sync`: two entries can't be dropped at the same time.
+    spatial: *mut S,
+    dirty_hitbox: bool,
+    phantom: PhantomData<&'a mut S>,
+}
+
+impl<'a, S, K, V, H, T, const N: usize> SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+{
+    /// # Safety
+    ///
+    /// `spatial` must stay valid for `'a`, and `value` and `hitbox` must not overlap what
+    /// [`ISpatialMoveHook::hitbox_moved`] accesses.
+    pub(crate) unsafe fn new(key: K, value: &'a mut V, hitbox: &'a mut H, extra: S::Extra, spatial: *mut S) -> Self
+    where
+        H: SpatialHitbox<T, N>,
+        T: Number,
+    {
+        Self {
+            key,
+            value,
+            bounding_box: hitbox.bounding_box(),
+            hitbox,
+            extra,
+            spatial,
+            dirty_hitbox: false,
+            phantom: PhantomData,
+        }
+    }
+
+    /// The rectangle containing the hitbox, also after a change of the hitbox.
+    pub fn bounding_box(&self) -> Rectangle<T, N>
+    where
+        H: SpatialHitbox<T, N>,
+        T: Number,
+    {
+        if self.dirty_hitbox { self.hitbox.bounding_box() } else { self.bounding_box }
+    }
+}
+
+impl<'a, S, K, V, H, T, const N: usize> Drop for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+{
+    fn drop(&mut self) {
+        if self.dirty_hitbox {
+            unsafe { S::hitbox_moved(self.spatial, &self.key, self.hitbox, &self.extra) };
+        }
+    }
+}
+
+impl<'a, S, K, V, H, T, const N: usize> fmt::Debug for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    K: fmt::Debug,
+    V: fmt::Debug,
+    H: fmt::Debug + SpatialHitbox<T, N>,
+    T: Number + fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SpatialEntryMove")
+            .field("key", &self.key)
+            .field("value", &self.value)
+            .field("hitbox", &self.hitbox)
+            .field("bounding_box", &self.bounding_box())
+            .finish()
+    }
+}
+
+/// An entry: its key, its value, its hitbox and its bounding box.
+/// Also a [`Hitbox`] itself: the one of the entry, its rectangle is the bounding box.
+pub trait ISpatialEntry<K, V, H, T, const N: usize>: SpatialHitbox<T, N>
+where
+    T: Number,
+    H: SpatialHitbox<T, N>,
+{
+    fn key(&self) -> K;
+    fn value(&self) -> &V;
+    fn hitbox(&self) -> &H;
+}
+pub trait ISpatialEntryMut<K, V, H, T, const N: usize>: ISpatialEntry<K, V, H, T, N>
+where
+    T: Number,
+    H: SpatialHitbox<T, N>,
+{
+    fn value_mut(&mut self) -> &mut V;
+}
+pub trait ISpatialEntryMove<K, V, H, T, const N: usize>: ISpatialEntryMut<K, V, H, T, N>
+where
+    T: Number,
+    H: SpatialHitbox<T, N>,
+{
+    /// The entry is moved in the spatial structure when dropped.
+    fn hitbox_mut(&mut self) -> &mut H;
+
+    /// Returns the old hitbox. The entry is moved in the spatial structure when dropped.
+    fn set_hitbox(&mut self, hitbox: H) -> H {
+        mem::replace(self.hitbox_mut(), hitbox)
+    }
+}
+
+/// The rectangle of an entry is its bounding box.
+macro_rules! impl_entry_hitbox {
+    ([$($param:tt)*], $ty:ty) => {
+        impl<$($param)*, T, const N: usize> GetPosition<T, N> for $ty
+        where
+            T: Number,
+        {
+            fn pos(&self) -> Vector<T, N> {
+                self.bounding_box.pos
+            }
+        }
+        impl<$($param)*, T, const N: usize> GetSize<T, N> for $ty
+        where
+            T: Number,
+        {
+            fn size(&self) -> Vector<T, N> {
+                self.bounding_box.size
+            }
+        }
+        impl<$($param)*, T, const N: usize> SpatialHitbox<T, N> for $ty
+        where
+            H: SpatialHitbox<T, N>,
+            T: Number,
+        {
+            fn extra_margin(&self) -> T {
+                self.hitbox.extra_margin()
+            }
+            fn bounding_box(&self) -> Rectangle<T, N> {
+                self.bounding_box
+            }
+        }
+        impl<$($param)*, T, const N: usize> ISpatialEntry<K, V, H, T, N> for $ty
+        where
+            K: Copy,
+            H: SpatialHitbox<T, N>,
+            T: Number,
+        {
+            fn key(&self) -> K {
+                self.key
+            }
+            fn value(&self) -> &V {
+                &self.value
+            }
+            fn hitbox(&self) -> &H {
+                &self.hitbox
+            }
+        }
+    };
+}
+impl_entry_hitbox!([K, V, H], SpatialEntry<K, V, H, T, N>);
+impl_entry_hitbox!(['a, K, V, H], SpatialEntryRef<'a, K, V, H, T, N>);
+impl_entry_hitbox!(['a, K, V, H], SpatialEntryMut<'a, K, V, H, T, N>);
+
+impl<K, V, H, T, const N: usize> ISpatialEntryMut<K, V, H, T, N> for SpatialEntry<K, V, H, T, N>
+where
+    K: Copy,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    fn value_mut(&mut self) -> &mut V {
+        &mut self.value
+    }
+}
+impl<'a, K, V, H, T, const N: usize> ISpatialEntryMut<K, V, H, T, N> for SpatialEntryMut<'a, K, V, H, T, N>
+where
+    K: Copy,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    fn value_mut(&mut self) -> &mut V {
+        self.value
+    }
+}
+
+impl<'a, S, K, V, H, T, const N: usize> GetPosition<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    fn pos(&self) -> Vector<T, N> {
+        SpatialEntryMove::bounding_box(self).pos
+    }
+}
+impl<'a, S, K, V, H, T, const N: usize> GetSize<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    fn size(&self) -> Vector<T, N> {
+        SpatialEntryMove::bounding_box(self).size
+    }
+}
+impl<'a, S, K, V, H, T, const N: usize> SpatialHitbox<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    fn extra_margin(&self) -> T {
+        self.hitbox.extra_margin()
+    }
+    fn bounding_box(&self) -> Rectangle<T, N> {
+        SpatialEntryMove::bounding_box(self)
+    }
+}
+/// Moves the hitbox: the entry is moved in the spatial structure when dropped.
+impl<'a, S, K, V, H, T, const N: usize> SetPosition<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    H: SpatialHitbox<T, N> + SetPosition<T, N>,
+    T: Number,
+{
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
+        let applied = self.hitbox.set_pos(pos);
+        self.dirty_hitbox |= applied;
+        applied
+    }
+}
+/// Resizes the hitbox: the entry is moved in the spatial structure when dropped.
+impl<'a, S, K, V, H, T, const N: usize> SetSize<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    H: SpatialHitbox<T, N> + SetSize<T, N>,
+    T: Number,
+{
+    fn set_size(&mut self, size: Vector<T, N>) -> bool {
+        let applied = self.hitbox.set_size(size);
+        self.dirty_hitbox |= applied;
+        applied
+    }
+}
+/// Changes the hitbox: the entry is moved in the spatial structure when dropped.
+impl<'a, S, K, V, H, T, const N: usize> SetRectangle<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    H: SpatialHitbox<T, N> + SetRectangle<T, N>,
+    T: Number,
+{
+    fn set_rect(&mut self, rect: Rectangle<T, N>) -> bool {
+        let applied = self.hitbox.set_rect(rect);
+        self.dirty_hitbox |= applied;
+        applied
+    }
+    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<T, N>) {
+        self.dirty_hitbox = true;
+        unsafe { self.hitbox.set_rect_unchecked(rect) }
+    }
+}
+impl<'a, S, K, V, H, T, const N: usize> ISpatialEntry<K, V, H, T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    K: Copy,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    fn key(&self) -> K {
+        self.key
+    }
+    fn value(&self) -> &V {
+        self.value
+    }
+    fn hitbox(&self) -> &H {
+        self.hitbox
+    }
+}
+impl<'a, S, K, V, H, T, const N: usize> ISpatialEntryMut<K, V, H, T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    K: Copy,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    fn value_mut(&mut self) -> &mut V {
+        self.value
+    }
+}
+impl<'a, S, K, V, H, T, const N: usize> ISpatialEntryMove<K, V, H, T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: ISpatialMoveHook<K, H>,
+    K: Copy,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    fn hitbox_mut(&mut self) -> &mut H {
+        self.dirty_hitbox = true;
+        self.hitbox
+    }
+}
+
+/// A read only view of a part of a spatial structure: croppable, and iterated by [`IntoIterator`].
+///
+/// Implemented for every type that is [`IntoIterator`] over [`SpatialEntryRef`], [`ISpatialGetView`] and [`Crop`].
+pub trait ISpatialView<'a, K, V, H, T, const N: usize>:
+    IntoIterator<Item = SpatialEntryRef<'a, K, V, H, T, N>> + ISpatialGetView<K, V, H, T, N> + Crop<T, N>
+where
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+    V: 'a,
+{
+}
+impl<'a, S, K, V, H, T, const N: usize> ISpatialView<'a, K, V, H, T, N> for S
+where
+    S: IntoIterator<Item = SpatialEntryRef<'a, K, V, H, T, N>> + ISpatialGetView<K, V, H, T, N> + Crop<T, N>,
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+    V: 'a,
 {
 }
 
-impl<S, P, const N: usize> ISpatial<P, N> for S where
-    S: ISpatialMut<P, N> + IntoIterator<Item = SpatialEntry<P, <S as ISpatialRef<P, N>>::Key, <S as ISpatialRef<P, N>>::Value, N>>
+/// A mutable view of a part of a spatial structure: croppable, and iterated by [`IntoIterator`].
+/// The values can change, not where they are.
+///
+/// Implemented for every type that is [`IntoIterator`] over [`SpatialEntryMut`] and [`Crop`].
+pub trait ISpatialViewMut<'a, K, V, H, T, const N: usize>: IntoIterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> + Crop<T, N>
+where
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+    V: 'a,
 {
+}
+impl<'a, S, K, V, H, T, const N: usize> ISpatialViewMut<'a, K, V, H, T, N> for S
+where
+    S: IntoIterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> + Crop<T, N>,
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+    V: 'a,
+{
+}
+
+/// A moving view of a part of the spatial structure `S`: croppable, and iterated by [`IntoIterator`].
+/// The values and their hitbox can change.
+pub trait ISpatialViewMove<'a, S, K, V, H, T, const N: usize>: IntoIterator<Item = SpatialEntryMove<'a, S, K, V, H, T, N>> + Crop<T, N>
+where
+    S: ISpatialMoveHook<K, H> + 'a,
+    K: SpatialKey,
+    H: SpatialHitbox<T, N> + 'a,
+    T: Number,
+    V: 'a,
+{
+    /// Returns the old hitbox, `None` if there is no such key.
+    fn set_hitbox(&mut self, key: K, hitbox: H) -> Option<H> {
+        self.hitbox_map(key, |h| mem::replace(h, hitbox))
+    }
+
+    /// Changes the hitbox of the key with `f`, and moves it in the spatial structure. `None` if there is no such key.
+    ///
+    /// Any key of the structure, also outside the rectangle of the view.
+    fn hitbox_map<F, R>(&mut self, key: K, f: F) -> Option<R>
+    where
+        F: FnOnce(&mut H) -> R;
+}
+
+pub trait ISpatialGetView<K, V, H, T, const N: usize>
+where
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    type View<'a>: ISpatialView<'a, K, V, H, T, N>
+    where
+        Self: 'a,
+        V: 'a,
+        H: 'a;
+    fn view<'a>(&'a self) -> Self::View<'a>;
+}
+pub trait ISpatialGetViewMut<K, V, H, T, const N: usize>: ISpatialGetView<K, V, H, T, N>
+where
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    type ViewMut<'a>: ISpatialViewMut<'a, K, V, H, T, N>
+    where
+        Self: 'a,
+        V: 'a,
+        H: 'a;
+    fn view_mut<'a>(&'a mut self) -> Self::ViewMut<'a>;
+}
+
+/// Gives a view where the entries can move: only for the structures where they can (not the grids).
+pub trait ISpatialGetViewMove<K, V, H, T, const N: usize>: ISpatialGetViewMut<K, V, H, T, N> + ISpatialMoveHook<K, H> + Sized
+where
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    type ViewMove<'a>: ISpatialViewMove<'a, Self, K, V, H, T, N>
+    where
+        Self: 'a,
+        V: 'a,
+        H: 'a;
+    fn view_move<'a>(&'a mut self) -> Self::ViewMove<'a>;
+}
+
+/// A spatial structure owning its entries: they can move ([`ISpatialGetViewMove`]), and be moved out ([`IntoIterator`]).
+pub trait ISpatial<K, V, H, T, const N: usize>: ISpatialGetViewMove<K, V, H, T, N> + IntoIterator<Item = SpatialEntry<K, V, H, T, N>>
+where
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+}
+impl<S, K, V, H, T, const N: usize> ISpatial<K, V, H, T, N> for S
+where
+    S: ISpatialGetViewMove<K, V, H, T, N> + IntoIterator<Item = SpatialEntry<K, V, H, T, N>>,
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+}
+
+// Note: speed (bounding box extra value) should be indicated inside the shape/hitbox it self, hitbox should define the average speed ?
+
+/// The rectangle of the whole space, for a view of a structure without bounds (an infinite grid, a spatial) before a crop:
+/// as large as the coordinates allow, without overflowing its end.
+pub(crate) fn whole_space<T, const N: usize>() -> Rectangle<T, N>
+where
+    T: Primitive,
+{
+    Rectangle::new(Vector::splat(T::MIN / (T::ONE + T::ONE)), Vector::splat(T::MAX))
+}
+
+/// The rectangle to query for a view: `None` for the whole structure (no crop, or a crop to the whole space).
+pub(crate) fn query_rect<T, const N: usize>(rect: Option<Rectangle<T, N>>) -> Option<Rectangle<T, N>>
+where
+    T: Primitive,
+{
+    rect.filter(|rect| *rect != whole_space())
+}
+
+/// The entry of a grid cell: its hitbox (and its bounding box) is the cell, a [`Rectangle`] of size one.
+pub(crate) fn cell_entry<T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, T)) -> SpatialEntry<Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>
+where
+    Idx: Number,
+{
+    let cell = Rectangle::new(pos, Vector::ONE);
+    SpatialEntry::with_bounding_box(pos, value, cell, cell)
+}
+/// The entry of a grid cell: its hitbox is the cell, a [`Rectangle`] of size one.
+pub(crate) fn cell_entry_ref<'a, T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, &'a T)) -> SpatialEntryRef<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>
+where
+    Idx: Number,
+{
+    let cell = Rectangle::new(pos, Vector::ONE);
+    SpatialEntryRef::with_bounding_box(pos, value, cell, cell)
+}
+/// The entry of a grid cell: its hitbox is the cell, a [`Rectangle`] of size one.
+pub(crate) fn cell_entry_mut<'a, T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, &'a mut T)) -> SpatialEntryMut<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>
+where
+    Idx: Number,
+{
+    let cell = Rectangle::new(pos, Vector::ONE);
+    SpatialEntryMut::with_bounding_box(pos, value, cell, cell)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Works with every spatial structure: a view, cropped, then iterated.
+    fn keys_in<S, K, V, H>(spatial: &S, rect: Rectangle<int, 2>) -> Vec<K>
+    where
+        S: ISpatialGetView<K, V, H, int, 2>,
+        K: SpatialKey,
+        H: SpatialHitbox<int, 2>,
+    {
+        let mut view = spatial.view();
+        view.crop(rect);
+        view.into_iter().map(|entry| entry.key).collect()
+    }
+
+    #[test]
+    fn grid_view() {
+        let grid = Grid2::from_fn(vec2i(4, 4), |p| p.x + 10 * p.y);
+        assert_eq!(keys_in(&grid, rect2i(1, 1, 2, 1)), [vec2i(1, 1), vec2i(2, 1)]);
+
+        // Cropping a cropped view: relative to it, the keys stay the ones of the grid.
+        let mut view = ISpatialGetView::view(&grid);
+        view.crop(rect2i(1, 1, 3, 3));
+        view.crop(rect2i(1, 1, 8, 8));
+        let entries: Vec<_> = view.into_iter().map(|entry| (entry.key, *entry.value, entry.hitbox, entry.bounding_box)).collect();
+        assert_eq!(entries[0], (vec2i(2, 2), 22, rect2i(2, 2, 1, 1), rect2i(2, 2, 1, 1)));
+        assert_eq!(entries.len(), 4);
+    }
+
+    #[test]
+    fn grid_view_mut() {
+        let mut grid = Grid2::from_fn(vec2i(3, 3), |_| 0);
+        let mut view = ISpatialGetViewMut::view_mut(&mut grid);
+        view.crop(rect2i(1, 0, 2, 2));
+        for entry in view {
+            *entry.value = entry.key.x + entry.key.y;
+        }
+        assert_eq!(grid[vec2i(0, 0)], 0);
+        assert_eq!(grid[vec2i(2, 1)], 3);
+        assert_eq!(grid[vec2i(2, 2)], 0);
+    }
+
+    #[test]
+    fn infinite_grid_view() {
+        let mut world = InfiniteGrid2::<char>::new();
+        world.insert(vec2i(0, 0), 'a');
+        world.insert(vec2i(-100, 5), 'b');
+        world.insert(vec2i(3, 3), 'c');
+
+        let mut all = keys_in(&world, rect2i(-1000, -1000, 2000, 2000));
+        all.sort();
+        assert_eq!(all, [vec2i(-100, 5), vec2i(0, 0), vec2i(3, 3)]);
+        assert_eq!(keys_in(&world, rect2i(-1, -1, 2, 2)), [vec2i(0, 0)]);
+
+        // The whole grid before a crop: its rectangle is the whole space.
+        let view = ISpatialGetView::view(&world);
+        assert_eq!(view.rect(), whole_space());
+        assert!(view.rect().is_rect_inside(world.bounding_box().unwrap()));
+        assert_eq!(view.into_iter().count(), 3);
+
+        let mut view = ISpatialGetViewMut::view_mut(&mut world);
+        view.crop(rect2i(0, 0, 10, 10));
+        view.into_iter().for_each(|entry| *entry.value = entry.value.to_ascii_uppercase());
+        assert_eq!(world.get(vec2i(3, 3)), Some(&'C'));
+        assert_eq!(world.get(vec2i(-100, 5)), Some(&'b'));
+    }
+
+    #[test]
+    fn spatial_view() {
+        let mut world = SpatialRect2i::<&str>::new();
+        let a = world.insert(rect2i(0, 0, 2, 2), "a");
+        let b = world.insert(rect2i(10, 0, 2, 2), "b");
+
+        assert_eq!(keys_in(&world, rect2i(-5, -5, 6, 6)), [a]);
+        // Touching counts for entities.
+        assert_eq!(keys_in(&world, rect2i(2, 2, 8, 8)), [a, b]);
+
+        let mut view = ISpatialGetViewMut::view_mut(&mut world);
+        view.crop(rect2i(9, 0, 1, 1));
+        for entry in view {
+            *entry.value = "B";
+        }
+        assert_eq!(world[b], "B");
+        assert_eq!(world[a], "a");
+
+        let owned: Vec<_> = world.into_iter().map(|entry| (entry.key, entry.value, entry.hitbox)).collect();
+        assert_eq!(owned, [(a, "a", rect2i(0, 0, 2, 2)), (b, "B", rect2i(10, 0, 2, 2))]);
+    }
+
+    /// The moved entities are found at their new place, also with a margin (a speed).
+    fn spatial_view_move<A: SpatialAcceleration>() {
+        let mut world = SpatialOf::<&str, int, 2, A>::new();
+        let a = world.insert(rect2i(0, 0, 2, 2), "a");
+        let fast = world.insert_with_speed(rect2i(1, 1, 1, 1), 3, "fast");
+        let b = world.insert(rect2i(50, 50, 2, 2), "b");
+
+        let mut view = ISpatialGetViewMove::view_move(&mut world);
+        view.crop(rect2i(0, 0, 4, 4));
+        let mut entries: Vec<_> = view.into_iter().collect();
+        assert_eq!(entries.len(), 2);
+        for entry in &mut entries {
+            // Far from the old place: moved in the index.
+            entry.hitbox_mut().move_by(vec2i(100, 0));
+            // The bounding box follows the hitbox.
+            assert_eq!(entry.bounding_box(), *entry.hitbox());
+            *entry.value_mut() = "moved";
+        }
+        drop(entries);
+
+        assert_eq!(world.rect(a), Some(rect2i(100, 0, 2, 2)));
+        assert_eq!(world.rect(fast), Some(rect2i(101, 1, 1, 1)));
+        assert_eq!(keys_in(&world, rect2i(0, 0, 4, 4)), []);
+        assert_eq!(keys_in(&world, rect2i(99, 0, 4, 4)), [a, fast]);
+        assert_eq!(world[a], "moved");
+
+        // Inside its margin: not moved in the index, still found.
+        let mut view = ISpatialGetViewMove::view_move(&mut world);
+        view.crop(rect2i(101, 1, 0, 0));
+        for mut entry in view {
+            if entry.key() == fast {
+                entry.move_by(vec2i(1, 0));
+            }
+        }
+        assert_eq!(keys_in(&world, rect2i(102, 1, 0, 0)), [a, fast]);
+
+        // Through the view, by key.
+        let mut view = ISpatialGetViewMove::view_move(&mut world);
+        assert_eq!(view.set_hitbox(b, rect2i(-50, -50, 1, 1)), Some(rect2i(50, 50, 2, 2)));
+        assert_eq!(keys_in(&world, rect2i(-50, -50, 0, 0)), [b]);
+        assert_eq!(keys_in(&world, rect2i(50, 50, 2, 2)), []);
+    }
+    #[test]
+    fn spatial_view_move_hash_grid() {
+        spatial_view_move::<SpatialHashGrid>();
+    }
+    #[test]
+    fn spatial_view_move_linear() {
+        spatial_view_move::<SpatialLinear>();
+    }
+
+    #[test]
+    fn spatial_view_move_without_margin() {
+        let mut world = SpatialRect2i::<u8>::new();
+        let ids: Vec<_> = (0..20).map(|i| world.insert(rect2i(i * 3, 0, 1, 1), i as u8)).collect();
+        // Every entity moves, all the entries alive at the same time.
+        let entries: Vec<_> = ISpatialGetViewMove::view_move(&mut world).into_iter().collect();
+        for mut entry in entries {
+            entry.move_by(vec2i(0, 1000));
+        }
+        assert_eq!(keys_in(&world, rect2i(-10, -10, 100, 100)), []);
+        assert_eq!(keys_in(&world, rect2i(-10, 990, 100, 100)), ids);
+    }
 }

@@ -660,19 +660,6 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> Crop<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
-where
-    Idx: Integer,
-    B: GridBijection<Idx, N>,
-    T: Clone,
-{
-    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<Idx, N>) {
-        let mut view = self.view();
-        unsafe { view.crop_unchecked(subrect) };
-        *self = view.to_grid();
-    }
-}
-
 #[cfg(test)]
 mod grid_test {
     use super::*;
@@ -763,7 +750,7 @@ mod grid_test {
             p.x + 10 * p.y
         });
 
-        assert_eq!(top_right_grid, grid.subgrid(top_right_grid_size.to_rect().moved_by(offset)));
+        assert_eq!(top_right_grid, grid.view().subgrid(top_right_grid_size.to_rect().moved_by(offset)));
     }
 
     #[test]

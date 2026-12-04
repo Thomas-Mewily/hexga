@@ -1,73 +1,13 @@
-//! A grid as a spatial data structure ([`ISpatialRef`], [`ISpatialMut`], [`ISpatial`]): its cells, found by their position.
+//! A grid as a spatial data structure ([`ispatial`]): its cells, found by their position. The hitbox of a cell is the cell.
 use super::*;
+use crate::ispatial::{cell_entry, cell_entry_mut, cell_entry_ref};
 
-/// The entry of a cell of a grid.
-pub type GridEntry<T, Idx, const N: usize> = SpatialEntry<Idx, Vector<Idx, N>, T, N>;
-
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ISpatialRef<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
-where
-    Idx: Integer,
-    B: GridBijection<Idx, N>,
-{
-    type Key = Vector<Idx, N>;
-    type Value = T;
-
-    fn at<'a>(&'a self, pos: Vector<Idx, N>) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.get(pos).map(|value| cell_entry((pos, value))).into_iter()
-    }
-    fn rect_of(&self, pos: Vector<Idx, N>) -> Option<Rectangle<Idx, N>> {
-        self.rect().is_inside(pos).then(|| Rectangle::new(pos, Vector::ONE))
-    }
-
-    fn entries<'a>(&'a self) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.into_iter()
-    }
-
-    fn iter_rect<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = GridEntry<&'a T, Idx, N>>
-    where
-        T: 'a,
-    {
-        // Every position of the intersection is inside the grid.
-        self.rect().intersect_or_empty(rect).iter_index().map(move |pos| cell_entry((pos, unsafe { self.get_unchecked(pos) })))
-    }
-
-    fn bounding_box(&self) -> Option<Rectangle<Idx, N>> {
-        (self.len() > 0).then(|| self.rect())
-    }
-}
-
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ISpatialMut<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
-where
-    Idx: Integer,
-    B: GridBijection<Idx, N>,
-{
-    fn at_mut<'a>(&'a mut self, pos: Vector<Idx, N>) -> impl Iterator<Item = GridEntry<&'a mut T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.get_mut(pos).map(|value| cell_entry((pos, value))).into_iter()
-    }
-
-    fn entries_mut<'a>(&'a mut self) -> impl Iterator<Item = GridEntry<&'a mut T, Idx, N>>
-    where
-        T: 'a,
-    {
-        self.into_iter()
-    }
-
-    fn iter_rect_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = GridEntry<&'a mut T, Idx, N>>
-    where
-        T: 'a,
-    {
-        GridViewIterMut::from_rect_intersect(self, rect).map(cell_entry)
-    }
-}
+/// The entry of a cell of a grid, moved out. Its hitbox (and its bounding box) is the cell, a [`Rectangle`] of size one.
+pub type GridEntry<T, Idx, const N: usize> = SpatialEntry<Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+/// The entry of a cell of a grid, borrowed.
+pub type GridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+/// The entry of a cell of a grid, borrowed mutably.
+pub type GridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
 
 /// Every cell, with its position.
 impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> IntoIterator for &'a GridOf<T, Idx, N, B, F, S, A>
@@ -75,11 +15,11 @@ where
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
-    type Item = GridEntry<&'a T, Idx, N>;
+    type Item = GridEntryRef<'a, T, Idx, N>;
     type IntoIter = std::iter::Map<GridViewIter<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>, fn((Vector<Idx, N>, &'a T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        GridViewIter::new(self).map(cell_entry as fn((Vector<Idx, N>, &'a T)) -> Self::Item)
+        GridViewIter::new(self).map(cell_entry_ref as fn((Vector<Idx, N>, &'a T)) -> Self::Item)
     }
 }
 
@@ -89,11 +29,11 @@ where
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
-    type Item = GridEntry<&'a mut T, Idx, N>;
+    type Item = GridEntryMut<'a, T, Idx, N>;
     type IntoIter = std::iter::Map<GridViewIterMut<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>, fn((Vector<Idx, N>, &'a mut T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        GridViewIterMut::new(self).map(cell_entry as fn((Vector<Idx, N>, &'a mut T)) -> Self::Item)
+        GridViewIterMut::new(self).map(cell_entry_mut as fn((Vector<Idx, N>, &'a mut T)) -> Self::Item)
     }
 }
 
@@ -134,12 +74,12 @@ where
     /// assert_eq!(pairs, vec![(vec2i(0, 0), 0), (vec2i(1, 0), 1)]);
     ///
     /// for entry in grid {
-    ///     assert_eq!(entry.id.x, entry.value);
+    ///     assert_eq!(entry.key.x, entry.value);
     /// }
     /// ```
     #[allow(clippy::should_implement_trait)]
     pub fn into_iter(self) -> impl ExactSizeIterator<Item = (Vector<Idx, N>, T)> + FusedIterator {
-        IntoIterator::into_iter(self).map(|entry| (entry.id, entry.value))
+        IntoIterator::into_iter(self).map(|entry| (entry.key, entry.value))
     }
 }
 

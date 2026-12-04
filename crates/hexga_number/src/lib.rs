@@ -88,6 +88,7 @@ pub mod traits {
         Half,
         Increment,
         Infinity,
+        IsFinite,
         IterSample,
         IterSampleDefault,
         IterSampleDefaultInclusive,

@@ -120,30 +120,14 @@ where
         Ok(cells.map(|cell| cell.as_mut().unwrap()))
     }
 }
-/// Drops the value and returns `None` when the position is too far from the origin (see [`TryInsert`]).
+/// Drops the value and returns `None` when the position is too far from the origin
+/// (see [`InfiniteStoreMut::try_insert`]).
 impl<T, Idx, const N: usize> Insert<Vector<Idx, N>, T> for OriginStore<T, Idx, N>
 where
     Idx: InfiniteGridIdx,
 {
     fn insert(&mut self, pos: Vector<Idx, N>, value: T) -> Option<T> {
-        self.try_insert(pos, value).ok().flatten()
-    }
-}
-/// `Err(value)` when the position is too far from the origin: its index doesn't fit in a `usize`.
-impl<T, Idx, const N: usize> TryInsert<Vector<Idx, N>, T> for OriginStore<T, Idx, N>
-where
-    Idx: InfiniteGridIdx,
-{
-    type Error = T;
-    fn try_insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
-        let Some(cell) = self.cells.get_mut_or_grow_with(pos, || None) else {
-            return Err(value);
-        };
-        let previous = cell.replace(value);
-        if previous.is_none() {
-            self.len += 1;
-        }
-        Ok(previous)
+        InfiniteStoreMut::try_insert(self, pos, value).ok().flatten()
     }
 }
 impl<T, Idx, const N: usize> Remove<Vector<Idx, N>> for OriginStore<T, Idx, N>
@@ -226,6 +210,18 @@ impl<T, Idx, const N: usize> InfiniteStoreMut<T, Idx, N> for OriginStore<T, Idx,
 where
     Idx: InfiniteGridIdx,
 {
+    /// `Err(value)` when the position is too far from the origin: its index doesn't fit in a `usize`.
+    fn try_insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
+        let Some(cell) = self.cells.get_mut_or_grow_with(pos, || None) else {
+            return Err(value);
+        };
+        let previous = cell.replace(value);
+        if previous.is_none() {
+            self.len += 1;
+        }
+        Ok(previous)
+    }
+
     type IterMut<'a>
         = std::iter::FilterMap<std::iter::Enumerate<std::slice::IterMut<'a, Option<T>>>, fn((usize, &'a mut Option<T>)) -> Option<(Vector<Idx, N>, &'a mut T)>>
     where

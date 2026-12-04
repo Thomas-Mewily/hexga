@@ -311,6 +311,76 @@ where
     }
 }
 
+/// Not a NaN or an infinity, in a component way: every component is finite. Always true for an integer.
+///
+/// Generic friendly: unlike comparing with [`NaNValue::NAN`] (a NaN is equal to nothing), also works for a NaN.
+/// Works on anything [`Map`] whose items are [`IsFinite`]: an array, a `Vec`, a `Vector`, a `Rectangle` (its position
+/// and its size), a `Matrix`, a `Grid`...
+pub trait IsFinite: Sized {
+    /// Every component is finite (not a NaN or an infinity).
+    fn is_finite(self) -> bool;
+    /// At least one component is a NaN or an infinity.
+    #[inline(always)]
+    fn is_not_finite(self) -> bool {
+        !self.is_finite()
+    }
+}
+/// Every component is finite (not a NaN or an infinity). Always true for an integer.
+pub fn is_finite<S>(value: S) -> bool
+where
+    S: IsFinite,
+{
+    value.is_finite()
+}
+map_on_integer!(
+    ($primitive_name: ty) =>
+    {
+        impl IsFinite for $primitive_name
+        {
+            #[inline(always)]
+            fn is_finite(self) -> bool { true }
+        }
+    }
+);
+map_on_float!(
+    ($primitive_name: ty) =>
+    {
+        impl IsFinite for $primitive_name
+        {
+            #[inline(always)]
+            fn is_finite(self) -> bool { <$primitive_name>::is_finite(self) }
+        }
+    }
+);
+impl<T: IsFinite> IsFinite for Wrapping<T> {
+    #[inline(always)]
+    fn is_finite(self) -> bool {
+        self.0.is_finite()
+    }
+}
+impl<T: IsFinite> IsFinite for Saturating<T> {
+    #[inline(always)]
+    fn is_finite(self) -> bool {
+        self.0.is_finite()
+    }
+}
+impl<S> IsFinite for S
+where
+    S: Map,
+    S::Item: IsFinite + Clone,
+{
+    /// Every item is finite.
+    fn is_finite(self) -> bool {
+        let mut finite = true;
+        let _ = self.map(|item| {
+            // `Map` gives the items by value and wants them back: checks a clone (a copy for a number or a vector).
+            finite = finite && item.clone().is_finite();
+            item
+        });
+        finite
+    }
+}
+
 /// Abs function in a component way
 pub trait Abs {
     type Output;
@@ -672,6 +742,20 @@ mod tests {
         assert_eq!(abs(i8::MAX), i8::MAX);
         assert_eq!(abs(i8::MIN + 1), i8::MAX);
         assert_eq!(abs(i8::MIN + 1), i8::MAX);
+    }
+
+    #[test]
+    fn is_finite_test() {
+        assert!(is_finite(1.5));
+        assert!(!is_finite(f32::NAN));
+        assert!(!is_finite(f64::NEG_INFINITY));
+        assert!(is_finite(i8::MIN));
+        assert!(is_finite([1., 2.]));
+        assert!(!is_finite([1., f32::INFINITY]));
+        assert!(is_finite([[1, 2], [3, 4]]));
+        assert!(!is_finite(vec![0.5, f64::NAN]));
+        assert!(is_finite(Vec::<f32>::new()));
+        assert!(!is_finite(vec![vec![1.], vec![f64::NAN]]));
     }
 
     #[test]
