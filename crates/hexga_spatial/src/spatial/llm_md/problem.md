@@ -100,9 +100,9 @@ Problems and limitations still in `hexga_spatial` (and around it) after the LLM 
   runtime ones (only the adaptive one uses it).
 - `GetOrInsert` (hexga_core) needs `K: Clone` and does a lookup, an insertion, then another lookup.
 - No benchmark compares the accelerations: only the visual example
-  (`cargo run -p hexga_engine --example spatial --release`) and the tests (which check correctness, not speed).
+  (`cargo run -p hexga_spatial --example spatial_acceleration --release`) and the tests (which check correctness, not speed).
 
-## Example (`experimental/hexga_engine/examples/spatial.rs`)
+## Example (`crates/hexga_spatial/examples/spatial_acceleration.rs`)
 
 - Only type-checked after the last changes, not run.
 - Duplicates the "rectangle in the index" logic of the spatial (the margin of a moving entity) to count and draw it.

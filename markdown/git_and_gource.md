@@ -1,4 +1,4 @@
-git reset head~1
+git reset --soft head~1
 
 
 gource --seconds-per-day 0.1
