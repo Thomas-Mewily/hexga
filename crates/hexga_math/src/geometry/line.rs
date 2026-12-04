@@ -1,9 +1,70 @@
 use super::*;
 
+/*
+pub struct LineKindLine;
+pub struct LineKindRay;
+pub struct LineKindRaySegment;
+*/
+//pub type Line2<T=float> = 
+
 pub type Line<T, const N: usize> = LineOf<Vector<T, N>>;
 pub type Ray<T, const N: usize> = RayOf<Vector<T, N>>;
 pub type Segment<T, const N: usize> = SegmentOf<Vector<T, N>>;
+
 pub type LineRange<T, const N: usize> = LineRangeOf<Line<T, N>, Ray<T, N>, Segment<T,N>>;
+
+
+pub type Line1Of<T> = Line<T,1>;
+pub type Line1 = Line1Of<float>;
+pub type Line1i = Line1Of<float>;
+
+pub type Line2Of<T> = Line<T,2>;
+pub type Line2 = Line2Of<float>;
+pub type Line2i = Line2Of<float>;
+
+pub type Line3Of<T> = Line<T,3>;
+pub type Line3 = Line3Of<float>;
+pub type Line3i = Line3Of<float>;
+
+pub type Line4Of<T> = Line<T,4>;
+pub type Line4 = Line4Of<float>;
+pub type Line4i = Line4Of<float>;
+
+
+pub type Ray1Of<T> = Ray<T,1>;
+pub type Ray1 = Ray1Of<float>;
+pub type Ray1i = Ray1Of<float>;
+
+pub type Ray2Of<T> = Ray<T,2>;
+pub type Ray2 = Ray2Of<float>;
+pub type Ray2i = Ray2Of<float>;
+
+pub type Ray3Of<T> = Ray<T,3>;
+pub type Ray3 = Ray3Of<float>;
+pub type Ray3i = Ray3Of<float>;
+
+pub type Ray4Of<T> = Ray<T,4>;
+pub type Ray4 = Ray4Of<float>;
+pub type Ray4i = Ray4Of<float>;
+
+
+pub type Segment1Of<T> = Segment<T,1>;
+pub type Segment1 = Segment1Of<float>;
+pub type Segment1i = Segment1Of<float>;
+
+pub type Segment2Of<T> = Segment<T,2>;
+pub type Segment2 = Segment2Of<float>;
+pub type Segment2i = Segment2Of<float>;
+
+pub type Segment3Of<T> = Segment<T,3>;
+pub type Segment3 = Segment3Of<float>;
+pub type Segment3i = Segment3Of<float>;
+
+pub type Segment4Of<T> = Segment<T,4>;
+pub type Segment4 = Segment4Of<float>;
+pub type Segment4i = Segment4Of<float>;
+
+
 
 /// A line through two points, extending infinitely in both directions.
 #[math_vec]
@@ -86,8 +147,18 @@ impl<T, const N: usize>  LineBound<T, N>
     }}
 }
 
+/// Construction shared by [`LineOf`], [`RayOf`] and [`SegmentOf`].
+pub trait ILine<T>: From<(T, T)> {
+    /// From zero to one.
+    const SIZED_ONE: Self;
+
+    fn new(from_pos: T, to_pos: T) -> Self;
+    /// Goes from `pos` to `pos + direction`.
+    fn with_direction(pos: T, direction: T) -> Self;
+}
+
 /// Shared geometry for lines, rays, and segments.
-pub trait LineBounds<T, const N: usize>  : Into<LineRange<T,N>>
+pub trait LineBounds<T, const N: usize>  : Into<LineRange<T,N>> + From<Line<T,N>> + From<Ray<T,N>> + From<Segment<T,N>>
     where T: Number
 {
     fn start_bound(&self) -> LineBound<T,N>;
@@ -117,9 +188,65 @@ pub trait SetLineBounds<T, const N: usize>  : LineBounds<T,N>
 
 macro_rules! impl_line_bounds {
     ($shape:ident, $variant:ident, $from:ident, $to:ident) => {
-        impl<T> $shape<T> {
-            pub const fn new(from: T, to: T) -> Self {
+        impl<T> ILine<T> for $shape<T>
+        where
+            T: Zero + One + Add<T, Output = T> + Copy,
+        {
+            const SIZED_ONE: Self = Self { from: T::ZERO, to: T::ONE };
+
+            fn new(from_pos: T, to_pos: T) -> Self {
+                Self { from: from_pos, to: to_pos }
+            }
+            fn with_direction(pos: T, direction: T) -> Self {
+                Self { from: pos, to: pos + direction }
+            }
+        }
+
+        impl<T> From<(T, T)> for $shape<T> {
+            fn from((from, to): (T, T)) -> Self {
                 Self { from, to }
+            }
+        }
+        impl<T> From<$shape<T>> for (T, T) {
+            fn from(value: $shape<T>) -> Self {
+                (value.from, value.to)
+            }
+        }
+
+        // `+`/`-` with a vector (moving both points) come from `#[math_vec]`.
+        // `*`/`/` with a scalar scale the length, keeping `from` in place.
+        impl<T, const N: usize> Mul<T> for $shape<Vector<T, N>>
+        where
+            T: Number,
+        {
+            type Output = Self;
+            fn mul(self, rhs: T) -> Self {
+                Self { from: self.from, to: self.from + (self.to - self.from) * rhs }
+            }
+        }
+        impl<T, const N: usize> MulAssign<T> for $shape<Vector<T, N>>
+        where
+            T: Number,
+        {
+            fn mul_assign(&mut self, rhs: T) {
+                *self = *self * rhs;
+            }
+        }
+        impl<T, const N: usize> Div<T> for $shape<Vector<T, N>>
+        where
+            T: Number,
+        {
+            type Output = Self;
+            fn div(self, rhs: T) -> Self {
+                Self { from: self.from, to: self.from + (self.to - self.from) / rhs }
+            }
+        }
+        impl<T, const N: usize> DivAssign<T> for $shape<Vector<T, N>>
+        where
+            T: Number,
+        {
+            fn div_assign(&mut self, rhs: T) {
+                *self = *self / rhs;
             }
         }
 
@@ -161,6 +288,68 @@ macro_rules! impl_line_bounds {
         }
     };
 }
+
+/// Axis traits of `xyzw.rs`, per component: the axis of both points (`from` then `to`),
+/// and the unit constants on both points (so `line.right()` moves the whole line).
+macro_rules! impl_line_axis {
+    ($shape:ident) => {
+        impl_line_axis!($shape, HaveX, iter_x, iter_x_mut, HaveXAndOne, X, HaveXAndMinusOne, MINUS_X);
+        impl_line_axis!($shape, HaveY, iter_xy, iter_xy_mut, HaveYAndOne, Y, HaveYAndMinusOne, MINUS_Y);
+        impl_line_axis!($shape, HaveZ, iter_xyz, iter_xyz_mut, HaveZAndOne, Z, HaveZAndMinusOne, MINUS_Z);
+        impl_line_axis!($shape, HaveW, iter_xyzw, iter_xyzw_mut, HaveWAndOne, W, HaveWAndMinusOne, MINUS_W);
+    };
+    ($shape:ident, $have:ident, $iter:ident, $iter_mut:ident, $have_one:ident, $one:ident, $have_minus_one:ident, $minus_one:ident) => {
+        impl<T, V> $have<T> for $shape<V>
+        where
+            V: $have<T>,
+        {
+            fn $iter<'a>(&'a self) -> impl Iterator<Item = &'a T>
+            where
+                T: 'a,
+            {
+                self.from.$iter().chain(self.to.$iter())
+            }
+            fn $iter_mut<'a>(&'a mut self) -> impl Iterator<Item = &'a mut T>
+            where
+                T: 'a,
+            {
+                self.from.$iter_mut().chain(self.to.$iter_mut())
+            }
+        }
+        impl<T, V> $have_one<T> for $shape<V>
+        where
+            V: $have_one<T>,
+        {
+            const $one: Self = Self { from: V::$one, to: V::$one };
+        }
+        impl<T, V> $have_minus_one<T> for $shape<V>
+        where
+            V: $have_minus_one<T>,
+        {
+            const $minus_one: Self = Self { from: V::$minus_one, to: V::$minus_one };
+        }
+    };
+}
+
+/// Conversion between line kinds, keeping both points (only the bounds change).
+macro_rules! impl_line_convert {
+    ($src:ident => $($dst:ident),*) => {
+        $(
+            impl<T> From<$src<T>> for $dst<T> {
+                fn from(value: $src<T>) -> Self {
+                    Self { from: value.from, to: value.to }
+                }
+            }
+        )*
+    };
+}
+impl_line_convert!(LineOf => RayOf, SegmentOf);
+impl_line_convert!(RayOf => LineOf, SegmentOf);
+impl_line_convert!(SegmentOf => LineOf, RayOf);
+
+impl_line_axis!(LineOf);
+impl_line_axis!(RayOf);
+impl_line_axis!(SegmentOf);
 
 impl_line_bounds!(LineOf, Line, Unbounded, Unbounded);
 impl_line_bounds!(RayOf, Ray, Included, Unbounded);
@@ -206,6 +395,15 @@ where
     }
 }
 
+pub mod prelude {
+    pub use super::{Line, Ray, Segment};
+}
+
+pub mod traits {
+    pub use super::{ILine, LineBounds, SetLineBounds};
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,12 +433,39 @@ mod tests {
         let line = Line::new(vec2i(0, 0), vec2i(2, 0));
         assert!(line.start_bound().is_unbounded());
     }
+
+    #[test]
+    fn line_axis() {
+        let mut segment = Segment::new(vec2i(1, 2), vec2i(3, 4));
+        assert_eq!(segment.iter_x().copied().collect::<Vec<_>>(), vec![1, 3]);
+        assert_eq!(segment.iter_xy().copied().collect::<Vec<_>>(), vec![1, 2, 3, 4]);
+        segment.iter_x_mut().for_each(|x| *x = 0);
+        assert_eq!(segment, Segment::new(vec2i(0, 2), vec2i(0, 4)));
+
+        assert_eq!(segment.right(), Segment::new(vec2i(1, 2), vec2i(1, 4)));
+        assert_eq!(segment.down(), Segment::new(vec2i(0, 1), vec2i(0, 3)));
+        assert_eq!(Ray::<int, 2>::LEFT, Ray::new(vec2i(-1, 0), vec2i(-1, 0)));
+    }
+
+    #[test]
+    fn line_construct_and_ops() {
+        let segment = Segment::with_direction(vec2i(1, 1), vec2i(2, 0));
+        assert_eq!(segment, Segment::new(vec2i(1, 1), vec2i(3, 1)));
+        assert_eq!(Segment::from((vec2i(1, 1), vec2i(3, 1))), segment);
+        assert_eq!(Segment::<int, 2>::SIZED_ONE, Segment::new(vec2i(0, 0), vec2i(1, 1)));
+
+        assert_eq!(Ray::from(segment), Ray::new(vec2i(1, 1), vec2i(3, 1)));
+        assert_eq!(Line::from(Ray::from(segment)).direction(), segment.direction());
+
+        assert_eq!(segment + vec2i(1, 2), Segment::new(vec2i(2, 3), vec2i(4, 3)));
+        assert_eq!(segment - vec2i(1, 1), Segment::new(vec2i(0, 0), vec2i(2, 0)));
+        assert_eq!(segment * 3, Segment::new(vec2i(1, 1), vec2i(7, 1)));
+        assert_eq!(segment / 2, Segment::new(vec2i(1, 1), vec2i(2, 1)));
+
+        let mut s = segment;
+        s *= 2;
+        s /= 4;
+        assert_eq!(s, Segment::new(vec2i(1, 1), vec2i(2, 1)));
+    }
 }
 
-pub mod prelude {
-    pub use super::{Line, LineBound, LineRange, LineRangeOf, Ray, Segment};
-}
-
-pub mod traits {
-    pub use super::{LineBounds, SetLineBounds};
-}
