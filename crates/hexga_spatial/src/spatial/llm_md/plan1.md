@@ -6,7 +6,7 @@
 implement "the change we discuss": the 5 priorities at the end of that file. Today a `SpatialEntitiesOf` can only
 answer "which entities overlap this rectangle" (`view().crop(rect)`, `query_point`). Games need ray casts, sweeps,
 nearest neighbors and the collision broad phase, and the example does the sweep by hand (`free_move`,
-`experimental/hexga_engine/examples/spatial.rs:373`). Two performance problems are also known: mutable views walk every
+`crates/hexga_spatial/examples/spatial_acceleration.rs`). Two performance problems are also known: mutable views walk every
 slot (`Walk`), and every query allocates.
 
 Same rules as before: generic over every `P: SpatialScalar` (ints and floats, no f32/f64 hardcoded; integer overflow is
@@ -115,7 +115,7 @@ go in the prelude next to the other shapes (check what the prelude exports first
 - `crates/hexga_spatial/src/spatial/entities/ispatial.rs` — views without `Walk`, `any`/`count`/`first`.
 - New: `spatial/ray.rs`, `spatial/metric.rs`; `spatial/mod.rs` to declare them.
 - `crates/hexga_generational/src/gen_seq.rs` — `iter_mut_from_indexes`.
-- `crates/hexga_spatial/src/spatial/tests.rs`, `experimental/hexga_engine/examples/spatial.rs`, `llm_md/problem.md`.
+- `crates/hexga_spatial/src/spatial/tests.rs`, `crates/hexga_spatial/examples/spatial_acceleration.rs`, `llm_md/problem.md`.
 
 ## Reused
 
@@ -136,7 +136,7 @@ go in the prelude next to the other shapes (check what the prelude exports first
     iterator of `gen_seq` rejects unsorted indexes);
   - bulk: a spatial built with `extend` answers like one built by `insert`; `move_many` with few / most moved; `retain`.
 - Commands: `cargo test -p hexga_spatial --lib`, `cargo test -p hexga_generational`, `cargo test -p hexga_number`,
-  `cargo check --workspace --all-targets`, `cargo check -p hexga_engine --example spatial` (check only: never build
+  `cargo check --workspace --all-targets`, `cargo check -p hexga_spatial --example spatial_acceleration` (check only: never build
   while the user's `spatial.exe` runs).
 - Phases are independent and merge-able one by one; stop and report after each phase if a test against `SpatialLinear`
   disagrees.

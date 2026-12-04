@@ -58,3 +58,6 @@ rayon = "1.10.0"
 
 # serialization
 serde = { version = "1.0.0", features = ["derive"], optional = true }
+
+[dev-dependencies]
+hexga_engine = { workspace = true, default-features = true }

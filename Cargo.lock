@@ -1356,6 +1356,7 @@ dependencies = [
  "hexga_compress",
  "hexga_core",
  "hexga_encoding",
+ "hexga_engine",
  "hexga_generational",
  "hexga_math",
  "hexga_utils",

@@ -1,10 +1,14 @@
 //! Compares the accelerations of a [`Spatial`] ([`SpatialAcceleration`]): walls, and rectangles bouncing
 //! on the walls and on each other.
 //!
-//! - Space: switches to the next acceleration (Linear, HashGrid with cells of 1, 2, 4, 8 and 16, HashGridAdaptive,
+//! - Left / Right: switches to the previous / next acceleration (Linear, HashGrid with cells of 1, 2, 4, 8 and 16, HashGridAdaptive,
 //!   TreeBi, TreeR, Adaptive).
 //!   The entities keep their ids.
+//! - Up / Down: adds movers around the cursor or removes the closest movers, resizing the room.
+//!   The step is the greater of 100 movers or 5% of the current movers (rounded down).
+//! - P / Enter: pauses or resumes the simulation.
 //! - Left click on an entity: shows / hides its bounding box (magenta) and its rectangle in the index (cyan).
+//! - Middle click: toggles a path through the 16 nearest neighbors of the clicked entity.
 //! - Right click: shows / hides the structure of the acceleration: the cells of a hash grid, or the boxes of a
 //!   tree. Colored by their number of entities (blue: few, red: many), the boxes of a tree outlined by depth.
 //! - Left mouse button held: drags the view. Scroll: zooms.
@@ -13,14 +17,16 @@
 //! per frame, the time spent moving them, and the structure of the acceleration. The background lines are every
 //! unit, brighter every 10 units.
 //!
-//! `cargo run -p hexga_engine --example spatial --release`
+//! `cargo run -p hexga_spatial --example visual_spatial --release`
 use hexga_engine::prelude::*;
-use hexga_engine::spatial::{AdaptiveChoice, SpatialHashGridPolicy, HashGridIndex, SpatialHashGridPolicyRuntime, SpatialHashGridPolicyRuntimeOf, SpatialAdaptive, SpatialHashGridAdaptive, SpatialHashGridRuntime, SpatialLinear, SpatialTreeBi, SpatialTreeR, TreeBiIndex, SpatialTreeBiPolicy, TreeRIndex, SpatialTreeRPolicy};
-use std::time::{Duration as StdDuration, Instant};
+use hexga_spatial::{AdaptiveChoice, SpatialHashGridPolicy, HashGridIndex, SpatialHashGridPolicyRuntime, SpatialHashGridPolicyRuntimeOf, SpatialAdaptive, SpatialHashGridAdaptive, SpatialHashGridRuntime, SpatialLinear, SpatialTreeBi, SpatialTreeR, TreeBiIndex, SpatialTreeBiPolicy, TreeRIndex, SpatialTreeRPolicy};
 
-/// The room, in world units.
-const WIDTH: float = 96.;
-const HEIGHT: float = 54.;
+const DEFAULT_MOVERS: usize = 1000;
+const MIN_MOVER_STEP: usize = 100;
+/// Room dimensions at the default mover count, in world units.
+const WIDTH: float = 112.;
+const HEIGHT: float = 63.;
+const MAX_MOVER_SIZE: float = 1.8;
 /// The speed of a moving rectangle in the index: a margin kept around it, so it moves about this distance
 /// before being moved in the index.
 const MOVER_SPEED: float = 1.;
@@ -31,7 +37,7 @@ const COLLISION_FLASH: float = 1.;
 /// Two rectangles closer than this on an axis are not side by side (a float rounded after a contact).
 const EPSILON: float = 1e-4;
 /// How often the stats of the title are refreshed.
-const STATS_PERIOD: StdDuration = StdDuration::from_millis(500);
+const STATS_PERIOD: Time = Time::from_secs(0.5);
 /// A press moving the cursor less than this (in pixels) is a click, not a drag.
 const CLICK_DISTANCE: float = 5.;
 
@@ -67,7 +73,7 @@ impl Entity {
 type World<A> = Spatial<Entity, 2, A>;
 type EntityID = SpatialID<Entity, float, 2>;
 
-/// The sizes of the cells of the hash grid to compare, in world units: space goes to the next one.
+/// The sizes of the cells of the hash grid to compare, in world units.
 const CELL_SIZES: [float; 5] = [1., 2., 4., 8., 16.];
 
 /// The same entities, with each acceleration to compare.
@@ -114,25 +120,35 @@ impl Worlds {
         }
     }
 
-    /// The same entities (with the same ids) with the next acceleration: the hash grid with each size of
-    /// [`CELL_SIZES`] in turn.
-    fn next(self) -> Self {
+    /// Switches acceleration while keeping the same entities and ids.
+    fn cycle(self, forward: bool) -> Self {
         match self {
-            Worlds::Linear(world) => Worlds::HashGrid(World::from_entities_with_index(world.into_entities(), hash_grid(CELL_SIZES[0]))),
+            Worlds::Linear(world) if forward => Worlds::HashGrid(World::from_entities_with_index(world.into_entities(), hash_grid(CELL_SIZES[0]))),
+            Worlds::Linear(world) => Worlds::Adaptive(World::from_entities(world.into_entities())),
             Worlds::HashGrid(mut world) => {
                 let size = world.index().cell_size();
-                match CELL_SIZES.iter().position(|&s| s == size).and_then(|i| CELL_SIZES.get(i + 1)) {
+                let step = if forward { 1 } else { -1 };
+                let next_size = CELL_SIZES.iter()
+                    .position(|&s| s == size)
+                    .and_then(|i| i.checked_add_signed(step))
+                    .and_then(|i| CELL_SIZES.get(i));
+                match next_size {
                     Some(&next) => {
                         world.set_index(hash_grid(next));
                         Worlds::HashGrid(world)
                     }
-                    None => Worlds::HashGridAdaptive(World::from_entities(world.into_entities())),
+                    None if forward => Worlds::HashGridAdaptive(World::from_entities(world.into_entities())),
+                    None => Worlds::Linear(World::from_entities(world.into_entities())),
                 }
             }
-            Worlds::HashGridAdaptive(world) => Worlds::TreeBi(World::from_entities(world.into_entities())),
-            Worlds::TreeBi(world) => Worlds::TreeR(World::from_entities(world.into_entities())),
-            Worlds::TreeR(world) => Worlds::Adaptive(World::from_entities(world.into_entities())),
-            Worlds::Adaptive(world) => Worlds::Linear(World::from_entities(world.into_entities())),
+            Worlds::HashGridAdaptive(world) if forward => Worlds::TreeBi(World::from_entities(world.into_entities())),
+            Worlds::HashGridAdaptive(world) => Worlds::HashGrid(World::from_entities_with_index(world.into_entities(), hash_grid(CELL_SIZES[CELL_SIZES.len() - 1]))),
+            Worlds::TreeBi(world) if forward => Worlds::TreeR(World::from_entities(world.into_entities())),
+            Worlds::TreeBi(world) => Worlds::HashGridAdaptive(World::from_entities(world.into_entities())),
+            Worlds::TreeR(world) if forward => Worlds::Adaptive(World::from_entities(world.into_entities())),
+            Worlds::TreeR(world) => Worlds::TreeBi(World::from_entities(world.into_entities())),
+            Worlds::Adaptive(world) if forward => Worlds::Linear(World::from_entities(world.into_entities())),
+            Worlds::Adaptive(world) => Worlds::TreeR(World::from_entities(world.into_entities())),
         }
     }
 
@@ -252,7 +268,7 @@ fn tree_r_stats<Policy: SpatialTreeRPolicy>(index: &TreeRIndex<float, 2, Policy>
 struct Stats {
     updates: u32,
     /// The time spent in [`update`].
-    time: StdDuration,
+    time: Time,
     /// The rectangles that changed.
     moved: usize,
     /// The rectangles that left their margin, so were moved in the index.
@@ -283,7 +299,7 @@ impl Stats {
             per_update(self.reindexed),
             per_update(self.collisions),
             per_update(self.paused),
-            self.time.as_secs_f64() * 1000. / updates,
+            self.time.millis() as f64 / updates,
         )
     }
 }
@@ -327,43 +343,113 @@ fn indexed(rect: Rect2) -> Rect2 {
     Rect2::new(rect.pos - Vec2::splat(MOVER_SPEED), rect.size + Vec2::splat(2. * MOVER_SPEED))
 }
 
+fn room_scale(movers: usize) -> float {
+    (movers as float / DEFAULT_MOVERS as float).sqrt().max(0.5)
+}
+
 /// The room: walls around and inside, and rectangles going in every direction.
-fn room<A: SpatialAcceleration>() -> World<A> {
+fn room<A: SpatialAcceleration>(movers: usize) -> World<A> {
     let mut world = World::<A>::new();
-    let walls = [
-        rect2(0., 0., WIDTH, 1.),
-        rect2(0., HEIGHT - 1., WIDTH, 1.),
-        rect2(0., 1., 1., HEIGHT - 2.),
-        rect2(WIDTH - 1., 1., 1., HEIGHT - 2.),
+    resize_room(&mut world, movers, None);
+    world
+}
+
+/// Repositions surviving movers in free slots as the room changes size.
+fn resize_room<A: SpatialAcceleration>(world: &mut World<A>, movers: usize, cursor: Option<Vec2>) {
+    let scale = room_scale(movers);
+    let width = WIDTH * scale;
+    let height = HEIGHT * scale;
+    let mut walls = [
+        rect2(0., 0., width, 1.),
+        rect2(0., height - 1., width, 1.),
+        rect2(0., 1., 1., height - 2.),
+        rect2(width - 1., 1., 1., height - 2.),
         rect2(20., 12., 2., 14.),
         rect2(40., 30., 18., 2.),
         rect2(70., 8., 3., 20.),
         rect2(30., 42., 2., 8.),
         rect2(78., 38., 10., 3.),
     ];
-    for rect in walls {
-        world.insert(rect, Entity::new(Kind::Wall));
+    for wall in &mut walls[4..] {
+        *wall = Rect2::new(wall.pos * scale, wall.size * scale);
     }
 
-    let mut rng = Rng(0x2545_F491_4F6C_DD1D);
-    let mut y = 2.;
-    while y < HEIGHT - 3. {
-        let mut x = 2.;
-        while x < WIDTH - 3. {
-            let rect = rect2(x, y, rng.range(0.6, 1.8), rng.range(0.6, 1.8));
-            let mut view = world.view();
-            view.crop(rect);
-            if !view.into_iter().any(|other| overlaps(rect, other.bounding_box)) {
-                let angle = rng.range(0., std::f32::consts::TAU as float);
-                let velocity = vec2(angle.cos(), angle.sin()) * rng.range(2., 6.);
-                let mover = Kind::Mover { velocity, pause: 0., flash: 0., indexed: indexed(rect) };
-                world.insert_with_speed(rect, MOVER_SPEED, Entity::new(mover));
-            }
-            x += 2.5;
+    let (wall_ids, mut mover_ids): (Vec<_>, Vec<_>) =
+        world.ids().partition(|&id| matches!(world[id].kind, Kind::Wall));
+    for (index, rect) in walls.into_iter().enumerate() {
+        if let Some(&id) = wall_ids.get(index) {
+            world.set_rect(id, rect);
+        } else {
+            world.insert(rect, Entity::new(Kind::Wall));
         }
-        y += 2.5;
     }
-    world
+    if mover_ids.len() > movers {
+        if let Some(cursor) = cursor {
+            mover_ids.sort_by_cached_key(|&id| {
+                let rect = world.rect(id).unwrap();
+                let dx = (rect.pos.x - cursor.x).max(cursor.x - rect.pos.x - rect.size.x).max(0.);
+                let dy = (rect.pos.y - cursor.y).max(cursor.y - rect.pos.y - rect.size.y).max(0.);
+                std::cmp::Reverse((dx * dx + dy * dy).to_bits())
+            });
+        }
+        for id in mover_ids.drain(movers..) {
+            world.remove(id);
+        }
+    }
+
+    // Two-unit slots fit every mover size. Exclude slots that intersect an interior wall.
+    let columns = ((width - 2.) / 2.) as usize;
+    let rows = ((height - 2.) / 2.) as usize;
+    let mut slots: Vec<_> = (0..rows)
+        .flat_map(|y| (0..columns).map(move |x| vec2(1. + 2. * x as float, 1. + 2. * y as float)))
+        .filter(|&pos| {
+            let slot = Rect2::new(pos, Vec2::splat(MAX_MOVER_SIZE));
+            walls[4..].iter().all(|&wall| !overlaps(slot, wall))
+        })
+        .collect();
+    let added = movers - mover_ids.len();
+    let half_slot = Vec2::splat(MAX_MOVER_SIZE / 2.);
+    if let Some(cursor) = cursor.filter(|_| added > 0) {
+        slots.sort_by(|&a, &b| {
+            let a = a + half_slot - cursor;
+            let b = b + half_slot - cursor;
+            (a.x * a.x + a.y * a.y).total_cmp(&(b.x * b.x + b.y * b.y))
+        });
+
+        let centered = Rect2::new(cursor - half_slot, Vec2::splat(MAX_MOVER_SIZE));
+        let interior = rect2(1., 1., width - 2., height - 2.);
+        if contains(interior, centered) && walls[4..].iter().all(|&wall| !overlaps(centered, wall)) {
+            let overlaps_centered = |pos| overlaps(centered, Rect2::new(pos, centered.size));
+            let blocked = slots.iter().filter(|&&pos| overlaps_centered(pos)).count();
+            if slots.len() - blocked + 1 >= movers {
+                slots.retain(|&pos| !overlaps_centered(pos));
+                slots.insert(0, centered.pos);
+            }
+        }
+        // Reserve the closest slots for new movers, after the slots assigned to survivors.
+        slots.truncate(movers);
+        slots.rotate_left(added);
+    }
+    let mut slots = slots.into_iter();
+    let mut rng = Rng(0x2545_F491_4F6C_DD1D ^ movers as u64);
+    for index in 0..movers {
+        let pos = slots.next().expect("room dimensions provide a free slot for every mover");
+        if let Some(&id) = mover_ids.get(index) {
+            let rect = Rect2::new(pos, world.rect(id).unwrap().size);
+            world.set_rect(id, rect);
+            world.set_speed(id, MOVER_SPEED);
+            if let Kind::Mover { indexed: bounds, .. } = &mut world[id].kind {
+                *bounds = indexed(rect);
+            }
+        } else {
+            let size = vec2(rng.range(0.6, MAX_MOVER_SIZE), rng.range(0.6, MAX_MOVER_SIZE));
+            let rect = Rect2::new(pos + half_slot - size / 2., size);
+            let angle = rng.range(0., std::f32::consts::TAU as float);
+            let velocity = vec2(angle.cos(), angle.sin()) * rng.range(2., 6.);
+            let mover = Kind::Mover { velocity, pause: 0., flash: 0., indexed: indexed(rect) };
+            world.insert_with_speed(rect, MOVER_SPEED, Entity::new(mover));
+        }
+    }
 }
 
 /// How far `rect` can move along `axis`, up to `delta` (signed): until it touches another entity in the way.
@@ -402,7 +488,7 @@ fn free_move<A: SpatialAcceleration>(world: &World<A>, id: EntityID, rect: Rect2
 /// bounces, and stays still for [`COLLISION_PAUSE`]. Each one moves against the new positions of the previous ones,
 /// so the rectangles never overlap.
 fn update<A: SpatialAcceleration>(world: &mut World<A>, dt: float) -> Stats {
-    let start = Instant::now();
+    let start = Time::since_launch();
     let mut stats = Stats { updates: 1, ..Default::default() };
 
     let ids: Vec<EntityID> = world.ids().collect();
@@ -449,7 +535,7 @@ fn update<A: SpatialAcceleration>(world: &mut World<A>, dt: float) -> Stats {
         world[id].kind = Kind::Mover { velocity, pause, flash, indexed };
     }
 
-    stats.time = start.elapsed();
+    stats.time = Time::since_launch() - start;
     stats
 }
 
@@ -461,7 +547,7 @@ fn toggle_at<A: SpatialAcceleration>(world: &mut World<A>, pos: Vec2) {
     }
 }
 
-fn draw<A: SpatialAcceleration>(world: &World<A>, camera: &Camera) {
+fn draw_entities<A: SpatialAcceleration>(world: &World<A>, camera: &Camera) {
     let mut view = world.view();
     view.crop(camera.visible());
     for entry in view {
@@ -474,13 +560,36 @@ fn draw<A: SpatialAcceleration>(world: &World<A>, camera: &Camera) {
                 camera.fill(rect, Color::rgb(1., 0.55 * (1. - t), 0.1 * (1. - t)));
             }
         }
+    }
+}
+
+fn draw_bounding_boxes<A: SpatialAcceleration>(world: &World<A>, camera: &Camera) {
+    let mut view = world.view();
+    view.crop(camera.visible());
+    for entry in view {
         if entry.value.show_bounding_box {
             if let Kind::Mover { indexed, .. } = entry.value.kind {
                 camera.outline(indexed, Color::CYAN);
             }
-            // Magenta: seen on the walls (gray), the movers (orange) and the background (dark).
-            camera.outline(rect, Color::MAGENTA);
+            camera.outline(entry.bounding_box, Color::MAGENTA);
         }
+    }
+}
+
+fn draw_nearest_path<A: SpatialAcceleration>(world: &World<A>, camera: &Camera, origin: EntityID) {
+    let Some(rect) = world.rect(origin) else {
+        return;
+    };
+    let point = rect.pos + rect.size / 2.;
+    let mut previous = point;
+    let half = camera.half();
+    for entry in world.nearest(point).filter(|entry| entry.key != origin).take(16) {
+        let rect = entry.bounding_box;
+        let next = rect.pos + rect.size / 2.;
+        let from = (previous - camera.center) / half;
+        let to = (next - camera.center) / half;
+        Line::new(from, to, Color::rgb(0.5, 1., 0.3)).with_thickness(0.003).draw();
+        previous = next;
     }
 }
 
@@ -495,12 +604,11 @@ struct Camera {
 }
 
 impl Camera {
-    fn new() -> Self {
-        Self {
-            center: vec2(WIDTH, HEIGHT) / 2.,
-            height: HEIGHT + 2.,
-            window: vec2(1., 1.),
-        }
+    fn fit_room(&mut self, movers: usize) {
+        let size = vec2(WIDTH, HEIGHT) * room_scale(movers);
+        let aspect = self.window.x / self.window.y;
+        self.center = size / 2.;
+        self.height = (size.y + 2.).max((size.x + 2.) / aspect);
     }
 
     /// Half of the world size seen: the width follows the window, so the world is not stretched.
@@ -591,31 +699,62 @@ impl Camera {
 async fn main() {
     // The acceleration used by default (`SpatialAccelerationDefault`) first: `SpatialLinear` is slow with this many
     // rectangles.
-    let mut worlds = Worlds::TreeR(room());
-    let mut camera = Camera::new();
+    let mut movers = DEFAULT_MOVERS;
+    let mut worlds = Worlds::TreeR(room(movers));
+    let mut camera = Camera { center: Vec2::ZERO, height: HEIGHT + 2., window: vec2(1., 1.) };
 
     let mut stats = Stats::default();
     // `None`: the title is refreshed at the next frame.
-    let mut last_title: Option<Instant> = None;
+    let mut last_title: Option<Time> = None;
     // The distance the cursor moved since the left button was pressed: a click when small.
     let mut dragged: float = 0.;
     // Toggled by a right click.
     let mut show_structure = true;
-    // Toggled by P.
+    let mut nearest_origin = None;
+    // Toggled by P or Enter.
     let mut paused = false;
 
+    let mut fit_room = true;
     loop {
         let frame = AppLoop.next_frame().await;
         let dt = frame.dt.secs().min(0.1);
         camera.update();
 
-        if Input.is_pressed(KeyCode::Space) {
-            worlds = worlds.next();
+        let previous = Input.is_pressed(KeyCode::Left);
+        let next = Input.is_pressed(KeyCode::Right);
+        if previous != next {
+            worlds = worlds.cycle(next);
             stats = Stats::default();
             last_title = None;
         }
-        
-        if Input.is_pressed(KeyCode::P) {
+
+        let mover_step = Ord::max(MIN_MOVER_STEP, movers / 20);
+        let mut next_movers = movers;
+        if Input.is_pressed(KeyCode::Up) {
+            next_movers = next_movers.saturating_add(mover_step);
+        }
+        if Input.is_pressed(KeyCode::Down) {
+            next_movers = next_movers.saturating_sub(mover_step);
+        }
+        if next_movers != movers {
+            let mouse = Input.mouse_pos();
+            let mut cursor = camera.to_world(mouse);
+            camera.fit_room(next_movers);
+            if next_movers > movers {
+                cursor = camera.to_world(mouse);
+            }
+            movers = next_movers;
+            with_world!(&mut worlds, world => resize_room(world, movers, Some(cursor)));
+            fit_room = false;
+            stats = Stats::default();
+            last_title = None;
+        }
+        if fit_room {
+            camera.fit_room(movers);
+            fit_room = false;
+        }
+
+        if Input.is_pressed(KeyCode::P) || Input.is_pressed(KeyCode::Enter) {
             paused.toggle();
         }
 
@@ -629,6 +768,11 @@ async fn main() {
             let pos = camera.to_world(Input.mouse_pos());
             with_world!(&mut worlds, world => toggle_at(world, pos));
         }
+        if Input.is_pressed(MouseButton::Middle) {
+            let pos = camera.to_world(Input.mouse_pos());
+            let clicked = with_world!(&worlds, world => world.query_point(pos).next().map(|entry| entry.key));
+            nearest_origin = clicked.filter(|&id| Some(id) != nearest_origin);
+        }
         if Input.is_pressed(MouseButton::Right) {
             show_structure ^= true;
         }
@@ -638,12 +782,12 @@ async fn main() {
             stats.add(with_world!(&mut worlds, world => update(world, dt)));
         }
 
-        if last_title.is_none_or(|time| time.elapsed() >= STATS_PERIOD) {
+        if last_title.is_none_or(|time| Time::since_launch() - time >= STATS_PERIOD) {
             let title = with_world!(&worlds, world => stats.title(&worlds.name(), world));
             let title = format!("{title} | {}", worlds.structure_stats());
             CurrentWindow.set_title(title);
             stats = Stats::default();
-            last_title = Some(Instant::now());
+            last_title = Some(Time::since_launch());
         }
 
         camera.grid_lines(1., Color::rgb(0.13, 0.13, 0.15));
@@ -651,9 +795,13 @@ async fn main() {
         if show_structure {
             worlds.draw_structure(&camera, true);
         }
-        with_world!(&worlds, world => draw(world, &camera));
+        with_world!(&worlds, world => draw_entities(world, &camera));
         if show_structure {
             worlds.draw_structure(&camera, false);
         }
+        if let Some(origin) = nearest_origin {
+            with_world!(&worlds, world => draw_nearest_path(world, &camera, origin));
+        }
+        with_world!(&worlds, world => draw_bounding_boxes(world, &camera));
     }
 }
