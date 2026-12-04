@@ -498,8 +498,10 @@ where
 /// A mutable view of a part of a spatial structure: croppable, and iterated by [`IntoIterator`].
 /// The values can change, not where they are.
 ///
-/// Implemented for every type that is [`IntoIterator`] over [`SpatialEntryMut`] and [`Crop`].
-pub trait ISpatialViewMut<'a, K, V, H, T, const N: usize>: IntoIterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> + Crop<T, N>
+/// Implemented for every type that is [`IntoIterator`] over [`SpatialEntryMut`], [`ISpatialGetViewMut`] (to read it
+/// or reborrow it without consuming it) and [`Crop`].
+pub trait ISpatialViewMut<'a, K, V, H, T, const N: usize>:
+    IntoIterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> + ISpatialGetViewMut<K, V, H, T, N> + Crop<T, N>
 where
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -509,7 +511,7 @@ where
 }
 impl<'a, S, K, V, H, T, const N: usize> ISpatialViewMut<'a, K, V, H, T, N> for S
 where
-    S: IntoIterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> + Crop<T, N>,
+    S: IntoIterator<Item = SpatialEntryMut<'a, K, V, H, T, N>> + ISpatialGetViewMut<K, V, H, T, N> + Crop<T, N>,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
     T: Number,
@@ -519,7 +521,10 @@ where
 
 /// A moving view of a part of the spatial structure `S`: croppable, and iterated by [`IntoIterator`].
 /// The values and their hitbox can change.
-pub trait ISpatialViewMove<'a, S, K, V, H, T, const N: usize>: IntoIterator<Item = SpatialEntryMove<'a, S, K, V, H, T, N>> + Crop<T, N>
+///
+/// Also an [`ISpatialGetViewMove`]: it can be read or reborrowed without consuming it.
+pub trait ISpatialViewMove<'a, S, K, V, H, T, const N: usize>:
+    IntoIterator<Item = SpatialEntryMove<'a, S, K, V, H, T, N>> + ISpatialGetViewMove<K, V, H, T, N, Hook = S> + Crop<T, N>
 where
     S: ISpatialMoveHook<K, H> + 'a,
     K: SpatialKey,
@@ -568,15 +573,21 @@ where
 }
 
 /// Gives a view where the entries can move: only for the structures where they can (not the grids).
-pub trait ISpatialGetViewMove<K, V, H, T, const N: usize>: ISpatialGetViewMut<K, V, H, T, N> + ISpatialMoveHook<K, H> + Sized
+///
+/// Implemented by the structure, and by its moving views (a reborrow).
+pub trait ISpatialGetViewMove<K, V, H, T, const N: usize>: ISpatialGetViewMut<K, V, H, T, N>
 where
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
     T: Number,
 {
-    type ViewMove<'a>: ISpatialViewMove<'a, Self, K, V, H, T, N>
+    /// The structure whose acceleration is updated when an entry moves: `Self` for the structure itself.
+    type Hook: ISpatialMoveHook<K, H>;
+
+    type ViewMove<'a>: ISpatialViewMove<'a, Self::Hook, K, V, H, T, N>
     where
         Self: 'a,
+        Self::Hook: 'a,
         V: 'a,
         H: 'a;
     fn view_move<'a>(&'a mut self) -> Self::ViewMove<'a>;

@@ -736,7 +736,8 @@ fn every_precision<A: SpatialAcceleration>() {
     }
     check::<f32, A>(|v| v as f32 * 0.37);
     check::<f64, A>(|v| v as f64 * 0.37);
-    // `i8` is supported, but too small to be tested with these coordinates.
+    // Up to 120: more than half the range of an `i8`.
+    check::<i8, A>(|v| v as i8);
     check::<i16, A>(|v| v as i16);
     check::<i32, A>(|v| v as i32);
     check::<i64, A>(|v| v);
@@ -806,4 +807,301 @@ fn adaptive_switches_and_still_finds_the_entities() {
     }
     // A grid for small entities everywhere, a tree for entities of very different sizes.
     assert!(seen.len() >= 2, "{seen:?}");
+}
+
+test_every_acceleration! {
+    every_acceleration_gives_the_nearest_first => nearest_first;
+    every_acceleration_gives_the_nearest_first_in_3d => nearest_first_in_3d;
+}
+
+/// The squared distance from the point to the rectangle (`0` inside), checking every axis.
+fn brute_distance<P: SpatialScalar, const N: usize>(point: Vector<P, N>, rect: &Rectangle<P, N>) -> P {
+    (0..N).fold(P::ZERO, |sum, axis| {
+        let (start, end, at) = (rect.pos[axis], rect.pos[axis] + rect.size[axis], point[axis]);
+        let gap = if at < start { start - at } else if at > end { at - end } else { P::ZERO };
+        sum + gap * gap
+    })
+}
+
+/// The ids by distance to the point, then by slot, checking every entity (only the ones overlapping `view`).
+fn by_distance<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, point: Vector<P, N>, view: Option<Rectangle<P, N>>) -> Vec<GenID<E>>
+where
+    E: ISpatialEntity<P, N>,
+    P: SpatialScalar,
+    A: SpatialAcceleration,
+{
+    let mut all: Vec<_> = world
+        .into_iter()
+        .filter(|entry| view.is_none_or(|view| overlaps(&entry.bounding_box, &view)))
+        .map(|entry| (brute_distance(point, &entry.bounding_box), entry.key))
+        .collect();
+    all.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(a.1.index().cmp(&b.1.index())));
+    all.into_iter().map(|(_, id)| id).collect()
+}
+
+/// By ref, by mut, by move and by value: the same order as checking everything, with and without a crop.
+fn nearest_first<A: SpatialAcceleration>() {
+    fn check<P: SpatialScalar, A: SpatialAcceleration>(coord: impl Fn(i64) -> P) {
+        let name = format!("{} {}", std::any::type_name::<A>(), std::any::type_name::<P>());
+        let mut rng = Lcg(5);
+        let mut world = SpatialOf::<usize, P, 2, A>::new();
+        let random_rect = |rng: &mut Lcg| {
+            let (x, y, w, h) = (rng.range(30, 130), rng.range(30, 130), rng.range(0, 10), rng.range(0, 10));
+            Rectangle::new(Vector2::new(coord(x), coord(y)), Vector2::new(coord(w), coord(h)))
+        };
+        let random_point = |rng: &mut Lcg| Vector2::new(coord(rng.range(0, 160)), coord(rng.range(0, 160)));
+
+        // Empty.
+        assert_eq!(world.nearest(random_point(&mut rng)).count(), 0, "{name}");
+
+        let mut ids: Vec<_> = (0..150).map(|value| world.insert_with_speed(random_rect(&mut rng), coord(rng.range(0, 3)), value)).collect();
+        // Free slots reused.
+        for _ in 0..40 {
+            world.remove(ids.swap_remove(rng.range(0, ids.len() as i64 - 1) as usize));
+        }
+        for value in 0..20 {
+            ids.push(world.insert(random_rect(&mut rng), 1000 + value));
+        }
+
+        for _ in 0..20 {
+            let point = random_point(&mut rng);
+            let expected = by_distance(&world, point, None);
+            assert_eq!(world.nearest(point).map(|entry| entry.key).collect::<Vec<_>>(), expected, "{name} {point:?}");
+            assert_eq!(world.nearest(point).take(3).map(|entry| entry.key).collect::<Vec<_>>(), expected[..3], "{name}");
+            assert_eq!(world.nearest_mut(point).map(|entry| entry.key).collect::<Vec<_>>(), expected, "{name}");
+            assert_eq!(world.nearest_move(point).map(|entry| entry.key()).collect::<Vec<_>>(), expected, "{name}");
+
+            let crop = Rectangle::new(random_point(&mut rng), Vector2::new(coord(30), coord(30)));
+            let expected = by_distance(&world, point, Some(crop));
+            let mut view = world.view();
+            view.crop(crop);
+            assert_eq!(view.into_nearest(point).map(|entry| entry.key).collect::<Vec<_>>(), expected, "{name} {point:?} {crop:?}");
+            let mut view = world.view_mut();
+            view.crop(crop);
+            assert_eq!(view.into_nearest(point).map(|entry| entry.key).collect::<Vec<_>>(), expected, "{name}");
+            let mut view = world.view_move();
+            view.crop(crop);
+            assert_eq!(view.into_nearest(point).map(|entry| entry.key()).collect::<Vec<_>>(), expected, "{name}");
+        }
+
+        // By mut: the values change in that order.
+        let point = random_point(&mut rng);
+        let expected = by_distance(&world, point, None);
+        for (rank, entry) in world.nearest_mut(point).enumerate() {
+            *entry.value = rank;
+        }
+        for (rank, id) in expected.iter().enumerate() {
+            assert_eq!(world[*id], rank, "{name}");
+        }
+
+        // By move: every entity moves while iterating, the order is the one before the moves.
+        let moved: Vec<_> = world
+            .nearest_move(point)
+            .map(|mut entry| {
+                entry.move_by(Vector2::new(coord(60), P::ZERO));
+                entry.key()
+            })
+            .collect();
+        assert_eq!(moved, expected, "{name}");
+        for _ in 0..20 {
+            let query = random_rect(&mut rng);
+            let mut found: Vec<_> = (&world).into_iter().filter(|entry| overlaps(&entry.bounding_box, &query)).map(|entry| entry.key).collect();
+            found.sort();
+            assert_eq!(ids_in(&world, query), found, "{name}");
+        }
+
+        // By value.
+        let expected = by_distance(&world, point, None);
+        assert_eq!(world.into_nearest(point).map(|entry| entry.key).collect::<Vec<_>>(), expected, "{name}");
+    }
+    check::<f32, A>(|v| v as f32 * 0.37);
+    check::<f64, A>(|v| v as f64 * 0.37);
+    // The squared distances overflow the small integers (`i8`, `u8`, `i16`, `u16`) with these coordinates.
+    check::<i32, A>(|v| v as i32);
+    check::<i64, A>(|v| v);
+    check::<isize, A>(|v| v as isize);
+    check::<u32, A>(|v| v as u32);
+    check::<u64, A>(|v| v as u64);
+    check::<usize, A>(|v| v as usize);
+}
+
+fn nearest_first_in_3d<A: SpatialAcceleration>() {
+    let mut rng = Lcg(9);
+    let mut world = SpatialRectOf::<usize, i32, 3, A>::new();
+    for value in 0..100 {
+        let (x, y, z) = (rng.range(-50, 50) as i32, rng.range(-50, 50) as i32, rng.range(-50, 50) as i32);
+        world.insert(Rectangle::new(Vector3::new(x, y, z), Vector3::splat(rng.range(0, 5) as i32)), value);
+    }
+    for _ in 0..10 {
+        let point = Vector3::new(rng.range(-80, 80) as i32, rng.range(-80, 80) as i32, rng.range(-80, 80) as i32);
+        let expected = by_distance(&world, point, None);
+        assert_eq!(world.nearest(point).map(|entry| entry.key).collect::<Vec<_>>(), expected);
+    }
+}
+
+#[test]
+fn nearest_inside_and_far_away() {
+    let mut world = SpatialRect2::<char>::new();
+    let a = world.insert(rect2(0., 0., 10., 10.), 'a');
+    let b = world.insert(rect2(2., 2., 1., 1.), 'b');
+    let c = world.insert(rect2(1e6, 0., 1., 1.), 'c');
+    // Inside both: distance 0, by slot.
+    assert_eq!(world.nearest(vec2(2.5, 2.5)).map(|entry| entry.key).collect::<Vec<_>>(), [a, b, c]);
+    // Far away from all of them.
+    assert_eq!(world.nearest(vec2(-1e7, 5.)).map(|entry| entry.key).collect::<Vec<_>>(), [a, b, c]);
+    assert_eq!(world.nearest(vec2(2e6, 5.)).map(|entry| entry.key).collect::<Vec<_>>(), [c, a, b]);
+}
+
+#[test]
+fn a_crop_outside_of_the_view_gives_nothing() {
+    let mut world = SpatialRect2i::<u8>::new();
+    let a = world.insert(rect2i(0, 0, 2, 2), 0);
+    let b = world.insert(rect2i(-12, -12, 2, 2), 1);
+
+    let mut view = world.view();
+    view.crop(rect2i(-10, -10, 10, 10));
+    // Touching counts.
+    assert_eq!(view.into_iter().map(|entry| entry.key).collect::<Vec<_>>(), [a, b]);
+    // Outside: the intersection is the point (-10, -10), touching `b`, but nothing is inside both rectangles.
+    view.crop(rect2i(-30, -30, 5, 5));
+    assert_eq!(view.rect(), rect2i(-10, -10, 0, 0));
+    assert_eq!(view.into_iter().count(), 0);
+    assert_eq!(view.into_nearest(vec2i(0, 0)).count(), 0);
+    view.crop(rect2i(-10, -10, 0, 0));
+    assert_eq!(view.into_iter().count(), 0);
+    // Moving the view looks again.
+    view.set_rect(rect2i(-10, -10, 0, 0));
+    assert_eq!(view.into_iter().map(|entry| entry.key).collect::<Vec<_>>(), [b]);
+
+    let mut view = world.view_mut();
+    view.crop(rect2i(-10, -10, 10, 10));
+    view.crop(rect2i(-30, -30, 5, 5));
+    assert_eq!(view.into_iter().count(), 0);
+    let mut view = world.view_move();
+    view.crop(rect2i(-10, -10, 10, 10));
+    view.crop(rect2i(-30, -30, 5, 5));
+    assert_eq!(view.into_iter().count(), 0);
+
+    // Touching the view: the entities on that border are still there.
+    let mut view = world.view();
+    view.crop(rect2i(-10, -10, 10, 10));
+    view.crop(rect2i(0, 0, 5, 5));
+    assert_eq!(view.into_iter().map(|entry| entry.key).collect::<Vec<_>>(), [a]);
+}
+
+/// The views and the nearest search reach the whole range of the integers, not only the half of it around zero.
+#[test]
+fn far_entities_are_found() {
+    // The rectangle around every entity must still fit in `i32` (the trees compute it).
+    let mut world = SpatialRectOf::<char, i32, 2>::new();
+    let far = world.insert(rect2i(i32::MAX - 10, i32::MAX - 10, 5, 5), 'f');
+    let near = world.insert(rect2i(0, 0, 1, 1), 'n');
+    assert_eq!(ids_in(&world, rect2i(i32::MAX - 20, i32::MAX - 20, 20, 20)), [far]);
+    assert_eq!(world.query_point(vec2i(i32::MAX - 8, i32::MAX - 8)).map(|entry| entry.key).collect::<Vec<_>>(), [far]);
+    assert_eq!(world.nearest(vec2i(0, 0)).map(|entry| entry.key).collect::<Vec<_>>(), [near, far]);
+    assert_eq!(world.nearest(vec2i(i32::MAX, i32::MAX)).map(|entry| entry.key).collect::<Vec<_>>(), [far, near]);
+    let mut world = SpatialRectOf::<char, i32, 2, SpatialLinear>::new();
+    let far = world.insert(rect2i(i32::MAX - 10, i32::MIN, 5, 5), 'f');
+    let near = world.insert(rect2i(0, 0, 1, 1), 'n');
+    assert_eq!(world.nearest(vec2i(i32::MAX, i32::MIN)).map(|entry| entry.key).collect::<Vec<_>>(), [far, near]);
+    assert_eq!(world.nearest(vec2i(0, 0)).map(|entry| entry.key).collect::<Vec<_>>(), [near, far]);
+
+    let mut grid = InfiniteGrid2::<char>::new();
+    grid.insert(vec2i(i32::MAX - 3, 0), 'g');
+    let mut view = ISpatialGetView::view(&grid);
+    view.crop(rect2i(i32::MAX - 10, -5, 10, 10));
+    assert_eq!(view.into_iter().map(|entry| *entry.value).collect::<Vec<_>>(), ['g']);
+}
+
+#[test]
+fn a_moving_view_can_be_reborrowed() {
+    let mut world = Spatial2i::<u8>::new();
+    let a = world.insert(rect2i(0, 0, 1, 1), 0);
+    let b = world.insert(rect2i(10, 0, 1, 1), 1);
+    let mut view = world.view_move();
+    view.crop(rect2i(-1, -1, 5, 5));
+    {
+        let mut inner = view.view_move();
+        inner.crop(rect2i(0, 0, 1, 1));
+        for mut entry in inner {
+            entry.move_by(vec2i(0, 50));
+        }
+    }
+    // Still usable, with its crop.
+    assert_eq!(view.view().into_iter().count(), 0);
+    view.set_hitbox(b, rect2i(2, 2, 1, 1));
+    assert_eq!(view.into_iter().map(|entry| entry.key()).collect::<Vec<_>>(), [b]);
+    assert_eq!(world.rect(a), Some(rect2i(0, 50, 1, 1)));
+}
+
+thread_local! {
+    /// The moves in a [`CountingIndex`] of this thread.
+    static MOVES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// A linear index counting its moves.
+struct SpatialCounting;
+impl SpatialAcceleration for SpatialCounting {
+    type Index<P, const N: usize>
+        = CountingIndex
+    where
+        P: SpatialScalar;
+}
+#[derive(Default, Clone)]
+struct CountingIndex(LinearIndex);
+impl<P: SpatialScalar, const N: usize> SpatialIndex<P, N> for CountingIndex {
+    fn insert(&mut self, slot: usize, rect: Rectangle<P, N>) {
+        SpatialIndex::<P, N>::insert(&mut self.0, slot, rect);
+    }
+    fn remove(&mut self, slot: usize, rect: Rectangle<P, N>) {
+        SpatialIndex::<P, N>::remove(&mut self.0, slot, rect);
+    }
+    fn moved(&mut self, slot: usize, old: Rectangle<P, N>, new: Rectangle<P, N>) {
+        MOVES.with(|moves| moves.set(moves.get() + 1));
+        SpatialIndex::<P, N>::moved(&mut self.0, slot, old, new);
+    }
+    fn clear(&mut self) {
+        SpatialIndex::<P, N>::clear(&mut self.0);
+    }
+    fn query(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize)) {
+        SpatialIndex::<P, N>::query(&self.0, rect, candidate);
+    }
+}
+
+#[test]
+fn every_move_keeps_the_margin() {
+    let moves = || MOVES.with(std::cell::Cell::get);
+    let mut world = SpatialOf::<u8, int, 2, SpatialCounting>::new();
+    let id = world.insert_with_speed(rect2i(0, 0, 1, 1), 2, 0);
+    let start = moves();
+    // Inside the margin: not moved in the index, by `set_rect`, by a moving entry or by `hitbox_map`.
+    world.translate(id, vec2i(1, 0));
+    for mut entry in world.view_move() {
+        entry.move_by(vec2i(0, 1));
+    }
+    world.view_move().hitbox_map(id, |rect| rect.pos = vec2i(-1, -1));
+    assert_eq!(moves(), start);
+    // Outside: moved.
+    world.translate(id, vec2i(10, 0));
+    assert_eq!(moves(), start + 1);
+    world.view_move().hitbox_map(id, |rect| rect.pos = vec2i(-20, 0));
+    assert_eq!(moves(), start + 2);
+    // A new speed: moved, its margin changed.
+    world.set_speed(id, 5);
+    assert_eq!(moves(), start + 3);
+    assert_eq!(ids_in(&world, rect2i(-20, 0, 0, 0)), [id]);
+    assert_eq!(ids_in(&world, rect2i(9, 0, 0, 0)), []);
+}
+
+#[test]
+fn a_custom_generation() {
+    let mut world = SpatialRectOf::<char, i32, 2, SpatialAccelerationDefault, u16>::new();
+    let a: SpatialRectID<char, i32, 2, u16> = world.insert(rect2i(0, 0, 1, 1), 'a');
+    world.remove(a);
+    let b = world.insert(rect2i(5, 5, 1, 1), 'b');
+    assert_eq!(b.index(), a.index());
+    assert!(world.get(a).is_none());
+    assert_eq!(world[b], 'b');
+    assert_eq!(world.nearest(vec2i(0, 0)).map(|entry| entry.key).collect::<Vec<_>>(), [b]);
+    assert_eq!(world.into_nearest(vec2i(0, 0)).map(|entry| entry.value).collect::<Vec<_>>(), ['b']);
 }

@@ -4,10 +4,6 @@ Problems and limitations still in `hexga_spatial` (and around it) after the LLM 
 
 ## Bugs
 
-- **`i8` coordinates: a query misses some entities, even with `SpatialLinear`.** The bug is in the spatial
-  (view crop / filter), not in an index. Example: entity `((65, 11), (14, 19))` is not found by the query
-  `((51, 27), (15, 4))`, although they overlap. Not investigated (probably an overflow or a wrap with so few bits).
-  `every_precision` in `tests.rs` skips `i8` because of it. `u8` works.
 - **`OriginStore` (infinite grid, 2D): `try_insert(int::MAX, ...)` panics with a capacity overflow.**
 - **`NaNValue::is_nan` (hexga_number) is always `false`**: it compares with `NAN`, and a NaN is equal to nothing.
   `IsFinite` was added instead (and is used by the spatial), but `is_nan` itself is not fixed.
@@ -70,6 +66,29 @@ Problems and limitations still in `hexga_spatial` (and around it) after the LLM 
 
 - Opaque wrapper, currently `TreeR` (`type Inner` in `acceleration/default.rs`). Its index can't be inspected
   (no structure to draw).
+
+## Nearest neighbors (`nearest`, `nearest_mut`, `nearest_move`, `into_nearest`, `view.into_nearest`)
+
+- One generic search for every acceleration (a square around the point, doubling): no best-first search specialized
+  for the trees, nor rings of cells for the hash grid. Each doubling queries the index again (the entities already
+  found are skipped with a `HashSet`).
+- The first square is the size of the first entity (by slot): far from the point or with entities of very different
+  sizes, it takes a few more doublings.
+- The distance is squared and Euclidean, in `P`: it saturates for small integers (`i8`, `u8`, `i16`, `u16` with
+  coordinates about 100 apart), then the saturated ones come by slot. No other metric (Manhattan, Chebyshev).
+- When the square gets larger than `P` can hold (more than half the range of a signed integer), every entity is
+  checked once (`O(slots)`).
+- The mutable and moving versions (and the mutable views) keep the slots given in a `HashSet`
+  (`GenSeqDisjointMut`): one allocation per iteration.
+
+## Views
+
+- Each query of a view still allocates a `Vec` of candidates (sorted, deduplicated).
+- The crop logic leaks into `SetRectangle` (hexga_math): `SetRectangle::set_rect_cropped` is the hook called by
+  `Crop` (the blanket impl), overridden by the spatial views (to stay empty after a crop outside of them) and the
+  infinite grid views (the first crop isn't intersected with the whole space).
+- The rectangle of a view before a crop is still `whole_space()` (`[MIN / 2, MIN / 2 + MAX]`): reading it
+  (`view.rect()`) gives half the range of a signed integer. The crops and the queries are not limited by it anymore.
 
 ## API / genericity
 

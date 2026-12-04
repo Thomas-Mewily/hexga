@@ -10,7 +10,10 @@ use hexga_encoding::prelude::*;
 use hexga_encoding::cfg::*;
 use hexga_encoding::{DeducedExtension, MediaType};
 use rayon::prelude::*;
-use hexga_generational::{gen_id::GenID, gen_seq::GenVec};
+use hexga_generational::{
+    gen_id::{GenID, GenIDOf, Generation, GenerationalIndex},
+    gen_seq::{GenSeqDisjointMut, GenVec, GenVecOf},
+};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};

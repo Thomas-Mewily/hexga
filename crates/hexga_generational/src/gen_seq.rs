@@ -2,14 +2,16 @@ use super::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{GenVec, GenView, GenViewMut};
+    pub use super::{GenVec, GenVecOf, GenView, GenViewMut};
 }
 
 pub mod traits {
     pub use super::{CollectToGenVec, GenIDUpdatable, GenIDUpdater, GenSeqEntryIntoValue};
 }
 
-pub type GenVec<T, A = AllocGlobal> = GenSeq<T, Generation, Vec<Entry<T, Generation>, A>>;
+pub type GenVec<T, A = AllocGlobal> = GenVecOf<T, Generation, A>;
+/// A [`GenVec`] with any generation type.
+pub type GenVecOf<T, Gen = Generation, A = AllocGlobal> = GenSeq<T, Gen, Vec<Entry<T, Gen>, A>>;
 pub type GenView<'a, T> = GenSeq<T, Generation, &'a [Entry<T, Generation>]>;
 pub type GenViewMut<'a, T> = GenSeq<T, Generation, &'a mut [Entry<T, Generation>]>;
 
@@ -534,6 +536,17 @@ where
     #[inline(always)]
     pub fn as_mut(&mut self) -> GenSeq<T, Gen, &mut [Entry<T, Gen>]> {
         self.into()
+    }
+
+    /// Mutable access to several values at once, by index, in any order: each index is given only once.
+    pub fn disjoint_mut(&mut self) -> GenSeqDisjointMut<'_, T, Gen> {
+        let entries = self.values.as_mut();
+        GenSeqDisjointMut {
+            len: entries.len(),
+            entries: entries.as_mut_ptr(),
+            given: std::collections::HashSet::new(),
+            phantom: PhantomData,
+        }
     }
 
     /// Removes all elements from the [`GenSeq`] and invalidates all existing [`GenID`] (enforced).
@@ -1422,6 +1435,73 @@ where
     #[inline(always)]
     fn try_reserve_exact(&mut self, additional: usize) -> Result<(), Self::Error> {
         self.values.try_reserve_exact(additional)
+    }
+}
+
+/// Mutable access to several values of a [`GenSeq`] at once, by index, in any order ([`GenSeq::disjoint_mut`]).
+///
+/// Each index is given at most once: the mutable references never overlap.
+pub struct GenSeqDisjointMut<'a, T, Gen = Generation>
+where
+    Gen: GenerationalIndex,
+{
+    entries: *mut Entry<T, Gen>,
+    len: usize,
+    /// The indexes already given.
+    given: std::collections::HashSet<usize>,
+    phantom: PhantomData<&'a mut [Entry<T, Gen>]>,
+}
+
+impl<'a, T, Gen> GenSeqDisjointMut<'a, T, Gen>
+where
+    Gen: GenerationalIndex,
+{
+    /// The value at this index, with its id. `None` for a free entry, an index outside the range, or an index already given.
+    pub fn get_mut_from_index(&mut self, index: usize) -> Option<(GenIDOf<T, Gen>, &'a mut T)> {
+        if index >= self.len || self.given.contains(&index) {
+            return None;
+        }
+        // Safety: inside the entries, borrowed for `'a`, and never given before: no other reference to this entry.
+        let entry = unsafe { &mut *self.entries.add(index) };
+        let id = entry.get_id(index);
+        let value = entry.value_mut()?;
+        self.given.insert(index);
+        Some((id, value))
+    }
+
+    /// The value of this id. `None` if there is no such value, or if it was already given.
+    pub fn get_mut(&mut self, id: GenIDOf<T, Gen>) -> Option<&'a mut T> {
+        if self.get_entry_from_index(id.index())?.generation() != id.generation() {
+            return None;
+        }
+        self.get_mut_from_index(id.index()).map(|(_, value)| value)
+    }
+
+    /// Reads the value at this index. `None` for a free entry, an index outside the range, or an index already given.
+    pub fn get_from_index(&self, index: usize) -> Option<&T> {
+        self.get_entry_from_index(index)?.value()
+    }
+
+    /// The index was already given by [`Self::get_mut_from_index`] or [`Self::get_mut`].
+    pub fn is_given(&self, index: usize) -> bool {
+        self.given.contains(&index)
+    }
+
+    fn get_entry_from_index(&self, index: usize) -> Option<&Entry<T, Gen>> {
+        if index >= self.len || self.given.contains(&index) {
+            return None;
+        }
+        // Safety: inside the entries, and never given: no mutable reference to this entry.
+        Some(unsafe { &*self.entries.add(index) })
+    }
+}
+
+impl<'a, T, Gen> Debug for GenSeqDisjointMut<'a, T, Gen>
+where
+    Gen: GenerationalIndex,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GenSeqDisjointMut").field("len", &self.len).field("given", &self.given.len()).finish()
     }
 }
 
@@ -2327,6 +2407,32 @@ mod tests {
         fn update_id<U: GenIDUpdater<Cell, u32>>(&mut self, updater: &U) {
             self.next.update_id(updater);
         }
+    }
+
+    #[test]
+    fn disjoint_mut() {
+        let mut g = GenVec::new();
+        let ids: Vec<_> = (0..5).map(|i| g.insert(i)).collect();
+        g.remove(ids[2]);
+        {
+            let mut disjoint = g.disjoint_mut();
+            let (id4, four) = disjoint.get_mut_from_index(4).unwrap();
+            assert_eq!(id4, ids[4]);
+            let one = disjoint.get_mut(ids[1]).unwrap();
+            // Any order, each one only once.
+            assert!(disjoint.get_mut_from_index(4).is_none());
+            assert!(disjoint.get_mut(ids[1]).is_none());
+            assert!(disjoint.get_from_index(1).is_none());
+            assert!(disjoint.is_given(4));
+            // A free entry, outside the range, a wrong generation.
+            assert!(disjoint.get_mut_from_index(2).is_none());
+            assert!(disjoint.get_mut_from_index(99).is_none());
+            assert!(disjoint.get_mut(ids[2]).is_none());
+            assert_eq!(disjoint.get_from_index(0), Some(&0));
+            *four += 10;
+            *one += 10;
+        }
+        assert_eq!(g.values().copied().collect::<Vec<_>>(), [0, 11, 3, 14]);
     }
 
     #[test]

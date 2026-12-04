@@ -109,6 +109,13 @@ macro_rules! impl_view {
             unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<Idx, N>) {
                 self.rect = Some(rect);
             }
+            /// The first crop keeps the whole sub rectangle: the whole space can't hold the whole range of a signed integer.
+            unsafe fn set_rect_cropped(&mut self, _current: Rectangle<Idx, N>, subrect: Rectangle<Idx, N>) {
+                self.rect = Some(match self.rect {
+                    None => subrect,
+                    Some(rect) => rect.intersect_or_empty(subrect),
+                });
+            }
         }
     };
 }
