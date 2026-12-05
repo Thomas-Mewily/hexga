@@ -1,5 +1,6 @@
 use super::*;
 
+
 /// An axis-aligned rectangle represented by its minimum and maximum corners.
 ///
 /// ```
@@ -13,11 +14,13 @@ use super::*;
 /// assert!(bounds.is_inside(vec2(1., 1.)));
 /// assert!(!bounds.is_inside(vec2(4., 3.)));
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct MinMax<T, const N: usize> {
-    pub min: Vector<T, N>,
-    pub max: Vector<T, N>,
+pub type MinMax<T, const N: usize>  = MinMaxOf<Vector<T,N>>;
+
+#[math_vec]
+#[repr(C)]
+pub struct MinMaxOf<T> {
+    pub min: T,
+    pub max: T,
 }
 
 impl<T, const N: usize> MinMax<T, N> {
@@ -34,15 +37,13 @@ impl<T, const N: usize> MinMax<T, N> {
         Self::new(zero(), size)
     }
 }
-
-impl<T, const N: usize> IntoIterator for MinMax<T, N> where T: Integer {
-    type Item = Vector<T, N>;
-    type IntoIter = RectangleIter<T,N>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        RectangleIter::new(self.into())
+impl<T, const N: usize> MinMax<T,N> where T: Number {
+    pub fn is_empty(&self) -> bool
+    {
+        self.size().is_empty()
     }
 }
+
 
 impl<T: Number, const N: usize> From<Rectangle<T, N>> for MinMax<T, N> {
     fn from(rect: Rectangle<T, N>) -> Self {
@@ -57,17 +58,25 @@ impl<T: Number, const N: usize> From<MinMax<T, N>> for Rectangle<T, N> {
     }
 }
 
-impl<T: Number, const N: usize> Default for MinMax<T, N> 
+impl<T, const N: usize> From<(Vector<T, N>, Vector<T, N>)> for MinMax<T, N> {
+    fn from((min, max): (Vector<T, N>, Vector<T, N>)) -> Self {
+        Self::new(min, max)
+    }
+}
+
+impl<T, const N: usize> From<MinMax<T, N>> for (Vector<T, N>, Vector<T, N>) {
+    fn from(bounds: MinMax<T, N>) -> Self {
+        (bounds.min, bounds.max)
+    }
+}
+
+impl<T: Number, const N: usize> Default for MinMax<T, N>
 where
     T: Number
 {
     fn default() -> Self {
         Self::SIZED_ONE
     }
-}
-
-impl<T: Zero + Copy, const N: usize> Zero for MinMax<T, N> {
-    const ZERO: Self = Self::new(Vector::ZERO, Vector::ZERO);
 }
 
 impl<T: Number, const N: usize> IRectangle<T, N> for MinMax<T, N> {
@@ -99,7 +108,8 @@ impl<T: Number, const N: usize> GetSize<T, N> for MinMax<T, N> {
 }
 
 impl<T: Number, const N: usize> SetSize<T, N> for MinMax<T, N> {
-    fn set_size(&mut self, size: Vector<T, N>) -> bool {
+    fn set_size(&mut self, mut size: Vector<T, N>) -> bool {
+        size = size.min(zero());
         self.max = self.min + size;
         true
     }
@@ -131,7 +141,7 @@ mod tests {
         assert_eq!(bounds.rect(), rect);
         assert_eq!(bounds.iter_index().collect::<Vec<_>>(), rect.iter_index().collect::<Vec<_>>());
         assert_eq!(bounds.center(), rect.center());
-        assert!(bounds.contains_rectangle(rect2i(4, 6, 2, 2)));
+        assert!(bounds.is_inside(rect2i(4, 6, 2, 2)));
         assert!(bounds.set_pos(vec2i(2, 3)));
         assert_eq!(bounds.max, vec2i(6, 9));
         assert!(!bounds.set_size(vec2i(-1, 2)));
@@ -167,6 +177,6 @@ mod tests {
         let other = rect2u(4, 1, 2, 2);
         assert!(bounds.intersect(MinMax::from(other)).is_none());
         bounds.crop(other);
-        assert!(bounds.is_empty());
+        assert!(IRectangle::is_empty(&bounds));
     }
 }

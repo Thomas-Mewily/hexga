@@ -44,6 +44,9 @@ pub use iter::*;
 mod rectangle;
 pub use rectangle::*;
 
+mod irectangle;
+pub use irectangle::*;
+
 pub mod prelude {
     pub use super::{
         min_max::MinMax,
@@ -55,6 +58,6 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
-        rectangle::{Crop, GetRectangle, GetSize, IRectangle, RectangleSplit, SetRectangle, SetSize},
+        irectangle::{Crop, GetRectangle, GetSize, IRectangle, IsInside, SetRectangle, SetSize, RectangleSplit},
     };
 }
