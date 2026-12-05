@@ -63,7 +63,7 @@ ArithmeticSigned:
 // TODO: harcoded float type
 trait_marker!(
     /// +, -, *, /, %, 0, ==, min, max, clamp, mix, abs
-    Numeric: Arithmetic + PartialEq + Debug + Min + Max + Clamp + Lerp<f32> + Lerp<f64> + Abs<Output=Self>
+    Numeric: Arithmetic + PartialEq + Debug + Min + Max + Clamp + Lerp<f32> + Lerp<f64> + Abs<Output=Self> + IsFinite
 );
 
 trait_marker!(

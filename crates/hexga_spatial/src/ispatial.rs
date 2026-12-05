@@ -35,6 +35,12 @@ pub mod traits {
     pub use super::ISpatialMoveHook;
 }
 
+pub trait IterMove
+{
+    type IterMove : Iterator<Item = Self::Item>;
+    type Item;
+    fn iter_move(&mut self) -> Self::IterMove;
+}
 
 /// The key of an entry of a spatial structure: the position of a cell in a grid, the id of an entity in a spatial...
 pub trait SpatialKey: Copy {}
