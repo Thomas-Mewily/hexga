@@ -1,13 +1,21 @@
 use super::*;
 
-pub mod prelude { pub use super::traits::*; }
-pub mod traits {}
+pub mod prelude 
+{ 
+    pub use super::{TickLine, TickSegment, TickRay};
+    pub use super::traits::*; 
+}
+pub mod traits {
 
-/*
+}
+
 pub type TickLine<T, const N: usize> = Tickness<Line<T,N>, [T;2]>;
 pub type TickSegment<T, const N: usize> = Tickness<Segment<T,N>, [T;2]>;
 pub type TickRay<T, const N: usize> = Tickness<Ray<T,N>, [T;2]>;
-*/
+
+pub type TickUniformLine<T, const N: usize> = Tickness<Line<T,N>, T>;
+pub type TickUniformSegment<T, const N: usize> = Tickness<Segment<T,N>, T>;
+pub type TickUniformRay<T, const N: usize> = Tickness<Ray<T,N>, T>;
 
 /* 
 // Tickness: like a radius vs square/stop net.
@@ -19,9 +27,7 @@ pub type TickRay<T, const N: usize> = Tickness<Ray<T,N>, [T;2]>;
 pub struct Tickness<V,T> 
 { 
     pub value: V,
-    // Tickness is defined a extra value outside the current shape. Can be seen as extend for Rectangle. (the tickness is inly outside the rectangle, always go aways from the original shape)
-    // For Vector/Line/Ray/Segment, can be seen like a radius.
-    pub tickness: T 
+    pub radius: T 
 }
 
 impl<V,T>  Deref for Tickness<V,T> 
@@ -40,20 +46,20 @@ impl<V,T> DerefMut for Tickness<V,T>
 }
 impl<V,T> Tickness<V,T>
 {
-    pub fn with_tickness(mut self, tickness: T) -> Self { self.tickness = tickness; self }
+    pub fn with_tickness(mut self, tickness: T) -> Self { self.radius = tickness; self }
 }
 impl<V,T> Tickness<V,[T;2]>
 {
-    pub const fn swap_tickness(&mut self)
+    pub const fn swap_radius(&mut self)
     {
-        <[T]>::swap(&mut self.tickness, 0, 1);
+        <[T]>::swap(&mut self.radius, 0, 1);
     }
 
-    pub fn tickness_from(self) -> T where T: Copy { self.tickness[0] }
-    pub fn tickness_to(self) -> T where T: Copy { self.tickness[1] }
+    pub fn radius_from(self) -> T where T: Copy { self.radius[0] }
+    pub fn radius_to(self) -> T where T: Copy { self.radius[1] }
 
-    pub fn set_tickness_from(&mut self, value: T) { self.tickness[0] = value; }
-    pub fn set_tickness_to(&mut self, value: T) { self.tickness[1] = value; }
+    pub fn set_radius_from(&mut self, value: T) { self.radius[0] = value; }
+    pub fn set_radius_to(&mut self, value: T) { self.radius[1] = value; }
 }
 
 /// A line kind without tickness (zero tickness).
@@ -66,7 +72,7 @@ macro_rules! impl_tickness_from_line {
                 K: Zero,
             {
                 fn from(value: $shape<T, N>) -> Self {
-                    Self { value: value.into(), tickness: K::ZERO }
+                    Self { value: value.into(), radius: K::ZERO }
                 }
             }
         )*
@@ -88,7 +94,7 @@ where
 /// Ex: for a point, the tickness expend to form a circle
 pub struct TicknessRadius<T>(pub T);
 /// Ex: for a point, the tickness expend to form a rectangle
-pub struct TicknesSquare<T>(pub T);
+pub struct Ticknessquare<T>(pub T);
 */
 
 impl<V,T, const N: usize> LineBounds<T,N> for Tickness<V,T> where V: LineBounds<T,N>, T: Number
@@ -135,17 +141,17 @@ impl<V,T, const N: usize> SetLineBounds<T,N> for Tickness<V,[T;2]> where V: SetL
 
     fn swap(&mut self) {
         self.value.swap();
-        self.swap_tickness();
+        self.swap_radius();
     }
 
     fn reflect_from(&mut self) {
         self.value.reflect_from();
-        self.swap_tickness();
+        self.swap_radius();
     }
 
     fn reflect_to(&mut self) {
         self.value.reflect_to();
-        self.swap_tickness();
+        self.swap_radius();
     }
 }
 

@@ -34,8 +34,8 @@ use shape::*;
 pub mod coefficient;
 use coefficient::*;
 
-pub mod tickness;
-use tickness::*;
+pub mod rounded;
+use rounded::*;
 
 pub(crate) mod _prelude {
     pub use super::{
@@ -48,7 +48,7 @@ pub(crate) mod _prelude {
         //orientation::prelude::*,
         rectangle::prelude::*,
         transform::prelude::*,
-        tickness::prelude::*,
+        rounded::prelude::*,
         vector::prelude::*,
         shape::prelude::*,
     };
@@ -65,7 +65,7 @@ pub(crate) mod _traits {
         //orientation::traits::*,
         rectangle::traits::*,
         transform::traits::*,
-        tickness::traits::*,
+        rounded::traits::*,
         vector::traits::*,
         shape::traits::*,
     };
