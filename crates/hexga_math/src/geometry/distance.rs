@@ -16,7 +16,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{DistancePolicy, Distance, WithDistance, ShapeDistance};
+    pub use super::{DistancePolicy, Distance, WithDistance};
 }
 
 pub trait Distance<Rhs: ?Sized = Self> {
@@ -25,13 +25,6 @@ pub trait Distance<Rhs: ?Sized = Self> {
     fn distance_to(&self, rhs: &Rhs) -> Self::Output;
 }
 
-pub trait ShapeDistance<T, Rhs: ?Sized, const N: usize> : Distance<Rhs, Output=T>
-    where T: Number
-{
-    /// Direction to reach the other rhs. (After moving with the direction, the distance should be almost 0).
-    fn direction_to(&self, rhs: &Rhs) -> Vector<T,N>;
-    fn direction_to_normalized(&self, rhs: &Rhs) -> Vector<T,N> where T: ComponentLength { ComponentLength::component_normalized(self.direction_to(rhs).to_array()).into() }
-}
 
 /// How a distance is measured.
 pub trait DistancePolicy<T> {
@@ -120,9 +113,9 @@ where
 /// The default policy of rectangles.
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct DistanceEuclideManhattan;
+pub struct DistanceEuclideOrManhattan;
 
-impl<T> DistancePolicy<T> for DistanceEuclideManhattan
+impl<T> DistancePolicy<T> for DistanceEuclideOrManhattan
 where
     T: ComponentLength,
 {
@@ -233,17 +226,6 @@ macro_rules! impl_rectangle_distance {
                 P::rectangle_distance(&self.value, &rhs.value)
             }
         }
-
-        impl<T, const N: usize> Distance for $shape<T, N>
-        where
-            T: Number,
-            DistanceEuclideManhattan: DistancePolicy<T>,
-        {
-            type Output = T;
-            fn distance_to(&self, rhs: &Self) -> T {
-                DistanceEuclideManhattan::rectangle_distance(self, rhs)
-            }
-        }
     };
 }
 impl_rectangle_distance!(Rectangle);
@@ -266,16 +248,6 @@ where
     }
 }
 
-impl<T, const N: usize> Distance for Vector<T, N>
-where
-    T: Number,
-    DistanceEuclideManhattan: DistancePolicy<T>,
-{
-    type Output = T;
-    fn distance_to(&self, rhs: &Self) -> T {
-        DistanceEuclideManhattan::distance(*self, *rhs)
-    }
-}
 
 
 #[cfg(test)]

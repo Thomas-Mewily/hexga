@@ -184,6 +184,60 @@ pub trait SetLineBounds<T, const N: usize>  : LineBounds<T,N>
 {
     fn set_from_pos(&mut self, from_pos: Vector<T, N>);
     fn set_to_pos(&mut self, to_pos: Vector<T, N>);
+
+    /// Swap the `from` and `to` endpoints, leaving the underlying line unchanged.
+    fn swap(&mut self)
+    {
+        let from = self.from_pos();
+        let to = self.to_pos();
+        self.set_from_pos(to);
+        self.set_to_pos(from);
+    }
+
+    fn swaped(&self) -> Self where Self: Copy
+    {
+        let mut s = *self;
+        s.swap();
+        s
+    }
+
+    /// Reflect the `to` endpoint across the `from` endpoint.
+    /// `from` stays fixed; `to` becomes `2*from - to`.
+    fn reflect_from(&mut self) {
+        let from = self.from_pos();
+        let to = self.to_pos();
+        self.set_to_pos(from - (to - from));
+    }
+
+    /// Reflect the `from` endpoint across the `to` endpoint.
+    /// `to` stays fixed; `from` becomes `2*to - from`.
+    fn reflect_to(&mut self) {
+        let from = self.from_pos();
+        let to = self.to_pos();
+        self.set_from_pos(to - (from - to));
+    }
+
+    /// Reflect the `to` endpoint across the `from` endpoint, returning a new value.
+    /// `from` stays fixed; `to` becomes `2*from - to`.
+    fn reflected_from(&self) -> Self
+    where
+        Self: Copy,
+    {
+        let mut s = *self;
+        s.reflect_from();
+        s
+    }
+
+    /// Reflect the `from` endpoint across the `to` endpoint, returning a new value.
+    /// `to` stays fixed; `from` becomes `2*to - from`.
+    fn reflected_to(&self) -> Self
+    where
+        Self: Copy,
+    {
+        let mut s = *self;
+        s.reflect_to();
+        s
+    }
 }
 
 macro_rules! impl_line_bounds {

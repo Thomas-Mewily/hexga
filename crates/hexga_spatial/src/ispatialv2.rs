@@ -3,7 +3,7 @@ use std::{ops::{Deref, DerefMut}};
 use hexga_core::prelude::{___, Clear, CollectionIndex, CollectionIndexMut, Get, GetManyMut, GetMut};
 use hexga_core::iter::IntoIterator;
 pub use hexga_math::prelude::*;
-use hexga_math::distance::{DistanceEuclideManhattan, ShapeWithDistance};
+use hexga_math::distance::{DistanceEuclideOrManhattan, ShapeWithDistance};
 use hexga_utils::dirty::{IsDirty, SetDirty};
 
 pub mod prelude {
@@ -46,8 +46,8 @@ where
         self.bounding_box().expand(self.extra_margin())
     }
 }
-impl<T, const N: usize> SpatialHitbox<T, N> for Rectangle<T, N> where T: Number, DistanceEuclideManhattan: DistancePolicy<T> {}
-impl<T, const N: usize> SpatialHitbox<T, N> for MinMax<T, N> where T: Number, DistanceEuclideManhattan: DistancePolicy<T> {}
+impl<T, const N: usize> SpatialHitbox<T, N> for Rectangle<T, N> where T: Number, DistanceEuclideOrManhattan: DistancePolicy<T> {}
+impl<T, const N: usize> SpatialHitbox<T, N> for MinMax<T, N> where T: Number, DistanceEuclideOrManhattan: DistancePolicy<T> {}
 impl<S, P, T, const N: usize> SpatialHitbox<T, N> for ShapeWithDistance<S, P> where T: Number, Self: GetRectangle<T, N> + Distance<Output = T> {}
 
 /// The key of an entry of a spatial structure: the position of a cell in a grid, the id of an entity in a spatial...

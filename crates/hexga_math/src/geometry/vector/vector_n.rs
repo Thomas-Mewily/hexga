@@ -537,7 +537,7 @@ where
     where
         T: PartialOrd,
     {
-        let dif = self.direction_to(target);
+        let dif = self.direction_to(&target);
         if dif.is_zero() {
             return Self::ZERO;
         };
