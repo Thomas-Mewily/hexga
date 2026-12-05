@@ -1,16 +1,16 @@
 use super::*;
 
 #[derive(Debug)]
-pub struct ImmediateRenderBuilder<const N: usize = 3> {
-    pub render: ImmediateRender<N>,
-    pub params: NonEmptyStack<DrawParam>,
+pub struct ImmediateRenderBuilder<F: Float = float, const N: usize = 3> {
+    pub render: ImmediateRender<F, N>,
+    pub params: NonEmptyStack<DrawParam<F>>,
 
-    pub(crate) matrix_stack: NonEmptyStack<Matrix<float, 4, 4>>,
-    pub(crate) viewports_stack: NonEmptyStack<Viewport>,
+    pub(crate) matrix_stack: NonEmptyStack<Matrix<F, 4, 4>>,
+    pub(crate) viewports_stack: NonEmptyStack<Viewport<F>>,
     pub(crate) scissor_stack: NonEmptyStack<Rect2i>,
 }
 
-impl<const N: usize> Default for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Default for ImmediateRenderBuilder<F, N> {
     fn default() -> Self {
         Self {
             render: ___(),
@@ -22,7 +22,7 @@ impl<const N: usize> Default for ImmediateRenderBuilder<N> {
     }
 }
 
-impl<const N: usize> MeshExtend<N> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> MeshExtend<N> for ImmediateRenderBuilder<F, N> {
     fn extend(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
         self.ensure_immediate_draw_call();
         self.render.geometry.extend(vertex, index);
@@ -35,39 +35,39 @@ impl<const N: usize> MeshExtend<N> for ImmediateRenderBuilder<N> {
     }
 }
 
-impl<const N: usize> GetMatrix<float, 4, 4> for ImmediateRenderBuilder<N> {
-    fn matrix(&self) -> Matrix<float, 4, 4> {
+impl<F: Float, const N: usize> GetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {
+    fn matrix(&self) -> Matrix<F, 4, 4> {
         self.params.camera.matrix()
     }
 }
-impl<const N: usize> SetMatrix<float, 4, 4> for ImmediateRenderBuilder<N> {
-    fn set_matrix(&mut self, matrix: Matrix<float, 4, 4>) -> &mut Self {
+impl<F: Float, const N: usize> SetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {
+    fn set_matrix(&mut self, matrix: Matrix<F, 4, 4>) -> &mut Self {
         self.map_draw_param(|p| p.camera.matrix = matrix);
         *self.matrix_stack.last_mut() = matrix;
         self
     }
 }
 
-impl<const N: usize> GetCamera for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> GetCamera<F> for ImmediateRenderBuilder<F, N> {
     fn have_depth(&self) -> bool {
         self.params.camera.have_depth()
     }
 }
-impl<const N: usize> SetCamera for ImmediateRenderBuilder<N> {
-    fn set_camera(&mut self, camera: Camera) -> &mut Self {
+impl<F: Float, const N: usize> SetCamera<F> for ImmediateRenderBuilder<F, N> {
+    fn set_camera(&mut self, camera: Camera<F>) -> &mut Self {
         self.map_draw_param(|p| p.camera = camera);
         *self.matrix_stack.last_mut() = camera.matrix;
         self
     }
 }
 
-impl<const N: usize> GetPosition for ImmediateRenderBuilder<N> {
-    fn pos(&self) -> Vec3 {
+impl<F: Float, const N: usize> GetPosition<F, 3> for ImmediateRenderBuilder<F, N> {
+    fn pos(&self) -> Vector3<F> {
         self.params.camera.pos()
     }
 }
-impl<const N: usize> SetPosition for ImmediateRenderBuilder<N> {
-    fn set_pos(&mut self, pos: Vec3) -> bool {
+impl<F: Float, const N: usize> SetPosition<F, 3> for ImmediateRenderBuilder<F, N> {
+    fn set_pos(&mut self, pos: Vector3<F>) -> bool {
         let mut applied = false;
         self.map_draw_param(|p| {
             applied = p.camera.set_pos(pos);
@@ -76,13 +76,13 @@ impl<const N: usize> SetPosition for ImmediateRenderBuilder<N> {
         applied
     }
 }
-impl<const N: usize> GetScale for ImmediateRenderBuilder<N> {
-    fn scale(&self) -> Vec3 {
+impl<F: Float, const N: usize> GetScale<F, 3> for ImmediateRenderBuilder<F, N> {
+    fn scale(&self) -> Vector3<F> {
         self.params.camera.scale()
     }
 }
-impl<const N: usize> SetScale for ImmediateRenderBuilder<N> {
-    fn set_scale(&mut self, scale: Vec3) -> &mut Self {
+impl<F: Float, const N: usize> SetScale<F, 3> for ImmediateRenderBuilder<F, N> {
+    fn set_scale(&mut self, scale: Vector3<F>) -> &mut Self {
         self.map_draw_param(|p| {
             p.camera.set_scale(scale);
         });
@@ -90,8 +90,8 @@ impl<const N: usize> SetScale for ImmediateRenderBuilder<N> {
         self
     }
 }
-impl<const N: usize> RotateX for ImmediateRenderBuilder<N> {
-    fn rotate_x(&mut self, angle: Angle) -> &mut Self {
+impl<F: Float, const N: usize> RotateX<F> for ImmediateRenderBuilder<F, N> {
+    fn rotate_x(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.map_draw_param(|p| {
             p.camera.rotate_x(angle);
         });
@@ -99,8 +99,8 @@ impl<const N: usize> RotateX for ImmediateRenderBuilder<N> {
         self
     }
 }
-impl<const N: usize> RotateY for ImmediateRenderBuilder<N> {
-    fn rotate_y(&mut self, angle: Angle) -> &mut Self {
+impl<F: Float, const N: usize> RotateY<F> for ImmediateRenderBuilder<F, N> {
+    fn rotate_y(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.map_draw_param(|p| {
             p.camera.rotate_y(angle);
         });
@@ -108,8 +108,8 @@ impl<const N: usize> RotateY for ImmediateRenderBuilder<N> {
         self
     }
 }
-impl<const N: usize> RotateZ for ImmediateRenderBuilder<N> {
-    fn rotate_z(&mut self, angle: Angle) -> &mut Self {
+impl<F: Float, const N: usize> RotateZ<F> for ImmediateRenderBuilder<F, N> {
+    fn rotate_z(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.map_draw_param(|p| {
             p.camera.rotate_z(angle);
         });
@@ -118,44 +118,44 @@ impl<const N: usize> RotateZ for ImmediateRenderBuilder<N> {
     }
 }
 
-impl<const N: usize> GetViewport for ImmediateRenderBuilder<N> {
-    fn viewport(&self) -> Viewport {
+impl<F: Float, const N: usize> GetViewport<F> for ImmediateRenderBuilder<F, N> {
+    fn viewport(&self) -> Viewport<F> {
         self.params.viewport
     }
 }
-impl<const N: usize> SetViewport for ImmediateRenderBuilder<N> {
-    fn set_viewport(&mut self, viewport: Viewport) -> &mut Self {
+impl<F: Float, const N: usize> SetViewport<F> for ImmediateRenderBuilder<F, N> {
+    fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self {
         self.map_draw_param(|p| p.viewport = viewport);
         *self.viewports_stack.last_mut() = viewport;
         self
     }
 }
-impl<const N: usize> GetScissor for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> GetScissor for ImmediateRenderBuilder<F, N> {
     fn scissor(&self) -> Rect2i {
         self.params.scissor
     }
 }
-impl<const N: usize> SetScissor for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> SetScissor for ImmediateRenderBuilder<F, N> {
     fn set_scissor(&mut self, scissor: Rect2i) -> &mut Self {
         self.map_draw_param(|p| p.scissor = scissor);
         *self.scissor_stack.last_mut() = scissor;
         self
     }
 }
-impl<const N: usize> GetOptionalTexture for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> GetOptionalTexture for ImmediateRenderBuilder<F, N> {
     fn texture(&self) -> Option<Texture> {
         self.params.texture.clone_handle()
     }
 }
-impl<const N: usize> SetOptionalTexture for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> SetOptionalTexture for ImmediateRenderBuilder<F, N> {
     fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
         self.map_draw_param(|p| p.texture = texture.into());
         self
     }
 }
 
-impl<const N: usize> SetDrawParam for ImmediateRenderBuilder<N> {
-    fn set_draw_param(&mut self, param: DrawParam) -> &mut Self {
+impl<F: Float, const N: usize> SetDrawParam<F> for ImmediateRenderBuilder<F, N> {
+    fn set_draw_param(&mut self, param: DrawParam<F>) -> &mut Self {
         if self.params.last() == &param {
             return self;
         }
@@ -164,9 +164,9 @@ impl<const N: usize> SetDrawParam for ImmediateRenderBuilder<N> {
         self
     }
 }
-impl<const N: usize> GetDrawParam for ImmediateRenderBuilder<N> {}
+impl<F: Float, const N: usize> GetDrawParam<F> for ImmediateRenderBuilder<F, N> {}
 
-impl<const N: usize> ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
     fn ensure_immediate_draw_call(&mut self) {
         let param = self.params.last().clone();
         if let Some(last) = self.render.draw_call.last_mut() {

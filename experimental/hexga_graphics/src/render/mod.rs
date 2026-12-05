@@ -44,116 +44,116 @@ impl<const N: usize> Default for DrawGeometry<N> {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct DrawCall<const N: usize = 3> {
+pub struct DrawCall<F: Float = float, const N: usize = 3> {
     pub geometry: DrawGeometry<N>,
-    pub param: DrawParam,
+    pub param: DrawParam<F>,
 }
-impl<const N: usize> Deref for DrawCall<N> {
-    type Target = DrawParam;
+impl<F: Float, const N: usize> Deref for DrawCall<F, N> {
+    type Target = DrawParam<F>;
     fn deref(&self) -> &Self::Target {
         &self.param
     }
 }
-impl<const N: usize> DerefMut for DrawCall<N> {
+impl<F: Float, const N: usize> DerefMut for DrawCall<F, N> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.param
     }
 }
-impl<const N: usize> DrawCall<N> {
+impl<F: Float, const N: usize> DrawCall<F, N> {
     pub fn is_geometry_empty(&self) -> bool {
         self.geometry.is_empty()
     }
 }
 
 #[derive(Clone, PartialEq, Debug, Default)]
-pub struct DrawParam {
-    pub camera: Camera,
-    pub viewport: Viewport,
+pub struct DrawParam<F: Float = float> {
+    pub camera: Camera<F>,
+    pub viewport: Viewport<F>,
     pub scissor: Scissor,
     pub texture: Option<Texture>,
 }
 
-impl GetMatrix<float, 4, 4> for DrawParam {
-    fn matrix(&self) -> Matrix<float, 4, 4> {
+impl<F: Float> GetMatrix<F, 4, 4> for DrawParam<F> {
+    fn matrix(&self) -> Matrix<F, 4, 4> {
         self.camera.matrix
     }
 }
-impl SetMatrix<float, 4, 4> for DrawParam {
-    fn set_matrix(&mut self, matrix: Matrix<float, 4, 4>) -> &mut Self {
+impl<F: Float> SetMatrix<F, 4, 4> for DrawParam<F> {
+    fn set_matrix(&mut self, matrix: Matrix<F, 4, 4>) -> &mut Self {
         self.camera.matrix = matrix;
         self
     }
 }
 
-impl GetCamera for DrawParam {
+impl<F: Float> GetCamera<F> for DrawParam<F> {
     fn have_depth(&self) -> bool {
         self.camera.have_depth()
     }
 }
 
-impl SetCamera for DrawParam {
-    fn set_camera(&mut self, camera: Camera<f32>) -> &mut Self {
+impl<F: Float> SetCamera<F> for DrawParam<F> {
+    fn set_camera(&mut self, camera: Camera<F>) -> &mut Self {
         self.camera = camera;
         self
     }
 }
-impl GetPosition for DrawParam {
-    fn pos(&self) -> Vec3 {
+impl<F: Float> GetPosition<F, 3> for DrawParam<F> {
+    fn pos(&self) -> Vector3<F> {
         self.camera.pos()
     }
 }
-impl SetPosition for DrawParam {
-    fn set_pos(&mut self, pos: Vec3) -> bool {
+impl<F: Float> SetPosition<F, 3> for DrawParam<F> {
+    fn set_pos(&mut self, pos: Vector3<F>) -> bool {
         self.camera.set_pos(pos)
     }
 }
-impl GetScale for DrawParam {
-    fn scale(&self) -> Vec3 {
+impl<F: Float> GetScale<F, 3> for DrawParam<F> {
+    fn scale(&self) -> Vector3<F> {
         self.camera.scale()
     }
 }
-impl SetScale for DrawParam {
-    fn set_scale(&mut self, scale: Vec3) -> &mut Self {
+impl<F: Float> SetScale<F, 3> for DrawParam<F> {
+    fn set_scale(&mut self, scale: Vector3<F>) -> &mut Self {
         self.camera.set_scale(scale);
         self
     }
 }
-impl RotateX for DrawParam {
-    fn rotate_x(&mut self, angle: Angle) -> &mut Self {
+impl<F: Float> RotateX<F> for DrawParam<F> {
+    fn rotate_x(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.camera.rotate_x(angle);
         self
     }
 }
-impl RotateY for DrawParam {
-    fn rotate_y(&mut self, angle: Angle) -> &mut Self {
+impl<F: Float> RotateY<F> for DrawParam<F> {
+    fn rotate_y(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.camera.rotate_y(angle);
         self
     }
 }
-impl RotateZ for DrawParam {
-    fn rotate_z(&mut self, angle: Angle) -> &mut Self {
+impl<F: Float> RotateZ<F> for DrawParam<F> {
+    fn rotate_z(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.camera.rotate_z(angle);
         self
     }
 }
 
-impl GetScissor for DrawParam {
+impl<F: Float> GetScissor for DrawParam<F> {
     fn scissor(&self) -> Scissor {
         self.scissor
     }
 }
-impl SetScissor for DrawParam {
+impl<F: Float> SetScissor for DrawParam<F> {
     fn set_scissor(&mut self, scissor: Scissor) -> &mut Self {
         self.scissor = scissor;
         self
     }
 }
-impl GetOptionalTexture for DrawParam {
+impl<F: Float> GetOptionalTexture for DrawParam<F> {
     fn texture(&self) -> Option<Texture> {
         self.texture.clone_handle()
     }
 }
-impl SetOptionalTexture for DrawParam {
+impl<F: Float> SetOptionalTexture for DrawParam<F> {
     fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
         self.texture = texture.into();
         self
@@ -167,8 +167,8 @@ pub trait SetOptionalTexture {
     fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self;
 }
 
-pub trait GetDrawParam: GetCamera + GetScissor + GetViewport + GetOptionalTexture + GetPosition + GetScale {
-    fn draw_param(&self) -> DrawParam {
+pub trait GetDrawParam<F: Float = float>: GetCamera<F> + GetScissor + GetViewport<F> + GetOptionalTexture + GetPosition<F, 3> + GetScale<F, 3> {
+    fn draw_param(&self) -> DrawParam<F> {
         DrawParam {
             camera: self.camera(),
             viewport: self.viewport(),
@@ -177,8 +177,8 @@ pub trait GetDrawParam: GetCamera + GetScissor + GetViewport + GetOptionalTextur
         }
     }
 }
-pub trait SetDrawParam: SetCamera + SetScissor + SetViewport + SetOptionalTexture + SetPosition + SetScale {
-    fn set_draw_param(&mut self, param: DrawParam) -> &mut Self {
+pub trait SetDrawParam<F: Float = float>: SetCamera<F> + SetScissor + SetViewport<F> + SetOptionalTexture + SetPosition<F, 3> + SetScale<F, 3> {
+    fn set_draw_param(&mut self, param: DrawParam<F>) -> &mut Self {
         self.set_camera(param.camera);
         self.set_viewport(param.viewport);
         self.set_scissor(param.scissor);
@@ -186,10 +186,10 @@ pub trait SetDrawParam: SetCamera + SetScissor + SetViewport + SetOptionalTextur
         self
     }
 
-    fn map_draw_param<F, O>(&mut self, f: F) -> O
+    fn map_draw_param<Func, O>(&mut self, f: Func) -> O
     where
-        Self: GetDrawParam,
-        F: FnOnce(&mut DrawParam) -> O,
+        Self: GetDrawParam<F>,
+        Func: FnOnce(&mut DrawParam<F>) -> O,
     {
         let mut param = self.draw_param();
         let o = f(&mut param);
@@ -198,41 +198,41 @@ pub trait SetDrawParam: SetCamera + SetScissor + SetViewport + SetOptionalTextur
     }
 }
 
-pub trait DrawParamExt: GetDrawParam + SetDrawParam + RotateX + RotateY + RotateZ {}
-impl<T> DrawParamExt for T where T: GetDrawParam + SetDrawParam + RotateX + RotateY + RotateZ {}
+pub trait DrawParamExt<F: Float = float>: GetDrawParam<F> + SetDrawParam<F> + RotateX<F> + RotateY<F> + RotateZ<F> {}
+impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<F> + RotateX<F> + RotateY<F> + RotateZ<F> {}
 
-pub trait DrawStackExt: MatrixStackExt + ViewportStackExtension + ScissorStackExtension {}
-impl<T> DrawStackExt for T where T: MatrixStackExt + ViewportStackExtension + ScissorStackExtension {}
+pub trait DrawStackExt<F: Float = float>: MatrixStackExt<F> + ViewportStackExtension<F> + ScissorStackExtension {}
+impl<T, F: Float> DrawStackExt<F> for T where T: MatrixStackExt<F> + ViewportStackExtension<F> + ScissorStackExtension {}
 
-impl<const N: usize> Collection<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Collection<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
     type Ref<'a>
-        = &'a Matrix<float, 4, 4>
+        = &'a Matrix<F, 4, 4>
     where
         Self: 'a,
-        Matrix<float, 4, 4>: 'a;
+        Matrix<F, 4, 4>: 'a;
 }
-impl<const N: usize> CollectionMut<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> CollectionMut<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
     type RefMut<'a>
-        = &'a mut Matrix<float, 4, 4>
+        = &'a mut Matrix<F, 4, 4>
     where
         Self: 'a,
-        Matrix<float, 4, 4>: 'a;
+        Matrix<F, 4, 4>: 'a;
 }
 
-impl<const N: usize> CollectionIndex<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
-    type Output = Matrix<float, 4, 4>;
+impl<F: Float, const N: usize> CollectionIndex<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
+    type Output = Matrix<F, 4, 4>;
     type Ref<'a>
-        = &'a Matrix<float, 4, 4>
+        = &'a Matrix<F, 4, 4>
     where
         Self: 'a;
 }
-impl<const N: usize> CollectionIndexMut<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> CollectionIndexMut<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
     type RefMut<'a>
-        = &'a mut Matrix<float, 4, 4>
+        = &'a mut Matrix<F, 4, 4>
     where
         Self: 'a;
 }
-impl<const N: usize> Last<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Last<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
     fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
     where
         Self::Output: 'a,
@@ -240,7 +240,7 @@ impl<const N: usize> Last<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
         Some(self.matrix_stack.last())
     }
 }
-impl<const N: usize> LastMut<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> LastMut<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
         Self::Output: 'a,
@@ -248,47 +248,47 @@ impl<const N: usize> LastMut<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> 
         Some(self.matrix_stack.last_mut())
     }
 }
-impl<const N: usize> Push<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Push<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
     type Output = ();
-    fn push(&mut self, matrix: Matrix<float, 4, 4>) {
+    fn push(&mut self, matrix: Matrix<F, 4, 4>) {
         Push::push(&mut self.matrix_stack, matrix);
     }
 }
-impl<const N: usize> Pop<Matrix<float, 4, 4>> for ImmediateRenderBuilder<N> {
-    fn pop(&mut self) -> Option<Matrix<float, 4, 4>> {
+impl<F: Float, const N: usize> Pop<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
+    fn pop(&mut self) -> Option<Matrix<F, 4, 4>> {
         Pop::pop(&mut self.matrix_stack)
     }
 }
 
-impl<const N: usize> Collection<Viewport> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Collection<Viewport<F>> for ImmediateRenderBuilder<F, N> {
     type Ref<'a>
-        = &'a Viewport
+        = &'a Viewport<F>
     where
         Self: 'a,
-        Viewport: 'a;
+        Viewport<F>: 'a;
 }
-impl<const N: usize> CollectionMut<Viewport> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> CollectionMut<Viewport<F>> for ImmediateRenderBuilder<F, N> {
     type RefMut<'a>
-        = &'a mut Viewport
+        = &'a mut Viewport<F>
     where
         Self: 'a,
-        Viewport: 'a;
+        Viewport<F>: 'a;
 }
 
-impl<const N: usize> CollectionIndex<Viewport> for ImmediateRenderBuilder<N> {
-    type Output = Viewport;
+impl<F: Float, const N: usize> CollectionIndex<Viewport<F>> for ImmediateRenderBuilder<F, N> {
+    type Output = Viewport<F>;
     type Ref<'a>
-        = &'a Viewport
+        = &'a Viewport<F>
     where
         Self: 'a;
 }
-impl<const N: usize> CollectionIndexMut<Viewport> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> CollectionIndexMut<Viewport<F>> for ImmediateRenderBuilder<F, N> {
     type RefMut<'a>
-        = &'a mut Viewport
+        = &'a mut Viewport<F>
     where
         Self: 'a;
 }
-impl<const N: usize> Last<Viewport> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Last<Viewport<F>> for ImmediateRenderBuilder<F, N> {
     fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
     where
         Self::Output: 'a,
@@ -296,7 +296,7 @@ impl<const N: usize> Last<Viewport> for ImmediateRenderBuilder<N> {
         Some(self.viewports_stack.last())
     }
 }
-impl<const N: usize> LastMut<Viewport> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> LastMut<Viewport<F>> for ImmediateRenderBuilder<F, N> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
         Self::Output: 'a,
@@ -304,26 +304,26 @@ impl<const N: usize> LastMut<Viewport> for ImmediateRenderBuilder<N> {
         Some(self.viewports_stack.last_mut())
     }
 }
-impl<const N: usize> Push<Viewport> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Push<Viewport<F>> for ImmediateRenderBuilder<F, N> {
     type Output = ();
-    fn push(&mut self, viewport: Viewport) {
+    fn push(&mut self, viewport: Viewport<F>) {
         Push::push(&mut self.viewports_stack, viewport);
     }
 }
-impl<const N: usize> Pop<Viewport> for ImmediateRenderBuilder<N> {
-    fn pop(&mut self) -> Option<Viewport> {
+impl<F: Float, const N: usize> Pop<Viewport<F>> for ImmediateRenderBuilder<F, N> {
+    fn pop(&mut self) -> Option<Viewport<F>> {
         Pop::pop(&mut self.viewports_stack)
     }
 }
 
-impl<const N: usize> Collection<Scissor> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Collection<Scissor> for ImmediateRenderBuilder<F, N> {
     type Ref<'a>
         = &'a Scissor
     where
         Self: 'a,
         Scissor: 'a;
 }
-impl<const N: usize> CollectionMut<Scissor> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> CollectionMut<Scissor> for ImmediateRenderBuilder<F, N> {
     type RefMut<'a>
         = &'a mut Scissor
     where
@@ -331,20 +331,20 @@ impl<const N: usize> CollectionMut<Scissor> for ImmediateRenderBuilder<N> {
         Scissor: 'a;
 }
 
-impl<const N: usize> CollectionIndex<Scissor> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> CollectionIndex<Scissor> for ImmediateRenderBuilder<F, N> {
     type Output = Scissor;
     type Ref<'a>
         = &'a Scissor
     where
         Self: 'a;
 }
-impl<const N: usize> CollectionIndexMut<Scissor> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> CollectionIndexMut<Scissor> for ImmediateRenderBuilder<F, N> {
     type RefMut<'a>
         = &'a mut Scissor
     where
         Self: 'a;
 }
-impl<const N: usize> Last<Scissor> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Last<Scissor> for ImmediateRenderBuilder<F, N> {
     fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
     where
         Self::Output: 'a,
@@ -352,7 +352,7 @@ impl<const N: usize> Last<Scissor> for ImmediateRenderBuilder<N> {
         Some(self.scissor_stack.last())
     }
 }
-impl<const N: usize> LastMut<Scissor> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> LastMut<Scissor> for ImmediateRenderBuilder<F, N> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
         Self::Output: 'a,
@@ -360,13 +360,13 @@ impl<const N: usize> LastMut<Scissor> for ImmediateRenderBuilder<N> {
         Some(self.scissor_stack.last_mut())
     }
 }
-impl<const N: usize> Push<Scissor> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Push<Scissor> for ImmediateRenderBuilder<F, N> {
     type Output = ();
     fn push(&mut self, scissor: Scissor) {
         Push::push(&mut self.scissor_stack, scissor);
     }
 }
-impl<const N: usize> Pop<Scissor> for ImmediateRenderBuilder<N> {
+impl<F: Float, const N: usize> Pop<Scissor> for ImmediateRenderBuilder<F, N> {
     fn pop(&mut self) -> Option<Scissor> {
         Pop::pop(&mut self.scissor_stack)
     }
@@ -377,7 +377,7 @@ impl<const N: usize> Pop<Scissor> for ImmediateRenderBuilder<N> {
 ///
 /// The geometry is drawn with the current texture (see [`SetOptionalTexture::set_texture`]), sampled at the [`UV`] of each vertex
 /// and multiplied by the vertex color. Without texture, the vertex color is used as is.
-pub trait ImmediateRendering<const N: usize = 3>: MeshExtend<N> + GetDrawParam + SetDrawParam {
+pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {
     /// Draws with the texture inside `f`, then restores the previous texture.
     ///
     /// ```ignore
@@ -391,11 +391,11 @@ pub trait ImmediateRendering<const N: usize = 3>: MeshExtend<N> + GetDrawParam +
         output
     }
 }
-impl<T, const N: usize> ImmediateRendering<N> for T where T: MeshExtend<N> + GetDrawParam + SetDrawParam {}
+impl<T, F: Float, const N: usize> ImmediateRendering<F, N> for T where T: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {}
 
 /// Immediate rendering with support for scoped draw parameter changes.
-pub trait ImmediateStackableRendering<const N: usize = 3>: ImmediateRendering<N> + DrawStackExt {}
-impl<T, const N: usize> ImmediateStackableRendering<N> for T where T: ImmediateRendering<N> + DrawStackExt {}
+pub trait ImmediateStackableRendering<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> + DrawStackExt<F> {}
+impl<T, F: Float, const N: usize> ImmediateStackableRendering<F, N> for T where T: ImmediateRendering<F, N> + DrawStackExt<F> {}
 
 #[cfg(test)]
 mod tests {
@@ -403,7 +403,7 @@ mod tests {
 
     #[test]
     fn geometry_updates_draw_ranges() {
-        let mut builder = ImmediateRenderBuilder::default();
+        let mut builder = <ImmediateRenderBuilder>::default();
         builder.geometry(&[Vertex::new(); 4], &[0, 1, 2, 0, 2, 3]);
         builder.extend([Vertex::new(); 3], [0, 1, 2]);
 
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn parameter_changes_preserve_state_and_split_draw_calls() {
-        let mut builder = ImmediateRenderBuilder::default();
+        let mut builder = <ImmediateRenderBuilder>::default();
         let viewport = Viewport {
             area: vec2(640., 480.).to_rect(),
             ..Default::default()
@@ -450,7 +450,7 @@ mod tests {
 
     #[test]
     fn duplication_uses_the_index_for_each_draw_stack() {
-        let mut builder = ImmediateRenderBuilder::<3>::default();
+        let mut builder = ImmediateRenderBuilder::<float, 3>::default();
         let matrix = Matrix::ZERO;
         let viewport = Viewport {
             depth: (0.25..0.75).into(),

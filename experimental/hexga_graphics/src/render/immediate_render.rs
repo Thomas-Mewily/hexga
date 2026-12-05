@@ -1,12 +1,12 @@
 use super::*;
 
 #[derive(Clone, Debug, Default)]
-pub struct ImmediateRender<const N: usize = 3> {
+pub struct ImmediateRender<F: Float = float, const N: usize = 3> {
     pub geometry: MeshBuilder<N>,
-    pub draw_call: Vec<DrawCall<N>>,
+    pub draw_call: Vec<DrawCall<F, N>>,
 }
 
-impl<const N: usize> ImmediateRender<N> {
+impl<F: Float, const N: usize> ImmediateRender<F, N> {
     pub fn clear(&mut self) {
         self.geometry.clear();
         self.draw_call.clear();

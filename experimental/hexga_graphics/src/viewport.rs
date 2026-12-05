@@ -1,21 +1,21 @@
 use super::*;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Viewport {
-    pub area: Rect2,
-    pub depth: Range<float>,
+pub struct Viewport<F: Float = float> {
+    pub area: Rectangle2<F>,
+    pub depth: Range<F>,
 }
 
-impl Default for Viewport {
+impl<F: Float> Default for Viewport<F> {
     fn default() -> Self {
         Self {
             area: ___(),
-            depth: Range { start: 0., end: 1. },
+            depth: Range { start: F::ZERO, end: F::ONE },
         }
     }
 }
 
-impl Viewport {
+impl<F: Float> Viewport<F> {
     /// Splits the area in `nb` columns of the same width, with the same depth.
     ///
     /// ```ignore
@@ -25,21 +25,21 @@ impl Viewport {
     ///     draw_scene();
     /// }
     /// ```
-    pub fn split_x(&self, nb: usize) -> impl Iterator<Item = Viewport> + use<> {
+    pub fn split_x(&self, nb: usize) -> impl Iterator<Item = Viewport<F>> + use<F> {
         self.split_axis(nb, 0)
     }
     /// Splits the area in `nb` rows of the same height, with the same depth.
-    pub fn split_y(&self, nb: usize) -> impl Iterator<Item = Viewport> + use<> {
+    pub fn split_y(&self, nb: usize) -> impl Iterator<Item = Viewport<F>> + use<F> {
         self.split_axis(nb, 1)
     }
 
     /// Splits the area in `nb` parts of the same size along the axis, with the same depth.
-    pub fn split_axis(&self, nb: usize, axis: usize) -> impl Iterator<Item = Viewport> + use<> {
+    pub fn split_axis(&self, nb: usize, axis: usize) -> impl Iterator<Item = Viewport<F>> + use<F> {
         let viewport = *self;
         let begin = viewport.area.pos[axis];
         let size = viewport.area.size[axis];
         // Computed from the index (not by adding a step), so the last part always ends at the edge.
-        let cut = move |i: usize| begin + size * (i as float / nb as float);
+        let cut = move |i: usize| begin + size * (F::cast_from(i) / F::cast_from(nb));
         (0..nb).map(move |i| {
             let mut area = viewport.area;
             area.pos[axis] = cut(i);
@@ -71,51 +71,51 @@ mod tests {
     }
 }
 
-pub trait GetViewport {
-    fn viewport(&self) -> Viewport;
+pub trait GetViewport<F: Float = float> {
+    fn viewport(&self) -> Viewport<F>;
 }
-pub trait SetViewport {
-    fn set_viewport(&mut self, viewport: Viewport) -> &mut Self;
+pub trait SetViewport<F: Float = float> {
+    fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self;
 }
 
-impl GetViewport for DrawParam {
-    fn viewport(&self) -> Viewport {
+impl<F: Float> GetViewport<F> for DrawParam<F> {
+    fn viewport(&self) -> Viewport<F> {
         self.viewport
     }
 }
-impl SetViewport for DrawParam {
-    fn set_viewport(&mut self, viewport: Viewport) -> &mut Self {
+impl<F: Float> SetViewport<F> for DrawParam<F> {
+    fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self {
         self.viewport = viewport;
         self
     }
 }
 
-pub trait ViewportStackPush: Push<Viewport> {
-    fn push_viewport(&mut self, viewport: Viewport) -> Self::Output {
+pub trait ViewportStackPush<F: Float = float>: Push<Viewport<F>> {
+    fn push_viewport(&mut self, viewport: Viewport<F>) -> Self::Output {
         Push::push(self, viewport)
     }
 }
 
-impl<T> ViewportStackPush for T where T: Push<Viewport> {}
+impl<T, F: Float> ViewportStackPush<F> for T where T: Push<Viewport<F>> {}
 
-pub trait ViewportStackDup: Dup<Viewport> {
+pub trait ViewportStackDup<F: Float = float>: Dup<Viewport<F>> {
     fn dup_viewport(&mut self) -> bool {
         self.dup()
     }
 }
 
-impl<T> ViewportStackDup for T where T: Dup<Viewport> {}
+impl<T, F: Float> ViewportStackDup<F> for T where T: Dup<Viewport<F>> {}
 
-pub trait ViewportStackPop: Pop<Viewport> {
-    fn pop_viewport(&mut self) -> Option<Viewport> {
+pub trait ViewportStackPop<F: Float = float>: Pop<Viewport<F>> {
+    fn pop_viewport(&mut self) -> Option<Viewport<F>> {
         Pop::pop(self)
     }
 }
 
-impl<T> ViewportStackPop for T where T: Pop<Viewport> {}
+impl<T, F: Float> ViewportStackPop<F> for T where T: Pop<Viewport<F>> {}
 
-pub trait ViewportStackExtension: ViewportStackPush + ViewportStackDup + ViewportStackPop {}
-impl<T> ViewportStackExtension for T where T: ViewportStackPush + ViewportStackDup + ViewportStackPop {}
+pub trait ViewportStackExtension<F: Float = float>: ViewportStackPush<F> + ViewportStackDup<F> + ViewportStackPop<F> {}
+impl<T, F: Float> ViewportStackExtension<F> for T where T: ViewportStackPush<F> + ViewportStackDup<F> + ViewportStackPop<F> {}
 
 pub mod prelude {
     pub use super::Viewport;
