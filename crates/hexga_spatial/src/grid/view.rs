@@ -59,6 +59,7 @@ where
         <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_in(self.size(), |idx| f(&*unsafe { self.get_unchecked(idx) }), allocator)
     }
 
+    #[cfg(feature = "rayon")]
     pub fn transform_par<Dest, F>(&self, f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
     where
         F: Fn(&T) -> Dest + Sync,

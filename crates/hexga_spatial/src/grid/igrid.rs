@@ -164,6 +164,7 @@ pub trait IGrid<T, Idx, const N: usize> :
     }
 
     /// Create a grid from a function in parallel using the default allocator.
+    #[cfg(feature = "rayon")]
     fn from_fn_par<P, F>(size: P, f: F) -> Self
     where
         F: Fn(P) -> T + Sync,
@@ -179,6 +180,7 @@ pub trait IGrid<T, Idx, const N: usize> :
     /// Create a grid from a function in parallel using the supplied allocator.
     ///
     /// Parallel generation uses a temporary buffer before moving the values into the grid.
+    #[cfg(feature = "rayon")]
     fn from_fn_par_in<P, F>(size: P, f: F, allocator: Self::Allocator) -> Self
     where
         F: Fn(P) -> T + Sync,

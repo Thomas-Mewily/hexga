@@ -66,6 +66,7 @@ where
         self.as_view().transform(f)
     }
 
+    #[cfg(feature = "rayon")]
     pub fn transform_par<Dest, F>(&self, f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
     where
         F: Fn(&T) -> Dest + Sync,

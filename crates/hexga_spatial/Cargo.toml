@@ -15,8 +15,11 @@ categories = ["mathematics", "data-structures"]
 [features]
 default = [
     "serde", "serde_rc",
-    "int_are_32_bits", "float_are_32_bits"
+    "int_are_32_bits", "float_are_32_bits",
+    "rayon",
 ]
+
+rayon = ["dep:rayon"]
 
 int_are_8_bits = ["hexga_math/int_are_8_bits"]
 int_are_16_bits = ["hexga_math/int_are_16_bits"]
@@ -54,7 +57,7 @@ hexga_compress.workspace = true
 hexga_bit_set.workspace = true
 hexga_utils.workspace = true
 
-rayon = "1.10.0"
+rayon = { version = "1.10.0", optional = true }
 
 # serialization
 serde = { version = "1.0.0", features = ["derive"], optional = true }

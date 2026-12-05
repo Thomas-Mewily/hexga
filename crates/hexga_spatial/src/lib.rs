@@ -9,6 +9,7 @@ use hexga_math::*;
 use hexga_encoding::prelude::*;
 use hexga_encoding::cfg::*;
 use hexga_encoding::{DeducedExtension, MediaType};
+#[cfg(feature = "rayon")]
 use rayon::prelude::*;
 use hexga_generational::{
     gen_id::{GenID, GenIDOf, Generation, GenerationalIndex},

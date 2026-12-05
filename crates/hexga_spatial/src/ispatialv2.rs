@@ -283,8 +283,30 @@ where
     V: 'a,
     H: 'a,
 {
-    // Todo use rayon and a cgf. Is ot set just iter reguarely (not in par)
-    //fn par_iter();
+    /// Iterates the entries in parallel (unordered).
+    ///
+    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIter::iter`]).
+    #[cfg(feature = "rayon")]
+    fn par_iter<'b>(&'b self) -> impl rayon::iter::ParallelIterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
+    where
+        V: 'b,
+        H: 'b,
+        Self::Iter<'b>: Send,
+        SpatialEntryRef<'b, K, V, H, T, N>: Send,
+    {
+        rayon::iter::ParallelBridge::par_bridge(self.iter())
+    }
+    /// Iterates the entries in parallel (unordered).
+    ///
+    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIter::iter`]).
+    #[cfg(not(feature = "rayon"))]
+    fn par_iter<'b>(&'b self) -> impl Iterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
+    where
+        V: 'b,
+        H: 'b,
+    {
+        self.iter()
+    }
 }
 
 
@@ -318,8 +340,30 @@ where
     V: 'a,
     H: 'a
 {
-    // Todo use rayon and a cgf. Is ot set just iter reguarely (not in par)
-    //fn par_iter_mut();
+    /// Iterates the entries in parallel (unordered): the values can change, not where they are.
+    ///
+    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIterMut::iter_mut`]).
+    #[cfg(feature = "rayon")]
+    fn par_iter_mut<'b>(&'b mut self) -> impl rayon::iter::ParallelIterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
+    where
+        V: 'b,
+        H: 'b,
+        Self::IterMut<'b>: Send,
+        SpatialEntryMut<'b, K, V, H, T, N>: Send,
+    {
+        rayon::iter::ParallelBridge::par_bridge(self.iter_mut())
+    }
+    /// Iterates the entries in parallel (unordered): the values can change, not where they are.
+    ///
+    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIterMut::iter_mut`]).
+    #[cfg(not(feature = "rayon"))]
+    fn par_iter_mut<'b>(&'b mut self) -> impl Iterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
+    where
+        V: 'b,
+        H: 'b,
+    {
+        self.iter_mut()
+    }
 }
 
 pub trait ISpatialGetViewMut<K, V, H, T, const N: usize>: ISpatialGetView<K, V, H, T, N>
