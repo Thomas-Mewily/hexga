@@ -44,7 +44,7 @@ pub use infinite_grid::*;
 pub mod spatial;
 pub use spatial::*;
 
-//pub mod ispatialv2;
+pub mod ispatialv2;
 
 //pub mod experimental_grid;
 

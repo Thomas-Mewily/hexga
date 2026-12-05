@@ -1,6 +1,6 @@
 use std::{ops::{Deref, DerefMut}};
 
-use hexga_core::prelude::{___, Clear, Get, GetMut};
+use hexga_core::prelude::{___, Clear, CollectionIndex, CollectionIndexMut, Get, GetManyMut, GetMut};
 use hexga_core::iter::IntoIterator;
 pub use hexga_math::prelude::*;
 use hexga_utils::dirty::{IsDirty, SetDirty};
@@ -275,7 +275,7 @@ where
 
 pub trait ISpatialView<'a, K, V, H, T, const N: usize>: 
     ISpatialGetView<K, V, H, T, N> + Crop<T, N> + ISpatialIter<K, V, H, T, N> + 
-    Get<K, Output = SpatialEntryRef<'a, K, V, H, T, N>>
+    Get<K,Output = SpatialEntryRef<'a, K, V, H, T, N>>
 where
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -308,9 +308,9 @@ where
 /// Implemented for every type that is [`IntoIterator`] over [`SpatialEntryMut`], [`ISpatialGetViewMut`] (to read it
 /// or reborrow it without consuming it) and [`Crop`].
 pub trait ISpatialViewMut<'a, K, V, H, T, const N: usize>: 
-    ISpatialGetViewMut<K, V, H, T, N> + Crop<T, N> + ISpatialIterMut<K, V, H, T, N> + ISpatialView<'a,K,V,H,T,N>
-    + 
-    GetMut<K, Output = SpatialEntryMut<'a, K, V, H, T, N>>
+    ISpatialGetViewMut<K, V, H, T, N> + Crop<T, N> + ISpatialIterMut<K, V, H, T, N> + ISpatialView<'a,K,V,H,T,N> + 
+    Get<K,Output = SpatialEntryRef<'a, K, V, H, T, N>> +
+    GetMut<K, OutputMut = SpatialEntryMut<'a, K, V, H, T, N>> + GetManyMut<K>
 where
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
