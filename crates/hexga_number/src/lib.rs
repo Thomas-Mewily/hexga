@@ -80,7 +80,7 @@ pub mod traits {
         CastRangeFrom,
         CastRangeInto,
         Clamp,
-        Constant,
+        ConstantPolicy,
         Decay,
 
         Decrement,

@@ -2,7 +2,7 @@ use super::*;
 
 pub trait WithDefault<T, P>: Sized + CfgSerialize + for<'de> CfgDeserialize<'de>
 where
-    P: Constant<T>,
+    P: ConstantPolicy<T>,
 {
     type WithDefault: CfgSerialize + for<'de> CfgDeserialize<'de> + From<Self> + Into<Self> + Default + AsRef<Self> + AsMut<Self>;
 }

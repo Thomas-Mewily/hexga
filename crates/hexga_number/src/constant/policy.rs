@@ -1,14 +1,14 @@
 use super::*;
 
 /// Constant Policy Value
-pub trait Constant<T> {
+pub trait ConstantPolicy<T> {
     const CONSTANT: T;
 }
 
 pub struct ConstantZero<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantZero<T>
+impl<T> ConstantPolicy<T> for ConstantZero<T>
 where
     T: Zero,
 {
@@ -23,7 +23,7 @@ impl<T> std::fmt::Debug for ConstantZero<T> {
 pub struct ConstantOne<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantOne<T>
+impl<T> ConstantPolicy<T> for ConstantOne<T>
 where
     T: One,
 {
@@ -38,7 +38,7 @@ impl<T> std::fmt::Debug for ConstantOne<T> {
 pub struct ConstantMinusOne<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantMinusOne<T>
+impl<T> ConstantPolicy<T> for ConstantMinusOne<T>
 where
     T: MinusOne,
 {
@@ -53,7 +53,7 @@ impl<T> std::fmt::Debug for ConstantMinusOne<T> {
 pub struct ConstantHalf<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantHalf<T>
+impl<T> ConstantPolicy<T> for ConstantHalf<T>
 where
     T: Half,
 {
@@ -68,7 +68,7 @@ impl<T> std::fmt::Debug for ConstantHalf<T> {
 pub struct ConstantHalfOrOne<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantHalfOrOne<T>
+impl<T> ConstantPolicy<T> for ConstantHalfOrOne<T>
 where
     T: HalfOrOne,
 {
@@ -83,7 +83,7 @@ impl<T> std::fmt::Debug for ConstantHalfOrOne<T> {
 pub struct ConstantNaN<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantNaN<T>
+impl<T> ConstantPolicy<T> for ConstantNaN<T>
 where
     T: NaNValue,
 {
@@ -98,7 +98,7 @@ impl<T> std::fmt::Debug for ConstantNaN<T> {
 pub struct ConstantMin<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantMin<T>
+impl<T> ConstantPolicy<T> for ConstantMin<T>
 where
     T: MinValue,
 {
@@ -113,7 +113,7 @@ impl<T> std::fmt::Debug for ConstantMin<T> {
 pub struct ConstantMax<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantMax<T>
+impl<T> ConstantPolicy<T> for ConstantMax<T>
 where
     T: MaxValue,
 {
@@ -128,7 +128,7 @@ impl<T> std::fmt::Debug for ConstantMax<T> {
 pub struct ConstantInfinity<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantInfinity<T>
+impl<T> ConstantPolicy<T> for ConstantInfinity<T>
 where
     T: Infinity,
 {
@@ -143,7 +143,7 @@ impl<T> std::fmt::Debug for ConstantInfinity<T> {
 pub struct ConstantMinusInfinity<T> {
     phantom: PhantomData<T>,
 }
-impl<T> Constant<T> for ConstantMinusInfinity<T>
+impl<T> ConstantPolicy<T> for ConstantMinusInfinity<T>
 where
     T: MinusInfinity,
 {
