@@ -86,6 +86,7 @@ pub mod traits {
         Decrement,
         Float,
         Half,
+        HalfOrOne,
         IdentityValue,
         Increment,
         Infinity,

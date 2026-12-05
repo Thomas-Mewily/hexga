@@ -346,6 +346,45 @@ where
     const HALF: Self = [T::HALF; N];
 }
 
+/// Define the `0.5` representation for float, and `1` for integer (the smallest positive step toward a half).
+///
+/// ```
+/// use hexga_number::prelude::*;
+///
+/// assert_eq!(f32::HALF_OR_ONE, 0.5);
+/// assert_eq!(i32::HALF_OR_ONE, 1);
+/// assert_eq!(u8::HALF_OR_ONE, 1);
+/// assert_eq!(<[f64; 2]>::HALF_OR_ONE, [0.5, 0.5]);
+/// ```
+pub trait HalfOrOne: Sized {
+    const HALF_OR_ONE: Self;
+}
+pub const fn half_or_one<T: HalfOrOne>() -> T {
+    T::HALF_OR_ONE
+}
+
+map_on_float!(($primitive_name: ty) => { impl HalfOrOne for $primitive_name { const HALF_OR_ONE : Self = 0.5; } });
+map_on_integer!(($primitive_name: ty) => { impl HalfOrOne for $primitive_name { const HALF_OR_ONE : Self = 1; } });
+impl<T> HalfOrOne for Wrapping<T>
+where
+    T: HalfOrOne,
+{
+    const HALF_OR_ONE: Self = Wrapping(T::HALF_OR_ONE);
+}
+impl<T> HalfOrOne for Saturating<T>
+where
+    T: HalfOrOne,
+{
+    const HALF_OR_ONE: Self = Saturating(T::HALF_OR_ONE);
+}
+
+impl<T, const N: usize> HalfOrOne for [T; N]
+where
+    T: HalfOrOne,
+{
+    const HALF_OR_ONE: Self = [T::HALF_OR_ONE; N];
+}
+
 /// Define the Not a Number (NaN) representation
 pub trait NaNValue: Sized {
     const NAN: Self;
@@ -566,6 +605,7 @@ macro_rules! map_on_constant {
                 (One, ONE),
                 (MinusOne, MINUS_ONE),
                 (Half, HALF),
+                (HalfOrOne, HALF_OR_ONE),
                 (NaNValue, NAN),
                 (MinValue, MIN),
                 (MaxValue, MAX),
@@ -587,6 +627,7 @@ macro_rules! map_on_constant_policy {
                 ConstantOne,
                 ConstantMinusOne,
                 ConstantHalf,
+                ConstantHalfOrOne,
                 ConstantNaN,
                 ConstantMin,
                 ConstantMax,

@@ -65,6 +65,21 @@ impl<T> std::fmt::Debug for ConstantHalf<T> {
     }
 }
 
+pub struct ConstantHalfOrOne<T> {
+    phantom: PhantomData<T>,
+}
+impl<T> Constant<T> for ConstantHalfOrOne<T>
+where
+    T: HalfOrOne,
+{
+    const CONSTANT: T = T::HALF_OR_ONE;
+}
+impl<T> std::fmt::Debug for ConstantHalfOrOne<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "HalfOrOne")
+    }
+}
+
 pub struct ConstantNaN<T> {
     phantom: PhantomData<T>,
 }
