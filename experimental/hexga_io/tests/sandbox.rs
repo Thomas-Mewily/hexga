@@ -52,7 +52,7 @@ fn current_fs_cwd() {
     fs::write(dir.join("levels").join("level1.txt"), "level1").unwrap();
     fs::write(dir.join("wall.txt"), "wall").unwrap();
 
-    let mut cursor = FsCwd::new(FileSystem::new(FsSandboxed::new(FsGlobal, sandbox(dir.clone()))));
+    let mut cursor = CurrentWorkingDirectory::new(FileSystem::new(FsSandboxed::new(FsGlobal, sandbox(dir.clone()))));
     cursor.set_current_dir("levels").unwrap();
     assert_eq!(&**cursor.current_dir(), Path::new("/levels"));
     assert_eq!(cursor.read_bytes("level1").unwrap().as_ref(), b"level1");

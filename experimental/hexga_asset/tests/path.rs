@@ -37,7 +37,7 @@ fn portable_path() {
 #[test]
 fn data_file_system() {
     // The `data` folder next to the exe
-    let data = FsCwd::from_fs(FsSandboxed::data_dir().unwrap());
+    let data = CurrentWorkingDirectory::from_fs(FsSandboxed::data_dir().unwrap());
     let data_dir = PathBuf::data_dir().unwrap().join("hexga_path_tests");
     let _ = fs::remove_dir_all(&data_dir);
 

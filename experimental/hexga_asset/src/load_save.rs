@@ -47,7 +47,7 @@ where
 /// What the `init` of [`FileSystemLoadSave::from_path_and_fn`] is given to create the value.
 pub struct IoInit<'a> {
     /// The current file system (see [`Fs`]).
-    pub fs: &'a FsCwd,
+    pub fs: &'a CurrentWorkingDirectory,
     /// The resolved path. `None` for a value without path.
     pub path: Option<&'a mut PathBuf>,
 }
@@ -70,7 +70,7 @@ where
     /// Fail if the path is outside of the sandbox, or not inside the file system.
     fn try_from_path_and_value(path: Option<PathBuf>, value: T) -> FileResult<Self::Output>;
     /// See [`Self::try_from_path_and_value`], in this file system.
-    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCwd) -> FileResult<Self::Output> {
+    fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: CurrentWorkingDirectory) -> FileResult<Self::Output> {
         Fs.scope(fs, || Self::try_from_path_and_value(path, value))
     }
 
@@ -83,7 +83,7 @@ where
         F: FnOnce(IoInit<'_>) -> FileResult<T>;
     /// See [`Self::from_path_and_fn`], in this file system.
     #[doc(hidden)]
-    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: FsCwd) -> FileResult<Self::Output>
+    fn from_path_and_fn_in<F>(path: Option<PathBuf>, init: F, fs: CurrentWorkingDirectory) -> FileResult<Self::Output>
     where
         F: FnOnce(IoInit<'_>) -> FileResult<T>,
     {
@@ -95,7 +95,7 @@ where
         Self::try_from_path_and_value(path, value).expect("invalid path")
     }
     /// See [`Self::from_path_and_value`], in this file system.
-    fn from_path_and_value_in(path: Option<PathBuf>, value: T, fs: FsCwd) -> Self::Output {
+    fn from_path_and_value_in(path: Option<PathBuf>, value: T, fs: CurrentWorkingDirectory) -> Self::Output {
         Fs.scope(fs, || Self::from_path_and_value(path, value))
     }
 
@@ -104,7 +104,7 @@ where
         Self::from_path_and_value(None, value)
     }
     /// See [`Self::from_value`], in this file system.
-    fn from_value_in(value: T, fs: FsCwd) -> Self::Output {
+    fn from_value_in(value: T, fs: CurrentWorkingDirectory) -> Self::Output {
         Fs.scope(fs, || Self::from_value(value))
     }
 
@@ -116,7 +116,7 @@ where
         })
     }
     /// See [`Self::load`], in this file system.
-    fn load_in<P: AsRef<Path>>(path: P, fs: FsCwd) -> FileResult<Self::Output> {
+    fn load_in<P: AsRef<Path>>(path: P, fs: CurrentWorkingDirectory) -> FileResult<Self::Output> {
         Fs.scope(fs, || Self::load(path))
     }
 
@@ -151,7 +151,7 @@ where
         }
     }
     /// See [`Self::try_load_or_create`], in this file system.
-    fn try_load_or_create_in<P: AsRef<Path>, F>(path: P, init: F, fs: FsCwd) -> FileResult<Self::Output>
+    fn try_load_or_create_in<P: AsRef<Path>, F>(path: P, init: F, fs: CurrentWorkingDirectory) -> FileResult<Self::Output>
     where
         F: FnOnce() -> T,
     {
@@ -188,7 +188,7 @@ where
         }
     }
     /// See [`Self::load_or_create`], in this file system.
-    fn load_or_create_in<P: AsRef<Path>, F>(path: P, init: F, fs: FsCwd) -> Self::Output
+    fn load_or_create_in<P: AsRef<Path>, F>(path: P, init: F, fs: CurrentWorkingDirectory) -> Self::Output
     where
         F: FnOnce() -> T,
     {
@@ -206,7 +206,7 @@ where
         Self::load_or_create(path, || ___())
     }
     /// See [`Self::load_or_default`], in this file system.
-    fn load_or_default_in<P: AsRef<Path>>(path: P, fs: FsCwd) -> Self::Output
+    fn load_or_default_in<P: AsRef<Path>>(path: P, fs: CurrentWorkingDirectory) -> Self::Output
     where
         T: Default,
     {
@@ -223,7 +223,7 @@ where
         Self::try_load_or_create(path, || ___())
     }
     /// See [`Self::try_load_or_default`], in this file system.
-    fn try_load_or_default_in<P: AsRef<Path>>(path: P, fs: FsCwd) -> FileResult<Self::Output>
+    fn try_load_or_default_in<P: AsRef<Path>>(path: P, fs: CurrentWorkingDirectory) -> FileResult<Self::Output>
     where
         T: Default,
     {

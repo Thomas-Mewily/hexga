@@ -12,7 +12,7 @@ where
     // Always Some. Is only used for Self::into_value()
     pub(crate) value: Option<DirtyTime<T>>,
     /// The file system of the asset, with its sandbox: part of its identity.
-    pub(crate) cursor: FsCwd,
+    pub(crate) cursor: CurrentWorkingDirectory,
     /// `None`: the one of its type (see [`GetAutoResolve`]).
     pub(crate) auto_resolve: Option<bool>,
 }
@@ -82,7 +82,7 @@ impl<T> AssetValue<T>
 where
     T: Load + Save + Async,
 {
-    pub(crate) fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCwd) -> Self {
+    pub(crate) fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: CurrentWorkingDirectory) -> Self {
         Self {
             path,
             value: Some(value),
@@ -131,7 +131,7 @@ where
     T: Load + Save + Async,
 {
     /// The file system of the asset: part of its identity.
-    fn current_fs_cwd(&self) -> FsCwd {
+    fn current_fs_cwd(&self) -> CurrentWorkingDirectory {
         self.cursor.clone_handle()
     }
 }

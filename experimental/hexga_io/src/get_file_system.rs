@@ -5,7 +5,7 @@ use super::*;
 /// Its path is relative to the current directory of its cursor (see [`GetPath`]).
 pub trait GetFsCwd {
     /// Cheap to clone (see [`Handle`]).
-    fn current_fs_cwd(&self) -> FsCwd;
+    fn current_fs_cwd(&self) -> CurrentWorkingDirectory;
 }
 
 /// The file system something is stored in (see [`GetFsCwd`]).
@@ -23,15 +23,15 @@ where
 }
 
 /// Itself.
-impl GetFsCwd for FsCwd {
-    fn current_fs_cwd(&self) -> FsCwd {
+impl GetFsCwd for CurrentWorkingDirectory {
+    fn current_fs_cwd(&self) -> CurrentWorkingDirectory {
         self.clone_handle()
     }
 }
 
 /// The [current](Fs::current) cursor of this thread.
 impl GetFsCwd for Fs {
-    fn current_fs_cwd(&self) -> FsCwd {
+    fn current_fs_cwd(&self) -> CurrentWorkingDirectory {
         self.current()
     }
 }

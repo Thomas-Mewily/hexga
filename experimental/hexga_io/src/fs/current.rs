@@ -9,11 +9,11 @@ use std::{
 
 thread_local! {
     /// The cursors begun on this thread: the last one is the current one.
-    static STACK: RefCell<Vec<FsCwd>> = const { RefCell::new(Vec::new()) };
+    static STACK: RefCell<Vec<CurrentWorkingDirectory>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The disk, at the current directory of the process when it is first used.
-static GLOBAL: LazyLock<FsCwd> = LazyLock::new(|| FsCwd::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current()));
+static GLOBAL: LazyLock<CurrentWorkingDirectory> = LazyLock::new(|| CurrentWorkingDirectory::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current()));
 
 singleton_zst!(
     /// The swappable file system of the current thread. It can be sandboxed.
@@ -40,7 +40,7 @@ impl CloneHandle for Fs {}
 
 impl Fs {
     /// The current cursor of this thread: the last one begun (see [`Self::scope`]), otherwise the disk ([`FsGlobal`]).
-    pub fn current(self) -> FsCwd {
+    pub fn current(self) -> CurrentWorkingDirectory {
         STACK
             .try_with(|stack| stack.try_borrow().ok().and_then(|stack| stack.last().map(CloneHandle::clone_handle)))
             .ok()
@@ -67,7 +67,7 @@ impl Fs {
     }
 
     /// Replace the current cursor of this thread (until the end of the scope it was begun in, if any).
-    pub fn set(self, cursor: FsCwd) {
+    pub fn set(self, cursor: CurrentWorkingDirectory) {
         // Dropped after releasing the borrow
         let _previous = STACK.with_borrow_mut(|stack| match stack.last_mut() {
             Some(last) => Some(std::mem::replace(last, cursor)),
@@ -80,17 +80,17 @@ impl Fs {
 
     /// Replace the current file system, at its default current directory.
     pub fn set_fs(self, fs: FileSystem) {
-        self.set(FsCwd::new(fs));
+        self.set(CurrentWorkingDirectory::new(fs));
     }
 
     /// Use this cursor during `f`. The previous one is restored after, even if `f` panics.
-    pub fn scope<R>(self, cursor: FsCwd, f: impl FnOnce() -> R) -> R {
+    pub fn scope<R>(self, cursor: CurrentWorkingDirectory, f: impl FnOnce() -> R) -> R {
         let _guard = self.scope_guard(cursor);
         f()
     }
 
     /// Use this cursor until the guard is dropped (see [`Self::scope`]).
-    pub fn scope_guard(self, cursor: FsCwd) -> FsScopeGuard {
+    pub fn scope_guard(self, cursor: CurrentWorkingDirectory) -> FsScopeGuard {
         FsScopeGuard {
             depth: self.begin(cursor),
             phantom: PhantomData,
@@ -99,7 +99,7 @@ impl Fs {
 
     /// Use this file system (at its default current directory) during `f` (see [`Self::scope`]).
     pub fn scope_fs<R>(self, fs: FileSystem, f: impl FnOnce() -> R) -> R {
-        self.scope(FsCwd::new(fs), f)
+        self.scope(CurrentWorkingDirectory::new(fs), f)
     }
 
     /// Change the current directory during `f` (see [`Self::set_current_dir`] and [`Self::scope`]).
@@ -119,12 +119,12 @@ impl Fs {
     }
 
     /// The current cursor, sandboxed at `root` (see [`Self::sandbox_root`]).
-    pub(crate) fn sandboxed(self, root: &Path) -> FsCwd {
+    pub(crate) fn sandboxed(self, root: &Path) -> CurrentWorkingDirectory {
         self.current().sandboxed(root)
     }
 
     /// Push a current cursor. Return its depth in the stack.
-    pub(crate) fn begin(self, cursor: FsCwd) -> usize {
+    pub(crate) fn begin(self, cursor: CurrentWorkingDirectory) -> usize {
         STACK.with_borrow_mut(|stack| {
             stack.push(cursor);
             stack.len() - 1

@@ -13,8 +13,8 @@ fn test_dir(name: &str) -> PathBuf {
 }
 
 /// A cursor at the root of the file system `fs` sandboxed at `root`.
-fn sandboxed<F: FileSystemDyn>(fs: F, root: PathBuf) -> FsCwd {
-    FsCwd::from_fs(FsSandboxed::new(fs, IoSandboxPathBuf::new(root)))
+fn sandboxed<F: FileSystemDyn>(fs: F, root: PathBuf) -> CurrentWorkingDirectory {
+    CurrentWorkingDirectory::from_fs(FsSandboxed::new(fs, IoSandboxPathBuf::new(root)))
 }
 
 fn is_permission_denied(error: &FileError) -> bool {
@@ -123,7 +123,7 @@ fn nested_assets_use_the_same_cursor() {
 
 #[test]
 fn cursor_of_asset_and_file() {
-    fn cursor_of<A: GetFsCwd>(value: &A) -> FsCwd {
+    fn cursor_of<A: GetFsCwd>(value: &A) -> CurrentWorkingDirectory {
         value.current_fs_cwd()
     }
 

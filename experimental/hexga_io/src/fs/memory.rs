@@ -581,7 +581,7 @@ mod tests {
     fn saved_when_dropped() {
         let dir = PathBuf::from("_tmp").join("hexga_io_tests").join("memory");
         let _ = std::fs::remove_dir_all(&dir);
-        let disk = || FsCwd::<FsGlobal>::with_current_dir(FsGlobal, &dir);
+        let disk = || CurrentWorkingDirectory::<FsGlobal>::with_current_dir(FsGlobal, &dir);
 
         let memory = FsMemory::new(disk());
         memory.write_bytes_at("a.txt", b"a").unwrap();

@@ -94,7 +94,7 @@ mod tests {
         assert!(!FsNone.exist("a.txt"));
 
         // Through a cursor and the current file system of the thread
-        let cursor = FsCwd::from_fs(FsNone);
+        let cursor = CurrentWorkingDirectory::from_fs(FsNone);
         unsupported(cursor.read_bytes("a.txt").map(|_| ()));
         Fs.scope_fs(FileSystem::new(FsNone), || unsupported(Fs.write_bytes_at("a.txt", b"a")));
     }

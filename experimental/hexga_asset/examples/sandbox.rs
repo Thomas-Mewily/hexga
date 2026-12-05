@@ -59,7 +59,7 @@ fn main() -> FileResult {
     })?;
 
     // 4) A sandboxed file system can also be given explicitly
-    let mod_foo = FsCwd::from_fs(FsSandboxed::new(hexga_io::FsGlobal, IoSandboxPathBuf::new("_tmp/asset_sandbox/mods/foo".into())));
+    let mod_foo = CurrentWorkingDirectory::from_fs(FsSandboxed::new(hexga_io::FsGlobal, IoSandboxPathBuf::new("_tmp/asset_sandbox/mods/foo".into())));
     let wall = Asset::<String>::load_in("textures/wall", mod_foo.clone())?;
     println!("[explicit] {} at {}", *wall.value(), wall.get_path().unwrap().display());
 

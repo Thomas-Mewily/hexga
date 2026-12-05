@@ -47,7 +47,7 @@ fn main() -> IoResult {
     // 2) A sandboxed file system as a value, and a cursor in it
     let mod_foo = FsSandboxed::new(FsGlobal, IoSandboxPathBuf::new("_tmp/sandbox/mods/foo".into()));
     println!("[value]    {}", text(&mod_foo.read_bytes("textures/wall")?));
-    let mut cursor = FsCwd::new(FileSystem::new(mod_foo));
+    let mut cursor = CurrentWorkingDirectory::new(FileSystem::new(mod_foo));
     cursor.set_current_dir("levels")?;
     Fs.scope(cursor, || println!("[cursor]   {}", text(&Fs.read_bytes("level1").unwrap())));
 

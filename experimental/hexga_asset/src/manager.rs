@@ -191,7 +191,7 @@ where
     /// or if a file with the same portable path already exist, other than `current` (the current file of the asset).
     ///
     /// When resolving (see [`GetAutoResolve`]), the files with the same name but another extension have the same portable path.
-    pub(crate) fn check_path_available(&self, fs: &FsCwd, path: &Path, asset: &Asset<T>, current: Option<&Path>, resolve: bool) -> IoResult {
+    pub(crate) fn check_path_available(&self, fs: &CurrentWorkingDirectory, path: &Path, asset: &Asset<T>, current: Option<&Path>, resolve: bool) -> IoResult {
         self.check_path_not_loaded(&asset_key(fs, path), asset)?;
 
         // Compared as canonical paths: the paths are relative to the cursor
@@ -345,7 +345,7 @@ pub struct AssetsOfType<T>
 where
     T: Load + Save + Async,
 {
-    cursor: FsCwd,
+    cursor: CurrentWorkingDirectory,
     phantom: PhantomData<fn() -> T>,
 }
 impl<T> Clone for AssetsOfType<T>
@@ -383,7 +383,7 @@ where
     }
 
     /// With this file system.
-    pub const fn new_in(fs: FsCwd) -> Self {
+    pub const fn new_in(fs: CurrentWorkingDirectory) -> Self {
         Self { cursor: fs, phantom: PhantomData }
     }
 
@@ -427,7 +427,7 @@ where
     T: Load + Save + Async,
 {
     /// The file system used to find an asset by path (see [`Get`]).
-    fn current_fs_cwd(&self) -> FsCwd {
+    fn current_fs_cwd(&self) -> CurrentWorkingDirectory {
         self.cursor.clone_handle()
     }
 }
@@ -437,7 +437,7 @@ where
     T: Load + Save + Async,
 {
     /// Only change where the assets are found by path: the loaded assets keep their file system.
-    fn set_current_fs_cwd(&mut self, fs: FsCwd) -> Result<(), (FsCwd, FileError)> {
+    fn set_current_fs_cwd(&mut self, fs: CurrentWorkingDirectory) -> Result<(), (CurrentWorkingDirectory, FileError)> {
         self.cursor = fs;
         Ok(())
     }
@@ -644,7 +644,7 @@ impl Assets {
 
     /// All the assets of type `T` in all the file systems.
     /// The given one is used to find an asset by path (see [`GetFileSystem`]).
-    pub const fn of_in<T>(fs: FsCwd) -> AssetsOfType<T>
+    pub const fn of_in<T>(fs: CurrentWorkingDirectory) -> AssetsOfType<T>
     where
         T: Load + Save + Async,
     {

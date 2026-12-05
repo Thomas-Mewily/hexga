@@ -341,7 +341,7 @@ where
         Ok(())
     }
 
-    fn new_unregistered(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCwd) -> Self {
+    fn new_unregistered(path: Option<PathBuf>, value: DirtyTime<T>, fs: CurrentWorkingDirectory) -> Self {
         Self {
             inner: Arc::new(RwLock::new(AssetValue::new(path, value, fs))),
         }
@@ -350,7 +350,7 @@ where
     /// Create a new asset at this asset path (see [`asset_path`]) of the file system and register it in the manager.
     ///
     /// The caller must check that no loaded asset already use this path.
-    fn new_registered(manager: &mut AssetsManagerOfType<T>, path: PathBuf, value: DirtyTime<T>, fs: FsCwd) -> Self {
+    fn new_registered(manager: &mut AssetsManagerOfType<T>, path: PathBuf, value: DirtyTime<T>, fs: CurrentWorkingDirectory) -> Self {
         let key = asset_key(&fs, &path);
         let asset = Self::new_unregistered(Some(path), value, fs);
         let shared = manager.new_shared(&asset);
@@ -414,7 +414,7 @@ where
     }
 
     /// The path, file system and resolve of the asset, if it has a path.
-    fn location(&self) -> Option<(PathBuf, FsCwd, bool)> {
+    fn location(&self) -> Option<(PathBuf, CurrentWorkingDirectory, bool)> {
         let data = self.get();
         let path = data.path.clone()?;
         Some((path, data.cursor.clone_handle(), data.auto_resolve()))
@@ -522,7 +522,7 @@ where
     T: Load + Save + Async,
 {
     /// The file system of the asset: part of its identity.
-    fn current_fs_cwd(&self) -> FsCwd {
+    fn current_fs_cwd(&self) -> CurrentWorkingDirectory {
         self.get().cursor.clone_handle()
     }
 }
@@ -532,7 +532,7 @@ where
     T: Load + Save + Async,
 {
     /// Also fail if another loaded asset already use this path in `fs`.
-    fn set_current_fs_cwd(&mut self, fs: FsCwd) -> Result<(), (FsCwd, FileError)> {
+    fn set_current_fs_cwd(&mut self, fs: CurrentWorkingDirectory) -> Result<(), (CurrentWorkingDirectory, FileError)> {
         if self.get().cursor == fs {
             return Ok(());
         }
@@ -725,7 +725,7 @@ where
     }
 
     /// See [`Self::from_path`], in this file system.
-    pub fn from_path_in<P: AsRef<Path>>(path: P, fs: FsCwd) -> Self {
+    pub fn from_path_in<P: AsRef<Path>>(path: P, fs: CurrentWorkingDirectory) -> Self {
         Fs.scope(fs, || Self::from_path(path))
     }
 
@@ -834,7 +834,7 @@ pub trait ToAsset: Load + Save + Async {
         Asset::from_path_and_value(path.into(), self)
     }
     /// See [`Self::to_asset`], in this file system.
-    fn to_asset_in(self, path: impl Into<Option<PathBuf>>, fs: FsCwd) -> Asset<Self> {
+    fn to_asset_in(self, path: impl Into<Option<PathBuf>>, fs: CurrentWorkingDirectory) -> Asset<Self> {
         Fs.scope(fs, || self.to_asset(path))
     }
 }

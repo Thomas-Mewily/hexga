@@ -2,6 +2,8 @@ use super::*;
 use hexga_core::intern::InternedPath;
 use std::time::SystemTime;
 
+pub type WorkingDirectory = InternedPath;
+
 /// A position in a file system: the file system, and a current directory in it (like [`std::env::current_dir`]).
 ///
 /// It is itself a [`FileSystemDyn`]: the relative paths are relative to the current directory.
@@ -9,18 +11,18 @@ use std::time::SystemTime;
 ///
 /// The [current](Fs::current) one of the thread is used by default.
 #[derive(Clone, Debug)]
-pub struct FsCwd<FS: FileSystemDyn = FileSystem> {
+pub struct CurrentWorkingDirectory<FS: FileSystemDyn = FileSystem> {
     pub(crate) fs: FS,
-    current_dir: InternedPath,
+    current_dir: WorkingDirectory,
 }
 
-impl<FS: FileSystemDyn + PartialEq> PartialEq for FsCwd<FS> {
+impl<FS: FileSystemDyn + PartialEq> PartialEq for CurrentWorkingDirectory<FS> {
     fn eq(&self, other: &Self) -> bool {
         self.fs == other.fs && self.current_dir == other.current_dir
     }
 }
-impl<FS: FileSystemDyn + Eq> Eq for FsCwd<FS> {}
-impl<FS: FileSystemDyn + Hash> Hash for FsCwd<FS> {
+impl<FS: FileSystemDyn + Eq> Eq for CurrentWorkingDirectory<FS> {}
+impl<FS: FileSystemDyn + Hash> Hash for CurrentWorkingDirectory<FS> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.fs.hash(state);
         self.current_dir.hash(state);
@@ -28,14 +30,14 @@ impl<FS: FileSystemDyn + Hash> Hash for FsCwd<FS> {
 }
 
 /// Cloning it only clone its file system (an [`Arc`](std::sync::Arc) by default) and an interned path.
-impl<FS: FileSystemDyn + CloneHandle> CloneHandle for FsCwd<FS> {}
+impl<FS: FileSystemDyn + CloneHandle> CloneHandle for CurrentWorkingDirectory<FS> {}
 
-impl<FS: FileSystemDyn> FsCwd<FS> {
+impl<FS: FileSystemDyn> CurrentWorkingDirectory<FS> {
     /// At the default current directory of the file system (see [`FileSystemDynRead::dyn_default_dir`]): the root (`/`) for a [`FsSandboxed`]
     /// (`a` and `/a` are the same file in it: this way, they are also the same path in the cursor),
     /// otherwise empty (the relative paths are given as they are to the file system).
     pub fn new(fs: FS) -> Self {
-        let current_dir = InternedPath::from(fs.dyn_default_dir());
+        let current_dir = WorkingDirectory::from(fs.dyn_default_dir());
         Self::with_current_dir(fs, current_dir)
     }
 
@@ -43,12 +45,12 @@ impl<FS: FileSystemDyn> FsCwd<FS> {
     pub fn with_current_dir<P: AsRef<Path>>(fs: FS, current_dir: P) -> Self {
         Self {
             fs,
-            current_dir: InternedPath::from(current_dir.as_ref()),
+            current_dir: WorkingDirectory::from(current_dir.as_ref()),
         }
     }
 
     /// A path of the file system. Empty: the default current directory of the file system.
-    pub fn current_dir(&self) -> &InternedPath {
+    pub fn current_dir(&self) -> &WorkingDirectory {
         &self.current_dir
     }
 
@@ -66,14 +68,14 @@ impl<FS: FileSystemDyn> FsCwd<FS> {
         if self.fs.dyn_file_type_at(&path)? != Some(FileKind::Dir) {
             return Err(IoError::new_with_path(IoErrorKind::NotADirectory, "Not a directory", path));
         }
-        self.current_dir = InternedPath::from(path);
+        self.current_dir = WorkingDirectory::from(path);
         Ok(())
     }
 
     /// The same file system, sandboxed at `root` (see [`Fs::sandbox_root`]), with the current directory at the new root.
     ///
     /// `root` is relative to the current directory if it starts with `.` or `..`, otherwise to the root of the file system.
-    pub fn sandboxed(&self, root: &Path) -> FsCwd
+    pub fn sandboxed(&self, root: &Path) -> CurrentWorkingDirectory
     where
         FS: CloneHandle,
     {
@@ -81,7 +83,7 @@ impl<FS: FileSystemDyn> FsCwd<FS> {
     }
 
     /// The same file system, inside of `sandbox` (see [`Self::sandboxed`] for its root), with the current directory at the new root.
-    pub fn sandboxed_in(&self, sandbox: IoSandboxPathBuf) -> FsCwd
+    pub fn sandboxed_in(&self, sandbox: IoSandboxPathBuf) -> CurrentWorkingDirectory
     where
         FS: CloneHandle,
     {
@@ -89,18 +91,18 @@ impl<FS: FileSystemDyn> FsCwd<FS> {
         let root = if is_dotted(root) { self.join(root) } else { root.to_path_buf() };
         let root = NormalizeLexically::normalize_lexically(Path::new(&root)).unwrap_or(root);
         let sandbox = sandbox.with_root(root);
-        FsCwd::with_current_dir(FileSystem::new(FsSandboxed::new(self.fs.clone_handle(), sandbox)), "/")
+        CurrentWorkingDirectory::with_current_dir(FileSystem::new(FsSandboxed::new(self.fs.clone_handle(), sandbox)), "/")
     }
 }
 
-impl FsCwd {
+impl CurrentWorkingDirectory {
     /// A shared file system (see [`FileSystem`]) at its default current directory (see [`Self::new`]).
     pub fn from_fs<F: FileSystemDyn>(fs: F) -> Self {
         Self::new(FileSystem::new(fs))
     }
 }
 
-impl<FS: FileSystemDyn> FileSystemDynRead for FsCwd<FS> {
+impl<FS: FileSystemDyn> FileSystemDynRead for CurrentWorkingDirectory<FS> {
     fn dyn_read_file_at(&self, path: &Path) -> IoResult<IoReadFile> {
         self.fs.dyn_read_file_at(&self.join(path))
     }
@@ -124,7 +126,7 @@ impl<FS: FileSystemDyn> FileSystemDynRead for FsCwd<FS> {
     }
 }
 
-impl<FS: FileSystemDyn> FileSystemDynWrite for FsCwd<FS> {
+impl<FS: FileSystemDyn> FileSystemDynWrite for CurrentWorkingDirectory<FS> {
     fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         self.fs.dyn_create_file_at(&self.join(path))
     }
@@ -155,7 +157,7 @@ impl<FS: FileSystemDyn> FileSystemDynWrite for FsCwd<FS> {
 }
 
 /// Make it the [current](Fs::current) cursor of this thread, until the guard is dropped (see [`Fs::scope_guard`]).
-impl ScopeGuard for FsCwd {
+impl ScopeGuard for CurrentWorkingDirectory {
     type Guard<'a> = FsScopeGuard;
 
     fn scope_guard(&mut self) -> FsScopeGuard {

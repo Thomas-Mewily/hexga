@@ -35,13 +35,13 @@ pub(crate) fn portable_path(path: &Path, resolve: bool) -> PathBuf {
 pub(crate) type AssetKey = (FileSystem, PathBuf);
 
 /// `path` must be an asset path (see [`asset_path`]), relative to the cursor.
-pub(crate) fn asset_key(cursor: &FsCwd, path: &Path) -> AssetKey {
+pub(crate) fn asset_key(cursor: &CurrentWorkingDirectory, path: &Path) -> AssetKey {
     let absolute = absolute(cursor, path).unwrap_or_else(|_| cursor.join(path));
     (cursor.current_fs(), portable_path(&absolute, false))
 }
 
 /// The path in the file system of the cursor (relative to its current directory), normalized lexically.
-pub(crate) fn absolute(cursor: &FsCwd, path: &Path) -> IoResult<PathBuf> {
+pub(crate) fn absolute(cursor: &CurrentWorkingDirectory, path: &Path) -> IoResult<PathBuf> {
     Ok(NormalizeLexically::normalize_lexically(Path::new(&cursor.join(path)))?)
 }
 
@@ -55,7 +55,7 @@ fn with_name_of(path: &Path, absolute: &Path) -> PathBuf {
 
 /// The path of an asset / file, used to read / write it: relative to its cursor (as written),
 /// with its extension resolved if `resolve` (see [`GetAutoResolve`]), and checked by the sandbox.
-pub(crate) fn asset_path<T>(fs: &FsCwd, path: &Path, resolve: bool) -> IoResult<PathBuf>
+pub(crate) fn asset_path<T>(fs: &CurrentWorkingDirectory, path: &Path, resolve: bool) -> IoResult<PathBuf>
 where
     T: Save,
 {
@@ -77,12 +77,12 @@ where
 }
 
 /// Load the value at this asset path (see [`asset_path`]) in its file system: what it contains is also loaded in it.
-pub(crate) fn load_value<T: Load>(fs: &FsCwd, path: &Path) -> FileResult<T> {
+pub(crate) fn load_value<T: Load>(fs: &CurrentWorkingDirectory, path: &Path) -> FileResult<T> {
     Fs.scope(fs.clone_handle(), || T::load_from_fs_at(path))
 }
 
 /// Save the value at this asset path (see [`asset_path`]) in its file system.
-pub(crate) fn save_value<T: Save>(value: &T, fs: &FsCwd, path: &Path) -> FileResult {
+pub(crate) fn save_value<T: Save>(value: &T, fs: &CurrentWorkingDirectory, path: &Path) -> FileResult {
     Fs.scope(fs.clone_handle(), || value.save_to_fs_at(path))
 }
 
@@ -90,7 +90,7 @@ pub(crate) fn save_value<T: Save>(value: &T, fs: &FsCwd, path: &Path) -> FileRes
 /// If `resolve` and the file is not found, look for a file with the same name but another extension.
 ///
 /// Return the value, and the new asset path if it changed (already checked: the value was read from it).
-pub(crate) fn reload_value<T: Load>(fs: &FsCwd, path: &Path, resolve: bool) -> FileResult<(T, Option<PathBuf>)> {
+pub(crate) fn reload_value<T: Load>(fs: &CurrentWorkingDirectory, path: &Path, resolve: bool) -> FileResult<(T, Option<PathBuf>)> {
     if !resolve {
         return Ok((load_value(fs, path)?, None));
     }

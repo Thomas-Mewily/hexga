@@ -6,7 +6,7 @@ pub trait SetFsCwd {
     ///
     /// The unsaved changes are saved with the old cursor first.
     /// If the file can't be found / loaded (or the changes can't be saved), nothing is changed: `cursor` is returned with the error.
-    fn set_current_fs_cwd(&mut self, cursor: FsCwd) -> Result<(), (FsCwd, FileError)>;
+    fn set_current_fs_cwd(&mut self, cursor: CurrentWorkingDirectory) -> Result<(), (CurrentWorkingDirectory, FileError)>;
 }
 
 /// Move something to another file system, keeping its current directory (see [`SetFsCwd`]).
@@ -18,7 +18,7 @@ where
     T: GetFsCwd + SetFsCwd + ?Sized,
 {
     fn set_current_fs(&mut self, fs: FileSystem) -> Result<(), (FileSystem, FileError)> {
-        let cursor = FsCwd::with_current_dir(fs, self.current_fs_cwd().current_dir().clone_handle());
+        let cursor = CurrentWorkingDirectory::with_current_dir(fs, self.current_fs_cwd().current_dir().clone_handle());
         self.set_current_fs_cwd(cursor).map_err(|(cursor, e)| (cursor.current_fs(), e))
     }
 }

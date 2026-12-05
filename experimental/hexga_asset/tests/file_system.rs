@@ -78,8 +78,8 @@ fn two_file_systems() {
     fs::create_dir_all(dir.join("b")).unwrap();
     fs::write(dir.join("a").join("x.txt"), "in a").unwrap();
     fs::write(dir.join("b").join("x.txt"), "in b").unwrap();
-    let a = FsCwd::from_fs(FolderFs(dir.join("a").into()));
-    let b = FsCwd::from_fs(FolderFs(dir.join("b").into()));
+    let a = CurrentWorkingDirectory::from_fs(FolderFs(dir.join("a").into()));
+    let b = CurrentWorkingDirectory::from_fs(FolderFs(dir.join("b").into()));
 
     // The same path in two file systems: two assets
     let in_a = Asset::<String>::load_in("x", a.clone_handle()).unwrap();
@@ -119,9 +119,9 @@ fn set_file_system() {
     }
     fs::write(dir.join("a").join("x.txt"), "in a").unwrap();
     fs::write(dir.join("b").join("x.txt"), "in b").unwrap();
-    let a = FsCwd::from_fs(FolderFs(dir.join("a").into()));
-    let b = FsCwd::from_fs(FolderFs(dir.join("b").into()));
-    let c = FsCwd::from_fs(FolderFs(dir.join("c").into()));
+    let a = CurrentWorkingDirectory::from_fs(FolderFs(dir.join("a").into()));
+    let b = CurrentWorkingDirectory::from_fs(FolderFs(dir.join("b").into()));
+    let c = CurrentWorkingDirectory::from_fs(FolderFs(dir.join("c").into()));
 
     // Comparisons use the file system
     let file_a = File::<String>::load_in("x", a.clone_handle()).unwrap();

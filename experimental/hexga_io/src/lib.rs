@@ -71,7 +71,7 @@ pub use get_file_system::*;
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        FileSystem, Fs, FsCwd, FsSandboxed, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
+        FileSystem, Fs, CurrentWorkingDirectory, FsSandboxed, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
     };
 }
 

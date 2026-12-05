@@ -17,7 +17,7 @@ where
     path: Option<PathBuf>,
     // Always Some. Is only used for Self::into_value()
     value: Option<DirtyTime<T>>,
-    cursor: FsCwd,
+    cursor: CurrentWorkingDirectory,
     /// `None`: the global one (see [`GetAutoResolve`]).
     auto_resolve: Option<bool>,
 }
@@ -189,7 +189,7 @@ where
     T: Load + Save,
 {
     /// `path` must already be an asset path (see [`asset_path`]) in this file system.
-    fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: FsCwd) -> Self {
+    fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: CurrentWorkingDirectory) -> Self {
         Self {
             path,
             value: Some(value),
@@ -204,7 +204,7 @@ where
     T: Load + Save,
 {
     /// The file system of the file.
-    fn current_fs_cwd(&self) -> FsCwd {
+    fn current_fs_cwd(&self) -> CurrentWorkingDirectory {
         self.cursor.clone_handle()
     }
 }
@@ -213,7 +213,7 @@ impl<T> SetFsCwd for File<T>
 where
     T: Load + Save,
 {
-    fn set_current_fs_cwd(&mut self, fs: FsCwd) -> Result<(), (FsCwd, FileError)> {
+    fn set_current_fs_cwd(&mut self, fs: CurrentWorkingDirectory) -> Result<(), (CurrentWorkingDirectory, FileError)> {
         let Some(path) = self.path.clone() else {
             self.cursor = fs;
             return Ok(());
@@ -276,6 +276,25 @@ where
 
     fn try_from_path_and_value(path: Option<PathBuf>, value: T) -> FileResult<Self::Output> {
         Self::from_path_and_fn(path, |_| Ok(value))
+    }
+}
+
+/// Load / create a [`File`] in the current file system.
+impl<T> FileSystemLoadSave<T> for Fs
+where
+    T: Load + Save,
+{
+    type Output = File<T>;
+
+    fn from_path_and_fn<F>(path: Option<PathBuf>, init: F) -> FileResult<Self::Output>
+    where
+        F: FnOnce(IoInit<'_>) -> FileResult<T>,
+    {
+        File::<T>::from_path_and_fn(path, init)
+    }
+
+    fn try_from_path_and_value(path: Option<PathBuf>, value: T) -> FileResult<Self::Output> {
+        File::<T>::try_from_path_and_value(path, value)
     }
 }
 
@@ -514,7 +533,7 @@ pub trait ToFile: Load + Save {
         File::from_path_and_value(path.into(), self)
     }
     /// See [`Self::to_file`], in this file system.
-    fn to_file_in(self, path: impl Into<Option<PathBuf>>, fs: FsCwd) -> File<Self> {
+    fn to_file_in(self, path: impl Into<Option<PathBuf>>, fs: CurrentWorkingDirectory) -> File<Self> {
         Fs.scope(fs, || self.to_file(path))
     }
 }
