@@ -1,6 +1,6 @@
 use super::*;
 
-pub trait GetPosition<T = float, const N: usize = 3>
+pub trait GetPosition<T, const N: usize>
 where
     Vector<T, N>: Copy,
     T: Copy,
@@ -42,7 +42,7 @@ where
 /// Not every position can be applied (a grid view can not move outside its grid...).
 /// The methods taking `&mut self` (`set_*`, `move_*`) return `false` when the position was refused,
 /// and the builder methods taking `self` (`with_*`, `moved_*`) ignore it.
-pub trait SetPosition<T = float, const N: usize = 3>
+pub trait SetPosition<T, const N: usize>
 where
     Vector<T, N>: Copy,
     T: Copy,
