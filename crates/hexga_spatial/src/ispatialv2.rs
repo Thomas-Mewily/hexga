@@ -380,7 +380,7 @@ impl<Itself,K,T,const N: usize> SpatialIndexMapping<K,T,N> for Itself
 
 // TODO remove some bound ?
 pub trait ISpatialViewMove<'a, S, K, V, H, T, const N: usize>: 
-    ISpatialGetViewMove<S, K, V, H, T, N> + Crop<T, N> + ISpatialIterMove<'a,S,K, V, H, T, N> + ISpatialViewMut<'a,K,V,H,T,N>
+    ISpatialGetViewMove<S, K, V, H, T, N> + Crop<T, N> + ISpatialIterMove<'a,S,K, V, H, T, N> + ISpatialViewMut<'a,K,V,H,T,N> + ISpatialViewMut<'a,K,V,H,T,N>
 where
     //S: SpatialIndex<K, T,N> + SpatialGetBoundingBox<K, T, N>,
     S: SpatialIndexMove<K, T, N> + 'a,
@@ -429,20 +429,11 @@ where
 
     // par_iter_move(&mut self, max_move_distance: T)
 
+
+    // Todo: if an hitbox is really big, than scalled down massievly, it should be reinserted.
     fn move_to(&mut self, id: K, hitbox: H) -> Option<SpatialMoveResult>
     {
-        todo!();
-        /*
-        self.spatial_fn_mut(|s|
-        {
-            s.move_to(id, old, to);
-        });
-        
-        let old_bounding_box = self.spatial_fn(|s|
-        {
-            s.get_bounding_box(id)
-        })?;
-
+        let old_bounding_box = self.get(id)?.bounding_box();
         let new_bounding_box = hitbox.bounding_box_with_margin();
 
         if new_bounding_box.is_inside(old_bounding_box)
@@ -456,8 +447,6 @@ where
         });
 
         Some(SpatialMoveResult { reinserted: true })
-        */
-        None
     }
 
     #[doc(hidden)]
