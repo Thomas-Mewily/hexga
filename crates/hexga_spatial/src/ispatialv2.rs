@@ -1,8 +1,9 @@
 use std::{ops::{Deref, DerefMut}};
 
 use hexga_core::prelude::{___, Clear};
+use hexga_core::iter::IntoIterator;
 pub use hexga_math::prelude::*;
-use hexga_utils::dirty::IsDirty;
+use hexga_utils::dirty::{IsDirty, SetDirty};
 
 pub mod prelude {
     pub use super::traits::*;
@@ -13,10 +14,14 @@ pub mod traits {
 
 }
 
-pub trait ISpatialIterMove<K, V, H, T, const N: usize>
+pub trait ISpatialIterMove<'a, S, K, V, H, T, const N: usize>
+    where
+    S: SpatialSetBoundingBox<K, T, N> + 'a,
+    T: Number,  K: SpatialKey, H: SpatialHitbox<T,N>,
+    V: 'a,
+    H: 'a,
 {
-    type IterMove : Iterator<Item = Self::Item>;
-    type Item;
+    type IterMove : Iterator<Item=SpatialEntryMove<'a, S, K, V, H, T, N>>;
     fn iter_move(&mut self) -> Self::IterMove;
     // par_iter_move(&mut self)
 }
@@ -127,7 +132,7 @@ impl<'a, K, V, H, T, const N: usize> SpatialEntryOf<'a, K, V, H, T, N>
 
 pub struct SpatialEntryMove<'a, S, K, V, H, T, const N: usize>
 where
-    S: SpatialIndex<K, T,N>,
+    S: SpatialSetBoundingBox<K, T, N>,
     T: Number,  K: SpatialKey, H: SpatialHitbox<T,N>
 {
     pub(crate) key: K,
@@ -143,17 +148,31 @@ where
 
 impl<'a, S, K, V, H, T, const N: usize> IsDirty for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndex<K, T,N>,
+    S: SpatialSetBoundingBox<K, T, N>,
     T: Number,  K: SpatialKey, H: SpatialHitbox<T,N>
 {
     fn is_dirty(&self) -> bool {
         self.dirty_hitbox
     }
 }
-
+impl<'a, S, K, V, H, T, const N: usize> SetDirty for SpatialEntryMove<'a, S, K, V, H, T, N>
+where
+    S: SpatialSetBoundingBox<K, T, N>,
+    T: Number,  K: SpatialKey, H: SpatialHitbox<T,N>
+{
+    fn set_dirty(&mut self, used: bool) -> &mut Self 
+    {
+        if self.is_dirty() && !used
+        {
+            self.spatial.set_bounding_box_from_old(self.key, self.bounding_box, self.hitbox.bounding_box_with_margin()); 
+            self.dirty_hitbox = used;
+        }
+        self
+    }
+}
 impl<'a, S, K, V, H, T, const N: usize> SpatialEntryMove<'a, S, K, V, H, T, N>
     where 
-    S: SpatialIndex<K, T,N>,
+    S: SpatialSetBoundingBox<K, T, N>,
     T: Number, K: SpatialKey, H: SpatialHitbox<T,N>
 {
     pub const fn key(&self) -> K { self.key }
@@ -174,15 +193,11 @@ impl<'a, S, K, V, H, T, const N: usize> SpatialEntryMove<'a, S, K, V, H, T, N>
 }
 impl<'a, S, K, V, H, T, const N: usize> Drop for SpatialEntryMove<'a, S, K, V, H, T, N>
     where 
-    S: SpatialIndex<K, T,N>,
+    S: SpatialSetBoundingBox<K, T, N>,
     T: Number, K: SpatialKey, H: SpatialHitbox<T,N>
 {
     fn drop(&mut self) {
-        if self.dirty_hitbox 
-        {
-            let new_bounding_box = self.hitbox.bounding_box_with_margin();
-            self.spatial.move_to(self.key, self.bounding_box, new_bounding_box);
-        }
+        self.set_dirty(false);
     }
 }
 
@@ -333,9 +348,23 @@ where
 
 pub trait SpatialGetBoundingBox<K, T, const N: usize>
 {
-    fn get_bounding_box(&self, k: K) -> Option<Rectangle<T,N>>;
+    fn get_bounding_box(&self, id: K) -> Option<Rectangle<T,N>>;
+}
+pub trait SpatialSetBoundingBox<K, T, const N: usize> : SpatialGetBoundingBox<K, T, N>
+    where 
+    K: SpatialKey, T: Number
+{
+    fn set_bounding_box_from_old(&mut self, id: K, old_bounding_box: Rectangle<T,N>, new_bounding_box: Rectangle<T,N>) -> bool;
+    
+    fn set_bounding_box(&mut self, id: K, new_bounding_box: Rectangle<T,N>) -> bool 
+    { 
+        let Some(old_bounding_box) = self.get_bounding_box(id) else { return false; };
+
+        self.set_bounding_box_from_old(id, old_bounding_box, new_bounding_box)
+    }
 }
 
+/*
 pub trait SpatialIndexMapping<K, T,const N: usize> : SpatialIndex<K, T,N> + SpatialGetBoundingBox<K, T, N> 
     where
     K: SpatialKey,
@@ -345,11 +374,13 @@ impl<Itself,K,T,const N: usize> SpatialIndexMapping<K,T,N> for Itself
     where Itself:SpatialIndex<K, T,N> + SpatialGetBoundingBox<K, T, N>,
     K: SpatialKey,
     T: Number {}
+*/
 
 // TODO remove some bound ?
-pub trait ISpatialViewMove<'a, S, K, V, H, T, const N: usize>: ISpatialGetViewMove<S, K, V, H, T, N> + Crop<T, N> + ISpatialIterMove<K, V, H, T, N>
+pub trait ISpatialViewMove<'a, S, K, V, H, T, const N: usize>: ISpatialGetViewMove<S, K, V, H, T, N> + Crop<T, N> + ISpatialIterMove<'a,S,K, V, H, T, N>
 where
-    S: SpatialIndex<K, T,N> + SpatialGetBoundingBox<K, T, N>,
+    //S: SpatialIndex<K, T,N> + SpatialGetBoundingBox<K, T, N>,
+    S: SpatialSetBoundingBox<K, T, N>,
     K: SpatialKey,
     H: ISpatialHitbox<T, N>,
     T: Number,
@@ -374,11 +405,26 @@ where
     }
     */
 
+    /*
+    fn insert_many(&mut self, values: impl IntoIterator<Item = (V, H)>) -> K;
+    fn remove_many(&mut self, id: K) -> Option<(V, H)>; // Todo: replace it by the trait Remove
+
+     */
+
     // Todo make a Policy that the caller can use for inserting, removing, moving new element to the word.
 
-    fn insert(&mut self, value: V, hitbox: H) -> K;
-    fn remove(&mut self, id: K) -> Option<(V, H)>;
-    //fn shrink/compact fn
+    //fn insert(&mut self, value: V, hitbox: H) -> K; // ViewMove is only for moving/editing, no insert/delete
+    //fn remove(&mut self, id: K) -> Option<(V, H)>;
+
+    fn move_many_to_with(&mut self, id: K, hitbox: H, tmp: &mut Vec<Rectangle<T,N>>) 
+    {
+        tmp.clear();
+
+
+
+        tmp.clear();
+    }
+
     fn move_to(&mut self, id: K, hitbox: H) -> Option<SpatialMoveResult>
     {
         let old_bounding_box = self.spatial_fn(|s|
@@ -394,7 +440,7 @@ where
         }
 
         self.spatial_fn_mut(|s| {
-            s.move_to(id, old_bounding_box, new_bounding_box);
+            s.set_bounding_box_from_old(id, old_bounding_box, new_bounding_box);
         });
 
         Some(SpatialMoveResult { reinserted: true })
@@ -402,19 +448,19 @@ where
 
     #[doc(hidden)]
     fn spatial_fn<F,R>(&self, f: F) -> R where F: FnOnce(&S) -> R;
+    #[doc(hidden)]
     fn spatial_fn_mut<F,R>(&mut self, f: F) -> R where F: FnOnce(&mut S) -> R;
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub struct SpatialMoveResult
 {
-    reinserted: bool,
+    pub reinserted: bool,
 }
-
 
 pub trait ISpatialGetViewMove<S, K, V, H, T, const N: usize>: ISpatialGetViewMut<K, V, H, T, N>
 where
-    S: SpatialIndex<K, T,N> + SpatialGetBoundingBox<K, T, N>,
+    S: SpatialSetBoundingBox<K, T, N>,
     K: SpatialKey,
     H: ISpatialHitbox<T, N>,
     T: Number,
@@ -444,7 +490,10 @@ pub trait ISpatial<K, V, H, T, const N: usize> :
     H: ISpatialHitbox<T, N>,
     T: Number,
 {
-    type Acceleration : SpatialIndex<K, T,N> + SpatialGetBoundingBox<K,T,N>;
+    type Acceleration : SpatialIndex<K, T,N> + SpatialSetBoundingBox<K,T,N>;
+
+    //fn acceleration(&self) -> &Self::Acceleration;
+    //fn acceleration_mut(&self) -> &mut Self::Acceleration;
 }
 
 /// The coordinate type of a spatial: a float or an integer.
