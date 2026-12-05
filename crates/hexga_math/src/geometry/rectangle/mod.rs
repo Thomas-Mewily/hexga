@@ -32,14 +32,11 @@
 //! - [`Crop`] trait for cropping operations
 use super::*;
 
-mod bound;
-pub use bound::*;
+mod min_max;
+pub use min_max::*;
 
 mod typedef;
 pub use typedef::*;
-
-mod geometry;
-pub use geometry::RectangleGeometry;
 
 mod iter;
 pub use iter::*;
@@ -49,7 +46,7 @@ pub use rectangle::*;
 
 pub mod prelude {
     pub use super::{
-        bound::RectangleBound,
+        min_max::MinMax,
         iter::RectangleIter,
         rectangle::{Rectangle, RectangleOf, RectangleOfWithDefault},
         typedef::*,
@@ -58,7 +55,6 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
-        geometry::RectangleGeometry,
-        rectangle::{Crop, GetRectangle, GetSize, SetRectangle, SetSize},
+        rectangle::{Crop, GetRectangle, GetSize, IRectangle, RectangleSplit, SetRectangle, SetSize},
     };
 }

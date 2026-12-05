@@ -25,7 +25,8 @@ use super::*;
 /// [`border`]: https://developer.mozilla.org/en-US/docs/Web/CSS/border
 /// [`padding`]: https://developer.mozilla.org/en-US/docs/Web/CSS/padding
 /// [`transform`]: https://developer.mozilla.org/en-US/docs/Web/CSS/transform
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
 pub struct Touch {
     pub phase: TouchPhase,
     pub pos: Vec2,

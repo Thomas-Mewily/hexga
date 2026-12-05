@@ -84,4 +84,7 @@ impl<W,const N : usize, Idx> IndexMut<Idx> for Coef<W> where W: IndexMut<Idx>
 
 pub mod prelude {
     pub use super::Coef;
+    pub use super::traits::*;
+}
+pub mod traits {
 }

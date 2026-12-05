@@ -76,7 +76,7 @@ where
         (chunk, cell)
     }
     /// The position of a cell of a chunk.
-    fn position(chunk: [i64; N], mut cell: usize) -> [i64; N] {
+    fn pos(chunk: [i64; N], mut cell: usize) -> [i64; N] {
         let side = Self::SIDE as usize;
         std::array::from_fn(|axis| {
             let offset = cell % side;
@@ -132,7 +132,7 @@ where
     /// The position of the cell at `index` in `cells`, a cell with a value: its chunk is used.
     fn cell_position(keys: &[Option<[i64; N]>], index: usize) -> Vector<Idx, N> {
         let chunk = keys[index / Self::CELLS].expect("a chunk with a value is used");
-        pos_from_i64(Self::position(chunk, index % Self::CELLS))
+        pos_from_i64(Self::pos(chunk, index % Self::CELLS))
     }
 }
 
@@ -372,7 +372,7 @@ where
         self.chunks_in(min, max).flat_map(move |(chunk, number)| {
             self.cells_of(number).iter().enumerate().filter_map(move |(cell, value)| {
                 let value = value.as_ref()?;
-                let pos = Self::position(chunk, cell);
+                let pos = Self::pos(chunk, cell);
                 if !range_contains(&min, &max, &pos) {
                     return None;
                 }
@@ -428,7 +428,7 @@ where
             .flat_map(move |(chunk, cells)| {
                 cells.iter_mut().enumerate().filter_map(move |(cell, value)| {
                     let value = value.as_mut()?;
-                    let pos = Self::position(chunk, cell);
+                    let pos = Self::pos(chunk, cell);
                     if !range_contains(&min, &max, &pos) {
                         return None;
                     }

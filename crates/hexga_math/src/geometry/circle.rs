@@ -27,4 +27,6 @@ impl<T: Copy, const N: usize> From<Circle<T, N>> for Ellipse<T, N> {
 
 pub mod prelude {
     pub use super::{Circle, CircleOf, Ellipse};
+    pub use super::traits::*;
 }
+pub mod traits {}

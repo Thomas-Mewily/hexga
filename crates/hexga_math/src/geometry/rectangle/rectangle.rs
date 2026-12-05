@@ -11,20 +11,350 @@ pub struct RectangleOf<T> {
     pub size: T,
 }
 
-impl<T> Default for RectangleOf<T>
+/// Methods shared by every rectangle representation ([`Rectangle`] stored as `pos` + `size`, [`MinMax`] stored as its corners).
+///
+/// Every point/edge query uses the coordinates of the corners ([`GetRectangle::min_corner`], [`GetRectangle::max_corner`]).
+pub trait IRectangle<T, const N: usize>:
+    GetRectangle<T, N>
+    + SetRectangle<T, N>
+    + Default
+    + From<Rectangle<T, N>>
+    + From<MinMax<T, N>>
+    + Zero 
+    + IntoIterator<Item = Vector<T, N>>
 where
     T: Number,
 {
-    fn default() -> Self {
-        Self::SIZED_ONE
+    /// A rectangle at the origin with a size of one on every axis.
+    const SIZED_ONE: Self;
+
+    fn new_sized(size: Vector<T, N>) -> Self
+    where
+        T: Zero,
+    {
+        Self::from_min_max(zero(), size)
+    }
+
+    /// Builds the rectangle going from `start_pos` to `end_pos`, collapsing reversed axes to a size of zero.
+    fn from_pos_to_pos(start_pos: Vector<T, N>, end_pos: Vector<T, N>) -> Self {
+        Self::from_min_max(start_pos, end_pos)
+    }
+
+    /// Builds a rectangle from its corners, collapsing reversed axes to zero width.
+    fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self;
+
+    fn intersect_or_empty(self, other: Self) -> Self {
+        Self::from_min_max(self.min_corner().max(other.min_corner()), self.max_corner().min(other.max_corner()))
+    }
+
+    /// Returns the intersection if it has positive size on every axis.
+    fn intersect(self, other: Self) -> Option<Self> {
+        let intersection = self.intersect_or_empty(other);
+        if intersection.is_empty() { None } else { Some(intersection) }
+    }
+
+    fn new_centered(pos_middle: Vector<T, N>, size: Vector<T, N>) -> Self {
+        Self::from(Rectangle::new(pos_middle - size / Vector::<T, N>::two(), size))
+    }
+    fn new_with_center(bottom_left: Vector<T, N>, size: Vector<T, N>, center_coef: Vector<T, N>) -> Self {
+        Self::from(Rectangle::new(bottom_left - center_coef * size, size))
+    }
+
+    fn clamp_unchecked(&self, coef: Vector<T, N>) -> Vector<T, N> {
+        self.begin() + self.size() * coef
+    }
+    fn clamp(&self, point: Vector<T, N>) -> Vector<T, N>
+    where
+        Vector<T, N>: Clamp,
+    {
+        point.clamp(self.min_corner(), self.max_corner())
+    }
+
+    /// Check if a position is inside the rectangle.
+    /// Also work for indexing
+    ///
+    /// ```
+    /// use hexga_math::prelude::*;
+    ///
+    /// // inside :
+    /// assert!(rect2i(0, 0, 2, 2).is_inside(vec2i(1, 1)));
+    /// assert!(rect2i(0, 0, 2, 2).is_inside(vec2i(0, 0)));
+    ///
+    ///
+    /// // not inside :
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(2, 0)));
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(0, 2)));
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(2, 2)));
+    ///
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 3,   3)));
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(-1,  -1)));
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(-1,  -1)));
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 1,  10)));
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 1, -10)));
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(-10,  1)));
+    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 10,  1)));
+    ///
+    /// ```
+    fn contains_point_exclusive(&self, point: Vector<T, N>) -> bool {
+        self.begin().all_with(point, |min, point| point >= min)
+            && self.end().all_with(point, |max, point| point < max)
+    }
+
+    /// Tests containment with both corners included.
+    fn contains_point(&self, point: Vector<T, N>) -> bool {
+        self.begin().all_with(point, |min, point| point >= min)
+            && self.end().all_with(point, |max, point| point <= max)
+    }
+
+    fn contains_rectangle(&self, other: impl IRectangle<T, N>) -> bool {
+        self.contains_point_exclusive(other.begin()) && self.contains_point(other.end())
+    }
+
+    fn contains_rectangle_exclusive(&self, other: impl IRectangle<T, N>) -> bool {
+        self.contains_point_exclusive(other.begin()) && self.contains_point_exclusive(other.end())
+    }
+
+    fn center(&self) -> Vector<T, N> {
+        self.begin() + self.size().map(|axis| axis.take_half())
+    }
+
+    fn is_empty(&self) -> bool {
+        self.size().is_empty()
+    }
+
+
+    /// Check if a position is inside the rectangle, both corners included.
+    /// Don't work for indexing
+    fn is_point_inside(&self, pos: Vector<T, N>) -> bool {
+        self.contains_point(pos)
+    }
+
+    fn is_rect_inside(&self, rect: impl IRectangle<T, N>) -> bool {
+        self.contains_rectangle(rect)
+    }
+
+    /// Moves each side outward by `margin` along every axis.
+    /// A negative margin shrinks the rectangle without clamping its size.
+    fn expand(self, margin: T) -> Self {
+        let margin = Vector::splat(margin);
+        Self::from(MinMax::new(self.min_corner() - margin, self.max_corner() + margin))
+    }
+
+    /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end, without any check.
+    /// Negative margins grow it.
+    fn crop_margin_unchecked(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
+        Self::from(MinMax::new(self.min_corner() + margin_start, self.max_corner() - margin_end))
+    }
+
+    /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end.
+    /// The result always stays inside `self`.
+    fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
+        let cropped = Self::from(MinMax::new(self.min_corner() + margin_start, self.max_corner() - margin_end));
+        self.intersect_or_empty(cropped)
+    }
+
+    /// The center of the coordinate, whatever the dimension
+    fn middle(&self) -> Vector<T, N> {
+        self.center()
+    }
+
+    fn middle_right(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T>,
+    {
+        self.middle().with_x(self.right_value())
+    }
+    fn middle_left(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T>,
+    {
+        self.middle().with_x(self.left_value())
+    }
+
+    fn middle_up(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveY<T>,
+    {
+        self.middle().with_y(self.up_value())
+    }
+    fn middle_down(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveY<T>,
+    {
+        self.middle().with_y(self.down_value())
+    }
+
+    fn middle_forward(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveZ<T>,
+    {
+        self.middle().with_z(self.forward_value())
+    }
+    fn middle_backward(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveZ<T>,
+    {
+        self.middle().with_z(self.backward_value())
+    }
+
+    fn middle_ana(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveW<T>,
+    {
+        self.middle().with_w(self.ana_value())
+    }
+    fn middle_kata(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveW<T>,
+    {
+        self.middle().with_w(self.kata_value())
+    }
+
+    fn right_value(&self) -> T
+    where
+        Vector<T, N>: HaveX<T>,
+    {
+        self.max_corner().x()
+    }
+    fn left_value(&self) -> T
+    where
+        Vector<T, N>: HaveX<T>,
+    {
+        self.min_corner().x()
+    }
+
+    fn up_value(&self) -> T
+    where
+        Vector<T, N>: HaveY<T>,
+    {
+        self.max_corner().y()
+    }
+    fn down_value(&self) -> T
+    where
+        Vector<T, N>: HaveY<T>,
+    {
+        self.min_corner().y()
+    }
+
+    /// Same as up_value()
+    fn top_value(&self) -> T
+    where
+        Vector<T, N>: HaveY<T>,
+    {
+        self.up_value()
+    }
+    /// Same as down_value()
+    fn bottom_value(&self) -> T
+    where
+        Vector<T, N>: HaveY<T>,
+    {
+        self.down_value()
+    }
+
+    fn forward_value(&self) -> T
+    where
+        Vector<T, N>: HaveZ<T>,
+    {
+        self.max_corner().z()
+    }
+    fn backward_value(&self) -> T
+    where
+        Vector<T, N>: HaveZ<T>,
+    {
+        self.min_corner().z()
+    }
+
+    fn ana_value(&self) -> T
+    where
+        Vector<T, N>: HaveW<T>,
+    {
+        self.max_corner().w()
+    }
+    fn kata_value(&self) -> T
+    where
+        Vector<T, N>: HaveW<T>,
+    {
+        self.min_corner().w()
+    }
+
+    // 2D corners: the other axes (if any) stay on the min corner.
+
+    fn down_left(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T> + HaveY<T>,
+    {
+        self.min_corner()
+    }
+    fn down_right(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T> + HaveY<T>,
+    {
+        self.min_corner().with_x(self.right_value())
+    }
+
+    /// Same as down_left()
+    fn bottom_left(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T> + HaveY<T>,
+    {
+        self.down_left()
+    }
+    /// Same as down_right()
+    fn bottom_right(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T> + HaveY<T>,
+    {
+        self.down_right()
+    }
+
+    fn up_right(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T> + HaveY<T>,
+    {
+        self.min_corner().with_x(self.right_value()).with_y(self.up_value())
+    }
+    fn up_left(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T> + HaveY<T>,
+    {
+        self.min_corner().with_y(self.up_value())
+    }
+
+    /// Same as up_right()
+    fn top_right(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T> + HaveY<T>,
+    {
+        self.up_right()
+    }
+    /// Same as up_left()
+    fn top_left(&self) -> Vector<T, N>
+    where
+        Vector<T, N>: HaveX<T> + HaveY<T>,
+    {
+        self.up_left()
     }
 }
 
-impl<T> RectangleOf<T>
+impl<T, const N: usize> IRectangle<T, N> for Rectangle<T, N>
 where
     T: Number,
 {
-    pub const SIZED_ONE: Self = Self::new_sized(T::ONE);
+    const SIZED_ONE: Self = RectangleOf::new_sized(Vector::ONE);
+
+    fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self {
+        let size = max.map_with(min, |end, start| if end < start { T::ZERO } else { end - start });
+        Self::new(min, size)
+    }
+}
+
+impl<T> Default for RectangleOf<T>
+where
+    T: Zero + One,
+{
+    fn default() -> Self {
+        Self::new_sized(T::ONE)
+    }
 }
 
 impl<T> From<(T, T)> for RectangleOf<T> {
@@ -36,211 +366,6 @@ impl<T> From<(T, T)> for RectangleOf<T> {
 impl<T> From<RectangleOf<T>> for (T, T) {
     fn from(value: RectangleOf<T>) -> Self {
         (value.pos, value.size)
-    }
-}
-
-// 2D :
-impl<T> Rectangle<T, 2>
-where
-    T: Number,
-{
-    pub fn down_left(&self) -> Vector<T, 2> {
-        self.pos
-    }
-    pub fn down_right(&self) -> Vector<T, 2>
-    where
-        T: One + Mul<T, Output = T> + Add<T, Output = T>,
-    {
-        self.pos + self.size * Vector::<T, 2>::X
-    }
-
-    /// Same as down_left()
-    pub fn bottom_left(&self) -> Vector<T, 2> {
-        self.down_left()
-    }
-    /// Same as down_right()
-    pub fn bottom_right(&self) -> Vector<T, 2>
-    where
-        T: One + Mul<T, Output = T> + Add<T, Output = T>,
-    {
-        self.down_right()
-    }
-
-    pub fn up_right(&self) -> Vector<T, 2>
-    where
-        T: Add<T, Output = T>,
-    {
-        self.pos + self.size
-    }
-    pub fn up_left(&self) -> Vector<T, 2>
-    where
-        T: One,
-        T: Mul<T, Output = T> + Add<T, Output = T>,
-    {
-        self.pos + self.size * Vector::<T, 2>::Y
-    }
-
-    /// Same as up_right()
-    pub fn top_right(&self) -> Vector<T, 2>
-    where
-        T: Add<T, Output = T>,
-    {
-        self.up_right()
-    }
-    /// Same as up_left()
-    pub fn top_left(&self) -> Vector<T, 2>
-    where
-        T: One,
-        T: Mul<T, Output = T> + Add<T, Output = T>,
-    {
-        self.up_left()
-    }
-}
-
-impl<T, const N: usize> Rectangle<T, N>
-where
-    Vector<T, N>: Number,
-    T: Number,
-{
-    pub fn new_centered(pos_middle: Vector<T, N>, size: Vector<T, N>) -> Self {
-        Self::new(pos_middle - size / (Vector::<T, N>::two()), size)
-    }
-    pub fn new_with_center(bottom_left: Vector<T, N>, size: Vector<T, N>, center_coef: Vector<T, N>) -> Self {
-        Self::new(bottom_left - center_coef * size, size)
-    }
-
-    pub fn get_coef(&self, coef: Vector<T, N>) -> Vector<T, N>
-    where
-        Vector<T, N>: Arithmetic,
-    {
-        self.pos + self.size * coef
-    }
-
-    /// The center of the coordinate, whatever the dimension
-    pub fn middle(&self) -> Vector<T, N> {
-        self.center()
-    }
-    pub fn center(&self) -> Vector<T, N> {
-        RectangleGeometry::center(self)
-    }
-
-    pub fn middle_right(&self) -> Vector<T, N>
-    where
-        Vector<T, N>: HaveX<T>,
-    {
-        self.middle().with_x(self.right_value())
-    }
-    pub fn middle_left(&self) -> Vector<T, N>
-    where
-        Vector<T, N>: HaveX<T>,
-    {
-        self.middle().with_x(self.left_value())
-    }
-
-    pub fn middle_up(&self) -> Vector<T, N>
-    where
-        Vector<T, N>: HaveY<T>,
-    {
-        self.middle().with_y(self.up_value())
-    }
-    pub fn middle_down(&self) -> Vector<T, N>
-    where
-        Vector<T, N>: HaveY<T>,
-    {
-        self.middle().with_y(self.down_value())
-    }
-
-    pub fn middle_forward(&self) -> Vector<T, N>
-    where
-        Vector<T, N>: HaveZ<T>,
-    {
-        self.middle().with_z(self.forward_value())
-    }
-    pub fn middle_backward(&self) -> Vector<T, N>
-    where
-        Vector<T, N>: HaveZ<T>,
-    {
-        self.middle().with_z(self.backward_value())
-    }
-
-    pub fn middle_ana(&self) -> Vector<T, N>
-    where
-        Vector<T, N>: HaveW<T>,
-    {
-        self.middle().with_w(self.ana_value())
-    }
-    pub fn middle_kata(&self) -> Vector<T, N>
-    where
-        Vector<T, N>: HaveW<T>,
-    {
-        self.middle().with_w(self.kata_value())
-    }
-
-    pub fn right_value(&self) -> T
-    where
-        Vector<T, N>: HaveX<T>,
-    {
-        self.pos.x() + self.size.x()
-    }
-    pub fn left_value(&self) -> T
-    where
-        Vector<T, N>: HaveX<T>,
-    {
-        self.pos.x()
-    }
-
-    pub fn up_value(&self) -> T
-    where
-        Vector<T, N>: HaveY<T>,
-    {
-        self.pos.y() + self.size.y()
-    }
-    pub fn down_value(&self) -> T
-    where
-        Vector<T, N>: HaveY<T>,
-    {
-        self.pos.y()
-    }
-
-    /// Same as up_value()
-    pub fn top_value(&self) -> T
-    where
-        Vector<T, N>: HaveY<T>,
-    {
-        self.up_value()
-    }
-    /// Same as down_value()
-    pub fn bottom_value(&self) -> T
-    where
-        Vector<T, N>: HaveY<T>,
-    {
-        self.down_value()
-    }
-
-    pub fn forward_value(&self) -> T
-    where
-        Vector<T, N>: HaveZ<T>,
-    {
-        self.pos.z() + self.size.z()
-    }
-    pub fn backward_value(&self) -> T
-    where
-        Vector<T, N>: HaveZ<T>,
-    {
-        self.pos.z()
-    }
-
-    pub fn ana_value(&self) -> T
-    where
-        Vector<T, N>: HaveW<T>,
-    {
-        self.pos.w() + self.size.w()
-    }
-    pub fn kata_value(&self) -> T
-    where
-        Vector<T, N>: HaveW<T>,
-    {
-        self.pos.w()
     }
 }
 
@@ -289,131 +414,66 @@ pub trait SplitOn<T>
 }
 */
 
-impl<U, const N: usize> Rectangle<U, N>
+/// Splits a rectangle into equal parts along one axis.
+pub trait RectangleSplit<U, const N: usize>: IRectangle<U, N> + Copy
 where
-    U: Unit,
+    U: Unit + Number,
 {
-    pub fn split_axis(&self, nb: U, axis: usize) -> impl Iterator<Item = Self> {
-        let begin = self.pos[axis];
-        let end = begin + self.size[axis];
-        let step = self.size[axis] / nb.inner_value();
+
+    fn split_axis(&self, nb: U, axis: usize) -> impl Iterator<Item = Self> {
+        let rect = self.rect();
+        let begin = rect.pos[axis];
+        let end = begin + rect.size[axis];
+        let step = rect.size[axis] / nb.inner_value();
 
         let cuts = (begin..=end).step(step);
 
         cuts.clone().zip(cuts.skip(1)).map(move |(x0, x1)| {
-            let mut r = *self;
+            let mut r = rect;
             r.pos[axis] = x0;
             r.size[axis] = x1 - x0;
-            r
+            Self::from(r)
         })
     }
 
-    pub fn split_x(&self, nb: U) -> impl Iterator<Item = Self>
+    fn split_x(&self, nb: U) -> impl Iterator<Item = Self>
     where
         Vector<U, N>: HaveX<U>,
     {
         self.split_axis(nb, Vector::<U, N>::X_INDEX)
     }
-    pub fn split_y(&self, nb: U) -> impl Iterator<Item = Self>
+    fn split_y(&self, nb: U) -> impl Iterator<Item = Self>
     where
         Vector<U, N>: HaveY<U>,
     {
         self.split_axis(nb, Vector::<U, N>::Y_INDEX)
     }
-    pub fn split_z(&self, nb: U) -> impl Iterator<Item = Self>
+    fn split_z(&self, nb: U) -> impl Iterator<Item = Self>
     where
         Vector<U, N>: HaveZ<U>,
     {
         self.split_axis(nb, Vector::<U, N>::Z_INDEX)
     }
-    pub fn split_w(&self, nb: U) -> impl Iterator<Item = Self>
+    fn split_w(&self, nb: U) -> impl Iterator<Item = Self>
     where
         Vector<U, N>: HaveW<U>,
     {
         self.split_axis(nb, Vector::<U, N>::W_INDEX)
     }
 
-    pub fn split_min(&self, nb: U) -> impl Iterator<Item = Self>
-    where
-        U: PartialOrd,
-    {
-        self.split_axis(nb, self.size.min_element_idx())
+    fn split_min(&self, nb: U) -> impl Iterator<Item = Self> {
+        self.split_axis(nb, self.size().min_element_idx())
     }
-    pub fn split_max(&self, nb: U) -> impl Iterator<Item = Self>
-    where
-        U: PartialOrd,
-    {
-        self.split_axis(nb, self.size.max_element_idx())
+    fn split_max(&self, nb: U) -> impl Iterator<Item = Self> {
+        self.split_axis(nb, self.size().max_element_idx())
     }
 }
 
-impl<T, const N: usize> Rectangle<T, N>
+impl<S, U, const N: usize> RectangleSplit<U, N> for S
 where
-    T: Number,
+    S: IRectangle<U, N> + Copy,
+    U: Unit + Number,
 {
-    /// Check if a position is inside the rectangle.
-    /// Also work for indexing
-    ///
-    /// ```
-    /// use hexga_math::prelude::*;
-    ///
-    /// // inside :
-    /// assert!(rect2i(0, 0, 2, 2).is_inside(vec2i(1, 1)));
-    /// assert!(rect2i(0, 0, 2, 2).is_inside(vec2i(0, 0)));
-    ///
-    ///
-    /// // not inside :
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(2, 0)));
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(0, 2)));
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(2, 2)));
-    ///
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 3,   3)));
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(-1,  -1)));
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(-1,  -1)));
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 1,  10)));
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 1, -10)));
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(-10,  1)));
-    /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 10,  1)));
-    ///
-    /// ```
-    pub fn is_inside(&self, pos: Vector<T, N>) -> bool {
-        self.contains_point(pos)
-    }
-
-    /// Check if a position is inside the rectangle.
-    /// Don't work for indexing
-    pub fn is_inside_inclusif(&self, pos: Vector<T, N>) -> bool {
-        self.contains_point_inclusive(pos)
-    }
-
-    pub fn is_rect_inside(&self, rect: Rectangle<T, N>) -> bool {
-        self.contains_rectangle(&rect)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        RectangleGeometry::is_empty(self)
-    }
-
-    pub fn clamp_vector(&self, vector: Vector<T, N>) -> Vector<T, N>
-    where
-        Vector<T, N>: Clamp,
-    {
-        RectangleGeometry::clamp_vector(self, vector)
-    }
-
-    pub fn intersect_or_empty(self, other: Self) -> Self
-    where
-        Vector<T, N>: Max + Min,
-    {
-        RectangleGeometry::intersect_or_empty(self, other)
-    }
-    /// None if any rectangle is empty
-    pub fn intersect(self, other: Self) -> Option<Self>
-    where
-        Vector<T, N>: Max + Min,
-    {
-        RectangleGeometry::intersect(self, other)
-    }
 }
 
 impl<T> RectangleOf<T> {
@@ -530,29 +590,6 @@ where
 {
 }
 
-impl<T, const N: usize> Rectangle<T, N>
-where
-    T: Number,
-{
-    /// Moves each side outward by `margin` along every axis.
-    /// A negative margin shrinks the rectangle without clamping its size.
-    pub fn expand(self, margin: T) -> Self {
-        Self::new(self.pos - Vector::splat(margin), self.size + Vector::splat(margin + margin))
-    }
-
-    /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end, without any check.
-    /// Negative margins grow it.
-    pub fn crop_margin_unchecked(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
-        Self::new(self.pos + margin_start, self.size - margin_start - margin_end)
-    }
-
-    /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end.
-    /// The result always stays inside `self`.
-    pub fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
-        self.intersect_or_empty(self.crop_margin_unchecked(margin_start, margin_end))
-    }
-}
-
 #[cfg(test)]
 mod rect_crop_test {
     use crate::prelude::*;
@@ -569,22 +606,6 @@ mod rect_crop_test {
     fn crop_margin_intersect() {
         assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(2.splat2(), 2.splat2()), rect2i(7, 7, 6, 6));
         assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(-1.splat2(), zero()), rect2i(5, 5, 10, 10));
-    }
-}
-
-impl<T, const N: usize> Rectangle<T, N>
-where
-    T: Number,
-{
-    pub fn from_pos_to_pos(start_pos: Vector<T, N>, end_pos: Vector<T, N>) -> Self {
-        let size = end_pos.map_with(start_pos, |end, start| {
-            if end < start {
-                T::ZERO
-            } else {
-                (end - start).max_partial(T::ZERO)
-            }
-        });
-        Self::new(start_pos, size)
     }
 }
 
@@ -681,6 +702,13 @@ where
     }
 }
 
+impl<S, T, const N: usize> GetRectangle<T, N> for S
+where
+    S: GetPosition<T, N> + GetSize<T, N>,
+    T: Number,
+{
+}
+
 pub trait GetRectangle<T, const N: usize>: GetPosition<T, N> + GetSize<T, N>
 where
     T: Number,
@@ -705,12 +733,12 @@ where
 
     /// same as `.begin()`
     #[inline(always)]
-    fn bounds_min(&self) -> Vector<T, N> {
+    fn min_corner(&self) -> Vector<T, N> {
         self.begin()
     }
     /// same as `.end()`
     #[inline(always)]
-    fn bounds_max(&self) -> Vector<T, N> {
+    fn max_corner(&self) -> Vector<T, N> {
         self.end()
     }
 
@@ -724,28 +752,28 @@ where
         Vector<T, N>: HaveX<T>,
         Range<T>: IntoIterator,
     {
-        self.bounds_min().x()..self.bounds_max().x()
+        self.min_corner().x()..self.max_corner().x()
     }
     fn iter_y(&self) -> Range<T>
     where
         Vector<T, N>: HaveY<T>,
         Range<T>: IntoIterator,
     {
-        self.bounds_min().y()..self.bounds_max().y()
+        self.min_corner().y()..self.max_corner().y()
     }
     fn iter_z(&self) -> Range<T>
     where
         Vector<T, N>: HaveZ<T>,
         Range<T>: IntoIterator,
     {
-        self.bounds_min().z()..self.bounds_max().z()
+        self.min_corner().z()..self.max_corner().z()
     }
     fn iter_w(&self) -> Range<T>
     where
         Vector<T, N>: HaveW<T>,
         Range<T>: IntoIterator,
     {
-        self.bounds_min().w()..self.bounds_max().w()
+        self.min_corner().w()..self.max_corner().w()
     }
 
     #[inline(always)]
@@ -753,28 +781,28 @@ where
     where
         Vector<T, N>: HaveX<T>,
     {
-        x >= self.bounds_min().x() && x < self.bounds_max().x()
+        x >= self.min_corner().x() && x < self.max_corner().x()
     }
     #[inline(always)]
     fn is_inside_y(&self, y: T) -> bool
     where
         Vector<T, N>: HaveY<T>,
     {
-        y >= self.bounds_min().y() && y < self.bounds_max().y()
+        y >= self.min_corner().y() && y < self.max_corner().y()
     }
     #[inline(always)]
     fn is_inside_z(&self, z: T) -> bool
     where
         Vector<T, N>: HaveZ<T>,
     {
-        z >= self.bounds_min().z() && z < self.bounds_max().z()
+        z >= self.min_corner().z() && z < self.max_corner().z()
     }
     #[inline(always)]
     fn is_inside_w(&self, w: T) -> bool
     where
         Vector<T, N>: HaveW<T>,
     {
-        w >= self.bounds_min().w() && w < self.bounds_max().w()
+        w >= self.min_corner().w() && w < self.max_corner().w()
     }
 
     #[inline(always)]
@@ -805,12 +833,6 @@ where
     {
         !self.is_inside_w(w)
     }
-}
-impl<S, T, const N: usize> GetRectangle<T, N> for S
-where
-    S: GetPosition<T, N> + GetSize<T, N>,
-    T: Number,
-{
 }
 
 /// Changes the size of something.
@@ -987,10 +1009,10 @@ impl<T,const N: usize> Rectangle<T,N>
     }
 
 
-    pub fn split_x(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveXAndOne<T> { self.split_axis(Vector::<T,N>::X, nb) }
-    pub fn split_y(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveYAndOne<T> { self.split_axis(Vector::<T,N>::Y, nb) }
-    pub fn split_z(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveZAndOne<T> { self.split_axis(Vector::<T,N>::Z, nb) }
-    pub fn split_w(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveWAndOne<T> { self.split_axis(Vector::<T,N>::W, nb) }
+    fn split_x(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveXAndOne<T> { self.split_axis(Vector::<T,N>::X, nb) }
+    fn split_y(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveYAndOne<T> { self.split_axis(Vector::<T,N>::Y, nb) }
+    fn split_z(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveZAndOne<T> { self.split_axis(Vector::<T,N>::Z, nb) }
+    fn split_w(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveWAndOne<T> { self.split_axis(Vector::<T,N>::W, nb) }
 
     pub fn split_min(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where
     {

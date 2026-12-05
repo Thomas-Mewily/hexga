@@ -116,7 +116,7 @@ impl Graphics {
                     viewport = max_viewport.intersect_or_empty(viewport);
                     scissor = max_scissor.intersect_or_empty(scissor);
 
-                    if viewport.is_empty() || scissor.size.is_empty() {
+                    if viewport.size.is_empty() || scissor.size.is_empty() {
                         continue;
                     }
 

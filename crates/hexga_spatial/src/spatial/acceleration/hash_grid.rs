@@ -409,7 +409,7 @@ where
         if cell_count(&range) > self.cells.len() as u64 {
             for (cell, slots) in &self.cells {
                 *work += 1;
-                if range.is_inside_inclusif(Vector::from(*cell)) {
+                if range.is_point_inside(Vector::from(*cell)) {
                     *work += slots.len();
                     slots.iter().for_each(|&slot| candidate(slot));
                 }

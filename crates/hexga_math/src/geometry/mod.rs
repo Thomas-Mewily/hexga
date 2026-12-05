@@ -24,6 +24,9 @@ use angle::*;
 pub mod coefficient;
 use coefficient::*;
 
+pub mod tickness;
+use tickness::*;
+
 pub(crate) mod _prelude {
     pub use super::{
         angle::prelude::*,
@@ -34,6 +37,7 @@ pub(crate) mod _prelude {
         orientation::prelude::*,
         rectangle::prelude::*,
         transform::prelude::*,
+        tickness::prelude::*,
         vector::prelude::*,
     };
 }
@@ -41,11 +45,14 @@ pub(crate) mod _prelude {
 pub(crate) mod _traits {
     pub use super::{
         angle::traits::*,
+        circle::traits::*,
+        coefficient::traits::*,
         line::traits::*,
         matrix::traits::*,
         orientation::traits::*,
         rectangle::traits::*,
         transform::traits::*,
+        tickness::traits::*,
         vector::traits::*,
     };
 }

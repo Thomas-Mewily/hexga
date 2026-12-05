@@ -46,7 +46,7 @@ impl<T, Idx, const N: usize> OriginStore<T, Idx, N>
 where
     Idx: InfiniteGridIdx,
 {
-    fn position(index: usize) -> Option<Vector<Idx, N>> {
+    fn pos(index: usize) -> Option<Vector<Idx, N>> {
         BijectionShell::<Idx, N>::to_source(&(), index)
     }
 }
@@ -160,7 +160,7 @@ where
     type IntoIter = std::iter::FilterMap<std::iter::Enumerate<<Vec<Option<T>> as IntoIterator>::IntoIter>, fn((usize, Option<T>)) -> Option<(Vector<Idx, N>, T)>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        let entry: fn((usize, Option<T>)) -> Option<(Vector<Idx, N>, T)> = |(index, value)| Some((Self::position(index)?, value?));
+        let entry: fn((usize, Option<T>)) -> Option<(Vector<Idx, N>, T)> = |(index, value)| Some((Self::pos(index)?, value?));
         self.cells.into_values().into_iter().enumerate().filter_map(entry)
     }
 }
@@ -188,7 +188,7 @@ where
     {
         let entry: fn((usize, &'a Option<T>)) -> Option<(Vector<Idx, N>, &'a T)> = |(index, value)| {
             let value = value.as_ref()?;
-            Some((Self::position(index)?, value))
+            Some((Self::pos(index)?, value))
         };
         self.cells.values().as_slice().iter().enumerate().filter_map(entry)
     }
@@ -241,7 +241,7 @@ where
     {
         let entry: fn((usize, &'a mut Option<T>)) -> Option<(Vector<Idx, N>, &'a mut T)> = |(index, value)| {
             let value = value.as_mut()?;
-            Some((Self::position(index)?, value))
+            Some((Self::pos(index)?, value))
         };
         self.cells.values_mut().as_mut_slice().iter_mut().enumerate().filter_map(entry)
     }

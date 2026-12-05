@@ -1,0 +1,172 @@
+use super::*;
+
+/// An axis-aligned rectangle represented by its minimum and maximum corners.
+///
+/// ```
+/// use hexga_math::prelude::*;
+///
+/// let bounds = MinMax::from(rect2(4., 1., -3., 2.));
+/// assert_eq!(bounds.min, vec2(1., 1.));
+/// assert_eq!(bounds.max, vec2(4., 3.));
+/// assert_eq!(Rectangle::from(bounds), rect2(1., 1., 3., 2.));
+/// assert_eq!(bounds.center(), vec2(2.5, 2.));
+/// assert!(bounds.is_inside(vec2(1., 1.)));
+/// assert!(!bounds.is_inside(vec2(4., 3.)));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct MinMax<T, const N: usize> {
+    pub min: Vector<T, N>,
+    pub max: Vector<T, N>,
+}
+
+impl<T, const N: usize> MinMax<T, N> {
+    /// Constructs bounds from corners already ordered on every axis.
+    pub const fn new(min: Vector<T, N>, max: Vector<T, N>) -> Self {
+        Self { min, max }
+    }
+
+    /// assume the size is valid
+    pub const fn new_sized(size: Vector<T, N>) -> Self
+    where
+        T: Zero + Copy,
+    {
+        Self::new(zero(), size)
+    }
+}
+
+impl<T, const N: usize> IntoIterator for MinMax<T, N> where T: Integer {
+    type Item = Vector<T, N>;
+    type IntoIter = RectangleIter<T,N>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        RectangleIter::new(self.into())
+    }
+}
+
+impl<T: Number, const N: usize> From<Rectangle<T, N>> for MinMax<T, N> {
+    fn from(rect: Rectangle<T, N>) -> Self {
+        let end = rect.pos + rect.size;
+        Self::new(rect.pos.min(end), rect.pos.max(end))
+    }
+}
+
+impl<T: Number, const N: usize> From<MinMax<T, N>> for Rectangle<T, N> {
+    fn from(bounds: MinMax<T, N>) -> Self {
+        Self::new(bounds.min, bounds.max - bounds.min)
+    }
+}
+
+impl<T: Number, const N: usize> Default for MinMax<T, N> 
+where
+    T: Number
+{
+    fn default() -> Self {
+        Self::SIZED_ONE
+    }
+}
+
+impl<T: Zero + Copy, const N: usize> Zero for MinMax<T, N> {
+    const ZERO: Self = Self::new(Vector::ZERO, Vector::ZERO);
+}
+
+impl<T: Number, const N: usize> IRectangle<T, N> for MinMax<T, N> {
+    const SIZED_ONE: Self = Self::new(Vector::ZERO, Vector::ONE);
+
+    fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self {
+        Self::new(min, max.max(min))
+    }
+}
+
+impl<T: Number, const N: usize> GetPosition<T, N> for MinMax<T, N> {
+    fn pos(&self) -> Vector<T, N> {
+        self.min
+    }
+}
+
+impl<T: Number, const N: usize> SetPosition<T, N> for MinMax<T, N> {
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
+        self.max = pos + self.size();
+        self.min = pos;
+        true
+    }
+}
+
+impl<T: Number, const N: usize> GetSize<T, N> for MinMax<T, N> {
+    fn size(&self) -> Vector<T, N> {
+        self.max - self.min
+    }
+}
+
+impl<T: Number, const N: usize> SetSize<T, N> for MinMax<T, N> {
+    fn set_size(&mut self, size: Vector<T, N>) -> bool {
+        self.max = self.min + size;
+        true
+    }
+}
+
+impl<T: Number, const N: usize> SetRectangle<T, N> for MinMax<T, N> {
+    fn set_rect(&mut self, rect: Rectangle<T, N>) -> bool {
+        *self = Self::new(rect.pos, rect.pos + rect.size);
+        true
+    }
+}
+
+impl<T: Integer, const N: usize> IterIndex<T, N> for MinMax<T, N> {
+    type IterIndex = RectangleIter<T, N>;
+
+    fn iter_index(&self) -> Self::IterIndex {
+        RectangleIter::new(self.rect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounds_share_rectangle_traits() {
+        let rect = rect2i(3, 5, 4, 6);
+        let mut bounds = MinMax::from(rect);
+        assert_eq!(bounds.rect(), rect);
+        assert_eq!(bounds.iter_index().collect::<Vec<_>>(), rect.iter_index().collect::<Vec<_>>());
+        assert_eq!(bounds.center(), rect.center());
+        assert!(bounds.contains_rectangle(rect2i(4, 6, 2, 2)));
+        assert!(bounds.set_pos(vec2i(2, 3)));
+        assert_eq!(bounds.max, vec2i(6, 9));
+        assert!(!bounds.set_size(vec2i(-1, 2)));
+        assert!(!bounds.set_rect(rect2i(0, 0, 1, -2)));
+        assert_eq!(bounds.rect(), rect2i(2, 3, 4, 6));
+        assert!(bounds.set_size(vec2i(3, 3)));
+        bounds.crop(rect2i(3, 4, 4, 2));
+        assert_eq!(bounds.rect(), rect2i(3, 4, 2, 2));
+    }
+
+    #[test]
+    fn bounds_share_irectangle_methods() {
+        let rect = rect2i(3, 5, 4, 6);
+        let bounds = MinMax::from(rect);
+        assert_eq!(MinMax::<int, 2>::default(), MinMax::from(Rect2i::default()));
+        assert_eq!(bounds.up_right(), rect.up_right());
+        assert_eq!(bounds.down_right(), rect.down_right());
+        assert_eq!(bounds.middle_left(), rect.middle_left());
+        assert_eq!(bounds.top_value(), rect.top_value());
+        assert_eq!(bounds.clamp_unchecked(vec2i(1, 0)), rect.clamp_unchecked(vec2i(1, 0)));
+        assert_eq!(Rectangle::from(bounds.expand(2)), rect.expand(2));
+        assert_eq!(
+            Rectangle::from(bounds.crop_margin_intersect(vec2i(1, 1), vec2i(1, 2))),
+            rect.crop_margin_intersect(vec2i(1, 1), vec2i(1, 2))
+        );
+        assert_eq!(Rectangle::from(MinMax::from_pos_to_pos(vec2i(3, 5), vec2i(1, 9))), Rect2i::from_pos_to_pos(vec2i(3, 5), vec2i(1, 9)));
+        assert!(bounds.is_rect_inside(rect2i(4, 6, 2, 2)));
+    }
+
+    #[test]
+    fn unsigned_disjoint_bounds_intersect_and_crop_to_empty() {
+        let mut bounds = MinMax::from(rect2u(1, 1, 2, 2));
+        let other = rect2u(4, 1, 2, 2);
+        assert!(bounds.intersect(MinMax::from(other)).is_none());
+        bounds.crop(other);
+        assert!(bounds.is_empty());
+    }
+}
