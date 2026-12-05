@@ -227,6 +227,7 @@ impl<F: Float, const N: usize> CollectionIndex<Matrix<F, 4, 4>> for ImmediateRen
         Self: 'a;
 }
 impl<F: Float, const N: usize> CollectionIndexMut<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Matrix<F, 4, 4>
     where
@@ -243,7 +244,7 @@ impl<F: Float, const N: usize> Last<Matrix<F, 4, 4>> for ImmediateRenderBuilder<
 impl<F: Float, const N: usize> LastMut<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         Some(self.matrix_stack.last_mut())
     }
@@ -283,6 +284,7 @@ impl<F: Float, const N: usize> CollectionIndex<Viewport<F>> for ImmediateRenderB
         Self: 'a;
 }
 impl<F: Float, const N: usize> CollectionIndexMut<Viewport<F>> for ImmediateRenderBuilder<F, N> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Viewport<F>
     where
@@ -299,7 +301,7 @@ impl<F: Float, const N: usize> Last<Viewport<F>> for ImmediateRenderBuilder<F, N
 impl<F: Float, const N: usize> LastMut<Viewport<F>> for ImmediateRenderBuilder<F, N> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         Some(self.viewports_stack.last_mut())
     }
@@ -339,6 +341,7 @@ impl<F: Float, const N: usize> CollectionIndex<Scissor> for ImmediateRenderBuild
         Self: 'a;
 }
 impl<F: Float, const N: usize> CollectionIndexMut<Scissor> for ImmediateRenderBuilder<F, N> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Scissor
     where
@@ -355,7 +358,7 @@ impl<F: Float, const N: usize> Last<Scissor> for ImmediateRenderBuilder<F, N> {
 impl<F: Float, const N: usize> LastMut<Scissor> for ImmediateRenderBuilder<F, N> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         Some(self.scissor_stack.last_mut())
     }

@@ -66,11 +66,12 @@ impl<T, Idx, const N: usize> CollectionIndexMut<Vector<Idx, N>> for OriginStore<
 where
     Idx: InfiniteGridIdx,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut T
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<T, Idx, const N: usize> Length for OriginStore<T, Idx, N> {
     fn len(&self) -> usize {

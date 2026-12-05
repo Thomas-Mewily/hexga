@@ -40,7 +40,8 @@ pub trait GetOrInsert<K>: GetMut<K> {
     fn get_or_insert_with<'a, F>(&'a mut self, key: K, f: F) -> Self::RefMut<'a>
     where
         F: FnOnce() -> Self::Output,
-        Self::Output: 'a + Sized;
+        Self::Output: Sized,
+        Self::OutputMut: 'a;
 
     /// The value at `key`, inserted first when the key is missing.
     ///
@@ -49,7 +50,8 @@ pub trait GetOrInsert<K>: GetMut<K> {
     #[track_caller]
     fn get_or_insert<'a>(&'a mut self, key: K, value: Self::Output) -> Self::RefMut<'a>
     where
-        Self::Output: 'a + Sized,
+        Self::Output: Sized,
+        Self::OutputMut: 'a,
     {
         self.get_or_insert_with(key, || value)
     }
@@ -61,7 +63,8 @@ pub trait GetOrInsert<K>: GetMut<K> {
     #[track_caller]
     fn get_or_insert_default<'a>(&'a mut self, key: K) -> Self::RefMut<'a>
     where
-        Self::Output: 'a + Sized + Default,
+        Self::Output: Sized + Default,
+        Self::OutputMut: 'a,
     {
         self.get_or_insert_with(key, Default::default)
     }
@@ -76,7 +79,8 @@ where
     fn get_or_insert_with<'a, F>(&'a mut self, key: K, f: F) -> Self::RefMut<'a>
     where
         F: FnOnce() -> Self::Output,
-        Self::Output: 'a + Sized,
+        Self::Output: Sized,
+        Self::OutputMut: 'a,
     {
         if self.get(key.clone()).is_none() {
             self.insert(key.clone(), f());

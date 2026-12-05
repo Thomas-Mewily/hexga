@@ -96,7 +96,7 @@ macro_rules! forward_collection_mut_peek {
         where $inner: $trait<Idx>,
         {
             fn $method<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
-            where Self::Output: 'a,
+            where Self::OutputMut: 'a,
             {
                 $trait::$method({ let $receiver = self; $access })
             }
@@ -116,15 +116,16 @@ macro_rules! forward_collection_write {
         impl<$($parameters)*, Idx> CollectionIndexMut<Idx> for $wrapper
         where $inner: CollectionIndexMut<Idx>,
         {
+            type OutputMut = <$inner as CollectionIndexMut<Idx>>::OutputMut;
             type RefMut<'a> = <$inner as CollectionIndexMut<Idx>>::RefMut<'a>
-            where Self: 'a, Self::Output: 'a;
+            where Self: 'a, Self::OutputMut: 'a;
         }
 
         impl<$($parameters)*, Idx> GetMut<Idx> for $wrapper
         where $inner: GetMut<Idx>,
         {
             fn get_mut<'a>(&'a mut self, index: Idx) -> Option<Self::RefMut<'a>>
-            where Self::Output: 'a,
+            where Self::OutputMut: 'a,
             {
                 GetMut::get_mut({ let $receiver = self; $access }, index)
             }
@@ -134,7 +135,7 @@ macro_rules! forward_collection_write {
         where $inner: TryGetMut<Idx>,
         {
             fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error>
-            where Self::Output: 'a,
+            where Self::OutputMut: 'a,
             {
                 TryGetMut::try_get_mut({ let $receiver = self; $access }, index)
             }
@@ -144,13 +145,13 @@ macro_rules! forward_collection_write {
         where $inner: GetManyMut<Idx>,
         {
             fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
-            where Self::Output: 'a,
+            where Self::OutputMut: 'a,
             {
                 GetManyMut::try_get_many_mut({ let $receiver = self; $access }, indices)
             }
 
             fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Option<[Self::RefMut<'a>; N]>
-            where Self::Output: 'a,
+            where Self::OutputMut: 'a,
             {
                 GetManyMut::get_many_mut({ let $receiver = self; $access }, indices)
             }

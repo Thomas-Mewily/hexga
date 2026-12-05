@@ -242,7 +242,7 @@ pub trait LastMut<Idx>: Last<Idx> + CollectionIndexMut<Idx> {
     /// aka `peek()`, `peek_back()`, `back()`
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 
 impl<S: ?Sized, Idx> LastMut<Idx> for &mut S
@@ -251,7 +251,7 @@ where
 {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         (**self).last_mut()
     }
@@ -260,7 +260,7 @@ where
 impl<T, A: Allocator> LastMut<usize> for Vec<T, A> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.deref_mut().last_mut()
     }
@@ -269,7 +269,7 @@ impl<T, A: Allocator> LastMut<usize> for Vec<T, A> {
 impl<T, const N: usize> LastMut<usize> for [T; N] {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.as_mut().last_mut()
     }
@@ -278,7 +278,7 @@ impl<T, const N: usize> LastMut<usize> for [T; N] {
 impl<T> LastMut<usize> for [T] {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         <[T]>::last_mut(self)
     }
@@ -287,7 +287,7 @@ impl<T> LastMut<usize> for [T] {
 impl<T> LastMut<usize> for VecDeque<T> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.back_mut()
     }
@@ -296,7 +296,7 @@ impl<T> LastMut<usize> for VecDeque<T> {
 impl<T> LastMut<usize> for LinkedList<T> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.back_mut()
     }
@@ -305,7 +305,7 @@ impl<T> LastMut<usize> for LinkedList<T> {
 impl<T> LastMut<()> for Option<T> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.as_mut()
     }
@@ -314,7 +314,7 @@ impl<T> LastMut<()> for Option<T> {
 impl<T, E> LastMut<ResultOk> for Result<T, E> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.as_mut().ok()
     }
@@ -326,7 +326,7 @@ where
 {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.peek_mut()
     }
@@ -336,7 +336,7 @@ pub trait FirstMut<Idx>: First<Idx> + CollectionIndexMut<Idx> {
     /// aka `peek_front()`, `front()`
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 
 impl<S: ?Sized, Idx> FirstMut<Idx> for &mut S
@@ -345,7 +345,7 @@ where
 {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         (**self).first_mut()
     }
@@ -354,7 +354,7 @@ where
 impl<T, A: Allocator> FirstMut<usize> for Vec<T, A> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.deref_mut().first_mut()
     }
@@ -363,7 +363,7 @@ impl<T, A: Allocator> FirstMut<usize> for Vec<T, A> {
 impl<T, const N: usize> FirstMut<usize> for [T; N] {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.as_mut().first_mut()
     }
@@ -372,7 +372,7 @@ impl<T, const N: usize> FirstMut<usize> for [T; N] {
 impl<T> FirstMut<usize> for [T] {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         <[T]>::first_mut(self)
     }
@@ -381,7 +381,7 @@ impl<T> FirstMut<usize> for [T] {
 impl<T> FirstMut<usize> for VecDeque<T> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.front_mut()
     }
@@ -390,7 +390,7 @@ impl<T> FirstMut<usize> for VecDeque<T> {
 impl<T> FirstMut<usize> for LinkedList<T> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.front_mut()
     }
@@ -399,7 +399,7 @@ impl<T> FirstMut<usize> for LinkedList<T> {
 impl<T> FirstMut<()> for Option<T> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.as_mut()
     }
@@ -408,7 +408,7 @@ impl<T> FirstMut<()> for Option<T> {
 impl<T, E> FirstMut<ResultOk> for Result<T, E> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.as_mut().ok()
     }

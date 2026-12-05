@@ -8,7 +8,7 @@ use std::{
 
 fn swap_and_read<C>(collection: &mut C) -> Result<[u8; 2], ManyMutError>
 where
-    C: GetManyMut<usize, Output = u8>,
+    C: GetManyMut<usize, Output = u8, OutputMut = u8>,
 {
     {
         let [mut first, mut second] = collection.try_get_many_mut([0, 1])?;
@@ -85,6 +85,7 @@ impl CollectionIndex<usize> for EncodedBytes
 
 impl CollectionIndexMut<usize> for EncodedBytes
 {
+    type OutputMut = Self::Output;
     type RefMut<'a> = DecodedByte<'a>;
 }
 

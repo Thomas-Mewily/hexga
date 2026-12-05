@@ -329,6 +329,7 @@ impl<S: BitSetStorage + ?Sized> CollectionIndex<BitIndex> for BitSet<S> {
 }
 
 impl<S: BitSetStorageMut + ?Sized> CollectionIndexMut<BitIndex> for BitSet<S> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = BitMut<'a, S::Word>
     where
@@ -398,7 +399,7 @@ impl<S: BitSetStorage + ?Sized> Get<BitIndex> for BitSet<S> {
 impl<S: BitSetStorageMut + ?Sized> GetMut<BitIndex> for BitSet<S> {
     fn get_mut<'a>(&'a mut self, index: BitIndex) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let (word, bit) = locate::<S::Word>(index);
         let word = self.0.words_mut().get_mut(word)?;
@@ -420,7 +421,7 @@ impl<S: BitSetStorage + ?Sized> TryGet<BitIndex> for BitSet<S> {
 impl<S: BitSetStorageMut + ?Sized> TryGetMut<BitIndex> for BitSet<S> {
     fn try_get_mut<'a>(&'a mut self, index: BitIndex) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let bound = 0..self.capacity();
         self.get_mut(index).ok_or_else(|| IndexOutOfBounds::new(index, bound))
@@ -430,7 +431,7 @@ impl<S: BitSetStorageMut + ?Sized> TryGetMut<BitIndex> for BitSet<S> {
 impl<S: BitSetStorageMut + ?Sized> GetManyMut<BitIndex> for BitSet<S> {
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [BitIndex; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let capacity = self.capacity();
         if indices.iter().any(|&index| index >= capacity) {
@@ -475,7 +476,7 @@ impl<S: BitSetStorage + ?Sized> Last<BitIndex> for BitSet<S> {
 impl<S: BitSetStorageMut + ?Sized> FirstMut<BitIndex> for BitSet<S> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(0)
     }
@@ -484,7 +485,7 @@ impl<S: BitSetStorageMut + ?Sized> FirstMut<BitIndex> for BitSet<S> {
 impl<S: BitSetStorageMut + ?Sized> LastMut<BitIndex> for BitSet<S> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let last = self.capacity().checked_sub(1)?;
         self.get_mut(last)

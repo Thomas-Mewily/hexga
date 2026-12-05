@@ -320,11 +320,12 @@ impl<Idx> CollectionIndexMut<Idx> for Graphics
 where
     ImmediateRenderBuilder: CollectionIndexMut<Idx>,
 {
+    type OutputMut = <ImmediateRenderBuilder as CollectionIndexMut<Idx>>::OutputMut;
     type RefMut<'a>
         = <ImmediateRenderBuilder as CollectionIndexMut<Idx>>::RefMut<'a>
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<Idx> Last<Idx> for Graphics
 where
@@ -343,7 +344,7 @@ where
 {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         LastMut::last_mut(&mut self.immediate)
     }

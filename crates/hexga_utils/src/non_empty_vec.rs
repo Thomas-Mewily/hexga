@@ -290,11 +290,12 @@ impl<Idx, T, A: Allocator> CollectionIndexMut<Idx> for NonEmptyVec<T, A>
 where
     [T]: CollectionIndexMut<Idx>,
 {
+    type OutputMut = <[T] as CollectionIndexMut<Idx>>::OutputMut;
     type RefMut<'a>
         = <[T] as CollectionIndexMut<Idx>>::RefMut<'a>
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 
 impl<Idx, T, A: Allocator> Get<Idx> for NonEmptyVec<T, A>
@@ -337,14 +338,14 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: Idx) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetMut::get_mut(self.values.as_mut_slice(), index)
     }
     #[inline(always)]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: Idx) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { GetMut::get_unchecked_mut(self.values.as_mut_slice(), index) }
     }
@@ -356,7 +357,7 @@ where
     #[inline(always)]
     fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         TryGetMut::try_get_mut(self.values.as_mut_slice(), index)
     }
@@ -369,21 +370,21 @@ where
     #[inline(always)]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { GetManyMut::get_many_unchecked_mut(self.values.as_mut_slice(), indices) }
     }
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetManyMut::try_get_many_mut(self.values.as_mut_slice(), indices)
     }
     #[inline(always)]
     fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Option<[Self::RefMut<'a>; N]>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetManyMut::get_many_mut(self.values.as_mut_slice(), indices)
     }
@@ -400,7 +401,7 @@ impl<T, A: Allocator> First<usize> for NonEmptyVec<T, A> {
 impl<T, A: Allocator> FirstMut<usize> for NonEmptyVec<T, A> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         Some(NonEmptyVec::first_mut(self))
     }
@@ -416,7 +417,7 @@ impl<T, A: Allocator> Last<usize> for NonEmptyVec<T, A> {
 impl<T, A: Allocator> LastMut<usize> for NonEmptyVec<T, A> {
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         Some(NonEmptyVec::last_mut(self))
     }

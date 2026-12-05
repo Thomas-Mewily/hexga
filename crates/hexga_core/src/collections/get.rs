@@ -65,12 +65,12 @@ pub trait GetMut<Idx>: Get<Idx> + CollectionIndexMut<Idx> {
     /// Returns a mutable reference to the value.
     fn get_mut<'a>(&'a mut self, index: Idx) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
     #[inline(always)]
     #[track_caller]
     fn get_mut_or_panic<'a>(&'a mut self, index: Idx) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(index).expect("invalid index")
     }
@@ -79,7 +79,7 @@ pub trait GetMut<Idx>: Get<Idx> + CollectionIndexMut<Idx> {
     #[track_caller]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: Idx) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(index).expect("invalid index")
     }
@@ -89,9 +89,9 @@ pub trait GetMut<Idx>: Get<Idx> + CollectionIndexMut<Idx> {
     /// This operation is an [`involution`](https://en.wikipedia.org/wiki/Involution_(mathematics)):
     /// Replacing a value twice (first with a new value, then with the previously returned value) leaves the collection unchanged.
     #[inline(always)]
-    fn replace(&mut self, index: Idx, value: Self::Output) -> Option<Self::Output>
+    fn replace(&mut self, index: Idx, value: Self::OutputMut) -> Option<Self::OutputMut>
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         self.get_mut(index).map(|mut dest| core::mem::replace(&mut *dest, value))
     }
@@ -101,9 +101,9 @@ pub trait GetMut<Idx>: Get<Idx> + CollectionIndexMut<Idx> {
     /// Replacing a value twice (first with a new value, then with the previously returned value) leaves the collection unchanged.
     #[inline(always)]
     #[track_caller]
-    fn replace_or_panic(&mut self, index: Idx, value: Self::Output) -> Self::Output
+    fn replace_or_panic(&mut self, index: Idx, value: Self::OutputMut) -> Self::OutputMut
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         self.replace(index, value).expect("invalid index")
     }
@@ -113,9 +113,9 @@ pub trait GetMut<Idx>: Get<Idx> + CollectionIndexMut<Idx> {
     /// Replacing a value twice (first with a new value, then with the previously returned value) leaves the collection unchanged.
     #[inline(always)]
     #[track_caller]
-    unsafe fn replace_unchecked(&mut self, index: Idx, value: Self::Output) -> Self::Output
+    unsafe fn replace_unchecked(&mut self, index: Idx, value: Self::OutputMut) -> Self::OutputMut
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         let mut dest = unsafe { self.get_unchecked_mut(index) };
         core::mem::replace(&mut *dest, value)
@@ -123,27 +123,27 @@ pub trait GetMut<Idx>: Get<Idx> + CollectionIndexMut<Idx> {
 
     /// Set the value and drop the previous one.
     #[inline(always)]
-    fn set(&mut self, index: Idx, value: Self::Output) -> bool
+    fn set(&mut self, index: Idx, value: Self::OutputMut) -> bool
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         self.replace(index, value).map(|_| ()).is_some()
     }
     /// Set the value and drop the previous one.
     #[inline(always)]
     #[track_caller]
-    fn set_or_panic(&mut self, index: Idx, value: Self::Output) -> &mut Self
+    fn set_or_panic(&mut self, index: Idx, value: Self::OutputMut) -> &mut Self
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         assert!(self.set(index, value), "invalid index");
         self
     }
     #[inline(always)]
     #[track_caller]
-    unsafe fn set_unchecked(&mut self, index: Idx, value: Self::Output) -> &mut Self
+    unsafe fn set_unchecked(&mut self, index: Idx, value: Self::OutputMut) -> &mut Self
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         unsafe { self.replace_unchecked(index, value) };
         self
@@ -156,25 +156,25 @@ pub trait TryGetMut<Idx>: TryGet<Idx> + GetMut<Idx> {
     /// Returns a mutable reference to the value.
     fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 
     /// Replace the value and return the old one.
     ///
     /// This operation is an [`involution`](https://en.wikipedia.org/wiki/Involution_(mathematics)):
     /// Replacing a value twice (first with a new value, then with the previously returned value) leaves the collection unchanged.
     #[inline(always)]
-    fn try_replace(&mut self, index: Idx, value: Self::Output) -> Result<Self::Output, Self::Error>
+    fn try_replace(&mut self, index: Idx, value: Self::OutputMut) -> Result<Self::OutputMut, Self::Error>
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         self.try_get_mut(index).map(|mut dest| core::mem::replace(&mut *dest, value))
     }
 
     /// Set the value and drop the previous one.
     #[inline(always)]
-    fn try_set(&mut self, index: Idx, value: Self::Output) -> Result<(), Self::Error>
+    fn try_set(&mut self, index: Idx, value: Self::OutputMut) -> Result<(), Self::Error>
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         self.try_replace(index, value).map(|_| ())
     }
@@ -188,14 +188,14 @@ pub trait GetManyMut<Idx>: GetMut<Idx> {
     #[doc(alias = "get_disjoint_mut")]
     fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Option<[Self::RefMut<'a>; N]>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.try_get_many_mut(indices).ok()
     }
 
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 
     /// Returns mutable guards for multiple values.
     /// All values that can be accessed with the indices must be disjoint.
@@ -204,7 +204,7 @@ pub trait GetManyMut<Idx>: GetMut<Idx> {
     #[doc(alias = "get_disjoint_mut_or_panic")]
     fn get_many_mut_or_panic<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_many_mut(indices).expect("invalid index")
     }
@@ -216,7 +216,7 @@ pub trait GetManyMut<Idx>: GetMut<Idx> {
     #[doc(alias = "get_disjoint_unchecked_mut")]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_many_mut(indices).expect("invalid index")
     }
@@ -229,7 +229,7 @@ pub trait GetManyMut<Idx>: GetMut<Idx> {
     #[inline(always)]
     fn swap(&mut self, a: Idx, b: Idx) -> bool
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         self.get_many_mut([a, b]).map(|[mut a, mut b]| core::mem::swap(&mut *a, &mut *b)).is_some()
     }
@@ -242,7 +242,7 @@ pub trait GetManyMut<Idx>: GetMut<Idx> {
     #[track_caller]
     fn swap_or_panic(&mut self, a: Idx, b: Idx)
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         assert!(self.swap(a, b), "invalid index")
     }
@@ -255,7 +255,7 @@ pub trait GetManyMut<Idx>: GetMut<Idx> {
     #[track_caller]
     unsafe fn swap_unchecked(&mut self, a: Idx, b: Idx)
     where
-        Self::Output: Sized,
+        Self::OutputMut: Sized,
     {
         let [mut a, mut b] = unsafe { self.get_many_unchecked_mut([a, b]) };
         core::mem::swap(&mut *a, &mut *b);
@@ -358,20 +358,20 @@ mod wrap_std_nightly_only_feature_to_stay_in_stable {
             {
                 #[inline(always)]
                 fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [$type_name; N]) -> Option<[Self::RefMut<'a>; N]>
-                 where Self::Output: 'a{
+                 where Self::OutputMut: 'a{
                     <[T]>::get_disjoint_mut(self, indices).ok()
                 }
 
                 #[inline(always)]
                 fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [$type_name; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
-                 where Self::Output: 'a{
+                 where Self::OutputMut: 'a{
                     <[T]>::get_disjoint_mut(self, indices)
                 }
 
                 #[inline(always)]
                 #[track_caller]
                 unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [$type_name; N]) -> [Self::RefMut<'a>; N]
-                where Self::Output: 'a {
+                where Self::OutputMut: 'a {
                     unsafe { <[T]>::get_disjoint_unchecked_mut(self, indices) }
                 }
             }
@@ -450,6 +450,7 @@ impl<T, E> CollectionIndex<ResultOk> for Result<T, E> {
         Self: 'a;
 }
 impl<T, E> CollectionIndexMut<ResultOk> for Result<T, E> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut T
     where
@@ -494,6 +495,7 @@ impl<T, E> CollectionIndex<ResultErr> for Result<T, E> {
         Self: 'a;
 }
 impl<T, E> CollectionIndexMut<ResultErr> for Result<T, E> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut E
     where
@@ -644,7 +646,7 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: Idx) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(index)
     }
@@ -652,7 +654,7 @@ where
     #[track_caller]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: Idx) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { self.get_unchecked_mut(index) }
     }
@@ -665,7 +667,7 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: Idx) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         (*self).get_mut(index)
     }
@@ -673,7 +675,7 @@ where
     #[track_caller]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: Idx) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { (*self).get_unchecked_mut(index) }
     }
@@ -686,7 +688,7 @@ where
     #[inline(always)]
     fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let len = self.len();
         self.get_mut(index.clone()).ok_or(IndexOutOfBounds { index, bound: 0..len })
@@ -699,7 +701,7 @@ where
     [T]: CollectionMut<Idx::Output>,
 {
     #[inline(always)]
-    fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error> where Self::Output: 'a { (**self).try_get_mut(index) }
+    fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error> where Self::OutputMut: 'a { (**self).try_get_mut(index) }
 }
 */
 impl<'s, Idx, T> TryGetMut<Idx> for &'s mut [T]
@@ -710,7 +712,7 @@ where
     #[inline(always)]
     fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         (**self).try_get_mut(index)
     }
@@ -722,15 +724,15 @@ where
     [T]: CollectionMut<Idx::Output>,
 {
     #[inline(always)]
-    fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Option<[Self::RefMut<'a>; N]>  where Self::Output: 'a{ self.get_disjoint_mut(indices).ok() }
+    fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Option<[Self::RefMut<'a>; N]>  where Self::OutputMut: 'a{ self.get_disjoint_mut(indices).ok() }
 
     #[inline(always)]
-    fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>  where Self::Output: 'a{ self.get_disjoint_mut(indices) }
+    fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>  where Self::OutputMut: 'a{ self.get_disjoint_mut(indices) }
 
     #[inline(always)]
     #[track_caller]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> [Self::RefMut<'a>; N]
-    where Self::Output: 'a {
+    where Self::OutputMut: 'a {
         unsafe { self.get_disjoint_unchecked_mut(indices) }
     }
 }
@@ -744,7 +746,7 @@ where
     #[inline(always)]
     fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Option<[Self::RefMut<'a>; N]>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         <[T] as GetManyMut<Idx>>::get_many_mut(*self, indices)
     }
@@ -752,7 +754,7 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         (*self).try_get_many_mut(indices)
     }
@@ -761,7 +763,7 @@ where
     #[track_caller]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { (*self).get_many_unchecked_mut(indices) }
     }
@@ -841,7 +843,7 @@ where
     #[inline(always)]
     fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         TryGetMut::try_get_mut(self.as_mut_slice(), index)
     }
@@ -851,11 +853,12 @@ impl<Idx, T, const N: usize> CollectionIndexMut<Idx> for [T; N]
 where
     [T]: CollectionIndexMut<Idx>,
 {
+    type OutputMut = <[T] as CollectionIndexMut<Idx>>::OutputMut;
     type RefMut<'a>
         = <[T] as CollectionIndexMut<Idx>>::RefMut<'a>
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<Idx, T, const N: usize> GetMut<Idx> for [T; N]
 where
@@ -864,14 +867,14 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: Idx) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetMut::get_mut(self.as_mut_slice(), index)
     }
     #[inline(always)]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: Idx) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { GetMut::get_unchecked_mut(self.as_mut_slice(), index) }
     }
@@ -883,7 +886,7 @@ where
     #[inline(always)]
     fn get_many_mut<'a, const N2: usize>(&'a mut self, indices: [Idx; N2]) -> Option<[Self::RefMut<'a>; N2]>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetManyMut::get_many_mut(self.as_mut_slice(), indices)
     }
@@ -891,7 +894,7 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N2: usize>(&'a mut self, indices: [Idx; N2]) -> Result<[Self::RefMut<'a>; N2], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetManyMut::try_get_many_mut(self.as_mut_slice(), indices)
     }
@@ -900,7 +903,7 @@ where
     #[track_caller]
     unsafe fn get_many_unchecked_mut<'a, const N2: usize>(&'a mut self, indices: [Idx; N2]) -> [Self::RefMut<'a>; N2]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { GetManyMut::get_many_unchecked_mut(self.as_mut_slice(), indices) }
     }
@@ -978,7 +981,7 @@ where
     #[inline(always)]
     fn try_get_mut<'a>(&'a mut self, index: Idx) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         TryGetMut::try_get_mut(self.as_mut_slice(), index)
     }
@@ -987,11 +990,12 @@ impl<Idx, T, A: Allocator> CollectionIndexMut<Idx> for Vec<T, A>
 where
     [T]: CollectionIndexMut<Idx>,
 {
+    type OutputMut = <[T] as CollectionIndexMut<Idx>>::OutputMut;
     type RefMut<'a>
         = <[T] as CollectionIndexMut<Idx>>::RefMut<'a>
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<Idx, T, A: Allocator> GetMut<Idx> for Vec<T, A>
 where
@@ -1000,14 +1004,14 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: Idx) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetMut::get_mut(self.as_mut_slice(), index)
     }
     #[inline(always)]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: Idx) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { GetMut::get_unchecked_mut(self.as_mut_slice(), index) }
     }
@@ -1020,7 +1024,7 @@ where
     #[inline(always)]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { GetManyMut::get_many_unchecked_mut(self.as_mut_slice(), indices) }
     }
@@ -1028,14 +1032,14 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetManyMut::try_get_many_mut(self.as_mut_slice(), indices)
     }
     #[inline(always)]
     fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [Idx; N]) -> Option<[Self::RefMut<'a>; N]>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         GetManyMut::get_many_mut(self.as_mut_slice(), indices)
     }
@@ -1087,24 +1091,25 @@ impl<T> TryGetMut<usize> for VecDeque<T> {
     #[inline(always)]
     fn try_get_mut<'a>(&'a mut self, index: usize) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let len = self.len();
         self.get_mut(index).ok_or(IndexOutOfBounds { index, bound: 0..len })
     }
 }
 impl<T> CollectionIndexMut<usize> for VecDeque<T> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Self::Output
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<T> GetMut<usize> for VecDeque<T> {
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: usize) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(index)
     }
@@ -1115,7 +1120,7 @@ impl<T> GetManyMut<usize> for VecDeque<T> {
     #[inline(always)]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [usize; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe {
             // Can probably be improved using `self.as_mut_slices()`
@@ -1125,14 +1130,14 @@ impl<T> GetManyMut<usize> for VecDeque<T> {
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [usize; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.make_contiguous().try_get_many_mut(indices)
     }
     #[inline(always)]
     fn get_many_mut<'a, const N: usize>(&'a mut self, indices: [usize; N]) -> Option<[Self::RefMut<'a>; N]>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.make_contiguous().get_many_mut(indices)
     }
@@ -1200,6 +1205,7 @@ macro_rules! impl_str_range_access
         }
         impl CollectionIndexMut<$idx> for str
         {
+            type OutputMut = Self::Output;
             type RefMut<'a> = &'a mut str where Self: 'a;
         }
         impl Get<$idx> for str
@@ -1275,11 +1281,12 @@ impl<Idx> CollectionIndexMut<Idx> for String
 where
     str: CollectionIndexMut<Idx>,
 {
+    type OutputMut = <str as CollectionIndexMut<Idx>>::OutputMut;
     type RefMut<'a>
         = <str as CollectionIndexMut<Idx>>::RefMut<'a>
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 
 macro_rules! forward_str_access
@@ -1405,7 +1412,7 @@ where
     fn try_get_mut<'a>(&'a mut self, key: &Q) -> Result<Self::RefMut<'a>, Self::Error>
     where
         K: Borrow<Q>,
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(key).ok_or_else(|| MissingKey::new(key.clone()))
     }
@@ -1418,11 +1425,12 @@ where
     K: Eq + Hash,
     S: BuildHasher,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut V
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 #[cfg(feature = "std")]
 impl<K, V, S, Q> GetMut<&Q> for HashMap<K, V, S>
@@ -1436,7 +1444,7 @@ where
     fn get_mut<'a>(&'a mut self, k: &Q) -> Option<Self::RefMut<'a>>
     where
         K: Borrow<Q>,
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(k)
     }
@@ -1453,7 +1461,7 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, keys: [&Q; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         // I wanted to check this is the get_many_mut fail, but the borrow checker is complaining for no reason about self being already borrowed.
         for k in keys {
@@ -1471,7 +1479,7 @@ where
 
     fn get_many_mut<'a, const N: usize>(&'a mut self, keys: [&Q; N]) -> Option<[Self::RefMut<'a>; N]>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
         // [Option<T>, N] to Option<[T;N]> (same for result)
@@ -1551,7 +1559,7 @@ where
 {
     fn try_get_mut<'a>(&'a mut self, index: &Q) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(index).ok_or_else(|| MissingKey::new(index.clone()))
     }
@@ -1562,11 +1570,12 @@ where
     Q: ?Sized + Ord,
     K: Ord,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut V
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<K, V, Q> GetMut<&Q> for BTreeMap<K, V>
 where
@@ -1578,7 +1587,7 @@ where
     fn get_mut<'a>(&'a mut self, k: &Q) -> Option<Self::RefMut<'a>>
     where
         K: Borrow<Q>,
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(k)
     }

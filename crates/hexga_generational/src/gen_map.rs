@@ -628,11 +628,12 @@ where
     Gen: GenerationalIndex,
     S: Get<&'a Q, Output = GenIDOf<V, Gen>>,
 {
+    type OutputMut = Self::Output;
     type RefMut<'b>
         = &'b mut V
     where
         Self: 'b,
-        Self::Output: 'b;
+        Self::OutputMut: 'b;
 }
 impl<'a, Q, K, V, Gen, S> GetMut<&'a Q> for GenMapOf<K, V, Gen, S>
 where
@@ -644,7 +645,7 @@ where
     #[inline(always)]
     fn get_mut<'b>(&'b mut self, index: &'a Q) -> Option<Self::RefMut<'b>>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         let id = *self.search.get(index)?;
         self.values.get_mut(id.typed()).map(|entry| &mut entry.value)
@@ -674,7 +675,7 @@ where
 {
     fn try_get_mut<'b>(&'b mut self, index: &'a Q) -> Result<Self::RefMut<'b>, Self::Error>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.get_mut(index).ok_or_else(|| MissingKey::new(index.clone()))
     }
@@ -685,11 +686,12 @@ where
     K: Clone,
     Gen: GenerationalIndex,
 {
+    type OutputMut = Self::Output;
     type RefMut<'b>
         = &'b mut V
     where
         Self: 'b,
-        Self::Output: 'b;
+        Self::OutputMut: 'b;
 }
 impl<K, V, Gen, S> GetMut<GenIDOf<V, Gen>> for GenMapOf<K, V, Gen, S>
 where
@@ -699,7 +701,7 @@ where
     #[inline(always)]
     fn get_mut<'b>(&'b mut self, index: GenIDOf<V, Gen>) -> Option<Self::RefMut<'b>>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.values.get_mut(index.typed()).map(|entry| &mut entry.value)
     }
@@ -708,7 +710,7 @@ where
     #[track_caller]
     unsafe fn get_unchecked_mut<'b>(&'b mut self, index: GenIDOf<V, Gen>) -> Self::RefMut<'b>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         &mut unsafe { self.values.get_unchecked_mut(index.typed()) }.value
     }
@@ -719,11 +721,12 @@ where
     K: Clone,
     Gen: GenerationalIndex,
 {
+    type OutputMut = Self::Output;
     type RefMut<'b>
         = &'b mut V
     where
         Self: 'b,
-        Self::Output: 'b;
+        Self::OutputMut: 'b;
 }
 impl<K, V, Gen, S> GetMut<UntypedGenIDOf<Gen>> for GenMapOf<K, V, Gen, S>
 where
@@ -733,7 +736,7 @@ where
     #[inline(always)]
     fn get_mut<'b>(&'b mut self, index: UntypedGenIDOf<Gen>) -> Option<Self::RefMut<'b>>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.values.get_mut(index.typed()).map(|entry| &mut entry.value)
     }
@@ -742,7 +745,7 @@ where
     #[track_caller]
     unsafe fn get_unchecked_mut<'b>(&'b mut self, index: UntypedGenIDOf<Gen>) -> Self::RefMut<'b>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         &mut unsafe { self.values.get_unchecked_mut(index.typed()) }.value
     }
@@ -778,7 +781,7 @@ where
 {
     fn try_get_mut<'b>(&'b mut self, index: GenIDOf<V, Gen>) -> Result<Self::RefMut<'b>, Self::Error>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.values.try_get_mut(index.typed()).map(|entry| &mut entry.value)
     }
@@ -791,7 +794,7 @@ where
     #[inline(always)]
     fn try_get_mut<'b>(&'b mut self, index: UntypedGenIDOf<Gen>) -> Result<Self::RefMut<'b>, Self::Error>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.try_get_mut(index.typed())
     }
@@ -804,7 +807,7 @@ where
 {
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [GenIDOf<V, Gen>; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.values
             .try_get_many_mut(indices.map(|i| i.typed()))
@@ -815,7 +818,7 @@ where
     #[track_caller]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [GenIDOf<V, Gen>; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { self.values.get_many_unchecked_mut(indices.map(|i| i.typed())) }.map(|entry| &mut entry.value)
     }
@@ -828,7 +831,7 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [UntypedGenIDOf<Gen>; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.try_get_many_mut(indices.map(|i| i.typed()))
     }
@@ -837,7 +840,7 @@ where
     #[track_caller]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [UntypedGenIDOf<Gen>; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { self.get_many_unchecked_mut(indices.map(|i| i.typed())) }
     }

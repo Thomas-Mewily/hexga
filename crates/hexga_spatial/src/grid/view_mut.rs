@@ -337,7 +337,7 @@ where
     #[inline(always)]
     fn try_get_mut<'b>(&'b mut self, index: P) -> Result<Self::RefMut<'b>, Self::Error>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.grid.try_get_mut(index.into() + self.rect.pos)
     }
@@ -349,11 +349,12 @@ where
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
+    type OutputMut = <G as CollectionIndexMut<Vector<Idx, N>>>::OutputMut;
     type RefMut<'b>
         = <G as CollectionIndexMut<Vector<Idx, N>>>::RefMut<'b>
     where
         Self: 'b,
-        Self::Output: 'b;
+        Self::OutputMut: 'b;
 }
 impl<'a, P, G, T, Idx, const N: usize> GetMut<P> for GridViewMut<'a, G, T, Idx, N>
 where
@@ -364,7 +365,7 @@ where
     #[inline(always)]
     fn get_mut<'b>(&'b mut self, index: P) -> Option<Self::RefMut<'b>>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.grid.get_mut(index.into() + self.rect.pos)
     }
@@ -372,7 +373,7 @@ where
     #[track_caller]
     unsafe fn get_unchecked_mut<'b>(&'b mut self, index: P) -> Self::RefMut<'b>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         unsafe { self.grid.get_unchecked_mut(index.into() + self.rect.pos) }
     }
@@ -399,14 +400,14 @@ where
 {
     fn try_get_many_mut<'b, const N2: usize>(&'b mut self, indices: [P; N2]) -> Result<[Self::RefMut<'b>; N2], ManyMutError>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.grid.try_get_many_mut(indices.map(|idx| idx.into() + self.rect.pos))
     }
     #[inline(always)]
     fn get_many_mut<'b, const N2: usize>(&'b mut self, indices: [P; N2]) -> Option<[Self::RefMut<'b>; N2]>
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.grid.try_get_many_mut(indices.map(|idx| idx.into() + self.rect.pos)).ok()
     }
@@ -414,7 +415,7 @@ where
     #[track_caller]
     unsafe fn get_many_unchecked_mut<'b, const N2: usize>(&'b mut self, indices: [P; N2]) -> [Self::RefMut<'b>; N2]
     where
-        Self::Output: 'b,
+        Self::OutputMut: 'b,
     {
         self.grid.get_many_mut(indices.map(|idx| idx.into() + self.rect.pos)).expect("invalid index")
     }

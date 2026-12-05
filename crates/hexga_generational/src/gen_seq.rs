@@ -1796,11 +1796,12 @@ where
     C: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]>,
     Gen: GenerationalIndex,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Self::Output
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<T, Gen, C> GetMut<usize> for GenSeq<T, Gen, C>
 where
@@ -1810,7 +1811,7 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: usize) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut_from_index(index)
     }
@@ -1822,7 +1823,7 @@ where
 {
     fn try_get_mut<'a>(&'a mut self, index: usize) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let len = self.len();
         self.get_mut_from_index(index).ok_or_else(|| IndexOutOfBounds::new(index, 0..len))
@@ -1880,7 +1881,7 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [usize; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let entries = get_many_entries_mut(self.values.as_mut(), indices)?;
         if entries.iter().any(|entry| entry.is_vacant()) {
@@ -1893,7 +1894,7 @@ where
     #[track_caller]
     unsafe fn get_many_unchecked_mut<'a, const N: usize>(&'a mut self, indices: [usize; N]) -> [Self::RefMut<'a>; N]
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe { self.values.as_mut().get_many_unchecked_mut(indices).map(|v| v.value_mut().unwrap()) }
     }
@@ -1904,11 +1905,12 @@ where
     C: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]>,
     Gen: GenerationalIndex,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Self::Output
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<T, Gen, C> GetMut<GenIDOf<T, Gen>> for GenSeq<T, Gen, C>
 where
@@ -1918,7 +1920,7 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: GenIDOf<T, Gen>) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(index)
     }
@@ -1930,7 +1932,7 @@ where
 {
     fn try_get_mut<'a>(&'a mut self, id: GenIDOf<T, Gen>) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let len = self.len();
         match self.get_entry_mut_from_index(id.index()) {
@@ -1961,7 +1963,7 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [GenIDOf<T, Gen>; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let entries = get_many_entries_mut(self.values.as_mut(), indices.map(|id| id.index()))?;
         if entries.iter().zip(indices).any(|(entry, id)| entry.is_vacant() || entry.generation() != id.generation()) {
@@ -1976,11 +1978,12 @@ where
     C: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]>,
     Gen: GenerationalIndex,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Self::Output
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<T, Gen, C> GetMut<UntypedGenIDOf<Gen>> for GenSeq<T, Gen, C>
 where
@@ -1990,7 +1993,7 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: UntypedGenIDOf<Gen>) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.get_mut(index.typed::<T>())
     }
@@ -2003,7 +2006,7 @@ where
     #[inline(always)]
     fn try_get_mut<'a>(&'a mut self, id: UntypedGenIDOf<Gen>) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.try_get_mut(id.typed::<T>())
     }
@@ -2017,7 +2020,7 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [UntypedGenIDOf<Gen>; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.try_get_many_mut(indices.map(|idx| idx.typed::<T>()))
     }

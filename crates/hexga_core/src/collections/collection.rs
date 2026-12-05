@@ -29,10 +29,11 @@ pub trait CollectionIndex<Idx> {
 }
 
 pub trait CollectionIndexMut<Idx>: CollectionIndex<Idx> {
-    type RefMut<'a>: DerefMut<Target = Self::Output>
+    type OutputMut: ?Sized;
+    type RefMut<'a>: DerefMut<Target = Self::OutputMut>
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 
 impl<Output: ?Sized, S: ?Sized> Collection<Output> for &S
@@ -96,11 +97,12 @@ impl<Idx, S: ?Sized> CollectionIndexMut<Idx> for &mut S
 where
     S: CollectionIndexMut<Idx>,
 {
+    type OutputMut = <S as CollectionIndexMut<Idx>>::OutputMut;
     type RefMut<'a>
         = <S as CollectionIndexMut<Idx>>::RefMut<'a>
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 
 impl<T> Collection<T> for [T] {
@@ -150,6 +152,7 @@ where
     Idx: SliceIndex<[T]>,
     [T]: CollectionMut<Idx::Output>,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Idx::Output
     where
@@ -181,6 +184,7 @@ impl<T> CollectionIndex<()> for Option<T> {
         T: 'a;
 }
 impl<T> CollectionIndexMut<()> for Option<T> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = <Self as CollectionMut<T>>::RefMut<'a>
     where
@@ -212,6 +216,7 @@ impl<T> CollectionIndex<usize> for LinkedList<T> {
         T: 'a;
 }
 impl<T> CollectionIndexMut<usize> for LinkedList<T> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = <Self as CollectionMut<T>>::RefMut<'a>
     where
@@ -243,6 +248,7 @@ impl<T: Ord> CollectionIndex<()> for BinaryHeap<T> {
         T: 'a;
 }
 impl<T: Ord> CollectionIndexMut<()> for BinaryHeap<T> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = <Self as CollectionMut<T>>::RefMut<'a>
     where

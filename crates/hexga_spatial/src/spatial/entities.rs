@@ -495,11 +495,12 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut E::Value
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 /// The value of the entity: its rectangle changes with [`SpatialEntitiesOf::set_rect`].
 impl<E, P, const N: usize, A, Gen, Storage> Get<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
@@ -528,7 +529,7 @@ where
 {
     fn get_mut<'a>(&'a mut self, id: GenIDOf<E, Gen>) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.entities.get_mut(id).map(|entity| entity.value_mut())
     }
@@ -543,7 +544,7 @@ where
 {
     fn try_get_many_mut<'a, const K: usize>(&'a mut self, ids: [GenIDOf<E, Gen>; K]) -> Result<[Self::RefMut<'a>; K], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let entities = self.entities.try_get_many_values_mut(ids)?;
         Ok(entities.map(|entity| entity.value_mut()))

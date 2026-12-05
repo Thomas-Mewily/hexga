@@ -486,7 +486,7 @@ where
 {
     fn try_get_mut<'a>(&'a mut self, index: P) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let i = index.into();
         let size = self.size();
@@ -499,11 +499,12 @@ where
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut Self::Output
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GetMut<P> for GridOf<T, Idx, N, B, F, S, A>
 where
@@ -514,7 +515,7 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, pos: P) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.position_to_index(pos.into()).map(|i| unsafe { self.values_mut().get_unchecked_mut(i) })
     }
@@ -522,7 +523,7 @@ where
     #[inline(always)]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, pos: P) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         unsafe {
             let idx = self.position_to_index_unchecked(pos.into());
@@ -540,7 +541,7 @@ where
     #[inline(always)]
     fn try_get_many_mut<'a, const N2: usize>(&'a mut self, indices: [P; N2]) -> Result<[Self::RefMut<'a>; N2], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
         let indices = indices.map(|pos| self.position_to_index(pos.into()));
@@ -553,7 +554,7 @@ where
 
     fn get_many_mut<'a, const N2: usize>(&'a mut self, indices: [P; N2]) -> Option<[Self::RefMut<'a>; N2]>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
         let indices = indices.map(|pos| self.position_to_index(pos.into()));

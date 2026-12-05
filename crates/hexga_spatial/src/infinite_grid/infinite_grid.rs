@@ -273,11 +273,12 @@ where
     Idx: InfiniteGridIdx,
     S: InfiniteStorage,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut T
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 
 /// `None` for an empty position.
@@ -318,7 +319,7 @@ where
 {
     fn get_mut<'a>(&'a mut self, pos: P) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.store.get_mut(pos.into()).map(StoreOf::<T, Idx, N, S>::to_mut)
     }
@@ -331,7 +332,7 @@ where
 {
     fn try_get_mut<'a>(&'a mut self, pos: P) -> Result<Self::RefMut<'a>, Self::Error>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let pos = pos.into();
         self.get_mut(pos).ok_or_else(|| MissingKey::new(pos))
@@ -346,7 +347,7 @@ where
 {
     fn try_get_many_mut<'a, const K: usize>(&'a mut self, positions: [P; K]) -> Result<[Self::RefMut<'a>; K], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         self.store.try_get_many_mut(positions.map(Into::into)).map(|values| values.map(StoreOf::<T, Idx, N, S>::to_mut))
     }

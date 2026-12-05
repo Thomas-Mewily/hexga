@@ -200,11 +200,12 @@ where
     C: CollectionIndexMut<B::Target>,
     I: Into<B::Source>,
 {
+    type OutputMut = C::OutputMut;
     type RefMut<'a>
         = C::RefMut<'a>
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 
 impl<I, C, B, Ctx> Get<I> for BijectiveCollection<C, B, Ctx>
@@ -240,7 +241,7 @@ where
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: I) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let target = B::to_target(&self.ctx, index.into())?;
         self.values.get_mut(target)
@@ -250,7 +251,7 @@ where
     #[track_caller]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: I) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let target = unsafe { B::to_target_unchecked(&self.ctx, index.into()) };
         unsafe { self.values.get_unchecked_mut(target) }

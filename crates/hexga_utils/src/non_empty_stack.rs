@@ -339,7 +339,7 @@ impl<T, A: Allocator> First<usize> for NonEmptyStack<T, A> {
 impl<T, A: Allocator> FirstMut<usize> for NonEmptyStack<T, A> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         Some(self.deref_mut())
     }
@@ -402,17 +402,18 @@ impl<T, A: Allocator> Index<usize> for NonEmptyStack<T, A> {
     }
 }
 impl<T, A: Allocator> CollectionIndexMut<usize> for NonEmptyStack<T, A> {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut T
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<T, A: Allocator> GetMut<usize> for NonEmptyStack<T, A> {
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: usize) -> Option<Self::RefMut<'a>>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         if index == self.len() - 1 {
             Some(&mut self.last)
@@ -423,7 +424,7 @@ impl<T, A: Allocator> GetMut<usize> for NonEmptyStack<T, A> {
     #[inline(always)]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: usize) -> Self::RefMut<'a>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         if index == self.len() - 1 {
             &mut self.last
@@ -442,7 +443,7 @@ impl<T, A: Allocator> IndexMut<usize> for NonEmptyStack<T, A> {
 impl<T, A: Allocator> GetManyMut<usize> for NonEmptyStack<T, A> {
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [usize; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
-        Self::Output: 'a,
+        Self::OutputMut: 'a,
     {
         let len = self.len();
         if indices.iter().any(|&i| i >= len) {

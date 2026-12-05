@@ -223,11 +223,12 @@ impl<T, Idx, const N: usize, const SIZE: usize> CollectionIndexMut<Vector<Idx, N
 where
     Idx: InfiniteGridIdx,
 {
+    type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut T
     where
         Self: 'a,
-        Self::Output: 'a;
+        Self::OutputMut: 'a;
 }
 impl<T, Idx, const N: usize, const SIZE: usize> Length for ChunkStore<T, Idx, N, SIZE> {
     fn len(&self) -> usize {
