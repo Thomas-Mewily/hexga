@@ -31,7 +31,7 @@ const MAX_MOVER_SIZE: float = 1.8;
 /// before being moved in the index.
 const MOVER_SPEED: float = 1.;
 /// The seconds a rectangle stays still after a collision.
-const COLLISION_PAUSE: float = 0.1;
+const COLLISION_PAUSE: float = 0.0;
 /// The seconds a rectangle fades from red back to its color after a collision.
 const COLLISION_FLASH: float = 1.;
 /// Two rectangles closer than this on an axis are not side by side (a float rounded after a contact).

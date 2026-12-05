@@ -21,6 +21,9 @@ pub trait InsertV2<K, V = ()>
 }
 */
 
+/// Insert for associative container like [`HashMap`], [`HashSet`], [`BTreeMap`], [`BTreeSet`].
+/// 
+/// (Not designed to return an internal ID because the Key is the only ID)
 pub trait Insert<K, V = ()> {
     /// Insert the (key, value), and return the old value
     fn insert(&mut self, key: K, value: V) -> Option<V>;
