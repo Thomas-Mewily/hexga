@@ -3,6 +3,7 @@ use std::{ops::{Deref, DerefMut}};
 use hexga_core::prelude::{___, Clear, CollectionIndex, CollectionIndexMut, Get, GetManyMut, GetMut};
 use hexga_core::iter::IntoIterator;
 pub use hexga_math::prelude::*;
+use hexga_math::distance::{DistanceEuclideManhattan, ShapeWithDistance};
 use hexga_utils::dirty::{IsDirty, SetDirty};
 
 pub mod prelude {
@@ -29,7 +30,7 @@ pub trait ISpatialIterMove<'a, S, K, V, H, T, const N: usize>
 /// The shape of an entry: where it is.
 ///
 /// A grid cell is a [`Rectangle`] of size one, a spatial entity a [`Rectangle`].
-pub trait SpatialHitbox<T, const N: usize>: GetRectangle<T, N>
+pub trait SpatialHitbox<T, const N: usize>: GetRectangle<T, N> + Distance<Output = T>
 where
     T: Number,
 {
@@ -45,8 +46,9 @@ where
         self.bounding_box().expand(self.extra_margin())
     }
 }
-impl<T, const N: usize> SpatialHitbox<T, N> for Rectangle<T, N> where T: Number {}
-impl<T, const N: usize> SpatialHitbox<T, N> for MinMax<T, N> where T: Number {}
+impl<T, const N: usize> SpatialHitbox<T, N> for Rectangle<T, N> where T: Number, DistanceEuclideManhattan: DistancePolicy<T> {}
+impl<T, const N: usize> SpatialHitbox<T, N> for MinMax<T, N> where T: Number, DistanceEuclideManhattan: DistancePolicy<T> {}
+impl<S, P, T, const N: usize> SpatialHitbox<T, N> for ShapeWithDistance<S, P> where T: Number, Self: GetRectangle<T, N> + Distance<Output = T> {}
 
 /// The key of an entry of a spatial structure: the position of a cell in a grid, the id of an entity in a spatial...
 pub trait SpatialKey: Copy {}
@@ -562,8 +564,8 @@ pub trait SpatialIndexMove<K, T, const N: usize>
     where T: Number, K: SpatialKey
 {
     // Panic if the slice len differ
-    fn move_many_to<H>(&mut self, id: &[K], rect: &[H], to: &[H]) where H: SpatialHitbox<T,N>;
-    fn move_to<H>(&mut self, id: K, old: H, to: H) where H: SpatialHitbox<T,N>
+    fn move_many_to<H>(&mut self, id: &[K], rect: &[H], to: &[H]) where H: GetRectangle<T,N>;
+    fn move_to<H>(&mut self, id: K, old: H, to: H) where H: GetRectangle<T,N>
     {
         self.move_many_to(&[id], &[old], &[to]);
     }

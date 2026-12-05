@@ -72,7 +72,7 @@ trait_marker!(
 
 trait_marker!(
     /// 1, +, -, *, /, %, 0, ==, min, max, clamp, mix, abs
-    NumericIdentity: Numeric + One
+    NumericIdentity: Numeric + One + HalfOrOne
 );
 
 trait_marker!(
@@ -111,7 +111,7 @@ trait_marker!(
 
 trait_marker!(
     // iX
-    IntegerSigned: PrimitiveSigned + Integer
+    IntegerSigned: PrimitiveSigned + Integer + ComponentLength
 );
 
 pub trait BitManip: Sized /*

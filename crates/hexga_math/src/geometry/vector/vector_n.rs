@@ -187,7 +187,16 @@ impl<T, const N: usize> Vector<T, N> {
         self.into_iter().sum()
     }
 
-    /// [Manhattan distance](https://fr.wikipedia.org/wiki/Distance_de_Manhattan)
+    /// [Manhattan distance](https://en.wikipedia.org/wiki/Chebyshev_distance)
+    pub fn length_tchebychev(self) -> T
+    where
+        T: PartialOrd + Copy,
+        Self: Abs<Output = Self> + Copy
+    {
+        *self.abs().max_element()
+    }
+
+    /// [Manhattan distance](https://en.wikipedia.org/wiki/Taxicab_geometry)
     pub fn length_manhattan(self) -> T
     where
         T: Numeric,
@@ -195,12 +204,16 @@ impl<T, const N: usize> Vector<T, N> {
     {
         self.abs().sum_axis()
     }
+
+    /// Euclid/Manhattan (same formula) length squared
     pub fn length_squared(self) -> T
     where
         T: Numeric,
     {
         self.into_iter().map(|v| v * v).sum()
     }
+
+
     pub fn have_length(self) -> bool
     where
         T: Zero + PartialEq,
@@ -216,6 +229,7 @@ impl<T, const N: usize> Vector<T, N> {
         self.array.into_iter().zip(other.array).fold(T::ZERO, |acc, (a, b)| acc + a * b)
     }
 
+    /* // replaced by direction_to
     /// target - self
     pub fn vector_to(self, target: Self) -> Self
     where
@@ -223,6 +237,7 @@ impl<T, const N: usize> Vector<T, N> {
     {
         target - self
     }
+     */
 
     /// Create a rectangle with the given size at position zero.
     pub fn to_rect(self) -> Rectangle<T, N>
@@ -407,29 +422,89 @@ where
     */
 }
 
+
 impl<T, const N: usize> Vector<T, N>
 where
     T: Float,
 {
-    pub fn distance_to(self, target: Self) -> T {
-        self.vector_to(target).length()
-    }
-
-    pub fn length(self) -> T {
+    pub fn length_euclid(self) -> T {
         self.length_squared().sqrt()
     }
 
-    pub fn normalize(&mut self) -> &mut Self {
+    pub fn normalize_euclid(&mut self) -> &mut Self {
         *self = self.normalized();
         self
     }
-    pub fn normalized(self) -> Self {
+
+    pub fn normalized_euclid(self) -> Self {
         if self.have_length() {
             self / Self::splat(self.length())
         } else {
             Self::ZERO
         }
     }
+}
+
+impl<T, const N: usize> Vector<T, N>
+where
+    T: ComponentLength,
+{
+    /// Euclidean length for float, Manhattan length for integer.
+    /// Also see [`Self::length_euclid`] and [`Self::length_squared`].
+    ///
+    /// ```rust
+    /// use hexga_math::prelude::*;
+    /// assert_eq!(vec2(3., -4.).length(), 5.);
+    /// assert_eq!(vec2i(3, -4).length(), 7);
+    /// ```
+    pub fn length(self) -> T {
+        T::component_length(self.array)
+    }
+
+    /// Scales `self` to a length of one, or to zero when every component is zero.
+    ///
+    /// - Float: divided by its Euclidean [Self::length].
+    /// - Integer: the component with the biggest absolute value set to its sign (`1` or `-1`), the others to zero.
+    ///
+    /// ```rust
+    /// use hexga_math::prelude::*;
+    /// let mut v = vec2(3., -4.);
+    /// v.normalize();
+    /// assert_eq!(v, vec2(0.6, -0.8));
+    ///
+    /// let mut v = vec2i(3, -4);
+    /// v.normalize();
+    /// assert_eq!(v, vec2i(0, -1));
+    ///
+    /// let mut v = vec2i(0, 0);
+    /// v.normalize();
+    /// assert_eq!(v, vec2i(0, 0));
+    /// ```
+    pub fn normalize(&mut self) -> &mut Self {
+        *self = self.normalized();
+        self
+    }
+
+    /// The vector scaled to a length of one, or zero when every component is zero.
+    ///
+    /// - Float: divided by its Euclidean [length](Self::length).
+    /// - Integer: the component with the biggest absolute value set to its sign (`1` or `-1`), the others to zero.
+    ///
+    /// ```rust
+    /// use hexga_math::prelude::*;
+    /// assert_eq!(vec2(3., -4.).normalized(), vec2(0.6, -0.8));
+    /// assert_eq!(vec2i(3, -4).normalized(), vec2i(0, -1));
+    /// assert_eq!(vec2i(0, 0).normalized(), vec2i(0, 0));
+    /// ```
+    pub fn normalized(self) -> Self {
+        Self::from_array(T::component_normalized(self.array))
+    }
+}
+
+impl<T, const N: usize> Vector<T, N>
+where
+    T: Float,
+{
 
     /// set the angle of the `(x, y)` axis
     pub fn set_angle(&mut self, angle: AngleOf<T>) -> &mut Self
@@ -458,11 +533,11 @@ where
         self
     }
 
-    pub fn vector_to_limited_by_length(self, target: Self, distance: T) -> Self
+    pub fn direction_to_limited_by_length(self, target: Self, distance: T) -> Self
     where
         T: PartialOrd,
     {
-        let dif = self.vector_to(target);
+        let dif = self.direction_to(target);
         if dif.is_zero() {
             return Self::ZERO;
         };
@@ -477,11 +552,11 @@ where
         T: PartialOrd,
         Self: AddAssign<Self>,
     {
-        if self.distance_to(target) <= distance {
+        if self.distance_to(&target) <= distance {
             *self = target;
             return true;
         }
-        let add = self.vector_to_limited_by_length(target, distance);
+        let add = self.direction_to_limited_by_length(target, distance);
         *self += add;
         add.is_zero()
     }

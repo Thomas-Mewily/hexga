@@ -477,7 +477,7 @@ pub trait FloatConst: Sized {
 /// Generalized function and constant for floating point like `f32`, `f64`...
 ///
 /// The func impl and documentation are copied from the Rust std because those are the same function, generalized in this trait
-pub trait Float: FloatConst + PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, Output = Self> + ClampUnit + Lerp<Self> + Trigo<Self> {
+pub trait Float: FloatConst + ComponentLength + PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, Output = Self> + ClampUnit + Lerp<Self> + Trigo<Self> {
     /// Archimedes' constant (π)
     const PI: Self;
 

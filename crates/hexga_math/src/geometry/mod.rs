@@ -21,6 +21,9 @@ use transform::*;
 pub mod angle;
 use angle::*;
 
+pub mod distance;
+use distance::*;
+
 pub mod coefficient;
 use coefficient::*;
 
@@ -32,6 +35,7 @@ pub(crate) mod _prelude {
         angle::prelude::*,
         circle::prelude::*,
         coefficient::prelude::*,
+        distance::prelude::*,
         line::prelude::*,
         matrix::prelude::*,
         orientation::prelude::*,
@@ -47,6 +51,7 @@ pub(crate) mod _traits {
         angle::traits::*,
         circle::traits::*,
         coefficient::traits::*,
+        distance::traits::*,
         line::traits::*,
         matrix::traits::*,
         orientation::traits::*,
