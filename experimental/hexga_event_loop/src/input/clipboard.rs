@@ -2,8 +2,11 @@ use super::*;
 use copypasta::ClipboardProvider;
 
 pub mod prelude {
-    pub(crate) use super::*;
-    pub use super::{Clipboard, Clipboardable};
+    pub use super::traits::*;
+    pub use super::Clipboard;
+}
+pub mod traits {
+    pub use super::Clipboardable;
 }
 
 pub trait Clipboardable {

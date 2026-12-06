@@ -1,5 +1,13 @@
 use super::*;
 
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::{Mouse, MouseButton, MouseClick, MouseWheel, TouchPhase};
+}
+pub mod traits {
+    pub use super::TouchPhaseExtension;
+}
+
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, PartialEq, PartialOrd, Debug)]
 pub struct MouseWheel {

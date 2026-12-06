@@ -1,5 +1,11 @@
 use super::*;
 
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::Touch;
+}
+pub mod traits {}
+
 /// Represents a touch event
 ///
 /// Every time the user touches the screen, a new [`TouchPhase::Started`] event with an unique

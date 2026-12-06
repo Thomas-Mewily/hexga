@@ -1,5 +1,12 @@
 use super::*;
 
+pub mod prelude {
+    pub use super::traits::*;
+}
+pub mod traits {
+    pub use super::{ButtonInput, MouseInput};
+}
+
 /// Reads the state of buttons during the current frame: keys ([`KeyCode`]), mouse buttons ([`MouseButton`])...
 ///
 /// Implemented by the state ([`InputState`], [`Keyboard`], [`Mouse`]...) and by a singleton like `Input` in the engine:

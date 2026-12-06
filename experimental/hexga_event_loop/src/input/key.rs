@@ -1,5 +1,13 @@
 use super::*;
 
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::{Key, KeyModifiers, KeyModifiersFlags};
+}
+pub mod traits {
+    pub use super::KeyModifiersExtension;
+}
+
 pub(crate) type WinitKeyNative = winit::keyboard::NativeKey;
 pub(crate) type WinitKeyName = winit::keyboard::NamedKey;
 pub(crate) type WinitKey<Str> = winit::keyboard::Key<Str>;

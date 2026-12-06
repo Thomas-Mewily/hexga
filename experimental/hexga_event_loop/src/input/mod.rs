@@ -30,22 +30,20 @@ pub use mouse::*;
 mod touch;
 pub use touch::*;
 
+mod trigger;
+pub use trigger::*;
+
 pub mod prelude {
-    pub use super::clipboard::Clipboard;
-    pub use super::event::{KeyAction, KeyEvent, KeyRepeat, KeyShortcut, KeyState};
-    pub use super::key::{Key, KeyModifiers, KeyModifiersFlags};
-    pub use super::keyboard::Keyboard;
-    pub use super::keycode::{KeyCode, KeyCodeNative, KeyLocation};
-    pub use super::mouse::{Mouse, MouseButton, MouseClick, MouseWheel, TouchPhase};
-    pub use super::state::InputState;
-    pub use super::touch::Touch;
     pub use super::traits::*;
+    pub use super::{
+        clipboard::prelude::*, event::prelude::*, input_trait::prelude::*, key::prelude::*, keyboard::prelude::*, keycode::prelude::*, mouse::prelude::*, state::prelude::*,
+        touch::prelude::*, trigger::prelude::*,
+    };
 }
 
 pub mod traits {
-    pub use super::clipboard::Clipboardable;
-    pub use super::event::{KeyConstants, KeyboardShortcuts};
-    pub use super::input_trait::{ButtonInput, MouseInput};
-    pub use super::key::KeyModifiersExtension;
-    pub use super::mouse::TouchPhaseExtension;
+    pub use super::{
+        clipboard::traits::*, event::traits::*, input_trait::traits::*, key::traits::*, keyboard::traits::*, keycode::traits::*, mouse::traits::*, state::traits::*,
+        touch::traits::*, trigger::traits::*,
+    };
 }

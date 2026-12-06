@@ -1,5 +1,11 @@
 use super::*;
 
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::Keyboard;
+}
+pub mod traits {}
+
 /// The state of the keyboard during a frame. Read it with [`ButtonInput<KeyCode>`].
 #[derive(Clone, PartialEq, Debug)]
 pub struct Keyboard {

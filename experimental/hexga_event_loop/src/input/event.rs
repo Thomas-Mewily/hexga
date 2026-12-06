@@ -1,5 +1,13 @@
 use super::*;
 
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::{KeyAction, KeyEvent, KeyRepeat, KeyShortcut, KeyState};
+}
+pub mod traits {
+    pub use super::{KeyConstants, KeyboardShortcuts};
+}
+
 /*
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]

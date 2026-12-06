@@ -1,5 +1,11 @@
 use super::*;
 
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::InputState;
+}
+pub mod traits {}
+
 /// The keyboard and the mouse during a frame, built from the app events.
 ///
 /// Give it every event with [`Self::handle_event`], and call [`Self::end_frame`] once the frame is done.

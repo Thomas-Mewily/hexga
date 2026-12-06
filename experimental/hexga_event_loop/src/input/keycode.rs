@@ -1,5 +1,11 @@
 use super::*;
 
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::{KeyCode, KeyCodeNative, KeyLocation};
+}
+pub mod traits {}
+
 pub(crate) type WinitKeyCode = winit::keyboard::KeyCode;
 pub(crate) type WinitKeyLocation = winit::keyboard::KeyLocation;
 pub(crate) type WinitKeyPhysical = winit::keyboard::PhysicalKey;

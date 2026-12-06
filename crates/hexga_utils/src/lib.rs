@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeSeq}
 pub mod non_empty_stack;
 pub mod non_empty_vec;
 // pub mod asset;
+pub mod trigger;
 pub mod button;
 pub use hexga_core::byte_str;
 pub mod dirty;
@@ -30,6 +31,7 @@ pub mod prelude {
     pub use super::non_empty_stack::prelude::*;
     pub use super::non_empty_vec::prelude::*;
     // pub use super::asset::*;
+    pub use super::trigger::prelude::*;
     pub use super::button::prelude::*;
     pub use super::dirty::prelude::*;
     pub use super::evolution::prelude::*;
@@ -39,6 +41,7 @@ pub mod prelude {
 }
 
 pub mod traits {
+    pub use super::trigger::traits::*;
     pub use super::button::traits::*;
     pub use super::dirty::traits::*;
     pub use super::evolution::traits::*;

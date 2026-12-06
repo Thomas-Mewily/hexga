@@ -44,6 +44,32 @@ where
     }
 }
 
+impl<B> ButtonTriggerInput<B> for Input
+where
+    InputState: ButtonTriggerInput<B>,
+{
+    fn button_evolution(&self, button: B, repeat: ButtonRepeat) -> ButtonEvolution {
+        INPUT.get_mut().button_evolution(button, repeat)
+    }
+}
+
+/// Evaluates a trigger with the current [`Input`]:
+///
+/// ```ignore
+/// let jump: KeyTriggers = KeyCode::Space | KeyCode::Up;
+/// if jump.is_triggered() { jump(); }
+/// ```
+pub trait InputTriggerable: Triggerable<Input> {
+    fn is_triggered(&self) -> bool {
+        self.is_triggered_in(&Input)
+    }
+    /// The leaves that cause the trigger, see [`Triggerable::triggered_by_in`].
+    fn triggered_by(&self) -> Self::TriggeredBy<'_> {
+        self.triggered_by_in(&Input)
+    }
+}
+impl<T: Triggerable<Input> + ?Sized> InputTriggerable for T {}
+
 impl MouseInput for Input {
     fn mouse_pos(&self) -> Vec2 {
         INPUT.get_mut().mouse_pos()
@@ -61,5 +87,6 @@ impl MouseInput for Input {
 
 pub mod prelude {
     pub use super::Input;
+    pub use super::InputTriggerable;
     pub use hexga_event_loop::input::prelude::*;
 }
