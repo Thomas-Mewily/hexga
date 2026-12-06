@@ -3,6 +3,7 @@
 /.VSCodeCounter
 /.idea
 /.tmp
+/.old
 /out
 .icarukTime.json
 _tmp/
