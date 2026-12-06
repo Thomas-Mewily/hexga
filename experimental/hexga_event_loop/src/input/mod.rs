@@ -30,20 +30,20 @@ pub use mouse::*;
 mod touch;
 pub use touch::*;
 
-mod trigger;
-pub use trigger::*;
+mod action;
+pub use action::*;
 
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         clipboard::prelude::*, event::prelude::*, input_trait::prelude::*, key::prelude::*, keyboard::prelude::*, keycode::prelude::*, mouse::prelude::*, state::prelude::*,
-        touch::prelude::*, trigger::prelude::*,
+        touch::prelude::*, action::prelude::*,
     };
 }
 
 pub mod traits {
     pub use super::{
         clipboard::traits::*, event::traits::*, input_trait::traits::*, key::traits::*, keyboard::traits::*, keycode::traits::*, mouse::traits::*, state::traits::*,
-        touch::traits::*, trigger::traits::*,
+        touch::traits::*, action::traits::*,
     };
 }

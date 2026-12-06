@@ -2,7 +2,7 @@ use super::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{KeyAction, KeyEvent, KeyRepeat, KeyShortcut, KeyState};
+    pub use super::{KeyEvent, KeyRepeat, KeyShortcut, KeyState};
 }
 pub mod traits {
     pub use super::{KeyConstants, KeyboardShortcuts};
@@ -30,31 +30,28 @@ impl From<KeyEvent> for InputEvent
 pub type KeyState = ButtonState;
 pub type KeyRepeat = ButtonRepeat;
 
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct KeyAction {
-    pub code: KeyCode,
-    pub state: KeyState,
-}
+// Replaced by `KeyAction = ButtonAction<KeyCode>` (see `action.rs`).
+// #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+// #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+// pub struct KeyAction {
+//     pub code: KeyCode,
+//     pub state: KeyState,
+// }
 
 impl Has<KeyCode> for KeyAction {
     fn retrieve(&self) -> KeyCode {
-        self.code
+        self.button
     }
 }
-impl Has<KeyState> for KeyAction {
-    fn retrieve(&self) -> KeyState {
-        self.state
-    }
-}
-impl KeyAction {
-    pub const fn shortcut(self) -> KeyShortcut {
-        KeyShortcut {
-            code: self.code,
-            modifiers: KeyModifiersFlags::EMPTY,
-        }
-    }
-}
+// `Has<KeyState>` (and `Has<ButtonRepeat>` / `Has<ButtonToggle>`) are implemented for any `ButtonAction` in `hexga_utils`.
+// impl KeyAction {
+//     pub const fn shortcut(self) -> KeyShortcut {
+//         KeyShortcut {
+//             code: self.code,
+//             modifiers: KeyModifiersFlags::EMPTY,
+//         }
+//     }
+// }
 
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -94,7 +91,7 @@ impl KeyShortcut {
     }
 
     pub const fn from_action(value: KeyAction) -> Self {
-        value.shortcut()
+        Self::from_code(value.button)
     }
 
     pub const fn with_modifier(mut self, modifiers: KeyModifiersFlags) -> Self {
@@ -120,10 +117,7 @@ impl From<KeyShortcut> for KeyAction {
 }
 impl KeyShortcut {
     pub const fn action(self) -> KeyAction {
-        KeyAction {
-            code: self.code,
-            state: KeyState::Down,
-        }
+        KeyAction::new(self.code)
     }
 }
 
