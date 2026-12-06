@@ -195,8 +195,8 @@ impl<V,T> DerefMut for Tickness<V,T>
 }
 impl<V,T> Tickness<V,T>
 {
-    pub const fn new(value: V) -> Self where T: Zero { Self { value, radius: T::ZERO } }
-    pub const fn new_with_tickness(value: V, radius: T) -> Self { Self { value, radius } }
+    pub const fn from_value(value: V) -> Self where T: Zero { Self { value, radius: T::ZERO } }
+    pub const fn new(value: V, radius: T) -> Self { Self { value, radius } }
     pub fn with_tickness(mut self, radius: T) -> Self { self.radius = radius; self }
 }
 impl<V,T> Tickness<V,[T;2]>
@@ -249,6 +249,26 @@ pub struct TicknessRadius<T>(pub T);
 /// Ex: for a point, the tickness expend to form a rectangle
 pub struct Ticknessquare<T>(pub T);
 */
+
+/// The position of the value: the tickness does not move it.
+impl<V, K, T, const N: usize> GetPosition<T, N> for Tickness<V, K>
+where
+    V: GetPosition<T, N>,
+    T: Copy,
+{
+    fn pos(&self) -> Vector<T, N> {
+        self.value.pos()
+    }
+}
+impl<V, K, T, const N: usize> SetPosition<T, N> for Tickness<V, K>
+where
+    V: SetPosition<T, N>,
+    T: Copy,
+{
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
+        self.value.set_pos(pos)
+    }
+}
 
 impl<V,T, const N: usize> LineBounds<T,N> for Tickness<V,T> where V: LineBounds<T,N>, T: Number
 {

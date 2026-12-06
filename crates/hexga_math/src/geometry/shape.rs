@@ -11,7 +11,7 @@
 //! ```rust
 //! use hexga_math::prelude::*;
 //!
-//! let circle = Circle::new(vec2(0., 0.), 2.);
+//! let circle = Circle::new_with_tickness(vec2(0., 0.), 2.);
 //! assert_eq!(vec2(5., 0.).distance_to(&circle), 3.);
 //! assert_eq!(vec2(5., 0.).direction_to(&circle), vec2(-3., 0.));
 //!

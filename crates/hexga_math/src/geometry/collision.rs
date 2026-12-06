@@ -85,7 +85,7 @@ impl<T: Float, const N: usize> Distance<Vector<T, N>> for Ellipse<T, N> {
 impl<T: Float, const N: usize> ShapeDistance<T, Vector<T, N>, N> for Ellipse<T, N> {
     fn direction_to(&self, point: &Vector<T, N>) -> Vector<T, N> {
         let radius = self.radius.map(Abs::abs);
-        let y = *point - self.center;
+        let y = *point - self.value;
         // The closest point is `r² y / (r² + t)` on each axis, with `t >= 0` putting it on the surface (`t = 0` inside):
         // the direction from it is `y t / (r² + t)`.
         let direction = |t: T| -> Vector<T, N> {
@@ -211,102 +211,98 @@ fn clamp_opt<T: Float>(t: T, lo: Option<T>, hi: Option<T>) -> T {
 }
 
 /// A convex solid shape.
-#[derive(Clone, Copy)]
-enum Core<T, const N: usize> {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
+pub enum Shapes<T, const N: usize> {
     Point(Vector<T, N>),
-    Rectangle(MinMax<T, N>),
+    Rectangle(Rectangle<T, N>),
     Ellipse(Ellipse<T, N>),
     Linear(TickLineRange<T,N>),
 }
 
-impl<T: Float, const N: usize> Core<T, N> {
+impl<T: Float, const N: usize> Shapes<T, N> {
     /// The closest point of the shape to `point` (`point` itself when inside).
     fn closest_point(&self, point: Vector<T, N>) -> Vector<T, N> {
         point
             - match self {
-                Core::Point(p) => p.direction_to(&point),
-                Core::Rectangle(r) => r.direction_to(&point),
-                Core::Ellipse(e) => e.direction_to(&point),
-                Core::Linear(l) => l.direction_to(&point),
+                Shapes::Point(p) => p.direction_to(&point),
+                Shapes::Rectangle(r) => r.direction_to(&point),
+                Shapes::Ellipse(e) => e.direction_to(&point),
+                Shapes::Linear(l) => l.direction_to(&point),
             }
     }
 
     /// A point inside the shape.
     fn center(&self) -> Vector<T, N> {
         match self {
-            Core::Point(p) => *p,
-            Core::Rectangle(r) => IRectangle::center(r),
-            Core::Ellipse(e) => e.center,
-            Core::Linear(l) => l.value.from_pos(),
+            Shapes::Point(p) => *p,
+            Shapes::Rectangle(r) => IRectangle::center(r),
+            Shapes::Ellipse(e) => e.value,
+            Shapes::Linear(l) => l.value.from_pos(),
         }
     }
 
     /// A line kind with the same radius on its two ends.
     fn line(line: line::LineRange<T, N>, radius: [T; 2]) -> Tickness<Self, T> {
         if radius[0] == radius[1] {
-            Tickness { value: Core::Linear(Tickness { value: line, radius: [T::ZERO; 2] }), radius: radius[0] }
+            Tickness { value: Shapes::Linear(Tickness { value: line, radius: [T::ZERO; 2] }), radius: radius[0] }
         } else {
-            Tickness { value: Core::Linear(Tickness { value: line, radius }), radius: T::ZERO }
+            Tickness { value: Shapes::Linear(Tickness { value: line, radius }), radius: T::ZERO }
         }
     }
 }
 
 /// Grows a rounded shape: a rectangle on every side, other shapes get a bigger radius.
-fn thicken<T: Float, const N: usize>(shape: Tickness<Core<T, N>, T>, radius: T) -> Tickness<Core<T, N>, T> {
+fn thicken<T: Float, const N: usize>(shape: Tickness<Shapes<T, N>, T>, radius: T) -> Tickness<Shapes<T, N>, T> {
     match shape.value {
-        Core::Rectangle(r) => Tickness { value: Core::Rectangle(IRectangle::expand(r, radius)), radius: shape.radius },
+        Shapes::Rectangle(r) => Tickness { value: Shapes::Rectangle(IRectangle::expand(r, radius)), radius: shape.radius },
         _ => shape.with_tickness(shape.radius + radius),
     }
 }
 
 trait ToRounded<T, const N: usize> {
-    fn to_rounded(&self) -> Tickness<Core<T, N>, T>;
+    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T>;
 }
 
 impl<T: Float, const N: usize> ToRounded<T, N> for Vector<T, N> {
-    fn to_rounded(&self) -> Tickness<Core<T, N>, T> {
-        Tickness { value: Core::Point(*self), radius: T::ZERO }
+    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
+        Tickness { value: Shapes::Point(*self), radius: T::ZERO }
     }
 }
 impl<T: Float, const N: usize> ToRounded<T, N> for Rectangle<T, N> {
-    fn to_rounded(&self) -> Tickness<Core<T, N>, T> {
+    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
         let (min, max) = rect_box(self);
-        Tickness { value: Core::Rectangle(MinMax::new(min, max)), radius: T::ZERO }
+        Tickness { value: Shapes::Rectangle(IRectangle::from_min_max(min, max)), radius: T::ZERO }
     }
 }
 impl<T: Float, const N: usize> ToRounded<T, N> for MinMax<T, N> {
-    fn to_rounded(&self) -> Tickness<Core<T, N>, T> {
+    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
         let (min, max) = rect_box(self);
-        Tickness { value: Core::Rectangle(MinMax::new(min, max)), radius: T::ZERO }
+        Tickness { value: Shapes::Rectangle(IRectangle::from_min_max(min, max)), radius: T::ZERO }
     }
 }
 macro_rules! impl_line_to_rounded {
     ($($shape:ident),*) => {
         $(
             impl<T: Float, const N: usize> ToRounded<T, N> for $shape<T, N> {
-                fn to_rounded(&self) -> Tickness<Core<T, N>, T> {
-                    Core::line((*self).into(), [T::ZERO; 2])
+                fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
+                    Shapes::line((*self).into(), [T::ZERO; 2])
                 }
             }
         )*
     };
 }
 impl_line_to_rounded!(Line, Ray, Segment, LineRange);
-impl<T: Float, const N: usize> ToRounded<T, N> for Circle<T, N> {
-    fn to_rounded(&self) -> Tickness<Core<T, N>, T> {
-        Tickness { value: Core::Point(self.center), radius: Abs::abs(self.radius) }
-    }
-}
 impl<T: Float, const N: usize> ToRounded<T, N> for Ellipse<T, N> {
-    fn to_rounded(&self) -> Tickness<Core<T, N>, T> {
-        Tickness { value: Core::Ellipse(Ellipse::new(self.center, self.radius.map(Abs::abs))), radius: T::ZERO }
+    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
+        Tickness { value: Shapes::Ellipse(Ellipse::new(self.value, self.radius.map(Abs::abs))), radius: T::ZERO }
     }
 }
 impl<X, T: Float, const N: usize> ToRounded<T, N> for Tickness<X, T>
 where
     X: ToRounded<T, N>,
 {
-    fn to_rounded(&self) -> Tickness<Core<T, N>, T> {
+    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
         thicken(self.value.to_rounded(), self.radius)
     }
 }
@@ -314,22 +310,23 @@ impl<L, T: Float, const N: usize> ToRounded<T, N> for Tickness<L, [T; 2]>
 where
     L: Copy + Into<line::LineRange<T, N>>,
 {
-    fn to_rounded(&self) -> Tickness<Core<T, N>, T> {
-        Core::line(self.value.into(), self.radius)
+    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
+        Shapes::line(self.value.into(), self.radius)
     }
 }
 
 /// Closest points of two rectangles.
-fn rectangle_rectangle<T: Float, const N: usize>(a: &MinMax<T, N>, b: &MinMax<T, N>) -> (Vector<T, N>, Vector<T, N>) {
+fn rectangle_rectangle<T: Float, const N: usize>(a: &Rectangle<T, N>, b: &Rectangle<T, N>) -> (Vector<T, N>, Vector<T, N>) {
+    let ((a_min, a_max), (b_min, b_max)) = (rect_box(a), rect_box(b));
     let mut pa = Vector::ZERO;
     let mut pb = Vector::ZERO;
     for i in 0..N {
-        if a.max[i] < b.min[i] {
-            (pa[i], pb[i]) = (a.max[i], b.min[i]);
-        } else if b.max[i] < a.min[i] {
-            (pa[i], pb[i]) = (a.min[i], b.max[i]);
+        if a_max[i] < b_min[i] {
+            (pa[i], pb[i]) = (a_max[i], b_min[i]);
+        } else if b_max[i] < a_min[i] {
+            (pa[i], pb[i]) = (a_min[i], b_max[i]);
         } else {
-            let mid = (Max::max(a.min[i], b.min[i]) + Min::min(a.max[i], b.max[i])) * T::HALF;
+            let mid = (Max::max(a_min[i], b_min[i]) + Min::min(a_max[i], b_max[i])) * T::HALF;
             (pa[i], pb[i]) = (mid, mid);
         }
     }
@@ -407,7 +404,7 @@ fn minimize_convex<T: Float>(f: impl Fn(T) -> T, lo: Option<T>, hi: Option<T>, s
 }
 
 /// Improves closest points with alternating projections (never increasing the gap).
-fn refine<T: Float, const N: usize>(a: &Core<T, N>, b: &Core<T, N>, mut pa: Vector<T, N>, mut pb: Vector<T, N>, iterations: usize) -> (Vector<T, N>, Vector<T, N>) {
+fn refine<T: Float, const N: usize>(a: &Shapes<T, N>, b: &Shapes<T, N>, mut pa: Vector<T, N>, mut pb: Vector<T, N>, iterations: usize) -> (Vector<T, N>, Vector<T, N>) {
     for _ in 0..iterations {
         let na = a.closest_point(pb);
         let nb = b.closest_point(na);
@@ -420,12 +417,12 @@ fn refine<T: Float, const N: usize>(a: &Core<T, N>, b: &Core<T, N>, mut pa: Vect
 }
 
 /// Closest points of a line, ray or segment (with a radius) and another shape.
-fn linear_other<T: Float, const N: usize>(a: &TickLineRange<T,N>, b: &Core<T, N>) -> (Vector<T, N>, Vector<T, N>) {
+fn linear_other<T: Float, const N: usize>(a: &TickLineRange<T,N>, b: &Shapes<T, N>) -> (Vector<T, N>, Vector<T, N>) {
     let line = &a.value;
     let (from, dir) = (line.from_pos(), line.direction());
     let (lo, hi) = tapered_range(line, a.radius);
     let start = match b {
-        Core::Linear(other) => line_line_params(line, &other.value).0,
+        Shapes::Linear(other) => line_line_params(line, &other.value).0,
         _ => {
             let dd = dir.length_squared();
             if dd == T::ZERO { T::ZERO } else { (b.center() - from).dot(dir) / dd }
@@ -444,20 +441,20 @@ fn linear_other<T: Float, const N: usize>(a: &TickLineRange<T,N>, b: &Core<T, N>
     if length <= radius {
         return (pb, pb);
     }
-    refine(&Core::Linear(*a), b, center + delta * (radius / length), pb, 8)
+    refine(&Shapes::Linear(*a), b, center + delta * (radius / length), pb, 8)
 }
 
-fn closest_pair<T: Float, const N: usize>(a: &Core<T, N>, b: &Core<T, N>) -> (Vector<T, N>, Vector<T, N>) {
+fn closest_pair<T: Float, const N: usize>(a: &Shapes<T, N>, b: &Shapes<T, N>) -> (Vector<T, N>, Vector<T, N>) {
     match (a, b) {
-        (Core::Point(p), _) => (*p, b.closest_point(*p)),
-        (_, Core::Point(p)) => (a.closest_point(*p), *p),
-        (Core::Rectangle(ra), Core::Rectangle(rb)) => rectangle_rectangle(ra, rb),
-        (Core::Linear(la), Core::Linear(lb)) if la.radius == [T::ZERO; 2] && lb.radius == [T::ZERO; 2] => {
+        (Shapes::Point(p), _) => (*p, b.closest_point(*p)),
+        (_, Shapes::Point(p)) => (a.closest_point(*p), *p),
+        (Shapes::Rectangle(ra), Shapes::Rectangle(rb)) => rectangle_rectangle(ra, rb),
+        (Shapes::Linear(la), Shapes::Linear(lb)) if la.radius == [T::ZERO; 2] && lb.radius == [T::ZERO; 2] => {
             let (s, t) = line_line_params(&la.value, &lb.value);
             (la.value.from_pos() + la.value.direction() * s, lb.value.from_pos() + lb.value.direction() * t)
         }
-        (Core::Linear(la), _) => linear_other(la, b),
-        (_, Core::Linear(lb)) => {
+        (Shapes::Linear(la), _) => linear_other(la, b),
+        (_, Shapes::Linear(lb)) => {
             let (pb, pa) = linear_other(lb, a);
             (pa, pb)
         }
@@ -468,12 +465,12 @@ fn closest_pair<T: Float, const N: usize>(a: &Core<T, N>, b: &Core<T, N>) -> (Ve
     }
 }
 
-fn rounded_distance<T: Float, const N: usize>(a: Tickness<Core<T, N>, T>, b: Tickness<Core<T, N>, T>) -> T {
+fn rounded_distance<T: Float, const N: usize>(a: Tickness<Shapes<T, N>, T>, b: Tickness<Shapes<T, N>, T>) -> T {
     let (pa, pb) = closest_pair(&a.value, &b.value);
     Max::max((pb - pa).length() - a.radius - b.radius, T::ZERO)
 }
 
-fn rounded_direction<T: Float, const N: usize>(a: Tickness<Core<T, N>, T>, b: Tickness<Core<T, N>, T>) -> Vector<T, N> {
+fn rounded_direction<T: Float, const N: usize>(a: Tickness<Shapes<T, N>, T>, b: Tickness<Shapes<T, N>, T>) -> Vector<T, N> {
     let (pa, pb) = closest_pair(&a.value, &b.value);
     let delta = pb - pa;
     let length = delta.length();
@@ -526,7 +523,7 @@ impl_shape_distance!(
     primitive: [Ellipse<T, N>, TickRay<T, N>, TickLine<T, N>, TickSegment<T, N>, TickLineRange<T, N>],
     other: [
         Ray<T, N>, Line<T, N>, Segment<T, N>, LineRange<T, N>, Circle<T, N>,
-        Tickness<Vector<T, N>, T>, Tickness<Rectangle<T, N>, T>, Tickness<MinMax<T, N>, T>,
+        Tickness<Rectangle<T, N>, T>, Tickness<MinMax<T, N>, T>,
         TickUniformRay<T, N>, TickUniformLine<T, N>, TickUniformSegment<T, N>, TickUniformLineRange<T, N>,
         Tickness<Circle<T, N>, T>, Tickness<Ellipse<T, N>, T>
     ]
@@ -701,8 +698,8 @@ mod tests {
                     Ray::new(o, o + vec2(1., 0.)),
                     Line::new(o, o + vec2(1., 0.)),
                     Segment::new(o, o + vec2(1., 0.)),
-                    Circle::new(o, 1.),
-                    Ellipse::new(o, vec2(1., 2.)),
+                    Circle::new_with_tickness(o, 1.),
+                    Ellipse::new_with_tickness(o, vec2(1., 2.)),
                 );
                 let t = (tick(s.0, 1.), tick(s.1, 1.), tick(s.2, 1.), tick(s.3, 1.), tick(s.4, 1.), tick(s.5, 1.), tick(s.6, 1.), tick(s.7, 1.));
                 // A tapered infinite line always ends up touching a parallel one: only the segment is tapered.

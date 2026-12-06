@@ -134,11 +134,11 @@ impl Drawable for DrawEllipse {
 
         // A triangle fan around the center, counterclockwise.
         let mut vertices = Vec::with_capacity(segments + 1);
-        vertices.push(vertex(self.ellipse.center));
+        vertices.push(vertex(self.ellipse.value));
         for i in 0..segments {
             let angle = (std::f64::consts::TAU as float) * (i as float / segments as float);
             vertices.push(vertex(
-                self.ellipse.center + vec2(angle.cos() * self.ellipse.radius.x, angle.sin() * self.ellipse.radius.y),
+                self.ellipse.value + vec2(angle.cos() * self.ellipse.radius.x, angle.sin() * self.ellipse.radius.y),
             ));
         }
 
@@ -183,7 +183,7 @@ impl DrawCircle {
 
 impl From<DrawCircle> for DrawEllipse {
     fn from(circle: DrawCircle) -> Self {
-        DrawEllipse::from_ellipse(circle.circle.into(), circle.color).with_segments(circle.segments)
+        DrawEllipse::from_ellipse(Ellipse::new(circle.circle.value, Vector::splat(circle.circle.radius)), circle.color).with_segments(circle.segments)
     }
 }
 

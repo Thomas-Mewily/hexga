@@ -477,6 +477,90 @@ where
     }
 }
 
+/// The position of a line or a ray is `from`.
+/// Changing it moves both points, keeping the direction.
+macro_rules! impl_line_position {
+    ($($shape:ident),*) => {
+        $(
+            impl<T, const N: usize> GetPosition<T, N> for $shape<T, N>
+            where
+                T: Number,
+            {
+                fn pos(&self) -> Vector<T, N> {
+                    self.from
+                }
+            }
+            impl<T, const N: usize> SetPosition<T, N> for $shape<T, N>
+            where
+                T: Number,
+            {
+                fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
+                    self.to = pos + (self.to - self.from);
+                    self.from = pos;
+                    true
+                }
+            }
+        )*
+    };
+}
+impl_line_position!(Line, Ray);
+
+/// The position of a segment is the min corner of its bounding box (see [`GetRectangle`]), not `from`.
+/// Changing it moves both points, keeping the direction.
+impl<T, const N: usize> GetPosition<T, N> for Segment<T, N>
+where
+    T: Number,
+{
+    fn pos(&self) -> Vector<T, N> {
+        Min::min(self.from, self.to)
+    }
+}
+impl<T, const N: usize> SetPosition<T, N> for Segment<T, N>
+where
+    T: Number,
+{
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
+        let delta = pos - self.pos();
+        self.from = self.from + delta;
+        self.to = self.to + delta;
+        true
+    }
+}
+/// The size of the bounding box: with [`GetPosition`], a segment is a [`GetRectangle`].
+impl<T, const N: usize> GetSize<T, N> for Segment<T, N>
+where
+    T: Number,
+{
+    fn size(&self) -> Vector<T, N> {
+        Max::max(self.from, self.to) - Min::min(self.from, self.to)
+    }
+}
+
+impl<T, const N: usize> GetPosition<T, N> for LineRange<T, N>
+where
+    T: Number,
+{
+    fn pos(&self) -> Vector<T, N> {
+        match self {
+            LineRangeOf::Line(v) => v.pos(),
+            LineRangeOf::Ray(v) => v.pos(),
+            LineRangeOf::Segment(v) => v.pos(),
+        }
+    }
+}
+impl<T, const N: usize> SetPosition<T, N> for LineRange<T, N>
+where
+    T: Number,
+{
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
+        match self {
+            LineRangeOf::Line(v) => v.set_pos(pos),
+            LineRangeOf::Ray(v) => v.set_pos(pos),
+            LineRangeOf::Segment(v) => v.set_pos(pos),
+        }
+    }
+}
+
 
 
 
@@ -513,7 +597,7 @@ mod tests {
     #[test]
     fn line_axis() {
         let mut segment = Segment::new(vec2i(1, 2), vec2i(3, 4));
-        assert_eq!(segment.iter_x().copied().collect::<Vec<_>>(), vec![1, 3]);
+        assert_eq!(HaveX::iter_x(&segment).copied().collect::<Vec<_>>(), vec![1, 3]);
         assert_eq!(segment.iter_xy().copied().collect::<Vec<_>>(), vec![1, 2, 3, 4]);
         segment.iter_x_mut().for_each(|x| *x = 0);
         assert_eq!(segment, Segment::new(vec2i(0, 2), vec2i(0, 4)));
@@ -542,6 +626,34 @@ mod tests {
         s *= 2;
         s /= 4;
         assert_eq!(s, Segment::new(vec2i(1, 1), vec2i(2, 1)));
+    }
+
+    #[test]
+    fn line_position() {
+        let mut line = Line::new(vec2i(3, 1), vec2i(5, 4));
+        assert_eq!(line.pos(), vec2i(3, 1));
+        line.set_pos(vec2i(0, 0));
+        assert_eq!(line, Line::new(vec2i(0, 0), vec2i(2, 3)));
+        assert_eq!(Ray::new(vec2i(3, 1), vec2i(5, 4)).moved_by(vec2i(1, 1)), Ray::new(vec2i(4, 2), vec2i(6, 5)));
+
+        // A segment is placed by its bounding box.
+        let mut segment = Segment::new(vec2i(5, 1), vec2i(2, 4));
+        assert_eq!(segment.pos(), vec2i(2, 1));
+        assert_eq!(segment.size(), vec2i(3, 3));
+        assert_eq!(segment.rect(), rect2i(2, 1, 3, 3));
+        segment.set_pos(vec2i(0, 0));
+        assert_eq!(segment, Segment::new(vec2i(3, 0), vec2i(0, 3)));
+
+        let mut range: LineRange<int, 2> = segment.into();
+        assert_eq!(range.pos(), vec2i(0, 0));
+        range.set_pos(vec2i(1, 1));
+        assert_eq!(range, LineRangeOf::Segment(Segment::new(vec2i(4, 1), vec2i(1, 4))));
+
+        let mut tick = Tickness::new(segment, [1, 2]);
+        assert_eq!(tick.pos(), segment.pos());
+        tick.set_pos(vec2i(1, 1));
+        assert_eq!(tick.value, Segment::new(vec2i(4, 1), vec2i(1, 4)));
+        assert_eq!(tick.radius, [1, 2]);
     }
 }
 
