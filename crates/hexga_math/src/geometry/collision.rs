@@ -698,8 +698,8 @@ mod tests {
                     Ray::new(o, o + vec2(1., 0.)),
                     Line::new(o, o + vec2(1., 0.)),
                     Segment::new(o, o + vec2(1., 0.)),
-                    Circle::new_with_tickness(o, 1.),
-                    Ellipse::new_with_tickness(o, vec2(1., 2.)),
+                    Circle::new(o, 1.),
+                    Ellipse::new(o, vec2(1., 2.)),
                 );
                 let t = (tick(s.0, 1.), tick(s.1, 1.), tick(s.2, 1.), tick(s.3, 1.), tick(s.4, 1.), tick(s.5, 1.), tick(s.6, 1.), tick(s.7, 1.));
                 // A tapered infinite line always ends up touching a parallel one: only the segment is tapered.
