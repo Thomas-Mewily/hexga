@@ -21,6 +21,9 @@ pub use vector4::*;
 mod vector_iter;
 pub use vector_iter::*;
 
+mod cross;
+pub use cross::*;
+
 mod xyzw;
 pub use xyzw::*;
 
@@ -33,5 +36,5 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{array_extension::*, vector_iter::IterIndex};
+    pub use super::{array_extension::*, vector_iter::IterIndex, cross::CrossProduct};
 }

@@ -185,21 +185,6 @@ impl<T> From<Vector4<T>> for Vector3<T> {
 
 pub type Vector3Iter<T> = VectorIter<Vector3<T>, 3>;
 
-// Based on the glam crate
-impl<T> Vector3<T>
-where
-    T: Numeric,
-{
-    /// Computes the cross product of `self` and `rhs`.
-    pub fn cross(self, rhs: Self) -> Self {
-        Self::new(
-            self.y * rhs.z - rhs.y * self.z,
-            self.z * rhs.x - rhs.z * self.x,
-            self.x * rhs.y - rhs.x * self.y,
-        )
-    }
-}
-
 pub(crate) mod prelude {
     pub use super::traits::*;
     pub use super::{Vec3, Vec3u, Vec3b, Vec3i, Vector3, vec3, vec3b, vec3i, vec3u, vector3};
