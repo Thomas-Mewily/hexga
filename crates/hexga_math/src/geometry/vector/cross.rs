@@ -7,7 +7,6 @@ use super::*;
 ///   With `y` going up, it is positive when `rhs` is counterclockwise from `self`, negative when clockwise, and zero when they are parallel.
 ///   Its absolute value is the area of the parallelogram made by `self` and `rhs`.
 /// - 3D: the vector perpendicular to both, following the right-hand rule.
-/// - 4D: the 3D cross product of `xyz`, with `w = 0` (`w` is ignored, like for homogeneous directions).
 ///
 /// ```
 /// use hexga_math::prelude::*;
