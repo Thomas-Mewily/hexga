@@ -17,6 +17,9 @@ use super::*;
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct SpatialTreeROf<Policy = SpatialTreeRPolicyConst>(PhantomData<Policy>);
 
+
+// TODO : make a new kind of R tree: TreeRAdapative. It's an TreeR, but for each rectangle, it's another SpatialIndex
+
 /// A [`SpatialTreeROf`] with nodes of `MAX_CHILDREN` children at most: a constant.
 pub type SpatialTreeR<const MAX_CHILDREN: usize = 8> = SpatialTreeROf<SpatialTreeRPolicyConst<MAX_CHILDREN>>;
 /// A [`SpatialTreeROf`] with a limit chosen at runtime: give it with [`SpatialEntitiesOf::with_index`] (or change it
