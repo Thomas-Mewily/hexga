@@ -19,8 +19,6 @@ use super::*;
 /// assert_eq!(vec2i(2, 4).cross(vec2i(1, 2)), 0);
 ///
 /// assert_eq!(vec3i(1, 0, 0).cross(vec3i(0, 1, 0)), vec3i(0, 0, 1));
-///
-/// assert_eq!(vec4i(1, 0, 0, 5).cross(vec4i(0, 1, 0, 7)), vec4i(0, 0, 1, 0));
 /// ```
 pub trait CrossProduct<Rhs = Self> {
     type Output;
@@ -51,7 +49,6 @@ where
     }
 }
 
-// Based on the glam crate
 impl<T> CrossProduct for Vector3<T>
 where
     T: Numeric,
@@ -64,17 +61,5 @@ where
             self.z * rhs.x - rhs.z * self.x,
             self.x * rhs.y - rhs.x * self.y,
         )
-    }
-}
-
-impl<T> CrossProduct for Vector4<T>
-where
-    T: Numeric,
-{
-    type Output = Self;
-
-    fn cross(self, rhs: Self) -> Self {
-        let xyz = Vector3::new(self.x, self.y, self.z).cross(Vector3::new(rhs.x, rhs.y, rhs.z));
-        Self::new(xyz.x, xyz.y, xyz.z, T::ZERO)
     }
 }
