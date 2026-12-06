@@ -1,11 +1,21 @@
 use super::*;
 
-/*
-pub struct LineKindLine;
-pub struct LineKindRay;
-pub struct LineKindRaySegment;
-*/
-//pub type Line2<T=float> = 
+pub mod prelude {
+    pub use super::{
+        Line, Ray, Segment,
+        Line1, Line2, Line3, Line4,
+        Ray1, Ray2, Ray3, Ray4,
+        Segment1, Segment2, Segment3, Segment4,
+
+        LineRange,
+        LineRange1, LineRange2, LineRange3, LineRange4
+    };
+}
+
+pub mod traits {
+    pub use super::{ILine, LineBounds, SetLineBounds};
+}
+
 
 pub type Line<T, const N: usize> = LineOf<Vector<T, N>>;
 pub type Ray<T, const N: usize> = RayOf<Vector<T, N>>;
@@ -63,6 +73,24 @@ pub type Segment3i = Segment3Of<float>;
 pub type Segment4Of<T> = Segment<T,4>;
 pub type Segment4 = Segment4Of<float>;
 pub type Segment4i = Segment4Of<float>;
+
+
+pub type LineRange1Of<T> = LineRange<T,1>;
+pub type LineRange1 = LineRange1Of<float>;
+pub type LineRange1i = LineRange1Of<float>;
+
+pub type LineRange2Of<T> = LineRange<T,2>;
+pub type LineRange2 = LineRange2Of<float>;
+pub type LineRange2i = LineRange2Of<float>;
+
+pub type LineRange3Of<T> = LineRange<T,3>;
+pub type LineRange3 = LineRange3Of<float>;
+pub type LineRange3i = LineRange3Of<float>;
+
+pub type LineRange4Of<T> = LineRange<T,4>;
+pub type LineRange4 = LineRange4Of<float>;
+pub type LineRange4i = LineRange4Of<float>;
+
 
 
 
@@ -449,18 +477,7 @@ where
     }
 }
 
-pub mod prelude {
-    pub use super::{
-        Line, Ray, Segment,
-        Line1, Line2, Line3, Line4,
-        Ray1, Ray2, Ray3, Ray4,
-        Segment1, Segment2, Segment3, Segment4,
-    };
-}
 
-pub mod traits {
-    pub use super::{ILine, LineBounds, SetLineBounds};
-}
 
 
 #[cfg(test)]

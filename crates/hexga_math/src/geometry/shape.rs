@@ -43,3 +43,14 @@ where
         ComponentLength::component_normalized(self.direction_to(rhs).to_array()).into()
     }
 }
+
+
+/*
+
+struct Shape<S>
+{
+    shape: S
+    tickness,
+    hollow: bool,
+}
+*/

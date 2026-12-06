@@ -16,7 +16,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{DistancePolicy, Distance, WithDistance};
+    pub use super::{DistancePolicy, Distance, WithDistance, ClosestPoint};
 }
 
 pub trait Distance<Rhs: ?Sized = Self> {
@@ -24,6 +24,12 @@ pub trait Distance<Rhs: ?Sized = Self> {
     /// The distance between `self` and `rhs`, zero when they touch or overlap.
     fn distance_to(&self, rhs: &Rhs) -> Self::Output;
 }
+
+pub trait ClosestPoint<T, const N: usize> : Distance<Vector<T, N>, Output=Vector<T, N>> {
+    fn closest_point(&self, point: Vector<T, N>) -> Vector<T, N> { self.distance_to(&point) }
+}
+impl<Itself, T, const N: usize> ClosestPoint<T, N> for Itself where Itself: Distance<Vector<T, N>, Output=Vector<T, N>>
+{}
 
 
 /// How a distance is measured.
