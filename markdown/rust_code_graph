@@ -1,0 +1,22 @@
+
+https://github.com/regexident/cargo-modules
+
+
+dot need Graphviz: https://graphviz.org/download/
+
+
+
+Todo: the current command export suck because it's a huge blob of node, hard to see where soemthings belong (crate/namesapce), todo find better argument/alter
+
+cargo-modules dependencies --cfg-test --package hexga | dot -Tsvg > hexga_deps.svg
+
+cargo-modules dependencies --cfg-test --package hexga_math | dot -Tsvg > hexga_math_deps.svg
+
+
+--no-externs --no-fns --no-sysroot --no-traits --no-types --no-uses
+
+
+cargo-modules dependencies --cfg-test --package hexga --no-fns --no-types --no-sysroot  | dot -Tsvg > hexga_deps_clean.svg
+
+
+cargo modules dependencies --package engine_test --no-externs --no-fns --no-sysroot --no-traits --no-types --no-uses | dot -Tsvg > engine_test.svg

@@ -262,3 +262,13 @@ for v in MyVec
 {
     // ...
 }
+
+
+
+
+
+
+pub struct Keybinding<C, A> {
+    pub trigger: C,   // assigned condition (the thing that arms it)
+    pub action:  A,   // action to trigger
+}
