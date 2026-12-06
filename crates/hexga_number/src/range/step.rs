@@ -1,11 +1,13 @@
 use super::*;
 
-pub trait IterStep {
-    type Output: Iterator<Item = Self::Item> + DoubleEndedIterator + FusedIterator;
+pub trait IterStep 
+{
     type Item;
+    type IntoIter: Iterator<Item = Self::Item> + DoubleEndedIterator + FusedIterator;
+
     /// Should emit an empty iterator if step is zero (not well defined)
-    fn step(self, step: Self::Item) -> Self::Output;
-    fn step_by_one(self) -> Self::Output
+    fn step(self, step: Self::Item) -> Self::IntoIter;
+    fn step_by_one(self) -> Self::IntoIter
     where
         Self: Sized,
         Self::Item: One,
@@ -32,14 +34,14 @@ where
     Range<Self>: IterStep,
 {
     /// Step using the [`RangeDefault`] : `Self::RANGE_MIN..Self::MAX`
-    fn step(step: <Range<Self> as IterStep>::Item) -> <Range<Self> as IterStep>::Output;
+    fn step(step: <Range<Self> as IterStep>::Item) -> <Range<Self> as IterStep>::IntoIter;
 }
 impl<T> IterStepDefault for T
 where
     T: RangeDefault,
     Range<T>: IterStep,
 {
-    fn step(step: <Range<Self> as IterStep>::Item) -> <Range<Self> as IterStep>::Output {
+    fn step(step: <Range<Self> as IterStep>::Item) -> <Range<Self> as IterStep>::IntoIter {
         (Self::RANGE_MIN..Self::RANGE_MAX).step(step)
     }
 }
@@ -48,14 +50,14 @@ where
     RangeInclusive<Self>: IterStep,
 {
     /// Step using the [`RangeDefault`] : `Self::RANGE_MIN..=Self::MAX`
-    fn step_inclusive(step: <RangeInclusive<Self> as IterStep>::Item) -> <RangeInclusive<Self> as IterStep>::Output;
+    fn step_inclusive(step: <RangeInclusive<Self> as IterStep>::Item) -> <RangeInclusive<Self> as IterStep>::IntoIter;
 }
 impl<T> IterStepDefaultInclusive for T
 where
     T: RangeDefault,
     RangeInclusive<T>: IterStep,
 {
-    fn step_inclusive(step: <RangeInclusive<Self> as IterStep>::Item) -> <RangeInclusive<Self> as IterStep>::Output {
+    fn step_inclusive(step: <RangeInclusive<Self> as IterStep>::Item) -> <RangeInclusive<Self> as IterStep>::IntoIter {
         (Self::RANGE_MIN..=Self::RANGE_MAX).step(step)
     }
 }
@@ -147,9 +149,9 @@ impl<U> IterStep for Range<U>
 where
     U: Unit,
 {
-    type Output = RangeStep<U>;
+    type IntoIter = RangeStep<U>;
     type Item = U;
-    fn step(self, step: U) -> Self::Output {
+    fn step(self, step: U) -> Self::IntoIter {
         RangeStep {
             idx: self.start,
             end: self.end - step,
@@ -161,9 +163,9 @@ impl<U> IterStep for RangeTo<U>
 where
     U: Unit + RangeDefault,
 {
-    type Output = RangeStep<U>;
+    type IntoIter = RangeStep<U>;
     type Item = U;
-    fn step(self, step: U) -> Self::Output {
+    fn step(self, step: U) -> Self::IntoIter {
         (U::RANGE_MIN..self.end).step(step)
     }
 }
@@ -268,9 +270,9 @@ impl<U> IterStep for RangeFrom<U>
 where
     U: Unit + RangeDefault,
 {
-    type Output = RangeStepInclusive<U>;
+    type IntoIter = RangeStepInclusive<U>;
     type Item = U;
-    fn step(self, step: U) -> Self::Output {
+    fn step(self, step: U) -> Self::IntoIter {
         (self.start..=U::RANGE_MAX).step(step)
     }
 }
@@ -278,9 +280,9 @@ impl<U> IterStep for RangeInclusive<U>
 where
     U: Unit,
 {
-    type Output = RangeStepInclusive<U>;
+    type IntoIter = RangeStepInclusive<U>;
     type Item = U;
-    fn step(self, step: U) -> Self::Output {
+    fn step(self, step: U) -> Self::IntoIter {
         let (start, end) = self.into_inner();
         RangeStepInclusive { idx: start, end, step }
     }
@@ -289,9 +291,9 @@ impl<U> IterStep for RangeToInclusive<U>
 where
     U: Unit + RangeDefault,
 {
-    type Output = RangeStepInclusive<U>;
+    type IntoIter = RangeStepInclusive<U>;
     type Item = U;
-    fn step(self, step: U) -> Self::Output {
+    fn step(self, step: U) -> Self::IntoIter {
         (U::RANGE_MIN..=self.end).step(step)
     }
 }
