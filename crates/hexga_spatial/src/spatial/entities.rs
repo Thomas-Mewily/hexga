@@ -1,6 +1,8 @@
 //! [`SpatialEntitiesOf`]: entities with an id, and quick queries of the ones in a rectangle.
 use super::*;
 
+// TODO: review it
+
 mod ispatial;
 pub use ispatial::{SpatialEntitiesIter, SpatialEntitiesIterMove, SpatialEntitiesIterMut, SpatialEntitiesView, SpatialEntitiesViewMove, SpatialEntitiesViewMut};
 

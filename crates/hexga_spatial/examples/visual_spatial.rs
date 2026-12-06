@@ -580,10 +580,11 @@ fn draw_nearest_path<A: SpatialAcceleration>(world: &World<A>, camera: &Camera, 
     let Some(rect) = world.rect(origin) else {
         return;
     };
+
     let point = rect.pos + rect.size / 2.;
     let mut previous = point;
     let half = camera.half();
-    for entry in world.nearest(point).filter(|entry| entry.key != origin).take(16) {
+    for entry in world.nearest(point).filter(|entry| entry.key != origin).take(64) {
         let rect = entry.bounding_box;
         let next = rect.pos + rect.size / 2.;
         let from = (previous - camera.center) / half;

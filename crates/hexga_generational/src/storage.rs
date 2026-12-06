@@ -4,6 +4,8 @@ use crate::{
     gen_seq::{Entry, GenSeq, GenSeqDisjointMut},
 };
 
+// TODO: review it
+
 /// A borrow that can yield mutable references to distinct slots in any order.
 ///
 /// A slot already yielded is unavailable for both reads and writes for the

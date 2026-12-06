@@ -557,7 +557,9 @@ pub trait SpatialIndex<K, T, const N: usize>: Default + Clone + Clear +
 pub trait SpatialIndexQuery<K, T, const N: usize>
     where T: Number, K: SpatialKey
 {
-    fn query_rect<'a, F>(&'a self, rect: Rectangle<T, N>) -> impl Iterator<Item = K> + 'a; 
+    // + Todo make a trait. fn query_intersect<'a,I>(&'a self: intersect: I) -> impl Iterator<Item = K> + 'a;
+    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<T, N>) -> impl Iterator<Item = K> + 'a;
+    fn query_intersect_point<'a>(&'a self, point: Vector<T,N>) -> impl Iterator<Item = K> + 'a;
 }
 
 pub trait SpatialIndexMove<K, T, const N: usize>

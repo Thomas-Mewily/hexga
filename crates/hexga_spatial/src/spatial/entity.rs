@@ -1,6 +1,9 @@
 //! The entities of the spatials: [`SpatialEntityRect`] and [`SpatialEntity`].
 use super::*;
 
+// TODO: review it
+
+
 /// The coordinate type of a spatial: a float or an integer.
 pub trait SpatialScalar: Primitive + CastIntoInteger + CastIntoFloat + IsFinite {}
 impl<P> SpatialScalar for P where P: Primitive + CastIntoInteger + CastIntoFloat + IsFinite {}

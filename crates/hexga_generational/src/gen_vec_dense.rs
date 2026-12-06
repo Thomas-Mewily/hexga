@@ -5,6 +5,9 @@ use crate::{
     storage::{GenDisjointMut, GenStorage},
 };
 
+
+// TODO: review it
+
 /// A generational collection with contiguous values and stable IDs.
 ///
 /// A sparse slot table maps each ID to a dense position. Removing a value
