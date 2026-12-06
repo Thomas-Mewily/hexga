@@ -20,26 +20,8 @@ Image
 
 quaternion, rotor, transform
 
-## Doc
-
-use 
-#![doc = include_str!("../README.md")]
-in more place
-
 
 ## Draft
-
-tweening/easing fn
-animation <T: Displayable>, gif...
-Idem que grille, custom generic type pour Fmt et Serde/Load/Save
-
-
-
-
-spacial<float,2>
-quadtree
-
-
 
 static ACTIVE: OnceLock<Mutex<Active>> = OnceLock::new();
 static FALLBACK: OnceLock<Config> = OnceLock::new();

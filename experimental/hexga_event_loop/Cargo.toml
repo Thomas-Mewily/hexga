@@ -15,7 +15,7 @@ categories = ["asynchronous", "game-development"]
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "log_env", #"hexga_encoding_derive"
+            "serde", "serde_rc", "log_env", "hot_reload", #"hexga_encoding_derive"
           ]
 
 
@@ -35,6 +35,9 @@ serde_rc = ["serde/rc", "hexga_core/serde_rc", "hexga_utils/serde_rc", "hexga_ma
 
 log_env = ["hexga_core/log_env"]
 
+# Hot reloads the event handler code with `dx serve --hotpatch`.
+hot_reload = ["dep:subsecond", "dep:dioxus-devtools"]
+
 #hexga_encoding_derive = ["hexga_math/hexga_encoding_derive"]
 
 [dependencies]
@@ -49,6 +52,8 @@ hexga_image.workspace = true
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 winit = "0.30.11"
 copypasta = "0.10.2"
+subsecond = { version = "0.7.0-alpha.3", optional = true }
+dioxus-devtools = { version = "0.7.0-alpha.1", optional = true }
 
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

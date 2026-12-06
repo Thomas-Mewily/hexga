@@ -68,8 +68,8 @@ pub use dup::*;
 mod peek;
 pub use peek::*;
 
-mod matches;
-pub use matches::*;
+//mod matches;
+//pub use matches::*;
 
 /*
 mod insert_pop;
@@ -109,6 +109,6 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
-        capacity::*, clear::*, collection::*, dup::*, get::*, index_id::*, insert::*, length::*, matches::*, peek::*, pop::*, push::*, remove::*, retain::*,
+        capacity::*, clear::*, collection::*, dup::*, get::*, index_id::*, insert::*, length::*, peek::*, pop::*, push::*, remove::*, retain::*,
     };
 }

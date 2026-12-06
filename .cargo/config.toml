@@ -1,7 +1,9 @@
 # Faster linking on Windows MSVC: rust-lld ships with every rustup toolchain
 # (much faster than MSVC link.exe, mostly matters for incremental rebuilds).
-[target.x86_64-pc-windows-msvc]
-linker = "rust-lld.exe"
+#[target.x86_64-pc-windows-msvc]
+#linker = "rust-lld.exe"
+# The MSVC flavor, explicitly: `dx serve --hotpatch` wraps the linker, and a bare `rust-lld` refuses to guess it.
+#rustflags = ["-C", "linker-flavor=lld-link"]
 
 # Only use crate versions published at least 7 days ago: time for a malicious release to be found and yanked.
 [registry]

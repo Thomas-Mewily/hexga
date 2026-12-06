@@ -12,13 +12,15 @@ pub use hexga_event as event;
 //pub use hexga_core as core;
 pub use hexga_array_vec as array_vec;
 pub use hexga_generational as generational;
-pub use hexga_image::{animation, color, image};
+pub use hexga_image::{color, image};
+pub use hexga_animation as animation;
 pub use hexga_log as log;
 pub use hexga_map_on as map_on;
 pub use hexga_math as math;
 pub use hexga_spatial as spatial;
 pub use hexga_compress as compress;
 pub use hexga_time as time;
+pub use hexga_random as random;
 pub use hexga_utils as utils;
 //pub use hexga_random as random;
 pub use hexga_encoding as encoding;
@@ -66,7 +68,10 @@ pub mod hexga_prelude {
     pub use crate::math::prelude::*;
     pub use crate::spatial::prelude::*;
     pub use crate::utils::prelude::*;
-    pub use hexga_image::prelude::*;
+    pub use crate::image::prelude::*;
+    pub use crate::color::prelude::*;
+    pub use crate::random::prelude::*;
+    pub use crate::animation::prelude::*;
 
     //pub use crate::random::*;
     // #[allow(unused_imports)]
@@ -94,7 +99,9 @@ pub mod hexga_traits {
     pub use crate::math::traits::*;
     pub use crate::spatial::traits::*;
     pub use crate::utils::traits::*;
-    pub use hexga_image::traits::*;
+    pub use crate::image::traits::*;
+    pub use crate::color::traits::*;
+    pub use crate::animation::traits::*;
 
     pub use crate::asset::traits::*;
     pub use crate::encoding::traits::*;

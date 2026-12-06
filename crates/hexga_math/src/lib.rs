@@ -81,7 +81,6 @@ pub mod bijection;
 pub mod derive;
 pub mod integration;
 pub mod map_on;
-pub mod easing;
 //pub mod range;
 
 mod geometry;
@@ -105,7 +104,6 @@ pub mod prelude {
     pub use super::geometry::_prelude::*;
     pub use super::integration::prelude::*;
     pub use super::map_on::prelude::*;
-    pub use super::easing::prelude::*;
     pub use hexga_number::prelude::*;
     //pub use super::range::*;
     pub use super::typedef::*;
@@ -121,7 +119,6 @@ pub mod traits {
     pub use super::derive::traits::*;
     pub use super::geometry::_traits::*;
     pub use super::integration::traits::*;
-    pub use super::easing::traits::*;
     pub use hexga_number::traits::*;
     //pub use super::range::*;
     pub use super::utils::traits::*;

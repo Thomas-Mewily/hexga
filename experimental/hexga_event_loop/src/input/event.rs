@@ -59,17 +59,23 @@ pub struct KeyShortcut {
     pub code: KeyCode,
     pub modifiers: KeyModifiersFlags,
 }
-impl Matches<KeyCode> for KeyShortcut {
-    type Output = bool;
-    /// Only a shortcut without modifiers matches a bare key code: `Ctrl+C` does not match `C`.
-    fn matches(&self, lexem: &KeyCode) -> Self::Output {
-        self.code == *lexem && self.modifiers.is_empty()
+impl Requestable<KeyCode> for KeyShortcut {
+    type Item = Self;
+    /// Only a shortcut without modifiers is requested by a bare key code: `Ctrl+C` is not requested by `C`.
+    fn is_requested_in(&self, ctx: &KeyCode) -> bool {
+        self.code == *ctx && self.modifiers.is_empty()
+    }
+    fn requested_by_in(&self, ctx: &KeyCode) -> Option<&Self::Item> {
+        self.is_requested_in(ctx).then_some(self)
     }
 }
-impl Matches<KeyEvent> for KeyShortcut {
-    type Output = bool;
-    fn matches(&self, lexem: &KeyEvent) -> Self::Output {
-        self.code == lexem.code && self.modifiers.matches(&lexem.modifiers)
+impl Requestable<KeyEvent> for KeyShortcut {
+    type Item = Self;
+    fn is_requested_in(&self, ctx: &KeyEvent) -> bool {
+        self.code == ctx.code && self.modifiers.is_requested_in(&ctx.modifiers)
+    }
+    fn requested_by_in(&self, ctx: &KeyEvent) -> Option<&Self::Item> {
+        self.is_requested_in(ctx).then_some(self)
     }
 }
 
@@ -119,6 +125,13 @@ impl From<KeyShortcut> for KeyAction {
 impl KeyShortcut {
     pub const fn action(self) -> KeyAction {
         KeyAction::new(self.code)
+    }
+
+    /// The modifier key codes (see [`KeyModifiersFlags::key_codes`]), then the key code.
+    ///
+    /// Ex: `Control + S` yields `ControlLeft`, `ControlRight`, `S`.
+    pub fn key_codes(self) -> impl Iterator<Item = KeyCode> + Clone {
+        self.modifiers.key_codes().chain(std::iter::once(self.code))
     }
 }
 
@@ -261,6 +274,8 @@ pub trait KeyboardShortcuts {
     fn is_exit(&self) -> bool;
     /// `F5`
     fn is_reload(&self) -> bool;
+    /// `Control + F5`
+    fn is_hot_reload(&self) -> bool;
 
     /// `F11`
     fn is_fullscreen(&self) -> bool;
@@ -276,6 +291,8 @@ pub trait KeyboardShortcuts {
     fn is_open(&self) -> bool;
     /// `Control + S`
     fn is_save(&self) -> bool;
+    /// `Control + Shift + S`
+    fn is_save_as(&self) -> bool;
 
     /// `Control + N`
     fn is_new(&self) -> bool;
@@ -303,6 +320,10 @@ where
         *self == Self::RELOAD
     }
 
+    fn is_hot_reload(&self) -> bool {
+        *self == Self::HOT_RELOAD
+    }
+
     fn is_fullscreen(&self) -> bool {
         *self == Self::FULLSCREEN
     }
@@ -325,6 +346,10 @@ where
 
     fn is_save(&self) -> bool {
         *self == Self::SAVE
+    }
+
+    fn is_save_as(&self) -> bool {
+        *self == Self::SAVE_AS
     }
 
     fn is_new(&self) -> bool {
@@ -355,6 +380,9 @@ pub trait KeyConstants {
     /// `F5`
     const RELOAD: Self;
 
+    /// `Control + F5`
+    const HOT_RELOAD: Self;
+
     /// `F11`
     const FULLSCREEN: Self;
 
@@ -372,6 +400,9 @@ pub trait KeyConstants {
 
     /// `Control + S`
     const SAVE: Self;
+
+    /// `Control + Shift + S`
+    const SAVE_AS: Self;
 
     /// `Control + N`
     const NEW: Self;
@@ -391,12 +422,14 @@ pub trait KeyConstants {
 impl KeyConstants for KeyShortcut {
     const EXIT: Self = KeyModifiersFlags::Alt.shortcut(KeyCode::F4);
     const RELOAD: Self = KeyCode::F5.shortcut();
+    const HOT_RELOAD: Self = KeyModifiersFlags::Control.shortcut(KeyCode::F5);
     const FULLSCREEN: Self = KeyCode::F11.shortcut();
     const COPY: Self = KeyModifiersFlags::Control.shortcut(KeyCode::C);
     const PASTE: Self = KeyModifiersFlags::Control.shortcut(KeyCode::V);
     const CUT: Self = KeyModifiersFlags::Control.shortcut(KeyCode::X);
     const OPEN: Self = KeyModifiersFlags::Control.shortcut(KeyCode::O);
     const SAVE: Self = KeyModifiersFlags::Control.shortcut(KeyCode::S);
+    const SAVE_AS: Self = KeyModifiersFlags::Control.union(KeyModifiersFlags::Shift).shortcut(KeyCode::S);
     const NEW: Self = KeyModifiersFlags::Control.shortcut(KeyCode::N);
     const PRINT: Self = KeyModifiersFlags::Control.shortcut(KeyCode::P);
     const SEARCH: Self = KeyModifiersFlags::Control.shortcut(KeyCode::F);

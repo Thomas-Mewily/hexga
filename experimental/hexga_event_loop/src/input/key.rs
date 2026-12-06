@@ -1388,7 +1388,29 @@ pub enum KeyModifiers {
     // Fn, AltGr...
 }
 
+impl From<KeyModifiers> for KeyCode {
+    fn from(modifier: KeyModifiers) -> Self {
+        match modifier {
+            KeyModifiers::ShiftLeft => KeyCode::ShiftLeft,
+            KeyModifiers::ShiftRight => KeyCode::ShiftRight,
+            KeyModifiers::ControlLeft => KeyCode::ControlLeft,
+            KeyModifiers::ControlRight => KeyCode::ControlRight,
+            KeyModifiers::AltLeft => KeyCode::AltLeft,
+            KeyModifiers::AltRight => KeyCode::AltRight,
+            KeyModifiers::SuperLeft => KeyCode::SuperLeft,
+            KeyModifiers::SuperRight => KeyCode::SuperRight,
+        }
+    }
+}
+
 impl KeyModifiersFlags {
+    /// The [`KeyCode`] of each modifier key in the flags, in the order Shift, Control, Alt, Super (left before right).
+    ///
+    /// A composite (ex: `Shift`) yields both sides: `ShiftLeft` then `ShiftRight`.
+    pub fn key_codes(self) -> impl Iterator<Item = KeyCode> + Clone {
+        self.map(KeyCode::from)
+    }
+
     pub const fn shortcut(self, code: KeyCode) -> KeyShortcut {
         KeyShortcut::from_code(code).with_modifier(self)
     }
@@ -1422,12 +1444,17 @@ impl Default for KeyModifiersFlags {
     }
 }
 
-impl Matches for KeyModifiersFlags {
-    type Output = bool;
+impl Requestable<KeyModifiersFlags> for KeyModifiersFlags {
+    type Item = Self;
+
+    fn requested_by_in(&self, ctx: &Self) -> Option<&Self::Item> {
+        self.is_requested_in(ctx).then_some(self)
+    }
+
     /// Checks if the actual modifier flags match the expected modifier pattern.
     ///
     /// Also handles both composite modifiers (e.g., `Shift`) and side-specific modifiers (e.g., `ShiftLeft`).
-    fn matches(&self, lexem: &Self) -> bool {
+    fn is_requested_in(&self, lexem: &Self) -> bool {
         // Some one will probbaly find a clever bit flags way to do it.
         // Anyways, it's not a performance bottle neck
         fn check_mods(

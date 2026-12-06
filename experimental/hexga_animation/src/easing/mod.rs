@@ -10,7 +10,7 @@
 //! All the easing functions can be stored as fn pointers:
 //!
 //! ```
-//! use hexga_math::easing::*;
+//! use hexga_animation::easing::*;
 //! let easing: fn(f32) -> f32 = cubic_in;
 //! assert_eq!(easing(1.0), 1.0);
 //! ```
@@ -63,7 +63,7 @@ pub fn reverse<C: Float>(t: C) -> C {
 /// combination with other easing functions.
 ///
 /// ```
-/// use hexga_math::easing::*;
+/// use hexga_animation::easing::*;
 /// let ascending: f32 = cubic_in(roundtrip(0.25));
 /// let descending: f32 = cubic_in(roundtrip(0.75));
 /// assert!((ascending - descending).abs() < 0.001);

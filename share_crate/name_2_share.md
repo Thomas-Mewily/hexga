@@ -7,12 +7,11 @@ ai
 animation
 ansi_color
 async
-spatial
-compress
-compression
 audio
 base
 behavior
+compress
+compression
 cpu
 db
 debug
@@ -24,6 +23,8 @@ env
 event
 event_loop
 extension
+file_system
+fs
 game
 geometry
 gizmo
@@ -48,12 +49,15 @@ online
 physic
 platform
 plugin
+random
 render
+rng
 scope
 scripting
 server
 shader
 simulation
+spatial
 state_machine
 test
 thread
@@ -70,5 +74,3 @@ utils
 video
 vm
 widget
-fs
-file_system

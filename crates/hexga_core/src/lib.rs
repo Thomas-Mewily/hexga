@@ -141,6 +141,7 @@ pub mod intern;
 pub mod iter;
 pub mod option;
 pub mod range;
+pub mod random;
 pub mod rc;
 pub mod shared;
 pub mod sync;
@@ -252,6 +253,7 @@ pub mod hexga_prelude {
         macros::prelude::*,
         marker::prelude::*,
         primitive::prelude::*,
+        random::prelude::*,
         ptr::prelude::*,
         //run::*,
         utils::prelude::*,
@@ -301,6 +303,7 @@ pub mod hexga_traits {
         marker::traits::*,
         primitive::traits::*,
         */
+        random::traits::*,
         ptr::traits::*,
         //run::*,
         utils::traits::*,

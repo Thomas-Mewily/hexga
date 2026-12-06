@@ -144,6 +144,15 @@ where
         {
             window.configure_surface();
         }
+        // Reload all the loaded assets. The event is still sent to the app.
+        if matches!(ev, AppEventAction::HotReload) {
+            use hexga::asset::HotReload;
+            if let Err(errors) = hexga::asset::Assets.try_hot_reload() {
+                for error in errors {
+                    warn!("Can't reload asset: {error:?}");
+                }
+            }
+        }
         // Before the app, so `Input` already sees the event when the app receives it.
         INPUT.get_mut().handle_event(&ev);
         match self.send(AppEvent::Event(ev))? {

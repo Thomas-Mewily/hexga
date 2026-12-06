@@ -2,7 +2,13 @@ use crate::{DEFAULT_LEVEL, Enable, Level, LogFragment, LogLevel, LoggableDyn, Lo
 use std::{
     collections::HashMap,
     fmt,
-    sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError},
+    ops::DerefMut,
+    sync::{LazyLock, OnceLock},
+};
+use hexga_singleton::{
+    SingletonOnceRw, SingletonOptionMutex,
+    NotInitErrorOr,
+    traits::{SingletonOnceable, SingletonOptionable},
 };
 
 /// Startup settings for the built-in logger.
@@ -104,7 +110,15 @@ impl LogConfig
     /// Installs these settings if the Hexga logger has yet to initialize.
     pub fn try_init(self) -> Result<(), InitError>
     {
-        ACTIVE.set(Mutex::new(Active::configured(self))).map_err(|_| InitError)?;
+        let mut installed = false;
+        let _ = ACTIVE.init_from_fn(|| {
+            installed = true;
+            Active::configured(self)
+        });
+        if !installed
+        {
+            return Err(InitError);
+        }
         register_facade();
         Ok(())
     }
@@ -120,8 +134,13 @@ impl fmt::Display for InitError
 
 impl std::error::Error for InitError {}
 
-static ACTIVE: OnceLock<Mutex<Active>> = OnceLock::new();
-static FALLBACK: OnceLock<LogConfig> = OnceLock::new();
+/// The logger in use: `None` until its first use (or [`LogConfig::try_init`], [`set_logger`]).
+static ACTIVE: SingletonOptionMutex<Active> = SingletonOptionMutex::uninit();
+/// The settings of the logger created on its first use ([`init_if_needed_with`]).
+static FALLBACK: SingletonOnceRw<LogConfig> = SingletonOnceRw::uninit();
+
+/// The logger is created ([`ACTIVE`] is initialized).
+fn is_created() -> bool { !matches!(ACTIVE.try_get_mut(), Err(NotInitErrorOr::NotInit)) }
 
 struct Active
 {
@@ -163,16 +182,21 @@ impl Active
     }
 }
 
-fn active() -> MutexGuard<'static, Active>
+/// The logger in use, created on its first use from [`FALLBACK`] (else the environment).
+#[track_caller]
+fn active() -> impl DerefMut<Target = Active>
 {
     register_facade();
-    ACTIVE
-        .get_or_init(|| {
-            let config = FALLBACK.get().cloned().unwrap_or_else(|| LogConfig::default().parse_env());
-            Mutex::new(Active::configured(config))
-        })
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    let created = ACTIVE.init_from_fn(|| {
+        let config = FALLBACK.try_get().ok().cloned().unwrap_or_else(|| LogConfig::default().parse_env());
+        Active::configured(config)
+    });
+    match created
+    {
+        Ok(active) => active,
+        // A logger panicked while logging: the next ones can't use it.
+        Err(_) => panic!("the Hexga logger is poisoned"),
+    }
 }
 
 /// A zero-sized handle to the process-wide logger.
@@ -216,9 +240,10 @@ pub fn init_if_needed() { register_facade(); }
 /// Supplies fallback settings for the first use of the logger.
 pub fn init_if_needed_with(configure: impl FnOnce() -> LogConfig)
 {
-    if ACTIVE.get().is_none()
+    // Not locked while `configure` runs: it can log.
+    if !is_created()
     {
-        FALLBACK.get_or_init(configure);
+        let _ = FALLBACK.init_from_fn(configure);
     }
     register_facade();
 }
@@ -226,16 +251,13 @@ pub fn init_if_needed_with(configure: impl FnOnce() -> LogConfig)
 /// Replaces the active logger with an application-provided sink.
 pub fn set_logger(logger: impl Logger + Send + 'static)
 {
-    let replacement = Mutex::new(Active {
+    let replacement = Active {
         logger: Box::new(logger),
         targets: HashMap::new(),
-    });
-    if let Err(replacement) = ACTIVE.set(replacement)
-    {
-        let replacement = replacement.into_inner().unwrap_or_else(PoisonError::into_inner);
-        let old = std::mem::replace(&mut *active(), replacement);
-        drop(old);
-    }
+    };
+    let old = ACTIVE.replace(Some(replacement)).ok().flatten();
+    // Dropped unlocked: its drop can log.
+    drop(old);
     register_facade();
 }
 
@@ -411,7 +433,7 @@ mod tests
     use crate::{EnableExt, LoggableExt, LoggableLazy, LoggableLazyExt, ScopeWith, SetEnableExt};
     use std::sync::Arc;
 
-    type Messages = Arc<Mutex<Vec<(String, LogLevel)>>>;
+    type Messages = Arc<std::sync::Mutex<Vec<(String, LogLevel)>>>;
 
     struct Capture
     {
@@ -501,9 +523,9 @@ mod tests
     fn initializes_on_first_use_and_checks_custom_logger_before_formatting()
     {
         init_if_needed_with(|| LogConfig::default().filter_level(LogLevel::Warn));
-        assert!(ACTIVE.get().is_none());
+        assert!(!is_created());
         crate::trace!("{}", should_not_format());
-        assert!(ACTIVE.get().is_some());
+        assert!(is_created());
         assert_eq!(LogConfig::default().try_init(), Err(InitError));
 
         let messages = Messages::default();

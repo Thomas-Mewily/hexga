@@ -17,6 +17,27 @@ pub enum AppEventAction {
 
     Touch(Touch),
 
+    /// User want to undo
+    Undo,
+    /// User want to redo
+    Redo,
+    /// User want to print
+    Print,
+    /// User want to open a new empty/default instance
+    New,
+    /// User want to open/load a new instance
+    Open,
+    /// User want to save the current instance
+    Save,
+    /// User want to save the current instance in a new file/path.
+    SaveAs,
+    /// Search text ?
+    Search,
+    /// Hot reload everythings ?
+    Reload,
+    /// Hot reload the assets
+    HotReload,
+
     // The comment was taken from the notan codebase
     /// Text cut to the clipboard
     ClipboardCut,
@@ -40,6 +61,8 @@ pub enum AppEventAction {
     WindowClose,
     /// The window has been destroyed
     WindowDestroy,
+    /// Toggle the window fullscreen
+    WindowToggleFullScreen,
     /// The window gain/lose focus
     WindowFocus(bool),
     //MouseClick(MouseClick),

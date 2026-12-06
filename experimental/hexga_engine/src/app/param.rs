@@ -30,6 +30,33 @@ impl WithAppShortcut for AppParam {
         self
     }
 
+    fn reload_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.reload_shortcut()
+    }
+
+    fn with_reload_shortcut(mut self, reload: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_reload_shortcut(reload);
+        self
+    }
+
+    fn hot_reload_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.hot_reload_shortcut()
+    }
+
+    fn with_hot_reload_shortcut(mut self, hot_reload: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_hot_reload_shortcut(hot_reload);
+        self
+    }
+
+    fn fullscreen_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.fullscreen_shortcut()
+    }
+
+    fn with_fullscreen_shortcut(mut self, fullscreen: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_fullscreen_shortcut(fullscreen);
+        self
+    }
+
     fn copy_shortcut(&self) -> Option<KeyShortcut> {
         self.event_loop.copy_shortcut()
     }
@@ -54,6 +81,78 @@ impl WithAppShortcut for AppParam {
 
     fn with_cut_shortcut(mut self, cut: Option<KeyShortcut>) -> Self {
         self.event_loop = self.event_loop.with_cut_shortcut(cut);
+        self
+    }
+
+    fn open_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.open_shortcut()
+    }
+
+    fn with_open_shortcut(mut self, open: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_open_shortcut(open);
+        self
+    }
+
+    fn save_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.save_shortcut()
+    }
+
+    fn with_save_shortcut(mut self, save: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_save_shortcut(save);
+        self
+    }
+
+    fn save_as_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.save_as_shortcut()
+    }
+
+    fn with_save_as_shortcut(mut self, save_as: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_save_as_shortcut(save_as);
+        self
+    }
+
+    fn new_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.new_shortcut()
+    }
+
+    fn with_new_shortcut(mut self, new: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_new_shortcut(new);
+        self
+    }
+
+    fn print_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.print_shortcut()
+    }
+
+    fn with_print_shortcut(mut self, print: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_print_shortcut(print);
+        self
+    }
+
+    fn search_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.search_shortcut()
+    }
+
+    fn with_search_shortcut(mut self, search: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_search_shortcut(search);
+        self
+    }
+
+    fn undo_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.undo_shortcut()
+    }
+
+    fn with_undo_shortcut(mut self, undo: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_undo_shortcut(undo);
+        self
+    }
+
+    fn redo_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.redo_shortcut()
+    }
+
+    fn with_redo_shortcut(mut self, redo: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_redo_shortcut(redo);
         self
     }
 }
