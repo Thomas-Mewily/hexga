@@ -114,16 +114,32 @@ where
     }
 }
 
-/// [`DistanceEuclide`] for float, [`DistanceManhattan`] for integer.
+/// The natural distance of the number type, the one used when no policy is given:
 ///
-/// The default policy of rectangles.
+/// - Float: [`DistanceEuclide`], `sqrt(x² + y² + ...)`.
+/// - Integer: [`DistanceManhattan`], `|x| + |y| + ...`.
+///
+/// Integer never use an Euclidean distance rounded with an integer square root (`isqrt(x² + y²)`): it loses
+/// precision, and squaring overflows long before the distance itself does. Manhattan is exact, and is the number
+/// of steps on a grid when moving one axis at a time.
+///
+/// It measures a vector with its [`Vector::length`], so with the [`ComponentLength`] of the number type.
+/// This is the policy of [`Vector`], [`Rectangle`] and [`MinMax`] distances, and of spatial nearest searches.
+///
+/// ```rust
+/// use hexga_math::prelude::*;
+/// use hexga_math::distance::*;
+///
+/// assert_eq!(DistanceDefault::distance(vec2(0., 0.), vec2(3., 4.)), 5.);
+/// assert_eq!(DistanceDefault::distance(vec2i(0, 0), vec2i(3, 4)), 7);
+/// ```
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct DistanceEuclideOrManhattan;
+pub struct DistanceDefault;
 
-impl<T> DistancePolicy<T> for DistanceEuclideOrManhattan
+impl<T> DistancePolicy<T> for DistanceDefault
 where
-    T: ComponentLength,
+    T: Number,
 {
     fn length<const N: usize>(delta: Vector<T, N>) -> T {
         delta.length()

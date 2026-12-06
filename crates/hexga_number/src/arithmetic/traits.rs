@@ -80,8 +80,10 @@ trait_marker!(
 );
 
 trait_marker!(
-    /// 1, +, -, *, /, %, 0, ==, >=, min, max, clamp, mix, abs
-    Number: NumericIdentity + PartialOrd
+    /// 1, +, -, *, /, %, 0, ==, >=, min, max, clamp, mix, abs, MIN, MAX, length of components, cast from and into any primitive number.
+    ///
+    /// Every primitive number (`uX`, `iX`, `fX`) is a [`Number`].
+    Number: NumericIdentity + PartialOrd + ComponentLength + MinValue + MaxValue + CastNumber + 'static
 );
 
 trait_marker!(
@@ -91,7 +93,7 @@ trait_marker!(
 trait_marker!(
     // uX, iX, fX
     Primitive:
-        NumericIdentity + PartialOrd + RangeDefault + PrimitiveType + CastPrimitive + CastRangePrimitive + Default + RemEuclid + Pow + Unit<Precision = Self>
+        Number + RangeDefault + PrimitiveType + CastPrimitive + CastRangePrimitive + Default + RemEuclid + Pow + Unit<Precision = Self>
 );
 
 trait_marker!(
@@ -111,7 +113,7 @@ trait_marker!(
 
 trait_marker!(
     // iX
-    IntegerSigned: PrimitiveSigned + Integer + ComponentLength
+    IntegerSigned: PrimitiveSigned + Integer
 );
 
 pub trait BitManip: Sized /*

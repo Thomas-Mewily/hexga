@@ -8,7 +8,8 @@ pub mod prelude {
         Segment1, Segment2, Segment3, Segment4,
 
         LineRange,
-        LineRange1, LineRange2, LineRange3, LineRange4
+        LineRange1, LineRange2, LineRange3, LineRange4,
+        LineBound
     };
 }
 
@@ -144,6 +145,166 @@ impl<L,R,S> LineRangeOf<L,R,S>
             LineRangeOf::Segment(v) => LineRangeOf::Segment(v),
         }
     }
+
+    pub fn is_line(&self) -> bool { matches!(self, LineRangeOf::Line(_)) }
+    pub fn is_ray(&self) -> bool { matches!(self, LineRangeOf::Ray(_)) }
+    pub fn is_segment(&self) -> bool { matches!(self, LineRangeOf::Segment(_)) }
+}
+
+/// Changes the kind, keeping both points (only the bounds change).
+///
+/// ```rust
+/// use hexga_math::prelude::*;
+///
+/// let mut range: LineRange2 = Segment::new(vec2(0., 0.), vec2(1., 0.)).into();
+/// range.to_ray();
+/// assert!(range.is_ray());
+/// assert_eq!(range, LineRange::Ray(Ray::new(vec2(0., 0.), vec2(1., 0.))));
+/// ```
+impl<L, R, S> LineRangeOf<L, R, S>
+where
+    L: Copy + From<R> + From<S>,
+    R: Copy + From<L> + From<S>,
+    S: Copy + From<L> + From<R>,
+{
+    /// Becomes a [`LineOf`] through the same two points.
+    pub fn to_line(&mut self) {
+        *self = LineRangeOf::Line(match *self {
+            LineRangeOf::Line(v) => v,
+            LineRangeOf::Ray(v) => v.into(),
+            LineRangeOf::Segment(v) => v.into(),
+        });
+    }
+
+    /// Becomes a [`RayOf`] with the same two points.
+    pub fn to_ray(&mut self) {
+        *self = LineRangeOf::Ray(match *self {
+            LineRangeOf::Line(v) => v.into(),
+            LineRangeOf::Ray(v) => v,
+            LineRangeOf::Segment(v) => v.into(),
+        });
+    }
+
+    /// Becomes a [`SegmentOf`] with the same two points.
+    pub fn to_segment(&mut self) {
+        *self = LineRangeOf::Segment(match *self {
+            LineRangeOf::Line(v) => v.into(),
+            LineRangeOf::Ray(v) => v.into(),
+            LineRangeOf::Segment(v) => v,
+        });
+    }
+}
+
+/// Reads and writes each [`LineBound`]: the kind follows the bounds.
+///
+/// | start       | end         | kind                                  |
+/// |-------------|-------------|---------------------------------------|
+/// | `Included`  | `Included`  | [`Segment`]                           |
+/// | `Included`  | `Unbounded` | [`Ray`]                               |
+/// | `Unbounded` | `Unbounded` | [`Line`]                              |
+/// | `Unbounded` | `Included`  | [`Ray`] from the end, `from` and `to` swapped |
+///
+/// A ray always starts at `from`: an unbounded start with an included end swaps the two points.
+///
+/// ```rust
+/// use hexga_math::prelude::*;
+/// use hexga_math::hexga_core::prelude::Toggleable;
+///
+/// let mut range: LineRange2 = Segment::new(vec2(0., 0.), vec2(1., 0.)).into();
+/// range.set_end_bound(range.end_bound().toggled());
+/// assert_eq!(range, LineRange::Ray(Ray::new(vec2(0., 0.), vec2(1., 0.))));
+///
+/// range.set_start_bound(range.start_bound().toggled());
+/// assert_eq!(range, LineRange::Line(Line::new(vec2(0., 0.), vec2(1., 0.))));
+///
+/// // Included at the end only: a ray from the end, the points swapped.
+/// range.set_end_bound(LineBound::Included(vec2(2., 0.)));
+/// assert_eq!(range, LineRange::Ray(Ray::new(vec2(2., 0.), vec2(0., 0.))));
+/// assert_eq!(range.bounds(), [LineBound::Included(vec2(2., 0.)), LineBound::Unbounded(vec2(0., 0.))]);
+/// ```
+impl<T, const N: usize> LineRange<T, N>
+where
+    T: Number,
+{
+    /// The line between these two bounds. See the table of [`LineRange`].
+    pub fn from_bounds(start: LineBound<T, N>, end: LineBound<T, N>) -> Self {
+        Self::from_bounds_swapped(start, end).0
+    }
+
+    /// [`Self::from_bounds`], and whether `from` and `to` were swapped (an unbounded start with an included end).
+    pub fn from_bounds_swapped(start: LineBound<T, N>, end: LineBound<T, N>) -> (Self, bool) {
+        let (from, to) = (start.pos(), end.pos());
+        match (start.is_included(), end.is_included()) {
+            (true, true) => (LineRangeOf::Segment(Segment::new(from, to)), false),
+            (true, false) => (LineRangeOf::Ray(Ray::new(from, to)), false),
+            (false, false) => (LineRangeOf::Line(Line::new(from, to)), false),
+            (false, true) => (LineRangeOf::Ray(Ray::new(to, from)), true),
+        }
+    }
+
+    /// The start bound and the end bound.
+    pub fn bounds(&self) -> [LineBound<T, N>; 2] {
+        [self.start_bound(), self.end_bound()]
+    }
+
+    /// Changes both bounds. Returns whether `from` and `to` were swapped (an unbounded start with an included end).
+    pub fn set_bounds(&mut self, start: LineBound<T, N>, end: LineBound<T, N>) -> bool {
+        let swapped;
+        (*self, swapped) = Self::from_bounds_swapped(start, end);
+        swapped
+    }
+
+    /// Changes the start bound. Returns whether `from` and `to` were swapped (an unbounded start with an included end).
+    pub fn set_start_bound(&mut self, start: LineBound<T, N>) -> bool {
+        self.set_bounds(start, self.end_bound())
+    }
+
+    /// Changes the end bound. Returns whether `from` and `to` were swapped (an unbounded start with an included end).
+    pub fn set_end_bound(&mut self, end: LineBound<T, N>) -> bool {
+        self.set_bounds(self.start_bound(), end)
+    }
+}
+
+/// Reads and writes each [`LineBound`] of a line with a thickness at each end, like [`LineRange`]: when `from` and
+/// `to` are swapped, the radii are swapped with them, so each end keeps its thickness.
+///
+/// ```rust
+/// use hexga_math::prelude::*;
+/// use hexga_math::hexga_core::prelude::Toggleable;
+///
+/// let mut line: TickLineRange2 = Tickness::new(Segment::new(vec2(0., 0.), vec2(1., 0.)).into(), [1., 2.]);
+/// line.set_start_bound(line.start_bound().toggled());
+/// // A ray from the old end, which keeps its radius of `2`.
+/// assert_eq!(line.value, LineRange::Ray(Ray::new(vec2(1., 0.), vec2(0., 0.))));
+/// assert_eq!(line.radius, [2., 1.]);
+/// ```
+impl<T, const N: usize> Tickness<LineRange<T, N>, [T; 2]>
+where
+    T: Number,
+{
+    /// The start bound and the end bound.
+    pub fn bounds(&self) -> [LineBound<T, N>; 2] {
+        self.value.bounds()
+    }
+
+    /// Changes both bounds. Returns whether `from` and `to` were swapped, with their radius.
+    pub fn set_bounds(&mut self, start: LineBound<T, N>, end: LineBound<T, N>) -> bool {
+        let swapped = self.value.set_bounds(start, end);
+        if swapped {
+            self.swap_radius();
+        }
+        swapped
+    }
+
+    /// Changes the start bound. Returns whether `from` and `to` were swapped, with their radius.
+    pub fn set_start_bound(&mut self, start: LineBound<T, N>) -> bool {
+        self.set_bounds(start, self.value.end_bound())
+    }
+
+    /// Changes the end bound. Returns whether `from` and `to` were swapped, with their radius.
+    pub fn set_end_bound(&mut self, end: LineBound<T, N>) -> bool {
+        self.set_bounds(self.value.start_bound(), end)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -155,15 +316,6 @@ pub enum LineBound<T, const N: usize>
 }
 impl<T, const N: usize>  LineBound<T, N>
 {
-    pub fn pos(self) -> Vector<T, N>
-    {
-        match self
-        {
-            LineBound::Included(vector) => vector,
-            LineBound::Unbounded(vector) => vector,
-        }
-    }
-
     pub fn is_included(&self) -> bool { match self  {
         LineBound::Included(_) => true,
         LineBound::Unbounded(_) => false,
@@ -173,12 +325,48 @@ impl<T, const N: usize>  LineBound<T, N>
         LineBound::Included(_) => false,
         LineBound::Unbounded(_) => true,
     }}
+
+    /// `Included` when `included`, else `Unbounded`.
+    pub fn new(pos: Vector<T, N>, included: bool) -> Self {
+        if included { LineBound::Included(pos) } else { LineBound::Unbounded(pos) }
+    }
+}
+
+impl<T, const N: usize> GetPosition<T, N> for LineBound<T, N>
+where
+    T: Copy,
+{
+    fn pos(&self) -> Vector<T, N> {
+        match self {
+            LineBound::Included(vector) | LineBound::Unbounded(vector) => *vector,
+        }
+    }
+}
+
+impl<T, const N: usize> SetPosition<T, N> for LineBound<T, N>
+where
+    T: Copy,
+{
+    fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
+        match self {
+            LineBound::Included(vector) | LineBound::Unbounded(vector) => *vector = pos,
+        }
+        true
+    }
+}
+
+/// `Included` becomes `Unbounded` and the opposite, at the same position.
+impl<T, const N: usize> Toggleable for LineBound<T, N>
+where
+    T: Copy,
+{
+    fn toggle(&mut self) {
+        *self = Self::new(self.pos(), !self.is_included());
+    }
 }
 
 /// Construction shared by [`LineOf`], [`RayOf`] and [`SegmentOf`].
 pub trait ILine<T>: From<(T, T)> {
-    /// From zero to one.
-    const SIZED_ONE: Self;
 
     fn new(from_pos: T, to_pos: T) -> Self;
     /// Goes from `pos` to `pos + direction`.
@@ -194,17 +382,6 @@ pub trait LineBounds<T, const N: usize>  : Into<LineRange<T,N>> + From<Line<T,N>
 
     fn from_pos(&self) -> Vector<T, N> { self.start_bound().pos() }
     fn to_pos(&self) -> Vector<T, N> { self.end_bound().pos() }
-
-    fn direction(&self) -> Vector<T, N>
-    {
-        self.to_pos() - self.from_pos()
-    }
-
-    fn direction_normalized(&self) -> Vector<T, N>
-        where T: Float
-    {
-        self.direction().normalized()
-    }
 }
 
 pub trait SetLineBounds<T, const N: usize>  : LineBounds<T,N>
@@ -270,12 +447,17 @@ pub trait SetLineBounds<T, const N: usize>  : LineBounds<T,N>
 
 macro_rules! impl_line_bounds {
     ($shape:ident, $variant:ident, $from:ident, $to:ident) => {
+        impl<T, const N: usize> SizedOne for $shape<Vector<T, N>>
+        where
+            T: Number,
+        {
+            const SIZED_ONE: Self = Self { from: Vector::ZERO, to: Vector::ONE };
+        }
+
         impl<T> ILine<T> for $shape<T>
         where
             T: Zero + One + Add<T, Output = T> + Copy,
         {
-            const SIZED_ONE: Self = Self { from: T::ZERO, to: T::ONE };
-
             fn new(from_pos: T, to_pos: T) -> Self {
                 Self { from: from_pos, to: to_pos }
             }

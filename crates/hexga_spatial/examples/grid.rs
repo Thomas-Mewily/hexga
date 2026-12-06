@@ -33,14 +33,14 @@ fn main() {
     let around = rect2i(0, 0, 5, 5);
     let mut view = room.view();
     view.crop(around);
-    let walls = view.into_iter().filter(|cell| *cell.value == '#').count();
+    let walls = view.into_iter().filter(|cell| *cell.value() == '#').count();
     println!("walls around the player: {walls}");
 
     // Changed through a rectangle: a pond.
     let mut pond = room.view_mut();
     pond.crop(rect2i(5, 1, 3, 2));
-    for cell in pond {
-        *cell.value = '~';
+    for mut cell in pond {
+        *cell = '~';
     }
     println!("{room}");
 

@@ -65,14 +65,15 @@ where
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CameraPerspective<F = float>
 where
     F: Float,
 {
     pub aspect: F,
-    pub fovy: AngleOf<F>,
-    pub znear: F,
-    pub zfar: F,
+    pub y_fov: AngleOf<F>,
+    pub z_near: F,
+    pub z_far: F,
 }
 /*
 impl<F> Default for CameraPerspective<F> where F:Float
@@ -88,18 +89,18 @@ where
 {
     // Based on https://docs.rs/cgmath/latest/src/cgmath/projection.rs.html#108
     fn from(p: CameraPerspective<F>) -> Self {
-        debug_assert!(p.fovy > AngleOf::ZERO && p.fovy < AngleOf::HALF);
+        debug_assert!(p.y_fov > AngleOf::ZERO && p.y_fov < AngleOf::HALF);
         debug_assert!(p.aspect != F::ZERO);
-        debug_assert!(p.znear > F::ZERO && p.zfar > F::ZERO && p.zfar != p.znear);
+        debug_assert!(p.z_near > F::ZERO && p.z_far > F::ZERO && p.z_far != p.z_near);
 
         let two = F::TWO;
-        let f = (p.fovy / two).cot();
+        let f = (p.y_fov / two).cot();
 
         let m00 = f / p.aspect;
         let m11 = f;
-        let m22 = (p.zfar + p.znear) / (p.znear - p.zfar);
+        let m22 = (p.z_far + p.z_near) / (p.z_near - p.z_far);
         let m23 = -F::ONE;
-        let m32 = (two * p.zfar * p.znear) / (p.znear - p.zfar);
+        let m32 = (two * p.z_far * p.z_near) / (p.z_near - p.z_far);
 
         Matrix4::from_col(Vector4::new(
             Vector4::new(m00, F::ZERO, F::ZERO, F::ZERO),

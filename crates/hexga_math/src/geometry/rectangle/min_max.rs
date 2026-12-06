@@ -79,9 +79,11 @@ where
     }
 }
 
-impl<T: Number, const N: usize> IRectangle<T, N> for MinMax<T, N> {
+impl<T: Number, const N: usize> SizedOne for MinMax<T, N> {
     const SIZED_ONE: Self = Self::new(Vector::ZERO, Vector::ONE);
+}
 
+impl<T: Number, const N: usize> IRectangle<T, N> for MinMax<T, N> {
     fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self {
         Self::new(min, max.max(min))
     }

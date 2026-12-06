@@ -1,5 +1,9 @@
 use super::*;
 
+/// Nothing exported yet: use [`Shapes`] by its path, `hexga_math::collision::Shapes`.
+pub mod prelude { pub use super::traits::*; }
+pub mod traits {}
+
 // TODO: review it. this file 100% LLM written:
 
 
@@ -51,17 +55,17 @@ macro_rules! impl_box_distance {
             impl<T, const N: usize> Distance<$b> for $a
             where
                 T: Number,
-                DistanceEuclideOrManhattan: DistancePolicy<T>,
+                DistanceDefault: DistancePolicy<T>,
             {
                 type Output = T;
                 fn distance_to(&self, rhs: &$b) -> T {
-                    DistanceEuclideOrManhattan::length(box_gap($fa(self), $fb(rhs)))
+                    DistanceDefault::length(box_gap($fa(self), $fb(rhs)))
                 }
             }
             impl<T, const N: usize> ShapeDistance<T, $b, N> for $a
             where
                 T: NumberSigned,
-                DistanceEuclideOrManhattan: DistancePolicy<T>,
+                DistanceDefault: DistancePolicy<T>,
             {
                 fn direction_to(&self, rhs: &$b) -> Vector<T, N> {
                     box_direction($fa(self), $fb(rhs))
@@ -189,7 +193,19 @@ fn clamp_opt<T: Float>(t: T, lo: Option<T>, hi: Option<T>) -> T {
     }
 }
 
-/// A convex solid shape.
+/// A convex solid shape: one of the shapes the distances are computed with.
+///
+/// Has a [`Distance`] and a [`ShapeDistance`] with every other shape, and with itself.
+///
+/// ```rust
+/// use hexga_math::prelude::*;
+/// use hexga_math::collision::Shapes;
+///
+/// let a = Shapes::Rectangle(rect2(0., 0., 1., 1.));
+/// let b = Shapes::Ellipse(Ellipse::new(vec2(4., 0.5), vec2(1., 1.)));
+/// assert_eq!(a.distance_to(&b), 2.);
+/// assert_eq!(a.distance_to(&vec2(1., 4.)), 3.);
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum Shapes<T, const N: usize> {
@@ -306,6 +322,17 @@ where
 {
     fn to_rounded(&self) -> Rounded<T::Float, N> {
         Shapes::line(float_line(self.value.into()), self.radius.map(T::to_distance_float))
+    }
+}
+
+impl<T: DistanceScalar, const N: usize> ToRounded<T, N> for Shapes<T, N> {
+    fn to_rounded(&self) -> Rounded<T::Float, N> {
+        match self {
+            Shapes::Point(p) => p.to_rounded(),
+            Shapes::Rectangle(r) => r.to_rounded(),
+            Shapes::Ellipse(e) => e.to_rounded(),
+            Shapes::Linear(l) => l.to_rounded(),
+        }
     }
 }
 
@@ -500,7 +527,7 @@ macro_rules! impl_rounded_distance {
     };
 }
 
-/// - `boxes`: any number between them ([`DistanceEuclideOrManhattan`]).
+/// - `boxes`: any number between them ([`DistanceDefault`]).
 /// - every other pair: any [`DistanceScalar`], built on the distance of each shape to a point.
 macro_rules! impl_shape_distance {
     (boxes: [$($box:ty => $f:ident),*], other: [$($other:ty),*]) => {
@@ -517,7 +544,8 @@ impl_shape_distance!(
         TickRay<T, N>, TickLine<T, N>, TickSegment<T, N>, TickLineRange<T, N>,
         TickUniformRay<T, N>, TickUniformLine<T, N>, TickUniformSegment<T, N>, TickUniformLineRange<T, N>,
         Tickness<Rectangle<T, N>, T>, Tickness<MinMax<T, N>, T>,
-        Tickness<Circle<T, N>, T>, Tickness<Ellipse<T, N>, T>
+        Tickness<Circle<T, N>, T>, Tickness<Ellipse<T, N>, T>,
+        Shapes<T, N>
     ]
 );
 
@@ -702,7 +730,7 @@ mod tests {
     /// Every pair of shapes has a distance and a direction.
     fn every_pair<T>(c: impl Fn(i8) -> T)
     where
-        T: DistanceScalar + NumberSigned + ComponentLength + core::fmt::Debug,
+        T: DistanceScalar + NumberSigned + core::fmt::Debug,
     {
         macro_rules! shapes_at {
             ($o:expr) => {{

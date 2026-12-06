@@ -29,7 +29,7 @@ impl<Policy: SpatialTreeBiPolicy> SpatialAcceleration for SpatialTreeBiOf<Policy
     type Index<P, const N: usize>
         = TreeBiIndex<P, N, Policy>
     where
-        P: SpatialScalar;
+        P: Number;
 }
 
 /// When a box of a [`SpatialTreeBiOf`] is split.
@@ -80,10 +80,10 @@ impl SpatialTreeBiPolicy for SpatialTreeBiPolicyRuntime {
 }
 
 /// The middle of `min` and `max`, without overflowing for an integer.
-fn middle<P: SpatialScalar>(min: P, max: P) -> P {
+fn middle<P: Number>(min: P, max: P) -> P {
     let two = P::ONE + P::ONE;
     let half = min / two + max / two;
-    if P::PRIMITIVE_TYPE.is_float() {
+    if has_fraction::<P>() {
         half
     } else {
         // The remainders lost by the integer divisions.
@@ -92,7 +92,7 @@ fn middle<P: SpatialScalar>(min: P, max: P) -> P {
 }
 
 /// The child `index` of the box: the bit `axis` of `index` chooses the upper half of this axis.
-fn child<P: SpatialScalar, const N: usize>(rect: &Rectangle<P, N>, index: usize) -> Rectangle<P, N> {
+fn child<P: Number, const N: usize>(rect: &Rectangle<P, N>, index: usize) -> Rectangle<P, N> {
     let mut child = *rect;
     for axis in 0..N {
         let (min, max) = (rect.pos[axis], rect.pos[axis] + rect.size[axis]);
@@ -118,7 +118,7 @@ struct Node<P, const N: usize> {
     children: Vec<Node<P, N>>,
 }
 
-impl<P: SpatialScalar, const N: usize> Node<P, N> {
+impl<P: Number, const N: usize> Node<P, N> {
     const CHILDREN: usize = 1 << N;
 
     fn new(rect: Rectangle<P, N>) -> Self {
@@ -248,7 +248,7 @@ pub struct TreeBiIndex<P, const N: usize, Policy = SpatialTreeBiPolicyConst> {
     len: usize,
 }
 
-impl<P: SpatialScalar, const N: usize, Policy: SpatialTreeBiPolicy> TreeBiIndex<P, N, Policy> {
+impl<P: Number, const N: usize, Policy: SpatialTreeBiPolicy> TreeBiIndex<P, N, Policy> {
     /// An empty index, with this policy.
     pub fn new(policy: Policy) -> Self {
         Self {
@@ -340,12 +340,16 @@ impl<P: fmt::Debug, const N: usize, Policy: fmt::Debug> fmt::Debug for TreeBiInd
     }
 }
 
-impl<P, const N: usize, Policy> SpatialIndex<P, N> for TreeBiIndex<P, N, Policy>
+impl<P, const N: usize, Policy> SpatialIndexInsert<usize, P, N> for TreeBiIndex<P, N, Policy>
 where
-    P: SpatialScalar,
+    P: Number,
     Policy: SpatialTreeBiPolicy,
 {
-    fn insert(&mut self, slot: usize, rect: Rectangle<P, N>) {
+    fn insert<H>(&mut self, slot: usize, rect: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let rect = rect.rect();
         self.len += 1;
         if self.root.is_none() {
             self.root = Some(Node::new(rect));
@@ -356,8 +360,17 @@ where
             self.rebuild();
         }
     }
-
-    fn remove(&mut self, slot: usize, rect: Rectangle<P, N>) {
+}
+impl<P, const N: usize, Policy> SpatialIndexRemove<usize, P, N> for TreeBiIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialTreeBiPolicy,
+{
+    fn remove<H>(&mut self, slot: usize, rect: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let rect = rect.rect();
         if let Some(index) = self.outside.iter().position(|(s, _)| *s == slot) {
             self.outside.swap_remove(index);
             self.unplaceable = Ord::min(self.unplaceable, self.outside.len());
@@ -371,13 +384,41 @@ where
             self.len -= 1;
         }
     }
-
-    fn clear(&mut self) {
-        // Keeps the policy.
-        *self = Self::new(self.policy.clone());
+}
+impl<P, const N: usize, Policy> SpatialIndexMove<usize, P, N> for TreeBiIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialTreeBiPolicy,
+{
+    fn move_to<H>(&mut self, slot: usize, old: H, new: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        self.remove(slot, old);
+        self.insert(slot, new);
     }
-
-    fn query(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize)) {
-        self.query_with(rect, candidate, &mut 0);
+}
+impl<P, const N: usize, Policy> Clear for TreeBiIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialTreeBiPolicy,
+{
+    fn clear(&mut self) {
+        // Keeps the policy and the allocation of `outside`.
+        self.root = None;
+        self.outside.clear();
+        self.unplaceable = 0;
+        self.len = 0;
+    }
+}
+impl<P, const N: usize, Policy> SpatialIndexQuery<usize, P, N> for TreeBiIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialTreeBiPolicy,
+{
+    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+        let mut slots = Vec::new();
+        self.query_with(rect, &mut |slot| slots.push(slot), &mut 0);
+        slots.into_iter()
     }
 }

@@ -12,7 +12,7 @@ fn print_area<S: InfiniteStorage>(grid: &InfiniteGrid<char, 2, S>, area: Rect2i)
     let mut view = grid.view();
     view.crop(area);
     for cell in view {
-        image[cell.key - area.pos] = *cell.value;
+        image[cell.key() - area.pos] = *cell.value();
     }
     println!("{image}");
 }
@@ -42,7 +42,7 @@ fn main() {
     assert_eq!(world, hash_map);
     // One vector growing from the origin: only for values packed around it (the treasure would need about 4 * 10^12 cells).
     let near_origin: InfiniteGrid<char, 2, InfiniteStorageSpanningFromOrigin> =
-        world.view().into_iter().filter(|cell| cell.key.x.abs() < 10).map(|cell| (cell.key, *cell.value)).collect();
+        world.view().into_iter().filter(|cell| cell.key().x.abs() < 10).map(|cell| (cell.key(), *cell.value())).collect();
     println!("{} values near the origin", near_origin.len());
 
     // The same serialization for every storage: the (position, value), sorted by position.

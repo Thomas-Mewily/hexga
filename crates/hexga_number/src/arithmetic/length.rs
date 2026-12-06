@@ -8,7 +8,9 @@ pub trait ComponentLength: Sized + Copy {
     /// Float: divided by its length (zero when the length is zero).
     ///
     /// Integer: the biggest absolute component set to its sign, the others to zero (zero when every component is zero).
-    fn component_normalized<const N: usize>(components: [Self; N]) -> [Self; N];
+    ///
+    /// Only for signed numbers: an unsigned direction can't point toward a smaller coordinate.
+    fn component_normalized<const N: usize>(components: [Self; N]) -> [Self; N] where Self: NumberSigned;
 }
 
 map_on_float!(
@@ -89,7 +91,7 @@ mod tests {
         assert_eq!(f32::component_normalized([0., 0.]), [0., 0.]);
         assert_eq!(i32::component_normalized([3, -4, 1]), [0, -1, 0]);
         assert_eq!(i32::component_normalized([0, 0]), [0, 0]);
-        assert_eq!(u8::component_normalized([3, 4, 1]), [0, 1, 0]);
-        assert_eq!(u8::component_normalized([0, 0]), [0, 0]);
+        assert_eq!(u8::component_length([3, 4, 1]), 8);
+        assert_eq!(u8::component_length([0, 0]), 0);
     }
 }

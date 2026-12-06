@@ -11,12 +11,17 @@ pub struct RectangleOf<T> {
     pub size: T,
 }
 
-impl<T, const N: usize> IRectangle<T, N> for Rectangle<T, N>
+impl<T, const N: usize> SizedOne for Rectangle<T, N>
 where
     T: Number,
 {
     const SIZED_ONE: Self = RectangleOf::new_sized(Vector::ONE);
+}
 
+impl<T, const N: usize> IRectangle<T, N> for Rectangle<T, N>
+where
+    T: Number,
+{
     fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self {
         let size = max.map_with(min, |end, start| if end < start { T::ZERO } else { end - start });
         Self::new(min, size)

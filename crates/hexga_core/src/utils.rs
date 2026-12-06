@@ -17,6 +17,7 @@ pub mod traits {
 
 pub trait Toggleable {
     fn toggle(&mut self);
+    fn toggled(&self) -> Self where Self: Copy { let mut s = *self; s.toggle(); s }
 }
 impl Toggleable for bool {
     #[inline(always)]

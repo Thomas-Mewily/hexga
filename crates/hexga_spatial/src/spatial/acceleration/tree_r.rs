@@ -30,7 +30,7 @@ impl<Policy: SpatialTreeRPolicy> SpatialAcceleration for SpatialTreeROf<Policy> 
     type Index<P, const N: usize>
         = TreeRIndex<P, N, Policy>
     where
-        P: SpatialScalar;
+        P: Number;
 }
 
 /// How many children a node of a [`SpatialTreeROf`] has.
@@ -72,13 +72,13 @@ impl SpatialTreeRPolicy for SpatialTreeRPolicyRuntime {
 }
 
 /// Every coordinate, and the end, is finite (the end can overflow to an infinity). Always true for an integer.
-fn is_finite<P: SpatialScalar, const N: usize>(rect: &Rectangle<P, N>) -> bool {
+fn is_finite<P: Number, const N: usize>(rect: &Rectangle<P, N>) -> bool {
     rect.is_finite() && (rect.pos + rect.size).is_finite()
 }
 
 /// The rectangle containing both, as [`contains`] checks it: grown when a float rounds its end below the end of `a`
 /// or `b`. Both are finite.
-fn cover<P: SpatialScalar, const N: usize>(a: &Rectangle<P, N>, b: &Rectangle<P, N>) -> Rectangle<P, N> {
+fn cover<P: Number, const N: usize>(a: &Rectangle<P, N>, b: &Rectangle<P, N>) -> Rectangle<P, N> {
     let mut rect = rect_union(*a, *b);
     for axis in 0..N {
         let (a_end, b_end) = (a.pos[axis] + a.size[axis], b.pos[axis] + b.size[axis]);
@@ -101,18 +101,18 @@ fn cover<P: SpatialScalar, const N: usize>(a: &Rectangle<P, N>, b: &Rectangle<P,
 }
 
 /// The rectangle containing all of them. Not empty.
-fn cover_all<P: SpatialScalar, const N: usize>(mut rects: impl Iterator<Item = Rectangle<P, N>>) -> Rectangle<P, N> {
+fn cover_all<P: Number, const N: usize>(mut rects: impl Iterator<Item = Rectangle<P, N>>) -> Rectangle<P, N> {
     let first = rects.next().expect("a node is not empty");
     rects.fold(first, |cover_rect, rect| cover(&cover_rect, &rect))
 }
 
 /// The mean size of the rectangle on its axes (rounded down for an integer), in `P`: only to choose where to put an
 /// entity. Unlike the area, never bigger than the rectangle (no overflow), and not `0` for a flat rectangle.
-fn mean_size<P: SpatialScalar, const N: usize>(rect: &Rectangle<P, N>) -> P {
+fn mean_size<P: Number, const N: usize>(rect: &Rectangle<P, N>) -> P {
     let n = (0..N).fold(P::ZERO, |n, _| n + P::ONE);
     let size = |axis: usize| if rect.size[axis] > P::ZERO { rect.size[axis] } else { P::ZERO };
     let mean = (0..N).fold(P::ZERO, |mean, axis| mean + size(axis) / n);
-    if P::PRIMITIVE_TYPE.is_float() {
+    if has_fraction::<P>() {
         mean
     } else {
         // The remainders lost by the integer divisions: `floor(sum / n)` exactly.
@@ -121,13 +121,13 @@ fn mean_size<P: SpatialScalar, const N: usize>(rect: &Rectangle<P, N>) -> P {
 }
 
 /// How much `rect` grows to contain `other`. Never negative for an integer: the cover contains `rect`.
-fn enlargement<P: SpatialScalar, const N: usize>(rect: &Rectangle<P, N>, other: &Rectangle<P, N>) -> P {
+fn enlargement<P: Number, const N: usize>(rect: &Rectangle<P, N>, other: &Rectangle<P, N>) -> P {
     let (grown, size) = (mean_size(&cover(rect, other)), mean_size(rect));
     if grown > size { grown - size } else { P::ZERO }
 }
 
 /// `|a - b|`, even for an unsigned integer.
-fn distance<P: SpatialScalar>(a: P, b: P) -> P {
+fn distance<P: Number>(a: P, b: P) -> P {
     if a > b { a - b } else { b - a }
 }
 
@@ -145,7 +145,7 @@ enum Children<P, const N: usize> {
 }
 
 /// Splits the items (more than `2 * min`) in two groups of at least `min`: Guttman's quadratic split.
-fn split<T, P: SpatialScalar, const N: usize>(mut items: Vec<T>, rect_of: impl Fn(&T) -> Rectangle<P, N>, min: usize) -> (Vec<T>, Vec<T>) {
+fn split<T, P: Number, const N: usize>(mut items: Vec<T>, rect_of: impl Fn(&T) -> Rectangle<P, N>, min: usize) -> (Vec<T>, Vec<T>) {
     // The two seeds: the pair wasting the most space together (how much the cover is bigger than both).
     let (mut first, mut second, mut waste) = (0, 1, None);
     for i in 0..items.len() {
@@ -199,7 +199,7 @@ fn split<T, P: SpatialScalar, const N: usize>(mut items: Vec<T>, rect_of: impl F
     (a, b)
 }
 
-impl<P: SpatialScalar, const N: usize> Node<P, N> {
+impl<P: Number, const N: usize> Node<P, N> {
     fn leaf(slot: usize, rect: Rectangle<P, N>) -> Self {
         Self {
             rect,
@@ -344,7 +344,7 @@ pub struct TreeRIndex<P, const N: usize, Policy = SpatialTreeRPolicyConst> {
     outside: Vec<usize>,
 }
 
-impl<P: SpatialScalar, const N: usize, Policy: SpatialTreeRPolicy> TreeRIndex<P, N, Policy> {
+impl<P: Number, const N: usize, Policy: SpatialTreeRPolicy> TreeRIndex<P, N, Policy> {
     /// An empty index, with this policy.
     pub fn new(policy: Policy) -> Self {
         Self {
@@ -417,12 +417,16 @@ impl<P: fmt::Debug, const N: usize, Policy: fmt::Debug> fmt::Debug for TreeRInde
     }
 }
 
-impl<P, const N: usize, Policy> SpatialIndex<P, N> for TreeRIndex<P, N, Policy>
+impl<P, const N: usize, Policy> SpatialIndexInsert<usize, P, N> for TreeRIndex<P, N, Policy>
 where
-    P: SpatialScalar,
+    P: Number,
     Policy: SpatialTreeRPolicy,
 {
-    fn insert(&mut self, slot: usize, rect: Rectangle<P, N>) {
+    fn insert<H>(&mut self, slot: usize, rect: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let rect = rect.rect();
         if !is_finite(&rect) {
             self.outside.push(slot);
             return;
@@ -441,8 +445,17 @@ where
             });
         }
     }
-
-    fn remove(&mut self, slot: usize, rect: Rectangle<P, N>) {
+}
+impl<P, const N: usize, Policy> SpatialIndexRemove<usize, P, N> for TreeRIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialTreeRPolicy,
+{
+    fn remove<H>(&mut self, slot: usize, rect: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let rect = rect.rect();
         if let Some(index) = self.outside.iter().position(|s| *s == slot) {
             self.outside.swap_remove(index);
             return;
@@ -470,13 +483,38 @@ where
             self.insert(slot, rect);
         }
     }
-
+}
+impl<P, const N: usize, Policy> SpatialIndexMove<usize, P, N> for TreeRIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialTreeRPolicy,
+{
+    fn move_to<H>(&mut self, slot: usize, old: H, new: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        self.remove(slot, old);
+        self.insert(slot, new);
+    }
+}
+impl<P, const N: usize, Policy> Clear for TreeRIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialTreeRPolicy,
+{
     fn clear(&mut self) {
         self.root = None;
         self.outside.clear();
     }
-
-    fn query(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize)) {
-        self.query_with(rect, candidate, &mut 0);
+}
+impl<P, const N: usize, Policy> SpatialIndexQuery<usize, P, N> for TreeRIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialTreeRPolicy,
+{
+    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+        let mut slots = Vec::new();
+        self.query_with(rect, &mut |slot| slots.push(slot), &mut 0);
+        slots.into_iter()
     }
 }

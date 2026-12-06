@@ -447,7 +447,7 @@ where
 
 impl<T, const N: usize> Vector<T, N>
 where
-    T: ComponentLength,
+    T: Number,
 {
     /// Euclidean length for float, Manhattan length for integer.
     /// Also see [`Self::length_euclid`] and [`Self::length_squared`].
@@ -461,44 +461,6 @@ where
         T::component_length(self.array)
     }
 
-    /// Scales `self` to a length of one, or to zero when every component is zero.
-    ///
-    /// - Float: divided by its Euclidean [Self::length].
-    /// - Integer: the component with the biggest absolute value set to its sign (`1` or `-1`), the others to zero.
-    ///
-    /// ```rust
-    /// use hexga_math::prelude::*;
-    /// let mut v = vec2(3., -4.);
-    /// v.normalize();
-    /// assert_eq!(v, vec2(0.6, -0.8));
-    ///
-    /// let mut v = vec2i(3, -4);
-    /// v.normalize();
-    /// assert_eq!(v, vec2i(0, -1));
-    ///
-    /// let mut v = vec2i(0, 0);
-    /// v.normalize();
-    /// assert_eq!(v, vec2i(0, 0));
-    /// ```
-    pub fn normalize(&mut self) -> &mut Self {
-        *self = self.normalized();
-        self
-    }
-
-    /// The vector scaled to a length of one, or zero when every component is zero.
-    ///
-    /// - Float: divided by its Euclidean [length](Self::length).
-    /// - Integer: the component with the biggest absolute value set to its sign (`1` or `-1`), the others to zero.
-    ///
-    /// ```rust
-    /// use hexga_math::prelude::*;
-    /// assert_eq!(vec2(3., -4.).normalized(), vec2(0.6, -0.8));
-    /// assert_eq!(vec2i(3, -4).normalized(), vec2i(0, -1));
-    /// assert_eq!(vec2i(0, 0).normalized(), vec2i(0, 0));
-    /// ```
-    pub fn normalized(self) -> Self {
-        Self::from_array(T::component_normalized(self.array))
-    }
 }
 
 impl<T, const N: usize> Vector<T, N>

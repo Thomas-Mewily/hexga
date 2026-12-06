@@ -4,6 +4,8 @@
 use hexga_core::prelude::*;
 use hexga_math::prelude::*;
 use hexga_spatial::prelude::*;
+// Not in the prelude: its `iter` would be ambiguous with the one of `hexga_core` for a concrete type.
+use hexga_spatial::ISpatialIter;
 
 /// Works with every spatial data structure, grids included.
 fn count_in<S, K, V, H>(spatial: &S, rect: Rect2) -> usize
@@ -14,7 +16,7 @@ where
 {
     let mut view = spatial.view();
     view.crop(rect);
-    view.into_iter().count()
+    view.iter().count()
 }
 
 fn main() {
@@ -36,11 +38,11 @@ fn main() {
 
     let dt: float = 1. / 60.;
     for frame in 1..=180 {
-        // A moving view: a bullet whose rectangle changed is moved in the index when its entry is dropped.
-        for mut bullet in bullets.view_move() {
+        // One bullet at a time: a bullet whose rectangle changed is moved in the index when its entry is dropped.
+        bullets.for_each_move(|mut bullet| {
             let pos = bullet.pos() + *bullet.value() * dt;
             bullet.set_pos(pos);
-        }
+        });
 
         // A bullet touching a wall is removed.
         let hits: Vec<_> = bullets
@@ -48,8 +50,8 @@ fn main() {
             .into_iter()
             .filter_map(|bullet| {
                 let mut view = walls.view();
-                view.crop(bullet.bounding_box);
-                view.into_iter().next().map(|wall| (bullet.key, wall.value.to_owned()))
+                view.crop(bullet.bounding_box());
+                view.into_iter().next().map(|wall| (bullet.key(), wall.value().to_owned()))
             })
             .collect();
         for (id, wall) in hits {
@@ -57,5 +59,5 @@ fn main() {
             println!("frame {frame:3}: a bullet hit the {wall} at {:?}", bullet.rect.pos);
         }
     }
-    println!("still flying: {:?}", bullets.view().into_iter().map(|bullet| bullet.bounding_box.pos).collect::<Vec<_>>());
+    println!("still flying: {:?}", bullets.view().into_iter().map(|bullet| bullet.bounding_box().pos).collect::<Vec<_>>());
 }

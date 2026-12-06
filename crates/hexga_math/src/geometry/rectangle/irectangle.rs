@@ -21,6 +21,7 @@ pub trait IRectangle<T, const N: usize>:
     + Into<(Vector<T,N>,Vector<T,N>)>
     + Into<[Vector<T,N>;2]>
     + Zero 
+    + SizedOne
     + IsInside<Vector<T,N>>
     + IsInside<Rectangle<T,N>>
     + IsInside<MinMax<T,N>>
@@ -28,9 +29,6 @@ pub trait IRectangle<T, const N: usize>:
 where
     T: Number,
 {
-    /// A rectangle at the origin with a size of one on every axis.
-    const SIZED_ONE: Self;
-
     fn new_sized(size: Vector<T, N>) -> Self
     where
         T: Zero,
@@ -378,6 +376,12 @@ where
     fn crop(&mut self, subrect: Rectangle<T, N>) {
         let current = self.rect();
         unsafe { self.set_rect_cropped(current, subrect) }
+    }
+
+    /// The same cropped to the given sub rectangle, see [`Self::crop`]: `view.cropped(area).to_grid()`.
+    fn cropped(mut self, subrect: Rectangle<T, N>) -> Self {
+        self.crop(subrect);
+        self
     }
 
     /// Crop the current rectangle to the given sub rectangle.

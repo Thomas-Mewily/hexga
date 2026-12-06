@@ -13,7 +13,7 @@ pub mod line;
 //mod orientation;
 //pub use orientation::*;
 
-mod collision;
+pub mod collision;
 use collision::*;
 
 pub mod rectangle;
@@ -37,8 +37,12 @@ use coefficient::*;
 pub mod tickness;
 use tickness::*;
 
+pub mod direction;
+use direction::*;
+
 pub(crate) mod _prelude {
     pub use super::{
+        collision::prelude::*,
         angle::prelude::*,
         circle::prelude::*,
         coefficient::prelude::*,
@@ -49,6 +53,7 @@ pub(crate) mod _prelude {
         rectangle::prelude::*,
         transform::prelude::*,
         tickness::prelude::*,
+        direction::prelude::*,
         vector::prelude::*,
         shape::prelude::*,
     };
@@ -56,6 +61,7 @@ pub(crate) mod _prelude {
 
 pub(crate) mod _traits {
     pub use super::{
+        collision::traits::*,
         angle::traits::*,
         circle::traits::*,
         coefficient::traits::*,
@@ -66,6 +72,7 @@ pub(crate) mod _traits {
         rectangle::traits::*,
         transform::traits::*,
         tickness::traits::*,
+        direction::traits::*,
         vector::traits::*,
         shape::traits::*,
     };
