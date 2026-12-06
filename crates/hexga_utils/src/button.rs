@@ -2,10 +2,10 @@ use super::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{ButtonEvolution, ButtonRepeat, ButtonState, ButtonStateEvolution, ButtonToggle};
+    pub use super::{ButtonAction, ButtonEvolution, ButtonRepeat, ButtonState, ButtonStateEvolution, ButtonToggle};
 }
 pub mod traits {
-    pub use super::{ButtonEvolutionExt, ButtonRepeatExt, ButtonStateExt, ButtonToggleExt};
+    pub use super::{ButtonActionInput, ButtonEvolutionExt, ButtonRepeatExt, ButtonStateExt, ButtonToggleExt};
 }
 
 pub type ButtonEvolution = PreviousValue<ButtonState>;
@@ -201,3 +201,83 @@ where
         self.old_value().is_down()
     }
 }
+
+/// Gives the evolution of a button (key, mouse button...) to evaluate a [`ButtonAction`].
+pub trait ButtonActionInput<B> {
+    /// `repeat`: when repeated, each auto repeated event of a held button also counts as a press.
+    fn button_evolution(&self, button: B, repeat: ButtonRepeat) -> ButtonEvolution;
+}
+
+/// A button (key, mouse button...) in a given state.
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+pub struct ButtonAction<B> {
+    pub button: B,
+    pub repeat: ButtonRepeat,
+    pub state: ButtonState,
+    pub toggle: ButtonToggle,
+}
+impl<B> ButtonAction<B> {
+    /// Requested while the button is down.
+    pub const fn new(button: B) -> Self {
+        Self {
+            button,
+            repeat: ButtonRepeat::NotRepeated,
+            state: ButtonState::Down,
+            toggle: ButtonToggle::Hold,
+        }
+    }
+    pub fn with_button(mut self, button: B) -> Self {
+        self.button = button;
+        self
+    }
+    pub const fn with_repeat(mut self, repeat: ButtonRepeat) -> Self {
+        self.repeat = repeat;
+        self
+    }
+    pub const fn with_state(mut self, state: ButtonState) -> Self {
+        self.state = state;
+        self
+    }
+    pub const fn with_toggle(mut self, toggle: ButtonToggle) -> Self {
+        self.toggle = toggle;
+        self
+    }
+}
+impl<B> From<B> for ButtonAction<B> {
+    fn from(button: B) -> Self {
+        Self::new(button)
+    }
+}
+impl<B> Has<ButtonState> for ButtonAction<B> {
+    fn retrieve(&self) -> ButtonState {
+        self.state
+    }
+}
+impl<B> Has<ButtonRepeat> for ButtonAction<B> {
+    fn retrieve(&self) -> ButtonRepeat {
+        self.repeat
+    }
+}
+impl<B> Has<ButtonToggle> for ButtonAction<B> {
+    fn retrieve(&self) -> ButtonToggle {
+        self.toggle
+    }
+}
+impl<B: Copy, Ctx: ButtonActionInput<B> + ?Sized> Requestable<Ctx> for ButtonAction<B> {
+    type Item = Self;
+
+    fn requested_by_in(&self, ctx: &Ctx) -> Option<&Self::Item> {
+        self.is_requested_in(ctx).then_some(self)
+    }
+
+    fn is_requested_in(&self, ctx: &Ctx) -> bool {
+        let evo = ctx.button_evolution(self.button, self.repeat);
+        let hold = evo.value() == self.state;
+        match self.toggle {
+            ButtonToggle::Hold => hold,
+            ButtonToggle::Toggle => hold && evo.value() != evo.old_value(),
+        }
+    }
+}
+

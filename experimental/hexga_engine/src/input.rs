@@ -56,15 +56,16 @@ where
 /// Evaluates an action with the current [`Input`]:
 ///
 /// ```ignore
-/// let jump = KeyActions::new(KeyCode::Space.into(), KeyCode::Up.into());
-/// if jump.is_active() { jump(); }
+/// let jump = KeyActions::new().with_primary(Some(KeyCode::Space)).with_secondary(Some(KeyCode::Up));
+/// if jump.is_requested() { jump(); }
 /// ```
-pub trait InputActivable: Activable<Input> {
-    fn is_active(&self) -> bool {
-        self.is_active_in(&Input)
+pub trait InputRequestable: Requestable<Input> {
+    fn is_requested(&self) -> bool {
+        self.is_requested_in(&Input)
     }
+    fn requested_by(&self) -> Option<&Self::Item> { self.requested_by_in(&Input) }
 }
-impl<T: Activable<Input> + ?Sized> InputActivable for T {}
+impl<T: Requestable<Input> + ?Sized> InputRequestable for T {}
 
 impl MouseInput for Input {
     fn mouse_pos(&self) -> Vec2 {
@@ -82,7 +83,12 @@ impl MouseInput for Input {
 }
 
 pub mod prelude {
+    pub use super::traits::*;
     pub use super::Input;
-    pub use super::InputActivable;
     pub use hexga_event_loop::input::prelude::*;
+}
+
+pub mod traits {
+    pub use super::InputRequestable;
+    pub use hexga_event_loop::input::traits::*;
 }

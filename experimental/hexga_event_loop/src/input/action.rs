@@ -6,34 +6,34 @@ pub mod prelude {
     pub use super::{KeyAction, KeyActions, MouseAction, MouseActions};
 }
 pub mod traits {
-    pub use super::{KeyActionsPresets, KeyDpadPresets};
+    pub use super::{KeyActionsCommon, KeyDpadPresets};
 }
 
 pub type KeyAction = ButtonAction<KeyCode>;
 pub type MouseAction = ButtonAction<MouseButton>;
-/// `let jump: KeyActions = ButtonActions::new(KeyCode::Space.into(), KeyCode::Up.into());`
+/// `let jump: KeyActions = ButtonActions::new().with_primary(Some(KeyCode::Space)).with_secondary(Some(KeyCode::Up));`
 pub type KeyActions = ButtonActions<KeyAction>;
 pub type MouseActions = ButtonActions<MouseAction>;
 
 /// Common keyboard actions: `KeyActions::shift()`, `Dpad::arrows_wasd()`...
-pub trait KeyActionsPresets: Sized {
+pub trait KeyActionsCommon: Sized {
     fn alt() -> Self;
     fn shift() -> Self;
     fn control() -> Self;
     fn meta() -> Self;
 }
-impl KeyActionsPresets for KeyActions {
+impl KeyActionsCommon for KeyActions {
     fn alt() -> Self {
-        Self::new(KeyCode::AltLeft.into(), KeyCode::AltRight.into())
+        Self::new().with_primary(Some(KeyCode::AltLeft)).with_secondary(Some(KeyCode::AltRight))
     }
     fn shift() -> Self {
-        Self::new(KeyCode::ShiftLeft.into(), KeyCode::ShiftRight.into())
+        Self::new().with_primary(Some(KeyCode::ShiftLeft)).with_secondary(Some(KeyCode::ShiftRight))
     }
     fn control() -> Self {
-        Self::new(KeyCode::ControlLeft.into(), KeyCode::ControlRight.into())
+        Self::new().with_primary(Some(KeyCode::ControlLeft)).with_secondary(Some(KeyCode::ControlRight))
     }
     fn meta() -> Self {
-        Self::new(KeyCode::SuperLeft.into(), KeyCode::SuperRight.into())
+        Self::new().with_primary(Some(KeyCode::SuperLeft)).with_secondary(Some(KeyCode::SuperRight))
     }
 }
 
@@ -48,10 +48,10 @@ pub trait KeyDpadPresets: Sized {
 impl KeyDpadPresets for Dpad<KeyActions> {
     fn arrows_wasd() -> Self {
         Self {
-            up: KeyActions::new(KeyCode::Up.into(), KeyCode::W.into()),
-            down: KeyActions::new(KeyCode::Down.into(), KeyCode::S.into()),
-            left: KeyActions::new(KeyCode::Left.into(), KeyCode::A.into()),
-            right: KeyActions::new(KeyCode::Right.into(), KeyCode::D.into()),
+            up: KeyActions::new().with_primary(Some(KeyCode::Up)).with_secondary(Some(KeyCode::W)),
+            down: KeyActions::new().with_primary(Some(KeyCode::Down)).with_secondary(Some(KeyCode::S)),
+            left: KeyActions::new().with_primary(Some(KeyCode::Left)).with_secondary(Some(KeyCode::A)),
+            right: KeyActions::new().with_primary(Some(KeyCode::Right)).with_secondary(Some(KeyCode::D)),
         }
     }
 }

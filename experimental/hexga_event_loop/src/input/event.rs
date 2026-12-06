@@ -61,8 +61,9 @@ pub struct KeyShortcut {
 }
 impl Matches<KeyCode> for KeyShortcut {
     type Output = bool;
+    /// Only a shortcut without modifiers matches a bare key code: `Ctrl+C` does not match `C`.
     fn matches(&self, lexem: &KeyCode) -> Self::Output {
-        self.code == *lexem
+        self.code == *lexem && self.modifiers.is_empty()
     }
 }
 impl Matches<KeyEvent> for KeyShortcut {

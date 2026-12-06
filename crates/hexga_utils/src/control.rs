@@ -1,136 +1,120 @@
 //! Button actions: which buttons (keys, mouse buttons...) do an action, ex: jump.
 //!
-//! Like most games: a [`ButtonActions`] has a primary and a secondary button, active if one of them is.
+//! Like most games: a [`ButtonActions`] has a primary and a secondary button, requested if one of them is.
 //!
 //! ```ignore
-//! let jump: KeyActions = ButtonActions::new(KeyCode::Space.into(), KeyCode::Up.into());
-//! if jump.is_active_in(&input) { ... }
+//! let jump = KeyActions::new().with_primary(Some(KeyCode::Space)).with_secondary(Some(KeyCode::Up));
+//! if jump.is_requested_in(&input) { ... }
 //! ```
 use super::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{ButtonAction, ButtonActions, Dpad};
+    pub use super::{ButtonActions, Dpad};
 }
 pub mod traits {
-    pub use super::{Activable, ButtonActionInput};
+    pub use super::Requestable;
 }
 
-/// Something active or not according to a context, ex: the keyboard state.
-pub trait Activable<Ctx: ?Sized> {
-    fn is_active_in(&self, ctx: &Ctx) -> bool;
+/// Something requested or not according to a context, ex: the keyboard state.
+pub trait Requestable<Ctx: ?Sized> {
+    /// What causes the request, ex: the [`ButtonAction`] that is requested.
+    type Item;
+
+    fn is_requested_in(&self, ctx: &Ctx) -> bool {
+        self.requested_by_in(ctx).is_some()
+    }
+    /// What causes the request, `None` if not requested.
+    fn requested_by_in(&self, ctx: &Ctx) -> Option<&Self::Item>;
 }
 
-/// Not bound: never active. Ex: an optional secondary button.
-impl<T: Activable<Ctx>, Ctx: ?Sized> Activable<Ctx> for Option<T> {
-    fn is_active_in(&self, ctx: &Ctx) -> bool {
-        self.as_ref().is_some_and(|v| v.is_active_in(ctx))
+/// Not bound: never requested. Ex: an optional secondary button.
+impl<T: Requestable<Ctx>, Ctx: ?Sized> Requestable<Ctx> for Option<T> {
+    type Item = T::Item;
+    fn requested_by_in(&self, ctx: &Ctx) -> Option<&Self::Item> {
+        self.as_ref()?.requested_by_in(ctx)
     }
 }
 
-/// Gives the evolution of a button (key, mouse button...) to evaluate a [`ButtonAction`].
-pub trait ButtonActionInput<B> {
-    /// `repeat`: when repeated, each auto repeated event of a held button also counts as a press.
-    fn button_evolution(&self, button: B, repeat: ButtonRepeat) -> ButtonEvolution;
-}
-
-/// A button (key, mouse button...) in a given state.
+/// The buttons of an action: requested if the primary or the secondary is.
+///
+/// `T` is usually a [`ButtonAction`]. `None` leaves one unbound (never requested).
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
-pub struct ButtonAction<B> {
-    pub button: B,
-    pub repeat: ButtonRepeat,
-    pub state: ButtonState,
-    pub toggle: ButtonToggle,
-}
-impl<B> ButtonAction<B> {
-    /// Active while the button is down.
-    pub const fn new(button: B) -> Self {
-        Self {
-            button,
-            repeat: ButtonRepeat::NotRepeated,
-            state: ButtonState::Down,
-            toggle: ButtonToggle::Hold,
-        }
-    }
-    pub fn with_button(mut self, button: B) -> Self {
-        self.button = button;
-        self
-    }
-    pub const fn with_repeat(mut self, repeat: ButtonRepeat) -> Self {
-        self.repeat = repeat;
-        self
-    }
-    pub const fn with_state(mut self, state: ButtonState) -> Self {
-        self.state = state;
-        self
-    }
-    pub const fn with_toggle(mut self, toggle: ButtonToggle) -> Self {
-        self.toggle = toggle;
-        self
-    }
-}
-impl<B> From<B> for ButtonAction<B> {
-    fn from(button: B) -> Self {
-        Self::new(button)
-    }
-}
-impl<B> Has<ButtonState> for ButtonAction<B> {
-    fn retrieve(&self) -> ButtonState {
-        self.state
-    }
-}
-impl<B> Has<ButtonRepeat> for ButtonAction<B> {
-    fn retrieve(&self) -> ButtonRepeat {
-        self.repeat
-    }
-}
-impl<B> Has<ButtonToggle> for ButtonAction<B> {
-    fn retrieve(&self) -> ButtonToggle {
-        self.toggle
-    }
-}
-impl<B: Copy, Ctx: ButtonActionInput<B> + ?Sized> Activable<Ctx> for ButtonAction<B> {
-    fn is_active_in(&self, ctx: &Ctx) -> bool {
-        let evo = ctx.button_evolution(self.button, self.repeat);
-        let hold = evo.value() == self.state;
-        match self.toggle {
-            ButtonToggle::Hold => hold,
-            ButtonToggle::Toggle => hold && evo.value() != evo.old_value(),
-        }
-    }
-}
-
-/// The buttons of an action: active if the primary or the secondary is.
-///
-/// `T` is usually a [`ButtonAction`], or an `Option` of it to leave one unbound.
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash, Default)]
 pub struct ButtonActions<T> {
-    pub primary: T,
-    pub secondary: T,
+    pub primary  : Option<T>,
+    pub secondary: Option<T>,
+}
+/// Both unbound. Manual impl: `T` doesn't need to be `Default`.
+impl<T> Default for ButtonActions<T> {
+    fn default() -> Self {
+        Self { primary: None, secondary: None }
+    }
 }
 impl<T> ButtonActions<T> {
-    pub const fn new(primary: T, secondary: T) -> Self {
+    pub fn new() -> Self {
+        ___()
+    }
+    pub fn with_primary(mut self, primary: Option<impl Into<T>>) -> Self {
+        self.primary = primary.map(|v| v.into());
+        self
+    }
+    pub fn with_secondary(mut self, secondary: Option<impl Into<T>>) -> Self {
+        self.secondary = secondary.map(|v| v.into());
+        self
+    }
+}
+impl<T> ButtonActions<T> {
+    /// The bound ones: the primary then the secondary, skipping the `None`.
+    pub fn iter(&self) -> std::iter::Chain<std::option::Iter<'_, T>, std::option::Iter<'_, T>> {
+        self.primary.iter().chain(self.secondary.iter())
+    }
+    /// The bound ones: the primary then the secondary, skipping the `None`.
+    pub fn iter_mut(&mut self) -> std::iter::Chain<std::option::IterMut<'_, T>, std::option::IterMut<'_, T>> {
+        self.primary.iter_mut().chain(self.secondary.iter_mut())
+    }
+}
+/// The number of bound ones (0, 1 or 2).
+impl<T> Length for ButtonActions<T> {
+    fn len(&self) -> usize {
+        self.primary.is_some() as usize + self.secondary.is_some() as usize
+    }
+}
+impl<T> IntoIterator for ButtonActions<T> {
+    type Item = T;
+    type IntoIter = std::iter::Chain<std::option::IntoIter<T>, std::option::IntoIter<T>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.primary.into_iter().chain(self.secondary)
+    }
+}
+impl<'a, T> IntoIterator for &'a ButtonActions<T> {
+    type Item = &'a T;
+    type IntoIter = std::iter::Chain<std::option::Iter<'a, T>, std::option::Iter<'a, T>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+impl<'a, T> IntoIterator for &'a mut ButtonActions<T> {
+    type Item = &'a mut T;
+    type IntoIter = std::iter::Chain<std::option::IterMut<'a, T>, std::option::IterMut<'a, T>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
+    }
+}
+impl<T> From<(Option<T>, Option<T>)> for ButtonActions<T> {
+    fn from((primary, secondary): (Option<T>, Option<T>)) -> Self {
         Self { primary, secondary }
     }
+}
+impl<T: Requestable<Ctx>, Ctx: ?Sized> Requestable<Ctx> for ButtonActions<T> {
+    type Item = T::Item;
 
-    /// The first active one: the primary, else the secondary.
-    pub fn active_in<Ctx: ?Sized>(&self, ctx: &Ctx) -> Option<&T>
-    where
-        T: Activable<Ctx>,
-    {
-        [&self.primary, &self.secondary].into_iter().find(|v| v.is_active_in(ctx))
+    fn is_requested_in(&self, ctx: &Ctx) -> bool {
+        self.primary.is_requested_in(ctx) || self.secondary.is_requested_in(ctx)
     }
-}
-impl<T> From<(T, T)> for ButtonActions<T> {
-    fn from((primary, secondary): (T, T)) -> Self {
-        Self::new(primary, secondary)
-    }
-}
-impl<T: Activable<Ctx>, Ctx: ?Sized> Activable<Ctx> for ButtonActions<T> {
-    fn is_active_in(&self, ctx: &Ctx) -> bool {
-        self.primary.is_active_in(ctx) || self.secondary.is_active_in(ctx)
+    /// The primary if requested, else the secondary.
+    fn requested_by_in(&self, ctx: &Ctx) -> Option<&Self::Item> {
+        self.primary.requested_by_in(ctx).or_else(|| self.secondary.requested_by_in(ctx))
     }
 }
 
@@ -158,15 +142,24 @@ mod tests {
 
     #[test]
     fn primary_or_secondary() {
-        let jump = ButtonActions::new(ButtonAction::new(1u8), ButtonAction::new(2));
-        assert!(jump.is_active_in(&Down(&[1])));
-        assert!(jump.is_active_in(&Down(&[2])));
-        assert!(!jump.is_active_in(&Down(&[3])));
-        assert_eq!(jump.active_in(&Down(&[2])).map(|a| a.button), Some(2));
+        let jump = ButtonActions::<ButtonAction<u8>>::new().with_primary(Some(1)).with_secondary(Some(2));
+        assert!(jump.is_requested_in(&Down(&[1])));
+        assert!(jump.is_requested_in(&Down(&[2])));
+        assert!(!jump.is_requested_in(&Down(&[3])));
+        assert_eq!(jump.requested_by_in(&Down(&[2])).map(|a| a.button), Some(2));
 
-        let only_primary = ButtonActions::new(Some(ButtonAction::new(1u8)), None);
-        assert!(only_primary.is_active_in(&Down(&[1])));
-        assert!(!only_primary.is_active_in(&Down(&[2])));
+        let only_primary = ButtonActions::<ButtonAction<u8>>::new().with_primary(Some(1));
+        assert!(only_primary.is_requested_in(&Down(&[1])));
+        assert!(!only_primary.is_requested_in(&Down(&[2])));
+
+        assert_eq!(jump.len(), 2);
+        assert_eq!(only_primary.len(), 1);
+        assert_eq!(only_primary.iter().map(|a| a.button).collect::<Vec<_>>(), [1]);
+        let mut j = jump;
+        for a in &mut j {
+            a.button += 10;
+        }
+        assert_eq!(j.into_iter().map(|a| a.button).collect::<Vec<_>>(), [11, 12]);
     }
 
     #[cfg(feature = "serde")]

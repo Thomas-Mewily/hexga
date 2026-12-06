@@ -34,5 +34,6 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::app::traits::*;
+    pub use super::input::traits::*;
     pub use hexga::traits::*;
 }

@@ -2,6 +2,7 @@ use super::*;
 
 pub trait Matches<Lexem = Self> {
     type Output;
+    /// Where `Self` is the pattern.
     fn matches(&self, lexem: &Lexem) -> Self::Output;
 }
 impl<S, L> Matches<L> for Option<S>
