@@ -11,7 +11,7 @@ impl SpatialAcceleration for SpatialLinear {
     type Index<P, const N: usize>
         = LinearIndex
     where
-        P: SpatialScalar;
+        P: Number;
 }
 
 /// The [`SpatialIndex`] of [`SpatialLinear`]: the slots in use.
@@ -20,25 +20,41 @@ pub struct LinearIndex {
     used: Vec<bool>,
 }
 
-impl<P, const N: usize> SpatialIndex<P, N> for LinearIndex {
-    fn insert(&mut self, slot: usize, _: Rectangle<P, N>) {
+impl<P: Number, const N: usize> SpatialIndexInsert<usize, P, N> for LinearIndex {
+    fn insert<H>(&mut self, slot: usize, _: H)
+    where
+        H: GetRectangle<P, N>,
+    {
         if slot >= self.used.len() {
             self.used.resize(slot + 1, false);
         }
         self.used[slot] = true;
     }
-    fn remove(&mut self, slot: usize, _: Rectangle<P, N>) {
+}
+impl<P: Number, const N: usize> SpatialIndexRemove<usize, P, N> for LinearIndex {
+    fn remove<H>(&mut self, slot: usize, _: H)
+    where
+        H: GetRectangle<P, N>,
+    {
         if let Some(used) = self.used.get_mut(slot) {
             *used = false;
         }
     }
-    fn moved(&mut self, _: usize, _: Rectangle<P, N>, _: Rectangle<P, N>) {}
+}
+impl<P: Number, const N: usize> SpatialIndexMove<usize, P, N> for LinearIndex {
+    fn move_to<H>(&mut self, _: usize, _: H, _: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+    }
+}
+impl Clear for LinearIndex {
     fn clear(&mut self) {
         self.used.clear();
     }
-    fn query(&self, _: Rectangle<P, N>, candidate: &mut dyn FnMut(usize)) {
-        for (slot, _) in self.used.iter().enumerate().filter(|(_, used)| **used) {
-            candidate(slot);
-        }
+}
+impl<P: Number, const N: usize> SpatialIndexQuery<usize, P, N> for LinearIndex {
+    fn query_intersect_rect<'a>(&'a self, _: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+        self.used.iter().enumerate().filter(|(_, used)| **used).map(|(slot, _)| slot)
     }
 }

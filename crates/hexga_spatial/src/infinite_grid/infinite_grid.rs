@@ -27,7 +27,7 @@ use super::*;
 /// // The values inside a rectangle (its end excluded).
 /// let mut view = world.view();
 /// view.crop(rect2i(-1, -1, 2, 2));
-/// let found: Vec<_> = view.into_iter().map(|cell| (cell.key, *cell.value)).collect();
+/// let found: Vec<_> = view.into_iter().map(|cell| (cell.key(), *cell.value())).collect();
 /// assert_eq!(found, [(vec2i(0, 0), '@')]);
 ///
 /// // Another storage: the same values, the same behavior.
@@ -36,7 +36,7 @@ use super::*;
 /// ```
 pub struct InfiniteGridOf<T, Idx, const N: usize, S = InfiniteStorageChunk>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     pub(super) store: S::Store<T, Idx, N>,
@@ -50,7 +50,7 @@ pub type InfiniteGrid4<T> = InfiniteGrid<T, 4>;
 
 impl<T, Idx, const N: usize, S> InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     pub fn new() -> Self {
@@ -91,7 +91,7 @@ type StoreOf<T, Idx, const N: usize, S> = <S as InfiniteStorage>::Store<T, Idx, 
 /// Every value with its position, in any order.
 impl<'a, T, Idx, const N: usize, S> IntoIterator for &'a InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type Item = InfiniteGridEntryRef<'a, T, Idx, N>;
@@ -104,7 +104,7 @@ where
 /// Every value with its position, in any order.
 impl<'a, T, Idx, const N: usize, S> IntoIterator for &'a mut InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type Item = InfiniteGridEntryMut<'a, T, Idx, N>;
@@ -117,7 +117,7 @@ where
 /// Every value moved out, with its position, in any order.
 impl<T, Idx, const N: usize, S> IntoIterator for InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type Item = InfiniteGridEntry<T, Idx, N>;
@@ -130,7 +130,7 @@ where
 
 impl<T, Idx, const N: usize, S> Default for InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     fn default() -> Self {
@@ -140,7 +140,7 @@ where
 
 impl<T, Idx, const N: usize, S> Clone for InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
     S::Store<T, Idx, N>: Clone,
 {
@@ -153,7 +153,7 @@ where
 impl<T, Idx, const N: usize, S, S2> PartialEq<InfiniteGridOf<T, Idx, N, S2>> for InfiniteGridOf<T, Idx, N, S>
 where
     T: PartialEq,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
     S2: InfiniteStorage,
 {
@@ -164,7 +164,7 @@ where
 impl<T, Idx, const N: usize, S> Eq for InfiniteGridOf<T, Idx, N, S>
 where
     T: Eq,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
 }
@@ -173,7 +173,7 @@ where
 impl<T, Idx, const N: usize, S> fmt::Debug for InfiniteGridOf<T, Idx, N, S>
 where
     T: fmt::Debug,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -187,7 +187,7 @@ where
 impl<P, T, Idx, const N: usize, S> FromIterator<(P, T)> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     #[track_caller]
@@ -201,7 +201,7 @@ where
 impl<P, T, Idx, const N: usize, S> Extend<(P, T)> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     #[track_caller]
@@ -214,7 +214,7 @@ where
 
 impl<T, Idx, const N: usize, S> Length for InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     fn len(&self) -> usize {
@@ -223,7 +223,7 @@ where
 }
 impl<T, Idx, const N: usize, S> Clear for InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     fn clear(&mut self) {
@@ -233,7 +233,7 @@ where
 
 impl<T, Idx, const N: usize, S> Collection<T> for InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type Ref<'a>
@@ -244,7 +244,7 @@ where
 }
 impl<T, Idx, const N: usize, S> CollectionMut<T> for InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type RefMut<'a>
@@ -257,7 +257,7 @@ where
 impl<P, T, Idx, const N: usize, S> CollectionIndex<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type Output = T;
@@ -270,7 +270,7 @@ where
 impl<P, T, Idx, const N: usize, S> CollectionIndexMut<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type OutputMut = Self::Output;
@@ -285,7 +285,7 @@ where
 impl<P, T, Idx, const N: usize, S> Get<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     fn get<'a>(&'a self, pos: P) -> Option<Self::Ref<'a>>
@@ -298,7 +298,7 @@ where
 impl<P, T, Idx, const N: usize, S> TryGet<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type Error = MissingKey<Vector<Idx, N>>;
@@ -314,7 +314,7 @@ where
 impl<P, T, Idx, const N: usize, S> GetMut<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     fn get_mut<'a>(&'a mut self, pos: P) -> Option<Self::RefMut<'a>>
@@ -327,7 +327,7 @@ where
 impl<P, T, Idx, const N: usize, S> TryGetMut<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     fn try_get_mut<'a>(&'a mut self, pos: P) -> Result<Self::RefMut<'a>, Self::Error>
@@ -342,7 +342,7 @@ where
 impl<P, T, Idx, const N: usize, S> GetManyMut<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     fn try_get_many_mut<'a, const K: usize>(&'a mut self, positions: [P; K]) -> Result<[Self::RefMut<'a>; K], ManyMutError>
@@ -357,7 +357,7 @@ where
 impl<P, T, Idx, const N: usize, S> Index<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type Output = T;
@@ -371,7 +371,7 @@ where
 impl<P, T, Idx, const N: usize, S> IndexMut<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     #[track_caller]
@@ -388,7 +388,7 @@ where
 impl<P, T, Idx, const N: usize, S> Insert<P, T> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     #[track_caller]
@@ -403,7 +403,7 @@ where
 impl<P, T, Idx, const N: usize, S> Remove<P> for InfiniteGridOf<T, Idx, N, S>
 where
     P: Into<Vector<Idx, N>>,
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     type Output = T;
@@ -414,7 +414,7 @@ where
 
 impl<T, Idx, const N: usize, S> InfiniteGridOf<T, Idx, N, S>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
     S: InfiniteStorage,
 {
     /// The smallest rectangle containing every value, `None` when there is none.
@@ -441,7 +441,7 @@ where
 impl<T, Idx, const N: usize, S> Serialize for InfiniteGridOf<T, Idx, N, S>
 where
     T: Serialize,
-    Idx: InfiniteGridIdx + Serialize,
+    Idx: Integer + Serialize,
     S: InfiniteStorage,
 {
     fn serialize<Ser>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error>
@@ -458,7 +458,7 @@ where
 impl<'de, T, Idx, const N: usize, S> Deserialize<'de> for InfiniteGridOf<T, Idx, N, S>
 where
     T: Deserialize<'de>,
-    Idx: InfiniteGridIdx + Deserialize<'de>,
+    Idx: Integer + Deserialize<'de>,
     S: InfiniteStorage,
 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>

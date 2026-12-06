@@ -8,13 +8,9 @@ use hexga_spatial::prelude::*;
 
 /// The values inside the area, with a space for an empty position.
 fn print_area<S: InfiniteStorage>(grid: &InfiniteGrid<char, 2, S>, area: Rect2i) {
-    let mut image = Grid2::new_uniform(area.size, ' ');
-    let mut view = grid.view();
-    view.crop(area);
-    for cell in view {
-        image[cell.key() - area.pos] = *cell.value();
-    }
-    println!("{image}");
+    let image = grid.view().cropped(area).to_grid();
+    // An empty position is `char::default()` in the grid: shown as a space.
+    println!("{}", image.map(|c| if c == char::default() { ' ' } else { c }));
 }
 
 fn main() {

@@ -31,6 +31,7 @@ mod iter_mut;
 pub use iter_mut::*;
 
 mod ispatial;
+pub use ispatial::{GridNearestCells, GridNearestCellsMut};
 
 pub mod prelude {
     use super::traits::*;

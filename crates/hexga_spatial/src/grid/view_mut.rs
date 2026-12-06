@@ -18,6 +18,15 @@ where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
 {
+    /// The grid, and the rectangle of the view in it.
+    pub(crate) fn parts(&self) -> (&G, Rectangle<Idx, N>) {
+        (&*self.grid, self.rect)
+    }
+    /// The grid, and the rectangle of the view in it.
+    pub(crate) fn parts_mut(&mut self) -> (&mut G, Rectangle<Idx, N>) {
+        (&mut *self.grid, self.rect)
+    }
+
     /// A read only view of the same part of the grid.
     pub(crate) fn as_view(&self) -> GridView<'_, G, T, Idx, N> {
         // The rectangle of the view is always inside the grid.
@@ -263,15 +272,17 @@ where
         Output: 'a;
 }
 
+/// By the position in the grid (the key of a cell, not relative to the view), only the cells inside the view: the
+/// reference is the entry of the cell ([`SpatialEntryRef`]), which derefs to the value.
 impl<'a, P, G, T, Idx, const N: usize> CollectionIndex<P> for GridViewMut<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    type Output = <G as CollectionIndex<Vector<Idx, N>>>::Output;
+    type Output = T;
     type Ref<'b>
-        = <G as CollectionIndex<Vector<Idx, N>>>::Ref<'b>
+        = SpatialEntryRef<'b, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>
     where
         Self: 'b,
         Self::Output: 'b;
@@ -282,20 +293,12 @@ where
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    #[inline(always)]
     fn get<'b>(&'b self, index: P) -> Option<Self::Ref<'b>>
     where
         Self::Output: 'b,
     {
-        self.grid.get(index.into() + self.rect.pos)
-    }
-    #[inline(always)]
-    #[track_caller]
-    unsafe fn get_unchecked<'b>(&'b self, index: P) -> Self::Ref<'b>
-    where
-        Self::Output: 'b,
-    {
-        unsafe { self.grid.get_unchecked(index.into() + self.rect.pos) }
+        let pos = index.into();
+        pos.is_inside_rect(self.rect).then(|| crate::ispatial::cell_entry_ref((pos, &self.grid[pos])))
     }
 }
 impl<'a, P, G, T, Idx, const N: usize> TryGet<P> for GridViewMut<'a, G, T, Idx, N>
@@ -304,28 +307,31 @@ where
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    type Error = <G as TryGet<Vector<Idx, N>>>::Error;
+    type Error = MissingKey<Vector<Idx, N>>;
 
-    #[inline(always)]
     fn try_get<'b>(&'b self, index: P) -> Result<Self::Ref<'b>, Self::Error>
     where
         Self::Output: 'b,
     {
-        self.grid.try_get(index.into() + self.rect.pos)
+        let pos = index.into();
+        self.get(pos).ok_or_else(|| MissingKey::new(pos))
     }
 }
 
+/// By the position in the grid (the key of a cell, not relative to the view). Panics outside of the view.
 impl<'a, P, G, T, Idx, const N: usize> Index<P> for GridViewMut<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    type Output = <Self as CollectionIndex<Vector<Idx, N>>>::Output;
+    type Output = T;
 
     #[track_caller]
     fn index(&self, index: P) -> &Self::Output {
-        self.grid.index(index.into() + self.rect.pos)
+        let pos = index.into();
+        assert!(pos.is_inside_rect(self.rect), "{pos:?} is outside of the view {:?}", self.rect);
+        &self.grid[pos]
     }
 }
 
@@ -335,24 +341,26 @@ where
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    #[inline(always)]
     fn try_get_mut<'b>(&'b mut self, index: P) -> Result<Self::RefMut<'b>, Self::Error>
     where
         Self::OutputMut: 'b,
     {
-        self.grid.try_get_mut(index.into() + self.rect.pos)
+        let pos = index.into();
+        self.get_mut(pos).ok_or_else(|| MissingKey::new(pos))
     }
 }
 
+/// By the position in the grid, only the cells inside the view: the reference is the entry of the cell
+/// ([`SpatialEntryMut`]), which derefs to the value.
 impl<'a, P, G, T, Idx, const N: usize> CollectionIndexMut<P> for GridViewMut<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    type OutputMut = <G as CollectionIndexMut<Vector<Idx, N>>>::OutputMut;
+    type OutputMut = T;
     type RefMut<'b>
-        = <G as CollectionIndexMut<Vector<Idx, N>>>::RefMut<'b>
+        = SpatialEntryMut<'b, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>
     where
         Self: 'b,
         Self::OutputMut: 'b;
@@ -363,36 +371,31 @@ where
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    #[inline(always)]
     fn get_mut<'b>(&'b mut self, index: P) -> Option<Self::RefMut<'b>>
     where
         Self::OutputMut: 'b,
     {
-        self.grid.get_mut(index.into() + self.rect.pos)
-    }
-    #[inline(always)]
-    #[track_caller]
-    unsafe fn get_unchecked_mut<'b>(&'b mut self, index: P) -> Self::RefMut<'b>
-    where
-        Self::OutputMut: 'b,
-    {
-        unsafe { self.grid.get_unchecked_mut(index.into() + self.rect.pos) }
+        let pos = index.into();
+        pos.is_inside_rect(self.rect).then(|| crate::ispatial::cell_entry_mut((pos, &mut self.grid[pos])))
     }
 }
 
+/// By the position in the grid (the key of a cell, not relative to the view). Panics outside of the view.
 impl<'a, P, G, T, Idx, const N: usize> IndexMut<P> for GridViewMut<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    #[inline(always)]
     #[track_caller]
     fn index_mut(&mut self, index: P) -> &mut Self::Output {
-        self.grid.index_mut(index.into() + self.rect.pos)
+        let pos = index.into();
+        assert!(pos.is_inside_rect(self.rect), "{pos:?} is outside of the view {:?}", self.rect);
+        &mut self.grid[pos]
     }
 }
 
+/// [`ManyMutError::IndexOutOfBounds`] for a position outside of the view.
 impl<'a, P, G, T, Idx, const N: usize> GetManyMut<P> for GridViewMut<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
@@ -403,22 +406,15 @@ where
     where
         Self::OutputMut: 'b,
     {
-        self.grid.try_get_many_mut(indices.map(|idx| idx.into() + self.rect.pos))
-    }
-    #[inline(always)]
-    fn get_many_mut<'b, const N2: usize>(&'b mut self, indices: [P; N2]) -> Option<[Self::RefMut<'b>; N2]>
-    where
-        Self::OutputMut: 'b,
-    {
-        self.grid.try_get_many_mut(indices.map(|idx| idx.into() + self.rect.pos)).ok()
-    }
-    #[inline(always)]
-    #[track_caller]
-    unsafe fn get_many_unchecked_mut<'b, const N2: usize>(&'b mut self, indices: [P; N2]) -> [Self::RefMut<'b>; N2]
-    where
-        Self::OutputMut: 'b,
-    {
-        self.grid.get_many_mut(indices.map(|idx| idx.into() + self.rect.pos)).expect("invalid index")
+        let positions = indices.map(Into::into);
+        let rect = self.rect;
+        let indices = positions.map(|pos| if pos.is_inside_rect(rect) { self.grid.position_to_index(pos) } else { None });
+        if indices.iter().any(Option::is_none) {
+            return Err(ManyMutError::IndexOutOfBounds);
+        }
+        let values = self.grid.values_mut().get_disjoint_mut(indices.map(|index| index.expect("checked")))?;
+        let mut positions = positions.into_iter();
+        Ok(values.map(|value| crate::ispatial::cell_entry_mut((positions.next().expect("as many positions as values"), value))))
     }
 }
 
@@ -505,7 +501,7 @@ where
 }
 
 /// The cells of the view, keyed by their position in the grid (not relative to the view).
-/// Their hitbox is the cell: a [`Rectangle`] of size one.
+/// Their hitbox is [`Rectangle::SIZED_ONE`] (the shape of a cell), their bounding box the cell.
 ///
 /// ```
 /// use hexga_core::prelude::*;
@@ -516,15 +512,15 @@ where
 /// {
 ///     let view = grid.view().subview(rect2i(1, 1, 2, 2)).unwrap();
 ///     assert_eq!(view.len(), 4);
-///     // Indexed relative to the view, iterated with the positions of the grid.
-///     assert_eq!(view[vec2i(0, 0)], 11);
+///     // Indexed and iterated with the positions of the grid.
+///     assert_eq!(view[vec2i(1, 1)], 11);
 ///     let first = view.into_iter().next().unwrap();
-///     assert_eq!((first.key, *first.value), (vec2i(1, 1), 11));
+///     assert_eq!((first.key(), *first.value()), (vec2i(1, 1), 11));
 /// }
 /// let mut view = grid.view_mut();
 /// view.crop_or_panic(rect2i(1, 1, 2, 2));
-/// for entry in view {
-///     *entry.value = -1;
+/// for mut entry in view {
+///     *entry.value_mut() = -1;
 /// }
 /// assert_eq!(grid[vec2i(2, 2)], -1);
 /// assert_eq!(grid[vec2i(3, 3)], 33);

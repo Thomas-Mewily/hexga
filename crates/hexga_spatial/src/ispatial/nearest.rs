@@ -182,6 +182,10 @@ where
     pub fn without(self, key: K) -> Self {
         Self { skip: Some(key), ..self }
     }
+    /// The same search, with another kind of key (the skipped entry converted by `f`).
+    pub fn map_key<K2>(self, f: impl FnOnce(K) -> K2) -> SpatialNearest<K2, Q, T, N> {
+        SpatialNearest { target: self.target, target_bounding_box: self.target_bounding_box, offset: self.offset, skip: self.skip.map(f) }
+    }
 
     /// The shape the distance is measured from.
     pub fn target(&self) -> &Q {
@@ -263,7 +267,7 @@ pub struct SpatialNearestSearch<K, T, const N: usize> {
 impl<K, T, const N: usize> SpatialNearestSearch<K, T, N>
 where
     K: SpatialKey + Eq + Hash,
-    T: Number + MinValue + MaxValue,
+    T: Number,
 {
     /// - `len`: the number of entries of the spatial structure.
     /// - `first_radius`: the radius of the first search around the target, about the size of an entry (`1` by default).
@@ -365,21 +369,278 @@ where
     }
 }
 
+
+impl<K, T, const N: usize> SpatialNearestSearch<K, T, N>
+where
+    K: SpatialKey + Eq + Hash,
+    T: Number,
+{
+    /// A search in the source: in its view, with its number of entries and its first radius.
+    pub fn from_source<Q, H, C>(search: &SpatialNearest<K, Q, T, N>, source: &C) -> Self
+    where
+        C: SpatialNearestSource<K, H, T, N>,
+    {
+        let state = Self::new(search, source.nearest_len(), source.nearest_first_radius());
+        match source.nearest_view() {
+            Some(view) => state.with_view(view),
+            None => state,
+        }
+    }
+
+    /// The key of the next entry of the source (see [`Self::next`]): the nearest to `target`, then the first found.
+    pub fn next_from<Q, H, C>(&mut self, source: &C, target: &Q) -> Option<K>
+    where
+        C: SpatialNearestSource<K, H, T, N>,
+        H: Distance<Q, Output = T>,
+    {
+        // Every entry of a view is the ones overlapping it.
+        let view = self.view;
+        self.next(|area| source.nearest_query(area.or(view)), |key| source.nearest_distance(key, target))
+    }
+}
+
+/// Where a nearest search finds the entries ([`SpatialNearestIds`]): a view or a spatial structure, by ref, by mut or
+/// by value. To implement [`ISpatialIterNearestId`], [`ISpatialIterNearestMut`]...
+pub trait SpatialNearestSource<K, H, T, const N: usize>
+where
+    T: Number,
+{
+    /// The number of entries (or more): once as many were found, the search is done.
+    fn nearest_len(&self) -> usize;
+    /// The radius of the first search around the target, about the size of an entry (`None` for `1`).
+    fn nearest_first_radius(&self) -> Option<T> {
+        None
+    }
+    /// Only the entries overlapping it (touching it included): the rectangle of a cropped view. `None` for every entry.
+    fn nearest_view(&self) -> Option<Rectangle<T, N>>;
+    /// The keys of the entries whose bounding box can overlap the rectangle (touching it included), or of every entry
+    /// for `None`. A key can come more than once, or overlap nothing.
+    fn nearest_query(&self, area: Option<Rectangle<T, N>>) -> impl Iterator<Item = K>;
+    /// The distance from the hitbox of the entry to the target, and its bounding box. `None` if there is no such entry.
+    ///
+    /// Only called for an entry not given yet.
+    fn nearest_distance<Q>(&self, key: K, target: &Q) -> Option<(T, Rectangle<T, N>)>
+    where
+        H: Distance<Q, Output = T>;
+}
+
+/// Gives the entries found by a nearest search ([`SpatialNearestIter`]): each key once at most.
+pub trait SpatialNearestTake<K> {
+    type Item;
+    fn nearest_take(&mut self, key: K) -> Option<Self::Item>;
+}
+
+/// The keys of the entries of a source, the nearest to a target first: the core of every nearest search
+/// ([`ISpatialIterNearestId`]). Lazy, with any index.
+pub struct SpatialNearestIds<K, H, T, const N: usize, Q, C> {
+    search: SpatialNearestSearch<K, T, N>,
+    target: Q,
+    source: C,
+    hitbox: PhantomData<fn() -> H>,
+}
+
+impl<K, H, T, const N: usize, Q, C> SpatialNearestIds<K, H, T, N, Q, C>
+where
+    K: SpatialKey + Eq + Hash,
+    T: Number,
+    C: SpatialNearestSource<K, H, T, N>,
+{
+    pub fn new(source: C, search: SpatialNearest<K, Q, T, N>) -> Self {
+        let state = SpatialNearestSearch::from_source(&search, &source);
+        Self { search: state, target: search.into_target(), source, hitbox: PhantomData }
+    }
+}
+impl<K, H, T, const N: usize, Q, C> SpatialNearestIds<K, H, T, N, Q, C> {
+    pub fn source(&self) -> &C {
+        &self.source
+    }
+    pub fn source_mut(&mut self) -> &mut C {
+        &mut self.source
+    }
+    /// The shape the distance is measured from.
+    pub fn target(&self) -> &Q {
+        &self.target
+    }
+}
+impl<K, H, T, const N: usize, Q, C> Iterator for SpatialNearestIds<K, H, T, N, Q, C>
+where
+    K: SpatialKey + Eq + Hash,
+    T: Number,
+    C: SpatialNearestSource<K, H, T, N>,
+    H: Distance<Q, Output = T>,
+{
+    type Item = K;
+
+    fn next(&mut self) -> Option<K> {
+        self.search.next_from(&self.source, &self.target)
+    }
+}
+
+/// The entries of a source, the nearest to a target first: the keys of [`SpatialNearestIds`], taken from the source
+/// ([`SpatialNearestTake`]). By mut ([`ISpatialIterNearestMut`]) or by value ([`ISpatialIntoIterNearest`]).
+pub struct SpatialNearestIter<K, H, T, const N: usize, Q, C> {
+    ids: SpatialNearestIds<K, H, T, N, Q, C>,
+}
+
+impl<K, H, T, const N: usize, Q, C> SpatialNearestIter<K, H, T, N, Q, C>
+where
+    K: SpatialKey + Eq + Hash,
+    T: Number,
+    C: SpatialNearestSource<K, H, T, N>,
+{
+    pub fn new(source: C, search: SpatialNearest<K, Q, T, N>) -> Self {
+        Self { ids: SpatialNearestIds::new(source, search) }
+    }
+}
+impl<K, H, T, const N: usize, Q, C> Iterator for SpatialNearestIter<K, H, T, N, Q, C>
+where
+    K: SpatialKey + Eq + Hash,
+    T: Number,
+    C: SpatialNearestSource<K, H, T, N> + SpatialNearestTake<K>,
+    H: Distance<Q, Output = T>,
+{
+    type Item = C::Item;
+
+    fn next(&mut self) -> Option<C::Item> {
+        loop {
+            let key = self.ids.next()?;
+            if let Some(entry) = self.ids.source_mut().nearest_take(key) {
+                return Some(entry);
+            }
+        }
+    }
+}
+
+/// The entries of a view or a spatial structure, the nearest to a target first: the keys of
+/// [`ISpatialIterNearestId`], by [`ISpatialGetValue`] ([`ISpatialIterNearest`]).
+pub struct SpatialNearestRefs<'b, S: ?Sized, I, K, V, H, T, const N: usize> {
+    spatial: &'b S,
+    ids: I,
+    entry: PhantomData<fn() -> (K, &'b V, &'b H, T)>,
+}
+impl<'b, S: ?Sized, I, K, V, H, T, const N: usize> SpatialNearestRefs<'b, S, I, K, V, H, T, N> {
+    pub fn new(spatial: &'b S, ids: I) -> Self {
+        Self { spatial, ids, entry: PhantomData }
+    }
+}
+impl<'b, S, I, K, V, H, T, const N: usize> Iterator for SpatialNearestRefs<'b, S, I, K, V, H, T, N>
+where
+    S: ISpatialGetValue<K, V, H, T, N> + ?Sized,
+    I: Iterator<Item = K>,
+    T: Number,
+{
+    type Item = SpatialEntryRef<'b, K, V, H, T, N>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let spatial = self.spatial;
+        self.ids.find_map(|key| spatial.get(key).map(S::to_entry))
+    }
+}
+
 /// The hitbox of an entry, by its key: to search the entries nearest to it ([`ISpatialIterNearest::iter_nearest_key`]...).
 pub trait ISpatialGetHitbox<K, H> {
     /// A copy of the hitbox of the entry `key`, `None` if there is no such entry.
+    ///
+    /// For a grid, the cell (a [`Rectangle`] of size one at its position).
     fn get_hitbox(&self, key: K) -> Option<H>;
 }
 
-/// The entries of a read only view or spatial structure, the nearest to a target first.
+/// The keys of the entries of a read only view or spatial structure, the nearest to a target first: the core of the
+/// nearest searches ([`ISpatialIterNearest`] is built on it).
 ///
 /// Searched from a shape ([`SpatialNearestTarget`]: a point, a rectangle, a circle, an ellipse, a line, a ray, a
 /// segment...), from an entry (by its key or the entry itself, which is skipped), or with a [`SpatialNearest`] (only
 /// the entries at least some distance away...). The distance of an entry is the one from its hitbox to the target
 /// ([`Distance`]): `0` when they touch or overlap. It works with floats and integers.
 ///
-/// [`Self::iter_nearest_with`] gives them lazily ([`SpatialNearestSearch`] finds them in any index). The nearest one
-/// ([`Self::nearest_with`]) is the first of them by default: an implementation can find it faster.
+/// [`SpatialNearestIds`] finds them lazily in any source ([`SpatialNearestSource`]).
+pub trait ISpatialIterNearestId<K, H, T, const N: usize>
+where
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    type IterNearestId<'b, Q>: Iterator<Item = K>
+    where
+        Self: 'b,
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b;
+
+    /// The keys of the entries of the search, the nearest first.
+    fn iter_nearest_id_with<'b, Q>(&'b self, search: SpatialNearest<K, Q, T, N>) -> Self::IterNearestId<'b, Q>
+    where
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b;
+    /// The key of the nearest entry of the search.
+    fn nearest_id_with<'b, Q>(&'b self, search: SpatialNearest<K, Q, T, N>) -> Option<K>
+    where
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b,
+    {
+        self.iter_nearest_id_with(search).next()
+    }
+
+    /// The keys of the entries, the nearest to the shape first.
+    fn iter_nearest_id<'b, Q>(&'b self, target: Q) -> Self::IterNearestId<'b, Q>
+    where
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b + SpatialNearestTarget<T, N>,
+    {
+        self.iter_nearest_id_with(SpatialNearest::new(target))
+    }
+    /// The key of the entry nearest to the shape.
+    fn nearest_id<'b, Q>(&'b self, target: Q) -> Option<K>
+    where
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b + SpatialNearestTarget<T, N>,
+    {
+        self.nearest_id_with(SpatialNearest::new(target))
+    }
+
+    /// The keys of the entries at least `offset` away from the shape, the nearest first.
+    fn iter_nearest_id_offset<'b, Q>(&'b self, target: Q, offset: T) -> Self::IterNearestId<'b, Q>
+    where
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b + SpatialNearestTarget<T, N>,
+    {
+        self.iter_nearest_id_with(SpatialNearest::new(target).with_offset(offset))
+    }
+    /// The key of the nearest entry at least `offset` away from the shape.
+    fn nearest_id_offset<'b, Q>(&'b self, target: Q, offset: T) -> Option<K>
+    where
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b + SpatialNearestTarget<T, N>,
+    {
+        self.nearest_id_with(SpatialNearest::new(target).with_offset(offset))
+    }
+
+    /// The keys of the other entries, the nearest to the entry `key` first. `None` if there is no such entry.
+    fn iter_nearest_id_key<'b>(&'b self, key: K) -> Option<Self::IterNearestId<'b, H>>
+    where
+        Self: ISpatialGetHitbox<K, H>,
+        H: 'b,
+    {
+        let hitbox = self.get_hitbox(key)?;
+        Some(self.iter_nearest_id_with(SpatialNearest::from_hitbox(key, hitbox)))
+    }
+    /// The key of the other entry nearest to the entry `key`.
+    fn nearest_id_key<'b>(&'b self, key: K) -> Option<K>
+    where
+        Self: ISpatialGetHitbox<K, H>,
+        H: 'b,
+    {
+        let hitbox = self.get_hitbox(key)?;
+        self.nearest_id_with(SpatialNearest::from_hitbox(key, hitbox))
+    }
+}
+
+/// The entries of a read only view or spatial structure, the nearest to a target first: the keys of
+/// [`ISpatialIterNearestId`]: for a view, by [`ISpatialGetValue`] ([`SpatialNearestRefs`]).
+///
+/// Searched from a shape ([`SpatialNearestTarget`]: a point, a rectangle, a circle, an ellipse, a line, a ray, a
+/// segment...), from an entry (by its key or the entry itself, which is skipped), or with a [`SpatialNearest`] (only
+/// the entries at least some distance away...). The distance of an entry is the one from its hitbox to the target
+/// ([`Distance`]): `0` when they touch or overlap. It works with floats and integers.
 ///
 /// By mut: [`ISpatialIterNearestMut`], by move: [`ISpatialIterNearestMove`], by value: [`ISpatialIntoIterNearest`].
 pub trait ISpatialIterNearest<K, V, H, T, const N: usize>
@@ -471,6 +732,8 @@ where
     }
 
     /// The other entries, the nearest to the entry first.
+    ///
+    /// From its hitbox: for a grid cell, use [`Self::iter_nearest_key`] (the hitbox of a cell is its shape).
     fn iter_nearest_entry<'b, E>(&'b self, entry: &SpatialEntryOf<'_, K, E, H, T, N>) -> Self::IterNearest<'b, H>
     where
         V: 'b,
@@ -479,6 +742,8 @@ where
         self.iter_nearest_with(SpatialNearest::from_entry(entry))
     }
     /// The other entry nearest to the entry.
+    ///
+    /// From its hitbox: for a grid cell, use [`Self::nearest_key`] (the hitbox of a cell is its shape).
     fn nearest_entry<'b, E>(&'b self, entry: &SpatialEntryOf<'_, K, E, H, T, N>) -> Option<SpatialEntryRef<'b, K, V, H, T, N>>
     where
         V: 'b,
@@ -490,6 +755,8 @@ where
 
 /// The entries of a mutable view or spatial structure, the nearest to a target first: their value can change, not
 /// where they are (see [`ISpatialIterNearest`]).
+///
+/// Built on [`SpatialNearestIds`], like [`ISpatialIterNearestId`] ([`SpatialNearestIter`]).
 pub trait ISpatialIterNearestMut<K, V, H, T, const N: usize>
 where
     K: SpatialKey,
@@ -596,10 +863,12 @@ where
     }
 }
 
-/// The entries of a moving view or spatial structure, the nearest to a target first: their value and their hitbox can
-/// change, an entry whose hitbox changed is moved in the index `S` when dropped (see [`ISpatialIterNearest`]).
+/// The entries of a moving view or spatial structure, the nearest to a target first, given one at a time: their value
+/// and their hitbox can change, an entry whose hitbox changed is moved in the index `S` when dropped (see
+/// [`ISpatialIterNearest`]). Stops when `f` breaks.
 ///
-/// The order is the one of the hitboxes before any move.
+/// The order is the one of the hitboxes before any move: an entry is given once, and the ones not given yet didn't
+/// move.
 pub trait ISpatialIterNearestMove<S, K, V, H, T, const N: usize>
 where
     S: SpatialIndexMove<K, T, N>,
@@ -607,114 +876,71 @@ where
     H: SpatialHitbox<T, N>,
     T: Number,
 {
-    type IterNearestMove<'b, Q>: Iterator<Item = SpatialEntryMove<'b, S, K, V, H, T, N>>
-    where
-        Self: 'b,
-        S: 'b,
-        V: 'b,
-        H: 'b + Distance<Q, Output = T>,
-        Q: 'b;
-
     /// The entries of the search, the nearest first.
-    fn iter_nearest_move_with<'b, Q>(&'b mut self, search: SpatialNearest<K, Q, T, N>) -> Self::IterNearestMove<'b, Q>
+    fn for_each_nearest_move_with<Q, F>(&mut self, search: SpatialNearest<K, Q, T, N>, f: F)
     where
-        S: 'b,
-        V: 'b,
-        H: 'b + Distance<Q, Output = T>,
-        Q: 'b;
+        H: Distance<Q, Output = T>,
+        F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>) -> ControlFlow<()>;
     /// The nearest entry of the search.
-    fn nearest_move_with<'b, Q>(&'b mut self, search: SpatialNearest<K, Q, T, N>) -> Option<SpatialEntryMove<'b, S, K, V, H, T, N>>
+    fn nearest_move_with<Q>(&mut self, search: SpatialNearest<K, Q, T, N>) -> Option<SpatialEntryMove<'_, S, K, V, H, T, N>>
     where
-        S: 'b,
-        V: 'b,
-        H: 'b + Distance<Q, Output = T>,
-        Q: 'b,
-    {
-        self.iter_nearest_move_with(search).next()
-    }
+        H: Distance<Q, Output = T>;
 
     /// The entries, the nearest to the shape first.
-    fn iter_nearest_move<'b, Q>(&'b mut self, target: Q) -> Self::IterNearestMove<'b, Q>
+    fn for_each_nearest_move<Q, F>(&mut self, target: Q, f: F)
     where
-        S: 'b,
-        V: 'b,
-        H: 'b + Distance<Q, Output = T>,
-        Q: 'b + SpatialNearestTarget<T, N>,
+        H: Distance<Q, Output = T>,
+        Q: SpatialNearestTarget<T, N>,
+        F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>) -> ControlFlow<()>,
     {
-        self.iter_nearest_move_with(SpatialNearest::new(target))
+        self.for_each_nearest_move_with(SpatialNearest::new(target), f)
     }
     /// The entry nearest to the shape.
-    fn nearest_move<'b, Q>(&'b mut self, target: Q) -> Option<SpatialEntryMove<'b, S, K, V, H, T, N>>
+    fn nearest_move<Q>(&mut self, target: Q) -> Option<SpatialEntryMove<'_, S, K, V, H, T, N>>
     where
-        S: 'b,
-        V: 'b,
-        H: 'b + Distance<Q, Output = T>,
-        Q: 'b + SpatialNearestTarget<T, N>,
+        H: Distance<Q, Output = T>,
+        Q: SpatialNearestTarget<T, N>,
     {
         self.nearest_move_with(SpatialNearest::new(target))
     }
 
     /// The entries at least `offset` away from the shape, the nearest first.
-    fn iter_nearest_move_offset<'b, Q>(&'b mut self, target: Q, offset: T) -> Self::IterNearestMove<'b, Q>
+    fn for_each_nearest_move_offset<Q, F>(&mut self, target: Q, offset: T, f: F)
     where
-        S: 'b,
-        V: 'b,
-        H: 'b + Distance<Q, Output = T>,
-        Q: 'b + SpatialNearestTarget<T, N>,
+        H: Distance<Q, Output = T>,
+        Q: SpatialNearestTarget<T, N>,
+        F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>) -> ControlFlow<()>,
     {
-        self.iter_nearest_move_with(SpatialNearest::new(target).with_offset(offset))
+        self.for_each_nearest_move_with(SpatialNearest::new(target).with_offset(offset), f)
     }
     /// The nearest entry at least `offset` away from the shape.
-    fn nearest_move_offset<'b, Q>(&'b mut self, target: Q, offset: T) -> Option<SpatialEntryMove<'b, S, K, V, H, T, N>>
+    fn nearest_move_offset<Q>(&mut self, target: Q, offset: T) -> Option<SpatialEntryMove<'_, S, K, V, H, T, N>>
     where
-        S: 'b,
-        V: 'b,
-        H: 'b + Distance<Q, Output = T>,
-        Q: 'b + SpatialNearestTarget<T, N>,
+        H: Distance<Q, Output = T>,
+        Q: SpatialNearestTarget<T, N>,
     {
         self.nearest_move_with(SpatialNearest::new(target).with_offset(offset))
     }
 
-    /// The other entries, the nearest to the entry `key` first. `None` if there is no such entry.
-    fn iter_nearest_move_key<'b>(&'b mut self, key: K) -> Option<Self::IterNearestMove<'b, H>>
+    /// The other entries, the nearest to the entry `key` first. Returns `false` if there is no such entry.
+    fn for_each_nearest_move_key<F>(&mut self, key: K, f: F) -> bool
     where
         Self: ISpatialGetHitbox<K, H>,
-        S: 'b,
-        V: 'b,
-        H: 'b,
+        F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>) -> ControlFlow<()>,
     {
-        let hitbox = self.get_hitbox(key)?;
-        Some(self.iter_nearest_move_with(SpatialNearest::from_hitbox(key, hitbox)))
+        let Some(hitbox) = self.get_hitbox(key) else {
+            return false;
+        };
+        self.for_each_nearest_move_with(SpatialNearest::from_hitbox(key, hitbox), f);
+        true
     }
     /// The other entry nearest to the entry `key`.
-    fn nearest_move_key<'b>(&'b mut self, key: K) -> Option<SpatialEntryMove<'b, S, K, V, H, T, N>>
+    fn nearest_move_key(&mut self, key: K) -> Option<SpatialEntryMove<'_, S, K, V, H, T, N>>
     where
         Self: ISpatialGetHitbox<K, H>,
-        S: 'b,
-        V: 'b,
-        H: 'b,
     {
         let hitbox = self.get_hitbox(key)?;
         self.nearest_move_with(SpatialNearest::from_hitbox(key, hitbox))
-    }
-
-    /// The other entries, the nearest to the entry first.
-    fn iter_nearest_move_entry<'b, E>(&'b mut self, entry: &SpatialEntryOf<'_, K, E, H, T, N>) -> Self::IterNearestMove<'b, H>
-    where
-        S: 'b,
-        V: 'b,
-        H: 'b + Clone,
-    {
-        self.iter_nearest_move_with(SpatialNearest::from_entry(entry))
-    }
-    /// The other entry nearest to the entry.
-    fn nearest_move_entry<'b, E>(&'b mut self, entry: &SpatialEntryOf<'_, K, E, H, T, N>) -> Option<SpatialEntryMove<'b, S, K, V, H, T, N>>
-    where
-        S: 'b,
-        V: 'b,
-        H: 'b + Clone,
-    {
-        self.nearest_move_with(SpatialNearest::from_entry(entry))
     }
 }
 
@@ -830,19 +1056,14 @@ mod tests {
             let (hitboxes, values) = entries.into_iter().map(|(hitbox, value)| (Some(hitbox), Some(value))).unzip();
             Self { values, hitboxes }
         }
-        fn search<Q>(&self, search: &SpatialNearest<usize, Q, T, N>) -> SpatialNearestSearch<usize, T, N>
-        where
-            T: MinValue + MaxValue,
-        {
-            SpatialNearestSearch::new(search, self.hitboxes.iter().flatten().count(), None)
-        }
     }
 
     /// The keys of the hitboxes overlapping the area (every hitbox for `None`).
-    fn query<T: Number, const N: usize>(hitboxes: &[Option<Rectangle<T, N>>], area: Option<Rectangle<T, N>>) -> Vec<usize> {
+    fn query<T: Number, const N: usize>(hitboxes: &[Option<Rectangle<T, N>>], area: Option<Rectangle<T, N>>) -> std::vec::IntoIter<usize> {
         (0..hitboxes.len())
             .filter(|key| hitboxes[*key].is_some_and(|hitbox| area.is_none_or(|area| overlaps(&hitbox, &area))))
-            .collect()
+            .collect::<Vec<_>>()
+            .into_iter()
     }
     /// The distance from the entry to the target, and its bounding box.
     fn distance<T, Q, const N: usize>(hitboxes: &[Option<Rectangle<T, N>>], key: usize, target: &Q) -> Option<(T, Rectangle<T, N>)>
@@ -854,6 +1075,28 @@ mod tests {
         Some((hitbox.distance_to(target), hitbox))
     }
 
+    /// Every entry, by ref.
+    impl<'b, V, T, const N: usize> SpatialNearestSource<usize, Rectangle<T, N>, T, N> for &'b World<V, T, N>
+    where
+        T: Number,
+    {
+        fn nearest_len(&self) -> usize {
+            self.hitboxes.iter().flatten().count()
+        }
+        fn nearest_view(&self) -> Option<Rectangle<T, N>> {
+            None
+        }
+        fn nearest_query(&self, area: Option<Rectangle<T, N>>) -> impl Iterator<Item = usize> {
+            query(&self.hitboxes, area)
+        }
+        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, Rectangle<T, N>)>
+        where
+            Rectangle<T, N>: Distance<Q, Output = T>,
+        {
+            distance(&self.hitboxes, key, target)
+        }
+    }
+
     impl<V, T, const N: usize> ISpatialGetHitbox<usize, Rectangle<T, N>> for World<V, T, N>
     where
         T: Copy,
@@ -862,32 +1105,47 @@ mod tests {
             self.hitboxes.get(key).copied().flatten()
         }
     }
-
-    struct Nearest<'b, V, T, Q, const N: usize> {
-        world: &'b World<V, T, N>,
-        search: SpatialNearestSearch<usize, T, N>,
-        target: Q,
-    }
-    impl<'b, V, T, Q, const N: usize> Iterator for Nearest<'b, V, T, Q, N>
+    impl<V, T, const N: usize> CollectionIndex<usize> for World<V, T, N>
     where
-        T: Number + MinValue + MaxValue,
-        Rectangle<T, N>: SpatialHitbox<T, N> + Distance<Q, Output = T>,
+        T: Number,
     {
-        type Item = SpatialEntryRef<'b, usize, V, Rectangle<T, N>, T, N>;
-
-        fn next(&mut self) -> Option<Self::Item> {
-            let (world, target) = (self.world, &self.target);
-            let key = self.search.next(|area| query(&world.hitboxes, area), |key| distance(&world.hitboxes, key, target))?;
-            Some(SpatialEntryOf::new(key, world.values[key].as_ref()?, world.hitboxes[key].as_ref()?))
+        type Output = V;
+        type Ref<'a>
+            = SpatialEntryRef<'a, usize, V, Rectangle<T, N>, T, N>
+        where
+            Self: 'a;
+    }
+    impl<V, T, const N: usize> Get<usize> for World<V, T, N>
+    where
+        T: Number,
+    {
+        fn get<'a>(&'a self, key: usize) -> Option<Self::Ref<'a>>
+        where
+            V: 'a,
+        {
+            let hitbox = self.hitboxes.get(key)?.as_ref()?;
+            Some(SpatialEntryOf::new_with_bounding_box(key, self.values[key].as_ref()?, hitbox, *hitbox))
         }
     }
+    impl<V, T, const N: usize> ISpatialGetValue<usize, V, Rectangle<T, N>, T, N> for World<V, T, N>
+    where
+        T: Number,
+    {
+        fn to_entry<'a>(entry: Self::Ref<'a>) -> SpatialEntryRef<'a, usize, V, Rectangle<T, N>, T, N>
+        where
+            Self: 'a,
+        {
+            entry
+        }
+    }
+    /// By [`Get`]: the entries of the keys of [`ISpatialIterNearestId`].
     impl<V, T, const N: usize> ISpatialIterNearest<usize, V, Rectangle<T, N>, T, N> for World<V, T, N>
     where
-        T: Number + MinValue + MaxValue,
+        T: Number,
         Rectangle<T, N>: SpatialHitbox<T, N>,
     {
         type IterNearest<'b, Q>
-            = Nearest<'b, V, T, Q, N>
+            = SpatialNearestRefs<'b, Self, <Self as ISpatialIterNearestId<usize, Rectangle<T, N>, T, N>>::IterNearestId<'b, Q>, usize, V, Rectangle<T, N>, T, N>
         where
             Self: 'b,
             V: 'b,
@@ -900,37 +1158,72 @@ mod tests {
             Rectangle<T, N>: 'b + Distance<Q, Output = T>,
             Q: 'b,
         {
-            Nearest { world: self, search: self.search(&search), target: search.into_target() }
+            SpatialNearestRefs::new(self, self.iter_nearest_id_with(search))
+        }
+    }
+    impl<V, T, const N: usize> ISpatialIterNearestId<usize, Rectangle<T, N>, T, N> for World<V, T, N>
+    where
+        T: Number,
+        Rectangle<T, N>: SpatialHitbox<T, N>,
+    {
+        type IterNearestId<'b, Q>
+            = SpatialNearestIds<usize, Rectangle<T, N>, T, N, Q, &'b Self>
+        where
+            Self: 'b,
+            Rectangle<T, N>: 'b + Distance<Q, Output = T>,
+            Q: 'b;
+
+        fn iter_nearest_id_with<'b, Q>(&'b self, search: SpatialNearest<usize, Q, T, N>) -> Self::IterNearestId<'b, Q>
+        where
+            Rectangle<T, N>: 'b + Distance<Q, Output = T>,
+            Q: 'b,
+        {
+            SpatialNearestIds::new(self, search)
         }
     }
 
-    struct NearestMut<'b, V, T, Q, const N: usize> {
-        /// The values not given yet.
+    /// Every entry, by mut: the values not given yet.
+    struct WorldMut<'b, V, T, const N: usize> {
         values: Vec<Option<&'b mut V>>,
         hitboxes: &'b [Option<Rectangle<T, N>>],
-        search: SpatialNearestSearch<usize, T, N>,
-        target: Q,
     }
-    impl<'b, V, T, Q, const N: usize> Iterator for NearestMut<'b, V, T, Q, N>
+    impl<'b, V, T, const N: usize> SpatialNearestSource<usize, Rectangle<T, N>, T, N> for WorldMut<'b, V, T, N>
     where
-        T: Number + MinValue + MaxValue,
-        Rectangle<T, N>: SpatialHitbox<T, N> + Distance<Q, Output = T>,
+        T: Number,
+    {
+        fn nearest_len(&self) -> usize {
+            self.hitboxes.iter().flatten().count()
+        }
+        fn nearest_view(&self) -> Option<Rectangle<T, N>> {
+            None
+        }
+        fn nearest_query(&self, area: Option<Rectangle<T, N>>) -> impl Iterator<Item = usize> {
+            query(self.hitboxes, area)
+        }
+        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, Rectangle<T, N>)>
+        where
+            Rectangle<T, N>: Distance<Q, Output = T>,
+        {
+            distance(self.hitboxes, key, target)
+        }
+    }
+    impl<'b, V, T, const N: usize> SpatialNearestTake<usize> for WorldMut<'b, V, T, N>
+    where
+        T: Number,
     {
         type Item = SpatialEntryMut<'b, usize, V, Rectangle<T, N>, T, N>;
-
-        fn next(&mut self) -> Option<Self::Item> {
-            let (hitboxes, target) = (self.hitboxes, &self.target);
-            let key = self.search.next(|area| query(hitboxes, area), |key| distance(hitboxes, key, target))?;
-            Some(SpatialEntryOf::new(key, self.values[key].take()?, hitboxes[key].as_ref()?))
+        fn nearest_take(&mut self, key: usize) -> Option<Self::Item> {
+            let hitbox = self.hitboxes[key].as_ref()?;
+            Some(SpatialEntryOf::new_with_bounding_box(key, self.values[key].take()?, hitbox, *hitbox))
         }
     }
     impl<V, T, const N: usize> ISpatialIterNearestMut<usize, V, Rectangle<T, N>, T, N> for World<V, T, N>
     where
-        T: Number + MinValue + MaxValue,
+        T: Number,
         Rectangle<T, N>: SpatialHitbox<T, N>,
     {
         type IterNearestMut<'b, Q>
-            = NearestMut<'b, V, T, Q, N>
+            = SpatialNearestIter<usize, Rectangle<T, N>, T, N, Q, WorldMut<'b, V, T, N>>
         where
             Self: 'b,
             V: 'b,
@@ -943,41 +1236,50 @@ mod tests {
             Rectangle<T, N>: 'b + Distance<Q, Output = T>,
             Q: 'b,
         {
-            let state = self.search(&search);
-            NearestMut {
-                values: self.values.iter_mut().map(Option::as_mut).collect(),
-                hitboxes: &self.hitboxes,
-                search: state,
-                target: search.into_target(),
-            }
+            let source = WorldMut { values: self.values.iter_mut().map(Option::as_mut).collect(), hitboxes: &self.hitboxes };
+            SpatialNearestIter::new(source, search)
         }
     }
 
-    struct IntoNearest<V, T, Q, const N: usize> {
-        world: World<V, T, N>,
-        search: SpatialNearestSearch<usize, T, N>,
-        target: Q,
-    }
-    impl<V, T, Q, const N: usize> Iterator for IntoNearest<V, T, Q, N>
+    /// Every entry, by value.
+    struct WorldInto<V, T, const N: usize>(World<V, T, N>);
+    impl<V, T, const N: usize> SpatialNearestSource<usize, Rectangle<T, N>, T, N> for WorldInto<V, T, N>
     where
-        T: Number + MinValue + MaxValue,
-        Rectangle<T, N>: SpatialHitbox<T, N> + Distance<Q, Output = T>,
+        T: Number,
+    {
+        fn nearest_len(&self) -> usize {
+            self.0.hitboxes.iter().flatten().count()
+        }
+        fn nearest_view(&self) -> Option<Rectangle<T, N>> {
+            None
+        }
+        fn nearest_query(&self, area: Option<Rectangle<T, N>>) -> impl Iterator<Item = usize> {
+            query(&self.0.hitboxes, area)
+        }
+        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, Rectangle<T, N>)>
+        where
+            Rectangle<T, N>: Distance<Q, Output = T>,
+        {
+            distance(&self.0.hitboxes, key, target)
+        }
+    }
+    impl<V, T, const N: usize> SpatialNearestTake<usize> for WorldInto<V, T, N>
+    where
+        T: Number,
+        Rectangle<T, N>: SpatialHitbox<T, N>,
     {
         type Item = SpatialEntry<usize, V, Rectangle<T, N>, T, N>;
-
-        fn next(&mut self) -> Option<Self::Item> {
-            let (hitboxes, target) = (&self.world.hitboxes, &self.target);
-            let key = self.search.next(|area| query(hitboxes, area), |key| distance(hitboxes, key, target))?;
-            Some(SpatialEntry::new(key, self.world.values[key].take()?, self.world.hitboxes[key]?))
+        fn nearest_take(&mut self, key: usize) -> Option<Self::Item> {
+            Some(SpatialEntry::new(key, self.0.values[key].take()?, self.0.hitboxes[key]?))
         }
     }
     impl<V, T, const N: usize> ISpatialIntoIterNearest<usize, V, Rectangle<T, N>, T, N> for World<V, T, N>
     where
-        T: Number + MinValue + MaxValue,
+        T: Number,
         Rectangle<T, N>: SpatialHitbox<T, N>,
     {
         type IntoIterNearest<Q>
-            = IntoNearest<V, T, Q, N>
+            = SpatialNearestIter<usize, Rectangle<T, N>, T, N, Q, WorldInto<V, T, N>>
         where
             Rectangle<T, N>: Distance<Q, Output = T>;
 
@@ -985,7 +1287,7 @@ mod tests {
         where
             Rectangle<T, N>: Distance<Q, Output = T>,
         {
-            IntoNearest { search: self.search(&search), world: self, target: search.into_target() }
+            SpatialNearestIter::new(WorldInto(self), search)
         }
     }
 
@@ -996,6 +1298,12 @@ mod tests {
         S: SpatialIndexMove<usize, f32, 2>,
         W: ISpatialIterNearestMove<S, usize, char, Rectangle<f32, 2>, f32, 2>,
     {
+        let mut keys = Vec::new();
+        world.for_each_nearest_move(vector2(0f32, 0.), |mut entry| {
+            entry.hitbox_mut().pos += vector2(1., 0.);
+            keys.push(entry.key());
+            if keys.len() < 3 { ControlFlow::Continue(()) } else { ControlFlow::Break(()) }
+        });
         let mut entry = world.nearest_move(vector2(0f32, 0.))?;
         entry.hitbox_mut().pos += vector2(1., 0.);
         Some(entry.key())
@@ -1024,7 +1332,7 @@ mod tests {
     #[track_caller]
     fn check<T, Q>(world: &World<usize, T, 2>, target: Q, offset: T)
     where
-        T: Number + MinValue + MaxValue + Debug,
+        T: Number + Debug,
         Rectangle<T, 2>: SpatialHitbox<T, 2> + Distance<Q, Output = T>,
         Q: SpatialNearestTarget<T, 2> + Clone + Debug,
     {
@@ -1032,6 +1340,8 @@ mod tests {
         let mut expected: Vec<T> = world.hitboxes.iter().flatten().map(distance).filter(|d| *d >= offset).collect();
         expected.sort_by(|a, b| a.partial_cmp(b).unwrap());
 
+        let by_id: Vec<T> = world.iter_nearest_id_offset(target.clone(), offset).map(|key| distance(&world.get_hitbox(key).unwrap())).collect();
+        assert_eq!(by_id, expected, "{target:?} {offset:?}");
         let by_ref: Vec<T> = world.iter_nearest_offset(target.clone(), offset).map(|entry| distance(entry.hitbox())).collect();
         assert_eq!(by_ref, expected, "{target:?} {offset:?}");
         let nearest = world.nearest_offset(target.clone(), offset).map(|entry| distance(entry.hitbox()));
@@ -1046,8 +1356,8 @@ mod tests {
     /// Every shape, with the coordinates moved by `shift`.
     fn check_targets<T>(c: impl Fn(i32) -> T, shift: i32)
     where
-        T: DistanceScalar + MinValue + MaxValue + Debug,
-        DistanceEuclideOrManhattan: DistancePolicy<T>,
+        T: DistanceScalar + Debug,
+        DistanceDefault: DistancePolicy<T>,
     {
         let world = world(&c, shift);
         let pos = |x: i32, y: i32| vector2(c(x + shift), c(y + shift));
@@ -1092,7 +1402,8 @@ mod tests {
         let by_key: Vec<i32> = world.iter_nearest_key(10).unwrap().map(|entry| entry.hitbox().distance_to(&from)).collect();
         assert_eq!(by_key, expected);
         assert!(world.iter_nearest_key(100).is_none());
-        let without: Vec<usize> = world.iter_nearest_with(SpatialNearest::new(origin).without(0)).map(|entry| entry.key()).collect();
+        assert_eq!(world.nearest_id_key(0), Some(10));
+        let without: Vec<usize> = world.iter_nearest_id_with(SpatialNearest::new(origin).without(0)).collect();
         assert_eq!(without.len(), 11);
         assert!(without.iter().all(|key| *key != 0));
 
@@ -1137,9 +1448,10 @@ mod tests {
     fn in_a_view() {
         let world = world(&|x| x, 0);
         let (view, target) = (rectangle2(-5, -5, 10, 10), vector2(0, 0));
-        let mut search = world.search(&SpatialNearest::new(target)).with_view(view);
+        let source = &world;
+        let mut search = SpatialNearestSearch::from_source(&SpatialNearest::new(target), &source).with_view(view);
         let mut found = Vec::new();
-        while let Some(key) = search.next(|area| query(&world.hitboxes, area), |key| distance(&world.hitboxes, key, &target)) {
+        while let Some(key) = search.next_from(&source, &target) {
             let hitbox = world.hitboxes[key].unwrap();
             assert!(overlaps(&hitbox, &view));
             found.push(hitbox.distance_to(&target));

@@ -24,7 +24,7 @@ use super::*;
 /// // A query: a view, cropped to a rectangle.
 /// let mut view = world.view();
 /// view.crop(rect2(-1., -1., 3., 3.));
-/// let near: Vec<_> = view.into_iter().map(|entity| *entity.value).collect();
+/// let near: Vec<_> = view.into_iter().map(|entity| *entity.value()).collect();
 /// assert_eq!(near, ["player"]);
 ///
 /// world.translate(player, vec2(9., 0.));

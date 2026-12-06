@@ -22,7 +22,7 @@ use super::*;
 /// let alone = |world: &Spatial2<&str>| {
 ///     let mut view = world.view();
 ///     view.crop(world.rect(bullet).unwrap());
-///     view.into_iter().all(|entity| entity.key == bullet)
+///     view.into_iter().all(|entity| entity.key() == bullet)
 /// };
 /// while alone(&world) {
 ///     world.translate(bullet, vec2(0.5, 0.));
@@ -57,7 +57,7 @@ pub type Spatial4i<T> = SpatialInt<T, 4>;
 
 impl<T, P, const N: usize, A, Gen, Storage> SpatialOf<T, P, N, A, Gen, Storage>
 where
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<T, P, N>, Gen>,

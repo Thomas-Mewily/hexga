@@ -26,7 +26,7 @@ impl<Policy: SpatialHashGridPolicy> SpatialAcceleration for SpatialHashGridOf<Po
     type Index<P, const N: usize>
         = HashGridIndex<P, N, Policy>
     where
-        P: SpatialScalar;
+        P: Number;
 }
 
 /// How the size of the cells of a [`SpatialHashGridOf`] is chosen: gives its value for each type of coordinates.
@@ -34,7 +34,7 @@ pub trait SpatialHashGridPolicy: Clone + Default + fmt::Debug {
     /// The size of the cells, for coordinates in `P`: stored in the [`HashGridIndex`].
     type Of<P>: SpatialHashGridPolicyOf<P>
     where
-        P: SpatialScalar;
+        P: Number;
 }
 
 /// The size of the cells of a [`HashGridIndex`], in `P`, the type of the coordinates.
@@ -64,9 +64,9 @@ impl<const SIZE: usize> SpatialHashGridPolicy for SpatialHashGridPolicyConst<SIZ
     type Of<P>
         = Self
     where
-        P: SpatialScalar;
+        P: Number;
 }
-impl<P: SpatialScalar, const SIZE: usize> SpatialHashGridPolicyOf<P> for SpatialHashGridPolicyConst<SIZE> {
+impl<P: Number, const SIZE: usize> SpatialHashGridPolicyOf<P> for SpatialHashGridPolicyConst<SIZE> {
     fn cell_size(&self) -> P {
         <P as CastFrom<usize>>::cast_from(Ord::max(SIZE, 1))
     }
@@ -74,7 +74,7 @@ impl<P: SpatialScalar, const SIZE: usize> SpatialHashGridPolicyOf<P> for Spatial
 
 /// Panics when the size is not positive (and finite for a float).
 #[track_caller]
-fn check_cell_size<P: SpatialScalar>(size: P) -> P {
+fn check_cell_size<P: Number>(size: P) -> P {
     assert!(size > P::ZERO && size.is_finite(), "the size of a cell must be positive and finite");
     size
 }
@@ -87,26 +87,26 @@ impl SpatialHashGridPolicy for SpatialHashGridPolicyRuntime {
     type Of<P>
         = SpatialHashGridPolicyRuntimeOf<P>
     where
-        P: SpatialScalar;
+        P: Number;
 }
 
 /// The size of the cells chosen at runtime, in `P`, the type of the coordinates: `16` by default.
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
 pub struct SpatialHashGridPolicyRuntimeOf<P>(P);
 
-impl<P: SpatialScalar> SpatialHashGridPolicyRuntimeOf<P> {
+impl<P: Number> SpatialHashGridPolicyRuntimeOf<P> {
     /// Panics when the size is not positive (and finite for a float).
     #[track_caller]
     pub fn new(size: P) -> Self {
         Self(check_cell_size(size))
     }
 }
-impl<P: SpatialScalar> Default for SpatialHashGridPolicyRuntimeOf<P> {
+impl<P: Number> Default for SpatialHashGridPolicyRuntimeOf<P> {
     fn default() -> Self {
         Self(<P as CastFrom<usize>>::cast_from(16))
     }
 }
-impl<P: SpatialScalar> SpatialHashGridPolicyOf<P> for SpatialHashGridPolicyRuntimeOf<P> {
+impl<P: Number> SpatialHashGridPolicyOf<P> for SpatialHashGridPolicyRuntimeOf<P> {
     fn cell_size(&self) -> P {
         self.0
     }
@@ -121,7 +121,7 @@ impl<const EVERY: usize> SpatialHashGridPolicy for SpatialHashGridPolicyAdaptive
     type Of<P>
         = SpatialHashGridPolicyAdaptiveOf<P, EVERY>
     where
-        P: SpatialScalar;
+        P: Number;
 }
 
 /// The size of the cells chosen by the index, in `P`, the type of the coordinates: starts at `16` by default.
@@ -133,19 +133,19 @@ impl<const EVERY: usize> SpatialHashGridPolicy for SpatialHashGridPolicyAdaptive
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
 pub struct SpatialHashGridPolicyAdaptiveOf<P, const EVERY: usize = 256>(P);
 
-impl<P: SpatialScalar, const EVERY: usize> SpatialHashGridPolicyAdaptiveOf<P, EVERY> {
+impl<P: Number, const EVERY: usize> SpatialHashGridPolicyAdaptiveOf<P, EVERY> {
     /// Starts with this size. Panics when the size is not positive (and finite for a float).
     #[track_caller]
     pub fn new(size: P) -> Self {
         Self(check_cell_size(size))
     }
 }
-impl<P: SpatialScalar, const EVERY: usize> Default for SpatialHashGridPolicyAdaptiveOf<P, EVERY> {
+impl<P: Number, const EVERY: usize> Default for SpatialHashGridPolicyAdaptiveOf<P, EVERY> {
     fn default() -> Self {
         Self(<P as CastFrom<usize>>::cast_from(16))
     }
 }
-impl<P: SpatialScalar, const EVERY: usize> SpatialHashGridPolicyOf<P> for SpatialHashGridPolicyAdaptiveOf<P, EVERY> {
+impl<P: Number, const EVERY: usize> SpatialHashGridPolicyOf<P> for SpatialHashGridPolicyAdaptiveOf<P, EVERY> {
     fn cell_size(&self) -> P {
         self.0
     }
@@ -158,7 +158,7 @@ impl<P: SpatialScalar, const EVERY: usize> SpatialHashGridPolicyOf<P> for Spatia
 }
 
 /// The [`SpatialIndex`] of [`SpatialHashGridOf`]: the slots of the entities touching each cell.
-pub struct HashGridIndex<P: SpatialScalar, const N: usize, Policy: SpatialHashGridPolicy = SpatialHashGridPolicyConst> {
+pub struct HashGridIndex<P: Number, const N: usize, Policy: SpatialHashGridPolicy = SpatialHashGridPolicyConst> {
     cell_size: Policy::Of<P>,
     cells: HashMap<[i64; N], Vec<usize>>,
     /// The entities spanning too many cells.
@@ -193,7 +193,7 @@ fn clearly_better(a: (u128, u128), b: (u128, u128)) -> bool {
 
 impl<P, const N: usize, Policy> HashGridIndex<P, N, Policy>
 where
-    P: SpatialScalar,
+    P: Number,
     Policy: SpatialHashGridPolicy,
 {
     /// An entity touching more cells than this is checked by every query instead.
@@ -245,22 +245,32 @@ where
     /// Only needs to be monotonic (never decreasing): then the cells of two overlapping rectangles overlap too,
     /// so a query never misses an entity, even when a float is rounded or a cell is clamped.
     fn cell_of_with(value: P, size: P) -> i64 {
+        // Rounded toward zero by the division for an integer, exact for a float.
         let quotient = value / size;
-        let cell: i64 = if P::PRIMITIVE_TYPE.is_float() {
-            // Rounded toward zero, saturating (a NaN gives `0`), then down.
-            let cell: i64 = quotient.cast_into();
-            if <P as CastFrom<i64>>::cast_from(cell) > quotient { cell.saturating_sub(1) } else { cell }
+
+        // Clamped before the cast to `i64`, compared as a `f64`: an `u64` past `i64::MAX` would wrap. A NaN is
+        // neither, and gives the cell `0`.
+        let approx: f64 = quotient.cast_into();
+        if approx >= Self::LIMIT as f64 {
+            return Self::LIMIT;
+        }
+        if approx <= -Self::LIMIT as f64 {
+            return -Self::LIMIT;
+        }
+
+        // Rounded toward zero: exact for an integer, truncated for a float.
+        let cell: i64 = quotient.cast_into();
+        let rounded = <P as CastFrom<i64>>::cast_from(cell);
+        let down = if rounded == quotient {
+            // An integer quotient: down when it was rounded up, for a negative integer that is not a multiple, or
+            // for a float division rounded up to an integer. (`rounded * size` can't overflow: it is not further
+            // from zero than `value`.)
+            rounded * size > value
         } else {
-            // Rounded toward zero: down for a negative value that is not a multiple.
-            let quotient = if value % size < P::ZERO { quotient - P::ONE } else { quotient };
-            if P::PRIMITIVE_TYPE.is_integer_unsigned() {
-                // Can be past `i64::MAX` (an `u64`).
-                let cell: u64 = quotient.cast_into();
-                Ord::min(cell, Self::LIMIT as u64) as i64
-            } else {
-                quotient.cast_into()
-            }
+            // A float with a fractional part: down when truncated up (negative).
+            rounded > quotient
         };
+        let cell = if down { cell - 1 } else { cell };
         Ord::clamp(cell, -Self::LIMIT, Self::LIMIT)
     }
 
@@ -426,12 +436,12 @@ where
     }
 }
 
-impl<P: SpatialScalar, const N: usize, Policy: SpatialHashGridPolicy> Default for HashGridIndex<P, N, Policy> {
+impl<P: Number, const N: usize, Policy: SpatialHashGridPolicy> Default for HashGridIndex<P, N, Policy> {
     fn default() -> Self {
         Self::new(Default::default())
     }
 }
-impl<P: SpatialScalar, const N: usize, Policy: SpatialHashGridPolicy> Clone for HashGridIndex<P, N, Policy> {
+impl<P: Number, const N: usize, Policy: SpatialHashGridPolicy> Clone for HashGridIndex<P, N, Policy> {
     fn clone(&self) -> Self {
         Self {
             cell_size: self.cell_size.clone(),
@@ -443,7 +453,7 @@ impl<P: SpatialScalar, const N: usize, Policy: SpatialHashGridPolicy> Clone for 
         }
     }
 }
-impl<P: SpatialScalar, const N: usize, Policy: SpatialHashGridPolicy> fmt::Debug for HashGridIndex<P, N, Policy> {
+impl<P: Number, const N: usize, Policy: SpatialHashGridPolicy> fmt::Debug for HashGridIndex<P, N, Policy> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("HashGridIndex")
             .field("cell_size", &self.cell_size)
@@ -453,12 +463,16 @@ impl<P: SpatialScalar, const N: usize, Policy: SpatialHashGridPolicy> fmt::Debug
     }
 }
 
-impl<P, const N: usize, Policy> SpatialIndex<P, N> for HashGridIndex<P, N, Policy>
+impl<P, const N: usize, Policy> SpatialIndexInsert<usize, P, N> for HashGridIndex<P, N, Policy>
 where
-    P: SpatialScalar,
+    P: Number,
     Policy: SpatialHashGridPolicy,
 {
-    fn insert(&mut self, slot: usize, rect: Rectangle<P, N>) {
+    fn insert<H>(&mut self, slot: usize, rect: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let rect = rect.rect();
         if self.is_adaptive() {
             if self.rects.len() <= slot {
                 self.rects.resize(slot + 1, None);
@@ -469,16 +483,33 @@ where
         self.insert_cells(slot, rect);
         self.changed();
     }
-
-    fn remove(&mut self, slot: usize, rect: Rectangle<P, N>) {
+}
+impl<P, const N: usize, Policy> SpatialIndexRemove<usize, P, N> for HashGridIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialHashGridPolicy,
+{
+    fn remove<H>(&mut self, slot: usize, rect: H)
+    where
+        H: GetRectangle<P, N>,
+    {
         if self.is_adaptive() && self.rects.get_mut(slot).and_then(Option::take).is_some() {
             self.len -= 1;
         }
-        self.remove_cells(slot, rect);
+        self.remove_cells(slot, rect.rect());
         self.changed();
     }
-
-    fn moved(&mut self, slot: usize, old: Rectangle<P, N>, new: Rectangle<P, N>) {
+}
+impl<P, const N: usize, Policy> SpatialIndexMove<usize, P, N> for HashGridIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialHashGridPolicy,
+{
+    fn move_to<H>(&mut self, slot: usize, old: H, new: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let (old, new) = (old.rect(), new.rect());
         if self.is_adaptive()
             && let Some(rect) = self.rects.get_mut(slot)
         {
@@ -491,7 +522,12 @@ where
         }
         self.changed();
     }
-
+}
+impl<P, const N: usize, Policy> Clear for HashGridIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialHashGridPolicy,
+{
     fn clear(&mut self) {
         // Keeps the size of the cells.
         self.cells.clear();
@@ -500,8 +536,15 @@ where
         self.len = 0;
         self.changes = 0;
     }
-
-    fn query(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize)) {
-        self.query_with(rect, candidate, &mut 0);
+}
+impl<P, const N: usize, Policy> SpatialIndexQuery<usize, P, N> for HashGridIndex<P, N, Policy>
+where
+    P: Number,
+    Policy: SpatialHashGridPolicy,
+{
+    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+        let mut slots = Vec::new();
+        self.query_with(rect, &mut |slot| slots.push(slot), &mut 0);
+        slots.into_iter()
     }
 }

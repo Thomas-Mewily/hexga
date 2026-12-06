@@ -4,10 +4,10 @@
 //!
 //! Shapes are solid: the distance is zero when they touch or overlap.
 //!
-//! - Between [`Vector`], [`Rectangle`] and [`MinMax`]: any [`Number`], measured with [`DistanceEuclideOrManhattan`]
+//! - Between [`Vector`], [`Rectangle`] and [`MinMax`]: any [`Number`], measured with [`DistanceDefault`]
 //!   (Euclidean for float, Manhattan for integer).
 //! - Every other pair: any [`DistanceScalar`] (every primitive number). Euclidean for float. For integer, the closest
-//!   points are found with `f64`, then the gap between them is measured like [`DistanceEuclideOrManhattan`] (Manhattan)
+//!   points are found with `f64`, then the gap between them is measured like [`DistanceDefault`] (Manhattan)
 //!   and rounded up: exact for points, rectangles and circles, an approximation for curved or tilted shapes.
 //!
 //! [`ShapeDistance`] (the direction) also needs a signed number.
@@ -33,7 +33,19 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{DistanceScalar, ShapeDistance};
+    pub use super::{DistanceScalar, ShapeDistance, SizedOne};
+}
+
+/// A shape at the origin with a size of one: from zero to one for a line, a ray, a segment,
+/// a size of one on every axis for a rectangle.
+///
+/// ```rust
+/// use hexga_math::prelude::*;
+/// assert_eq!(Segment::<int, 2>::SIZED_ONE, Segment::new(vec2i(0, 0), vec2i(1, 1)));
+/// assert_eq!(Rectangle::<int, 2>::SIZED_ONE, rect2i(0, 0, 1, 1));
+/// ```
+pub trait SizedOne {
+    const SIZED_ONE: Self;
 }
 
 pub trait ShapeDistance<T, Rhs: ?Sized, const N: usize>: Distance<Rhs, Output = T>
@@ -44,7 +56,7 @@ where
     fn direction_to(&self, rhs: &Rhs) -> Vector<T, N>;
     fn direction_to_normalized(&self, rhs: &Rhs) -> Vector<T, N>
     where
-        T: ComponentLength,
+        T: NumberSigned,
     {
         ComponentLength::component_normalized(self.direction_to(rhs).to_array()).into()
     }
@@ -54,7 +66,7 @@ where
 /// primitive number.
 ///
 /// The closest points are found with [`DistanceScalar::Float`]: the number itself for a float, `f64` for an integer.
-/// For an integer, the gap between them is then measured like [`DistanceEuclideOrManhattan`] (Manhattan), and the
+/// For an integer, the gap between them is then measured like [`DistanceDefault`] (Manhattan), and the
 /// distance rounded up: only the shapes touching or overlapping are at zero.
 pub trait DistanceScalar: Number {
     /// The float the closest points are computed with: `Self` for a float, `f64` for an integer.

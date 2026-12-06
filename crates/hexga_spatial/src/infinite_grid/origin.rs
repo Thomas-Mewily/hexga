@@ -13,7 +13,7 @@ impl InfiniteStorage for InfiniteStorageSpanningFromOrigin {
     type Store<T, Idx, const N: usize>
         = OriginStore<T, Idx, N>
     where
-        Idx: InfiniteGridIdx;
+        Idx: Integer;
 }
 
 /// The [`InfiniteStore`] of [`InfiniteStorageSpanningFromOrigin`]: the cells in a [`BijectiveCollection`].
@@ -44,7 +44,7 @@ where
 
 impl<T, Idx, const N: usize> OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn pos(index: usize) -> Option<Vector<Idx, N>> {
         BijectionShell::<Idx, N>::to_source(&(), index)
@@ -53,7 +53,7 @@ where
 
 impl<T, Idx, const N: usize> CollectionIndex<Vector<Idx, N>> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type Output = T;
     type Ref<'a>
@@ -64,7 +64,7 @@ where
 }
 impl<T, Idx, const N: usize> CollectionIndexMut<Vector<Idx, N>> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type OutputMut = Self::Output;
     type RefMut<'a>
@@ -80,7 +80,7 @@ impl<T, Idx, const N: usize> Length for OriginStore<T, Idx, N> {
 }
 impl<T, Idx, const N: usize> Get<Vector<Idx, N>> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn get<'a>(&'a self, pos: Vector<Idx, N>) -> Option<Self::Ref<'a>>
     where
@@ -92,7 +92,7 @@ where
 }
 impl<T, Idx, const N: usize> GetMut<Vector<Idx, N>> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn get_mut<'a>(&'a mut self, pos: Vector<Idx, N>) -> Option<Self::RefMut<'a>>
     where
@@ -104,7 +104,7 @@ where
 }
 impl<T, Idx, const N: usize> GetManyMut<Vector<Idx, N>> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn try_get_many_mut<'a, const K: usize>(&'a mut self, positions: [Vector<Idx, N>; K]) -> Result<[Self::RefMut<'a>; K], ManyMutError>
     where
@@ -125,7 +125,7 @@ where
 /// (see [`InfiniteStoreMut::try_insert`]).
 impl<T, Idx, const N: usize> Insert<Vector<Idx, N>, T> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn insert(&mut self, pos: Vector<Idx, N>, value: T) -> Option<T> {
         InfiniteStoreMut::try_insert(self, pos, value).ok().flatten()
@@ -133,7 +133,7 @@ where
 }
 impl<T, Idx, const N: usize> Remove<Vector<Idx, N>> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type Output = T;
     fn remove(&mut self, pos: Vector<Idx, N>) -> Option<T> {
@@ -155,7 +155,7 @@ impl<T, Idx, const N: usize> Clear for OriginStore<T, Idx, N> {
 }
 impl<T, Idx, const N: usize> IntoIterator for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type Item = (Vector<Idx, N>, T);
     type IntoIter = std::iter::FilterMap<std::iter::Enumerate<<Vec<Option<T>> as IntoIterator>::IntoIter>, fn((usize, Option<T>)) -> Option<(Vector<Idx, N>, T)>>;
@@ -168,7 +168,7 @@ where
 
 impl<T, Idx, const N: usize> InfiniteStoreRef<T, Idx, N> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type Iter<'a>
         = std::iter::FilterMap<std::iter::Enumerate<std::slice::Iter<'a, Option<T>>>, fn((usize, &'a Option<T>)) -> Option<(Vector<Idx, N>, &'a T)>>
@@ -209,7 +209,7 @@ where
 
 impl<T, Idx, const N: usize> InfiniteStoreMut<T, Idx, N> for OriginStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     /// `Err(value)` when the position is too far from the origin: its index doesn't fit in a `usize`.
     fn try_insert(&mut self, pos: Vector<Idx, N>, value: T) -> Result<Option<T>, T> {
@@ -377,7 +377,7 @@ fn index_to_shell<const N: usize>(index: u64) -> Option<[u64; N]> {
 
 unsafe impl<Idx, const N: usize> BijectionFn<()> for BijectionShell<Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type Source = Vector<Idx, N>;
     type Target = usize;

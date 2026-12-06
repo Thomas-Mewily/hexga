@@ -1,4 +1,4 @@
-//! A grid as a spatial data structure ([`ispatial`]): its cells, found by their position. The hitbox of a cell is the cell.
+//! A grid as a spatial data structure ([`ispatial`]): its cells, found by their position. The hitbox of a cell is [`Rectangle::SIZED_ONE`] (the shape of a cell), its bounding box the cell.
 use super::*;
 use crate::ispatial::{cell_entry, cell_entry_mut, cell_entry_ref};
 

@@ -1,10 +1,6 @@
 //! How an [`InfiniteGridOf`] stores its values: [`InfiniteStorage`] and [`InfiniteStore`] ([`InfiniteStoreRef`], [`InfiniteStoreMut`]).
 use super::*;
 
-/// The coordinates of an [`InfiniteGridOf`]: an integer that fits in an `i64`.
-pub trait InfiniteGridIdx: Integer + CastInto<i64> + CastFrom<i64> {}
-impl<Idx> InfiniteGridIdx for Idx where Idx: Integer + CastInto<i64> + CastFrom<i64> {}
-
 /// How an [`InfiniteGridOf`] stores its values: a zero sized marker, with its [`InfiniteStore`].
 ///
 /// The storage changes neither the behavior nor the serialization, only the performance:
@@ -15,7 +11,7 @@ impl<Idx> InfiniteGridIdx for Idx where Idx: Integer + CastInto<i64> + CastFrom<
 pub trait InfiniteStorage {
     type Store<T, Idx, const N: usize>: InfiniteStore<T, Idx, N>
     where
-        Idx: InfiniteGridIdx;
+        Idx: Integer;
 }
 
 /// The reference returned by [`Get`] on a store.
@@ -93,7 +89,7 @@ impl<S, T, Idx, const N: usize> InfiniteStore<T, Idx, N> for S where S: Infinite
 /// The coordinates of a position, as `i64`.
 pub(crate) fn pos_to_i64<Idx, const N: usize>(pos: Vector<Idx, N>) -> [i64; N]
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     std::array::from_fn(|axis| pos[axis].cast_into())
 }
@@ -101,7 +97,7 @@ where
 /// The position of coordinates that came from an `Idx`.
 pub(crate) fn pos_from_i64<Idx, const N: usize>(coords: [i64; N]) -> Vector<Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     Vector::from(coords.map(Idx::cast_from))
 }

@@ -174,10 +174,10 @@ fn spatial_interface() {
     assert_eq!(grid[vec2i(0, 0)], 12);
     assert_eq!(grid.view().into_iter().count(), 3);
 
-    // The hitbox and the bounding box of a cell: the cell.
+    // The hitbox of a cell is the shape of a cell, its bounding box is the cell.
     let cell = in_rect(&grid, rect2i(5, -1, 1, 1)).next().unwrap();
     let rect = rect2i(5, -1, 1, 1);
-    assert_eq!((cell.key, cell.hitbox, cell.bounding_box, *cell.value), (vec2i(5, -1), rect, rect, 2));
+    assert_eq!((cell.key, *cell.hitbox, cell.bounding_box, *cell.value), (vec2i(5, -1), Rectangle::SIZED_ONE, rect, 2));
     assert_eq!(in_rect(&grid, rect2i(1, 1, 1, 1)).count(), 0);
     let mut view = grid.view_mut();
     view.crop(rect);

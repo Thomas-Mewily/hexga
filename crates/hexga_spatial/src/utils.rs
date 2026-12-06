@@ -56,11 +56,16 @@ where
     (0..N).all(|axis| outer.pos[axis] <= inner.pos[axis] && inner.pos[axis] + inner.size[axis] <= outer.pos[axis] + outer.size[axis])
 }
 
+/// Whether the number has a fractional part (a float), as opposed to an integer: only a float has a half.
+pub(crate) fn has_fraction<P: Number>() -> bool {
+    P::HALF_OR_ONE != P::ONE
+}
+
 /// The integer positions inside a rectangle (its end excluded): the first and the last on each axis,
 /// as `i64` so that `pos + size` can't overflow. `None` when it is empty.
 pub(crate) fn rect_to_range<Idx, const N: usize>(rect: Rectangle<Idx, N>) -> Option<([i64; N], [i64; N])>
 where
-    Idx: Integer + CastInto<i64>,
+    Idx: Integer,
 {
     let mut min = [0; N];
     let mut max = [0; N];
@@ -128,4 +133,30 @@ impl<const N: usize> Iterator for RangeIter<N> {
 /// Some values are equal (`O(n²)`, for the few values of a `get_many_mut`).
 pub(crate) fn have_duplicates<T: PartialEq>(values: &[T]) -> bool {
     values.iter().enumerate().any(|(i, a)| values[i + 1..].contains(a))
+}
+
+/// One of two iterators, to return either from a function.
+pub(crate) enum EitherIter<L, R> {
+    Left(L),
+    Right(R),
+}
+impl<L, R, T> Iterator for EitherIter<L, R>
+where
+    L: Iterator<Item = T>,
+    R: Iterator<Item = T>,
+{
+    type Item = T;
+
+    fn next(&mut self) -> Option<T> {
+        match self {
+            Self::Left(iter) => iter.next(),
+            Self::Right(iter) => iter.next(),
+        }
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        match self {
+            Self::Left(iter) => iter.size_hint(),
+            Self::Right(iter) => iter.size_hint(),
+        }
+    }
 }

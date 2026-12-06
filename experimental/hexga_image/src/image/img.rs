@@ -95,7 +95,7 @@ where
     where
         C: Clone,
     {
-        self.view().subview_intersect(rect).to_image()
+        GridView::new(self).subview_intersect(rect).to_image()
     }
 }
 
@@ -119,19 +119,18 @@ where
 impl<'a, C, Idx, B, F, S, A: Allocator + Clone> ToImage for GridView<'a, GridOf<C, Idx, 2, B, F, S, A>, C, Idx, 2>
 where
     Idx: Integer,
-    B: GridBijection<Idx, 2>,
+    B: GridBijection<Idx, 2> + 'static,
     C: Clone,
 {
     type Output = ImageBaseOf<C, Idx, A>;
     fn to_image(self) -> Self::Output {
-        let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
-        Self::Output::from_fn_in(self.size(), |p| unsafe { self.get_unchecked(p) }.clone(), allocator)
+        self.transform(C::clone).to_image()
     }
 }
 impl<'a, C, Idx, B, F, S, A: Allocator + Clone> ToImage for GridViewMut<'a, GridOf<C, Idx, 2, B, F, S, A>, C, Idx, 2>
 where
     Idx: Integer,
-    B: GridBijection<Idx, 2>,
+    B: GridBijection<Idx, 2> + 'static,
     C: Clone,
 {
     type Output = ImageBaseOf<C, Idx, A>;

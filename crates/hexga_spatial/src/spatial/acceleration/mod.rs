@@ -28,26 +28,12 @@ mod adaptive;
 pub use adaptive::*;
 
 /// Chooses how a [`SpatialOf`] finds the entities in a rectangle: a zero sized marker, with its [`SpatialIndex`].
-pub trait SpatialAcceleration {
-    type Index<P, const N: usize>: SpatialIndex<P, N>
-    where
-        P: SpatialScalar;
-}
-
-/// The acceleration structure of a [`SpatialOf`]. It only knows the entities by their slot in the [`GenVec`] and their rectangle.
 ///
-/// [`SpatialIndex::query`] can give too many candidates, and the same one many times:
-/// the [`SpatialOf`] removes the duplicates and checks the overlap.
-pub trait SpatialIndex<P, const N: usize>: Default + Clone {
-    fn insert(&mut self, slot: usize, rect: Rectangle<P, N>);
-    /// `rect` is the rectangle of the entity: the one given when inserting or moving it.
-    fn remove(&mut self, slot: usize, rect: Rectangle<P, N>);
-    /// The entity moved (or was resized) from `old` to `new`.
-    fn moved(&mut self, slot: usize, old: Rectangle<P, N>, new: Rectangle<P, N>) {
-        self.remove(slot, old);
-        self.insert(slot, new);
-    }
-    fn clear(&mut self);
-    /// Gives the slot of every entity that can overlap `rect` (touching it included).
-    fn query(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize));
+/// The index only knows the entities by their slot in the storage and their rectangle in the index. A query
+/// ([`SpatialIndexQuery`]) can give too many candidates, and the same one many times: the [`SpatialOf`] removes the
+/// duplicates and checks the overlap.
+pub trait SpatialAcceleration {
+    type Index<P, const N: usize>: SpatialIndex<usize, P, N>
+    where
+        P: Number;
 }

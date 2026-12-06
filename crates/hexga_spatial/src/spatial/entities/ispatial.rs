@@ -1,12 +1,13 @@
 //! The spatial interface ([`ispatial`]) of the spatials: a view, a mutable view, and a moving view.
+use super::nearest::{SlotSource, SpatialEntitiesIntoNearest, SpatialEntitiesNearestMut, SpatialEntitiesNearestRef};
 use super::*;
-use std::ptr::NonNull;
-use crate::ispatial::{
-    whole_space, ISpatialGetView, ISpatialGetViewMove, ISpatialGetViewMut, ISpatialMoveHook, ISpatialViewMove, SpatialEntryMove, SpatialEntryMut, SpatialEntryRef,
-};
+use crate::ispatial::whole_space;
+use std::ops::ControlFlow;
 
 /// The hitbox of an entity: its rectangle.
 type Hitbox<P, const N: usize> = Rectangle<P, N>;
+/// The acceleration index of a spatial.
+type Index<A, P, const N: usize> = <A as SpatialAcceleration>::Index<P, N>;
 
 /// What a view looks at.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -24,7 +25,7 @@ pub(super) enum ViewArea<P, const N: usize> {
 
 impl<P, const N: usize> ViewArea<P, N>
 where
-    P: SpatialScalar,
+    P: Number,
 {
     fn rect(&self) -> Rectangle<P, N> {
         match self {
@@ -38,6 +39,28 @@ where
         match self {
             Self::Rect(rect) if *rect == whole_space() => Self::All,
             area => *area,
+        }
+    }
+
+    /// The rectangle the entities overlap, `None` for every entity (or none).
+    pub(super) fn view(&self) -> Option<Rectangle<P, N>> {
+        match self.query() {
+            Self::Rect(rect) => Some(rect),
+            _ => None,
+        }
+    }
+
+    /// No entity is inside it.
+    pub(super) fn is_nothing(&self) -> bool {
+        matches!(self, Self::Nothing(_))
+    }
+
+    /// An entity whose rectangle is `rect` is inside the view.
+    pub(super) fn sees(&self, rect: &Rectangle<P, N>) -> bool {
+        match self {
+            Self::All => true,
+            Self::Rect(view) => overlaps(rect, view),
+            Self::Nothing(_) => false,
         }
     }
 
@@ -56,7 +79,7 @@ where
 /// Every entity before a crop: its rectangle is then the whole space. No entity after a crop outside of it.
 pub struct SpatialEntitiesView<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -69,7 +92,7 @@ where
 /// Every entity before a crop: its rectangle is then the whole space. No entity after a crop outside of it.
 pub struct SpatialEntitiesViewMut<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -77,12 +100,13 @@ where
     spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     area: ViewArea<P, N>,
 }
-/// A moving view of the entities overlapping a rectangle (touching it included): their value and their rectangle can change.
+/// A moving view of the entities overlapping a rectangle (touching it included): their value and their rectangle can
+/// change ([`ISpatialIterMove::for_each_move`]...).
 ///
 /// Every entity before a crop: its rectangle is then the whole space. No entity after a crop outside of it.
 pub struct SpatialEntitiesViewMove<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -93,7 +117,7 @@ where
 
 impl<'a, E, P, const N: usize, A, Gen, Storage> Clone for SpatialEntitiesView<'a, E, P, N, A, Gen, Storage>
 where
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -104,7 +128,7 @@ where
 }
 impl<'a, E, P, const N: usize, A, Gen, Storage> Copy for SpatialEntitiesView<'a, E, P, N, A, Gen, Storage>
 where
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -115,7 +139,7 @@ macro_rules! impl_view {
     ($view:ident) => {
         impl<'a, E, P, const N: usize, A, Gen, Storage> GetPosition<P, N> for $view<'a, E, P, N, A, Gen, Storage>
         where
-            P: SpatialScalar,
+            P: Number,
             A: SpatialAcceleration,
             Gen: GenerationalIndex,
             Storage: GenStorage<E, Gen>,
@@ -126,7 +150,7 @@ macro_rules! impl_view {
         }
         impl<'a, E, P, const N: usize, A, Gen, Storage> GetSize<P, N> for $view<'a, E, P, N, A, Gen, Storage>
         where
-            P: SpatialScalar,
+            P: Number,
             A: SpatialAcceleration,
             Gen: GenerationalIndex,
             Storage: GenStorage<E, Gen>,
@@ -138,7 +162,7 @@ macro_rules! impl_view {
         /// Moves the view: never refused.
         impl<'a, E, P, const N: usize, A, Gen, Storage> SetPosition<P, N> for $view<'a, E, P, N, A, Gen, Storage>
         where
-            P: SpatialScalar,
+            P: Number,
             A: SpatialAcceleration,
             Gen: GenerationalIndex,
             Storage: GenStorage<E, Gen>,
@@ -150,7 +174,7 @@ macro_rules! impl_view {
         /// Resizes the view from its start: never refused.
         impl<'a, E, P, const N: usize, A, Gen, Storage> SetSize<P, N> for $view<'a, E, P, N, A, Gen, Storage>
         where
-            P: SpatialScalar,
+            P: Number,
             A: SpatialAcceleration,
             Gen: GenerationalIndex,
             Storage: GenStorage<E, Gen>,
@@ -162,7 +186,7 @@ macro_rules! impl_view {
         /// Never refused: the space has no bounds. The view then looks at this rectangle, also after an empty crop.
         impl<'a, E, P, const N: usize, A, Gen, Storage> SetRectangle<P, N> for $view<'a, E, P, N, A, Gen, Storage>
         where
-            P: SpatialScalar,
+            P: Number,
             A: SpatialAcceleration,
             Gen: GenerationalIndex,
             Storage: GenStorage<E, Gen>,
@@ -211,7 +235,7 @@ impl<'a, E, P, const N: usize, Gen, Storage> Iterator for SpatialEntitiesIter<'a
 where
     E: ISpatialEntity<P, N>,
     E::Value: 'a,
-    P: SpatialScalar,
+    P: Number,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
@@ -231,7 +255,7 @@ where
             },
             Slots::Nothing => return None,
         };
-        Some(SpatialEntryRef::new(id, entity.value(), entity.rect()))
+        Some(entry_ref((id, entity)))
     }
 }
 
@@ -251,7 +275,7 @@ where
 impl<'a, E, P, const N: usize, Gen, Storage> SlotsMut<'a, E, P, N, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen> + 'a,
 {
@@ -278,7 +302,7 @@ where
     }
 }
 
-/// The entities of a [`SpatialEntitiesViewMut`]. Cropped candidates are ordered by slot.
+/// The entities of a [`SpatialEntitiesViewMut`] (or of a moving view). Cropped candidates are ordered by slot.
 pub struct SpatialEntitiesIterMut<'a, E, P, const N: usize, Gen = Generation, Storage = GenVecOf<E, Gen>>
 where
     E: 'a,
@@ -292,121 +316,14 @@ impl<'a, E, P, const N: usize, Gen, Storage> Iterator for SpatialEntitiesIterMut
 where
     E: ISpatialEntity<P, N>,
     E::Value: 'a,
-    P: SpatialScalar,
+    P: Number,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen> + 'a,
 {
     type Item = SpatialEntryMut<'a, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let (id, entity) = self.slots.next()?;
-        let rect = entity.rect();
-        Some(SpatialEntryMut::new(id, entity.value_mut(), rect))
-    }
-}
-
-/// The entities of a [`SpatialEntitiesViewMove`]. Cropped candidates are ordered by slot.
-///
-/// An entry whose rectangle changed is moved in the index when dropped.
-pub struct SpatialEntitiesIterMove<'a, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
-where
-    E: 'a,
-    P: SpatialScalar,
-    A: SpatialAcceleration,
-    Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
-{
-    slots: SlotsMut<'a, E, P, N, Gen, Storage>,
-    /// Only the index is accessed through it: the entities are borrowed by `slots`.
-    spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
-    phantom: PhantomData<&'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>>,
-}
-
-/// The entry of a moving view or iterator for this entity.
-///
-/// # Safety
-///
-/// `spatial` is valid for `'a`, its entities are only borrowed by the caller (`entity` is one of them), and nothing
-/// else borrows its `index` field.
-pub(super) unsafe fn entry_move<'a, E, P, const N: usize, A, Gen, Storage>(
-    spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
-    id: GenIDOf<E, Gen>,
-    entity: &'a mut E,
-) -> SpatialEntryMove<'a, SpatialEntitiesOf<E, P, N, A, Gen, Storage>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
-where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
-    A: SpatialAcceleration,
-    Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
-{
-    let old = entity.indexed_rect();
-    let margin = entity.margin();
-    let (rect, value, indexed) = entity.parts_mut();
-    // Safety: `spatial` is valid for `'a`, and the hook only accesses its `index` field, and the rectangle in the index
-    // kept by the entity: borrowed for `'a` too, apart from `rect` and `value`.
-    unsafe { SpatialEntryMove::new(id, value, rect, (old, margin, indexed.map(NonNull::from)), spatial) }
-}
-
-impl<'a, E, P, const N: usize, A, Gen, Storage> Iterator for SpatialEntitiesIterMove<'a, E, P, N, A, Gen, Storage>
-where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
-    A: SpatialAcceleration,
-    Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
-{
-    type Item = SpatialEntryMove<'a, SpatialEntitiesOf<E, P, N, A, Gen, Storage>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let (id, entity) = self.slots.next()?;
-        // Safety: the entities are only borrowed by `slots`, the entries only access the index (and their entity).
-        Some(unsafe { entry_move(self.spatial, id, entity) })
-    }
-}
-
-/// Moves the entity in the index, like [`SpatialEntitiesOf::set_rect`].
-unsafe impl<E, P, const N: usize, A, Gen, Storage> ISpatialMoveHook<GenIDOf<E, Gen>, Hitbox<P, N>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
-where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
-    A: SpatialAcceleration,
-    Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
-{
-    /// The rectangle of the entity in the index, its margin, and where the entity keeps its rectangle in the index (with
-    /// a margin, see [`ISpatialEntity::parts_mut`]).
-    type Extra = (Rectangle<P, N>, P, Option<NonNull<Rectangle<P, N>>>);
-
-    unsafe fn hitbox_moved(this: *mut Self, id: &GenIDOf<E, Gen>, rect: &Rectangle<P, N>, (old, margin, indexed): &Self::Extra) {
-        // Safety: the entries only borrow the entities, never the index. `indexed` is borrowed by the entry for its
-        // lifetime, apart from its rectangle and its value, and only accessed here.
-        let index = unsafe { &mut *(&raw mut (*this).index) };
-        let indexed = indexed.map(|indexed| unsafe { &mut *indexed.as_ptr() });
-        reindex(index, id.index(), *old, *rect, indexed, *margin, false);
-    }
-}
-
-/// The entities overlapping the view (touching it included). A full view follows storage order.
-impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for SpatialEntitiesView<'a, E, P, N, A, Gen, Storage>
-where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
-    A: SpatialAcceleration,
-    Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
-{
-    type Item = SpatialEntryRef<'a, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
-    type IntoIter = SpatialEntitiesIter<'a, E, P, N, Gen, Storage>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        let entities = &self.spatial.entities;
-        let slots = match self.area.query() {
-            ViewArea::All => Slots::All(entities.iter()),
-            ViewArea::Rect(rect) => Slots::Rect(self.spatial.candidates(rect).into_iter(), rect),
-            ViewArea::Nothing(_) => Slots::Nothing,
-        };
-        SpatialEntitiesIter { entities, slots }
+        self.slots.next().map(entry_mut)
     }
 }
 
@@ -414,7 +331,7 @@ where
 fn area_candidates<E, P, const N: usize, A, Gen, Storage>(spatial: &SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>) -> Vec<usize>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -425,125 +342,649 @@ where
     }
 }
 
-/// The entities overlapping the view (touching it included). A full view follows storage order.
-impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for SpatialEntitiesViewMut<'a, E, P, N, A, Gen, Storage>
+/// The entities of the area, read only.
+fn iter_area<'a, E, P, const N: usize, A, Gen, Storage>(spatial: &'a SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>) -> SpatialEntitiesIter<'a, E, P, N, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    type Item = SpatialEntryMut<'a, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
-    type IntoIter = SpatialEntitiesIterMut<'a, E, P, N, Gen, Storage>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        let area = self.area.query();
-        let candidates = area_candidates(self.spatial, area);
-        SpatialEntitiesIterMut {
-            slots: SlotsMut::new(&mut self.spatial.entities, area, candidates),
-        }
-    }
+    let entities = &spatial.entities;
+    let slots = match area.query() {
+        ViewArea::All => Slots::All(entities.iter()),
+        ViewArea::Rect(rect) => Slots::Rect(spatial.candidates(rect).into_iter(), rect),
+        ViewArea::Nothing(_) => Slots::Nothing,
+    };
+    SpatialEntitiesIter { entities, slots }
 }
-/// The entities overlapping the view (touching it included). A full view follows storage order.
-/// An entry whose rectangle changed is moved in the index when dropped.
-impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>
+/// The entities of the area: their value can change.
+fn iter_area_mut<'a, E, P, const N: usize, A, Gen, Storage>(
+    spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+    area: ViewArea<P, N>,
+) -> SpatialEntitiesIterMut<'a, E, P, N, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    type Item = SpatialEntryMove<'a, SpatialEntitiesOf<E, P, N, A, Gen, Storage>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
-    type IntoIter = SpatialEntitiesIterMove<'a, E, P, N, A, Gen, Storage>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        let area = self.area.query();
-        let candidates = area_candidates(self.spatial, area);
-        let spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage> = self.spatial;
-        // Safety: everything goes through `spatial` from now on: the entities for the slots, the index for the entries.
-        // The slots only borrow the entities field, the entries only access the `index` field (and their entity).
-        let entities = unsafe { &mut *(&raw mut (*spatial).entities) };
-        SpatialEntitiesIterMove {
-            slots: SlotsMut::new(entities, area, candidates),
-            spatial,
-            phantom: PhantomData,
-        }
+    let area = area.query();
+    let candidates = area_candidates(spatial, area);
+    SpatialEntitiesIterMut {
+        slots: SlotsMut::new(&mut spatial.entities, area, candidates),
     }
 }
 
+/// The entities overlapping the view (touching it included). A full view follows storage order.
+impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for SpatialEntitiesView<'a, E, P, N, A, Gen, Storage>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+{
+    type Item = SpatialEntryRef<'a, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
+    type IntoIter = SpatialEntitiesIter<'a, E, P, N, Gen, Storage>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        iter_area(self.spatial, self.area)
+    }
+}
+/// The entities overlapping the view (touching it included). A full view follows storage order.
+impl<'b, 'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for &'b SpatialEntitiesView<'a, E, P, N, A, Gen, Storage>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+{
+    type Item = SpatialEntryRef<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
+    type IntoIter = SpatialEntitiesIter<'b, E, P, N, Gen, Storage>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        iter_area(self.spatial, self.area)
+    }
+}
+
+macro_rules! impl_into_iter_mut {
+    ($view:ident) => {
+        /// The entities overlapping the view (touching it included): their value can change. A full view follows
+        /// storage order.
+        impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            type Item = SpatialEntryMut<'a, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
+            type IntoIter = SpatialEntitiesIterMut<'a, E, P, N, Gen, Storage>;
+
+            fn into_iter(self) -> Self::IntoIter {
+                iter_area_mut(self.spatial, self.area)
+            }
+        }
+        /// The entities overlapping the view (touching it included): their value can change. A full view follows
+        /// storage order.
+        impl<'b, 'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for &'b mut $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            type Item = SpatialEntryMut<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
+            type IntoIter = SpatialEntitiesIterMut<'b, E, P, N, Gen, Storage>;
+
+            fn into_iter(self) -> Self::IntoIter {
+                iter_area_mut(self.spatial, self.area)
+            }
+        }
+        /// The entities overlapping the view (touching it included). A full view follows storage order.
+        impl<'b, 'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for &'b $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            type Item = SpatialEntryRef<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
+            type IntoIter = SpatialEntitiesIter<'b, E, P, N, Gen, Storage>;
+
+            fn into_iter(self) -> Self::IntoIter {
+                iter_area(self.spatial, self.area)
+            }
+        }
+    };
+}
+impl_into_iter_mut!(SpatialEntitiesViewMut);
+impl_into_iter_mut!(SpatialEntitiesViewMove);
+
+/// The parts of a view or of the spatial itself (a view of every entity).
 impl<'a, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesView<'a, E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    /// The entities of the view, the nearest to `point` first: by the distance from `point` to their rectangle (`0`
-    /// inside it), then by slot.
-    ///
-    /// Lazy: only the entities given are looked for, so taking the first few ones is quick.
-    /// The distance is squared, in `P` (it can overflow for integers far apart).
-    pub fn into_nearest(self, point: Vector<P, N>) -> SpatialEntitiesNearest<'a, E, P, N, A, Gen, Storage> {
-        SpatialEntitiesNearest::new(self.spatial, self.area.query(), point)
+    fn parts(&self) -> (&SpatialEntitiesOf<E, P, N, A, Gen, Storage>, ViewArea<P, N>) {
+        (self.spatial, self.area)
     }
 }
-impl<'a, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesViewMut<'a, E, P, N, A, Gen, Storage>
-where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
-    A: SpatialAcceleration,
-    Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
-{
-    /// The entities of the view, the nearest to `point` first (see [`SpatialEntitiesView::into_nearest`]): their value can change.
-    pub fn into_nearest(self, point: Vector<P, N>) -> SpatialEntitiesNearestMut<'a, E, P, N, A, Gen, Storage> {
-        SpatialEntitiesNearestMut::new(self.spatial, self.area.query(), point)
-    }
+macro_rules! impl_parts_mut {
+    ($view:ident) => {
+        impl<'a, E, P, const N: usize, A, Gen, Storage> $view<'a, E, P, N, A, Gen, Storage>
+        where
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn parts(&self) -> (&SpatialEntitiesOf<E, P, N, A, Gen, Storage>, ViewArea<P, N>) {
+                (self.spatial, self.area)
+            }
+            fn parts_mut(&mut self) -> (&mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, ViewArea<P, N>) {
+                (self.spatial, self.area)
+            }
+        }
+    };
 }
-impl<'a, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>
+impl_parts_mut!(SpatialEntitiesViewMut);
+impl_parts_mut!(SpatialEntitiesViewMove);
+impl<E, P, const N: usize, A, Gen, Storage> SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    /// The entities of the view, the nearest to `point` first (see [`SpatialEntitiesView::into_nearest`]): their value
-    /// and their rectangle can change. An entry whose rectangle changed is moved in the index when dropped.
-    ///
-    /// The order is the one of the positions before any move: an entity is given once, and the ones not given yet
-    /// didn't move.
-    pub fn into_nearest(self, point: Vector<P, N>) -> SpatialEntitiesNearestMove<'a, E, P, N, A, Gen, Storage> {
-        SpatialEntitiesNearestMove::new(self.spatial, self.area.query(), point)
+    fn parts(&self) -> (&Self, ViewArea<P, N>) {
+        (self, ViewArea::All)
+    }
+    fn parts_mut(&mut self) -> (&mut Self, ViewArea<P, N>) {
+        (self, ViewArea::All)
     }
 }
 
-impl<'a, E, P, const N: usize, A, Gen, Storage> ISpatialViewMove<'a, SpatialEntitiesOf<E, P, N, A, Gen, Storage>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
-    for SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>
+/// The entry of an entity, if it is inside the area.
+pub(super) fn get_in_area<E, P, const N: usize, A, Gen, Storage>(
+    spatial: &SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+    area: ViewArea<P, N>,
+    id: GenIDOf<E, Gen>,
+) -> Option<SpatialEntryRef<'_, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>>
 where
-    E: ISpatialEntity<P, N> + 'a,
-    P: SpatialScalar,
-    A: SpatialAcceleration + 'a,
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    fn hitbox_map<F, R>(&mut self, id: GenIDOf<E, Gen>, f: F) -> Option<R>
+    let entity = spatial.entities.get(id)?;
+    area.sees(&entity.rect()).then(|| entry_ref((id, entity)))
+}
+
+/// Every view, and the spatial itself (every entity): by key, the hitbox of a key, and the keys nearest to a target.
+macro_rules! impl_read {
+    ([$($lt:lifetime)?] $ty:ty) => {
+        /// Any entity of the spatial, also outside the view.
+        impl<$($lt,)? E, P, const N: usize, A, Gen, Storage> ISpatialGetHitbox<GenIDOf<E, Gen>, Hitbox<P, N>> for $ty
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn get_hitbox(&self, id: GenIDOf<E, Gen>) -> Option<Hitbox<P, N>> {
+                self.parts().0.rect(id)
+            }
+        }
+        impl<$($lt,)? E, P, const N: usize, A, Gen, Storage> ISpatialIterNearestId<GenIDOf<E, Gen>, Hitbox<P, N>, P, N> for $ty
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            type IterNearestId<'b, Q>
+                = SpatialNearestIds<GenIDOf<E, Gen>, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>>
+            where
+                Self: 'b,
+                Hitbox<P, N>: 'b + Distance<Q, Output = P>,
+                Q: 'b;
+
+            fn iter_nearest_id_with<'b, Q>(&'b self, search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>) -> Self::IterNearestId<'b, Q>
+            where
+                Hitbox<P, N>: 'b + Distance<Q, Output = P>,
+                Q: 'b,
+            {
+                let (spatial, area) = self.parts();
+                SpatialNearestIds::new(SpatialEntitiesNearestRef::new(spatial, area), search)
+            }
+        }
+    };
+}
+impl_read!(['a] SpatialEntitiesView<'a, E, P, N, A, Gen, Storage>);
+impl_read!(['a] SpatialEntitiesViewMut<'a, E, P, N, A, Gen, Storage>);
+impl_read!(['a] SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>);
+impl_read!([] SpatialEntitiesOf<E, P, N, A, Gen, Storage>);
+
+/// Every view, by id: the reference is the entry of the entity ([`SpatialEntryRef`]), which derefs to its value.
+macro_rules! impl_get {
+    ($view:ident) => {
+        /// By id, only the entities inside the view: the reference is the entry of the entity ([`SpatialEntryRef`]),
+        /// which derefs to its value.
+        impl<'a, E, P, const N: usize, A, Gen, Storage> CollectionIndex<GenIDOf<E, Gen>> for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            type Output = E::Value;
+            type Ref<'b>
+                = SpatialEntryRef<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
+            where
+                Self: 'b,
+                Self::Output: 'b;
+        }
+        impl<'a, E, P, const N: usize, A, Gen, Storage> Get<GenIDOf<E, Gen>> for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn get<'b>(&'b self, id: GenIDOf<E, Gen>) -> Option<Self::Ref<'b>>
+            where
+                Self::Output: 'b,
+            {
+                let (spatial, area) = self.parts();
+                get_in_area(spatial, area, id)
+            }
+        }
+        /// Only the entities inside the view ([`Get`]).
+        impl<'a, E, P, const N: usize, A, Gen, Storage> ISpatialGetValue<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn to_entry<'b>(entry: Self::Ref<'b>) -> SpatialEntryRef<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
+            where
+                Self: 'b,
+            {
+                entry
+            }
+        }
+        /// By [`Get`]: the entries of the keys of [`ISpatialIterNearestId`].
+        impl<'a, E, P, const N: usize, A, Gen, Storage> ISpatialIterNearest<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            type IterNearest<'b, Q>
+                = SpatialNearestRefs<'b, Self, <Self as ISpatialIterNearestId<GenIDOf<E, Gen>, Hitbox<P, N>, P, N>>::IterNearestId<'b, Q>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
+            where
+                Self: 'b,
+                E::Value: 'b,
+                Hitbox<P, N>: 'b + Distance<Q, Output = P>,
+                Q: 'b;
+
+            fn iter_nearest_with<'b, Q>(&'b self, search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>) -> Self::IterNearest<'b, Q>
+            where
+                E::Value: 'b,
+                Hitbox<P, N>: 'b + Distance<Q, Output = P>,
+                Q: 'b,
+            {
+                SpatialNearestRefs::new(self, self.iter_nearest_id_with(search))
+            }
+        }
+    };
+}
+impl_get!(SpatialEntitiesView);
+impl_get!(SpatialEntitiesViewMut);
+impl_get!(SpatialEntitiesViewMove);
+
+/// The mutable views, by id: the reference is the entry of the entity ([`SpatialEntryMut`]), which derefs to its value.
+macro_rules! impl_get_mut {
+    ($view:ident) => {
+        /// By id, only the entities inside the view: the reference is the entry of the entity ([`SpatialEntryMut`]),
+        /// which derefs to its value.
+        impl<'a, E, P, const N: usize, A, Gen, Storage> CollectionIndexMut<GenIDOf<E, Gen>> for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            type OutputMut = E::Value;
+            type RefMut<'b>
+                = SpatialEntryMut<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
+            where
+                Self: 'b,
+                Self::OutputMut: 'b;
+        }
+        impl<'a, E, P, const N: usize, A, Gen, Storage> GetMut<GenIDOf<E, Gen>> for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn get_mut<'b>(&'b mut self, id: GenIDOf<E, Gen>) -> Option<Self::RefMut<'b>>
+            where
+                Self::OutputMut: 'b,
+            {
+                let (spatial, area) = self.parts_mut();
+                let entity = spatial.entities.get_mut(id)?;
+                area.sees(&entity.rect()).then(|| entry_mut((id, entity)))
+            }
+        }
+        /// [`ManyMutError::IndexOutOfBounds`] for a missing entity, or an entity outside of the view.
+        impl<'a, E, P, const N: usize, A, Gen, Storage> GetManyMut<GenIDOf<E, Gen>> for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn try_get_many_mut<'b, const M: usize>(&'b mut self, ids: [GenIDOf<E, Gen>; M]) -> Result<[Self::RefMut<'b>; M], ManyMutError>
+            where
+                Self::OutputMut: 'b,
+            {
+                let (spatial, area) = self.parts_mut();
+                let entities = spatial.entities.try_get_many_values_mut(ids).map_err(|_| ManyMutError::IndexOutOfBounds)?;
+                if !entities.iter().all(|entity| area.sees(&entity.rect())) {
+                    return Err(ManyMutError::IndexOutOfBounds);
+                }
+                let mut ids = ids.into_iter();
+                Ok(entities.map(|entity| entry_mut((ids.next().expect("as many ids as entities"), entity))))
+            }
+        }
+        /// Only the entities inside the view ([`GetMut`], [`GetManyMut`]).
+        impl<'a, E, P, const N: usize, A, Gen, Storage> ISpatialGetValueMut<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for $view<'a, E, P, N, A, Gen, Storage>
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn to_entry_mut<'b>(entry: Self::RefMut<'b>) -> SpatialEntryMut<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
+            where
+                Self: 'b,
+            {
+                entry
+            }
+        }
+    };
+}
+impl_get_mut!(SpatialEntitiesViewMut);
+impl_get_mut!(SpatialEntitiesViewMove);
+
+/// Every entity, the nearest to a target first. The spatial itself isn't a view: its [`Get`] gives the value, not the
+/// entry.
+impl<E, P, const N: usize, A, Gen, Storage> ISpatialIterNearest<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+{
+    type IterNearest<'b, Q>
+        = SpatialNearestIter<GenIDOf<E, Gen>, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>>
     where
-        F: FnOnce(&mut Rectangle<P, N>) -> R,
+        Self: 'b,
+        E::Value: 'b,
+        Hitbox<P, N>: 'b + Distance<Q, Output = P>,
+        Q: 'b;
+
+    fn iter_nearest_with<'b, Q>(&'b self, search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>) -> Self::IterNearest<'b, Q>
+    where
+        E::Value: 'b,
+        Hitbox<P, N>: 'b + Distance<Q, Output = P>,
+        Q: 'b,
     {
-        let mut result = None;
-        self.spatial.update_with(id, false, |entity| result = Some(f(entity.rect_and_value_mut().0)));
-        result
+        SpatialNearestIter::new(SpatialEntitiesNearestRef::new(self, ViewArea::All), search)
     }
+}
+
+/// The mutable views, and the spatial itself (every entity): by key, and the entries nearest to a target.
+macro_rules! impl_write {
+    ([$($lt:lifetime)?] $ty:ty) => {
+        impl<$($lt,)? E, P, const N: usize, A, Gen, Storage> ISpatialIterNearestMut<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for $ty
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            type IterNearestMut<'b, Q>
+                = SpatialNearestIter<usize, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>>
+            where
+                Self: 'b,
+                E::Value: 'b,
+                Hitbox<P, N>: 'b + Distance<Q, Output = P>,
+                Q: 'b;
+
+            fn iter_nearest_mut_with<'b, Q>(&'b mut self, search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>) -> Self::IterNearestMut<'b, Q>
+            where
+                E::Value: 'b,
+                Hitbox<P, N>: 'b + Distance<Q, Output = P>,
+                Q: 'b,
+            {
+                let (spatial, area) = self.parts_mut();
+                SpatialNearestIter::new(SpatialEntitiesNearestMut::new(spatial, area), search.map_key(|id| id.index()))
+            }
+        }
+    };
+}
+impl_write!(['a] SpatialEntitiesViewMut<'a, E, P, N, A, Gen, Storage>);
+impl_write!(['a] SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>);
+impl_write!([] SpatialEntitiesOf<E, P, N, A, Gen, Storage>);
+
+/// The entities of the area, one at a time: their value and their rectangle can change.
+fn for_each_move_in<E, P, const N: usize, A, Gen, Storage, F>(spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>, mut f: F)
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+    F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>),
+{
+    let area = area.query();
+    let candidates = area_candidates(spatial, area);
+    let SpatialEntitiesOf { entities, index, .. } = spatial;
+    let mut slots = SlotsMut::new(entities, area, candidates);
+    while let Some((id, entity)) = slots.next() {
+        f(entry_move(index, id, entity));
+    }
+}
+
+/// The entities of the area, the nearest first, one at a time: their value and their rectangle can change.
+fn for_each_nearest_move_in<E, P, const N: usize, A, Gen, Storage, Q, F>(
+    spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+    area: ViewArea<P, N>,
+    search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>,
+    mut f: F,
+) where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+    Hitbox<P, N>: Distance<Q, Output = P>,
+    F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>) -> ControlFlow<()>,
+{
+    let search = search.map_key(|id| id.index());
+    let SpatialEntitiesOf { entities, index, .. } = spatial;
+    let mut state = SpatialNearestSearch::from_source(&search, &SlotSource::new(entities, index, area));
+    let target = search.into_target();
+    // The source only lives during a step of the search: the entry then borrows the entities and the index.
+    loop {
+        let Some(slot) = state.next_from(&SlotSource::new(entities, index, area), &target) else {
+            break;
+        };
+        let id = entities.index_to_id(slot);
+        let Some(entity) = entities.get_mut(id) else {
+            continue;
+        };
+        if f(entry_move(index, id, entity)).is_break() {
+            break;
+        }
+    }
+}
+
+/// The nearest entity of the area, its value and its rectangle can change.
+fn nearest_move_in<E, P, const N: usize, A, Gen, Storage, Q>(
+    spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+    area: ViewArea<P, N>,
+    search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>,
+) -> Option<SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+    Hitbox<P, N>: Distance<Q, Output = P>,
+{
+    let id = SpatialNearestIds::new(SpatialEntitiesNearestRef::new(spatial, area), search).next()?;
+    let SpatialEntitiesOf { entities, index, .. } = spatial;
+    Some(entry_move(index, id, entities.get_mut(id)?))
+}
+
+/// The moving view, and the spatial itself (every entity): the entities, given one at a time.
+macro_rules! impl_move {
+    ([$($lt:lifetime)?] $ty:ty) => {
+        impl<$($lt,)? E, P, const N: usize, A, Gen, Storage> ISpatialIterMove<Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for $ty
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn for_each_move<F>(&mut self, f: F)
+            where
+                F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>),
+            {
+                let (spatial, area) = self.parts_mut();
+                for_each_move_in(spatial, area, f);
+            }
+        }
+        impl<$($lt,)? E, P, const N: usize, A, Gen, Storage> ISpatialIterNearestMove<Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for $ty
+        where
+            E: ISpatialEntity<P, N>,
+            P: Number,
+            A: SpatialAcceleration,
+            Gen: GenerationalIndex,
+            Storage: GenStorage<E, Gen>,
+        {
+            fn for_each_nearest_move_with<Q, F>(&mut self, search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>, f: F)
+            where
+                Hitbox<P, N>: Distance<Q, Output = P>,
+                F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>) -> ControlFlow<()>,
+            {
+                let (spatial, area) = self.parts_mut();
+                for_each_nearest_move_in(spatial, area, search, f);
+            }
+            fn nearest_move_with<Q>(
+                &mut self,
+                search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>,
+            ) -> Option<SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>>
+            where
+                Hitbox<P, N>: Distance<Q, Output = P>,
+            {
+                let (spatial, area) = self.parts_mut();
+                nearest_move_in(spatial, area, search)
+            }
+        }
+    };
+}
+impl_move!(['a] SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>);
+impl_move!([] SpatialEntitiesOf<E, P, N, A, Gen, Storage>);
+
+impl<'a, E, P, const N: usize, A, Gen, Storage> ISpatialViewMove<Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
+    for SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+{
+    fn get_entry_move(&mut self, id: GenIDOf<E, Gen>) -> Option<SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>> {
+        let SpatialEntitiesOf { entities, index, .. } = &mut *self.spatial;
+        let entity = entities.get_mut(id)?;
+        if !self.area.sees(&entity.rect()) {
+            return None;
+        }
+        Some(entry_move(index, id, entity))
+    }
+}
+
+/// Every entity moved out, the nearest first.
+impl<E, P, const N: usize, A, Gen, Storage> ISpatialIntoIterNearest<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+{
+    type IntoIterNearest<Q>
+        = SpatialNearestIter<usize, Hitbox<P, N>, P, N, Q, SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>>
+    where
+        Hitbox<P, N>: Distance<Q, Output = P>;
+
+    fn into_iter_nearest_with<Q>(self, search: SpatialNearest<GenIDOf<E, Gen>, Q, P, N>) -> Self::IntoIterNearest<Q>
+    where
+        Hitbox<P, N>: Distance<Q, Output = P>,
+    {
+        SpatialNearestIter::new(SpatialEntitiesIntoNearest::new(self), search.map_key(|id| id.index()))
+    }
+}
+
+impl<E, P, const N: usize, A, Gen, Storage> ISpatial<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+{
+    type Acceleration = Index<A, P, N>;
 }
 
 impl<E, P, const N: usize, A, Gen, Storage> ISpatialGetView<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -560,7 +1001,7 @@ where
 impl<E, P, const N: usize, A, Gen, Storage> ISpatialGetViewMut<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -574,19 +1015,19 @@ where
         SpatialEntitiesViewMut { spatial: self, area: ViewArea::All }
     }
 }
-impl<E, P, const N: usize, A, Gen, Storage> ISpatialGetViewMove<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage> ISpatialGetViewMove<Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    type Hook = Self;
     type ViewMove<'a>
         = SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>
     where
         Self: 'a,
+        Index<A, P, N>: 'a,
         E::Value: 'a;
     fn view_move<'a>(&'a mut self) -> Self::ViewMove<'a> {
         SpatialEntitiesViewMove { spatial: self, area: ViewArea::All }
@@ -596,7 +1037,7 @@ where
 impl<'s, E, P, const N: usize, A, Gen, Storage> ISpatialGetView<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesView<'s, E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
@@ -616,7 +1057,7 @@ macro_rules! impl_get_view_of_mut {
         impl<'s, E, P, const N: usize, A, Gen, Storage> ISpatialGetView<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for $view<'s, E, P, N, A, Gen, Storage>
         where
             E: ISpatialEntity<P, N>,
-            P: SpatialScalar,
+            P: Number,
             A: SpatialAcceleration,
             Gen: GenerationalIndex,
             Storage: GenStorage<E, Gen>,
@@ -636,7 +1077,7 @@ macro_rules! impl_get_view_of_mut {
         impl<'s, E, P, const N: usize, A, Gen, Storage> ISpatialGetViewMut<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for $view<'s, E, P, N, A, Gen, Storage>
         where
             E: ISpatialEntity<P, N>,
-            P: SpatialScalar,
+            P: Number,
             A: SpatialAcceleration,
             Gen: GenerationalIndex,
             Storage: GenStorage<E, Gen>,
@@ -659,19 +1100,20 @@ impl_get_view_of_mut!(SpatialEntitiesViewMut);
 impl_get_view_of_mut!(SpatialEntitiesViewMove);
 
 /// Reborrows the moving view.
-impl<'s, E, P, const N: usize, A, Gen, Storage> ISpatialGetViewMove<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N> for SpatialEntitiesViewMove<'s, E, P, N, A, Gen, Storage>
+impl<'s, E, P, const N: usize, A, Gen, Storage> ISpatialGetViewMove<Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>
+    for SpatialEntitiesViewMove<'s, E, P, N, A, Gen, Storage>
 where
     E: ISpatialEntity<P, N>,
-    P: SpatialScalar,
+    P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    type Hook = SpatialEntitiesOf<E, P, N, A, Gen, Storage>;
     type ViewMove<'a>
         = SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>
     where
         Self: 'a,
+        Index<A, P, N>: 'a,
         E::Value: 'a;
     fn view_move<'a>(&'a mut self) -> Self::ViewMove<'a> {
         SpatialEntitiesViewMove {

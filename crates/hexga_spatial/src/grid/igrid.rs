@@ -342,7 +342,8 @@ where
     type Output = GridOf<T, Idx, N, B, F, S, A>;
     fn to_grid(self) -> Self::Output {
         let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
-        Self::Output::from_fn_in(self.size(), |index| unsafe { self.get_unchecked(index).clone() }, allocator)
+        let (grid, rect) = self.parts();
+        Self::Output::from_fn_in(self.size(), |index| grid[rect.pos + index].clone(), allocator)
     }
 }
 
@@ -355,7 +356,8 @@ where
     type Output = GridOf<T, Idx, N, B, F, S, A>;
     fn to_grid(self) -> Self::Output {
         let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
-        Self::Output::from_fn_in(self.size(), |index| unsafe { self.get_unchecked(index).clone() }, allocator)
+        let (grid, rect) = self.parts();
+        Self::Output::from_fn_in(self.size(), |index| grid[rect.pos + index].clone(), allocator)
     }
 }
 

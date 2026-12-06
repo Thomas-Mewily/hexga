@@ -8,7 +8,8 @@
 //!   The step is the greater of 100 movers or 5% of the current movers (rounded down).
 //! - P / Enter: pauses or resumes the simulation.
 //! - Left click on an entity: shows / hides its bounding box (magenta) and its rectangle in the index (cyan).
-//! - Middle click: toggles a path through the 16 nearest neighbors of the clicked entity.
+//! - Middle click: toggles a path through the 16 nearest neighbors of the clicked entity, the nearest first: each
+//!   step is the shortest segment from a hitbox to the next one.
 //! - Right click: shows / hides the structure of the acceleration: the cells of a hash grid, or the boxes of a
 //!   tree. Colored by their number of entities (blue: few, red: many), the boxes of a tree outlined by depth.
 //! - Left mouse button held: drags the view. Scroll: zooms.
@@ -23,6 +24,8 @@ use hexga_spatial::{AdaptiveChoice, SpatialHashGridPolicy, HashGridIndex, Spatia
 
 const DEFAULT_MOVERS: usize = 1000;
 const MIN_MOVER_STEP: usize = 100;
+/// The number of nearest neighbors in the path of a middle click.
+const NEAREST_PATH_LEN: usize = 16;
 /// Room dimensions at the default mover count, in world units.
 const WIDTH: float = 112.;
 const HEIGHT: float = 63.;
@@ -289,7 +292,7 @@ impl Stats {
     }
 
     fn title<A: SpatialAcceleration>(&self, name: &str, world: &World<A>) -> String {
-        let movers = world.view().into_iter().filter(|entry| matches!(entry.value.kind, Kind::Mover { .. })).count();
+        let movers = world.view().into_iter().filter(|entry| matches!(entry.value().kind, Kind::Mover { .. })).count();
         let updates = Ord::max(self.updates, 1) as f64;
         let per_update = |count: usize| count as f64 / updates;
         format!(
@@ -468,10 +471,10 @@ fn free_move<A: SpatialAcceleration>(world: &World<A>, id: EntityID, rect: Rect2
     view.crop(swept);
     let mut free = delta.abs();
     for other in view {
-        let other_rect = other.bounding_box;
+        let other_rect = other.bounding_box();
         let side_by_side = (0..2).filter(|&a| a != axis).all(|a| overlaps_on(rect, other_rect, a));
         let ahead = (center(other_rect, axis) - center(rect, axis)) * delta > 0.;
-        if other.key == id || !side_by_side || !ahead {
+        if other.key() == id || !side_by_side || !ahead {
             continue;
         }
         let gap = if delta > 0. {
@@ -541,7 +544,7 @@ fn update<A: SpatialAcceleration>(world: &mut World<A>, dt: float) -> Stats {
 
 /// Shows / hides the bounding box of the entities under the world position.
 fn toggle_at<A: SpatialAcceleration>(world: &mut World<A>, pos: Vec2) {
-    let ids: Vec<EntityID> = world.query_point(pos).map(|entry| entry.key).collect();
+    let ids: Vec<EntityID> = world.query_point(pos).map(|entry| entry.key()).collect();
     for id in ids {
         world[id].show_bounding_box ^= true;
     }
@@ -551,8 +554,8 @@ fn draw_entities<A: SpatialAcceleration>(world: &World<A>, camera: &Camera) {
     let mut view = world.view();
     view.crop(camera.visible());
     for entry in view {
-        let rect = entry.bounding_box;
-        match entry.value.kind {
+        let rect = entry.bounding_box();
+        match entry.value().kind {
             Kind::Wall => camera.fill(rect, Color::rgb(0.45, 0.45, 0.5)),
             Kind::Mover { flash, .. } => {
                 // Red after a collision, fading back to orange.
@@ -567,28 +570,41 @@ fn draw_bounding_boxes<A: SpatialAcceleration>(world: &World<A>, camera: &Camera
     let mut view = world.view();
     view.crop(camera.visible());
     for entry in view {
-        if entry.value.show_bounding_box {
-            if let Kind::Mover { indexed, .. } = entry.value.kind {
+        if entry.value().show_bounding_box {
+            if let Kind::Mover { indexed, .. } = entry.value().kind {
                 camera.outline(indexed, Color::CYAN);
             }
-            camera.outline(entry.bounding_box, Color::MAGENTA);
+            camera.outline(entry.bounding_box(), Color::MAGENTA);
         }
     }
 }
 
+/// The closest point of the rectangle to `point` (`point` itself when inside).
+fn closest_point(rect: Rect2, point: Vec2) -> Vec2 {
+    point - rect.direction_to(&point)
+}
+
+/// The shortest segment from the hitbox `a` to the hitbox `b`: its two ends are the closest points of `a` and `b`
+/// (the same point, inside both, when they overlap).
+fn shortest_segment(a: Rect2, b: Rect2) -> (Vec2, Vec2) {
+    // Separable on each axis: the side of `a` toward `b`, then the side of `b` toward it, then back to `a`.
+    let to_b = closest_point(b, closest_point(a, b.pos + b.size / 2.));
+    (closest_point(a, to_b), to_b)
+}
+
+/// A path through the nearest neighbors of the hitbox of `origin`, the nearest first: each step is the shortest
+/// segment from a hitbox to the next one (not from center to center).
 fn draw_nearest_path<A: SpatialAcceleration>(world: &World<A>, camera: &Camera, origin: EntityID) {
-    let Some(rect) = world.rect(origin) else {
+    let Some(origin_hitbox) = world.rect(origin) else {
         return;
     };
 
-    let point = rect.pos + rect.size / 2.;
-    let mut previous = point;
     let half = camera.half();
-    for entry in world.nearest(point).filter(|entry| entry.key != origin).take(64) {
-        let rect = entry.bounding_box;
-        let next = rect.pos + rect.size / 2.;
-        let from = (previous - camera.center) / half;
-        let to = (next - camera.center) / half;
+    let mut previous = origin_hitbox;
+    for entry in world.iter_nearest(origin_hitbox).filter(|entry| entry.key() != origin).take(NEAREST_PATH_LEN) {
+        let next = *entry.hitbox();
+        let (from, to) = shortest_segment(previous, next);
+        let (from, to) = ((from - camera.center) / half, (to - camera.center) / half);
         DrawLine::new(from, to, Color::rgb(0.5, 1., 0.3)).with_thickness(0.003).draw();
         previous = next;
     }
@@ -771,7 +787,7 @@ async fn main() {
         }
         if Input.is_pressed(MouseButton::Middle) {
             let pos = camera.to_world(Input.mouse_pos());
-            let clicked = with_world!(&worlds, world => world.query_point(pos).next().map(|entry| entry.key));
+            let clicked = with_world!(&worlds, world => world.query_point(pos).next().map(|entry| entry.key()));
             nearest_origin = clicked.filter(|&id| Some(id) != nearest_origin);
         }
         if Input.is_pressed(MouseButton::Right) {

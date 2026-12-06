@@ -145,7 +145,7 @@ where
 {
     type View = GridView<'a, GridOf<T, Idx, N, B, FmtGrid, S, A>, T, Idx, N>;
     fn view(grid: &'a GridOf<T, Idx, N, B, FmtGrid, S, A>) -> Self::View {
-        grid.view()
+        GridView::new(grid)
     }
 }
 

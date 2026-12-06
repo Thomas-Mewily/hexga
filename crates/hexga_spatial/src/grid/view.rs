@@ -56,7 +56,7 @@ where
         F: FnMut(&T) -> Dest,
     {
         let allocator = self.grid.allocator().clone();
-        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_in(self.size(), |idx| f(&*unsafe { self.get_unchecked(idx) }), allocator)
+        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_in(self.size(), |idx| f(&self.grid[self.rect.pos + idx]), allocator)
     }
 
     #[cfg(feature = "rayon")]
@@ -69,7 +69,7 @@ where
         G: Sync,
     {
         let allocator = self.grid.allocator().clone();
-        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_par_in(self.size(), |idx| f(&*unsafe { self.get_unchecked(idx) }), allocator)
+        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_par_in(self.size(), |idx| f(&self.grid[self.rect.pos + idx]), allocator)
     }
 
     pub fn update_into_or_panic<G2>(&self, other: &mut GridViewMut<'_, G2, T, Idx, N>)
@@ -92,6 +92,11 @@ where
     #[doc(hidden)]
     pub unsafe fn grid_unchecked(&self) -> &'a G {
         self.grid
+    }
+
+    /// The grid, and the rectangle of the view in it.
+    pub(crate) fn parts(&self) -> (&'a G, Rectangle<Idx, N>) {
+        (self.grid, self.rect)
     }
 }
 
@@ -219,15 +224,17 @@ where
         Output: 'a;
 }
 
+/// By the position in the grid (the key of a cell, not relative to the view), only the cells inside the view: the
+/// reference is the entry of the cell ([`SpatialEntryRef`]), which derefs to the value.
 impl<'a, P, G, T, Idx, const N: usize> CollectionIndex<P> for GridView<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    type Output = <G as CollectionIndex<Vector<Idx, N>>>::Output;
+    type Output = T;
     type Ref<'b>
-        = <G as CollectionIndex<Vector<Idx, N>>>::Ref<'b>
+        = SpatialEntryRef<'b, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>
     where
         Self: 'b,
         Self::Output: 'b;
@@ -238,20 +245,12 @@ where
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    #[inline(always)]
     fn get<'b>(&'b self, index: P) -> Option<Self::Ref<'b>>
     where
         Self::Output: 'b,
     {
-        self.grid.get(index.into() + self.rect.pos)
-    }
-    #[inline(always)]
-    #[track_caller]
-    unsafe fn get_unchecked<'b>(&'b self, index: P) -> Self::Ref<'b>
-    where
-        Self::Output: 'b,
-    {
-        unsafe { self.grid.get_unchecked(index.into() + self.rect.pos) }
+        let pos = index.into();
+        pos.is_inside_rect(self.rect).then(|| crate::ispatial::cell_entry_ref((pos, &self.grid[pos])))
     }
 }
 impl<'a, P, G, T, Idx, const N: usize> TryGet<P> for GridView<'a, G, T, Idx, N>
@@ -260,26 +259,30 @@ where
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    type Error = <G as TryGet<Vector<Idx, N>>>::Error;
+    type Error = MissingKey<Vector<Idx, N>>;
     fn try_get<'b>(&'b self, index: P) -> Result<Self::Ref<'b>, Self::Error>
     where
         Self::Output: 'b,
     {
-        self.grid.try_get(index.into() + self.rect.pos)
+        let pos = index.into();
+        self.get(pos).ok_or_else(|| MissingKey::new(pos))
     }
 }
 
+/// By the position in the grid (the key of a cell, not relative to the view). Panics outside of the view.
 impl<'a, P, G, T, Idx, const N: usize> Index<P> for GridView<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
     P: Into<Vector<Idx, N>>,
 {
-    type Output = <Self as CollectionIndex<Vector<Idx, N>>>::Output;
+    type Output = T;
 
     #[track_caller]
     fn index(&self, index: P) -> &Self::Output {
-        self.grid.index(index.into() + self.rect.pos)
+        let pos = index.into();
+        assert!(pos.is_inside_rect(self.rect), "{pos:?} is outside of the view {:?}", self.rect);
+        &self.grid[pos]
     }
 }
 
@@ -366,7 +369,7 @@ where
 }
 
 /// The cells of the view, keyed by their position in the grid (not relative to the view).
-/// Their hitbox is the cell: a [`Rectangle`] of size one.
+/// Their hitbox is [`Rectangle::SIZED_ONE`] (the shape of a cell), their bounding box the cell.
 impl<'a, G, T, Idx, const N: usize> IntoIterator for GridView<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,

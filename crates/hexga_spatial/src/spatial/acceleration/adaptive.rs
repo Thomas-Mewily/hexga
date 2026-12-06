@@ -17,20 +17,20 @@ impl<const EVERY: usize> SpatialAcceleration for SpatialAdaptive<EVERY> {
     type Index<P, const N: usize>
         = AdaptiveIndex<P, N, EVERY>
     where
-        P: SpatialScalar;
+        P: Number;
 }
 
 type GridOf<P, const N: usize> = HashGridIndex<P, N, SpatialHashGridPolicyAdaptive>;
 
 /// The acceleration chosen by an [`AdaptiveIndex`], with its index: to debug or draw it.
 #[derive(Debug)]
-pub enum AdaptiveChoice<'a, P: SpatialScalar, const N: usize> {
+pub enum AdaptiveChoice<'a, P: Number, const N: usize> {
     HashGrid(&'a HashGridIndex<P, N, SpatialHashGridPolicyAdaptive>),
     TreeBi(&'a TreeBiIndex<P, N>),
     TreeR(&'a TreeRIndex<P, N>),
 }
 
-impl<P: SpatialScalar, const N: usize> AdaptiveChoice<'_, P, N> {
+impl<P: Number, const N: usize> AdaptiveChoice<'_, P, N> {
     pub fn name(&self) -> &'static str {
         match self {
             Self::HashGrid(_) => "HashGrid",
@@ -41,7 +41,7 @@ impl<P: SpatialScalar, const N: usize> AdaptiveChoice<'_, P, N> {
 }
 
 #[derive(Clone)]
-enum Inner<P: SpatialScalar, const N: usize> {
+enum Inner<P: Number, const N: usize> {
     HashGrid(GridOf<P, N>),
     TreeBi(TreeBiIndex<P, N>),
     TreeR(TreeRIndex<P, N>),
@@ -58,7 +58,7 @@ macro_rules! with_inner {
     };
 }
 
-impl<P: SpatialScalar, const N: usize> Inner<P, N> {
+impl<P: Number, const N: usize> Inner<P, N> {
     fn query_work(&self, rect: Rectangle<P, N>) -> usize {
         with_inner!(self, index => index.query_work(rect))
     }
@@ -69,7 +69,7 @@ impl<P: SpatialScalar, const N: usize> Inner<P, N> {
 
 /// The [`SpatialIndex`] of [`SpatialAdaptive`].
 #[derive(Clone)]
-pub struct AdaptiveIndex<P: SpatialScalar, const N: usize, const EVERY: usize> {
+pub struct AdaptiveIndex<P: Number, const N: usize, const EVERY: usize> {
     inner: Inner<P, N>,
     /// The rectangle of each slot, to build the other accelerations.
     rects: Vec<Option<Rectangle<P, N>>>,
@@ -80,7 +80,7 @@ pub struct AdaptiveIndex<P: SpatialScalar, const N: usize, const EVERY: usize> {
     cell_size: SpatialHashGridPolicyAdaptiveOf<P>,
 }
 
-impl<P: SpatialScalar, const N: usize, const EVERY: usize> AdaptiveIndex<P, N, EVERY> {
+impl<P: Number, const N: usize, const EVERY: usize> AdaptiveIndex<P, N, EVERY> {
     /// The queries tried on each acceleration, at most.
     const SAMPLES: usize = 64;
 
@@ -157,7 +157,7 @@ impl<P: SpatialScalar, const N: usize, const EVERY: usize> AdaptiveIndex<P, N, E
     }
 }
 
-impl<P: SpatialScalar, const N: usize, const EVERY: usize> Default for AdaptiveIndex<P, N, EVERY> {
+impl<P: Number, const N: usize, const EVERY: usize> Default for AdaptiveIndex<P, N, EVERY> {
     fn default() -> Self {
         Self {
             inner: Inner::TreeR(Default::default()),
@@ -168,14 +168,18 @@ impl<P: SpatialScalar, const N: usize, const EVERY: usize> Default for AdaptiveI
         }
     }
 }
-impl<P: SpatialScalar, const N: usize, const EVERY: usize> fmt::Debug for AdaptiveIndex<P, N, EVERY> {
+impl<P: Number, const N: usize, const EVERY: usize> fmt::Debug for AdaptiveIndex<P, N, EVERY> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("AdaptiveIndex").field("choice", &self.choice().name()).field("len", &self.len).finish()
     }
 }
 
-impl<P: SpatialScalar, const N: usize, const EVERY: usize> SpatialIndex<P, N> for AdaptiveIndex<P, N, EVERY> {
-    fn insert(&mut self, slot: usize, rect: Rectangle<P, N>) {
+impl<P: Number, const N: usize, const EVERY: usize> SpatialIndexInsert<usize, P, N> for AdaptiveIndex<P, N, EVERY> {
+    fn insert<H>(&mut self, slot: usize, rect: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let rect = rect.rect();
         if self.rects.len() <= slot {
             self.rects.resize(slot + 1, None);
         }
@@ -184,23 +188,34 @@ impl<P: SpatialScalar, const N: usize, const EVERY: usize> SpatialIndex<P, N> fo
         with_inner!(&mut self.inner, index => index.insert(slot, rect));
         self.changed();
     }
-
-    fn remove(&mut self, slot: usize, rect: Rectangle<P, N>) {
+}
+impl<P: Number, const N: usize, const EVERY: usize> SpatialIndexRemove<usize, P, N> for AdaptiveIndex<P, N, EVERY> {
+    fn remove<H>(&mut self, slot: usize, rect: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let rect = rect.rect();
         if self.rects.get_mut(slot).and_then(Option::take).is_some() {
             self.len -= 1;
         }
         with_inner!(&mut self.inner, index => index.remove(slot, rect));
         self.changed();
     }
-
-    fn moved(&mut self, slot: usize, old: Rectangle<P, N>, new: Rectangle<P, N>) {
+}
+impl<P: Number, const N: usize, const EVERY: usize> SpatialIndexMove<usize, P, N> for AdaptiveIndex<P, N, EVERY> {
+    fn move_to<H>(&mut self, slot: usize, old: H, new: H)
+    where
+        H: GetRectangle<P, N>,
+    {
+        let (old, new) = (old.rect(), new.rect());
         if let Some(rect) = self.rects.get_mut(slot) {
             *rect = Some(new);
         }
-        with_inner!(&mut self.inner, index => index.moved(slot, old, new));
+        with_inner!(&mut self.inner, index => index.move_to(slot, old, new));
         self.changed();
     }
-
+}
+impl<P: Number, const N: usize, const EVERY: usize> Clear for AdaptiveIndex<P, N, EVERY> {
     fn clear(&mut self) {
         // Keeps the acceleration chosen.
         with_inner!(&mut self.inner, index => index.clear());
@@ -208,8 +223,10 @@ impl<P: SpatialScalar, const N: usize, const EVERY: usize> SpatialIndex<P, N> fo
         self.len = 0;
         self.changes = 0;
     }
-
-    fn query(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize)) {
-        with_inner!(&self.inner, index => index.query(rect, candidate));
+}
+impl<P: Number, const N: usize, const EVERY: usize> SpatialIndexQuery<usize, P, N> for AdaptiveIndex<P, N, EVERY> {
+    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+        let slots: Vec<usize> = with_inner!(&self.inner, index => index.query_intersect_rect(rect).collect());
+        slots.into_iter()
     }
 }

@@ -31,8 +31,8 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::entity::{ISpatialEntity, SpatialScalar};
-    pub use super::acceleration::{SpatialAcceleration, SpatialIndex};
+    pub use super::entity::ISpatialEntity;
+    pub use super::acceleration::SpatialAcceleration;
 }
 
 #[cfg(test)]

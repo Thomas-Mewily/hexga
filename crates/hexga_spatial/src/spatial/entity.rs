@@ -4,10 +4,6 @@ use super::*;
 // TODO: review it
 
 
-/// The coordinate type of a spatial: a float or an integer.
-pub trait SpatialScalar: Primitive + CastIntoInteger + CastIntoFloat + IsFinite {}
-impl<P> SpatialScalar for P where P: Primitive + CastIntoInteger + CastIntoFloat + IsFinite {}
-
 /// An entity of a [`SpatialEntitiesOf`]: a rectangle and a value.
 ///
 /// Implemented by [`SpatialEntityRect`] (for [`SpatialRectOf`]) and [`SpatialEntity`] (for [`SpatialOf`]).
@@ -18,6 +14,8 @@ pub trait ISpatialEntity<P, const N: usize>: Sized {
 
     fn new(rect: Rectangle<P, N>, value: Self::Value) -> Self;
     fn rect(&self) -> Rectangle<P, N>;
+    /// The rectangle, by reference: the hitbox of the entity in its spatial.
+    fn hitbox(&self) -> &Rectangle<P, N>;
     /// For an entity in a spatial, use [`SpatialEntitiesOf::set_rect`]: it also updates the index.
     fn set_rect(&mut self, rect: Rectangle<P, N>);
     fn value(&self) -> &Self::Value;
@@ -59,7 +57,7 @@ impl<T, P, const N: usize> SpatialEntityRect<T, P, N> {
 
 impl<T, P, const N: usize> ISpatialEntity<P, N> for SpatialEntityRect<T, P, N>
 where
-    P: SpatialScalar,
+    P: Number,
 {
     type Value = T;
     const HAS_MARGIN: bool = false;
@@ -69,6 +67,9 @@ where
     }
     fn rect(&self) -> Rectangle<P, N> {
         self.rect
+    }
+    fn hitbox(&self) -> &Rectangle<P, N> {
+        &self.rect
     }
     fn set_rect(&mut self, rect: Rectangle<P, N>) {
         self.rect = rect;
@@ -103,13 +104,13 @@ where
 #[cfg_attr(
     feature = "serde",
     derive(Serialize, Deserialize),
-    serde(bound(deserialize = "T: Deserialize<'de>, P: Deserialize<'de> + SpatialScalar"))
+    serde(bound(deserialize = "T: Deserialize<'de>, P: Deserialize<'de> + Number"))
 )]
 #[derive(Clone, Copy)]
 pub struct SpatialEntity<T, P, const N: usize> {
     pub rect: Rectangle<P, N>,
     pub value: T,
-    #[cfg_attr(feature = "serde", serde(default))]
+    #[cfg_attr(feature = "serde", serde(default = "Zero::zero"))]
     pub speed: P,
     /// Set by the spatial: `rect` grown by `speed`, when the entity was last moved in the index.
     #[cfg_attr(feature = "serde", serde(skip))]
@@ -118,7 +119,7 @@ pub struct SpatialEntity<T, P, const N: usize> {
 
 impl<T, P, const N: usize> SpatialEntity<T, P, N>
 where
-    P: SpatialScalar,
+    P: Number,
 {
     /// An entity that doesn't move: its speed is `0`.
     pub fn new(rect: Rectangle<P, N>, value: T) -> Self {
@@ -132,7 +133,7 @@ where
 
 impl<T, P, const N: usize> ISpatialEntity<P, N> for SpatialEntity<T, P, N>
 where
-    P: SpatialScalar,
+    P: Number,
 {
     type Value = T;
     const HAS_MARGIN: bool = true;
@@ -142,6 +143,9 @@ where
     }
     fn rect(&self) -> Rectangle<P, N> {
         self.rect
+    }
+    fn hitbox(&self) -> &Rectangle<P, N> {
+        &self.rect
     }
     fn set_rect(&mut self, rect: Rectangle<P, N>) {
         self.rect = rect;

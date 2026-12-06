@@ -17,7 +17,7 @@ mod origin;
 pub use origin::*;
 
 mod ispatial;
-pub use ispatial::{InfiniteGridView, InfiniteGridViewMut};
+pub use ispatial::{InfiniteGridNearestCells, InfiniteGridNearestCellsMut, InfiniteGridView, InfiniteGridViewMut};
 
 pub mod prelude {
     pub use super::chunk::InfiniteStorageChunk;
@@ -27,7 +27,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::storage::{InfiniteGridIdx, InfiniteStorage, InfiniteStore, InfiniteStoreMut, InfiniteStoreRef};
+    pub use super::storage::{InfiniteStorage, InfiniteStore, InfiniteStoreMut, InfiniteStoreRef};
 }
 
 #[cfg(test)]

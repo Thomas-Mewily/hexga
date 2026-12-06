@@ -9,7 +9,7 @@ impl InfiniteStorage for InfiniteStorageHashMap {
     type Store<T, Idx, const N: usize>
         = HashMapStore<T, Idx, N>
     where
-        Idx: InfiniteGridIdx;
+        Idx: Integer;
 }
 
 /// The [`InfiniteStore`] of [`InfiniteStorageHashMap`].
@@ -26,7 +26,7 @@ impl<T, Idx, const N: usize> Default for HashMapStore<T, Idx, N> {
 
 impl<T, Idx, const N: usize> CollectionIndex<Vector<Idx, N>> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type Output = T;
     type Ref<'a>
@@ -37,7 +37,7 @@ where
 }
 impl<T, Idx, const N: usize> CollectionIndexMut<Vector<Idx, N>> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type OutputMut = Self::Output;
     type RefMut<'a>
@@ -53,7 +53,7 @@ impl<T, Idx, const N: usize> Length for HashMapStore<T, Idx, N> {
 }
 impl<T, Idx, const N: usize> Get<Vector<Idx, N>> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn get<'a>(&'a self, pos: Vector<Idx, N>) -> Option<Self::Ref<'a>>
     where
@@ -64,7 +64,7 @@ where
 }
 impl<T, Idx, const N: usize> GetMut<Vector<Idx, N>> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn get_mut<'a>(&'a mut self, pos: Vector<Idx, N>) -> Option<Self::RefMut<'a>>
     where
@@ -75,7 +75,7 @@ where
 }
 impl<T, Idx, const N: usize> GetManyMut<Vector<Idx, N>> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn try_get_many_mut<'a, const K: usize>(&'a mut self, positions: [Vector<Idx, N>; K]) -> Result<[Self::RefMut<'a>; K], ManyMutError>
     where
@@ -93,7 +93,7 @@ where
 }
 impl<T, Idx, const N: usize> Insert<Vector<Idx, N>, T> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     fn insert(&mut self, pos: Vector<Idx, N>, value: T) -> Option<T> {
         self.values.insert(pos, value)
@@ -101,7 +101,7 @@ where
 }
 impl<T, Idx, const N: usize> Remove<Vector<Idx, N>> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type Output = T;
     fn remove(&mut self, pos: Vector<Idx, N>) -> Option<T> {
@@ -124,7 +124,7 @@ impl<T, Idx, const N: usize> IntoIterator for HashMapStore<T, Idx, N> {
 
 impl<T, Idx, const N: usize> InfiniteStoreRef<T, Idx, N> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type Iter<'a>
         = std::iter::Map<std::collections::hash_map::Iter<'a, Vector<Idx, N>, T>, fn((&'a Vector<Idx, N>, &'a T)) -> (Vector<Idx, N>, &'a T)>
@@ -162,7 +162,7 @@ where
 
 impl<T, Idx, const N: usize> InfiniteStoreMut<T, Idx, N> for HashMapStore<T, Idx, N>
 where
-    Idx: InfiniteGridIdx,
+    Idx: Integer,
 {
     type IterMut<'a>
         = std::iter::Map<std::collections::hash_map::IterMut<'a, Vector<Idx, N>, T>, fn((&'a Vector<Idx, N>, &'a mut T)) -> (Vector<Idx, N>, &'a mut T)>
