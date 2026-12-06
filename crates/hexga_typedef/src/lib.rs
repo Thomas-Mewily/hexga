@@ -90,6 +90,6 @@ pub use float_typedef::*;
 
 /// Same as float, but just to mark the different use case.
 ///
-/// Generally, a coef is between `[0.0, 1.0]`, but this is not an obligation
+/// Generally, a coef is between `0.0..=1.0`, but this is not an obligation
 #[allow(non_camel_case_types)]
 pub type coef = float;
