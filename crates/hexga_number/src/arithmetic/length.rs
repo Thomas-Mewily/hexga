@@ -52,6 +52,30 @@ map_on_integer_signed!(
     }
 );
 
+map_on_integer_unsigned!(
+    ($type_name: tt) =>
+    {
+        impl ComponentLength for $type_name
+        {
+            fn component_length<const N: usize>(components: [Self; N]) -> Self {
+                components.iter().sum()
+            }
+            fn component_normalized<const N: usize>(components: [Self; N]) -> [Self; N] {
+                let mut result = [0; N];
+                let mut biggest = 0;
+                for (i, x) in components.into_iter().enumerate() {
+                    if x > biggest {
+                        biggest = x;
+                        result = [0; N];
+                        result[i] = 1;
+                    }
+                }
+                result
+            }
+        }
+    }
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,9 +84,12 @@ mod tests {
     fn component_length() {
         assert_eq!(f32::component_length([3., -4.]), 5.);
         assert_eq!(i32::component_length([3, -4]), 7);
+        assert_eq!(u32::component_length([3, 4]), 7);
         assert_eq!(f32::component_normalized([3., -4.]), [0.6, -0.8]);
         assert_eq!(f32::component_normalized([0., 0.]), [0., 0.]);
         assert_eq!(i32::component_normalized([3, -4, 1]), [0, -1, 0]);
         assert_eq!(i32::component_normalized([0, 0]), [0, 0]);
+        assert_eq!(u8::component_normalized([3, 4, 1]), [0, 1, 0]);
+        assert_eq!(u8::component_normalized([0, 0]), [0, 0]);
     }
 }

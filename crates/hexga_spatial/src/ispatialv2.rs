@@ -6,13 +6,16 @@ pub use hexga_math::prelude::*;
 use hexga_math::distance::{DistanceEuclideOrManhattan, ShapeWithDistance};
 use hexga_utils::dirty::{IsDirty, SetDirty};
 
+mod nearest;
+pub use nearest::*;
+
 pub mod prelude {
     pub use super::traits::*;
     //pub use super::{SpatialEntry, SpatialEntryMove, SpatialEntryMut, SpatialEntryRef};
 }
 
 pub mod traits {
-
+    pub use super::{ISpatialGetHitbox, ISpatialIntoIterNearest, ISpatialIterNearest, ISpatialIterNearestMove, ISpatialIterNearestMut, SpatialNearestTarget};
 }
 
 pub trait ISpatialIterMove<'a, S, K, V, H, T, const N: usize>
@@ -51,8 +54,8 @@ impl<T, const N: usize> SpatialHitbox<T, N> for MinMax<T, N> where T: Number, Di
 impl<S, P, T, const N: usize> SpatialHitbox<T, N> for ShapeWithDistance<S, P> where T: Number, Self: GetRectangle<T, N> + Distance<Output = T> {}
 
 /// The key of an entry of a spatial structure: the position of a cell in a grid, the id of an entity in a spatial...
-pub trait SpatialKey: Copy {}
-impl<K> SpatialKey for K where K: Copy {}
+pub trait SpatialKey: Copy + PartialEq {}
+impl<K> SpatialKey for K where K: Copy + PartialEq {}
 
 
 /// An entry moved out of a spatial structure ([`ISpatial`]): its key, its value, its hitbox and its bounding box.
@@ -89,6 +92,21 @@ impl<'a, K, V, H, T, const N: usize> DerefMut for SpatialEntryOf<'a, K, V, H, T,
 {
     fn deref_mut(&mut self) -> &mut Self::Target {
         self.value.deref_mut()
+    }
+}
+
+impl<'a, K, V, H, T, const N: usize> SpatialEntryOf<'a, K, V, H, T, N>
+    where T: Number
+{
+    /// The bounding box is the one of the hitbox.
+    pub fn new(key: K, value: V, hitbox: &'a H) -> Self
+    where
+        H: SpatialHitbox<T, N>,
+    {
+        Self::new_with_bounding_box(key, value, hitbox, hitbox.bounding_box())
+    }
+    pub const fn new_with_bounding_box(key: K, value: V, hitbox: &'a H, bounding_box: Rectangle<T, N>) -> Self {
+        Self { key, value, hitbox, bounding_box }
     }
 }
 
@@ -192,12 +210,12 @@ impl<'a, S, K, V, H, T, const N: usize> Drop for SpatialEntryMove<'a, S, K, V, H
 /// An entry of a read only view ([`ISpatialView`]).
 ///
 /// The hitbox is a copy: a grid cell doesn't store one.
-pub type SpatialEntryRef<'a, K, V, H, T, const N: usize> = SpatialEntryOf<'a, K, &'a V, &'a H, T, N>;
+pub type SpatialEntryRef<'a, K, V, H, T, const N: usize> = SpatialEntryOf<'a, K, &'a V, H, T, N>;
 
 /// An entry of a mutable view ([`ISpatialViewMut`]): the value can change, not where it is.
 ///
 /// The hitbox is a copy: changing it doesn't move the entry, use a [`SpatialEntryMove`] for this.
-pub type SpatialEntryMut<'a, K, V, H, T, const N: usize> = SpatialEntryOf<'a, K, &'a mut V, &'a H, T, N>;
+pub type SpatialEntryMut<'a, K, V, H, T, const N: usize> = SpatialEntryOf<'a, K, &'a mut V, H, T, N>;
 
 
 
@@ -275,8 +293,8 @@ where
 }
 
 
-pub trait ISpatialView<'a, K, V, H, T, const N: usize>: 
-    ISpatialGetView<K, V, H, T, N> + Crop<T, N> + ISpatialIter<K, V, H, T, N> + 
+pub trait ISpatialView<'a, K, V, H, T, const N: usize>:
+    ISpatialGetView<K, V, H, T, N> + Crop<T, N> + ISpatialIter<K, V, H, T, N> + ISpatialIterNearest<K, V, H, T, N> +
     Get<K,Output = SpatialEntryRef<'a, K, V, H, T, N>>
 where
     K: SpatialKey,
@@ -332,7 +350,7 @@ where
 /// Implemented for every type that is [`IntoIterator`] over [`SpatialEntryMut`], [`ISpatialGetViewMut`] (to read it
 /// or reborrow it without consuming it) and [`Crop`].
 pub trait ISpatialViewMut<'a, K, V, H, T, const N: usize>: 
-    ISpatialGetViewMut<K, V, H, T, N> + Crop<T, N> + ISpatialIterMut<K, V, H, T, N> + ISpatialView<'a,K,V,H,T,N> + 
+    ISpatialGetViewMut<K, V, H, T, N> + Crop<T, N> + ISpatialIterMut<K, V, H, T, N> + ISpatialIterNearestMut<K, V, H, T, N> + ISpatialView<'a,K,V,H,T,N> +
     Get<K,Output = SpatialEntryRef<'a, K, V, H, T, N>> +
     GetMut<K, OutputMut = SpatialEntryMut<'a, K, V, H, T, N>> + GetManyMut<K>
 where
@@ -426,7 +444,7 @@ impl<Itself,K,T,const N: usize> SpatialIndexMapping<K,T,N> for Itself
 
 // TODO remove some bound ?
 pub trait ISpatialViewMove<'a, S, K, V, H, T, const N: usize>: 
-    ISpatialGetViewMove<S, K, V, H, T, N> + Crop<T, N> + ISpatialIterMove<'a,S,K, V, H, T, N> + ISpatialViewMut<'a,K,V,H,T,N> + ISpatialViewMut<'a,K,V,H,T,N>
+    ISpatialGetViewMove<S, K, V, H, T, N> + Crop<T, N> + ISpatialIterMove<'a,S,K, V, H, T, N> + ISpatialIterNearestMove<S, K, V, H, T, N> + ISpatialViewMut<'a,K,V,H,T,N> + ISpatialViewMut<'a,K,V,H,T,N>
 where
     //S: SpatialIndex<K, T,N> + SpatialGetBoundingBox<K, T, N>,
     S: SpatialIndexMove<K, T, N> + 'a,
@@ -531,7 +549,8 @@ pub trait ISpatialMove<K, V, H, T, const N: usize>
 */
 
 pub trait ISpatial<K, V, H, T, const N: usize> : 
-    ISpatialGetViewMove<Self::Acceleration, K, V, H, T, N> 
+    ISpatialGetViewMove<Self::Acceleration, K, V, H, T, N>
+    + ISpatialIntoIterNearest<K, V, H, T, N>
     + for<'a> ISpatialView<'a,K,V,H,T,N>
     + for<'a> ISpatialViewMut<'a,K,V,H,T,N>
     + for<'a> ISpatialViewMove<'a,Self::Acceleration,K,V,H,T,N>

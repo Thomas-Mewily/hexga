@@ -71,102 +71,81 @@ macro_rules! impl_box_distance {
     };
 }
 
-// ---------- Every other pair: float ----------
+// ---------- Every other pair: any primitive number, computed with floats ----------
 
-// The distance from a point, written for each shape: every other pair is built on it
-// (the closest point of a shape to `point` is `point - shape.direction_to(&point)`).
+// Every shape becomes a [`Shapes`] with a radius around it ([`ToRounded`]), with the float of [`DistanceScalar`].
+// The closest points of two of them are built on the distance of each shape to a point, written below.
 
-impl<T: Float, const N: usize> Distance<Vector<T, N>> for Ellipse<T, N> {
-    type Output = T;
-    fn distance_to(&self, rhs: &Vector<T, N>) -> T {
-        self.direction_to(rhs).length()
-    }
-}
-impl<T: Float, const N: usize> ShapeDistance<T, Vector<T, N>, N> for Ellipse<T, N> {
-    fn direction_to(&self, point: &Vector<T, N>) -> Vector<T, N> {
-        let radius = self.radius.map(Abs::abs);
-        let y = *point - self.value;
-        // The closest point is `r² y / (r² + t)` on each axis, with `t >= 0` putting it on the surface (`t = 0` inside):
-        // the direction from it is `y t / (r² + t)`.
-        let direction = |t: T| -> Vector<T, N> {
-            Vector::from_array(core::array::from_fn(|i| {
-                let r2 = radius[i] * radius[i];
-                if r2 == T::ZERO { y[i] } else { y[i] * t / (r2 + t) }
-            }))
-        };
-        let outside = |t: T| -> bool {
-            let mut sum = T::ZERO;
-            for i in 0..N {
-                let r = radius[i];
-                if r != T::ZERO {
-                    let q = r * y[i] / (r * r + t);
-                    sum += q * q;
-                }
+/// The direction from the closest point of an axis-aligned ellipse to `point` (zero inside it).
+fn ellipse_direction<T: Float, const N: usize>(ellipse: &Ellipse<T, N>, point: Vector<T, N>) -> Vector<T, N> {
+    let radius = ellipse.radius.map(Abs::abs);
+    let y = point - ellipse.value;
+    // The closest point is `r² y / (r² + t)` on each axis, with `t >= 0` putting it on the surface (`t = 0` inside):
+    // the direction from it is `y t / (r² + t)`.
+    let direction = |t: T| -> Vector<T, N> {
+        Vector::from_array(core::array::from_fn(|i| {
+            let r2 = radius[i] * radius[i];
+            if r2 == T::ZERO { y[i] } else { y[i] * t / (r2 + t) }
+        }))
+    };
+    let outside = |t: T| -> bool {
+        let mut sum = T::ZERO;
+        for i in 0..N {
+            let r = radius[i];
+            if r != T::ZERO {
+                let q = r * y[i] / (r * r + t);
+                sum += q * q;
             }
-            sum > T::ONE
-        };
-        if !outside(T::ZERO) {
-            return direction(T::ZERO);
         }
-        let (mut lo, mut hi) = (T::ZERO, radius.into_iter().fold(T::ZERO, Max::max) * y.length());
-        for _ in 0..128 {
-            let mid = (lo + hi) * T::HALF;
-            if mid <= lo || mid >= hi {
-                break;
-            }
-            if outside(mid) { lo = mid } else { hi = mid }
-        }
-        direction(hi)
+        sum > T::ONE
+    };
+    if !outside(T::ZERO) {
+        return direction(T::ZERO);
     }
+    let (mut lo, mut hi) = (T::ZERO, radius.into_iter().fold(T::ZERO, Max::max) * y.length());
+    for _ in 0..128 {
+        let mid = (lo + hi) * T::HALF;
+        if mid <= lo || mid >= hi {
+            break;
+        }
+        if outside(mid) { lo = mid } else { hi = mid }
+    }
+    direction(hi)
 }
 
-/// A line, ray or segment whose radius goes from `radius[0]` at `from` to `radius[1]` at `to`, changing linearly along it:
-/// every ball centered on it.
-impl<L, T: Float, const N: usize> Distance<Vector<T, N>> for Tickness<L, [T; 2]>
-where
-    L: LineBounds<T, N>,
-{
-    type Output = T;
-    fn distance_to(&self, rhs: &Vector<T, N>) -> T {
-        self.direction_to(rhs).length()
-    }
-}
-impl<L, T: Float, const N: usize> ShapeDistance<T, Vector<T, N>, N> for Tickness<L, [T; 2]>
-where
-    L: LineBounds<T, N>,
-{
-    fn direction_to(&self, point: &Vector<T, N>) -> Vector<T, N> {
-        let (from, dir) = (self.value.from_pos(), self.value.direction());
-        let (lo, hi) = tapered_range(&self.value, self.radius);
-        let k = self.radius[1] - self.radius[0];
-        let length = dir.length();
+/// The direction from the closest point of a line, ray or segment whose radius goes from `radius[0]` at `from` to
+/// `radius[1]` at `to`, changing linearly along it (every ball centered on it), to `point` (zero inside it).
+fn tapered_direction<L: LineBounds<T, N>, T: Float, const N: usize>(line: &Tickness<L, [T; 2]>, point: Vector<T, N>) -> Vector<T, N> {
+    let (from, dir) = (line.value.from_pos(), line.value.direction());
+    let (lo, hi) = tapered_range(&line.value, line.radius);
+    let k = line.radius[1] - line.radius[0];
+    let length = dir.length();
 
-        // The ball closest to `point`. `None`: the radius grows faster than the line, covering everything.
-        let t = if length == T::ZERO {
-            // Every ball has the same center: the biggest one.
-            if k > T::ZERO { hi } else if k < T::ZERO { lo } else { Some(clamp_opt(T::ZERO, lo, hi)) }
+    // The ball closest to `point`. `None`: the radius grows faster than the line, covering everything.
+    let t = if length == T::ZERO {
+        // Every ball has the same center: the biggest one.
+        if k > T::ZERO { hi } else if k < T::ZERO { lo } else { Some(clamp_opt(T::ZERO, lo, hi)) }
+    } else {
+        let slope = k / length;
+        if slope >= T::ONE {
+            hi
+        } else if slope <= -T::ONE {
+            lo
         } else {
-            let slope = k / length;
-            if slope >= T::ONE {
-                hi
-            } else if slope <= -T::ONE {
-                lo
-            } else {
-                let u = *point - from;
-                let along = u.dot(dir) / length;
-                let perp = Float::sqrt(Max::max(u.length_squared() - along * along, T::ZERO));
-                Some(clamp_opt((along + slope * perp / Float::sqrt(T::ONE - slope * slope)) / length, lo, hi))
-            }
-        };
-        let Some(t) = t else {
-            return Vector::ZERO;
-        };
+            let u = point - from;
+            let along = u.dot(dir) / length;
+            let perp = Float::sqrt(Max::max(u.length_squared() - along * along, T::ZERO));
+            Some(clamp_opt((along + slope * perp / Float::sqrt(T::ONE - slope * slope)) / length, lo, hi))
+        }
+    };
+    let Some(t) = t else {
+        return Vector::ZERO;
+    };
 
-        let delta = *point - (from + dir * t);
-        let radius = Max::max(radius_at(self.radius, t), T::ZERO);
-        let distance = delta.length();
-        if distance <= radius { Vector::ZERO } else { delta * ((distance - radius) / distance) }
-    }
+    let delta = point - (from + dir * t);
+    let radius = Max::max(radius_at(line.radius, t), T::ZERO);
+    let distance = delta.length();
+    if distance <= radius { Vector::ZERO } else { delta * ((distance - radius) / distance) }
 }
 
 /// `t` in `lo..=hi` along `from + direction * t` (unbounded when `None`).
@@ -223,13 +202,12 @@ pub enum Shapes<T, const N: usize> {
 impl<T: Float, const N: usize> Shapes<T, N> {
     /// The closest point of the shape to `point` (`point` itself when inside).
     fn closest_point(&self, point: Vector<T, N>) -> Vector<T, N> {
-        point
-            - match self {
-                Shapes::Point(p) => p.direction_to(&point),
-                Shapes::Rectangle(r) => r.direction_to(&point),
-                Shapes::Ellipse(e) => e.direction_to(&point),
-                Shapes::Linear(l) => l.direction_to(&point),
-            }
+        match self {
+            Shapes::Point(p) => *p,
+            Shapes::Rectangle(r) => point - r.direction_to(&point),
+            Shapes::Ellipse(e) => point - ellipse_direction(e, point),
+            Shapes::Linear(l) => point - tapered_direction(l, point),
+        }
     }
 
     /// A point inside the shape.
@@ -260,58 +238,74 @@ fn thicken<T: Float, const N: usize>(shape: Tickness<Shapes<T, N>, T>, radius: T
     }
 }
 
-trait ToRounded<T, const N: usize> {
-    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T>;
+/// A shape seen by the algorithms: a [`Shapes`] with the float of [`DistanceScalar`], and a radius around it.
+type Rounded<F, const N: usize> = Tickness<Shapes<F, N>, F>;
+
+trait ToRounded<T: DistanceScalar, const N: usize> {
+    fn to_rounded(&self) -> Rounded<T::Float, N>;
 }
 
-impl<T: Float, const N: usize> ToRounded<T, N> for Vector<T, N> {
-    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
-        Tickness { value: Shapes::Point(*self), radius: T::ZERO }
+fn float_vector<T: DistanceScalar, const N: usize>(vector: Vector<T, N>) -> Vector<T::Float, N> {
+    Vector::from_array(vector.to_array().map(T::to_distance_float))
+}
+
+fn float_line<T: DistanceScalar, const N: usize>(line: line::LineRange<T, N>) -> line::LineRange<T::Float, N> {
+    match line {
+        line::LineRangeOf::Line(v) => line::LineRangeOf::Line(line::LineOf { from: float_vector(v.from), to: float_vector(v.to) }),
+        line::LineRangeOf::Ray(v) => line::LineRangeOf::Ray(line::RayOf { from: float_vector(v.from), to: float_vector(v.to) }),
+        line::LineRangeOf::Segment(v) => line::LineRangeOf::Segment(line::SegmentOf { from: float_vector(v.from), to: float_vector(v.to) }),
     }
 }
-impl<T: Float, const N: usize> ToRounded<T, N> for Rectangle<T, N> {
-    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
-        let (min, max) = rect_box(self);
-        Tickness { value: Shapes::Rectangle(IRectangle::from_min_max(min, max)), radius: T::ZERO }
+
+impl<T: DistanceScalar, const N: usize> ToRounded<T, N> for Vector<T, N> {
+    fn to_rounded(&self) -> Rounded<T::Float, N> {
+        Tickness::from_value(Shapes::Point(float_vector(*self)))
     }
 }
-impl<T: Float, const N: usize> ToRounded<T, N> for MinMax<T, N> {
-    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
-        let (min, max) = rect_box(self);
-        Tickness { value: Shapes::Rectangle(IRectangle::from_min_max(min, max)), radius: T::ZERO }
-    }
+macro_rules! impl_rectangle_to_rounded {
+    ($($shape:ident),*) => {
+        $(
+            impl<T: DistanceScalar, const N: usize> ToRounded<T, N> for $shape<T, N> {
+                fn to_rounded(&self) -> Rounded<T::Float, N> {
+                    let (min, max) = rect_box(self);
+                    Tickness::from_value(Shapes::Rectangle(IRectangle::from_min_max(float_vector(min), float_vector(max))))
+                }
+            }
+        )*
+    };
 }
+impl_rectangle_to_rounded!(Rectangle, MinMax);
 macro_rules! impl_line_to_rounded {
     ($($shape:ident),*) => {
         $(
-            impl<T: Float, const N: usize> ToRounded<T, N> for $shape<T, N> {
-                fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
-                    Shapes::line((*self).into(), [T::ZERO; 2])
+            impl<T: DistanceScalar, const N: usize> ToRounded<T, N> for $shape<T, N> {
+                fn to_rounded(&self) -> Rounded<T::Float, N> {
+                    Shapes::line(float_line((*self).into()), [<T::Float as Zero>::ZERO; 2])
                 }
             }
         )*
     };
 }
 impl_line_to_rounded!(Line, Ray, Segment, LineRange);
-impl<T: Float, const N: usize> ToRounded<T, N> for Ellipse<T, N> {
-    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
-        Tickness { value: Shapes::Ellipse(Ellipse::new(self.value, self.radius.map(Abs::abs))), radius: T::ZERO }
+impl<T: DistanceScalar, const N: usize> ToRounded<T, N> for Ellipse<T, N> {
+    fn to_rounded(&self) -> Rounded<T::Float, N> {
+        Tickness::from_value(Shapes::Ellipse(Ellipse::new(float_vector(self.value), float_vector(self.radius).map(Abs::abs))))
     }
 }
-impl<X, T: Float, const N: usize> ToRounded<T, N> for Tickness<X, T>
+impl<X, T: DistanceScalar, const N: usize> ToRounded<T, N> for Tickness<X, T>
 where
     X: ToRounded<T, N>,
 {
-    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
-        thicken(self.value.to_rounded(), self.radius)
+    fn to_rounded(&self) -> Rounded<T::Float, N> {
+        thicken(self.value.to_rounded(), self.radius.to_distance_float())
     }
 }
-impl<L, T: Float, const N: usize> ToRounded<T, N> for Tickness<L, [T; 2]>
+impl<L, T: DistanceScalar, const N: usize> ToRounded<T, N> for Tickness<L, [T; 2]>
 where
     L: Copy + Into<line::LineRange<T, N>>,
 {
-    fn to_rounded(&self) -> Tickness<Shapes<T, N>, T> {
-        Shapes::line(self.value.into(), self.radius)
+    fn to_rounded(&self) -> Rounded<T::Float, N> {
+        Shapes::line(float_line(self.value.into()), self.radius.map(T::to_distance_float))
     }
 }
 
@@ -465,66 +459,64 @@ fn closest_pair<T: Float, const N: usize>(a: &Shapes<T, N>, b: &Shapes<T, N>) ->
     }
 }
 
-fn rounded_distance<T: Float, const N: usize>(a: Tickness<Shapes<T, N>, T>, b: Tickness<Shapes<T, N>, T>) -> T {
+fn rounded_distance<T: DistanceScalar, const N: usize>(a: Rounded<T::Float, N>, b: Rounded<T::Float, N>) -> T {
     let (pa, pb) = closest_pair(&a.value, &b.value);
-    Max::max((pb - pa).length() - a.radius - b.radius, T::ZERO)
+    T::from_distance_float(Max::max(T::gap_length(pb - pa) - a.radius - b.radius, Zero::ZERO))
 }
 
-fn rounded_direction<T: Float, const N: usize>(a: Tickness<Shapes<T, N>, T>, b: Tickness<Shapes<T, N>, T>) -> Vector<T, N> {
+fn rounded_direction<T: DistanceScalar, const N: usize>(a: Rounded<T::Float, N>, b: Rounded<T::Float, N>) -> Vector<T, N> {
     let (pa, pb) = closest_pair(&a.value, &b.value);
     let delta = pb - pa;
-    let length = delta.length();
+    let length = T::gap_length(delta);
     let radius = a.radius + b.radius;
-    if length <= radius { Vector::ZERO } else { delta * ((length - radius) / length) }
+    let direction = if length <= radius { Vector::ZERO } else { delta * ((length - radius) / length) };
+    Vector::from_array(direction.to_array().map(T::from_direction_float))
 }
 
-macro_rules! impl_float_distance {
+macro_rules! impl_rounded_distance {
     (@pairs [$($a:ty),*] $b:tt) => {
-        $( impl_float_distance!(@one $a, $b); )*
+        $( impl_rounded_distance!(@one $a, $b); )*
     };
     (@one $a:ty, [$($b:ty),*]) => {
         $(
             impl<T, const N: usize> Distance<$b> for $a
             where
-                T: Float,
+                T: DistanceScalar,
             {
                 type Output = T;
                 fn distance_to(&self, rhs: &$b) -> T {
-                    rounded_distance(ToRounded::<T, N>::to_rounded(self), ToRounded::<T, N>::to_rounded(rhs))
+                    rounded_distance::<T, N>(ToRounded::<T, N>::to_rounded(self), ToRounded::<T, N>::to_rounded(rhs))
                 }
             }
             impl<T, const N: usize> ShapeDistance<T, $b, N> for $a
             where
-                T: Float,
+                T: DistanceScalar + NumberSigned,
             {
                 fn direction_to(&self, rhs: &$b) -> Vector<T, N> {
-                    rounded_direction(ToRounded::<T, N>::to_rounded(self), ToRounded::<T, N>::to_rounded(rhs))
+                    rounded_direction::<T, N>(ToRounded::<T, N>::to_rounded(self), ToRounded::<T, N>::to_rounded(rhs))
                 }
             }
         )*
     };
 }
 
-/// - `point` and `rect`: any number between them.
-/// - `primitive`: the distance to `point` is written by hand.
-/// - every other pair: built on the distance to a point.
+/// - `boxes`: any number between them ([`DistanceEuclideOrManhattan`]).
+/// - every other pair: any [`DistanceScalar`], built on the distance of each shape to a point.
 macro_rules! impl_shape_distance {
-    (point: $point:ty, rect: [$($rect:ty),*], primitive: [$($primitive:ty),*], other: [$($other:ty),*]) => {
-        impl_box_distance!(@pairs [$point => point_box, $($rect => rect_box),*] [$point => point_box, $($rect => rect_box),*]);
-        impl_float_distance!(@pairs [$($other),*] [$($other),*, $($primitive),*, $point, $($rect),*]);
-        impl_float_distance!(@pairs [$($primitive),*] [$($other),*, $($primitive),*, $($rect),*]);
-        impl_float_distance!(@pairs [$point, $($rect),*] [$($other),*, $($primitive),*]);
+    (boxes: [$($box:ty => $f:ident),*], other: [$($other:ty),*]) => {
+        impl_box_distance!(@pairs [$($box => $f),*] [$($box => $f),*]);
+        impl_rounded_distance!(@pairs [$($other),*] [$($other),*, $($box),*]);
+        impl_rounded_distance!(@pairs [$($box),*] [$($other),*]);
     };
 }
 
 impl_shape_distance!(
-    point: Vector<T, N>,
-    rect: [Rectangle<T, N>, MinMax<T, N>],
-    primitive: [Ellipse<T, N>, TickRay<T, N>, TickLine<T, N>, TickSegment<T, N>, TickLineRange<T, N>],
+    boxes: [Vector<T, N> => point_box, Rectangle<T, N> => rect_box, MinMax<T, N> => rect_box],
     other: [
-        Ray<T, N>, Line<T, N>, Segment<T, N>, LineRange<T, N>, Circle<T, N>,
-        Tickness<Rectangle<T, N>, T>, Tickness<MinMax<T, N>, T>,
+        Ray<T, N>, Line<T, N>, Segment<T, N>, LineRange<T, N>, Circle<T, N>, Ellipse<T, N>,
+        TickRay<T, N>, TickLine<T, N>, TickSegment<T, N>, TickLineRange<T, N>,
         TickUniformRay<T, N>, TickUniformLine<T, N>, TickUniformSegment<T, N>, TickUniformLineRange<T, N>,
+        Tickness<Rectangle<T, N>, T>, Tickness<MinMax<T, N>, T>,
         Tickness<Circle<T, N>, T>, Tickness<Ellipse<T, N>, T>
     ]
 );
@@ -685,41 +677,75 @@ mod tests {
         );
     }
 
-    /// Every pair of shapes has a distance and a direction.
     #[test]
-    fn every_pair() {
+    fn integers() {
+        // Manhattan for integer: the point, minus the radius.
+        assert_eq!(rect2i(0, 0, 1, 1).distance_to(&Circle::new(vec2i(4, 5), 2)), 5);
+        assert_eq!(Circle::new(vec2i(4, 5), 0).distance_to(&rect2i(0, 0, 1, 1)), rect2i(0, 0, 1, 1).distance_to(&vec2i(4, 5)));
+        assert_eq!(Circle::new(vec2i(0, 0), 2).direction_to(&vec2i(5, 0)), vec2i(3, 0));
+        // Touching or overlapping: zero.
+        assert_eq!(Segment::new(vec2i(0, 0), vec2i(4, 4)).distance_to(&rect2i(1, 1, 1, 1)), 0);
+        assert_eq!(Segment::new(vec2i(0, 0), vec2i(4, 4)).direction_to(&rect2i(1, 1, 1, 1)), vec2i(0, 0));
+        assert_eq!(Circle::new(vec2i(0, 0), 2).distance_to(&vec2i(1, 1)), 0);
+        // Rounded up: only the shapes touching or overlapping are at zero.
+        assert_eq!(Circle::new(vec2i(0, 0), 1).distance_to(&vec2i(1, 1)), 1);
+        assert_eq!(Segment::new(vec2i(0, 3), vec2i(10, 3)).distance_to(&rect2i(0, 0, 1, 1)), 2);
+        assert_eq!(Segment::new(vec2i(0, 3), vec2i(10, 3)).direction_to(&rect2i(0, 0, 1, 1)), vec2i(0, -2));
+        assert_eq!(Ellipse::new(vec2i(0, 0), vec2i(4, 2)).distance_to(&vec2i(0, 5)), 3);
+        // Unsigned: the distance only.
+        let rect: Rectangle<u32, 2> = rectangle2(0, 0, 1, 1);
+        assert_eq!(rect.distance_to(&Circle::new(vector2(4u32, 5), 2)), 5);
+        assert_eq!(rect.distance_to(&vector2(4u32, 5)), 7);
+        assert_eq!(Segment::new(vector2(0u8, 3), vector2(10, 3)).distance_to(&rectangle2(0u8, 0, 1, 1)), 2);
+    }
+
+    /// Every pair of shapes has a distance and a direction.
+    fn every_pair<T>(c: impl Fn(i8) -> T)
+    where
+        T: DistanceScalar + NumberSigned + ComponentLength + core::fmt::Debug,
+    {
         macro_rules! shapes_at {
             ($o:expr) => {{
-                let o: Vec2 = $o;
+                let o: Vector2<T> = $o;
+                let (zero, one, two) = (c(0), c(1), c(2));
                 let s = (
                     o,
-                    rect2(o.x, o.y, 1., 1.),
-                    MinMax::from(rect2(o.x, o.y, 1., 1.)),
-                    Ray::new(o, o + vec2(1., 0.)),
-                    Line::new(o, o + vec2(1., 0.)),
-                    Segment::new(o, o + vec2(1., 0.)),
-                    Circle::new(o, 1.),
-                    Ellipse::new(o, vec2(1., 2.)),
+                    rectangle2(o.x, o.y, one, one),
+                    MinMax::from(rectangle2(o.x, o.y, one, one)),
+                    Ray::new(o, o + vector2(one, zero)),
+                    Line::new(o, o + vector2(one, zero)),
+                    Segment::new(o, o + vector2(one, zero)),
+                    Circle::new(o, one),
+                    Ellipse::new(o, vector2(one, two)),
                 );
-                let t = (tick(s.0, 1.), tick(s.1, 1.), tick(s.2, 1.), tick(s.3, 1.), tick(s.4, 1.), tick(s.5, 1.), tick(s.6, 1.), tick(s.7, 1.));
+                let t = (
+                    Tickness::new(s.0, one),
+                    Tickness::new(s.1, one),
+                    Tickness::new(s.2, one),
+                    Tickness::new(s.3, one),
+                    Tickness::new(s.4, one),
+                    Tickness::new(s.5, one),
+                    Tickness::new(s.6, one),
+                    Tickness::new(s.7, one),
+                );
                 // A tapered infinite line always ends up touching a parallel one: only the segment is tapered.
-                let r = (taper(s.3, [1., 1.]), taper(s.4, [1., 1.]), taper(s.5, [1., 2.]));
+                let r = (Tickness::new(s.3, [one, one]), Tickness::new(s.4, [one, one]), Tickness::new(s.5, [one, two]));
                 let range = LineRange::from(s.5);
-                let l = (range, tick(range, 1.), taper(range, [1., 2.]));
+                let l = (range, Tickness::new(range, one), Tickness::new(range, [one, two]));
                 (s, t, r, l)
             }};
         }
-        let (s, t, r, l) = shapes_at!(vec2(0., 0.));
+        let (s, t, r, l) = shapes_at!(vector2(c(0), c(0)));
         // Lines are infinite on x: move away on y.
-        let (fs, ft, fr, fl) = shapes_at!(vec2(0., 100.));
+        let (fs, ft, fr, fl) = shapes_at!(vector2(c(0), c(100)));
         macro_rules! check_pairs {
             ([$($a:expr),*] $near:tt $far:tt) => { $( check_pairs!(@one $a, $near, $far); )* };
             (@one $a:expr, [$($b:expr),*], [$($f:expr),*]) => {
                 $(
-                    assert_eq!($a.distance_to(&$b), 0., "{:?} {:?}", $a, $b);
+                    assert_eq!($a.distance_to(&$b), T::ZERO, "{:?} {:?}", $a, $b);
                     assert_eq!($a.direction_to(&$b), Vector::ZERO, "{:?} {:?}", $a, $b);
-                    assert!($a.distance_to(&$f) > 90., "{:?} {:?}", $a, $f);
-                    assert!($a.direction_to(&$f).y > 90., "{:?} {:?}", $a, $f);
+                    assert!($a.distance_to(&$f) > c(90), "{:?} {:?}", $a, $f);
+                    assert!($a.direction_to(&$f).y > c(90), "{:?} {:?}", $a, $f);
                 )*
             };
         }
@@ -728,5 +754,17 @@ mod tests {
             [s.0, s.1, s.2, s.3, s.4, s.5, s.6, s.7, t.0, t.1, t.2, t.3, t.4, t.5, t.6, t.7, r.0, r.1, r.2, l.0, l.1, l.2]
             [fs.0, fs.1, fs.2, fs.3, fs.4, fs.5, fs.6, fs.7, ft.0, ft.1, ft.2, ft.3, ft.4, ft.5, ft.6, ft.7, fr.0, fr.1, fr.2, fl.0, fl.1, fl.2]
         );
+    }
+
+    #[test]
+    fn every_pair_float() {
+        every_pair(|x| x as f32);
+        every_pair(|x| x as f64);
+    }
+
+    #[test]
+    fn every_pair_integer() {
+        every_pair(|x| x as i32);
+        every_pair(|x| x as i64);
     }
 }

@@ -305,7 +305,7 @@ where
     Storage: GenStorage<E, Gen>,
 {
     entities: Storage::DisjointMut<'a>,
-    /// Only the index (and `indexed`) is accessed through it: the entities are borrowed by `entities`.
+    /// Only the index is accessed through it: the entities are borrowed by `entities`.
     spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     search: NearestSearch<P, N>,
     phantom: PhantomData<&'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>>,
@@ -354,7 +354,7 @@ where
             |slot| entities.get_from_index(slot).map(|entity| entity.rect()),
         )?;
         let (id, entity) = self.entities.get_mut_from_index(slot)?;
-        // Safety: the entities are only borrowed by `entities`, the entries only access `indexed` and `index`.
+        // Safety: the entities are only borrowed by `entities`, the entries only access the index (and their entity).
         Some(unsafe { entry_move(self.spatial, id, entity) })
     }
 }

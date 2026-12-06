@@ -40,24 +40,26 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
+    /// Each entity keeps its rectangle in the index ([`ISpatialEntity::indexed_rect`]).
     entities: Storage,
     entity_type: PhantomData<fn() -> (E, Gen)>,
-    /// The rectangle of each slot in the index, when the entities have a margin ([`ISpatialEntity::HAS_MARGIN`]).
-    indexed: Vec<Rectangle<P, N>>,
     index: A::Index<P, N>,
 }
 
-/// The rectangle of the entity in the index: grown by its margin.
-fn indexed_rect<E, P, const N: usize>(entity: &E) -> Rectangle<P, N>
+/// Keeps the rectangle of the entity in the index in it (its rectangle grown by its margin), and returns it.
+fn set_indexed_rect<E, P, const N: usize>(entity: &mut E) -> Rectangle<P, N>
 where
     E: ISpatialEntity<P, N>,
     P: SpatialScalar,
 {
-    let rect = entity.rect();
-    if !E::HAS_MARGIN {
-        return rect;
+    let margin = entity.margin();
+    match entity.parts_mut() {
+        (rect, _, Some(indexed)) => {
+            *indexed = grown(*rect, margin);
+            *indexed
+        }
+        (rect, _, None) => *rect,
     }
-    grown(rect, entity.margin())
 }
 
 /// The rectangle grown by the margin on each side.
@@ -72,45 +74,37 @@ where
     Rectangle::new(rect.pos - Vector::splat(margin), rect.size + Vector::splat(margin + margin))
 }
 
-fn set_slot<P, const N: usize>(indexed: &mut Vec<Rectangle<P, N>>, slot: usize, rect: Rectangle<P, N>)
-where
-    P: Copy,
-{
-    if slot >= indexed.len() {
-        indexed.resize(slot + 1, rect);
-    }
-    indexed[slot] = rect;
-}
-
 /// Moves the entity at `slot` in the index, after its rectangle changed to `rect`.
 ///
-/// `old` is its rectangle in the index: grown by its margin when `has_margin`. With a margin, the entity isn't moved
-/// in the index while it stays inside it, unless `force` (its margin changed).
+/// `old` is its rectangle in the index ([`ISpatialEntity::indexed_rect`]). With a margin, `indexed` is where the entity
+/// keeps it: the entity isn't moved in the index while it stays inside it, unless `force` (its margin changed).
 ///
 /// The one rule shared by [`SpatialEntitiesOf::set_rect`], [`SpatialEntitiesOf::update`] and the entries of a moving view.
-#[allow(clippy::too_many_arguments)]
 fn reindex<P, const N: usize, I>(
-    has_margin: bool,
-    indexed: &mut [Rectangle<P, N>],
     index: &mut I,
     slot: usize,
     old: Rectangle<P, N>,
     rect: Rectangle<P, N>,
+    indexed: Option<&mut Rectangle<P, N>>,
     margin: P,
     force: bool,
 ) where
     P: SpatialScalar,
     I: SpatialIndex<P, N>,
 {
-    if has_margin {
-        if !force && contains(&old, &rect) {
-            return;
+    match indexed {
+        Some(indexed) => {
+            if !force && contains(&old, &rect) {
+                return;
+            }
+            *indexed = grown(rect, margin);
+            index.moved(slot, old, *indexed);
         }
-        let new = grown(rect, margin);
-        indexed[slot] = new;
-        index.moved(slot, old, new);
-    } else if force || old != rect {
-        index.moved(slot, old, rect);
+        None => {
+            if force || old != rect {
+                index.moved(slot, old, rect);
+            }
+        }
     }
 }
 
@@ -143,15 +137,10 @@ where
         let mut spatial = Self {
             entities,
             entity_type: PhantomData,
-            indexed: Vec::new(),
             index,
         };
-        for (id, entity) in spatial.entities.iter() {
-            let rect = indexed_rect(entity);
-            if E::HAS_MARGIN {
-                set_slot(&mut spatial.indexed, id.index(), rect);
-            }
-            spatial.index.insert(id.index(), rect);
+        for (id, entity) in spatial.entities.iter_mut() {
+            spatial.index.insert(id.index(), set_indexed_rect(entity));
         }
         spatial
     }
@@ -177,19 +166,15 @@ where
     pub fn insert(&mut self, rect: Rectangle<P, N>, value: E::Value) -> GenIDOf<E, Gen> {
         self.insert_entity(E::new(rect, value))
     }
-    pub fn insert_entity(&mut self, entity: E) -> GenIDOf<E, Gen> {
-        let rect = indexed_rect(&entity);
+    pub fn insert_entity(&mut self, mut entity: E) -> GenIDOf<E, Gen> {
+        let rect = set_indexed_rect(&mut entity);
         let id = self.entities.insert(entity);
-        if E::HAS_MARGIN {
-            set_slot(&mut self.indexed, id.index(), rect);
-        }
         self.index.insert(id.index(), rect);
         id
     }
     pub fn remove(&mut self, id: GenIDOf<E, Gen>) -> Option<E> {
         let entity = self.entities.remove(id)?;
-        let rect = if E::HAS_MARGIN { self.indexed[id.index()] } else { entity.rect() };
-        self.index.remove(id.index(), rect);
+        self.index.remove(id.index(), entity.indexed_rect());
         Some(entity)
     }
 
@@ -229,10 +214,11 @@ where
         let Some(entity) = self.entities.get_mut(id) else {
             return false;
         };
-        let slot = id.index();
-        let old = if E::HAS_MARGIN { self.indexed[slot] } else { entity.rect() };
+        let old = entity.indexed_rect();
         f(entity);
-        reindex(E::HAS_MARGIN, &mut self.indexed, &mut self.index, slot, old, entity.rect(), entity.margin(), force);
+        let margin = entity.margin();
+        let (rect, _, indexed) = entity.parts_mut();
+        reindex(&mut self.index, id.index(), old, *rect, indexed, margin, force);
         true
     }
 
@@ -370,7 +356,6 @@ where
         Self {
             entities: Storage::default(),
             entity_type: PhantomData,
-            indexed: Vec::new(),
             index: Default::default(),
         }
     }
@@ -387,7 +372,6 @@ where
         Self {
             entities: self.entities.clone(),
             entity_type: PhantomData,
-            indexed: self.indexed.clone(),
             index: self.index.clone(),
         }
     }
@@ -469,7 +453,6 @@ where
 {
     fn clear(&mut self) {
         self.entities.clear();
-        self.indexed.clear();
         self.index.clear();
     }
 }

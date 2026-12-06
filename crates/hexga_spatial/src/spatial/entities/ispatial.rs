@@ -1,5 +1,6 @@
 //! The spatial interface ([`ispatial`]) of the spatials: a view, a mutable view, and a moving view.
 use super::*;
+use std::ptr::NonNull;
 use crate::ispatial::{
     whole_space, ISpatialGetView, ISpatialGetViewMove, ISpatialGetViewMut, ISpatialMoveHook, ISpatialViewMove, SpatialEntryMove, SpatialEntryMut, SpatialEntryRef,
 };
@@ -316,7 +317,7 @@ where
     Storage: GenStorage<E, Gen>,
 {
     slots: SlotsMut<'a, E, P, N, Gen, Storage>,
-    /// Only the index (and `indexed`) is accessed through it: the entities are borrowed by `slots`.
+    /// Only the index is accessed through it: the entities are borrowed by `slots`.
     spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     phantom: PhantomData<&'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>>,
 }
@@ -326,7 +327,7 @@ where
 /// # Safety
 ///
 /// `spatial` is valid for `'a`, its entities are only borrowed by the caller (`entity` is one of them), and nothing
-/// else borrows its `indexed` and `index` fields.
+/// else borrows its `index` field.
 pub(super) unsafe fn entry_move<'a, E, P, const N: usize, A, Gen, Storage>(
     spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     id: GenIDOf<E, Gen>,
@@ -339,16 +340,12 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    let old = if E::HAS_MARGIN {
-        // Safety: only `indexed` is read, no entry borrows it.
-        unsafe { (&*(&raw const (*spatial).indexed))[id.index()] }
-    } else {
-        entity.rect()
-    };
+    let old = entity.indexed_rect();
     let margin = entity.margin();
-    let (rect, value) = entity.rect_and_value_mut();
-    // Safety: `spatial` is valid for `'a`, and the hook only accesses `indexed` and `index`.
-    unsafe { SpatialEntryMove::new(id, value, rect, (old, margin), spatial) }
+    let (rect, value, indexed) = entity.parts_mut();
+    // Safety: `spatial` is valid for `'a`, and the hook only accesses its `index` field, and the rectangle in the index
+    // kept by the entity: borrowed for `'a` too, apart from `rect` and `value`.
+    unsafe { SpatialEntryMove::new(id, value, rect, (old, margin, indexed.map(NonNull::from)), spatial) }
 }
 
 impl<'a, E, P, const N: usize, A, Gen, Storage> Iterator for SpatialEntitiesIterMove<'a, E, P, N, A, Gen, Storage>
@@ -363,7 +360,7 @@ where
 
     fn next(&mut self) -> Option<Self::Item> {
         let (id, entity) = self.slots.next()?;
-        // Safety: the entities are only borrowed by `slots`, the entries only access `indexed` and `index`.
+        // Safety: the entities are only borrowed by `slots`, the entries only access the index (and their entity).
         Some(unsafe { entry_move(self.spatial, id, entity) })
     }
 }
@@ -377,13 +374,16 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    /// The rectangle of the entity in the index (grown by its margin), and its margin.
-    type Extra = (Rectangle<P, N>, P);
+    /// The rectangle of the entity in the index, its margin, and where the entity keeps its rectangle in the index (with
+    /// a margin, see [`ISpatialEntity::parts_mut`]).
+    type Extra = (Rectangle<P, N>, P, Option<NonNull<Rectangle<P, N>>>);
 
-    unsafe fn hitbox_moved(this: *mut Self, id: &GenIDOf<E, Gen>, rect: &Rectangle<P, N>, (old, margin): &Self::Extra) {
-        // Safety: the entries only borrow the entities, never `indexed` nor the index.
-        let (indexed, index) = unsafe { (&mut *(&raw mut (*this).indexed), &mut *(&raw mut (*this).index)) };
-        reindex(E::HAS_MARGIN, indexed, index, id.index(), *old, *rect, *margin, false);
+    unsafe fn hitbox_moved(this: *mut Self, id: &GenIDOf<E, Gen>, rect: &Rectangle<P, N>, (old, margin, indexed): &Self::Extra) {
+        // Safety: the entries only borrow the entities, never the index. `indexed` is borrowed by the entry for its
+        // lifetime, apart from its rectangle and its value, and only accessed here.
+        let index = unsafe { &mut *(&raw mut (*this).index) };
+        let indexed = indexed.map(|indexed| unsafe { &mut *indexed.as_ptr() });
+        reindex(index, id.index(), *old, *rect, indexed, *margin, false);
     }
 }
 
@@ -463,7 +463,7 @@ where
         let candidates = area_candidates(self.spatial, area);
         let spatial: *mut SpatialEntitiesOf<E, P, N, A, Gen, Storage> = self.spatial;
         // Safety: everything goes through `spatial` from now on: the entities for the slots, the index for the entries.
-        // The slots only borrow the entities field, the entries only access the `indexed` and `index` fields.
+        // The slots only borrow the entities field, the entries only access the `index` field (and their entity).
         let entities = unsafe { &mut *(&raw mut (*spatial).entities) };
         SpatialEntitiesIterMove {
             slots: SlotsMut::new(entities, area, candidates),
