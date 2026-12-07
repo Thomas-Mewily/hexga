@@ -11,6 +11,7 @@ pub trait IteratorStep {
 
     /// Return the value, and the unconsummed step
     fn next_step(&mut self, step: Self::Step) -> Option<(Self::Item, Self::Step)>;
+    fn current(&mut self) -> Option<Self::Item> where Self::Step: Zero { self.next_step(Self::Step::ZERO).map(|(value,_remaning)| value) }
 
     /// An [`Iterator`] that always moves `step` forward. A zero step gives the same value forever.
     fn step_with(self, step: Self::Step) -> StepWith<Self>
