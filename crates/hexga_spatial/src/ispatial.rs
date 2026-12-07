@@ -297,13 +297,8 @@ where
     pub(crate) key: K,
     pub(crate) value: &'a mut V,
     pub(crate) hitbox: &'a mut H,
-    /// The bounding box of the entry in the index (its margin included).
+    /// The bounding box of the entry in the index.
     pub(crate) indexed_box: Rectangle<T, N>,
-    /// Where the structure keeps the bounding box of the entry in the index, when it keeps one (an entry with a
-    /// margin): the entry only moves in the index once it leaves it.
-    pub(crate) indexed: Option<&'a mut Rectangle<T, N>>,
-    /// The margin kept around the hitbox in the index.
-    pub(crate) margin: T,
     pub(crate) spatial: &'a mut S,
     pub(crate) dirty_hitbox: bool,
 }
@@ -316,18 +311,8 @@ where
     H: SpatialHitbox<T, N>,
 {
     /// - `indexed_box`: the bounding box of the entry in the index.
-    /// - `indexed`: where the structure keeps it, if it does (an entry with a margin).
-    /// - `margin`: the margin kept around the hitbox in the index.
-    pub(crate) fn with_indexed(
-        key: K,
-        value: &'a mut V,
-        hitbox: &'a mut H,
-        indexed_box: Rectangle<T, N>,
-        indexed: Option<&'a mut Rectangle<T, N>>,
-        margin: T,
-        spatial: &'a mut S,
-    ) -> Self {
-        Self { key, value, hitbox, indexed_box, indexed, margin, spatial, dirty_hitbox: false }
+    pub(crate) fn with_indexed(key: K, value: &'a mut V, hitbox: &'a mut H, indexed_box: Rectangle<T, N>, spatial: &'a mut S) -> Self {
+        Self { key, value, hitbox, indexed_box, spatial, dirty_hitbox: false }
     }
 
     pub const fn key(&self) -> K {
@@ -366,26 +351,18 @@ where
         self.apply_move()
     }
 
-    /// Moves the entry in the index if its hitbox changed: with a margin kept by the structure, only once it left it.
+    /// Moves the entry in the index if its bounding box changed.
     fn apply_move(&mut self) -> SpatialMoveResult {
         if !std::mem::take(&mut self.dirty_hitbox) {
             return SpatialMoveResult::default();
         }
-        let rect = self.hitbox.bounding_box();
         let old = self.indexed_box;
-        let new = grown(rect, self.margin);
-        let reinserted = match &mut self.indexed {
-            Some(_) if contains(&old, &rect) => false,
-            None if old == new => false,
-            indexed => {
-                if let Some(indexed) = indexed {
-                    **indexed = new;
-                }
-                self.spatial.move_to(self.key, old, new);
-                self.indexed_box = new;
-                true
-            }
-        };
+        let new = self.hitbox.bounding_box();
+        let reinserted = old != new;
+        if reinserted {
+            self.spatial.move_to(self.key, old, new);
+            self.indexed_box = new;
+        }
         SpatialMoveResult { reinserted }
     }
 
@@ -1291,7 +1268,7 @@ mod tests {
 
     #[test]
     fn spatial_view() {
-        let mut world = SpatialRect2i::<&str>::new();
+        let mut world = Spatial2i::<&str>::new();
         let a = world.insert(rect2i(0, 0, 2, 2), "a");
         let b = world.insert(rect2i(10, 0, 2, 2), "b");
 
@@ -1311,11 +1288,11 @@ mod tests {
         assert_eq!(owned, [(a, "a", rect2i(0, 0, 2, 2)), (b, "B", rect2i(10, 0, 2, 2))]);
     }
 
-    /// The moved entities are found at their new place, also with a margin (a speed).
+    /// The moved entities are found at their new place.
     fn spatial_view_move<A: SpatialAcceleration>() {
         let mut world = SpatialOf::<&str, int, 2, A>::new();
         let a = world.insert(rect2i(0, 0, 2, 2), "a");
-        let fast = world.insert_with_speed(rect2i(1, 1, 1, 1), 3, "fast");
+        let fast = world.insert(rect2i(1, 1, 1, 1), "fast");
         let b = world.insert(rect2i(50, 50, 2, 2), "b");
 
         let mut view = ISpatialGetViewMove::view_move(&mut world);
@@ -1337,13 +1314,13 @@ mod tests {
         assert_eq!(keys_in(&world, rect2i(99, 0, 4, 4)), [a, fast]);
         assert_eq!(world[a], "moved");
 
-        // Inside its margin: not moved in the index, still found.
+        // A small move: moved in the index, found at its new place.
         let mut view = ISpatialGetViewMove::view_move(&mut world);
         view.crop(rect2i(101, 1, 0, 0));
         view.for_each_move(|mut entry| {
             if entry.key() == fast {
                 assert!(entry.move_by(vec2i(1, 0)));
-                assert_eq!(entry.apply(), SpatialMoveResult { reinserted: false });
+                assert_eq!(entry.apply(), SpatialMoveResult { reinserted: true });
             }
         });
         assert_eq!(keys_in(&world, rect2i(102, 1, 0, 0)), [a, fast]);
@@ -1373,7 +1350,7 @@ mod tests {
 
     #[test]
     fn spatial_view_move_without_margin() {
-        let mut world = SpatialRect2i::<u8>::new();
+        let mut world = Spatial2i::<u8>::new();
         let ids: Vec<_> = (0..20).map(|i| world.insert(rect2i(i * 3, 0, 1, 1), i as u8)).collect();
         // Every entity moves, one at a time.
         ISpatialGetViewMove::view_move(&mut world).for_each_move(|mut entry| {

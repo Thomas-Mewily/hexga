@@ -443,7 +443,6 @@ fn resize_room<A: SpatialAcceleration>(world: &mut World<A>, movers: usize, curs
         if let Some(&id) = mover_ids.get(index) {
             let rect = Rect2::new(pos, world.rect(id).unwrap().size);
             world.set_rect(id, rect);
-            world.set_speed(id, MOVER_SPEED);
             if let Kind::Mover { indexed: bounds, .. } = &mut world[id].kind {
                 *bounds = indexed(rect);
             }
@@ -453,7 +452,7 @@ fn resize_room<A: SpatialAcceleration>(world: &mut World<A>, movers: usize, curs
             let angle = rng.random_inside(&(0. ..std::f32::consts::TAU as float));
             let velocity = vec2(angle.cos(), angle.sin()) * rng.random_inside::<float, _>(&(2. ..6.));
             let mover = Kind::Mover { velocity, pause: 0., flash: 0., indexed: indexed(rect) };
-            world.insert_with_speed(rect, MOVER_SPEED, Entity::new(mover));
+            world.insert(rect, Entity::new(mover));
         }
     }
 }

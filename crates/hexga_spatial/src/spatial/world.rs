@@ -41,25 +41,24 @@ pub struct SpatialPolicyDefault;
 
 impl<E, P, const N: usize, A, Gen, Storage> SpatialPolicy<SpatialEntitiesOf<E, P, N, A, Gen, Storage>> for SpatialPolicyDefault
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type Key = GenIDOf<E, Gen>;
-    type Value = E::Value;
+    type Key = GenIDOf<SpatialEntity<E, P, N>, Gen>;
+    type Value = E;
     type Hitbox = Rectangle<P, N>;
     type Error = SpatialPolicyError;
 
-    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: Rectangle<P, N>, value: E::Value) -> Result<Self::Key, (Self::Error, E::Value)> {
+    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: Rectangle<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
         Ok(spatial.insert(hitbox, value))
     }
     fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key, hitbox: Rectangle<P, N>) -> Result<(), Self::Error> {
         spatial.set_rect(key, hitbox).then_some(()).ok_or(SpatialPolicyError::NotFound)
     }
-    fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key) -> Result<E::Value, Self::Error> {
-        spatial.remove(key).map(ISpatialEntity::into_value).ok_or(SpatialPolicyError::NotFound)
+    fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key) -> Result<E, Self::Error> {
+        spatial.remove(key).map(SpatialEntity::into_value).ok_or(SpatialPolicyError::NotFound)
     }
 }
 
@@ -99,14 +98,13 @@ pub enum SpatialPolicyNoOverlapError<K> {
 fn overlapping<E, P, const N: usize, A, Gen, Storage>(
     spatial: &SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     rect: Rectangle<P, N>,
-    except: Option<GenIDOf<E, Gen>>,
-) -> Option<GenIDOf<E, Gen>>
+    except: Option<GenIDOf<SpatialEntity<E, P, N>, Gen>>,
+) -> Option<GenIDOf<SpatialEntity<E, P, N>, Gen>>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     let mut view = spatial.view();
     view.crop(rect);
@@ -117,18 +115,17 @@ where
 
 impl<E, P, const N: usize, A, Gen, Storage> SpatialPolicy<SpatialEntitiesOf<E, P, N, A, Gen, Storage>> for SpatialPolicyNoOverlap
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type Key = GenIDOf<E, Gen>;
-    type Value = E::Value;
+    type Key = GenIDOf<SpatialEntity<E, P, N>, Gen>;
+    type Value = E;
     type Hitbox = Rectangle<P, N>;
-    type Error = SpatialPolicyNoOverlapError<GenIDOf<E, Gen>>;
+    type Error = SpatialPolicyNoOverlapError<GenIDOf<SpatialEntity<E, P, N>, Gen>>;
 
-    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: Rectangle<P, N>, value: E::Value) -> Result<Self::Key, (Self::Error, E::Value)> {
+    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: Rectangle<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
         match overlapping(spatial, hitbox, None) {
             Some(other) => Err((SpatialPolicyNoOverlapError::Overlap(other), value)),
             None => Ok(spatial.insert(hitbox, value)),
@@ -144,8 +141,8 @@ where
         spatial.set_rect(key, hitbox);
         Ok(())
     }
-    fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key) -> Result<E::Value, Self::Error> {
-        spatial.remove(key).map(ISpatialEntity::into_value).ok_or(SpatialPolicyNoOverlapError::NotFound)
+    fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key) -> Result<E, Self::Error> {
+        spatial.remove(key).map(SpatialEntity::into_value).ok_or(SpatialPolicyNoOverlapError::NotFound)
     }
 }
 

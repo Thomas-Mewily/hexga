@@ -1,4 +1,4 @@
-//! Entities with a rectangle: `SpatialRect` for the ones that don't move, `Spatial` for the ones that move often.
+//! Entities with a rectangle: `Spatial` for the ones that don't move, `Spatial` for the ones that move often.
 //!
 //! `cargo run -p hexga_spatial --example spatial`
 use hexga_core::prelude::*;
@@ -21,17 +21,15 @@ where
 
 fn main() {
     // The walls of the level: they never move.
-    let mut walls = SpatialRect2::<String>::new();
+    let mut walls = Spatial2::<String>::new();
     walls.insert(rect2(10., -5., 1., 10.), "east wall".to_owned());
     walls.insert(rect2(-11., -5., 1., 10.), "west wall".to_owned());
     walls.insert(rect2(-10., 4., 20., 1.), "roof".to_owned());
 
-    // Bullets, with their velocity as value. They move every frame: their speed (about the distance per second)
-    // is a margin around them in the index, so most moves don't move them in the index.
+    // Bullets, with their velocity as value. They move every frame.
     let mut bullets = Spatial2::<Vec2>::new();
     for (i, velocity) in [vec2(12., 0.), vec2(-8., 1.), vec2(3., 9.), vec2(0.5, 0.)].into_iter().enumerate() {
-        let speed = velocity.x.abs().max(velocity.y.abs());
-        bullets.insert_with_speed(rect2(0., i as float * 0.5, 0.2, 0.2), speed, velocity);
+        bullets.insert(rect2(0., i as float * 0.5, 0.2, 0.2), velocity);
     }
     let level = rect2(-11., -5., 22., 10.);
     println!("in the level: {} walls, {} bullets", count_in(&walls, level), count_in(&bullets, level));

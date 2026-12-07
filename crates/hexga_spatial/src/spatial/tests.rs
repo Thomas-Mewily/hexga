@@ -2,9 +2,8 @@ use super::*;
 use std::ops::ControlFlow;
 
 /// The ids of the entities overlapping the rectangle (touching it included), by slot: from a view.
-fn ids_in<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<GenID<E>>
+fn ids_in<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<SpatialID<E, P, N>>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
 {
@@ -13,9 +12,8 @@ where
     view.into_iter().map(|entry| entry.key).collect()
 }
 /// [`ids_in`], from a mutable view.
-fn ids_in_mut<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<GenID<E>>
+fn ids_in_mut<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<SpatialID<E, P, N>>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
 {
@@ -24,9 +22,8 @@ where
     view.into_iter().map(|entry| entry.key).collect()
 }
 /// [`ids_in`], from a moving view.
-fn ids_in_move<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<GenID<E>>
+fn ids_in_move<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<SpatialID<E, P, N>>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
 {
@@ -50,7 +47,7 @@ impl Lcg {
 
 #[test]
 fn insert_query_move_remove() {
-    let mut world = SpatialRect2::<&str>::new();
+    let mut world = Spatial2::<&str>::new();
     let a = world.insert(rect2(0., 0., 1., 1.), "a");
     let b = world.insert(rect2(5., 5., 1., 1.), "b");
     assert_eq!(world.len(), 2);
@@ -83,14 +80,13 @@ fn insert_query_move_remove() {
 }
 
 /// Random entities moving and removed: the acceleration finds the same entities as checking all of them.
-fn same_as_checking_everything<E, P, A>(coord: impl Fn(i64) -> P, make: impl Fn(Rectangle<P, 2>, usize, &mut Lcg) -> E)
+fn same_as_checking_everything<P, A>(coord: impl Fn(i64) -> P)
 where
-    E: ISpatialEntity<P, 2, Value = usize>,
     P: Number,
     A: SpatialAcceleration,
 {
     let mut rng = Lcg(7);
-    let mut world = SpatialEntitiesOf::<E, P, 2, A>::new();
+    let mut world = SpatialOf::<usize, P, 2, A>::new();
     let random_rect = |rng: &mut Lcg| {
         // Sometimes much bigger than the others.
         let max_size = if rng.range(0, 20) == 0 { 5000 } else { 30 };
@@ -102,15 +98,14 @@ where
 
     let mut ids = Vec::new();
     for value in 0..300 {
-        let entity = make(random_rect(&mut rng), value, &mut rng);
-        ids.push(world.insert_entity(entity));
+        ids.push(world.insert(random_rect(&mut rng), value));
     }
     for _ in 0..300 {
         let id = ids[rng.range(0, ids.len() as i64 - 1) as usize];
         match rng.range(0, 3) {
             0 => world.set_rect(id, random_rect(&mut rng)),
             1 => world.translate(id, random_rect(&mut rng).pos),
-            // Small moves, often inside the margin.
+            // Small moves.
             _ => world.translate(id, Vector2::new(coord(rng.range(-3, 3)), coord(rng.range(-3, 3)))),
         };
     }
@@ -119,8 +114,7 @@ where
         assert!(world.remove(id).is_some());
     }
     for value in 300..340 {
-        let entity = make(random_rect(&mut rng), value, &mut rng);
-        ids.push(world.insert_entity(entity));
+        ids.push(world.insert(random_rect(&mut rng), value));
     }
 
     for _ in 0..300 {
@@ -133,16 +127,12 @@ where
     }
 }
 
-/// For a [`SpatialRectOf`], and a [`SpatialOf`] with random speeds.
 fn check_both<P, A>(coord: impl Fn(i64) -> P + Copy)
 where
     P: Number,
     A: SpatialAcceleration,
 {
-    same_as_checking_everything::<SpatialEntityRect<usize, P, 2>, P, A>(coord, |rect, value, _| SpatialEntityRect::new(rect, value));
-    same_as_checking_everything::<SpatialEntity<usize, P, 2>, P, A>(coord, |rect, value, rng| {
-        SpatialEntity::new(rect, value).with_speed(coord(rng.range(0, 10)))
-    });
+    same_as_checking_everything::<P, A>(coord);
 }
 
 #[test]
@@ -208,7 +198,7 @@ fn tree_kd_finds_the_same_entities_as_checking_everything_wide() {
 
 #[test]
 fn tree_grows_to_contain_far_entities() {
-    let mut world = SpatialRectOf::<char, i64, 2, SpatialTreeBi<1, 64>>::new();
+    let mut world = SpatialOf::<char, i64, 2, SpatialTreeBi<1, 64>>::new();
     let near = world.insert(rectangle2(0, 0, 1, 1), 'a');
     let far = world.insert(rectangle2(-1 << 40, 1 << 50, 3, 3), 'b');
     let mid = world.insert(rectangle2(1 << 20, -(1 << 30), 1 << 20, 5), 'c');
@@ -225,7 +215,7 @@ fn tree_grows_to_contain_far_entities() {
 
 #[test]
 fn tree_in_3d() {
-    let mut world = SpatialRectOf::<usize, float, 3, SpatialTreeBi<2>>::new();
+    let mut world = SpatialOf::<usize, float, 3, SpatialTreeBi<2>>::new();
     let mut rng = Lcg(3);
     for value in 0..200 {
         let pos = Vector3::new(rng.range(-50, 50) as float, rng.range(-50, 50) as float, rng.range(-50, 50) as float);
@@ -276,7 +266,7 @@ fn hash_grid_cells_round_down() {
 
 #[test]
 fn hash_grid_with_a_runtime_cell_size() {
-    let mut world = SpatialRectOf::<char, float, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(0.25)));
+    let mut world = SpatialOf::<char, float, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(0.25)));
     assert_eq!(world.index().cell_size(), 0.25);
     let a = world.insert(rect2(0., 0., 1., 1.), 'a');
     let b = world.insert(rect2(3., 3., 0.1, 0.1), 'b');
@@ -292,7 +282,7 @@ fn hash_grid_with_a_runtime_cell_size() {
 
 #[test]
 fn hash_grid_with_integer_positions_and_a_runtime_cell_size() {
-    let mut world = SpatialRectOf::<char, u32, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(5)));
+    let mut world = SpatialOf::<char, u32, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(5)));
     assert_eq!(world.index().cell_size(), 5);
     let a = world.insert(Rectangle::new(Vector2::new(3, 3), Vector2::new(4, 1)), 'a');
     let b = world.insert(Rectangle::new(Vector2::new(10, 0), Vector2::new(0, 0)), 'b');
@@ -304,7 +294,7 @@ fn hash_grid_with_integer_positions_and_a_runtime_cell_size() {
 
 #[test]
 fn trees_with_runtime_limits() {
-    let mut world = SpatialRectOf::<usize, float, 2, SpatialTreeBiRuntime>::with_index(TreeBiIndex::new(SpatialTreeBiPolicyRuntime::new(1, 3)));
+    let mut world = SpatialOf::<usize, float, 2, SpatialTreeBiRuntime>::with_index(TreeBiIndex::new(SpatialTreeBiPolicyRuntime::new(1, 3)));
     let ids: Vec<_> = (0..20).map(|i| world.insert(rect2(i as float, 0., 0.5, 0.5), i)).collect();
     assert_eq!(ids_in(&world, rect2(4.2, 0., 1., 1.)), [ids[4], ids[5]]);
     // Spread on both axes: few entities cross the middle of a box.
@@ -319,7 +309,7 @@ fn trees_with_runtime_limits() {
     world.clear();
     assert_eq!(*world.index().policy(), SpatialTreeBiPolicyRuntime::new(1, 3));
 
-    let mut world = SpatialRectOf::<usize, float, 2, SpatialTreeRRuntime>::with_index(TreeRIndex::new(SpatialTreeRPolicyRuntime::new(3)));
+    let mut world = SpatialOf::<usize, float, 2, SpatialTreeRRuntime>::with_index(TreeRIndex::new(SpatialTreeRPolicyRuntime::new(3)));
     let ids: Vec<_> = (0..20).map(|i| world.insert(rect2(i as float, 0., 0.5, 0.5), i)).collect();
     assert_eq!(ids_in(&world, rect2(4.2, 0., 1., 1.)), [ids[4], ids[5]]);
     // At most 3 entities per leaf.
@@ -330,30 +320,11 @@ fn trees_with_runtime_limits() {
 
 #[test]
 fn a_point_entity_is_found() {
-    let mut world = SpatialRect2i::<()>::new();
+    let mut world = Spatial2i::<()>::new();
     let point = world.insert(rect2i(3, 4, 0, 0), ());
     assert_eq!(world.query_point(vec2i(3, 4)).map(|e| e.key).collect::<Vec<_>>(), [point]);
     assert_eq!(ids_in(&world, rect2i(0, 0, 3, 4)).len(), 1);
     assert_eq!(ids_in(&world, rect2i(0, 0, 2, 4)).len(), 0);
-}
-
-#[test]
-fn the_speed_is_a_margin_in_the_index() {
-    let mut world = Spatial2i::<char>::new();
-    let a = world.insert_with_speed(rect2i(0, 0, 1, 1), 4, 'a');
-    let b = world.insert(rect2i(10, 10, 1, 1), 'b');
-    assert_eq!((world.speed(a), world.speed(b)), (Some(4), Some(0)));
-
-    // Inside its margin, then outside of it: always found at its new place.
-    for step in 1..=10 {
-        world.translate(a, vec2i(1, 0));
-        assert_eq!(world.query_point(vec2i(step, 0)).map(|e| e.key).collect::<Vec<_>>(), [a]);
-        assert_eq!(world.query_point(vec2i(step - 2, 0)).count(), 0);
-    }
-    assert!(world.set_speed(a, 0));
-    assert!(world.set_pos(a, vec2i(10, 10)));
-    assert_eq!(world.query_point(vec2i(10, 10)).count(), 2);
-    assert_eq!(world.bounding_box(), Some(rect2i(10, 10, 1, 1)));
 }
 
 #[cfg(feature = "serde")]
@@ -361,7 +332,7 @@ fn the_speed_is_a_margin_in_the_index() {
 fn serde_keeps_the_ids_and_ignores_the_acceleration() {
     use hexga_encoding::markup::*;
 
-    let mut world = SpatialRect2i::<char>::new();
+    let mut world = Spatial2i::<char>::new();
     let a = world.insert(rect2i(0, 0, 2, 2), 'a');
     let b = world.insert(rect2i(10, 10, 2, 2), 'b');
     world.remove(a);
@@ -369,44 +340,24 @@ fn serde_keeps_the_ids_and_ignores_the_acceleration() {
     let c = world.insert(rect2i(5, 5, 1, 1), 'c');
 
     let json = world.to_json().unwrap();
-    let linear: SpatialRectOf<char, int, 2, SpatialLinear> = SpatialRectOf::from_json(&json).unwrap();
+    let linear: SpatialOf<char, int, 2, SpatialLinear> = SpatialOf::from_json(&json).unwrap();
     assert_eq!(linear.to_json().unwrap(), json);
     assert_eq!(linear.get(c), Some(&'c'));
     assert_eq!(linear.get(a), None);
     assert_eq!(linear.query_point(vec2i(11, 11)).map(|e| e.key).collect::<Vec<_>>(), [b]);
 
-    let back = SpatialRect2i::<char>::from_json(&json).unwrap();
-    assert_eq!(back, world);
-    assert_eq!(ids_in(&back, rect2i(0, 0, 20, 20)).len(), 2);
-}
-
-#[cfg(feature = "serde")]
-#[test]
-fn serde_keeps_the_speed_not_the_margin() {
-    use hexga_encoding::markup::*;
-
-    let mut world = Spatial2i::<char>::new();
-    let a = world.insert_with_speed(rect2i(0, 0, 1, 1), 5, 'a');
-    world.translate(a, vec2i(2, 0));
-
-    let json: String = world.to_json().unwrap().split_whitespace().collect();
-    assert!(json.as_str().contains(r#""value":"a","speed":5"#), "{json}");
     let back = Spatial2i::<char>::from_json(&json).unwrap();
     assert_eq!(back, world);
-    assert_eq!(back.query_point(vec2i(2, 0)).count(), 1);
-
-    // The speed is optional: 0 by default.
-    let without_speed = Spatial2i::<char>::from_json(&json.replace(r#","speed":5"#, "")).unwrap();
-    assert_eq!(without_speed.speed(a), Some(0));
+    assert_eq!(ids_in(&back, rect2i(0, 0, 20, 20)).len(), 2);
 }
 
 #[test]
 fn entries_and_iteration() {
     let mut world = Spatial2i::<u32>::new();
-    let a = world.insert_with_speed(rect2i(0, 0, 2, 2), 3, 10);
+    let a = world.insert(rect2i(0, 0, 2, 2), 10);
     let b = world.insert(rect2i(5, 5, 1, 1), 20);
 
-    // The hitbox of an entity is its rectangle, its bounding box too (the speed is only a margin in the index).
+    // The hitbox of an entity is its rectangle, its bounding box too.
     let entry = (&world).into_iter().next().unwrap();
     let rect = rect2i(0, 0, 2, 2);
     assert_eq!((entry.key, *entry.hitbox, entry.bounding_box, *entry.value), (a, rect, rect, 10));
@@ -480,7 +431,7 @@ fn dummy_situations<A: SpatialAcceleration>() {
     assert!(ids_in(&world, rect2(-0.001, -2., 0., 1.99)).is_empty());
 
     // Many entities at the same place, some moving.
-    let stacked: Vec<_> = (0..50).map(|i| if i % 2 == 0 { world.insert(rect2(3., 3., 1., 1.), i) } else { world.insert_with_speed(rect2(3., 3., 1., 1.), 2., i) }).collect();
+    let stacked: Vec<_> = (0..50).map(|i| if i % 2 == 0 { world.insert(rect2(3., 3., 1., 1.), i) } else { world.insert(rect2(3., 3., 1., 1.), i) }).collect();
     assert_eq!(ids_in(&world, rect2(3.5, 3.5, 0., 0.)), stacked);
 
     // A huge entity, and an entity of size zero at negative coordinates.
@@ -534,18 +485,17 @@ fn assert_at<A: SpatialAcceleration>(world: &SpatialOf<char, int, 2, A>, id: Spa
     }
 }
 
-/// After every kind of edit, inside the margin of the speed and outside of it.
+/// After every kind of edit.
 fn bounding_box_after_an_edit<A: SpatialAcceleration>() {
     let mut world = SpatialOf::<char, int, 2, A>::new();
-    let a = world.insert_with_speed(rect2i(0, 0, 2, 2), 3, 'a');
+    let a = world.insert(rect2i(0, 0, 2, 2), 'a');
     let b = world.insert(rect2i(10, 10, 1, 1), 'b');
     assert_at(&world, a, rect2i(0, 0, 2, 2));
     assert_at(&world, b, rect2i(10, 10, 1, 1));
 
-    // Inside the margin of `a`.
+    // A small move, then a far one.
     world.set_rect(a, rect2i(1, 0, 2, 2));
     assert_at(&world, a, rect2i(1, 0, 2, 2));
-    // Outside of it.
     world.set_pos(a, vec2i(-20, 5));
     assert_at(&world, a, rect2i(-20, 5, 2, 2));
     world.translate(a, vec2i(1, 1));
@@ -568,8 +518,6 @@ fn bounding_box_after_an_edit<A: SpatialAcceleration>() {
         }
     });
     assert_at(&world, b, rect2i(-5, -5, 3, 3));
-    // The speed changes the margin, not the bounding box.
-    world.set_speed(a, 50);
     world.translate(a, vec2i(0, 1));
     assert_at(&world, a, rect2i(30, 31, 5, 1));
 
@@ -593,7 +541,7 @@ fn scenario<A: SpatialAcceleration>(mut world: SpatialOf<usize, float, 2, A>) ->
     let mut ids = vec![world.insert(rect2(float::NAN, 0., 1., 1.), 0), world.insert(rect2(5., 5., float::INFINITY, 1.), 1)];
     for step in 0..2000 {
         match rng.range(0, 9) {
-            0 | 1 => ids.push(world.insert_with_speed(random_rect(&mut rng), rng.range(0, 4) as float, step)),
+            0 | 1 => ids.push(world.insert(random_rect(&mut rng), step)),
             2 if !ids.is_empty() => {
                 let id = ids.swap_remove(rng.range(0, ids.len() as i64 - 1) as usize);
                 log.push(format!("remove {:?}", world.remove(id).map(|e| e.value)));
@@ -603,7 +551,7 @@ fn scenario<A: SpatialAcceleration>(mut world: SpatialOf<usize, float, 2, A>) ->
                 world.set_rect(id, random_rect(&mut rng));
             }
             4 if !ids.is_empty() => {
-                // Small moves: often inside the margin.
+                // Small moves.
                 let id = ids[rng.range(0, ids.len() as i64 - 1) as usize];
                 world.translate(id, vec2(rng.range(-4, 4) as float * 0.25, rng.range(-4, 4) as float * 0.25));
             }
@@ -665,9 +613,9 @@ fn every_acceleration_gives_the_same_results() {
 
 #[test]
 fn every_acceleration_gives_the_same_results_in_3d() {
-    fn found<A: SpatialAcceleration>() -> Vec<Vec<SpatialRectID<usize, int, 3>>> {
+    fn found<A: SpatialAcceleration>() -> Vec<Vec<SpatialID<usize, int, 3>>> {
         let mut rng = Lcg(5);
-        let mut world = SpatialRectOf::<usize, int, 3, A>::new();
+        let mut world = SpatialOf::<usize, int, 3, A>::new();
         let mut random_rect = || {
             let mut coord = |min, max| rng.range(min, max) as int;
             Rectangle::new(Vector3::new(coord(-60, 60), coord(-60, 60), coord(-60, 60)), Vector3::splat(coord(0, 8)))
@@ -703,8 +651,8 @@ fn tree_with_integers_near_their_limits() {
         check_with::<P, SpatialTreeKD<1>>(corners, sizes);
     }
     fn check_with<P: Number, A: SpatialAcceleration>(corners: [P; 4], sizes: [P; 3]) {
-        let mut tree = SpatialRectOf::<usize, P, 2, A>::new();
-        let mut linear = SpatialRectOf::<usize, P, 2, SpatialLinear>::new();
+        let mut tree = SpatialOf::<usize, P, 2, A>::new();
+        let mut linear = SpatialOf::<usize, P, 2, SpatialLinear>::new();
         let mut value = 0;
         for &x in &corners {
             for &y in &corners {
@@ -735,7 +683,7 @@ fn tree_with_integers_near_their_limits() {
 fn every_precision<A: SpatialAcceleration>() {
     fn check<P: Number, A: SpatialAcceleration>(coord: impl Fn(i64) -> P) {
         let mut rng = Lcg(11);
-        let mut world = SpatialRectOf::<usize, P, 2, A>::new();
+        let mut world = SpatialOf::<usize, P, 2, A>::new();
         let random_rect = |rng: &mut Lcg| {
             let (x, y, w, h) = (rng.range(0, 100), rng.range(0, 100), rng.range(0, 20), rng.range(0, 20));
             Rectangle::new(Vector2::new(coord(x), coord(y)), Vector2::new(coord(w), coord(h)))
@@ -774,7 +722,7 @@ fn every_precision<A: SpatialAcceleration>() {
 #[test]
 fn adaptive_hash_grid_follows_the_size_of_the_entities() {
     let cell_size_for = |size: float, spacing: float| {
-        let mut world = SpatialRectOf::<usize, float, 2, SpatialHashGridAdaptive<16>>::new();
+        let mut world = SpatialOf::<usize, float, 2, SpatialHashGridAdaptive<16>>::new();
         for i in 0..400 {
             let pos = Vector2::new((i % 20) as float * spacing, (i / 20) as float * spacing);
             world.insert(Rectangle::new(pos, Vector2::splat(size)), i);
@@ -788,7 +736,7 @@ fn adaptive_hash_grid_follows_the_size_of_the_entities() {
     assert!(big > 32., "{big}");
 
     // With integer positions too.
-    let mut world = SpatialRectOf::<usize, u16, 2, SpatialHashGridAdaptive<16>>::new();
+    let mut world = SpatialOf::<usize, u16, 2, SpatialHashGridAdaptive<16>>::new();
     for i in 0..400u16 {
         world.insert(Rectangle::new(Vector2::new(i % 20 * 3, i / 20 * 3), Vector2::splat(1)), i as usize);
     }
@@ -800,8 +748,8 @@ fn adaptive_hash_grid_follows_the_size_of_the_entities() {
 /// Changes its acceleration, and still finds the same entities.
 #[test]
 fn adaptive_switches_and_still_finds_the_entities() {
-    let mut world = SpatialRectOf::<usize, float, 2, SpatialAdaptive<16>>::new();
-    let mut linear = SpatialRectOf::<usize, float, 2, SpatialLinear>::new();
+    let mut world = SpatialOf::<usize, float, 2, SpatialAdaptive<16>>::new();
+    let mut linear = SpatialOf::<usize, float, 2, SpatialLinear>::new();
     let mut seen = Vec::new();
     let mut rng = Lcg(3);
     for round in 0..3 {
@@ -846,9 +794,8 @@ fn brute_distance<P: Number, const N: usize>(point: Vector<P, N>, rect: &Rectang
 }
 
 /// The ids by distance to the point, then by slot, checking every entity (only the ones overlapping `view`).
-fn by_distance<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, point: Vector<P, N>, view: Option<Rectangle<P, N>>) -> Vec<GenID<E>>
+fn by_distance<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, point: Vector<P, N>, view: Option<Rectangle<P, N>>) -> Vec<SpatialID<E, P, N>>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
 {
@@ -862,9 +809,8 @@ where
 }
 
 /// The distance from every entity to the point.
-fn distances_to<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, point: Vector<P, N>) -> HashMap<GenID<E>, P>
+fn distances_to<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, point: Vector<P, N>) -> HashMap<SpatialID<E, P, N>, P>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
 {
@@ -899,7 +845,7 @@ fn nearest_first<A: SpatialAcceleration>() {
         // Empty.
         assert_eq!(world.iter_nearest(random_point(&mut rng)).count(), 0, "{name}");
 
-        let mut ids: Vec<_> = (0..150).map(|value| world.insert_with_speed(random_rect(&mut rng), coord(rng.range(0, 3)), value)).collect();
+        let mut ids: Vec<_> = (0..150).map(|value| world.insert(random_rect(&mut rng), value)).collect();
         // Free slots reused.
         for _ in 0..40 {
             world.remove(ids.swap_remove(rng.range(0, ids.len() as i64 - 1) as usize));
@@ -993,7 +939,7 @@ fn nearest_first<A: SpatialAcceleration>() {
 
 fn nearest_first_in_3d<A: SpatialAcceleration>() {
     let mut rng = Lcg(9);
-    let mut world = SpatialRectOf::<usize, i32, 3, A>::new();
+    let mut world = SpatialOf::<usize, i32, 3, A>::new();
     for value in 0..100 {
         let (x, y, z) = (rng.range(-50, 50) as i32, rng.range(-50, 50) as i32, rng.range(-50, 50) as i32);
         world.insert(Rectangle::new(Vector3::new(x, y, z), Vector3::splat(rng.range(0, 5) as i32)), value);
@@ -1008,7 +954,7 @@ fn nearest_first_in_3d<A: SpatialAcceleration>() {
 
 #[test]
 fn nearest_inside_and_far_away() {
-    let mut world = SpatialRect2::<char>::new();
+    let mut world = Spatial2::<char>::new();
     let a = world.insert(rect2(0., 0., 10., 10.), 'a');
     let b = world.insert(rect2(2., 2., 1., 1.), 'b');
     let c = world.insert(rect2(1e6, 0., 1., 1.), 'c');
@@ -1021,7 +967,7 @@ fn nearest_inside_and_far_away() {
 
 #[test]
 fn a_crop_outside_of_the_view_gives_nothing() {
-    let mut world = SpatialRect2i::<u8>::new();
+    let mut world = Spatial2i::<u8>::new();
     let a = world.insert(rect2i(0, 0, 2, 2), 0);
     let b = world.insert(rect2i(-12, -12, 2, 2), 1);
 
@@ -1060,18 +1006,18 @@ fn a_crop_outside_of_the_view_gives_nothing() {
 #[test]
 fn far_entities_are_found() {
     // The rectangle around every entity must still fit in `i32` (the trees compute it).
-    let mut world = SpatialRectOf::<char, i32, 2>::new();
+    let mut world = SpatialOf::<char, i32, 2>::new();
     let far = world.insert(rect2i(i32::MAX - 10, i32::MAX - 10, 5, 5), 'f');
     world.insert(rect2i(0, 0, 1, 1), 'n');
     assert_eq!(ids_in(&world, rect2i(i32::MAX - 20, i32::MAX - 20, 20, 20)), [far]);
     assert_eq!(world.query_point(vec2i(i32::MAX - 8, i32::MAX - 8)).map(|entry| entry.key).collect::<Vec<_>>(), [far]);
     // The nearest search too, while the distances fit in `i32` (manhattan for the integers: the sum of the gaps).
-    let mut world = SpatialRectOf::<char, i32, 2>::new();
+    let mut world = SpatialOf::<char, i32, 2>::new();
     let far = world.insert(rect2i(i32::MAX - 10, 0, 5, 5), 'f');
     let near = world.insert(rect2i(0, 0, 1, 1), 'n');
     assert_eq!(world.iter_nearest(vec2i(0, 0)).map(|entry| entry.key).collect::<Vec<_>>(), [near, far]);
     assert_eq!(world.iter_nearest(vec2i(i32::MAX, 0)).map(|entry| entry.key).collect::<Vec<_>>(), [far, near]);
-    let mut world = SpatialRectOf::<char, i32, 2, SpatialLinear>::new();
+    let mut world = SpatialOf::<char, i32, 2, SpatialLinear>::new();
     let far = world.insert(rect2i(i32::MIN + 10, 0, 5, 5), 'f');
     let near = world.insert(rect2i(0, 0, 1, 1), 'n');
     assert_eq!(world.iter_nearest(vec2i(i32::MIN + 10, 0)).map(|entry| entry.key).collect::<Vec<_>>(), [far, near]);
@@ -1154,34 +1100,36 @@ impl Clear for CountingIndex {
 }
 
 #[test]
-fn every_move_keeps_the_margin() {
+fn a_move_only_updates_the_index_when_the_rectangle_changed() {
     let moves = || MOVES.with(std::cell::Cell::get);
     let mut world = SpatialOf::<u8, int, 2, SpatialCounting>::new();
-    let id = world.insert_with_speed(rect2i(0, 0, 1, 1), 2, 0);
+    let id = world.insert(rect2i(0, 0, 1, 1), 0);
     let start = moves();
-    // Inside the margin: not moved in the index, by `set_rect`, by a moving entry or by `get_entry_move`.
-    world.translate(id, vec2i(1, 0));
+    // The same rectangle: not moved in the index, by `set_rect`, by a moving entry or by `get_entry_move`.
+    world.set_rect(id, rect2i(0, 0, 1, 1));
+    world.translate(id, vec2i(0, 0));
+    world.for_each_move(|mut entry| {
+        entry.move_by(vec2i(0, 0));
+    });
+    world.view_move().get_entry_move(id).unwrap().hitbox_mut().pos = vec2i(0, 0);
+    assert_eq!(moves(), start);
+    // Changed: moved, each time.
+    world.translate(id, vec2i(10, 0));
+    assert_eq!(moves(), start + 1);
     world.for_each_move(|mut entry| {
         entry.move_by(vec2i(0, 1));
     });
-    world.view_move().get_entry_move(id).unwrap().hitbox_mut().pos = vec2i(-1, -1);
-    assert_eq!(moves(), start);
-    // Outside: moved.
-    world.translate(id, vec2i(10, 0));
-    assert_eq!(moves(), start + 1);
-    world.view_move().get_entry_move(id).unwrap().hitbox_mut().pos = vec2i(-20, 0);
     assert_eq!(moves(), start + 2);
-    // A new speed: moved, its margin changed.
-    world.set_speed(id, 5);
+    world.view_move().get_entry_move(id).unwrap().hitbox_mut().pos = vec2i(-20, 0);
     assert_eq!(moves(), start + 3);
     assert_eq!(ids_in(&world, rect2i(-20, 0, 0, 0)), [id]);
-    assert_eq!(ids_in(&world, rect2i(9, 0, 0, 0)), []);
+    assert_eq!(ids_in(&world, rect2i(10, 0, 0, 0)), []);
 }
 
 #[test]
 fn a_custom_generation() {
-    let mut world = SpatialRectOf::<char, i32, 2, SpatialAccelerationDefault, u16>::new();
-    let a: SpatialRectID<char, i32, 2, u16> = world.insert(rect2i(0, 0, 1, 1), 'a');
+    let mut world = SpatialOf::<char, i32, 2, SpatialAccelerationDefault, u16>::new();
+    let a: SpatialID<char, i32, 2, u16> = world.insert(rect2i(0, 0, 1, 1), 'a');
     world.remove(a);
     let b = world.insert(rect2i(5, 5, 1, 1), 'b');
     assert_eq!(b.index(), a.index());
@@ -1203,7 +1151,7 @@ type DenseWorld = SpatialOf<
 #[test]
 fn dense_spatial_storage_keeps_queries_and_moves_keyed_by_slot() {
     let mut world = DenseWorld::new();
-    let a = world.insert_with_speed(rect2i(0, 0, 2, 2), 1, 10);
+    let a = world.insert(rect2i(0, 0, 2, 2), 10);
     let b = world.insert(rect2i(10, 0, 2, 2), 20);
     let c = world.insert(rect2i(20, 0, 2, 2), 30);
     assert_eq!(world.remove(b).unwrap().value, 20);

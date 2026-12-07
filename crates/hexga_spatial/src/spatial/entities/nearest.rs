@@ -10,9 +10,8 @@ use super::*;
 type Hitbox<P, const N: usize> = Rectangle<P, N>;
 
 /// The largest side of the first stored entity, to choose the size of the first search.
-fn first_radius<E, P, const N: usize, Gen>(entities: &impl GenStorage<E, Gen>) -> Option<P>
+fn first_radius<E, P, const N: usize, Gen>(entities: &impl GenStorage<SpatialEntity<E, P, N>, Gen>) -> Option<P>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     Gen: GenerationalIndex,
 {
@@ -34,9 +33,8 @@ where
 }
 
 /// The distance from the entity to the target, and its rectangle.
-fn entity_distance<E, P, const N: usize, Q>(entity: &E, target: &Q) -> (P, Rectangle<P, N>)
+fn entity_distance<E, P, const N: usize, Q>(entity: &SpatialEntity<E, P, N>, target: &Q) -> (P, Rectangle<P, N>)
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     Hitbox<P, N>: Distance<Q, Output = P>,
 {
@@ -44,12 +42,12 @@ where
 }
 
 /// The entities of a view or of a spatial, by ref: their keys are their ids.
-pub struct SpatialEntitiesNearestRef<'b, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
+pub struct SpatialEntitiesNearestRef<'b, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
 where
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     spatial: &'b SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     area: ViewArea<P, N>,
@@ -60,20 +58,19 @@ where
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     pub(super) fn new(spatial: &'b SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>) -> Self {
         Self { spatial, area }
     }
 }
 
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<GenIDOf<E, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     fn nearest_len(&self) -> usize {
         if self.area.is_nothing() { 0 } else { self.spatial.entities.len() }
@@ -84,11 +81,11 @@ where
     fn nearest_view(&self) -> Option<Rectangle<P, N>> {
         self.area.view()
     }
-    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<E, Gen>> {
+    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
         let entities = &self.spatial.entities;
         query_slots(&self.spatial.index, entities.slot_count(), area).filter_map(move |slot| entities.get_from_index(slot).map(|_| entities.index_to_id(slot)))
     }
-    fn nearest_distance<Q>(&self, id: GenIDOf<E, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
+    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {
@@ -97,17 +94,16 @@ where
 }
 
 /// By ref: every entry is given once, nothing is removed.
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<GenIDOf<E, Gen>> for SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type Item = SpatialEntryRef<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
+    type Item = SpatialEntryRef<'b, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>;
 
-    fn nearest_take(&mut self, id: GenIDOf<E, Gen>) -> Option<Self::Item> {
+    fn nearest_take(&mut self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>) -> Option<Self::Item> {
         let spatial = self.spatial;
         get_in_area(spatial, self.area, id)
     }
@@ -118,7 +114,7 @@ pub(super) struct SlotSource<'b, E, P, const N: usize, I, Gen, Storage> {
     entities: &'b Storage,
     index: &'b I,
     area: ViewArea<P, N>,
-    entity: PhantomData<fn() -> (E, Gen)>,
+    entity: PhantomData<fn() -> (SpatialEntity<E, P, N>, Gen)>,
 }
 
 impl<'b, E, P, const N: usize, I, Gen, Storage> SlotSource<'b, E, P, N, I, Gen, Storage> {
@@ -129,11 +125,10 @@ impl<'b, E, P, const N: usize, I, Gen, Storage> SlotSource<'b, E, P, N, I, Gen, 
 
 impl<'b, E, P, const N: usize, I, Gen, Storage> SpatialNearestSource<usize, Hitbox<P, N>, P, N> for SlotSource<'b, E, P, N, I, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     I: SpatialIndexQuery<usize, P, N>,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     fn nearest_len(&self) -> usize {
         if self.area.is_nothing() { 0 } else { self.entities.len() }
@@ -156,12 +151,12 @@ where
 }
 
 /// The entities of a mutable view or of a spatial, by mut: their keys are their slots.
-pub struct SpatialEntitiesNearestMut<'b, E: 'b, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
+pub struct SpatialEntitiesNearestMut<'b, E: 'b, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
 where
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen> + 'b,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen> + 'b,
 {
     entities: Storage::DisjointMut<'b>,
     index: &'b A::Index<P, N>,
@@ -173,11 +168,11 @@ where
 
 impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N> + 'b,
+    SpatialEntity<E, P, N>: 'b,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen> + 'b,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen> + 'b,
 {
     pub(super) fn new(spatial: &'b mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>) -> Self {
         let (len, slot_count, first_radius) = (spatial.entities.len(), spatial.entities.slot_count(), first_radius(&spatial.entities));
@@ -195,11 +190,11 @@ where
 
 impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<usize, Hitbox<P, N>, P, N> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N> + 'b,
+    SpatialEntity<E, P, N>: 'b,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen> + 'b,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen> + 'b,
 {
     fn nearest_len(&self) -> usize {
         self.len
@@ -223,13 +218,13 @@ where
 }
 impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<usize> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N> + 'b,
+    SpatialEntity<E, P, N>: 'b,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen> + 'b,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen> + 'b,
 {
-    type Item = SpatialEntryMut<'b, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
+    type Item = SpatialEntryMut<'b, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>;
 
     fn nearest_take(&mut self, slot: usize) -> Option<Self::Item> {
         self.entities.get_mut_from_index(slot).map(entry_mut)
@@ -237,12 +232,12 @@ where
 }
 
 /// The entities of a spatial, moved out: their keys are their slots.
-pub struct SpatialEntitiesIntoNearest<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<E, Gen>>
+pub struct SpatialEntitiesIntoNearest<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
 where
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     spatial: SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
 }
@@ -252,7 +247,7 @@ where
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     pub(super) fn new(spatial: SpatialEntitiesOf<E, P, N, A, Gen, Storage>) -> Self {
         Self { spatial }
@@ -261,11 +256,10 @@ where
 
 impl<E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<usize, Hitbox<P, N>, P, N> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     fn nearest_len(&self) -> usize {
         self.spatial.entities.len()
@@ -288,13 +282,12 @@ where
 }
 impl<E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<usize> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
 where
-    E: ISpatialEntity<P, N>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
-    Storage: GenStorage<E, Gen>,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type Item = SpatialEntry<GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>;
+    type Item = SpatialEntry<GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>;
 
     fn nearest_take(&mut self, slot: usize) -> Option<Self::Item> {
         // The index still has it, but it is never given twice.

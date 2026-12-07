@@ -11,8 +11,7 @@ Spatial containers in N dimensions (2d, 3d, 4d, ... nd):
 - `Grid`: a value for each cell of a rectangle, stored in a vector.
 - `InfiniteGrid`: a value at any position (an empty position has none), stored in chunks by default
   (`InfiniteStorageChunk`, `InfiniteStorageHashMap`, `InfiniteStorageSpanningFromOrigin`).
-- `SpatialRect`: entities (a rectangle and a value) with an id, quickly found in a rectangle.
-- `Spatial`: the same for entities that move often: their speed is a margin around them, so most moves don't update the index.
+- `Spatial`: entities (a rectangle and a value) with an id, quickly found in a rectangle.
 
 They share the same interface: a query is a view, cropped to a rectangle (`Crop`), then iterated (`IntoIterator`).
 `ISpatialGetView` gives a read only view, `ISpatialGetViewMut` a view whose values can change, and `ISpatialGetViewMove`
