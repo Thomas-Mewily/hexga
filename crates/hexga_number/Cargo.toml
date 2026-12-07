@@ -9,7 +9,7 @@ edition.workspace = true
 readme = "README.md"
 
 keywords = ["math", "number"]
-description = "Provide basic trait and constant for number, and the macro map_on!."
+description = "Basic trait and constant for number, and the macro map_on! for number, integer, float... !"
 categories = ["mathematics", "rust-patterns"]
 
 [features]

@@ -146,5 +146,11 @@ impl EventHandler<AppEvent> for MyApp {
 }
 
 fn main() {
+    /*
+    for i in (10.degree()..=20.degree()).into_iter_step(1.degree())
+    {
+        println!("{}", i);
+    }
+    */
     MyApp::run_with_param(MyApp::new, AppParam::default()).expect("failed to run triangle example");
 }

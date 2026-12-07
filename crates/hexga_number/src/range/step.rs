@@ -9,14 +9,10 @@ pub trait IteratorStep {
     type Step;
     type Item;
 
-    /// The next value, then moves `step` forward.
-    ///
-    /// A negative step takes the next value from the end and moves backward: `next_step(-step)` is the `next_back` of a [`DoubleEndedIterator`].
-    ///
-    /// Named `next_step` and not `next`: [`StepWith`] implements both [`Iterator`] and this trait, a second `next` would make `.next()` ambiguous.
-    fn next_step(&mut self, step: Self::Step) -> Option<Self::Item>;
+    /// Return the value, and the unconsummed step
+    fn next_step(&mut self, step: Self::Step) -> Option<(Self::Item, Self::Step)>;
 
-    /// An [`Iterator`] that always moves `step` forward. A zero step gives an empty iterator (not well defined).
+    /// An [`Iterator`] that always moves `step` forward. A zero step gives the same value forever.
     fn step_with(self, step: Self::Step) -> StepWith<Self>
     where
         Self: Sized,
@@ -39,10 +35,11 @@ where
 {
     type Step = I::Step;
     type Item = I::Item;
-    fn next_step(&mut self, step: Self::Step) -> Option<Self::Item> {
+    fn next_step(&mut self, step: Self::Step) -> Option<(Self::Item, Self::Step)> {
         (**self).next_step(step)
     }
 }
+
 /// Converts into an [`IteratorStep`], like [`IntoIterator`].
 pub trait IntoIteratorStep {
     type Step;
@@ -50,22 +47,22 @@ pub trait IntoIteratorStep {
     type IntoIterStep: IteratorStep<Step = Self::Step, Item = Self::Item>;
 
     /// An iterator that takes the step on each call.
-    fn iter_step(self) -> Self::IntoIterStep;
+    fn into_iter_step(self) -> Self::IntoIterStep;
 
-    /// An [`Iterator`] that always moves `step` forward. A zero step gives an empty iterator (not well defined).
-    fn iter_step_with(self, step: Self::Step) -> StepWith<Self::IntoIterStep>
+    /// An [`Iterator`] that always moves `step` forward. A zero step gives the same value forever.
+    fn into_iter_step_with(self, step: Self::Step) -> StepWith<Self::IntoIterStep>
     where
         Self: Sized,
     {
-        self.iter_step().step_with(step)
+        self.into_iter_step().step_with(step)
     }
     /// An [`Iterator`] that always moves one forward.
-    fn iter_step_by_one(self) -> StepWith<Self::IntoIterStep>
+    fn into_iter_step_by_one(self) -> StepWith<Self::IntoIterStep>
     where
         Self: Sized,
         Self::Step: One,
     {
-        self.iter_step().step_by_one()
+        self.into_iter_step().step_by_one()
     }
 }
 impl<I> IntoIteratorStep for I
@@ -75,7 +72,7 @@ where
     type Step = I::Step;
     type Item = I::Item;
     type IntoIterStep = I;
-    fn iter_step(self) -> Self::IntoIterStep {
+    fn into_iter_step(self) -> Self::IntoIterStep {
         self
     }
 }
@@ -106,28 +103,22 @@ where
 impl<I> Iterator for StepWith<I>
 where
     I: IteratorStep,
-    I::Step: Clone,
+    I::Step: Copy,
 {
     type Item = I::Item;
     fn next(&mut self) -> Option<Self::Item> {
-        self.iter.next_step(self.step.clone())
+        self.next_step(self.step).map(|(item, _remaning)| item)
     }
 }
 /// Steps with `-step`: only when the step can be negative, so not for unsigned integers.
 impl<I> DoubleEndedIterator for StepWith<I>
 where
     I: IteratorStep,
-    I::Step: Clone + Neg<Output = I::Step>,
+    I::Step: Copy + Neg<Output = I::Step>,
 {
     fn next_back(&mut self) -> Option<Self::Item> {
-        self.iter.next_step(-self.step.clone())
+        self.next_step(-self.step).map(|(item, _remaning)| item)
     }
-}
-impl<I> FusedIterator for StepWith<I>
-where
-    I: IteratorStep,
-    I::Step: Clone,
-{
 }
 impl<I> IteratorStep for StepWith<I>
 where
@@ -135,11 +126,12 @@ where
 {
     type Step = I::Step;
     type Item = I::Item;
-    fn next_step(&mut self, step: Self::Step) -> Option<Self::Item> {
+    fn next_step(&mut self, step: Self::Step) -> Option<(Self::Item, Self::Step)> {
         self.iter.next_step(step)
     }
 }
 
+/*
 // Todo : Remove once the Step trait will be stabilized
 pub trait IterStepMax: Unit + One {
     // Using Range, last value is excluded
@@ -148,7 +140,12 @@ pub trait IterStepMax: Unit + One {
     }
 }
 impl<U> IterStepMax for U where U: Unit + One {}
+*/
 
+
+
+
+/*
 pub trait IterStepDefault: RangeDefault
 where
     Range<Self>: IntoIteratorStep,
@@ -162,9 +159,12 @@ where
     Range<T>: IntoIteratorStep,
 {
     fn step(step: <Range<Self> as IntoIteratorStep>::Step) -> StepWith<<Range<Self> as IntoIteratorStep>::IntoIterStep> {
-        (Self::RANGE_MIN..Self::RANGE_MAX).iter_step_with(step)
+        (Self::RANGE_MIN..Self::RANGE_MAX).into_iter_step_with(step)
     }
 }
+*/
+
+/*
 pub trait IterStepDefaultInclusive: RangeDefault
 where
     RangeInclusive<Self>: IntoIteratorStep,
@@ -178,9 +178,10 @@ where
     RangeInclusive<T>: IntoIteratorStep,
 {
     fn step_inclusive(step: <RangeInclusive<Self> as IntoIteratorStep>::Step) -> StepWith<<RangeInclusive<Self> as IntoIteratorStep>::IntoIterStep> {
-        (Self::RANGE_MIN..=Self::RANGE_MAX).iter_step_with(step)
+        (Self::RANGE_MIN..=Self::RANGE_MAX).into_iter_step_with(step)
     }
 }
+    */
 
 /// Steps over `idx..end`: a value is given when a whole step from it still fits before `end`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -202,22 +203,19 @@ where
     type Item = U;
 
     /// A negative step takes from the end.
-    fn next_step(&mut self, step: U) -> Option<U> {
+    fn next_step(&mut self, step: U) -> Option<(U, U)> {
         if step.inner_value() < U::ZERO.inner_value() {
             return self.next_back_step(step);
         }
         let val = self.idx;
+        if val.inner_value() >= self.end.inner_value() {
+            return None;
+        }
         if val.inner_value() > (self.end - step).inner_value() {
             return None;
         }
         self.idx += step;
-
-        match U::Precision::PRIMITIVE_TYPE {
-            NumberType::IntegerUnsigned | NumberType::IntegerSigned => Some(val),
-            // Reached the limit of floating-point precision
-            NumberType::Float => (self.idx != val).then_some(val),
-            NumberType::Bool => unreachable!(),
-        }
+        Some((val, U::ZERO))
     }
 }
 impl<U> RangeStep<U>
@@ -225,28 +223,22 @@ where
     U: Unit,
 {
     /// `step` is negative.
-    fn next_back_step(&mut self, step: U) -> Option<U> {
+    fn next_back_step(&mut self, step: U) -> Option<(U, U)> {
         let end = self.end;
         let val = end + step;
         if val.inner_value() >= self.idx.inner_value() {
             self.end = val;
-            return match U::Precision::PRIMITIVE_TYPE {
-                NumberType::IntegerUnsigned | NumberType::IntegerSigned => Some(val),
-                // Reached the limit of floating-point precision
-                NumberType::Float => (self.end != end).then_some(val),
-                NumberType::Bool => unreachable!(),
-            };
+            return Some((val, U::ZERO));
+        }
+        if end.inner_value() <= self.idx.inner_value() {
+            return None;
         }
         match U::Precision::PRIMITIVE_TYPE {
             NumberType::IntegerUnsigned | NumberType::IntegerSigned => None,
             // Less than a step is left: stops at the first value
             NumberType::Float => {
-                if self.end.inner_value() > self.idx.inner_value() {
-                    self.end = self.idx;
-                    Some(self.idx)
-                } else {
-                    None
-                }
+                self.end = self.idx;
+                Some((self.idx, U::ZERO))
             }
             NumberType::Bool => unreachable!(),
         }
@@ -260,7 +252,7 @@ where
     type Step = U;
     type Item = U;
     type IntoIterStep = RangeStep<U>;
-    fn iter_step(self) -> Self::IntoIterStep {
+    fn into_iter_step(self) -> Self::IntoIterStep {
         RangeStep { idx: self.start, end: self.end }
     }
 }
@@ -271,8 +263,8 @@ where
     type Step = U;
     type Item = U;
     type IntoIterStep = RangeStep<U>;
-    fn iter_step(self) -> Self::IntoIterStep {
-        (U::RANGE_MIN..self.end).iter_step()
+    fn into_iter_step(self) -> Self::IntoIterStep {
+        (U::RANGE_MIN..self.end).into_iter_step()
     }
 }
 
@@ -300,7 +292,7 @@ where
     type Item = U;
 
     /// A negative step takes from the end.
-    fn next_step(&mut self, step: U) -> Option<U> {
+    fn next_step(&mut self, step: U) -> Option<(U, U)> {
         if step.inner_value() < U::ZERO.inner_value() {
             return self.next_back_step(step);
         }
@@ -310,7 +302,7 @@ where
         let val = self.idx;
         if val.inner_value() == self.end.inner_value() {
             self.exhausted = true;
-            return Some(val);
+            return Some((val, U::ZERO));
         }
         if val.inner_value() > self.end.inner_value() {
             return None;
@@ -320,16 +312,12 @@ where
         match U::Precision::PRIMITIVE_TYPE {
             NumberType::IntegerUnsigned | NumberType::IntegerSigned => {
                 self.idx = next;
-                Some(val)
+                Some((val, U::ZERO))
             }
             NumberType::Float => {
-                // Reached the limit of floating-point precision
-                if next == val {
-                    return None;
-                }
                 // Past the end: the end is the next value
                 self.idx = if next.inner_value() > self.end.inner_value() { self.end } else { next };
-                Some(val)
+                Some((val, U::ZERO))
             }
             NumberType::Bool => unreachable!(),
         }
@@ -340,14 +328,14 @@ where
     U: Unit,
 {
     /// `step` is negative.
-    fn next_back_step(&mut self, step: U) -> Option<U> {
+    fn next_back_step(&mut self, step: U) -> Option<(U, U)> {
         if self.exhausted {
             return None;
         }
         let val = self.end;
         if val.inner_value() == self.idx.inner_value() {
             self.exhausted = true;
-            return Some(val);
+            return Some((val, U::ZERO));
         }
         if val.inner_value() < self.idx.inner_value() {
             return None;
@@ -357,16 +345,12 @@ where
         match U::Precision::PRIMITIVE_TYPE {
             NumberType::IntegerUnsigned | NumberType::IntegerSigned => {
                 self.end = prev;
-                Some(val)
+                Some((val, U::ZERO))
             }
             NumberType::Float => {
-                // Reached the limit of floating-point precision
-                if prev == val {
-                    return None;
-                }
                 // Before the start: the start is the next value
                 self.end = if prev.inner_value() < self.idx.inner_value() { self.idx } else { prev };
-                Some(val)
+                Some((val, U::ZERO))
             }
             NumberType::Bool => unreachable!(),
         }
@@ -380,8 +364,8 @@ where
     type Step = U;
     type Item = U;
     type IntoIterStep = RangeStepInclusive<U>;
-    fn iter_step(self) -> Self::IntoIterStep {
-        (self.start..=U::RANGE_MAX).iter_step()
+    fn into_iter_step(self) -> Self::IntoIterStep {
+        (self.start..=U::RANGE_MAX).into_iter_step()
     }
 }
 impl<U> IntoIteratorStep for RangeInclusive<U>
@@ -391,7 +375,7 @@ where
     type Step = U;
     type Item = U;
     type IntoIterStep = RangeStepInclusive<U>;
-    fn iter_step(self) -> Self::IntoIterStep {
+    fn into_iter_step(self) -> Self::IntoIterStep {
         let (idx, end) = self.into_inner();
         RangeStepInclusive { idx, end, exhausted: false }
     }
@@ -403,8 +387,8 @@ where
     type Step = U;
     type Item = U;
     type IntoIterStep = RangeStepInclusive<U>;
-    fn iter_step(self) -> Self::IntoIterStep {
-        (U::RANGE_MIN..=self.end).iter_step()
+    fn into_iter_step(self) -> Self::IntoIterStep {
+        (U::RANGE_MIN..=self.end).into_iter_step()
     }
 }
 
@@ -421,91 +405,117 @@ mod range_test {
 
     #[test]
     fn custom_step() {
-        let mut it = (0..10).iter_step();
-        assert_eq!(it.next_step(1), Some(0));
-        assert_eq!(it.next_step(3), Some(1));
-        assert_eq!(it.next_step(2), Some(4));
-        // 6 + 5 is past the end, a smaller step still fits
+        let mut it = (0..10).into_iter_step();
+        assert_eq!(it.next_step(1), Some((0, 0)));
+        assert_eq!(it.next_step(3), Some((1, 0)));
+        assert_eq!(it.next_step(2), Some((4, 0)));
+        // 6 + 5 is past the end: nothing is given
         assert_eq!(it.next_step(5), None);
-        assert_eq!(it.next_step(4), Some(6));
+        assert_eq!(it.next_step(4), Some((6, 0)));
         assert_eq!(it.next_step(1), None);
     }
 
     #[test]
     fn custom_step_back() {
-        let mut it = (0..=10).iter_step();
-        assert_eq!(it.next_step(-3), Some(10));
-        assert_eq!(it.next_step(-1), Some(7));
-        assert_eq!(it.next_step(2), Some(0));
-        assert_eq!(it.next_step(4), Some(2));
-        assert_eq!(it.next_step(-4), Some(6));
+        let mut it = (0..=10).into_iter_step();
+        assert_eq!(it.next_step(-3), Some((10, 0)));
+        assert_eq!(it.next_step(-1), Some((7, 0)));
+        assert_eq!(it.next_step(2), Some((0, 0)));
+        assert_eq!(it.next_step(4), Some((2, 0)));
+        assert_eq!(it.next_step(-4), Some((6, 0)));
         assert_eq!(it.next_step(1), None);
     }
 
     #[test]
+    fn custom_step_back_too_big() {
+        let mut it = (0..10).into_iter_step();
+        assert_eq!(it.next_step(-4), Some((6, 0)));
+        assert_eq!(it.next_step(-4), Some((2, 0)));
+        // 2 is left toward the start, but a whole step does not fit: nothing is given
+        assert_eq!(it.next_step(-4), None);
+        assert_eq!(it.next_step(-2), Some((0, 0)));
+        assert_eq!(it.next_step(-1), None);
+    }
+
+    #[test]
+    fn zero_step() {
+        let mut it = (0..3).into_iter_step();
+        assert_eq!(it.next_step(0), Some((0, 0)));
+        assert_eq!(it.next_step(0), Some((0, 0)));
+        assert_eq!(it.next_step(1), Some((0, 0)));
+        assert_eq!((0..0).into_iter_step().next_step(0), None);
+        assert_eq!((0..=3).into_iter_step_with(0).take(3).to_vec(), vec![0, 0, 0]);
+        assert_eq!((0.5..1.0).into_iter_step_with(0.0).take(2).to_vec(), vec![0.5, 0.5]);
+        // The last value of an inclusive range is given once
+        let mut it = (3..=3).into_iter_step();
+        assert_eq!(it.next_step(0), Some((3, 0)));
+        assert_eq!(it.next_step(0), None);
+    }
+
+    #[test]
     fn step_with_is_still_custom() {
-        let mut it = (0..10).iter_step_with(2);
+        let mut it = (0..10).into_iter_step_with(2);
         assert_eq!(it.next(), Some(0));
-        assert_eq!(it.next_step(5), Some(2));
+        assert_eq!(it.next_step(5), Some((2, 0)));
         assert_eq!(it.next(), Some(7));
         assert_eq!(it.next(), None);
     }
 
     #[test]
     fn step_by_one() {
-        assert_eq!((3..6).iter_step().step_by_one().to_vec(), vec![3, 4, 5]);
-        assert_eq!((3..6).iter_step_by_one().to_vec(), vec![3, 4, 5]);
-        assert_eq!(<u8 as IterStepMax>::iter(3).to_vec(), vec![0, 1, 2]);
+        assert_eq!((3..6).into_iter_step().step_by_one().to_vec(), vec![3, 4, 5]);
+        assert_eq!((3..6).into_iter_step_by_one().to_vec(), vec![3, 4, 5]);
+        //assert_eq!(<u8 as IterStepMax>::iter(3).to_vec(), vec![0, 1, 2]);
     }
 
     #[test]
     fn range_inclusive_to_the_max() {
-        assert_eq!((250..=u8::MAX).iter_step_by_one().to_vec(), vec![250, 251, 252, 253, 254, 255]);
+        assert_eq!((250..=u8::MAX).into_iter_step_by_one().to_vec(), vec![250, 251, 252, 253, 254, 255]);
     }
 
     #[test]
     fn range() {
-        assert_eq!((-2..5).iter_step_with(1).to_vec(), vec![-2, -1, 0, 1, 2, 3, 4]);
+        assert_eq!((-2..5).into_iter_step_with(1).to_vec(), vec![-2, -1, 0, 1, 2, 3, 4]);
     }
 
     #[test]
     fn range_rev() {
-        assert_eq!((-2..5).iter_step_with(1).rev().to_vec(), vec![4, 3, 2, 1, 0, -1, -2]);
+        assert_eq!((-2..5).into_iter_step_with(1).rev().to_vec(), vec![4, 3, 2, 1, 0, -1, -2]);
     }
 
     #[test]
     fn range_inclusive() {
-        assert_eq!((-2..=5).iter_step_with(1).to_vec(), vec![-2, -1, 0, 1, 2, 3, 4, 5]);
+        assert_eq!((-2..=5).into_iter_step_with(1).to_vec(), vec![-2, -1, 0, 1, 2, 3, 4, 5]);
     }
 
     #[test]
     fn range_inclusive_rev() {
-        assert_eq!((-2..=5).iter_step_with(1).rev().to_vec(), vec![5, 4, 3, 2, 1, 0, -1, -2]);
+        assert_eq!((-2..=5).into_iter_step_with(1).rev().to_vec(), vec![5, 4, 3, 2, 1, 0, -1, -2]);
     }
 
     #[test]
     fn range_float() {
-        assert_eq!((0.5..2.5).iter_step_with(1.).to_vec(), vec![0.5, 1.5]);
+        assert_eq!((0.5..2.5).into_iter_step_with(1.).to_vec(), vec![0.5, 1.5]);
     }
 
     #[test]
     fn range_rev_float() {
-        assert_eq!((0.5..2.5).iter_step_with(1.).rev().to_vec(), vec![1.5, 0.5]);
+        assert_eq!((0.5..2.5).into_iter_step_with(1.).rev().to_vec(), vec![1.5, 0.5]);
     }
 
     #[test]
     fn range_inclusive_float() {
-        assert_eq!((0.5..=2.5).iter_step_with(1.).to_vec(), vec![0.5, 1.5, 2.5]);
+        assert_eq!((0.5..=2.5).into_iter_step_with(1.).to_vec(), vec![0.5, 1.5, 2.5]);
     }
 
     #[test]
     fn range_inclusive_rev_float() {
-        assert_eq!((0.5..=2.5).iter_step_with(1.).rev().to_vec(), vec![2.5, 1.5, 0.5]);
+        assert_eq!((0.5..=2.5).into_iter_step_with(1.).rev().to_vec(), vec![2.5, 1.5, 0.5]);
     }
 
     #[test]
     fn range_float_2() {
-        let values = (0.0..1.0).iter_step_with(0.3).to_vec();
+        let values = (0.0..1.0).into_iter_step_with(0.3).to_vec();
         assert_eq!(values.len(), 3);
         assert_eq!(values[0], 0.0);
         assert!(values.last().copied().unwrap() <= 0.95);
@@ -513,7 +523,7 @@ mod range_test {
 
     #[test]
     fn range_rev_float_2() {
-        let values = (0.0..1.0f32).iter_step_with(0.3).rev().to_vec();
+        let values = (0.0..1.0f32).into_iter_step_with(0.3).rev().to_vec();
         assert_eq!(values.len(), 4);
         assert!((values[0] - 0.7).abs() <= 0.00001);
         assert_eq!(values.last().copied().unwrap(), 0.);
@@ -521,7 +531,7 @@ mod range_test {
 
     #[test]
     fn range_inclusive_float_2() {
-        let values = (0.0..=1.0).iter_step_with(0.3).to_vec();
+        let values = (0.0..=1.0).into_iter_step_with(0.3).to_vec();
         assert_eq!(values.len(), 5);
         assert_eq!(values[0], 0.0);
         assert_eq!(values.last().copied().unwrap(), 1.0);
@@ -529,7 +539,7 @@ mod range_test {
 
     #[test]
     fn range_inclusive_rev_float_2() {
-        let values = (0.0..=1.0).iter_step_with(0.3).rev().to_vec();
+        let values = (0.0..=1.0).into_iter_step_with(0.3).rev().to_vec();
         assert_eq!(values.len(), 5);
         assert_eq!(values[0], 1.0);
         assert_eq!(values.last().copied().unwrap(), 0.);

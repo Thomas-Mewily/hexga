@@ -860,7 +860,7 @@ where
         let end = begin + rect.size[axis];
         let step = rect.size[axis] / nb.inner_value();
 
-        let cuts = (begin..=end).iter_step_with(step);
+        let cuts = (begin..=end).into_iter_step_with(step);
 
         cuts.clone().zip(cuts.skip(1)).map(move |(x0, x1)| {
             let mut r = rect;
