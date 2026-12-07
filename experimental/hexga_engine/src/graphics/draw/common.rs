@@ -89,7 +89,7 @@ impl Drawable for DrawQuad {
             vertex(max.x, max.y, 1., 0.),
             vertex(min.x, max.y, 0., 0.),
         ];
-        renderer.with_texture(self.texture.clone(), |r| r.geometry(&vertices, &[0, 1, 2, 0, 2, 3]));
+        renderer.with_texture(self.texture.clone_handle(), |r| r.geometry(&vertices, &[0, 1, 2, 0, 2, 3]));
     }
 }
 

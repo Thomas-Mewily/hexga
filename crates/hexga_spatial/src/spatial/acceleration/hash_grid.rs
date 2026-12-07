@@ -160,7 +160,7 @@ impl<P: Number, const EVERY: usize> SpatialHashGridPolicyOf<P> for SpatialHashGr
 /// The [`SpatialIndex`] of [`SpatialHashGridOf`]: the slots of the entities touching each cell.
 pub struct HashGridIndex<P: Number, const N: usize, Policy: SpatialHashGridPolicy = SpatialHashGridPolicyConst> {
     cell_size: Policy::Of<P>,
-    cells: HashMap<[i64; N], Vec<usize>>,
+    cells: HashMap<VecI<N>, Vec<usize>>,
     /// The entities spanning too many cells.
     big: Vec<usize>,
     /// Only for an adaptive size ([`SpatialHashGridPolicyOf::adapt_every`]): the rectangle of each slot, to build the index again.
@@ -171,7 +171,7 @@ pub struct HashGridIndex<P: Number, const N: usize, Policy: SpatialHashGridPolic
 }
 
 /// The cells touched by a rectangle, both ends included: `cell_of` of its start, and of its end.
-type CellRange<const N: usize> = Rectangle<i64, N>;
+type CellRange<const N: usize> = Rectangle<int, N>;
 
 /// The number of cells, saturating. `0` when empty.
 fn cell_count<const N: usize>(range: &CellRange<N>) -> u64 {
@@ -181,9 +181,11 @@ fn cell_count<const N: usize>(range: &CellRange<N>) -> u64 {
 }
 
 /// Every cell, the first axis first.
-fn for_each_cell<const N: usize>(range: &CellRange<N>, f: impl FnMut([i64; N])) {
+fn for_each_cell<const N: usize>(range: &CellRange<N>, mut f: impl FnMut(VecI<N>)) {
     let end = range.pos + range.size;
-    RangeIter::new(std::array::from_fn(|axis| range.pos[axis]), std::array::from_fn(|axis| end[axis])).for_each(f);
+    // `RangeIter` is in `i64`: the cells, clamped by `LIMIT`, fit back in `int`.
+    RangeIter::new(std::array::from_fn(|axis| range.pos[axis] as i64), std::array::from_fn(|axis| end[axis] as i64))
+        .for_each(|cell: [i64; N]| f(Vector::from(cell.map(|c| c as int))));
 }
 
 /// `a` is better than `b` by at least 10%: costs as `(numerator, denominator)`.
@@ -198,8 +200,8 @@ where
 {
     /// An entity touching more cells than this is checked by every query instead.
     pub const MAX_CELLS: u64 = 256;
-    /// The cells are clamped from `-LIMIT` to `LIMIT`: the size of a [`CellRange`] can't overflow.
-    const LIMIT: i64 = 1 << 62;
+    /// The cells are clamped from `-LIMIT` to `LIMIT`: the size of a [`CellRange`] can't overflow [`int`].
+    const LIMIT: i64 = (int::MAX / 2) as i64;
 
     /// An empty index, with cells of this size.
     pub fn new(cell_size: Policy::Of<P>) -> Self {
@@ -219,14 +221,14 @@ where
     }
 
     /// The cells holding at least one entity, in any order, with their number of entities: to debug or draw it.
-    pub fn cells(&self) -> impl Iterator<Item = (Vector<i64, N>, usize)> + '_ {
-        self.cells.iter().map(|(cell, slots)| (Vector::from(*cell), slots.len()))
+    pub fn cells(&self) -> impl Iterator<Item = (VecI<N>, usize)> + '_ {
+        self.cells.iter().map(|(cell, slots)| (*cell, slots.len()))
     }
     /// The rectangle of a cell, in the unit of the coordinates. Can overflow for a cell far away (a clamped one):
     /// to debug or draw it.
-    pub fn cell_rect(&self, cell: Vector<i64, N>) -> Rectangle<P, N> {
+    pub fn cell_rect(&self, cell: VecI<N>) -> Rectangle<P, N> {
         let size = self.cell_size();
-        Rectangle::new(Vector::from(std::array::from_fn(|axis| <P as CastFrom<i64>>::cast_from(cell[axis]) * size)), Vector::splat(size))
+        Rectangle::new(Vector::from(std::array::from_fn(|axis| <P as CastFrom<i64>>::cast_from(cell[axis] as i64) * size)), Vector::splat(size))
     }
     /// The number of entities spanning more than [`Self::MAX_CELLS`] cells: checked by every query.
     pub fn big_len(&self) -> usize {
@@ -236,7 +238,7 @@ where
     /// The cell containing the coordinate: `floor(value / cell_size)`, computed in `P`, clamped.
     #[cfg(test)]
     #[allow(unused)]
-    pub(crate) fn cell_of(&self, value: P) -> i64 {
+    pub(crate) fn cell_of(&self, value: P) -> int {
         Self::cell_of_with(value, self.cell_size())
     }
 
@@ -244,7 +246,7 @@ where
     ///
     /// Only needs to be monotonic (never decreasing): then the cells of two overlapping rectangles overlap too,
     /// so a query never misses an entity, even when a float is rounded or a cell is clamped.
-    fn cell_of_with(value: P, size: P) -> i64 {
+    fn cell_of_with(value: P, size: P) -> int {
         // Rounded toward zero by the division for an integer, exact for a float.
         let quotient = value / size;
 
@@ -252,10 +254,10 @@ where
         // neither, and gives the cell `0`.
         let approx: f64 = quotient.cast_into();
         if approx >= Self::LIMIT as f64 {
-            return Self::LIMIT;
+            return Self::LIMIT as int;
         }
         if approx <= -Self::LIMIT as f64 {
-            return -Self::LIMIT;
+            return -Self::LIMIT as int;
         }
 
         // Rounded toward zero: exact for an integer, truncated for a float.
@@ -271,7 +273,8 @@ where
             rounded > quotient
         };
         let cell = if down { cell - 1 } else { cell };
-        Ord::clamp(cell, -Self::LIMIT, Self::LIMIT)
+        // Inside `int` once clamped.
+        Ord::clamp(cell, -Self::LIMIT, Self::LIMIT) as int
     }
 
     fn range_with(rect: &Rectangle<P, N>, size: P) -> CellRange<N> {
@@ -419,7 +422,7 @@ where
         if cell_count(&range) > self.cells.len() as u64 {
             for (cell, slots) in &self.cells {
                 *work += 1;
-                if range.is_point_inside(Vector::from(*cell)) {
+                if range.is_point_inside(*cell) {
                     *work += slots.len();
                     slots.iter().for_each(|&slot| candidate(slot));
                 }

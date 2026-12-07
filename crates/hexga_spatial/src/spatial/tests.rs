@@ -255,7 +255,7 @@ fn hash_grid_cells_round_down() {
     assert_eq!(index.cell_of(-1), -1);
     assert_eq!(index.cell_of(-16), -1);
     assert_eq!(index.cell_of(-17), -2);
-    assert_eq!(index.cell_of(int::MAX), int::MAX as i64 / 16);
+    assert_eq!(index.cell_of(int::MAX), int::MAX / 16);
     assert_eq!(HashGridIndex::<float, 1, SpatialHashGridPolicyConst<16>>::default().cell_of(-0.5), -1);
 
     // A size chosen at runtime, not an integer.
@@ -264,14 +264,14 @@ fn hash_grid_cells_round_down() {
     let index = HashGridIndex::<int, 1, SpatialHashGridPolicyRuntime>::new(SpatialHashGridPolicyRuntimeOf::new(3));
     assert_eq!((index.cell_of(5), index.cell_of(6), index.cell_of(-1), index.cell_of(-3), index.cell_of(-4)), (1, 2, -1, -1, -2));
     // An unsigned integer past `i64::MAX`, and a small float.
-    assert_eq!(HashGridIndex::<u64, 1, SpatialHashGridPolicyConst<1>>::default().cell_of(u64::MAX), 1 << 62);
+    assert_eq!(HashGridIndex::<u64, 1, SpatialHashGridPolicyConst<1>>::default().cell_of(u64::MAX), int::MAX / 2);
     assert_eq!(HashGridIndex::<f32, 1, SpatialHashGridPolicyRuntime>::new(SpatialHashGridPolicyRuntimeOf::new(0.5)).cell_of(-0.25), -1);
 
     // Clamped: the size of the cells touched by a rectangle can't overflow.
     let index = HashGridIndex::<i64, 1, SpatialHashGridPolicyConst<1>>::default();
-    assert_eq!((index.cell_of(i64::MAX), index.cell_of(i64::MIN)), (1 << 62, -(1 << 62)));
+    assert_eq!((index.cell_of(i64::MAX), index.cell_of(i64::MIN)), (int::MAX / 2, -(int::MAX / 2)));
     let index = HashGridIndex::<float, 1, SpatialHashGridPolicyConst<1>>::default();
-    assert_eq!((index.cell_of(float::INFINITY), index.cell_of(float::NEG_INFINITY), index.cell_of(float::NAN)), (1 << 62, -(1 << 62), 0));
+    assert_eq!((index.cell_of(float::INFINITY), index.cell_of(float::NEG_INFINITY), index.cell_of(float::NAN)), (int::MAX / 2, -(int::MAX / 2), 0));
 }
 
 #[test]
