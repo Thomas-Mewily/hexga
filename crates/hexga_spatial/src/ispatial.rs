@@ -45,10 +45,51 @@ pub mod prelude {
 pub mod traits {
     pub use super::{
         ISpatial, ISpatialGetHitbox, ISpatialGetValue, ISpatialGetValueMut, ISpatialGetView, ISpatialGetViewMove, ISpatialGetViewMut, ISpatialIntoIterNearest,
-        ISpatialIterMove, ISpatialIterNearest, ISpatialIterNearestId, ISpatialIterNearestMove, ISpatialIterNearestMut, ISpatialView,
+        ISpatialIterMove, ISpatialIterNearest, ISpatialIterNearestId, ISpatialIterNearestMove, ISpatialIterNearestMut, ISpatialMerge, ISpatialView,
         ISpatialViewMove, ISpatialViewMut, SpatialHitbox, SpatialIndex, SpatialIndexInsert, SpatialIndexMove, SpatialIndexQuery, SpatialIndexRemove, SpatialKey,
         SpatialNearestTarget,
     };
+}
+
+/// Merges another spatial structure into this one: every entry of `other` moved in (see the [`Extend`] of `Self`
+/// for what happens to its key: a new id for spatial entities, the same position for an infinite grid).
+///
+/// ```rust
+/// use hexga_core::prelude::*;
+/// use hexga_spatial::prelude::*;
+/// use hexga_math::prelude::*;
+///
+/// let mut a: SpatialInt<&str, 2> = [(rect2i(0, 0, 1, 1), "a")].into_iter().collect();
+/// let b: SpatialInt<&str, 2> = [(rect2i(5, 5, 1, 1), "b")].into_iter().collect();
+/// a.merge(b);
+/// assert_eq!(a.len(), 2);
+///
+/// let mut world: InfiniteGrid2<char> = [(vec2i(0, 0), '@')].into_iter().collect();
+/// let other: InfiniteGrid2<char> = [(vec2i(0, 0), 'o'), (vec2i(3, 0), '=')].into_iter().collect();
+/// let world = world.merged(other);
+/// assert_eq!(world.get(vec2i(0, 0)), Some(&'o'));
+/// assert_eq!(world.len(), 2);
+/// ```
+pub trait ISpatialMerge<O, K, V, H, T, const N: usize>: Extend<SpatialEntry<K, V, H, T, N>> + Sized
+where
+    O: IntoIterator<Item = SpatialEntry<K, V, H, T, N>>,
+{
+    /// Moves every entry of `other` into `self`.
+    fn merge(&mut self, other: O) {
+        self.extend(other);
+    }
+
+    /// `self` with every entry of `other` moved in, see [`Self::merge`].
+    fn merged(mut self, other: O) -> Self {
+        self.merge(other);
+        self
+    }
+}
+impl<S, O, K, V, H, T, const N: usize> ISpatialMerge<O, K, V, H, T, N> for S
+where
+    S: Extend<SpatialEntry<K, V, H, T, N>>,
+    O: IntoIterator<Item = SpatialEntry<K, V, H, T, N>>,
+{
 }
 
 /// The shape of an entry: where it is.
@@ -1324,6 +1365,10 @@ mod tests {
     #[test]
     fn spatial_view_move_tree_r() {
         spatial_view_move::<SpatialTreeR>();
+    }
+    #[test]
+    fn spatial_view_move_tree_kd() {
+        spatial_view_move::<SpatialTreeKD<2>>();
     }
 
     #[test]

@@ -528,7 +528,7 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<E, Gen>,
 {
-    let entity = spatial.entities.get(id)?;
+    let entity = spatial.entities.get_value(id)?;
     area.sees(&entity.rect()).then(|| entry_ref((id, entity)))
 }
 
@@ -696,7 +696,7 @@ macro_rules! impl_get_mut {
                 Self::OutputMut: 'b,
             {
                 let (spatial, area) = self.parts_mut();
-                let entity = spatial.entities.get_mut(id)?;
+                let entity = spatial.entities.get_value_mut(id)?;
                 area.sees(&entity.rect()).then(|| entry_mut((id, entity)))
             }
         }
@@ -850,7 +850,7 @@ fn for_each_nearest_move_in<E, P, const N: usize, A, Gen, Storage, Q, F>(
             break;
         };
         let id = entities.index_to_id(slot);
-        let Some(entity) = entities.get_mut(id) else {
+        let Some(entity) = entities.get_value_mut(id) else {
             continue;
         };
         if f(entry_move(index, id, entity)).is_break() {
@@ -875,7 +875,7 @@ where
 {
     let id = SpatialNearestIds::new(SpatialEntitiesNearestRef::new(spatial, area), search).next()?;
     let SpatialEntitiesOf { entities, index, .. } = spatial;
-    Some(entry_move(index, id, entities.get_mut(id)?))
+    Some(entry_move(index, id, entities.get_value_mut(id)?))
 }
 
 /// The moving view, and the spatial itself (every entity): the entities, given one at a time.
@@ -940,7 +940,7 @@ where
 {
     fn get_entry_move(&mut self, id: GenIDOf<E, Gen>) -> Option<SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<E, Gen>, E::Value, Hitbox<P, N>, P, N>> {
         let SpatialEntitiesOf { entities, index, .. } = &mut *self.spatial;
-        let entity = entities.get_mut(id)?;
+        let entity = entities.get_value_mut(id)?;
         if !self.area.sees(&entity.rect()) {
             return None;
         }

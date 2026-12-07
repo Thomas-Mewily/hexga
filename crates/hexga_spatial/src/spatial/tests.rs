@@ -193,6 +193,18 @@ fn tree_r_finds_the_same_entities_as_checking_everything_int() {
 fn tree_r_finds_the_same_entities_as_checking_everything_wide() {
     check_both::<i64, SpatialTreeR<32>>(|v| v);
 }
+#[test]
+fn tree_kd_finds_the_same_entities_as_checking_everything_float() {
+    check_both::<float, SpatialTreeKD<1>>(|v| v as float * 0.5);
+}
+#[test]
+fn tree_kd_finds_the_same_entities_as_checking_everything_int() {
+    check_both::<int, SpatialTreeKD>(|v| v as int);
+}
+#[test]
+fn tree_kd_finds_the_same_entities_as_checking_everything_wide() {
+    check_both::<i64, SpatialTreeKD<32>>(|v| v);
+}
 
 #[test]
 fn tree_grows_to_contain_far_entities() {
@@ -433,6 +445,9 @@ macro_rules! test_every_acceleration {
                 $check::<SpatialTreeR<2>>();
                 $check::<SpatialTreeR>();
                 $check::<SpatialTreeRRuntime>();
+                $check::<SpatialTreeKD<1>>();
+                $check::<SpatialTreeKD>();
+                $check::<SpatialTreeKDRuntime>();
                 $check::<SpatialAccelerationDefault>();
                 $check::<SpatialAdaptive<1>>();
                 $check::<SpatialAdaptive>();
@@ -639,6 +654,8 @@ fn every_acceleration_gives_the_same_results() {
     check("SpatialTreeR<2>", scenario(SpatialOf::<usize, float, 2, SpatialTreeR<2>>::new()));
     check("SpatialTreeR<3>", scenario(SpatialOf::<usize, float, 2, SpatialTreeR<3>>::new()));
     check("SpatialTreeR", scenario(SpatialOf::<usize, float, 2, SpatialTreeR>::new()));
+    check("SpatialTreeKD<1>", scenario(SpatialOf::<usize, float, 2, SpatialTreeKD<1>>::new()));
+    check("SpatialTreeKD", scenario(SpatialOf::<usize, float, 2, SpatialTreeKD>::new()));
     check("SpatialHashGridAdaptive<4>", scenario(SpatialOf::<usize, float, 2, SpatialHashGridAdaptive<4>>::new()));
     check("SpatialHashGridAdaptive", scenario(SpatialOf::<usize, float, 2, SpatialHashGridAdaptive>::new()));
     check("SpatialAdaptive<4>", scenario(SpatialOf::<usize, float, 2, SpatialAdaptive<4>>::new()));
@@ -671,6 +688,8 @@ fn every_acceleration_gives_the_same_results_in_3d() {
     assert_eq!(found::<SpatialTreeBi>(), expected);
     assert_eq!(found::<SpatialTreeR<2>>(), expected);
     assert_eq!(found::<SpatialTreeR>(), expected);
+    assert_eq!(found::<SpatialTreeKD<1>>(), expected);
+    assert_eq!(found::<SpatialTreeKD>(), expected);
     assert_eq!(found::<SpatialHashGridAdaptive<8>>(), expected);
     assert_eq!(found::<SpatialAdaptive<8>>(), expected);
 }
@@ -681,6 +700,7 @@ fn tree_with_integers_near_their_limits() {
     fn check<P: Number>(corners: [P; 4], sizes: [P; 3]) {
         check_with::<P, SpatialTreeBi<1, 32>>(corners, sizes);
         check_with::<P, SpatialTreeR<2>>(corners, sizes);
+        check_with::<P, SpatialTreeKD<1>>(corners, sizes);
     }
     fn check_with<P: Number, A: SpatialAcceleration>(corners: [P; 4], sizes: [P; 3]) {
         let mut tree = SpatialRectOf::<usize, P, 2, A>::new();
@@ -1177,7 +1197,7 @@ type DenseWorld = SpatialOf<
     2,
     SpatialTreeR,
     Generation,
-    hexga_generational::gen_vec_dense::GenVecDense<SpatialEntity<i32, int, 2>>,
+    hexga_generational::gen_seq_dense::GenSeqDense<SpatialEntity<i32, int, 2>>,
 >;
 
 #[test]

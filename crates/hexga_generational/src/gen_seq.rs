@@ -765,7 +765,7 @@ where
     }
 
     pub fn rollback_remove(&mut self, id: GenIDOf<T, Gen>, value: T) -> Result<(), ()> {
-        // TODO: missing some check to see if the last operation removal was done with id
+        // TODO: missing some check to see if the last operation removal was done with the same id
         self.rollback_remove_index(id.index(), value)
     }
 
@@ -1776,7 +1776,7 @@ where
         Self::Output: 'a,
     {
         match self.get_entry_from_index(id.index()) {
-            Some(s) => match s.value() {
+            Some(s) => match s.value().filter(|_| s.generation() == id.generation()) {
                 Some(v) => Ok(v),
                 None => {
                     if s.is_generation_saturated() {
@@ -1939,7 +1939,7 @@ where
             Some(s) => {
                 let generation = s.generation();
                 let is_saturated = s.is_generation_saturated();
-                match s.value_mut() {
+                match s.value_mut().filter(|_| generation == id.generation()) {
                     Some(v) => Ok(v),
                     None => {
                         if is_saturated {

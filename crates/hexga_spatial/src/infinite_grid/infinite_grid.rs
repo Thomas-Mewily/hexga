@@ -474,3 +474,16 @@ where
         Ok(grid)
     }
 }
+
+/// Merges the entries of another spatial structure ([`ISpatialMerge`]): each value stored at its key, replacing the
+/// value already there. Panics when the storage can't hold a position (see [`Insert::insert`]).
+impl<H, T, Idx, const N: usize, S> Extend<SpatialEntry<Vector<Idx, N>, T, H, Idx, N>> for InfiniteGridOf<T, Idx, N, S>
+where
+    Idx: Integer,
+    S: InfiniteStorage,
+{
+    #[track_caller]
+    fn extend<I: IntoIterator<Item = SpatialEntry<Vector<Idx, N>, T, H, Idx, N>>>(&mut self, iter: I) {
+        self.extend(iter.into_iter().map(|entry| (entry.key, entry.value)));
+    }
+}

@@ -2,7 +2,7 @@
 //! on the walls and on each other.
 //!
 //! - Left / Right: switches to the previous / next acceleration (Linear, HashGrid with cells of 1, 2, 4, 8 and 16, HashGridAdaptive,
-//!   TreeBi, TreeR, Adaptive).
+//!   TreeBi, TreeR, TreeKD, Adaptive).
 //!   The entities keep their ids.
 //! - Up / Down: adds movers around the cursor or removes the closest movers, resizing the room.
 //!   The step is the greater of 100 movers or 5% of the current movers (rounded down).
@@ -20,7 +20,7 @@
 //!
 //! `cargo run -p hexga_spatial --example visual_spatial --release`
 use hexga_engine::prelude::*;
-use hexga_spatial::{AdaptiveChoice, SpatialHashGridPolicy, HashGridIndex, SpatialHashGridPolicyRuntime, SpatialHashGridPolicyRuntimeOf, SpatialAdaptive, SpatialHashGridAdaptive, SpatialHashGridRuntime, SpatialLinear, SpatialTreeBi, SpatialTreeR, TreeBiIndex, SpatialTreeBiPolicy, TreeRIndex, SpatialTreeRPolicy};
+use hexga_spatial::{AdaptiveChoice, SpatialHashGridPolicy, HashGridIndex, SpatialHashGridPolicyRuntime, SpatialHashGridPolicyRuntimeOf, SpatialAdaptive, SpatialHashGridAdaptive, SpatialHashGridRuntime, SpatialLinear, SpatialTreeBi, SpatialTreeR, SpatialTreeKD, TreeKDIndex, SpatialTreeKDPolicy, TreeBiIndex, SpatialTreeBiPolicy, TreeRIndex, SpatialTreeRPolicy};
 
 const DEFAULT_MOVERS: usize = 1000;
 const MIN_MOVER_STEP: usize = 100;
@@ -88,6 +88,7 @@ enum Worlds {
     HashGridAdaptive(World<SpatialHashGridAdaptive>),
     TreeBi(World<SpatialTreeBi>),
     TreeR(World<SpatialTreeR>),
+    TreeKD(World<SpatialTreeKD>),
     /// Chooses itself between an adaptive hash grid, a TreeBi and a TreeR.
     Adaptive(World<SpatialAdaptive>),
 }
@@ -101,6 +102,7 @@ macro_rules! with_world {
             Worlds::HashGridAdaptive($world) => $body,
             Worlds::TreeBi($world) => $body,
             Worlds::TreeR($world) => $body,
+            Worlds::TreeKD($world) => $body,
             Worlds::Adaptive($world) => $body,
         }
     };
@@ -119,6 +121,7 @@ impl Worlds {
             Worlds::HashGridAdaptive(world) => format!("HashGridAdaptive {}", world.index().cell_size()),
             Worlds::TreeBi(_) => "TreeBi".to_owned(),
             Worlds::TreeR(_) => "TreeR".to_owned(),
+            Worlds::TreeKD(_) => "TreeKD".to_owned(),
             Worlds::Adaptive(world) => format!("Adaptive ({})", world.index().choice().name()),
         }
     }
@@ -148,10 +151,12 @@ impl Worlds {
             Worlds::HashGridAdaptive(world) => Worlds::HashGrid(World::from_entities_with_index(world.into_entities(), hash_grid(CELL_SIZES[CELL_SIZES.len() - 1]))),
             Worlds::TreeBi(world) if forward => Worlds::TreeR(World::from_entities(world.into_entities())),
             Worlds::TreeBi(world) => Worlds::HashGridAdaptive(World::from_entities(world.into_entities())),
-            Worlds::TreeR(world) if forward => Worlds::Adaptive(World::from_entities(world.into_entities())),
+            Worlds::TreeR(world) if forward => Worlds::TreeKD(World::from_entities(world.into_entities())),
             Worlds::TreeR(world) => Worlds::TreeBi(World::from_entities(world.into_entities())),
+            Worlds::TreeKD(world) if forward => Worlds::Adaptive(World::from_entities(world.into_entities())),
+            Worlds::TreeKD(world) => Worlds::TreeR(World::from_entities(world.into_entities())),
             Worlds::Adaptive(world) if forward => Worlds::Linear(World::from_entities(world.into_entities())),
-            Worlds::Adaptive(world) => Worlds::TreeR(World::from_entities(world.into_entities())),
+            Worlds::Adaptive(world) => Worlds::TreeKD(World::from_entities(world.into_entities())),
         }
     }
 
@@ -163,6 +168,7 @@ impl Worlds {
             Worlds::HashGridAdaptive(world) => draw_cells(world.index(), camera, under),
             Worlds::TreeBi(world) => draw_tree_bi(world.index(), camera, under),
             Worlds::TreeR(world) => draw_tree_r(world.index(), camera, under),
+            Worlds::TreeKD(world) => draw_tree_kd(world.index(), camera, under),
             Worlds::Adaptive(world) => match world.index().choice() {
                 AdaptiveChoice::HashGrid(index) => draw_cells(index, camera, under),
                 AdaptiveChoice::TreeBi(index) => draw_tree_bi(index, camera, under),
@@ -179,6 +185,7 @@ impl Worlds {
             Worlds::HashGridAdaptive(world) => cells_stats(world.index()),
             Worlds::TreeBi(world) => tree_bi_stats(world.index()),
             Worlds::TreeR(world) => tree_r_stats(world.index()),
+            Worlds::TreeKD(world) => tree_kd_stats(world.index()),
             Worlds::Adaptive(world) => match world.index().choice() {
                 AdaptiveChoice::HashGrid(index) => format!("cells of {}, {}", index.cell_size(), cells_stats(index)),
                 AdaptiveChoice::TreeBi(index) => tree_bi_stats(index),
@@ -266,6 +273,17 @@ fn tree_r_stats<Policy: SpatialTreeRPolicy>(index: &TreeRIndex<float, 2, Policy>
     format!("{nodes} nodes, depth {depth}, up to {fullest} entities in a leaf, {} checked by every query", index.outside_len())
 }
 
+/// The boxes of a k-d tree: the leaves filled by their number of entities, every box outlined by its depth.
+fn draw_tree_kd<Policy: SpatialTreeKDPolicy>(index: &TreeKDIndex<float, 2, Policy>, camera: &Camera, under: bool) {
+    let (_, deepest, _) = boxes_stats(|f| index.for_each_box(f));
+    draw_boxes(|f| index.for_each_box(f), index.policy().max_entities(), deepest, camera, under);
+}
+
+fn tree_kd_stats<Policy: SpatialTreeKDPolicy>(index: &TreeKDIndex<float, 2, Policy>) -> String {
+    let (boxes, depth, _) = boxes_stats(|f| index.for_each_box(f));
+    format!("{boxes} boxes, depth {depth}, {} checked by every query", index.outside_len())
+}
+
 /// What happened during the updates since the last refresh of the title.
 #[derive(Default)]
 struct Stats {
@@ -304,21 +322,6 @@ impl Stats {
             per_update(self.paused),
             self.time.millis() as f64 / updates,
         )
-    }
-}
-
-/// A small pseudo random generator: the same room at each run.
-struct Rng(u64);
-impl Rng {
-    /// From `0` to `1`.
-    fn next(&mut self) -> float {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 40) as float / (1u64 << 24) as float
-    }
-    fn range(&mut self, min: float, max: float) -> float {
-        min + (max - min) * self.next()
     }
 }
 
@@ -434,7 +437,7 @@ fn resize_room<A: SpatialAcceleration>(world: &mut World<A>, movers: usize, curs
         slots.rotate_left(added);
     }
     let mut slots = slots.into_iter();
-    let mut rng = Rng(0x2545_F491_4F6C_DD1D ^ movers as u64);
+    let mut rng = DummyRng64::from_seed(movers as u64);
     for index in 0..movers {
         let pos = slots.next().expect("room dimensions provide a free slot for every mover");
         if let Some(&id) = mover_ids.get(index) {
@@ -445,10 +448,10 @@ fn resize_room<A: SpatialAcceleration>(world: &mut World<A>, movers: usize, curs
                 *bounds = indexed(rect);
             }
         } else {
-            let size = vec2(rng.range(0.6, MAX_MOVER_SIZE), rng.range(0.6, MAX_MOVER_SIZE));
+            let size = vec2(rng.random_inside(&(0.6..MAX_MOVER_SIZE)), rng.random_inside(&(0.6..MAX_MOVER_SIZE)));
             let rect = Rect2::new(pos + half_slot - size / 2., size);
-            let angle = rng.range(0., std::f32::consts::TAU as float);
-            let velocity = vec2(angle.cos(), angle.sin()) * rng.range(2., 6.);
+            let angle = rng.random_inside(&(0. ..std::f32::consts::TAU as float));
+            let velocity = vec2(angle.cos(), angle.sin()) * rng.random_inside::<float, _>(&(2. ..6.));
             let mover = Kind::Mover { velocity, pause: 0., flash: 0., indexed: indexed(rect) };
             world.insert_with_speed(rect, MOVER_SPEED, Entity::new(mover));
         }

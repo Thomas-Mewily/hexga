@@ -36,6 +36,14 @@ impl<T: Requestable<Ctx>, Ctx: ?Sized> Requestable<Ctx> for Option<T> {
     }
 }
 
+/// `Err`: never requested.
+impl<T: Requestable<Ctx>, E, Ctx: ?Sized> Requestable<Ctx> for Result<T, E> {
+    type Item = T::Item;
+    fn requested_by_in(&self, ctx: &Ctx) -> Option<&Self::Item> {
+        self.as_ref().ok()?.requested_by_in(ctx)
+    }
+}
+
 /// The buttons of an action: requested if the primary or the secondary is.
 ///
 /// `T` is usually a [`ButtonAction`]. `None` leaves one unbound (never requested).

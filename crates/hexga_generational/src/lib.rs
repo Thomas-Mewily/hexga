@@ -29,7 +29,7 @@ pub mod gen_id;
 pub mod gen_map;
 pub mod gen_seq;
 pub mod gen_set;
-pub mod gen_vec_dense;
+pub mod gen_seq_dense;
 pub mod storage;
 
 /*
@@ -47,7 +47,7 @@ pub mod prelude {
         gen_map::prelude::*,
         gen_seq::prelude::*,
         gen_set::prelude::*,
-        gen_vec_dense::GenVecDense,
+        gen_seq_dense::GenSeqDense,
         //multi_map::prelude::*,
         //table::prelude::*,
     };

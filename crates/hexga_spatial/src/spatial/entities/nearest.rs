@@ -92,7 +92,7 @@ where
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {
-        self.spatial.entities.get(id).map(|entity| entity_distance(entity, target))
+        self.spatial.entities.get_value(id).map(|entity| entity_distance(entity, target))
     }
 }
 

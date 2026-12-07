@@ -23,12 +23,12 @@ pub use nearest::{SpatialEntitiesIntoNearest, SpatialEntitiesNearestMut, Spatial
 /// The acceleration is rebuilt from the stored entities when deserializing.
 ///
 /// ```
-/// use hexga_generational::prelude::GenVecDense;
+/// use hexga_generational::prelude::GenSeqDense;
 /// use hexga_math::prelude::*;
 /// use hexga_spatial::{prelude::*, spatial::SpatialLinear};
 ///
 /// type Entity = SpatialEntityRect<&'static str, float, 2>;
-/// type World = SpatialEntitiesOf<Entity, float, 2, SpatialLinear, u32, GenVecDense<Entity>>;
+/// type World = SpatialEntitiesOf<Entity, float, 2, SpatialLinear, u32, GenSeqDense<Entity>>;
 /// let mut world = World::new();
 /// let id = world.insert(rect2(0., 0., 2., 2.), "entity");
 /// assert_eq!(world.query_point(vec2(1., 1.)).next().unwrap().key(), id);
@@ -156,7 +156,7 @@ where
     }
     pub fn insert_entity(&mut self, mut entity: E) -> GenIDOf<E, Gen> {
         let rect = set_indexed_rect(&mut entity);
-        let id = self.entities.insert(entity);
+        let id = self.entities.push(entity);
         self.index.insert(id.index(), rect);
         id
     }
@@ -167,7 +167,7 @@ where
     }
 
     pub fn entity(&self, id: GenIDOf<E, Gen>) -> Option<&E> {
-        self.entities.get(id)
+        self.entities.get_value(id)
     }
     pub fn rect(&self, id: GenIDOf<E, Gen>) -> Option<Rectangle<P, N>> {
         self.entity(id).map(|entity| entity.rect())
@@ -199,7 +199,7 @@ where
 
     /// Changes the entity with `f`, and updates its place in the index (see [`reindex`]). Returns `false` if there is no such entity.
     fn update_with(&mut self, id: GenIDOf<E, Gen>, force: bool, f: impl FnOnce(&mut E)) -> bool {
-        let Some(entity) = self.entities.get_mut(id) else {
+        let Some(entity) = self.entities.get_value_mut(id) else {
             return false;
         };
         let old = entity.indexed_rect();
@@ -232,6 +232,44 @@ where
     /// The smallest rectangle containing every entity, `None` when there is none.
     pub fn bounding_box(&self) -> Option<Rectangle<P, N>> {
         self.entities.iter().map(|(_, entity)| entity.rect()).reduce(rect_union)
+    }
+
+    /// Removes the entities whose value matches `filter`, and gives them (with their id and rectangle), lazily:
+    /// like [`Vec::extract_if`]. The value can be changed by `filter`, whether removed or not (its rectangle can't).
+    ///
+    /// The entities are visited in storage order. An entity not visited yet when the iterator is dropped stays.
+    ///
+    /// ```rust
+    /// use hexga_core::prelude::*;
+    /// use hexga_math::prelude::*;
+    /// use hexga_spatial::prelude::*;
+    ///
+    /// let mut world: SpatialInt<i32, 2> = (0..6).map(|i| (rect2i(i, 0, 1, 1), i)).collect();
+    /// let odd: Vec<i32> = world.extract_if(|value| *value % 2 == 1).map(|entry| entry.value).collect();
+    /// assert_eq!(odd, [1, 3, 5]);
+    /// assert_eq!(world.len(), 3);
+    /// ```
+    pub fn extract_if<F>(&mut self, filter: F) -> SpatialExtractIf<'_, E, P, N, A, Gen, Storage, F>
+    where
+        F: FnMut(&mut E::Value) -> bool,
+    {
+        let ids = self.ids().collect::<Vec<_>>().into_iter();
+        SpatialExtractIf { spatial: self, ids, filter }
+    }
+
+    /// Keeps only the entities whose value matches `keep`, which can change it: like [`Vec::retain_mut`].
+    pub fn retain_mut<F>(&mut self, mut keep: F)
+    where
+        F: FnMut(&mut E::Value) -> bool,
+    {
+        self.extract_if(|value| !keep(value)).for_each(drop);
+    }
+    /// Keeps only the entities whose value matches `keep`: like [`Vec::retain`].
+    pub fn retain<F>(&mut self, mut keep: F)
+    where
+        F: FnMut(&E::Value) -> bool,
+    {
+        self.retain_mut(|value| keep(value));
     }
 }
 
@@ -387,7 +425,7 @@ where
     Storage: GenStorage<E, Gen>,
 {
     fn eq(&self, other: &Self) -> bool {
-        self.entities.len() == other.entities.len() && self.entities.iter().all(|(id, entity)| other.entities.get(id) == Some(entity))
+        self.entities.len() == other.entities.len() && self.entities.iter().all(|(id, entity)| other.entities.get_value(id) == Some(entity))
     }
 }
 
@@ -500,7 +538,7 @@ where
     where
         Self::Output: 'a,
     {
-        self.entities.get(id).map(|entity| entity.value())
+        self.entities.get_value(id).map(|entity| entity.value())
     }
 }
 /// The value of the entity: its rectangle changes with [`SpatialEntitiesOf::set_rect`].
@@ -516,7 +554,7 @@ where
     where
         Self::OutputMut: 'a,
     {
-        self.entities.get_mut(id).map(|entity| entity.value_mut())
+        self.entities.get_value_mut(id).map(|entity| entity.value_mut())
     }
 }
 impl<E, P, const N: usize, A, Gen, Storage> GetManyMut<GenIDOf<E, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
@@ -609,5 +647,62 @@ where
         D: Deserializer<'de>,
     {
         Storage::deserialize(deserializer).map(Self::from_entities)
+    }
+}
+
+/// Merges the entries of another spatial structure ([`ISpatialMerge`]): each one inserted with its hitbox and its
+/// value, under a new id (its key is dropped).
+impl<K, E, P, const N: usize, A, Gen, Storage> Extend<SpatialEntry<K, E::Value, Rectangle<P, N>, P, N>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+{
+    fn extend<I: IntoIterator<Item = SpatialEntry<K, E::Value, Rectangle<P, N>, P, N>>>(&mut self, iter: I) {
+        self.extend(iter.into_iter().map(|entry| (entry.hitbox, entry.value)));
+    }
+}
+
+/// The entities removed by [`SpatialEntitiesOf::extract_if`], with their id and rectangle.
+pub struct SpatialExtractIf<'a, E, P, const N: usize, A, Gen, Storage, F>
+where
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+{
+    spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+    /// The entities not visited yet.
+    ids: std::vec::IntoIter<GenIDOf<E, Gen>>,
+    filter: F,
+}
+
+impl<'a, E, P, const N: usize, A, Gen, Storage, F> Iterator for SpatialExtractIf<'a, E, P, N, A, Gen, Storage, F>
+where
+    E: ISpatialEntity<P, N>,
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<E, Gen>,
+    F: FnMut(&mut E::Value) -> bool,
+{
+    type Item = SpatialEntry<GenIDOf<E, Gen>, E::Value, Rectangle<P, N>, P, N>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        for id in self.ids.by_ref() {
+            let Some(entity) = self.spatial.entities.get_value_mut(id) else {
+                continue;
+            };
+            if (self.filter)(entity.value_mut()) {
+                let entity = self.spatial.remove(id).expect("the entity is there");
+                return Some(entry_owned((id, entity)));
+            }
+        }
+        None
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (0, Some(self.ids.len()))
     }
 }

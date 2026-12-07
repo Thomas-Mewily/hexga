@@ -1,4 +1,5 @@
 use super::*;
+use std::{cell::UnsafeCell, collections::HashSet};
 use crate::{
     gen_id::{GenIDOf, Generation, UntypedGenIDOf},
     gen_seq::{GenSeqError, GenSeqWrongGeneration, GenVecOf},
@@ -324,28 +325,47 @@ impl<'a, T, Gen: GenerationalIndex> IntoIterator for &'a mut GenSeqDense<T, Gen>
 pub struct GenSeqDenseDisjointMut<'a, T, Gen: GenerationalIndex> {
     slots: &'a GenVecOf<usize, Gen>,
     ids: &'a [GenIDOf<T, Gen>],
-    values: *mut T,
-    given: crate::storage::GivenSet,
-    borrow: PhantomData<&'a mut [T]>,
+    /// The exclusively borrowed values. Every access is bounds checked by the slice.
+    values: &'a [UnsafeCell<T>],
+    given: HashSet<usize>,
+}
+
+impl<'a, T, Gen: GenerationalIndex> GenSeqDenseDisjointMut<'a, T, Gen> {
+    fn new(slots: &'a GenVecOf<usize, Gen>, ids: &'a [GenIDOf<T, Gen>], values: &'a mut [T]) -> Self {
+        // SAFETY: `UnsafeCell<T>` is `repr(transparent)` over `T`, so `[T]` and `[UnsafeCell<T>]` have the same layout.
+        // The `&'a mut` is consumed: nothing else can access the values while this borrow lives.
+        let values = unsafe { &*(values as *mut [T] as *const [UnsafeCell<T>]) };
+        Self {
+            slots,
+            ids,
+            values,
+            given: HashSet::new(),
+        }
+    }
 }
 
 impl<'a, T, Gen: GenerationalIndex> GenDisjointMut<'a, T, Gen> for GenSeqDenseDisjointMut<'a, T, Gen> {
     fn get_from_index(&self, slot: usize) -> Option<&T> {
         let position = *self.slots.get_from_index(slot)?;
-        if self.given.contains(position) {
+        if self.given.contains(&position) {
             return None;
         }
-        // SAFETY: the live slot maps into the borrowed vector and has not been yielded.
-        Some(unsafe { &*self.values.add(position) })
+        let cell = self.values.get(position)?;
+        // SAFETY: this position was never given, so no `&mut` to it exists.
+        // A later `get_mut_from_index` needs `&mut self`, so it can't be given while this `&T` lives.
+        Some(unsafe { &*UnsafeCell::get(cell) })
     }
 
     fn get_mut_from_index(&mut self, slot: usize) -> Option<(GenIDOf<T, Gen>, &'a mut T)> {
         let position = *self.slots.get_from_index(slot)?;
+        let cell = self.values.get(position)?;
+        let id = *self.ids.get(position)?;
         if !self.given.insert(position) {
             return None;
         }
-        // SAFETY: the live slot maps into the exclusively borrowed vector, and this position is yielded once.
-        Some((self.ids[position], unsafe { &mut *self.values.add(position) }))
+        // SAFETY: each position is given at most once (`given`), and a given position is never read again,
+        // so this `&'a mut` is the only reference to the value for the rest of the borrow.
+        Some((id, unsafe { &mut *UnsafeCell::get(cell) }))
     }
 }
 
@@ -388,13 +408,7 @@ impl<T, Gen: GenerationalIndex> GenStorage<T, Gen> for GenSeqDense<T, Gen> {
         self.into_iter()
     }
     fn disjoint_mut(&mut self) -> Self::DisjointMut<'_> {
-        GenSeqDenseDisjointMut {
-            slots: &self.slots,
-            ids: &self.ids,
-            values: self.values.as_mut_ptr(),
-            given: Default::default(),
-            borrow: PhantomData,
-        }
+        GenSeqDenseDisjointMut::new(&self.slots, &self.ids, &mut self.values)
     }
 }
 

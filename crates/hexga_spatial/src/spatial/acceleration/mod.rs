@@ -6,6 +6,7 @@
 //!   [`SpatialHashGridRuntime`] (a size chosen at runtime) and [`SpatialHashGridAdaptive`] (a size adapting to the entities).
 //! - [`SpatialTreeBi`]: boxes split in 2 on every axis (an orthtree: a quadtree in 2D, an octree in 3D...), for entities of very different sizes.
 //! - [`SpatialTreeR`]: an R-tree, a balanced tree of bounding boxes following the entities, for entities of any size spread unevenly.
+//! - [`SpatialTreeKD`]: a k-d tree, balanced, 2 children per box in any dimension, for many entities that mostly stay in place.
 //! - [`SpatialAdaptive`]: chooses itself between an adaptive hash grid, a [`SpatialTreeBi`] and a [`SpatialTreeR`].
 use super::*;
 
@@ -23,6 +24,9 @@ pub use tree_bi::*;
 
 mod tree_r;
 pub use tree_r::*;
+
+mod tree_kd;
+pub use tree_kd::*;
 
 mod adaptive;
 pub use adaptive::*;

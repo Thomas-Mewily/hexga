@@ -1,0 +1,15 @@
+[package]
+name = "hexga_random"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+#homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+
+keywords = ["random", "rng"]
+description = "Random generators implementing the random traits of hexga_core"
+categories = ["algorithms"]
+
+[dependencies]
+hexga_core.workspace = true

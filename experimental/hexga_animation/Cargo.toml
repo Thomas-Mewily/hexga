@@ -1,0 +1,54 @@
+[package]
+name = "hexga_animation"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+#homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+
+keywords = ["graphics", "animation"]
+description = "Animations: a sequence of frames (images, textures...), each one shown during its duration, and their playback"
+categories = ["graphics"]
+
+[features]
+default = [
+    "serde", "serde_rc",
+    "int_are_32_bits", "float_are_32_bits"
+]
+
+int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_image/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_image/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_image/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_image/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_image/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_image/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_image/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_image/float_are_size_bits"]
+
+serde = ["dep:serde",
+    "hexga_core/serde",
+    "hexga_math/serde",
+    "hexga_spatial/serde",
+    "hexga_encoding/serde",
+    "hexga_image/serde",
+]
+
+serde_rc = ["serde/rc",
+    "hexga_core/serde_rc",
+    "hexga_math/serde_rc",
+    "hexga_spatial/serde_rc",
+    "hexga_encoding/serde_rc",
+    "hexga_image/serde_rc",
+]
+
+[dependencies]
+hexga_core.workspace = true
+hexga_math.workspace = true
+hexga_spatial.workspace = true
+hexga_encoding.workspace = true
+hexga_image.workspace = true
+
+serde = { version = "1.0.0", features = ["derive"], optional = true }
+image = { version = "0.25.4", default-features = false, features = ["gif"] }

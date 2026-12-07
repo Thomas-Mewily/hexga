@@ -15,11 +15,23 @@ pub trait GenDisjointMut<'a, T, Gen: GenerationalIndex = Generation> {
     fn get_mut_from_index(&mut self, slot: usize) -> Option<(GenIDOf<T, Gen>, &'a mut T)>;
 }
 
-/// Storage with stable, versioned IDs for live values.
+/// A generational collection: stable, versioned IDs for live values. The behavior shared by
+/// [`GenSeq`] (values in their slot) and [`GenSeqDense`](crate::gen_seq_dense::GenSeqDense) (values contiguous).
+///
+/// Built on the `hexga_core` collection traits: [`Length`], [`Clear`], [`Push`] (gives the ID), [`Remove`],
+/// [`Get`], [`GetMut`] and [`GetManyMut`] by ID. Adds what is specific to the slots of the IDs.
 ///
 /// The slot in an ID remains independent of the value's position in memory.
 /// Iteration order is determined by the storage.
-pub trait GenStorage<T, Gen: GenerationalIndex = Generation>: Default + IntoIterator<Item = (GenIDOf<T, Gen>, T)> {
+pub trait GenStorage<T, Gen: GenerationalIndex = Generation>:
+    Default
+    + Length
+    + Clear
+    + Push<T, Output = GenIDOf<T, Gen>>
+    + Remove<GenIDOf<T, Gen>, Output = T>
+    + GetManyMut<GenIDOf<T, Gen>, Output = T, OutputMut = T>
+    + IntoIterator<Item = (GenIDOf<T, Gen>, T)>
+{
     type Iter<'a>: Iterator<Item = (GenIDOf<T, Gen>, &'a T)>
     where
         Self: 'a,
@@ -33,20 +45,18 @@ pub trait GenStorage<T, Gen: GenerationalIndex = Generation>: Default + IntoIter
         Self: 'a,
         T: 'a;
 
-    fn len(&self) -> usize;
-    fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
+    /// The value of this ID: [`Get::get`] as a plain reference, for generic code.
+    fn get_value(&self, id: GenIDOf<T, Gen>) -> Option<&T>;
+    /// The value of this ID: [`GetMut::get_mut`] as a plain reference, for generic code.
+    fn get_value_mut(&mut self, id: GenIDOf<T, Gen>) -> Option<&mut T>;
+    /// The values of these IDs: [`GetManyMut::try_get_many_mut`] as plain references, for generic code.
+    fn try_get_many_values_mut<const N: usize>(&mut self, ids: [GenIDOf<T, Gen>; N]) -> Result<[&mut T; N], ManyMutError>;
     /// The number of allocated slots, including vacant slots.
     fn slot_count(&self) -> usize;
-    fn clear(&mut self);
-    fn insert(&mut self, value: T) -> GenIDOf<T, Gen>;
-    fn remove(&mut self, id: GenIDOf<T, Gen>) -> Option<T>;
-    fn get(&self, id: GenIDOf<T, Gen>) -> Option<&T>;
-    fn get_mut(&mut self, id: GenIDOf<T, Gen>) -> Option<&mut T>;
+    /// The value in this slot, whatever the generation.
     fn get_from_index(&self, slot: usize) -> Option<&T>;
+    /// The ID of this slot, with its current generation.
     fn index_to_id(&self, slot: usize) -> GenIDOf<T, Gen>;
-    fn try_get_many_values_mut<const N: usize>(&mut self, ids: [GenIDOf<T, Gen>; N]) -> Result<[&mut T; N], ManyMutError>;
     fn iter(&self) -> Self::Iter<'_>;
     fn iter_mut(&mut self) -> Self::IterMut<'_>;
     fn disjoint_mut(&mut self) -> Self::DisjointMut<'_>;
@@ -82,35 +92,23 @@ where
         Self: 'a,
         T: 'a;
 
-    fn len(&self) -> usize {
-        Self::len(self)
+    fn get_value(&self, id: GenIDOf<T, Gen>) -> Option<&T> {
+        Self::get(self, id)
+    }
+    fn get_value_mut(&mut self, id: GenIDOf<T, Gen>) -> Option<&mut T> {
+        Self::get_mut(self, id)
+    }
+    fn try_get_many_values_mut<const N: usize>(&mut self, ids: [GenIDOf<T, Gen>; N]) -> Result<[&mut T; N], ManyMutError> {
+        GetManyMut::try_get_many_mut(self, ids)
     }
     fn slot_count(&self) -> usize {
         self.values.as_ref().len()
-    }
-    fn clear(&mut self) {
-        Self::clear(self);
-    }
-    fn insert(&mut self, value: T) -> GenIDOf<T, Gen> {
-        Self::insert(self, value)
-    }
-    fn remove(&mut self, id: GenIDOf<T, Gen>) -> Option<T> {
-        Self::remove(self, id)
-    }
-    fn get(&self, id: GenIDOf<T, Gen>) -> Option<&T> {
-        Self::get(self, id)
-    }
-    fn get_mut(&mut self, id: GenIDOf<T, Gen>) -> Option<&mut T> {
-        Self::get_mut(self, id)
     }
     fn get_from_index(&self, slot: usize) -> Option<&T> {
         Self::get_from_index(self, slot)
     }
     fn index_to_id(&self, slot: usize) -> GenIDOf<T, Gen> {
         Self::index_to_id(self, slot)
-    }
-    fn try_get_many_values_mut<const N: usize>(&mut self, ids: [GenIDOf<T, Gen>; N]) -> Result<[&mut T; N], ManyMutError> {
-        GetManyMut::try_get_many_mut(self, ids)
     }
     fn iter(&self) -> Self::Iter<'_> {
         Self::iter(self)
