@@ -851,21 +851,28 @@ where
 /// Splits a rectangle into equal parts along one axis.
 pub trait RectangleSplit<U, const N: usize>: IRectangle<U, N> + Copy
 where
-    U: Unit + Number + RangeDefault,
+    U: Unit + Number,
 {
 
+    /// Splits along `axis` into `nb` equal parts. Each cut is computed from its index, so the parts never drift
+    /// and the last one ends exactly at the end of `self`, even when `nb` does not divide the size.
     fn split_axis(&self, nb: U, axis: usize) -> impl Iterator<Item = Self> {
         let rect = self.rect();
         let begin = rect.pos[axis];
-        let end = begin + rect.size[axis];
-        let step = rect.size[axis] / nb.inner_value();
+        let size = rect.size[axis];
+        let end = begin + size;
 
-        let cuts = (begin..=end).into_iter_step_with(step);
+        // Multiplies before dividing, so integers are exact. Cut `nb` is `end`.
+        let cut = move |i: U| {
+            if i == nb { end } else { begin + (size * i.inner_value()) / nb.inner_value() }
+        };
 
-        cuts.clone().zip(cuts.skip(1)).map(move |(x0, x1)| {
+        // A step gives the new start, so the inclusive range `0..=nb` gives the cut indices `1..=nb`.
+        (U::ZERO..=nb).into_iter_step_by_one().map(move |i| {
             let mut r = rect;
+            let x0 = cut(i - U::ONE);
             r.pos[axis] = x0;
-            r.size[axis] = x1 - x0;
+            r.size[axis] = cut(i) - x0;
             Self::from(r)
         })
     }
@@ -906,6 +913,38 @@ where
 impl<S, U, const N: usize> RectangleSplit<U, N> for S
 where
     S: IRectangle<U, N> + Copy,
-    U: Unit + Number + RangeDefault,
+    U: Unit + Number,
 {
+}
+#[cfg(test)]
+mod rect_split_test {
+    use crate::prelude::*;
+
+    #[test]
+    fn split_even_float() {
+        let parts: Vec<_> = rect2(0., 0., 10., 4.).split_x(2.).collect();
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0], rect2(0., 0., 5., 4.));
+        assert_eq!(parts[1], rect2(5., 0., 5., 4.));
+    }
+
+    #[test]
+    fn split_int_does_not_drop_the_end() {
+        // 10 / 3: the parts are 3, 3, 4 and the last one still ends at 10
+        let parts: Vec<_> = rect2i(0, 0, 10, 1).split_x(3).collect();
+        let xs: Vec<_> = parts.iter().map(|r| (r.pos.x, r.size.x)).collect();
+        assert_eq!(xs, vec![(0, 3), (3, 3), (6, 4)]);
+    }
+
+    #[test]
+    fn split_starts_at_begin_not_zero() {
+        let parts: Vec<_> = rect2i(5, 0, 6, 1).split_x(2).collect();
+        let xs: Vec<_> = parts.iter().map(|r| (r.pos.x, r.size.x)).collect();
+        assert_eq!(xs, vec![(5, 3), (8, 3)]);
+    }
+
+    #[test]
+    fn split_zero_parts_is_empty() {
+        assert_eq!(rect2(0., 0., 10., 4.).split_x(0.).count(), 0);
+    }
 }
