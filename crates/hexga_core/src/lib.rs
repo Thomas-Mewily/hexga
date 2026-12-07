@@ -14,6 +14,7 @@ use std::collections::TryReserveError;
 #[allow(unused)]
 use core::hash::BuildHasher;
 //use core::slice::GetDisjointMutIndex;
+#[allow(unused)]
 use core::{borrow::Borrow, hash::Hash, ops::{Index, IndexMut}, slice::SliceIndex};
 
 #[cfg(feature = "std")]

@@ -3,6 +3,7 @@
 re_export_items_from_std_or_core!(clone);
 
 pub mod prelude {
+    #[allow(unused)]
     pub use super::traits::*;
 }
 pub mod traits {
