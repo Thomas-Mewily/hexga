@@ -97,6 +97,8 @@ pub mod traits {
         IterSampleDefaultInclusive,
         IntoIteratorStep,
         IteratorStep,
+        IterStepExt,
+        IterStepMutExt,
         //IterStepDefault,
         //IterStepDefaultInclusive,
         //IterStepMax,

@@ -851,7 +851,7 @@ where
 /// Splits a rectangle into equal parts along one axis.
 pub trait RectangleSplit<U, const N: usize>: IRectangle<U, N> + Copy
 where
-    U: Unit + Number,
+    U: Unit + Number + RangeDefault,
 {
 
     fn split_axis(&self, nb: U, axis: usize) -> impl Iterator<Item = Self> {
@@ -906,6 +906,6 @@ where
 impl<S, U, const N: usize> RectangleSplit<U, N> for S
 where
     S: IRectangle<U, N> + Copy,
-    U: Unit + Number,
+    U: Unit + Number + RangeDefault,
 {
 }

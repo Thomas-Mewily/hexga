@@ -77,6 +77,32 @@ where
     }
 }
 
+/// `iter_step` on a shared reference, like `iter` for [`IntoIterator`].
+pub trait IterStepExt<'a, Step, Item>
+where
+    Self: 'a,
+    &'a Self: IntoIteratorStep<Step = Step, Item = Item>,
+{
+    fn iter_step(&'a self) -> <&'a Self as IntoIteratorStep>::IntoIterStep {
+        self.into_iter_step()
+    }
+}
+impl<'a, Step, Item, T> IterStepExt<'a, Step, Item> for T where &'a T: IntoIteratorStep<Step = Step, Item = Item> + 'a {}
+
+/// `iter_step_mut` on a mutable reference, like `iter_mut` for [`IntoIterator`].
+///
+/// Every [`IteratorStep`] has it: `&mut I` is an [`IteratorStep`], so `range.iter_step_mut()` shrinks `range` in place.
+pub trait IterStepMutExt<'a, Step, Item>
+where
+    Self: 'a,
+    &'a mut Self: IntoIteratorStep<Step = Step, Item = Item>,
+{
+    fn iter_step_mut(&'a mut self) -> <&'a mut Self as IntoIteratorStep>::IntoIterStep {
+        self.into_iter_step()
+    }
+}
+impl<'a, Step, Item, T> IterStepMutExt<'a, Step, Item> for T where &'a mut T: IntoIteratorStep<Step = Step, Item = Item> + 'a {}
+
 /// An [`IteratorStep`] with a fixed step: an [`Iterator`].
 ///
 /// It is still an [`IteratorStep`]: [`IteratorStep::next_step`] uses the given step, not the stored one.
@@ -233,13 +259,14 @@ fn step_range_back<U>(start: &mut U, end: &mut U, step: U) -> Option<(U, U)>
 where
     U: Unit,
 {
+    // Before computing `end + step`: an empty range can be far below `start` and overflow
+    if end.inner_value() <= start.inner_value() {
+        return None;
+    }
     let val = *end + step;
     if val.inner_value() >= start.inner_value() {
         *end = val;
         return Some((val, U::ZERO));
-    }
-    if end.inner_value() <= start.inner_value() {
-        return None;
     }
     match U::Precision::PRIMITIVE_TYPE {
         NumberType::IntegerUnsigned | NumberType::IntegerSigned => None,
@@ -252,83 +279,164 @@ where
     }
 }
 
-/// A value that moves inside the closed range `[start, end]`: both bounds can be reached.
+/// Shrinks `RANGE_MIN..end` from the end: only a negative (or zero) step, as the start is not stored.
 ///
-/// Each step moves the value by `step`, stopping at the bound it would pass. The item is the new value.
-/// The returned step is the part that could not be moved (zero when the whole step was moved).
-/// Once the value is on the bound that the step pushes toward, it returns [`None`].
-impl<U> IteratorStep for (U, RangeInclusive<U>)
-where
-    U: Unit,
-{
-    type Step = U;
-    type Item = U;
-    fn next_step(&mut self, step: U) -> Option<(U, U)> {
-        let (value, range) = self;
-        let (lo, hi) = (*range.start(), *range.end());
-
-        if step.inner_value() == U::ZERO.inner_value() {
-            return Some((*value, U::ZERO));
-        }
-        if step.inner_value() > U::ZERO.inner_value() {
-            if value.inner_value() >= hi.inner_value() {
-                return None;
-            }
-            let room = hi - *value;
-            if step.inner_value() <= room.inner_value() {
-                *value += step;
-                Some((*value, U::ZERO))
-            } else {
-                *value = hi;
-                Some((hi, step - room))
-            }
-        } else {
-            if value.inner_value() <= lo.inner_value() {
-                return None;
-            }
-            let room = *value - lo;
-            if (U::ZERO - step).inner_value() <= room.inner_value() {
-                *value += step;
-                Some((*value, U::ZERO))
-            } else {
-                *value = lo;
-                Some((lo, step + room))
-            }
-        }
-    }
-}
-impl<U> IntoIteratorStep for RangeTo<U>
+/// A positive step gives [`None`]: write `U::RANGE_MIN..end` to step from the start.
+impl<U> IteratorStep for RangeTo<U>
 where
     U: Unit + RangeDefault,
 {
     type Step = U;
     type Item = U;
-    type IntoIterStep = Range<U>;
-    fn into_iter_step(self) -> Self::IntoIterStep {
-        (U::RANGE_MIN..self.end).into_iter_step()
+    fn next_step(&mut self, step: U) -> Option<(U, U)> {
+        if step.inner_value() > U::ZERO.inner_value() {
+            return None;
+        }
+        let mut start = U::RANGE_MIN;
+        step_range(&mut start, &mut self.end, step)
     }
 }
 
+/// Shrinks `start..RANGE_MAX` from the start: only a positive (or zero) step, as the end is not stored.
+///
+/// It behaves like `start..RANGE_MAX`, with `RANGE_MAX` excluded: having no end, it can't be
+/// exhausted after giving `RANGE_MAX` itself (for integers, `RANGE_MAX` is `MAX`).
+/// A negative step gives [`None`].
+impl<U> IteratorStep for RangeFrom<U>
+where
+    U: Unit + RangeDefault,
+{
+    type Step = U;
+    type Item = U;
+    fn next_step(&mut self, step: U) -> Option<(U, U)> {
+        if step.inner_value() < U::ZERO.inner_value() {
+            return None;
+        }
+        let mut end = U::RANGE_MAX;
+        step_range(&mut self.start, &mut end, step)
+    }
+}
 
-/// Steps over `idx..=end`. With floats, `end` is the last value even when the steps miss it.
-// Not [`Copy`] because RangeInclusive<T> don't impl Copy because iterator are used by reference most of the time
-// See https://stackoverflow.com/questions/43416914/why-doesnt-opsranget-implement-copy-even-if-t-is-copy
-#[derive(Clone, PartialEq, Debug, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct RangeStepInclusive<U>
+/// Shrinks `RANGE_MIN..=end` from the end: only a negative (or zero) step, as the start is not stored.
+///
+/// It is exhausted once `end < RANGE_MIN`. With floats, `RANGE_MIN` is the last value even when the steps miss it.
+/// A positive step gives [`None`]: write `U::RANGE_MIN..=end` to step from the start.
+impl<U> IteratorStep for RangeToInclusive<U>
+where
+    U: Unit + RangeDefault,
+{
+    type Step = U;
+    type Item = U;
+    fn next_step(&mut self, step: U) -> Option<(U, U)> {
+        let (start, end) = (U::RANGE_MIN, self.end);
+        // Written as `!(<=)` so that a NaN end is exhausted too
+        if step.inner_value() > U::ZERO.inner_value() || !(start.inner_value() <= end.inner_value()) {
+            return None;
+        }
+        if step.inner_value() == U::ZERO.inner_value() {
+            return Some((start, U::ZERO));
+        }
+        // `RANGE_MIN` is never the type's minimum when a step can be negative: `end + step` can't overflow
+        let prev = end + step;
+        self.end = match U::Precision::PRIMITIVE_TYPE {
+            NumberType::IntegerUnsigned | NumberType::IntegerSigned => prev,
+            // Before the start: the start is the next value
+            NumberType::Float => {
+                if prev.inner_value() < start.inner_value() && end.inner_value() > start.inner_value() {
+                    start
+                } else {
+                    prev
+                }
+            }
+            NumberType::Bool => unreachable!(),
+        };
+        Some((end, U::ZERO))
+    }
+}
+
+/// A position that moves inside a range: any std range, [`hexga_core::range::Range`], or `(Bound<U>, Bound<U>)`.
+///
+/// Each step moves the position by `step`. The item is the new position.
+/// - An included bound can be reached: a step that passes it stops on it, and the returned step is the part that was not moved.
+/// - An excluded bound can't be reached: a step that would reach it is refused with [`None`], and the position does not move.
+/// - An unbounded side is `RANGE_MIN` or `RANGE_MAX`, included (like `..end` and `start..` elsewhere in this module).
+///
+/// Once the position is on (or past) the bound that the step pushes toward, it returns [`None`].
+impl<U, R> IteratorStep for (U, R)
+where
+    U: Unit + RangeDefault,
+    R: RangeBounds<U>,
+{
+    type Step = U;
+    type Item = U;
+    fn next_step(&mut self, step: U) -> Option<(U, U)> {
+        let (position, range) = self;
+        let start = match range.start_bound() {
+            Bound::Included(v) => Bound::Included(*v),
+            Bound::Excluded(v) => Bound::Excluded(*v),
+            Bound::Unbounded => Bound::Included(U::RANGE_MIN),
+        };
+        let end = match range.end_bound() {
+            Bound::Included(v) => Bound::Included(*v),
+            Bound::Excluded(v) => Bound::Excluded(*v),
+            Bound::Unbounded => Bound::Included(U::RANGE_MAX),
+        };
+        move_inside(position, start, end, step)
+    }
+}
+
+/// Moves `position` by `step` toward `start` or `end`. See the `(U, R)` impl of [`IteratorStep`].
+fn move_inside<U>(position: &mut U, start: Bound<U>, end: Bound<U>, step: U) -> Option<(U, U)>
 where
     U: Unit,
 {
-    pub idx: U,
-    /// Included.
-    pub end: U,
-    /// The last value was given: `idx == end` can't tell it.
-    pub exhausted: bool,
+    let zero = U::ZERO.inner_value();
+    if step.inner_value() == zero {
+        return Some((*position, U::ZERO));
+    }
+    let forward = step.inner_value() > zero;
+    let (limit, included) = match if forward { end } else { start } {
+        Bound::Included(v) => (v, true),
+        Bound::Excluded(v) => (v, false),
+        Bound::Unbounded => {
+            *position += step;
+            return Some((*position, U::ZERO));
+        }
+    };
+    // Written as `!(<)` so that NaN is on the bound too. Checked before `room`, which could underflow
+    let on_or_past = if forward {
+        !(position.inner_value() < limit.inner_value())
+    } else {
+        !(position.inner_value() > limit.inner_value())
+    };
+    if on_or_past {
+        return None;
+    }
+    let (room, distance) = if forward { (limit - *position, step) } else { (*position - limit, U::ZERO - step) };
+    let fits = if included {
+        distance.inner_value() <= room.inner_value()
+    } else {
+        distance.inner_value() < room.inner_value()
+    };
+    if fits {
+        *position += step;
+        return Some((*position, U::ZERO));
+    }
+    if !included {
+        return None;
+    }
+    *position = limit;
+    let unmoved = if forward { step - room } else { step + room };
+    Some((limit, unmoved))
 }
 
-impl<U> IteratorStep for RangeStepInclusive<U>
+
+/// Steps over `start..=end` with a std [`RangeInclusive`], replaced as it is stepped.
+///
+/// It is exhausted once `start > end`. With floats, `end` is the last value even when the steps miss it.
+impl<U> IteratorStep for RangeInclusive<U>
 where
-    U: Unit,
+    U: Unit + RangeDefault,
 {
     type Step = U;
     type Item = U;
@@ -336,103 +444,66 @@ where
     /// A negative step takes from the end.
     fn next_step(&mut self, step: U) -> Option<(U, U)> {
         if step.inner_value() < U::ZERO.inner_value() {
-            return self.next_back_step(step);
+            return step_inclusive_back(self, step);
         }
-        if self.exhausted {
+        let (start, end) = (*self.start(), *self.end());
+        // Written as `!(<=)` so that NaN bounds are exhausted too
+        if !(start.inner_value() <= end.inner_value()) {
             return None;
         }
-        let val = self.idx;
-        if val.inner_value() == self.end.inner_value() {
-            self.exhausted = true;
-            return Some((val, U::ZERO));
+        if start.inner_value() == end.inner_value() {
+            // Last value: an empty range, without any arithmetic on `end`
+            *self = RangeInclusive::new(U::RANGE_MAX, U::RANGE_MIN);
+            return Some((start, U::ZERO));
         }
-        if val.inner_value() > self.end.inner_value() {
-            return None;
-        }
-        let next = val + step;
-
-        match U::Precision::PRIMITIVE_TYPE {
-            NumberType::IntegerUnsigned | NumberType::IntegerSigned => {
-                self.idx = next;
-                Some((val, U::ZERO))
-            }
+        let next = start + step;
+        let next = match U::Precision::PRIMITIVE_TYPE {
+            NumberType::IntegerUnsigned | NumberType::IntegerSigned => next,
+            // Past the end: the end is the next value
             NumberType::Float => {
-                // Past the end: the end is the next value
-                self.idx = if next.inner_value() > self.end.inner_value() { self.end } else { next };
-                Some((val, U::ZERO))
+                if next.inner_value() > end.inner_value() {
+                    end
+                } else {
+                    next
+                }
             }
             NumberType::Bool => unreachable!(),
-        }
-    }
-}
-impl<U> RangeStepInclusive<U>
-where
-    U: Unit,
-{
-    /// `step` is negative.
-    fn next_back_step(&mut self, step: U) -> Option<(U, U)> {
-        if self.exhausted {
-            return None;
-        }
-        let val = self.end;
-        if val.inner_value() == self.idx.inner_value() {
-            self.exhausted = true;
-            return Some((val, U::ZERO));
-        }
-        if val.inner_value() < self.idx.inner_value() {
-            return None;
-        }
-        let prev = val + step;
-
-        match U::Precision::PRIMITIVE_TYPE {
-            NumberType::IntegerUnsigned | NumberType::IntegerSigned => {
-                self.end = prev;
-                Some((val, U::ZERO))
-            }
-            NumberType::Float => {
-                // Before the start: the start is the next value
-                self.end = if prev.inner_value() < self.idx.inner_value() { self.idx } else { prev };
-                Some((val, U::ZERO))
-            }
-            NumberType::Bool => unreachable!(),
-        }
+        };
+        *self = RangeInclusive::new(next, end);
+        Some((start, U::ZERO))
     }
 }
 
-impl<U> IntoIteratorStep for RangeFrom<U>
+/// Steps from the end of `start..=end`. `step` is negative.
+fn step_inclusive_back<U>(range: &mut RangeInclusive<U>, step: U) -> Option<(U, U)>
 where
     U: Unit + RangeDefault,
 {
-    type Step = U;
-    type Item = U;
-    type IntoIterStep = RangeStepInclusive<U>;
-    fn into_iter_step(self) -> Self::IntoIterStep {
-        (self.start..=U::RANGE_MAX).into_iter_step()
+    let (start, end) = (*range.start(), *range.end());
+    if !(start.inner_value() <= end.inner_value()) {
+        return None;
     }
-}
-impl<U> IntoIteratorStep for RangeInclusive<U>
-where
-    U: Unit,
-{
-    type Step = U;
-    type Item = U;
-    type IntoIterStep = RangeStepInclusive<U>;
-    fn into_iter_step(self) -> Self::IntoIterStep {
-        let (idx, end) = self.into_inner();
-        RangeStepInclusive { idx, end, exhausted: false }
+    if start.inner_value() == end.inner_value() {
+        *range = RangeInclusive::new(U::RANGE_MAX, U::RANGE_MIN);
+        return Some((end, U::ZERO));
     }
+    let prev = end + step;
+    let prev = match U::Precision::PRIMITIVE_TYPE {
+        NumberType::IntegerUnsigned | NumberType::IntegerSigned => prev,
+        // Before the start: the start is the next value
+        NumberType::Float => {
+            if prev.inner_value() < start.inner_value() {
+                start
+            } else {
+                prev
+            }
+        }
+        NumberType::Bool => unreachable!(),
+    };
+    *range = RangeInclusive::new(start, prev);
+    Some((end, U::ZERO))
 }
-impl<U> IntoIteratorStep for RangeToInclusive<U>
-where
-    U: Unit + RangeDefault,
-{
-    type Step = U;
-    type Item = U;
-    type IntoIterStep = RangeStepInclusive<U>;
-    fn into_iter_step(self) -> Self::IntoIterStep {
-        (U::RANGE_MIN..=self.end).into_iter_step()
-    }
-}
+
 
 #[cfg(test)]
 mod range_test {
@@ -631,5 +702,81 @@ mod range_test {
     #[test]
     fn value_moves_inside_range_iter() {
         assert_eq!((0, 0..=10).into_iter_step_with(4).to_vec(), vec![4, 8, 10]);
+    }
+
+    #[test]
+    fn iter_step_mut_shrinks_in_place() {
+        let mut r = 0..10;
+        assert_eq!(r.iter_step_mut().step_with(3).take(2).to_vec(), vec![0, 3]);
+        assert_eq!(r, 6..10);
+    }
+
+    #[test]
+    fn range_from_shrinks_from_the_start() {
+        let mut r = 3..;
+        assert_eq!(r.next_step(2), Some((3, 0)));
+        assert_eq!(r, 5..);
+        assert_eq!(r.next_step(-1), None);
+        // No end is stored: `MAX` itself is not given, as nothing could mark the range exhausted after it
+        assert_eq!((250u8..).into_iter_step_by_one().to_vec(), vec![250, 251, 252, 253, 254]);
+    }
+
+    #[test]
+    fn range_to_shrinks_from_the_end() {
+        let mut r = ..10;
+        assert_eq!(r.next_step(-3), Some((7, 0)));
+        assert_eq!(r, ..7);
+        assert_eq!(r.next_step(1), None);
+        assert_eq!((..3).into_iter_step_with(1).rev().to_vec(), vec![2, 1, 0]);
+        // Floats: less than a step is left, so it stops at `RANGE_MIN`
+        assert_eq!((..1.0).into_iter_step_with(-0.5).to_vec(), vec![0.5, 0.0]);
+    }
+
+    #[test]
+    fn range_to_inclusive_shrinks_from_the_end() {
+        let mut r = ..=10;
+        assert_eq!(r.next_step(-3), Some((10, 0)));
+        assert_eq!(r, ..=7);
+        assert_eq!(r.next_step(1), None);
+        assert_eq!((..=2).into_iter_step_with(-1).to_vec(), vec![2, 1, 0]);
+        // Floats: `RANGE_MIN` is the last value even when the steps miss it
+        assert_eq!((..=1.0).into_iter_step_with(-0.75).to_vec(), vec![1.0, 0.25, 0.0]);
+    }
+
+    #[test]
+    fn position_excluded_end_is_never_reached() {
+        let mut p = (8, 0..10);
+        assert_eq!(p.next_step(1), Some((9, 0)));
+        // 9 + 1 reaches the excluded end: refused, the position does not move
+        assert_eq!(p.next_step(1), None);
+        assert_eq!(p.0, 9);
+        assert_eq!(p.next_step(-9), Some((0, 0)));
+        assert_eq!(p.next_step(-1), None);
+    }
+
+    #[test]
+    fn position_in_hexga_range() {
+        let mut p = (3, hexga_core::range::Range { start: 0, end: 5 });
+        assert_eq!(p.next_step(1), Some((4, 0)));
+        assert_eq!(p.next_step(1), None);
+    }
+
+    #[test]
+    fn position_unbounded_side_uses_range_default() {
+        // `0..` ends at `RANGE_MAX`, included: 255 for `u8`
+        assert_eq!((250u8, 0..).next_step(10), Some((255, 5)));
+        // `..` is `RANGE_MIN..=RANGE_MAX`: `[0, 1]` for floats
+        assert_eq!((0.5, ..).next_step(1.0), Some((1.0, 0.5)));
+        assert_eq!((0.5, ..).next_step(-1.0), Some((0.0, -0.5)));
+        assert_eq!((5, ..=6).next_step(4), Some((6, 3)));
+    }
+
+    #[test]
+    fn position_with_bound_tuple() {
+        let mut p = (5, (Bound::Excluded(0), Bound::Included(10)));
+        assert_eq!(p.next_step(-4), Some((1, 0)));
+        // 1 - 1 reaches the excluded start
+        assert_eq!(p.next_step(-1), None);
+        assert_eq!(p.next_step(20), Some((10, 11)));
     }
 }
