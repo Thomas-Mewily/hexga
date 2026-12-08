@@ -11,8 +11,8 @@ pub use event::*;
 mod main_loop;
 pub use main_loop::*;
 
-pub use hexga_event_loop::app::{AppRunRaw, AppSendEvent, AsyncEvent, WithAppParam, WithAppShortcut};
-pub use hexga_event_loop::app::{AppControlFlow, AppError, AppEvent, AppEventAction, AppFlow, AppEventCustom, AppProxy, AppResult, AppShortcut, EventLoop, AppEventLoopPlatform, EventLoopParam, EventResult};
+pub use crate::event_loop::app::{AppRunRaw, AppSendEvent, AsyncEvent, WithAppParam, WithAppShortcut};
+pub use crate::event_loop::app::{AppControlFlow, AppError, AppEvent, AppEventAction, AppFlow, AppEventCustom, AppProxy, AppResult, AppShortcut, EventLoop, AppEventLoopPlatform, EventLoopParam, EventResult};
 
 pub mod prelude {
     pub(crate) use super::event::{AppCustomEvent, AppInternalEventLoop, AppInternalEventLoopMessage, AppInternalMessage, AppInternalProxy};
@@ -25,5 +25,5 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::runner::AppRun;
-    pub use hexga_event_loop::app::traits::*;
+    pub use crate::event_loop::app::traits::*;
 }

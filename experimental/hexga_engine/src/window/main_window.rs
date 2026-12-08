@@ -1,5 +1,5 @@
 use super::*;
-use hexga_event_loop::window::{UserAttentionType, WindowButtonFlags, WindowLevel};
+use crate::event_loop::window::{UserAttentionType, WindowButtonFlags, WindowLevel};
 
 singleton_zst!(
     pub struct CurrentWindow;
@@ -27,19 +27,19 @@ impl Windowable for CurrentWindow {
         WINDOW.get_mut().request_user_attention(request_type);
     }
 
-    fn lib_winit_window(&self) -> hexga_event_loop::window::experimental::WinitWindowShared {
+    fn lib_winit_window(&self) -> crate::event_loop::window::experimental::WinitWindowShared {
         WINDOW.get_mut().lib_winit_window()
     }
 
-    fn current_monitor(&self) -> Option<hexga_event_loop::monitor::Monitor> {
+    fn current_monitor(&self) -> Option<crate::event_loop::monitor::Monitor> {
         WINDOW.get_mut().current_monitor()
     }
 
-    fn primary_monitor(&self) -> Option<hexga_event_loop::monitor::Monitor> {
+    fn primary_monitor(&self) -> Option<crate::event_loop::monitor::Monitor> {
         WINDOW.get_mut().primary_monitor()
     }
 
-    fn available_monitors(&self) -> impl Iterator<Item = hexga_event_loop::monitor::Monitor> {
+    fn available_monitors(&self) -> impl Iterator<Item = crate::event_loop::monitor::Monitor> {
         WINDOW.get_mut().available_monitors().to_vec().into_iter()
     }
 
@@ -61,7 +61,7 @@ impl Windowable for CurrentWindow {
         self
     }
 
-    fn set_cursor(&mut self, cursor: impl Into<hexga_event_loop::window::Cursor>) -> &mut Self {
+    fn set_cursor(&mut self, cursor: impl Into<crate::event_loop::window::Cursor>) -> &mut Self {
         WINDOW.get_mut().set_cursor(cursor);
         self
     }
@@ -76,11 +76,11 @@ impl Windowable for CurrentWindow {
         self
     }
 
-    fn set_cursor_grab(&mut self, mode: hexga_event_loop::window::CursorGrab) -> hexga_event_loop::window::CursorResult {
+    fn set_cursor_grab(&mut self, mode: crate::event_loop::window::CursorGrab) -> crate::event_loop::window::CursorResult {
         WINDOW.get_mut().set_cursor_grab(mode)
     }
 
-    fn set_cursor_hittest(&mut self, hittest: bool) -> hexga_event_loop::window::CursorResult {
+    fn set_cursor_hittest(&mut self, hittest: bool) -> crate::event_loop::window::CursorResult {
         WINDOW.get_mut().set_cursor_hittest(hittest)
     }
 
@@ -221,11 +221,11 @@ impl WindowAttribute for CurrentWindow {
         self
     }
 
-    fn theme(&self) -> Option<hexga_event_loop::window::Theme> {
+    fn theme(&self) -> Option<crate::event_loop::window::Theme> {
         WINDOW.get_mut().theme()
     }
 
-    fn set_theme(&mut self, theme: Option<hexga_event_loop::window::Theme>) -> &mut Self {
+    fn set_theme(&mut self, theme: Option<crate::event_loop::window::Theme>) -> &mut Self {
         WINDOW.get_mut().set_theme(theme);
         self
     }

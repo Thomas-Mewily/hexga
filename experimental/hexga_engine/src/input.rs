@@ -83,10 +83,10 @@ impl MouseInput for Input {
 pub mod prelude {
     pub use super::traits::*;
     pub use super::Input;
-    pub use hexga_event_loop::input::prelude::*;
+    pub use crate::event_loop::input::prelude::*;
 }
 
 pub mod traits {
     pub use super::InputRequestable;
-    pub use hexga_event_loop::input::traits::*;
+    pub use crate::event_loop::input::traits::*;
 }

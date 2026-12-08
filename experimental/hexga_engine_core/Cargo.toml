@@ -46,6 +46,11 @@ gpu_backend_noop = ["hexga_graphics/gpu_backend_noop"]
 gpu_strict_asserts = ["hexga_graphics/gpu_strict_asserts"]
 gpu_wgsl = ["hexga_graphics/gpu_wgsl"]
 
+log_env = ["hexga_event_loop/log_env"]
+
+# Hot reloads the event handler code with `dx serve --hotpatch`.
+hot_reload = ["hexga_event_loop/hot_reload"]
+
 # Gamepads: forwarded to `hexga_event_loop`, which reads them with gilrs.
 engine_controller = ["hexga_event_loop/engine_controller"]
 

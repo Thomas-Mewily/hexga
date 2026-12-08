@@ -1,5 +1,5 @@
 use super::*;
-use hexga_event_loop::window::{UserAttentionType, WindowButtonFlags, WindowLevel};
+use crate::event_loop::window::{UserAttentionType, WindowButtonFlags, WindowLevel};
 
 pub static WINDOW: SingletonOptionMutex<AppWindow> = SingletonOptionMutex::uninit();
 pub static GRAPHICS: SingletonOptionMutex<Graphics> = SingletonOptionMutex::uninit();

@@ -1,5 +1,5 @@
 use super::*;
-use hexga_event_loop::window::experimental::{WinitWindow, WinitWindowShared};
+use crate::event_loop::window::experimental::{WinitWindow, WinitWindowShared};
 pub use hexga_graphics::*;
 
 use hexga_graphics::gpu::experimental::prelude::*;

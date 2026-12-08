@@ -1,7 +1,7 @@
 use super::*;
 
 mod main_window;
-use hexga_event_loop::app::AppProxy;
+use crate::event_loop::app::AppProxy;
 pub use main_window::*;
 
 pub use hexga_engine_core::window::{AppWindow, AppWindowSurface};
@@ -95,5 +95,5 @@ pub mod prelude {
 pub mod traits {
     pub(crate) use super::WindowInitGpu;
     /// Window title, icon... Implemented by [`AppParam`](crate::app::AppParam).
-    pub use hexga_event_loop::window::traits::WindowAttribute;
+    pub use crate::event_loop::window::traits::WindowAttribute;
 }
