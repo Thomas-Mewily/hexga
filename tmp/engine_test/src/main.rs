@@ -74,7 +74,7 @@ impl MyApp {
 
         // Split screen: the same scene is drawn in each viewport.
         let screen = Draw.viewport();
-        let viewports: Vec<Viewport> = if self.split_screen { screen.split_x(2).collect() } else { vec![screen] };
+        let viewports: Vec<Viewport> = if self.split_screen { screen.split_x(2.).collect() } else { vec![screen] };
         for viewport in viewports {
             Draw.set_viewport(viewport);
             self.draw_scene(viewport.area.size.x / viewport.area.size.y);

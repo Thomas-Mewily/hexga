@@ -848,15 +848,15 @@ where
 
 
 
-/// Splits a rectangle into equal parts along one axis.
-pub trait RectangleSplit<U, const N: usize>: IRectangle<U, N> + Copy
+/// Splits into equal parts along one axis. Each part is a copy of `self` with its rectangle set: other fields (like a depth) are kept.
+pub trait RectangleSplit<U, const N: usize>: GetRectangle<U, N> + SetRectangle<U, N> + Copy
 where
     U: Unit + Number,
 {
 
     /// Splits along `axis` into `nb` equal parts. Each cut is computed from its index, so the parts never drift
     /// and the last one ends exactly at the end of `self`, even when `nb` does not divide the size.
-    fn split_axis(&self, nb: U, axis: usize) -> impl Iterator<Item = Self> {
+    fn split_axis(self, nb: U, axis: usize) -> impl Iterator<Item = Self> {
         let rect = self.rect();
         let begin = rect.pos[axis];
         let size = rect.size[axis];
@@ -867,55 +867,55 @@ where
             if i == nb { end } else { begin + (size * i.inner_value()) / nb.inner_value() }
         };
 
-        // A step gives the new start, so the inclusive range `0..=nb` gives the cut indices `1..=nb`.
-        (U::ZERO..=nb).into_iter_step_by_one().map(move |i| {
+        // Post-step gives the current index before moving: the part indices `0..nb`.
+        (U::ZERO..nb).into_iter_post_step_by_one().map(move |i| {
             let mut r = rect;
-            let x0 = cut(i - U::ONE);
+            let x0 = cut(i);
             r.pos[axis] = x0;
-            r.size[axis] = cut(i) - x0;
-            Self::from(r)
+            r.size[axis] = cut(i + U::ONE) - x0;
+            let mut part = self;
+            // A part is inside `self`: it can always be applied
+            let applied = part.set_rect(r);
+            debug_assert!(applied);
+            part
         })
     }
 
-    fn split_x(&self, nb: U) -> impl Iterator<Item = Self>
+    fn split_x(self, nb: U) -> impl Iterator<Item = Self>
     where
         Vector<U, N>: HaveX<U>,
     {
         self.split_axis(nb, Vector::<U, N>::X_INDEX)
     }
-    fn split_y(&self, nb: U) -> impl Iterator<Item = Self>
+    fn split_y(self, nb: U) -> impl Iterator<Item = Self>
     where
         Vector<U, N>: HaveY<U>,
     {
         self.split_axis(nb, Vector::<U, N>::Y_INDEX)
     }
-    fn split_z(&self, nb: U) -> impl Iterator<Item = Self>
+    fn split_z(self, nb: U) -> impl Iterator<Item = Self>
     where
         Vector<U, N>: HaveZ<U>,
     {
         self.split_axis(nb, Vector::<U, N>::Z_INDEX)
     }
-    fn split_w(&self, nb: U) -> impl Iterator<Item = Self>
+    fn split_w(self, nb: U) -> impl Iterator<Item = Self>
     where
         Vector<U, N>: HaveW<U>,
     {
         self.split_axis(nb, Vector::<U, N>::W_INDEX)
     }
 
-    fn split_min(&self, nb: U) -> impl Iterator<Item = Self> {
+    fn split_min(self, nb: U) -> impl Iterator<Item = Self> {
         self.split_axis(nb, self.size().min_element_idx())
     }
-    fn split_max(&self, nb: U) -> impl Iterator<Item = Self> {
+    fn split_max(self, nb: U) -> impl Iterator<Item = Self> {
         self.split_axis(nb, self.size().max_element_idx())
     }
 }
 
-impl<S, U, const N: usize> RectangleSplit<U, N> for S
-where
-    S: IRectangle<U, N> + Copy,
-    U: Unit + Number,
-{
-}
+impl<U, const N: usize> RectangleSplit<U, N> for Rectangle<U, N> where U: Unit + Number {}
+impl<U, const N: usize> RectangleSplit<U, N> for MinMax<U, N> where U: Unit + Number {}
 #[cfg(test)]
 mod rect_split_test {
     use crate::prelude::*;
