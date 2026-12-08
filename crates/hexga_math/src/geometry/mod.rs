@@ -16,6 +16,9 @@ pub mod line;
 pub mod collision;
 use collision::*;
 
+pub mod polygon;
+use polygon::*;
+
 pub mod rectangle;
 use rectangle::*;
 
@@ -51,6 +54,7 @@ pub(crate) mod _prelude {
         matrix::prelude::*,
         //orientation::prelude::*,
         rectangle::prelude::*,
+        polygon::prelude::*,
         transform::prelude::*,
         tickness::prelude::*,
         direction::prelude::*,
@@ -70,6 +74,7 @@ pub(crate) mod _traits {
         matrix::traits::*,
         //orientation::traits::*,
         rectangle::traits::*,
+        polygon::traits::*,
         transform::traits::*,
         tickness::traits::*,
         direction::traits::*,
