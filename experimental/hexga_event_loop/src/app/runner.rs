@@ -473,7 +473,7 @@ where
             proxy,
             param,
             #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
-            gamepads: crate::input::Gamepads::new(),
+            gamepads: crate::input::InternalGamepads::new(),
         };
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -509,7 +509,7 @@ where
     param: EventLoopParam,
     /// `None` when gilrs can't start.
     #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
-    gamepads: Option<crate::input::Gamepads>,
+    gamepads: Option<crate::input::InternalGamepads>,
 }
 
 impl<A, CustomEvent> AppSendEvent<AppEventAction> for AppRunner<A, CustomEvent>

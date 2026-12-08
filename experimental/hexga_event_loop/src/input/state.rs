@@ -15,7 +15,7 @@ pub struct InputState {
     pub(crate) keyboard: Keyboard,
     pub(crate) mouse: Mouse,
     #[cfg(feature = "engine_controller")]
-    pub(crate) gamepad: GamepadState,
+    pub(crate) gamepad: Gamepads,
 }
 
 impl InputState {
