@@ -106,6 +106,22 @@ pub trait Windowable {
     /// - **iOS / Android / Web / Orbital:** Always returns an error.
     fn set_cursor_hittest(&mut self, hittest: bool) -> CursorResult;
 
+    /// Sets whether the window is hidden from the taskbar.
+    ///
+    /// ## Platform-specific
+    ///
+    /// - **Windows:** Only supported on Windows, does nothing elsewhere.
+    fn set_skip_taskbar(&mut self, skip: bool) -> &mut Self;
+
+    /// Sets the icon shown in the taskbar for this window.
+    ///
+    /// Specify `None` to remove the taskbar icon override.
+    ///
+    /// ## Platform-specific
+    ///
+    /// - **Windows:** Only supported on Windows, does nothing elsewhere.
+    fn set_taskbar_icon(&mut self, taskbar_icon: impl Into<Option<Image>>) -> &mut Self;
+
     /// Lib specific method
     #[doc(hidden)]
     fn lib_winit_window(&self) -> WinitWindowShared;
@@ -343,6 +359,29 @@ impl<Surface> Windowable for Window<Surface> {
         self.window.set_cursor_hittest(hittest).map_err(|_| CursorError)
     }
 
+    fn set_skip_taskbar(&mut self, skip: bool) -> &mut Self {
+        #[cfg(target_os = "windows")]
+        {
+            use winit::platform::windows::WindowExtWindows;
+            self.window.set_skip_taskbar(skip);
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = skip;
+        self
+    }
+
+    fn set_taskbar_icon(&mut self, taskbar_icon: impl Into<Option<Image>>) -> &mut Self {
+        #[cfg(target_os = "windows")]
+        {
+            use winit::platform::windows::WindowExtWindows;
+            let taskbar_icon = taskbar_icon.into().and_then(|icon| image_to_winit_icon(&icon));
+            self.window.set_taskbar_icon(taskbar_icon);
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = taskbar_icon;
+        self
+    }
+
     fn destroy_surface(&mut self) -> &mut Self {
         self.surface = None;
         self
@@ -510,7 +549,6 @@ impl<Surface> WindowAttribute for Window<Surface> {
             Some(icon) => image_to_winit_icon(icon),
             None => None,
         };
-
         self.window.set_window_icon(winit_icon);
         self.param.icon = icon;
         self
