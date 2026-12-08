@@ -1,5 +1,6 @@
 use super::*;
 use hexga_event_loop::app::EventLoopParam;
+use hexga_event_loop::window::traits::WindowAttribute;
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct AppParam {

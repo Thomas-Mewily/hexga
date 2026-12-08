@@ -1,4 +1,6 @@
 //! Traits for drawing with an immediate renderer.
+//!
+//! `hexga_engine` adds `draw()` (with the `Draw` singleton) to every [`Drawable`].
 
 use super::*;
 
@@ -13,25 +15,11 @@ impl<R: ImmediateRendering + ?Sized> Drawer for R {}
 /// DrawCircle::new(vec2(0., 0.), 0.5, Color::RED).with_segments(48).draw();
 /// ```
 pub trait Drawable {
-    /// Draws with [`Draw`].
-    fn draw(&self) {
-        self.draw_in(&mut Draw)
-    }
-
-    /// Draws with any renderer: [`Draw`], an [`ImmediateRenderBuilder`]...
+    /// Draws with any renderer: `Draw` (in `hexga_engine`), an `ImmediateRenderBuilder`...
     fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer;
 }
-
-/// Updates (see [`Updatable`]) then draws (see [`Drawable`]).
-pub trait UpdateAndDraw<P = Duration>: Updatable<P> + Drawable {
-    fn update_and_draw(&mut self, dt: P) {
-        Updatable::<P>::update(self, dt);
-        self.draw();
-    }
-}
-impl<S, P> UpdateAndDraw<P> for S where S: Updatable<P> + Drawable + ?Sized {}
 
 pub mod common;
 pub use common::*;

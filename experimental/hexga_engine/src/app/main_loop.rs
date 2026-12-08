@@ -5,14 +5,6 @@ use std::convert::Infallible;
 use std::pin::Pin;
 use std::task::{Context, Poll, Waker};
 
-/// A frame, returned by [`AppLoop::next_frame`].
-#[derive(Clone, Debug, PartialEq)]
-pub struct AppFrame {
-    pub dt: Dt,
-    /// Events received since the previous frame.
-    pub events: Vec<AppEventAction>,
-}
-
 singleton_zst!(
     /// The main loop of `#[hexga_engine::main]`.
     ///
@@ -192,27 +184,6 @@ struct AppLoopState {
 ///
 /// Owned by the first thread that uses it (the event loop thread).
 static APP_LOOP_STATE: SingletonOptionCell<AppLoopState> = SingletonOptionCell::uninit();
-
-/// What the main future of `#[hexga_engine::main]` can return: `()` or `Result<(), E>`.
-pub trait AppMainOutput {
-    type Error: Debug;
-    fn into_main_result(self) -> Result<(), Self::Error>;
-}
-impl AppMainOutput for () {
-    type Error = Infallible;
-    fn into_main_result(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-impl<E> AppMainOutput for Result<(), E>
-where
-    E: Debug,
-{
-    type Error = E;
-    fn into_main_result(self) -> Result<(), Self::Error> {
-        self
-    }
-}
 
 /// Runs a main future as an [`EventHandler`].
 ///

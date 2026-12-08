@@ -4,8 +4,7 @@ mod main_window;
 use hexga_event_loop::app::AppProxy;
 pub use main_window::*;
 
-pub type AppWindowSurface = GpuSurfaceConfigured<'static>;
-pub type AppWindow = hexga_event_loop::window::Window<AppWindowSurface>;
+pub use hexga_engine_core::window::{AppWindow, AppWindowSurface};
 
 pub(crate) trait WindowInitGpu {
     fn initialize_surface(&mut self, param: &GpuParam, event_loop: &AppInternalEventLoop) -> GpuResult;

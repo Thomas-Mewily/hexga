@@ -1393,11 +1393,21 @@ name = "hexga_engine"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga",
+ "hexga_engine_core",
  "hexga_engine_macro",
  "hexga_event_loop",
  "hexga_graphics",
  "hexga_image",
  "serde",
+]
+
+[[package]]
+name = "hexga_engine_core"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga",
+ "hexga_event_loop",
+ "hexga_graphics",
 ]
 
 [[package]]

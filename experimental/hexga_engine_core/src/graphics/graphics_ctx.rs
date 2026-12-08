@@ -21,7 +21,7 @@ pub trait IGraphics
 }*/
 
 impl Graphics {
-    pub(crate) fn new(surface: &GpuSurface, size: Vec2i) -> Self {
+    pub fn new(surface: &GpuSurface, size: Vec2i) -> Self {
         let surface_caps = surface.lib_wgpu.get_capabilities(&Gpu.adapter());
         // Shader code in this tutorial assumes an Srgb surface texture. Using a different
         // one will result all the colors comming out darker. If you want to support non
@@ -46,29 +46,20 @@ impl Graphics {
         }
     }
 
-    pub(crate) fn begin_draw(&mut self) {
+    /// Starts a frame drawn on `surface`: the viewport and the scissor cover the whole surface.
+    pub fn begin_draw(&mut self, surface: &GpuSurfaceConfigured<'_>) {
         self.immediate.clear();
 
-        if let Ok(mut window) = WINDOW.try_get_mut()
-            && let Some(surface) = window.surface()
-        {
-            let area = surface.size().to_rect();
-            self.immediate.set_viewport(Viewport {
-                area: area.to_float(),
-                ..Default::default()
-            });
-            self.immediate.set_scissor(area);
-        }
+        let area = surface.size().to_rect();
+        self.immediate.set_viewport(Viewport {
+            area: area.to_float(),
+            ..Default::default()
+        });
+        self.immediate.set_scissor(area);
     }
 
-    pub(crate) fn end_draw(&mut self) {
-        let Ok(mut window) = WINDOW.try_get_mut() else {
-            return;
-        };
-        let Some(surface) = window.surface() else {
-            return;
-        };
-
+    /// Ends the frame drawn on `surface`, and presents it.
+    pub fn end_draw(&mut self, surface: &GpuSurfaceConfigured<'_>) {
         let max_scissor = surface.size().to_rect();
         let max_viewport = max_scissor.to_float();
 

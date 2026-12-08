@@ -5,7 +5,6 @@
 use hexga::prelude::*;
 use hexga_event_loop::prelude::*;
 use hexga_graphics::gpu::wgpu;
-pub(crate) type Singleton<T> = hexga::singleton::SingletonOptionMutex<T>;
 pub(crate) use hexga_event_loop::log::prelude::*;
 use std::any::Any;
 use std::fmt::Debug;
@@ -27,7 +26,6 @@ pub mod quick;
 use prelude::*;
 pub mod prelude {
     pub(crate) use super::experimental::*;
-    pub(crate) use super::input::INPUT;
     pub use super::traits::*;
     pub use super::{app::prelude::*, graphics::prelude::*, input::prelude::*, window::prelude::*};
     pub use hexga::prelude::*;

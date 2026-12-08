@@ -11,15 +11,8 @@ pub use pen::*;
 mod draw;
 pub use draw::*;
 
-mod gpu_render;
-pub(crate) use gpu_render::*;
-
-mod graphics_ctx;
-pub use graphics_ctx::*;
-
 pub mod prelude {
-    //pub(crate) use super::{Graphics, GpuEvent, wgpu};
-    pub(crate) use super::graphics_ctx::Graphics;
+    pub(crate) use hexga_engine_core::graphics::Graphics;
     pub use super::draw::{DrawCircle, DrawEllipse, DrawLine, DrawQuad};
     pub use super::pen::Draw;
     pub use super::traits::*;
@@ -27,8 +20,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, Drawer, UpdateAndDraw};
-    pub(crate) use super::graphics_ctx::ExternLibConvert;
+    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, DrawableExt, Drawer, UpdateAndDraw};
     pub use hexga_graphics::traits::*;
 }
 pub(crate) use prelude::*;

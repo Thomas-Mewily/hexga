@@ -1,8 +1,9 @@
 use super::*;
 use hexga_event_loop::window::{UserAttentionType, WindowButtonFlags, WindowLevel};
 
-#[derive(Clone, Copy)]
-pub struct CurrentWindow;
+singleton_zst!(
+    pub struct CurrentWindow;
+);
 
 impl Debug for CurrentWindow {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {

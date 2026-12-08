@@ -170,22 +170,43 @@ where
         if self.app.is_none() {
             return Ok(());
         }
-        if WINDOW.try_get_mut().ok().and_then(|window| window.surface().map(|_| ())).is_none() {
-            return Ok(());
-        }
-        if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
-            graphics.begin_draw();
-        } else {
+        if !Self::begin_graphics_frame() {
             return Ok(());
         }
         let result = self.send(AppEvent::Flow(AppFlow::Draw(dt)));
-        if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
-            graphics.end_draw();
-        }
+        Self::end_graphics_frame();
         // The frame is over: the presses and releases of `Input` are reset.
         INPUT.get_mut().end_frame();
         result?;
         Ok(())
+    }
+
+    /// Begins the frame of [`GRAPHICS`] on the surface of [`WINDOW`]. `false` if there is no surface or no graphics yet.
+    fn begin_graphics_frame() -> bool {
+        let Ok(mut window) = WINDOW.try_get_mut() else {
+            return false;
+        };
+        let Some(surface) = window.surface() else {
+            return false;
+        };
+        let Ok(mut graphics) = GRAPHICS.try_get_mut() else {
+            return false;
+        };
+        graphics.begin_draw(surface);
+        true
+    }
+
+    /// Ends the frame of [`GRAPHICS`] on the surface of [`WINDOW`], and presents it.
+    fn end_graphics_frame() {
+        let Ok(mut window) = WINDOW.try_get_mut() else {
+            return;
+        };
+        let Some(surface) = window.surface() else {
+            return;
+        };
+        if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
+            graphics.end_draw(surface);
+        }
     }
 
     fn resume(&mut self, dt: Duration, event_loop: &mut AppInternalEventLoop<'_>) -> AppResult {

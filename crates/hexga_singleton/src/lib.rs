@@ -40,7 +40,7 @@ pub use once_lock::{SingletonOnceRw, SingletonOnceLazyRw};
 mod single_thread_cell;
 pub use single_thread_cell::{DifferentThreadError, SingleThreadCell, SingleThreadError, SingleThreadMutError};
 
-mod zst;
+pub use hexga_core_utils::singleton_zst;
 
 //#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 //pub struct NotInitError;

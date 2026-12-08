@@ -3,14 +3,15 @@
 /// Declares zero sized singletons: unit structs used as a value (`Input.is_pressed(...)`),
 /// giving access to a state stored somewhere else (a static singleton...).
 ///
-/// Derives the basic traits: `Clone`, `Copy`, `Default`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and `Debug` (the name).
-/// A singleton with its own implementation of one of them (like a `Debug` showing its state) can't use it.
+/// Derives the basic traits: `Clone`, `Copy`, `Default`, `PartialEq`, `Eq`, `PartialOrd`, `Ord` and `Hash`.
+/// `Debug` is not derived: implement it yourself, for example to show the state of the singleton.
+/// A singleton with its own implementation of one of the derived traits can't use this macro for it.
 ///
 /// Adds a `# Singleton` section at the end of the documentation: the singleton acts like a tiny module
 /// that anyone can extend, with their own trait implemented for it.
 ///
 /// ```
-/// use hexga_singleton::prelude::*;
+/// use hexga_core_utils::singleton_zst;
 /// use std::sync::atomic::{AtomicU32, Ordering};
 ///
 /// static SCORE: AtomicU32 = AtomicU32::new(0);
@@ -66,7 +67,7 @@ macro_rules! singleton_zst {
             #[doc = ""]
             #[doc = concat!(stringify!($name), ".my_method();")]
             #[doc = "```"]
-            #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+            #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
             $vis struct $name;
         )+
     };
@@ -74,11 +75,27 @@ macro_rules! singleton_zst {
 
 #[cfg(test)]
 mod tests {
+    // The crate is `no_std`: the tests use `std` for `format!`.
+    extern crate std;
+    use std::format;
+
     singleton_zst!(
         /// Private.
         struct Foo;
         pub(crate) struct Bar;
     );
+
+    impl core::fmt::Debug for Foo {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            f.debug_struct("Foo").finish()
+        }
+    }
+
+    impl core::fmt::Debug for Bar {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            f.debug_struct("Bar").finish()
+        }
+    }
 
     #[test]
     fn basic_traits_are_derived() {

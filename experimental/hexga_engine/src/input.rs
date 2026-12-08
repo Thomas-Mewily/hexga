@@ -1,8 +1,6 @@
 //! [`Input`]: the keyboard and the mouse of the current frame, like [`Draw`] is for drawing.
 use super::*;
 
-/// Updated by the engine runner from the events, before the app receives them. Reset after each draw.
-pub(crate) static INPUT: hexga::singleton::SingletonLazyMutex<InputState> = hexga::singleton::SingletonLazyMutex::default();
 
 singleton_zst!(
     /// The keyboard and the mouse during the current frame (a frame ends after each draw).

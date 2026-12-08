@@ -6,7 +6,7 @@ Use it at your own risk, and keep in mind that the API may change in future vers
 
 # Hexga Core Utils
 
-Really basic traits and types (`Identity`, `DoubleDeref`...) that can be used everywhere. 
+Really basic traits and types (`Identity`, `DoubleDeref`, `singleton_zst!`...) that can be used everywhere. 
 They are also available through `hexga_core::utils`.
 
 ## Main Hexga crate

@@ -18,6 +18,7 @@ debug
 draw
 editor
 engine
+engine_core
 engine_macro
 env
 event
