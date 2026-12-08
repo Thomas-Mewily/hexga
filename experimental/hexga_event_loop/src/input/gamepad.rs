@@ -89,11 +89,10 @@ pub enum GamepadAxis {
     Unknown,
 }
 
-/// A button of a gamepad went down or up, in a [`GamepadEvent::Button`].
+/// A button of a gamepad went down or up, in a [`GamepadEventKind::Button`].
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GamepadButtonEvent {
-    pub id: GamepadId,
     pub button: GamepadButton,
     pub state: ButtonState,
     pub repeat: ButtonRepeat,
@@ -105,22 +104,29 @@ impl Has<ButtonRepeat> for GamepadButtonEvent {
     }
 }
 
-/// An axis of a gamepad moved, in a [`GamepadEvent::Axis`].
+/// An axis of a gamepad moved, in a [`GamepadEventKind::Axis`].
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GamepadAxisEvent {
-    pub id: GamepadId,
     pub axis: GamepadAxis,
     /// The value of the axis, in `[-1, 1]`.
     pub value: float,
 }
 
 /// A change of a gamepad, received as [`AppEventAction::Gamepad`].
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[derive(Clone, Debug, PartialEq)]
+pub struct GamepadEvent {
+    pub id: GamepadId,
+    pub kind: GamepadEventKind,
+}
+
+/// What changed on a gamepad, in a [`GamepadEvent`].
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Clone, Debug, PartialEq)]
-pub enum GamepadEvent {
-    Connected(GamepadId),
-    Disconnected(GamepadId),
+pub enum GamepadEventKind {
+    Connected,
+    Disconnected,
     /// A button went down or up.
     Button(GamepadButtonEvent),
     /// An axis moved.
@@ -145,19 +151,20 @@ pub(crate) struct Gamepads {
 
 impl Gamepads {
     pub(crate) fn handle_event(&mut self, event: &GamepadEvent) {
-        match *event {
-            GamepadEvent::Connected(id) => self.slots.entry(id).or_default().connected = true,
-            GamepadEvent::Disconnected(id) => {
+        let id = event.id;
+        match event.kind {
+            GamepadEventKind::Connected => self.slots.entry(id).or_default().connected = true,
+            GamepadEventKind::Disconnected => {
                 if let Some(slot) = self.slots.get_mut(&id) {
                     slot.connected = false;
                     slot.buttons.release_all();
                     slot.axes.clear();
                 }
             }
-            GamepadEvent::Button(GamepadButtonEvent { id, button, state, .. }) => {
+            GamepadEventKind::Button(GamepadButtonEvent { button, state, .. }) => {
                 self.slots.entry(id).or_default().buttons.handle_event(button, state)
             }
-            GamepadEvent::Axis(GamepadAxisEvent { id, axis, value }) => {
+            GamepadEventKind::Axis(GamepadAxisEvent { axis, value }) => {
                 self.slots.entry(id).or_default().axes.insert(axis, value);
             }
         }
@@ -256,21 +263,26 @@ impl InternalGamepads {
 impl GamepadEvent {
     fn from_gilrs(event: gilrs::Event) -> Option<Self> {
         let id = GamepadId::from(event.id);
-        Some(match event.event {
-            gilrs::EventType::Connected => Self::Connected(id),
-            gilrs::EventType::Disconnected => Self::Disconnected(id),
-            gilrs::EventType::ButtonPressed(button, _) => {
-                Self::Button(GamepadButtonEvent { id, button: button.into(), state: ButtonState::Down, repeat: ButtonRepeat::NotRepeated })
-            }
-            gilrs::EventType::ButtonReleased(button, _) => {
-                Self::Button(GamepadButtonEvent { id, button: button.into(), state: ButtonState::Up, repeat: ButtonRepeat::NotRepeated })
-            }
+        let kind = match event.event {
+            gilrs::EventType::Connected => GamepadEventKind::Connected,
+            gilrs::EventType::Disconnected => GamepadEventKind::Disconnected,
+            gilrs::EventType::ButtonPressed(button, _) => GamepadEventKind::Button(GamepadButtonEvent {
+                button: button.into(),
+                state: ButtonState::Down,
+                repeat: ButtonRepeat::NotRepeated,
+            }),
+            gilrs::EventType::ButtonReleased(button, _) => GamepadEventKind::Button(GamepadButtonEvent {
+                button: button.into(),
+                state: ButtonState::Up,
+                repeat: ButtonRepeat::NotRepeated,
+            }),
             gilrs::EventType::AxisChanged(axis, value, _) => {
-                Self::Axis(GamepadAxisEvent { id, axis: axis.into(), value: value as float })
+                GamepadEventKind::Axis(GamepadAxisEvent { axis: axis.into(), value: value as float })
             }
             // Analog button values and force feedback are not used: the axes and the press/release are enough.
             _ => return None,
-        })
+        };
+        Some(Self { id, kind })
     }
 }
 
@@ -336,10 +348,16 @@ mod tests {
         GamepadId(n)
     }
     fn connect(id: GamepadId) -> AppEventAction {
-        AppEventAction::Gamepad(GamepadEvent::Connected(id))
+        AppEventAction::Gamepad(GamepadEvent { id, kind: GamepadEventKind::Connected })
     }
     fn button(id: GamepadId, button: GamepadButton, state: ButtonState) -> AppEventAction {
-        AppEventAction::Gamepad(GamepadEvent::Button(GamepadButtonEvent { id, button, state, repeat: ButtonRepeat::NotRepeated }))
+        AppEventAction::Gamepad(GamepadEvent {
+            id,
+            kind: GamepadEventKind::Button(GamepadButtonEvent { button, state, repeat: ButtonRepeat::NotRepeated }),
+        })
+    }
+    fn axis(id: GamepadId, axis: GamepadAxis, value: float) -> AppEventAction {
+        AppEventAction::Gamepad(GamepadEvent { id, kind: GamepadEventKind::Axis(GamepadAxisEvent { axis, value }) })
     }
 
     #[test]
@@ -365,10 +383,10 @@ mod tests {
         let mut input = InputState::default();
         input.handle_event(&connect(id(0)));
         input.handle_event(&button(id(0), GamepadButton::Start, ButtonState::Down));
-        input.handle_event(&AppEventAction::Gamepad(GamepadEvent::Axis(GamepadAxisEvent { id: id(0), axis: GamepadAxis::LeftStickX, value: 0.5 })));
+        input.handle_event(&axis(id(0), GamepadAxis::LeftStickX, 0.5));
         input.end_frame();
 
-        input.handle_event(&AppEventAction::Gamepad(GamepadEvent::Disconnected(id(0))));
+        input.handle_event(&AppEventAction::Gamepad(GamepadEvent { id: id(0), kind: GamepadEventKind::Disconnected }));
         assert!(input.is_released(GamepadButton::Start) && input.is_up(GamepadButton::Start));
         assert_eq!(input.gamepads().count(), 0);
 
@@ -382,7 +400,7 @@ mod tests {
         let mut input = InputState::default();
         input.handle_event(&connect(id(0)));
         input.handle_event(&connect(id(1)));
-        input.handle_event(&AppEventAction::Gamepad(GamepadEvent::Axis(GamepadAxisEvent { id: id(1), axis: GamepadAxis::RightStickY, value: -0.25 })));
+        input.handle_event(&axis(id(1), GamepadAxis::RightStickY, -0.25));
         assert_eq!(input.gamepad_axis(id(1), GamepadAxis::RightStickY), -0.25);
         assert_eq!(input.gamepad_axis(id(0), GamepadAxis::RightStickY), 0.);
         assert_eq!(input.gamepads().count(), 2);

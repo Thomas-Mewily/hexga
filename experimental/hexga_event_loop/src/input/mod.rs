@@ -45,7 +45,7 @@ pub mod prelude {
         touch::prelude::*, action::prelude::*,
     };
     #[cfg(feature = "engine_controller")]
-    pub use super::gamepad::{GamepadAxis, GamepadAxisEvent, GamepadButton, GamepadButtonEvent, GamepadEvent, GamepadId};
+    pub use super::gamepad::{GamepadAxis, GamepadAxisEvent, GamepadButton, GamepadButtonEvent, GamepadEvent, GamepadEventKind, GamepadId};
 }
 
 pub mod traits {
