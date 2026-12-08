@@ -27,11 +27,13 @@ pub mod traits {
 
         GetDrawParam,
         GetOptionalTexture,
+        GetOptionalSampler,
         ImmediateRendering,
         ImmediateStackableRendering,
 
         SetDrawParam,
         SetOptionalTexture,
+        SetOptionalSampler,
     };
 }
 
@@ -71,6 +73,8 @@ pub struct DrawParam<F: Float = float> {
     pub viewport: Viewport<F>,
     pub scissor: Scissor,
     pub texture: Option<Texture>,
+    /// Overrides the texture sampler. `None` uses the texture's own sampler.
+    pub sampler: Option<GpuSampler>,
 }
 
 impl<F: Float> GetMatrix<F, 4, 4> for DrawParam<F> {
@@ -160,6 +164,26 @@ impl<F: Float> SetOptionalTexture for DrawParam<F> {
     }
 }
 
+/// The current sampler override; `None` uses each texture's sampler.
+pub trait GetOptionalSampler {
+    fn sampler(&self) -> Option<GpuSampler>;
+}
+pub trait SetOptionalSampler {
+    /// Sets the sampler override, or clears it with `None`.
+    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self;
+}
+impl<F: Float> GetOptionalSampler for DrawParam<F> {
+    fn sampler(&self) -> Option<GpuSampler> {
+        self.sampler.clone()
+    }
+}
+impl<F: Float> SetOptionalSampler for DrawParam<F> {
+    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
+        self.sampler = sampler.into();
+        self
+    }
+}
+
 pub trait GetOptionalTexture {
     fn texture(&self) -> Option<Texture>;
 }
@@ -167,22 +191,24 @@ pub trait SetOptionalTexture {
     fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self;
 }
 
-pub trait GetDrawParam<F: Float = float>: GetCamera<F> + GetScissor + GetViewport<F> + GetOptionalTexture + GetPosition<F, 3> + GetScale<F, 3> {
+pub trait GetDrawParam<F: Float = float>: GetCamera<F> + GetScissor + GetViewport<F> + GetOptionalTexture + GetOptionalSampler + GetPosition<F, 3> + GetScale<F, 3> {
     fn draw_param(&self) -> DrawParam<F> {
         DrawParam {
             camera: self.camera(),
             viewport: self.viewport(),
             scissor: self.scissor(),
             texture: self.texture(),
+            sampler: self.sampler(),
         }
     }
 }
-pub trait SetDrawParam<F: Float = float>: SetCamera<F> + SetScissor + SetViewport<F> + SetOptionalTexture + SetPosition<F, 3> + SetScale<F, 3> {
+pub trait SetDrawParam<F: Float = float>: SetCamera<F> + SetScissor + SetViewport<F> + SetOptionalTexture + SetOptionalSampler + SetPosition<F, 3> + SetScale<F, 3> {
     fn set_draw_param(&mut self, param: DrawParam<F>) -> &mut Self {
         self.set_camera(param.camera);
         self.set_viewport(param.viewport);
         self.set_scissor(param.scissor);
         self.set_texture(param.texture);
+        self.set_sampler(param.sampler);
         self
     }
 
@@ -380,7 +406,18 @@ impl<F: Float, const N: usize> Pop<Scissor> for ImmediateRenderBuilder<F, N> {
 ///
 /// The geometry is drawn with the current texture (see [`SetOptionalTexture::set_texture`]), sampled at the [`UV`] of each vertex
 /// and multiplied by the vertex color. Without texture, the vertex color is used as is.
+/// [`SetOptionalSampler::set_sampler`] overrides the texture's sampler for subsequent draw calls.
+/// Passing `None` restores the use of each texture's sampler. The engine resets draw state each frame.
 pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {
+    /// Draws with the sampler override inside `f`, then restores the previous override.
+    fn with_sampler<O>(&mut self, sampler: impl Into<Option<GpuSampler>>, f: impl FnOnce(&mut Self) -> O) -> O {
+        let previous = self.sampler();
+        self.set_sampler(sampler);
+        let output = f(self);
+        self.set_sampler(previous);
+        output
+    }
+
     /// Draws with the texture inside `f`, then restores the previous texture.
     ///
     /// ```ignore

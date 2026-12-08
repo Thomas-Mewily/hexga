@@ -17,38 +17,32 @@ impl From<GpuSampler> for wgpu::Sampler {
 }
 impl Default for GpuSampler {
     fn default() -> Self {
-        Self::new_linear()
+        Self::linear()
     }
 }
 impl GpuSampler {
-    pub fn new_pixel_art() -> Self {
-        Self::new_nearest()
+    /// alias for `Self::nearest()`, which is the default for pixel art.
+    pub fn pixel_art() -> Self {
+        Self::nearest()
     }
-    pub fn new_nearest() -> Self {
-        Gpu.device()
-            .create_sampler(&wgpu::SamplerDescriptor {
-                address_mode_u: wgpu::AddressMode::ClampToEdge,
-                address_mode_v: wgpu::AddressMode::ClampToEdge,
-                address_mode_w: wgpu::AddressMode::ClampToEdge,
-                mag_filter: wgpu::FilterMode::Nearest,
-                min_filter: wgpu::FilterMode::Nearest,
-                mipmap_filter: wgpu::FilterMode::Nearest,
-                ..Default::default()
-            })
-            .into()
+    /// Reuses the nearest sampler cached by the current GPU context.
+    pub fn nearest() -> Self {
+        let gpu = &*Gpu;
+        gpu.nearest_sampler.get_or_init(|| Self::create(wgpu::FilterMode::Nearest)).clone().into()
     }
 
-    pub fn new_linear() -> Self {
-        Gpu.device()
-            .create_sampler(&wgpu::SamplerDescriptor {
-                address_mode_u: wgpu::AddressMode::ClampToEdge,
-                address_mode_v: wgpu::AddressMode::ClampToEdge,
-                address_mode_w: wgpu::AddressMode::ClampToEdge,
-                mag_filter: wgpu::FilterMode::Linear,
-                min_filter: wgpu::FilterMode::Linear,
-                mipmap_filter: wgpu::FilterMode::Linear,
-                ..Default::default()
-            })
-            .into()
+    /// Reuses the linear sampler cached by the current GPU context.
+    pub fn linear() -> Self {
+        let gpu = &*Gpu;
+        gpu.linear_sampler.get_or_init(|| Self::create(wgpu::FilterMode::Linear)).clone().into()
+    }
+
+    fn create(filter: wgpu::FilterMode) -> wgpu::Sampler {
+        Gpu.device().create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: filter,
+            min_filter: filter,
+            mipmap_filter: filter,
+            ..Default::default()
+        })
     }
 }

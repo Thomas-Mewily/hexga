@@ -199,3 +199,15 @@ impl SetBackgroundColor for Draw
     }
 }
 */
+
+impl GetOptionalSampler for Draw {
+    fn sampler(&self) -> Option<GpuSampler> {
+        GRAPHICS.get_mut().sampler()
+    }
+}
+impl SetOptionalSampler for Draw {
+    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
+        GRAPHICS.get_mut().set_sampler(sampler);
+        self
+    }
+}

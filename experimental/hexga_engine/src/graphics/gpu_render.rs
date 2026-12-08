@@ -151,16 +151,20 @@ impl GpuRender {
     /// The bind group of the texture, or of [`Self::white_pixel`] without texture.
     ///
     /// Reuses the bind group of the last frame when the texture is drawn again.
-    pub(crate) fn texture_bind_group(&mut self, texture: Option<&Texture>) -> &wgpu::BindGroup {
-        let texture = texture.unwrap_or(&self.white_pixel);
-        if !self.texture_bind_groups.contains_key(texture) {
+    /// The cache key includes the sampler override, when present.
+    pub(crate) fn texture_bind_group(&mut self, texture: Option<&Texture>, sampler: Option<&GpuSampler>) -> &wgpu::BindGroup {
+        let mut texture = texture.unwrap_or(&self.white_pixel).clone();
+        if let Some(sampler) = sampler {
+            texture.set_sampler(sampler.clone());
+        }
+        if !self.texture_bind_groups.contains_key(&texture) {
             let bind_group = self
                 .last_texture_bind_groups
-                .remove(texture)
-                .unwrap_or_else(|| Self::create_texture_bind_group(&self.texture_bind_group_layout, texture));
+                .remove(&texture)
+                .unwrap_or_else(|| Self::create_texture_bind_group(&self.texture_bind_group_layout, &texture));
             self.texture_bind_groups.insert(texture.clone(), bind_group);
         }
-        &self.texture_bind_groups[texture]
+        &self.texture_bind_groups[&texture]
     }
 
     fn create_texture_bind_group(layout: &wgpu::BindGroupLayout, texture: &Texture) -> wgpu::BindGroup {

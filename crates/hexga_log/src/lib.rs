@@ -85,7 +85,7 @@ impl TryFrom<LogLevel> for Level
 
 pub const DEFAULT_LEVEL: LogLevel = if cfg!(debug_assertions)
 {
-    LogLevel::Debug
+    LogLevel::Error
 }
 else
 {

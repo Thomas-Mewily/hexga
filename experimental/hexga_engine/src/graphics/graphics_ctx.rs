@@ -139,7 +139,7 @@ impl Graphics {
                     );
                     rpass.set_scissor_rect(scissor.pos.x as _, scissor.pos.y as _, scissor.size.x as _, scissor.size.y as _);
 
-                    rpass.set_bind_group(0, self.render.texture_bind_group(dc.texture.as_ref()), &[]);
+                    rpass.set_bind_group(0, self.render.texture_bind_group(dc.texture.as_ref(), dc.sampler.as_ref()), &[]);
 
                     match &dc.geometry {
                         DrawGeometry::Immediate(im) => {
@@ -388,5 +388,17 @@ where
     fn convert(self) -> wgpu::Color {
         let Rgba { r, g, b, a } = IColor::to_rgba_of::<f64>(self);
         wgpu::Color { r, g, b, a }
+    }
+}
+
+impl GetOptionalSampler for Graphics {
+    fn sampler(&self) -> Option<GpuSampler> {
+        self.immediate.sampler()
+    }
+}
+impl SetOptionalSampler for Graphics {
+    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
+        self.immediate.set_sampler(sampler);
+        self
     }
 }

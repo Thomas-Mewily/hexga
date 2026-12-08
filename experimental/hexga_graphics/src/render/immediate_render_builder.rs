@@ -142,6 +142,18 @@ impl<F: Float, const N: usize> SetScissor for ImmediateRenderBuilder<F, N> {
         self
     }
 }
+impl<F: Float, const N: usize> GetOptionalSampler for ImmediateRenderBuilder<F, N> {
+    fn sampler(&self) -> Option<GpuSampler> {
+        self.params.sampler.clone()
+    }
+}
+impl<F: Float, const N: usize> SetOptionalSampler for ImmediateRenderBuilder<F, N> {
+    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
+        self.map_draw_param(|p| p.sampler = sampler.into());
+        self
+    }
+}
+
 impl<F: Float, const N: usize> GetOptionalTexture for ImmediateRenderBuilder<F, N> {
     fn texture(&self) -> Option<Texture> {
         self.params.texture.clone_handle()
