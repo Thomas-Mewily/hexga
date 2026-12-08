@@ -13,6 +13,37 @@ pub trait IteratorStep {
     fn next_step(&mut self, step: Self::Step) -> Option<(Self::Item, Self::Step)>;
     fn current(&mut self) -> Option<Self::Item> where Self::Step: Zero { self.next_step(Self::Step::ZERO).map(|(value,_remaning)| value) }
 
+    /// Like `i++` where [`IteratorStep::next_step`] is `++i`: takes the current value, then steps, and gives the old value.
+    ///
+    /// The returned step is the unconsumed one: the whole step when the move was refused.
+    /// Gives [`None`] only when there is no current value.
+    fn post_step(&mut self, step: Self::Step) -> Option<(Self::Item, Self::Step)>
+    where
+        Self::Step: Zero + Copy,
+    {
+        let old = self.current()?;
+        match self.next_step(step) {
+            Some((_moved, unconsumed)) => Some((old, unconsumed)),
+            None => Some((old, step)),
+        }
+    }
+
+    /// An [`Iterator`] that gives the current value, then moves `step` forward: the start is given, unlike [`IteratorStep::step_with`].
+    fn post_step_with(self, step: Self::Step) -> PostStepWith<Self>
+    where
+        Self: Sized,
+    {
+        PostStepWith::new(self, step)
+    }
+    /// An [`Iterator`] that gives the current value, then moves one forward.
+    fn post_step_by_one(self) -> PostStepWith<Self>
+    where
+        Self: Sized,
+        Self::Step: One,
+    {
+        self.post_step_with(Self::Step::ONE)
+    }
+
     /// An [`Iterator`] that always moves `step` forward. A zero step gives the same value forever.
     fn step_with(self, step: Self::Step) -> StepWith<Self>
     where
@@ -64,6 +95,21 @@ pub trait IntoIteratorStep {
         Self::Step: One,
     {
         self.into_iter_step().step_by_one()
+    }
+    /// An [`Iterator`] that gives the current value, then moves `step` forward.
+    fn into_iter_post_step_with(self, step: Self::Step) -> PostStepWith<Self::IntoIterStep>
+    where
+        Self: Sized,
+    {
+        self.into_iter_step().post_step_with(step)
+    }
+    /// An [`Iterator`] that gives the current value, then moves one forward.
+    fn into_iter_post_step_by_one(self) -> PostStepWith<Self::IntoIterStep>
+    where
+        Self: Sized,
+        Self::Step: One,
+    {
+        self.into_iter_step().post_step_by_one()
     }
 }
 impl<I> IntoIteratorStep for I
@@ -148,6 +194,60 @@ where
     }
 }
 impl<I> IteratorStep for StepWith<I>
+where
+    I: IteratorStep,
+{
+    type Step = I::Step;
+    type Item = I::Item;
+    fn next_step(&mut self, step: Self::Step) -> Option<(Self::Item, Self::Step)> {
+        self.iter.next_step(step)
+    }
+}
+
+/// An [`IteratorStep`] with a fixed step, iterated like `do { value } while (next)`: an [`Iterator`].
+///
+/// Each item is the current value, then it steps with [`IteratorStep::post_step`]. The value before a refused step is still given, then it ends.
+/// Unlike [`StepWith`], the start is given: `(0..3).post_step_by_one()` gives `0, 1, 2`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct PostStepWith<I>
+where
+    I: IteratorStep,
+{
+    pub iter: I,
+    pub step: I::Step,
+    /// A step was refused: the last value was given.
+    pub done: bool,
+}
+impl<I> PostStepWith<I>
+where
+    I: IteratorStep,
+{
+    pub const fn new(iter: I, step: I::Step) -> Self {
+        Self { iter, step, done: false }
+    }
+    pub fn into_inner(self) -> I {
+        self.iter
+    }
+}
+impl<I> Iterator for PostStepWith<I>
+where
+    I: IteratorStep,
+    I::Step: Zero + Copy,
+{
+    type Item = I::Item;
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        let old = self.iter.current()?;
+        if self.iter.next_step(self.step).is_none() {
+            self.done = true;
+        }
+        Some(old)
+    }
+}
+impl<I> IteratorStep for PostStepWith<I>
 where
     I: IteratorStep,
 {
@@ -713,5 +813,29 @@ mod range_test {
         // 1 - 1 reaches the excluded start
         assert_eq!(p.next_step(-1), None);
         assert_eq!(p.next_step(20), Some((10, 11)));
+    }
+
+    #[test]
+    fn post_step_gives_the_old_value() {
+        let mut r = 0..10;
+        assert_eq!(r.post_step(3), Some((0, 0)));
+        assert_eq!(r, 3..10);
+        // 3 + 8 is refused: 3 is still given, with the whole step unconsumed
+        assert_eq!(r.post_step(8), Some((3, 8)));
+        assert_eq!(r, 3..10);
+        assert_eq!((0..0).post_step(1), None);
+    }
+
+    #[test]
+    fn post_step_with_gives_the_start() {
+        assert_eq!((0..3).post_step_by_one().to_vec(), vec![0, 1, 2]);
+        assert_eq!((0..=3).into_iter_post_step_by_one().to_vec(), vec![0, 1, 2, 3]);
+        assert_eq!((250..=u8::MAX).into_iter_post_step_by_one().to_vec(), vec![250, 251, 252, 253, 254, 255]);
+        // The value before the refused step is given, then it ends
+        assert_eq!((0..10).into_iter_post_step_with(3).to_vec(), vec![0, 3, 6, 9]);
+        let values = (0.0..=1.0).into_iter_post_step_with(0.3).to_vec();
+        assert_eq!(values.len(), 5);
+        assert_eq!(values[0], 0.0);
+        assert_eq!(values.last().copied().unwrap(), 1.0);
     }
 }
