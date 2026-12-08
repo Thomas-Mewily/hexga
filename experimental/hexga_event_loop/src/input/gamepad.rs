@@ -133,12 +133,14 @@ struct Gamepad {
 
 /// The gamepads known during a frame. Disconnected gamepads are dropped at the end of the frame that released their buttons.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Gamepads {
+pub struct Gamepads {
     slots: HashMap<GamepadId, Gamepad>,
 }
 
-impl Gamepads {
-    pub(crate) fn handle_event(&mut self, event: &GamepadEvent) {
+impl EventHandler<GamepadEvent> for Gamepads
+{
+    type Error = ();
+    fn handle_event(&mut self, event: GamepadEvent) -> EventResult<GamepadEvent, Self::Error> {
         let id = event.id;
         match event.kind {
             GamepadEventKind::Connected => self.slots.entry(id).or_default().connected = true,
@@ -156,8 +158,10 @@ impl Gamepads {
                 self.slots.entry(id).or_default().axes.insert(axis, value);
             }
         }
+        Ok(None)
     }
-
+}
+impl Gamepads {
     /// Starts the next frame.
     pub(crate) fn end_frame(&mut self) {
         for slot in self.slots.values_mut() {

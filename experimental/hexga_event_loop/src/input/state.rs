@@ -11,11 +11,12 @@ pub mod traits {}
 /// Give it every event with [`Self::handle_event`], and call [`Self::end_frame`] once the frame is done.
 /// Read it with [`ButtonInput`] (for [`KeyCode`] and [`MouseButton`]) and [`MouseInput`].
 #[derive(Clone, PartialEq, Debug, Default)]
+#[non_exhaustive]
 pub struct InputState {
-    pub(crate) keyboard: Keyboard,
-    pub(crate) mouse: Mouse,
+    pub keyboard: Keyboard,
+    pub mouse: Mouse,
     #[cfg(feature = "engine_controller")]
-    pub(crate) gamepad: Gamepads,
+    pub gamepad: Gamepads,
 }
 
 impl InputState {
