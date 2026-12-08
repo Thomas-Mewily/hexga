@@ -54,10 +54,11 @@ pub mod prelude {
         rectangle::{Rectangle, RectangleOf, RectangleOfWithDefault},
         typedef::*,
     };
+    pub use super::traits::*;
 }
 
 pub mod traits {
     pub use super::{
-        irectangle::{Crop, GetRectangle, GetSize, IRectangle, IsInside, SetRectangle, SetSize, RectangleSplit},
+        irectangle::{CenteredSizeOne, Crop, GetRectangle, GetSize, IRectangle, IsInside, RectangleNDC, SetRectangle, SetSize, RectangleSplit},
     };
 }

@@ -197,6 +197,42 @@ impl One for bool {
     const ONE: Self = true;
 }
 
+/// Define the `2` representation for the number
+pub trait Two: Sized {
+    const TWO: Self;
+
+    #[inline(always)]
+    fn two() -> Self {
+        Self::TWO
+    }
+
+    #[inline(always)]
+    fn is_two(&self) -> bool
+    where
+        Self: PartialEq<Self>,
+    {
+        self == &Self::two()
+    }
+    #[inline(always)]
+    fn is_non_two(&self) -> bool
+    where
+        Self: PartialEq<Self>,
+    {
+        !self.is_two()
+    }
+}
+map_on_number!(($primitive_name: ty) => { impl Two for $primitive_name { const TWO: Self = 2 as Self; } });
+
+impl<T: Two> Two for Wrapping<T> {
+    const TWO: Self = Wrapping(T::TWO);
+}
+impl<T: Two> Two for Saturating<T> {
+    const TWO: Self = Saturating(T::TWO);
+}
+impl<T: Two, const N: usize> Two for [T; N] {
+    const TWO: Self = [T::TWO; N];
+}
+
 pub trait OneIter {
     fn all_one(&self) -> bool;
     fn any_one(&self) -> bool;
@@ -344,6 +380,21 @@ where
     T: Half,
 {
     const HALF: Self = [T::HALF; N];
+}
+
+/// The negative half value, available for floating-point scalars.
+pub trait MinusHalf: Sized {
+    const MINUS_HALF: Self;
+}
+map_on_float!(($primitive_name: ty) => { impl MinusHalf for $primitive_name { const MINUS_HALF: Self = -0.5; } });
+impl<T: MinusHalf> MinusHalf for Wrapping<T> {
+    const MINUS_HALF: Self = Wrapping(T::MINUS_HALF);
+}
+impl<T: MinusHalf> MinusHalf for Saturating<T> {
+    const MINUS_HALF: Self = Saturating(T::MINUS_HALF);
+}
+impl<T: MinusHalf, const N: usize> MinusHalf for [T; N] {
+    const MINUS_HALF: Self = [T::MINUS_HALF; N];
 }
 
 /// Define the `0.5` representation for float, and `1` for integer (the smallest positive step toward a half).
@@ -603,8 +654,10 @@ macro_rules! map_on_constant {
             (
                 (Zero, ZERO),
                 (One, ONE),
+                (Two, TWO),
                 (MinusOne, MINUS_ONE),
                 (Half, HALF),
+                (MinusHalf, MINUS_HALF),
                 (HalfOrOne, HALF_OR_ONE),
                 (NaNValue, NAN),
                 (MinValue, MIN),

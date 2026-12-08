@@ -1,5 +1,17 @@
 use super::*;
 
+/// A rectangle of size one centered around the origin, spanning `-0.5..0.5` on every axis.
+pub trait CenteredSizeOne {
+    /// Bounds from `-0.5` to `0.5` on every axis.
+    const CENTERED_UNIT: Self;
+}
+
+/// A rectangle of size two centered around the origin, spanning `-1..1` on every axis.
+pub trait RectangleNDC {
+    /// Bounds from `-1` to `1` on every axis.
+    const NDC: Self;
+}
+
 
 pub trait IsInside<Rhs>
 {

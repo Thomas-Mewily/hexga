@@ -324,7 +324,7 @@ where
     fn grow(&mut self, target: Rectangle<T, N>) -> Option<Rectangle<T, N>> {
         let radius = match self.radius {
             None => self.first_radius,
-            Some(radius) if radius > T::MAX / (T::ONE + T::ONE) => T::MAX,
+            Some(radius) if radius > T::MAX / (T::TWO) => T::MAX,
             Some(radius) => radius + radius,
         };
         self.radius = Some(radius);

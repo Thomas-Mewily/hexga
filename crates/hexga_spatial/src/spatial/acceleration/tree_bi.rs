@@ -81,7 +81,7 @@ impl SpatialTreeBiPolicy for SpatialTreeBiPolicyRuntime {
 
 /// The middle of `min` and `max`, without overflowing for an integer.
 fn middle<P: Number>(min: P, max: P) -> P {
-    let two = P::ONE + P::ONE;
+    let two = P::TWO;
     let half = min / two + max / two;
     if has_fraction::<P>() {
         half

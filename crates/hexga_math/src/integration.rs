@@ -506,7 +506,7 @@ where
     fn lerp_half_life(self, dest: V2, half_life: F, dt: F) -> Self::Output {
         debug_assert!(half_life.is_strictly_positive());
         debug_assert!(dt.is_strictly_positive());
-        let retention = (F::ONE + F::ONE).smooth_pow(-(dt / half_life));
+        let retention = (F::TWO).smooth_pow(-(dt / half_life));
         let alpha = (F::ONE - retention).clamp_unit();
         self.lerp_unclamped(dest, alpha)
     }
@@ -514,7 +514,7 @@ where
     fn lerp_half_life_unclamped(self, dest: V2, half_life: F, dt: F) -> Self::Output {
         debug_assert!(half_life.is_strictly_positive());
         debug_assert!(dt.is_strictly_positive());
-        let retention = (F::ONE + F::ONE).smooth_pow(-(dt / half_life));
+        let retention = (F::TWO).smooth_pow(-(dt / half_life));
         let alpha = F::ONE - retention;
         self.lerp_unclamped(dest, alpha)
     }

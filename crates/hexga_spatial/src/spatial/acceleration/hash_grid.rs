@@ -367,7 +367,7 @@ where
         let Some(current) = self.cost_with(size) else {
             return false;
         };
-        let two = P::ONE + P::ONE;
+        let two = P::TWO;
         let smaller = size / two;
         let bigger = (size <= <P as MaxValue>::MAX / two).then(|| size * two);
         let mut best = (size, current);

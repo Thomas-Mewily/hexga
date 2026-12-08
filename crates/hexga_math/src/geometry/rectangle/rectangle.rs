@@ -2,6 +2,22 @@ use super::*;
 
 pub type Rectangle<T, const N: usize> = RectangleOf<Vector<T, N>>;
 
+impl<T: MinusHalf + One + Copy, const N: usize> CenteredSizeOne for Rectangle<T, N> {
+    const CENTERED_UNIT: Self = RectangleOf::new(Vector::MINUS_HALF, Vector::ONE);
+}
+
+impl<T: MinusHalf + Half + Copy, const N: usize> CenteredSizeOne for MinMax<T, N> {
+    const CENTERED_UNIT: Self = MinMaxOf::new(Vector::MINUS_HALF, Vector::HALF);
+}
+
+impl<T: MinusOne + Two + Copy, const N: usize> RectangleNDC for Rectangle<T, N> {
+    const NDC: Self = RectangleOf::new(Vector::MINUS_ONE, Vector::TWO);
+}
+
+impl<T: MinusOne + One + Copy, const N: usize> RectangleNDC for MinMax<T, N> {
+    const NDC: Self = MinMaxOf::new(Vector::MINUS_ONE, Vector::ONE);
+}
+
 /// A `N` dimension rectangle
 ///
 #[math_vec]

@@ -71,8 +71,8 @@ trait_marker!(
 );
 
 trait_marker!(
-    /// 1, +, -, *, /, %, 0, ==, min, max, clamp, mix, abs
-    NumericIdentity: Numeric + One + HalfOrOne
+    /// 1, 2, +, -, *, /, %, 0, ==, min, max, clamp, mix, abs
+    NumericIdentity: Numeric + One + Two + HalfOrOne
 );
 
 trait_marker!(

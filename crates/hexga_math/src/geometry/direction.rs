@@ -108,8 +108,7 @@ where
         T: NumberSigned,
     {
         let direction = self.direction();
-        let two = T::ONE + T::ONE;
-        self.set_direction(direction - normal * (two * normal.dot(direction)));
+        self.set_direction(direction - normal * (T::TWO * normal.dot(direction)));
     }
 
     /// The same with its direction reflected on a surface of this `normal`, see [`Self::reflect`].

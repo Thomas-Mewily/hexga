@@ -403,7 +403,7 @@ fn minimize_convex<T: Float>(f: impl Fn(T) -> T, lo: Option<T>, hi: Option<T>, s
     let (mut a, mut b) = (bracket(lo, -T::ONE), bracket(hi, T::ONE));
 
     // Golden section search.
-    let five = T::ONE + T::ONE + T::ONE + T::ONE + T::ONE;
+    let five = T::TWO + T::TWO + T::ONE;
     let inv_phi = (Float::sqrt(five) - T::ONE) * T::HALF;
     let mut x1 = b - inv_phi * (b - a);
     let mut x2 = a + inv_phi * (b - a);

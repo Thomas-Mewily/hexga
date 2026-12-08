@@ -349,10 +349,7 @@ pub trait Trigo<T> {
 ///
 /// Not in the prelude. Reachable through a [`Float`] bound, since it is a super trait of [`Float`].
 #[doc(hidden)]
-pub trait FloatConst: Sized {
-    /// 2.
-    #[doc(hidden)]
-    const TWO: Self;
+pub trait FloatConst: Sized + One + MinusOne + Two + Half + MinusHalf + Infinity + MinusInfinity + NaNValue {
     /// 3.
     #[doc(hidden)]
     const THREE: Self;
@@ -1031,7 +1028,6 @@ macro_rules! impl_floating_number {
         }
 
         impl FloatConst for $primitive_name {
-            const TWO: Self = 2.0;
             const THREE: Self = 3.0;
             const SIX: Self = 6.0;
             const TWENTY_FOUR: Self = 24.;

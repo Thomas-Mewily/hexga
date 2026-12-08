@@ -114,6 +114,7 @@ pub mod traits {
         MinValue,
         MinusInfinity,
         MinusOne,
+        MinusHalf,
         MinusOneIter,
         NaNValue,
         OddOrEven,

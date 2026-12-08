@@ -1016,7 +1016,7 @@ pub(crate) fn whole_space<T, const N: usize>() -> Rectangle<T, N>
 where
     T: Number,
 {
-    Rectangle::new(Vector::splat(T::MIN / (T::ONE + T::ONE)), Vector::splat(T::MAX))
+    Rectangle::new(Vector::splat(T::MIN / (T::TWO)), Vector::splat(T::MAX))
 }
 
 /// The rectangle to query for a view: `None` for the whole structure (no crop, or a crop to the whole space).
