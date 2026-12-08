@@ -15,9 +15,9 @@ categories = ["game-engines", "game-development", "graphics", "games"]
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "log_env", "hot_reload", "hexga_encoding_derive",
+            "serde", "serde_rc", "log_env", "hot_reload", "hexga_encoding_derive", "engine_controller",
 
-            "gpu_backend_gles", "gpu_backend_noop", 
+            "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl"
           ]
 
@@ -43,6 +43,8 @@ log_env = ["hexga_event_loop/log_env"]
 # Hot reloads the event handler code with `dx serve --hotpatch`: see `how_to_hot_reload_code.md`.
 hot_reload = ["hexga_event_loop/hot_reload"]
 
+engine_controller = ["hexga_event_loop/engine_controller"]
+
 gpu_backend_webgpu = ["hexga_engine_core/gpu_backend_webgpu", "hexga_graphics/gpu_backend_webgpu"]
 gpu_backend_gles = ["hexga_engine_core/gpu_backend_gles", "hexga_graphics/gpu_backend_gles"]
 gpu_backend_metal = ["hexga_engine_core/gpu_backend_metal", "hexga_graphics/gpu_backend_metal"]
@@ -61,3 +63,7 @@ hexga_engine_macro.workspace = true
 hexga_graphics = { workspace = true }
 hexga_image = { workspace = true }
 serde = { version = "1.0.0", features = ["derive"], optional = true }
+
+[[example]]
+name = "controller"
+required-features = ["engine_controller"]

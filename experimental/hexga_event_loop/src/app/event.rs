@@ -4,6 +4,7 @@ pub trait AsyncEvent: Async {}
 impl<E> AsyncEvent for E where E: Async {}
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum AppEventAction {
     Key(KeyEvent),
     KeyModifiers(KeyModifiersFlags),
@@ -16,6 +17,10 @@ pub enum AppEventAction {
     Theme(AppTheme),
 
     Touch(Touch),
+
+    /// A gamepad was connected or disconnected, or one of its buttons or axes changed (feature `engine_controller`).
+    #[cfg(feature = "engine_controller")]
+    Gamepad(GamepadEvent),
 
     /// User want to undo
     Undo,
