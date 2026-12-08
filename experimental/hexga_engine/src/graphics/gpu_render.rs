@@ -5,18 +5,17 @@ use super::*;
 /// The gpu state used to render the draw calls: the pipeline, its bind groups and their layouts.
 #[derive(Debug)]
 pub(crate) struct GpuRender {
+    /// Shared by all geometry: depth writes and LessEqual depth testing are always enabled.
     pub(crate) pipeline: RenderPipeline,
 
-    //pub(crate) camera_buffer: GpuVec<Camera>,
-    pub(crate) camera_buffer: GBuffer<GMat4>,
-    pub(crate) camera_bind_group: wgpu::BindGroup,
+    pub(crate) camera_layout: wgpu::BindGroupLayout,
 
     /// Layout of the texture bind group (group 0): the texture, then its sampler.
     pub(crate) texture_bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group of each texture drawn during the current frame.
-    texture_bind_groups: HashMap<Texture, wgpu::BindGroup>,
+    texture_bind_groups: HashMap<TextureSampled, wgpu::BindGroup>,
     /// Bind group of each texture drawn during the last frame, moved to [`Self::texture_bind_groups`] when drawn again.
-    last_texture_bind_groups: HashMap<Texture, wgpu::BindGroup>,
+    last_texture_bind_groups: HashMap<TextureSampled, wgpu::BindGroup>,
 
     /// Used by the draw calls without texture: sampling it gives the vertex color.
     pub(crate) white_pixel: Texture,
@@ -51,9 +50,23 @@ impl GpuRender {
             label: Some("texture_bind_group_layout"),
         });
 
+        let camera_layout = Gpu.device().create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+            label: Some("camera_layout"),
+        });
+
         let render_pipeline_layout = Gpu.device().create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Render Pipeline Layout"),
-            bind_group_layouts: &[&texture_bind_group_layout],
+            bind_group_layouts: &[&texture_bind_group_layout, &camera_layout],
             push_constant_ranges: &[],
         });
 
@@ -90,7 +103,13 @@ impl GpuRender {
                 // Requires Features::CONSERVATIVE_RASTERIZATION
                 conservative: false,
             },
-            depth_stencil: None,
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: true,
+                depth_compare: wgpu::CompareFunction::LessEqual,
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
             multisample: wgpu::MultisampleState {
                 count: 1,
                 mask: !0,
@@ -101,35 +120,9 @@ impl GpuRender {
             multiview: None,
         });
 
-        let camera_buffer = GBuffer::new(&[Mat4::IDENTITY], GBufferUsageFlags::Uniform | GBufferUsageFlags::CopySource);
-
-        let camera_bind_group_layout = Gpu.device().create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-            label: Some("camera_bind_group_layout"),
-        });
-
-        let camera_bind_group = Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-            layout: &camera_bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: camera_buffer.lib_wgpu_buffer_ref().as_entire_binding(),
-            }],
-            label: Some("camera_bind_group"),
-        });
-
         Self {
             pipeline,
-            camera_buffer,
-            camera_bind_group,
+            camera_layout,
             texture_bind_group_layout,
             texture_bind_groups: ___(),
             last_texture_bind_groups: ___(),
@@ -153,9 +146,9 @@ impl GpuRender {
     /// Reuses the bind group of the last frame when the texture is drawn again.
     /// The cache key includes the sampler override, when present.
     pub(crate) fn texture_bind_group(&mut self, texture: Option<&Texture>, sampler: Option<&GpuSampler>) -> &wgpu::BindGroup {
-        let mut texture = texture.unwrap_or(&self.white_pixel).clone();
+        let mut texture = TextureSampled::from(texture.unwrap_or(&self.white_pixel).clone());
         if let Some(sampler) = sampler {
-            texture.set_sampler(sampler.clone());
+            texture.sampler = sampler.clone();
         }
         if !self.texture_bind_groups.contains_key(&texture) {
             let bind_group = self
@@ -167,17 +160,17 @@ impl GpuRender {
         &self.texture_bind_groups[&texture]
     }
 
-    fn create_texture_bind_group(layout: &wgpu::BindGroupLayout, texture: &Texture) -> wgpu::BindGroup {
+    fn create_texture_bind_group(layout: &wgpu::BindGroupLayout, texture: &TextureSampled) -> wgpu::BindGroup {
         Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
             layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(texture.lib_wgpu_view()),
+                    resource: wgpu::BindingResource::TextureView(texture.texture.lib_wgpu_view()),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&texture.sampler().lib_wgpu),
+                    resource: wgpu::BindingResource::Sampler(&texture.sampler.lib_wgpu),
                 },
             ],
             label: Some("texture_bind_group"),

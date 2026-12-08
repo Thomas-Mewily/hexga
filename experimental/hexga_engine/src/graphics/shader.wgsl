@@ -1,3 +1,6 @@
+@group(1) @binding(0)
+var<uniform> camera_matrix: mat4x4<f32>;
+
 // Vertex shader
 
 struct VertexInput {
@@ -19,7 +22,7 @@ fn vs_main(
     var out: VertexOutput;
     out.color = model.color;
     out.uv = model.uv;
-    out.clip_position = vec4<f32>(model.position, 1.0);
+    out.clip_position = camera_matrix * vec4<f32>(model.position, 1.0);
     return out;
 }
 

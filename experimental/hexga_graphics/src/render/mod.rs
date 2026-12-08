@@ -67,7 +67,7 @@ impl<F: Float, const N: usize> DrawCall<F, N> {
     }
 }
 
-#[derive(Clone, PartialEq, Debug, Default)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct DrawParam<F: Float = float> {
     pub camera: Camera<F>,
     pub viewport: Viewport<F>,
@@ -75,6 +75,18 @@ pub struct DrawParam<F: Float = float> {
     pub texture: Option<Texture>,
     /// Overrides the texture sampler. `None` uses the texture's own sampler.
     pub sampler: Option<GpuSampler>,
+}
+
+impl<F: Float> Default for DrawParam<F> {
+    fn default() -> Self {
+        Self {
+            camera: Camera::CAMERA_2D,
+            viewport: Viewport::default(),
+            scissor: Scissor::default(),
+            texture: None,
+            sampler: None,
+        }
+    }
 }
 
 impl<F: Float> GetMatrix<F, 4, 4> for DrawParam<F> {

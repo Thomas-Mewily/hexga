@@ -12,7 +12,7 @@ pub use texture::*;
 
 pub mod prelude {
     pub use super::sampler::GpuSampler;
-    pub use super::texture::Texture;
+    pub use super::texture::{Texture, TextureSampled};
     pub use super::surface::{GpuSurface, GpuSurfaceConfigured};
     pub use super::traits::*;
 }

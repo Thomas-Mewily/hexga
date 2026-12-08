@@ -22,6 +22,7 @@ pub mod experimental;
 pub mod graphics;
 pub mod input;
 pub mod window;
+pub mod quick;
 
 use prelude::*;
 pub mod prelude {

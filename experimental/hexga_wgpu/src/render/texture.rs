@@ -101,3 +101,27 @@ impl<'de> Deserialize<'de> for Texture {
         Ok(GpuTexture::deserialize(deserializer)?.into())
     }
 }
+
+/// A texture paired with an explicit sampler. `sampler` overrides the texture's default sampler.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TextureSampled {
+    pub texture: Texture,
+    pub sampler: GpuSampler,
+}
+impl CloneHandle for TextureSampled {}
+impl TextureSampled {
+    pub fn new(texture: Texture, sampler: GpuSampler) -> Self {
+        Self { texture, sampler }
+    }
+}
+impl From<Texture> for TextureSampled {
+    fn from(texture: Texture) -> Self {
+        let sampler = texture.sampler().clone();
+        Self { texture, sampler }
+    }
+}
+impl From<TextureSampled> for Texture {
+    fn from(sampled: TextureSampled) -> Self {
+        sampled.texture.with_sampler(sampled.sampler)
+    }
+}

@@ -80,6 +80,25 @@ impl Graphics {
 
         let texture_view = surface_texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
+        // A distinct uniform per draw preserves each camera when several views share a frame.
+        let cameras: Vec<_> = self.immediate.render.draw_call.iter().map(|dc| {
+            let buffer = GBuffer::<GMat4>::new(&[dc.camera.matrix], GBufferUsageFlags::Uniform);
+            let binding = Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("draw camera"),
+                layout: &self.render.camera_layout,
+                entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.lib_wgpu_buffer_ref().as_entire_binding() }],
+            });
+            (buffer, binding)
+        }).collect();
+        let depth = Gpu.device().create_texture(&wgpu::TextureDescriptor {
+            label: Some("frame depth"),
+            size: wgpu::Extent3d { width: max_scissor.size.x as u32, height: max_scissor.size.y as u32, depth_or_array_layers: 1 },
+            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[],
+        });
+        let depth_view = depth.create_view(&Default::default());
+
         let mut encoder = Gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
 
         {
@@ -93,7 +112,11 @@ impl Graphics {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
-                depth_stencil_attachment: None,
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &depth_view,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                    stencil_ops: None,
+                }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
@@ -106,7 +129,8 @@ impl Graphics {
                     self.immediate.render.geometry.build_in_option(&mut self.immediate_mesh);
                 }
 
-                for dc in self.immediate.render.draw_call.iter() {
+                for (dc, (_, camera_binding)) in self.immediate.render.draw_call.iter().zip(&cameras) {
+                    rpass.set_bind_group(1, camera_binding, &[]);
                     //dbg!(&dc);
 
                     let Viewport { area: mut viewport, mut depth } = dc.viewport;

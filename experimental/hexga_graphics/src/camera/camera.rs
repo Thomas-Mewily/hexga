@@ -150,6 +150,8 @@ where
 #[derive(Clone, Copy, PartialEq)]
 pub struct Camera<F = float> {
     pub matrix: Matrix4<F>,
+    /// Camera metadata. The engine's shared pipeline always tests and writes depth;
+    /// this flag does not disable depth testing or change pipeline state.
     pub depth: bool,
 }
 impl<F> Debug for Camera<F>
