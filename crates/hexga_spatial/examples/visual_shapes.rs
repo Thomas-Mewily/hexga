@@ -307,7 +307,7 @@ struct DrawConvex {
 }
 
 impl Drawable for DrawConvex {
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
@@ -317,7 +317,7 @@ impl Drawable for DrawConvex {
         let vertices: Vec<Vertex> = self.points.iter().map(|p| Vertex::new().with_position(vec3(p.x, p.y, 0.)).with_color(self.color)).collect();
         // A triangle fan.
         let indices: Vec<VertexIndex> = (1..self.points.len() - 1).flat_map(|i| [0, i as VertexIndex, (i + 1) as VertexIndex]).collect();
-        renderer.with_texture(None, |r| r.geometry(&vertices, &indices));
+        renderer.with_texture(None, |r| r.geometry_indexed(&vertices, &indices));
     }
 }
 

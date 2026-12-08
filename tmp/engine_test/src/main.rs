@@ -94,7 +94,7 @@ impl MyApp {
             Vertex::new().with_position(vec3(-0.95, 0.1, 0.0)).with_color(Color::GREEN),
             Vertex::new().with_position(vec3(-0.35, 0.1, 0.0)).with_color(Color::BLUE),
         ];
-        Draw.geometry(&triangle, &[0, 1, 2]);
+        Draw.geometry_indexed(&triangle, &[0, 1, 2]);
 
         self.checkerboard.draw();
         self.scanner.draw();

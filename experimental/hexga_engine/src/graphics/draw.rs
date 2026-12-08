@@ -14,12 +14,12 @@ impl<R: ImmediateRendering + ?Sized> Drawer for R {}
 /// ```
 pub trait Drawable {
     /// Draws with [`Draw`].
-    fn draw(&mut self) {
+    fn draw(&self) {
         self.draw_in(&mut Draw)
     }
 
     /// Draws with any renderer: [`Draw`], an [`ImmediateRenderBuilder`]...
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer;
 }

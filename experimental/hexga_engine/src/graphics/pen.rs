@@ -5,6 +5,13 @@ singleton_zst!(
     pub struct Draw;
 );
 
+impl Draw {
+    /// Draws a value using the current immediate renderer.
+    pub fn draw<D: Drawable + ?Sized>(&mut self, drawable: &D) {
+        drawable.draw_in(self);
+    }
+}
+
 impl SingletonEmptyStruct for Draw {
     fn is_init() -> bool {
         GRAPHICS.try_get_mut().is_ok()
@@ -12,11 +19,11 @@ impl SingletonEmptyStruct for Draw {
 }
 
 impl MeshExtend for Draw {
-    fn extend(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
-        GRAPHICS.get_mut().extend(vertex, index)
+    fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
+        GRAPHICS.get_mut().extend_indexed(vertex, index)
     }
-    fn geometry(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) {
-        GRAPHICS.get_mut().geometry(vertex, index);
+    fn geometry_indexed(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) {
+        GRAPHICS.get_mut().geometry_indexed(vertex, index);
     }
 }
 

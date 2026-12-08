@@ -116,7 +116,7 @@ impl<const N: usize> Clear for MeshBuilder<N> {
 }
 
 impl<const N: usize> MeshExtend<N> for MeshBuilder<N> {
-    fn extend(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
+    fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
         let vertices_prev_len = self.nb_vertex();
         self.vertices.extend(vertex);
         let vertices_new_len = self.nb_vertex();
@@ -131,7 +131,7 @@ impl<const N: usize> MeshExtend<N> for MeshBuilder<N> {
         debug_assert_eq!(nb_indices_added % 3, 0, "Index need to be a multiple of 3, because they form a triangle");
     }
 
-    fn geometry(&mut self, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
+    fn geometry_indexed(&mut self, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
         let vertices_prev_len = self.nb_vertex();
         self.vertices.extend_from_slice(vertex);
         let vertices_new_len = self.nb_vertex();

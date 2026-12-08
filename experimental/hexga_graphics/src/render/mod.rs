@@ -433,7 +433,7 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     /// Draws with the texture inside `f`, then restores the previous texture.
     ///
     /// ```ignore
-    /// Draw.with_texture(texture.clone(), |pen| pen.geometry(&quad, &[0, 1, 2, 0, 2, 3]));
+    /// Draw.with_texture(texture.clone(), |pen| pen.geometry_indexed(&quad, &[0, 1, 2, 0, 2, 3]));
     /// ```
     fn with_texture<O>(&mut self, texture: impl Into<Option<Texture>>, f: impl FnOnce(&mut Self) -> O) -> O {
         let previous = self.texture();
@@ -456,8 +456,8 @@ mod tests {
     #[test]
     fn geometry_updates_draw_ranges() {
         let mut builder = <ImmediateRenderBuilder>::default();
-        builder.geometry(&[Vertex::new(); 4], &[0, 1, 2, 0, 2, 3]);
-        builder.extend([Vertex::new(); 3], [0, 1, 2]);
+        builder.geometry_indexed(&[Vertex::new(); 4], &[0, 1, 2, 0, 2, 3]);
+        builder.extend_indexed([Vertex::new(); 3], [0, 1, 2]);
 
         let DrawGeometry::Immediate(geometry) = builder.render.draw_call.last().unwrap().geometry else {
             panic!("Expected immediate geometry");
@@ -479,9 +479,9 @@ mod tests {
         let scissor = Vec2i::new(320, 240).to_rect();
         builder.set_viewport(viewport);
         builder.set_scissor(scissor);
-        builder.geometry(&[Vertex::new(); 3], &[0, 1, 2]);
+        builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
         builder.set_camera(Camera::CAMERA_2D);
-        builder.geometry(&[Vertex::new(); 3], &[0, 1, 2]);
+        builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
 
         assert_eq!(builder.viewport(), viewport);
         assert_eq!(builder.scissor(), scissor);

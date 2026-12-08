@@ -197,11 +197,11 @@ impl Graphics {
 }
 
 impl MeshExtend for Graphics {
-    fn extend(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
-        self.immediate.extend(vertex, index);
+    fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
+        self.immediate.extend_indexed(vertex, index);
     }
-    fn geometry(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) {
-        self.immediate.geometry(vertex, index);
+    fn geometry_indexed(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) {
+        self.immediate.geometry_indexed(vertex, index);
     }
 }
 

@@ -14,12 +14,12 @@ impl<const N: usize> Default for Mesh<N> {
 }
 
 impl<const N: usize> MeshExtend<N> for Mesh<N> {
-    fn extend(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
-        self.builder.extend(vertex, index);
+    fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
+        self.builder.extend_indexed(vertex, index);
     }
 
-    fn geometry(&mut self, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
-        self.builder.geometry(vertex, index);
+    fn geometry_indexed(&mut self, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
+        self.builder.geometry_indexed(vertex, index);
     }
 }
 

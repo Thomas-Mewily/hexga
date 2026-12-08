@@ -27,6 +27,6 @@ async fn main() {
             Vertex::new().with_position(vec3(-0.9, -0.75, 0.0)).with_color(Color::GREEN),
             Vertex::new().with_position(vec3(0.9, -0.75, 0.0)).with_color(Color::BLUE),
         ];
-        Draw.geometry(&triangle, &[0, 1, 2]);
+        Draw.geometry_indexed(&triangle, &[0, 1, 2]);
     }
 }

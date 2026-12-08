@@ -10,11 +10,11 @@ impl<T> Drawable for [T]
 where
     T: Drawable,
 {
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
-        for value in self.iter_mut() {
+        for value in self.iter() {
             value.draw_in(renderer);
         }
     }
@@ -24,7 +24,7 @@ impl<T> Drawable for Option<T>
 where
     T: Drawable,
 {
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
@@ -39,11 +39,11 @@ impl<T, S> Drawable for AnimatedOf<T, S>
 where
     T: Drawable,
 {
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
-        if let Some(frame) = self.value_mut() {
+        if let Some(frame) = self.value() {
             frame.draw_in(renderer);
         }
     }
@@ -75,7 +75,7 @@ impl DrawQuad {
 }
 
 impl Drawable for DrawQuad {
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
@@ -89,7 +89,7 @@ impl Drawable for DrawQuad {
             vertex(max.x, max.y, 1., 0.),
             vertex(min.x, max.y, 0., 0.),
         ];
-        renderer.with_texture(self.texture.clone_handle(), |r| r.geometry(&vertices, &[0, 1, 2, 0, 2, 3]));
+        renderer.with_texture(self.texture.clone_handle(), |r| r.geometry_indexed(&vertices, &[0, 1, 2, 0, 2, 3]));
     }
 }
 
@@ -125,7 +125,7 @@ impl DrawEllipse {
 }
 
 impl Drawable for DrawEllipse {
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
@@ -146,7 +146,7 @@ impl Drawable for DrawEllipse {
         for i in 0..segments {
             indices.extend([0, (i + 1) as VertexIndex, ((i + 1) % segments + 1) as VertexIndex]);
         }
-        renderer.with_texture(None, |r| r.geometry(&vertices, &indices));
+        renderer.with_texture(None, |r| r.geometry_indexed(&vertices, &indices));
     }
 }
 
@@ -188,7 +188,7 @@ impl From<DrawCircle> for DrawEllipse {
 }
 
 impl Drawable for DrawCircle {
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
@@ -227,7 +227,7 @@ impl DrawLine {
 }
 
 impl Drawable for DrawLine {
-    fn draw_in<R>(&mut self, renderer: &mut R)
+    fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
@@ -246,7 +246,7 @@ impl Drawable for DrawLine {
             vertex(self.segment.to + normal),
             vertex(self.segment.from + normal),
         ];
-        renderer.with_texture(None, |r| r.geometry(&vertices, &[0, 1, 2, 0, 2, 3]));
+        renderer.with_texture(None, |r| r.geometry_indexed(&vertices, &[0, 1, 2, 0, 2, 3]));
     }
 }
 

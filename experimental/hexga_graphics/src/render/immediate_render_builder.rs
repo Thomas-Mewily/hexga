@@ -23,14 +23,14 @@ impl<F: Float, const N: usize> Default for ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> MeshExtend<N> for ImmediateRenderBuilder<F, N> {
-    fn extend(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
+    fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
         self.ensure_immediate_draw_call();
-        self.render.geometry.extend(vertex, index);
+        self.render.geometry.extend_indexed(vertex, index);
         self.update_last_draw_call();
     }
-    fn geometry(&mut self, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
+    fn geometry_indexed(&mut self, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
         self.ensure_immediate_draw_call();
-        self.render.geometry.geometry(vertex, index);
+        self.render.geometry.geometry_indexed(vertex, index);
         self.update_last_draw_call();
     }
 }
