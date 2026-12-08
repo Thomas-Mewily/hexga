@@ -99,6 +99,9 @@ impl Graphics {
         });
         let depth_view = depth.create_view(&Default::default());
 
+        let pipelines: Vec<_> = self.immediate.render.draw_call.iter()
+            .map(|dc| self.render.pipeline(dc.render_state)).collect();
+
         let mut encoder = Gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
 
         {
@@ -121,7 +124,6 @@ impl Graphics {
                 occlusion_query_set: None,
             });
 
-            rpass.set_pipeline(&self.render.pipeline);
             self.render.begin_frame();
 
             if !self.immediate.render.draw_call.is_empty() {
@@ -129,7 +131,8 @@ impl Graphics {
                     self.immediate.render.geometry.build_in_option(&mut self.immediate_mesh);
                 }
 
-                for (dc, (_, camera_binding)) in self.immediate.render.draw_call.iter().zip(&cameras) {
+                for ((dc, (_, camera_binding)), pipeline) in self.immediate.render.draw_call.iter().zip(&cameras).zip(&pipelines) {
+                    rpass.set_pipeline(pipeline);
                     rpass.set_bind_group(1, camera_binding, &[]);
                     //dbg!(&dc);
 
@@ -425,4 +428,14 @@ impl SetOptionalSampler for Graphics {
         self.immediate.set_sampler(sampler);
         self
     }
+}
+
+impl GetRenderState for Graphics {
+    fn render_state(&self) -> RenderState { self.immediate.render_state() }
+}
+impl SetRenderState for Graphics {
+    fn set_render_state(&mut self, state: RenderState) -> &mut Self { self.immediate.set_render_state(state); self }
+    fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self { self.immediate.set_blend_mode(mode); self }
+    fn set_depth_test(&mut self, test: DepthTest) -> &mut Self { self.immediate.set_depth_test(test); self }
+    fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { self.immediate.set_cull_mode(mode); self }
 }

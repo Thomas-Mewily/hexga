@@ -218,3 +218,13 @@ impl SetOptionalSampler for Draw {
         self
     }
 }
+
+impl GetRenderState for Draw {
+    fn render_state(&self) -> RenderState { GRAPHICS.get_mut().render_state() }
+}
+impl SetRenderState for Draw {
+    fn set_render_state(&mut self, state: RenderState) -> &mut Self { GRAPHICS.get_mut().set_render_state(state); self }
+    fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self { GRAPHICS.get_mut().set_blend_mode(mode); self }
+    fn set_depth_test(&mut self, test: DepthTest) -> &mut Self { GRAPHICS.get_mut().set_depth_test(test); self }
+    fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { GRAPHICS.get_mut().set_cull_mode(mode); self }
+}

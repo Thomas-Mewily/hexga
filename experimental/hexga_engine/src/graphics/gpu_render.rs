@@ -5,8 +5,10 @@ use super::*;
 /// The gpu state used to render the draw calls: the pipeline, its bind groups and their layouts.
 #[derive(Debug)]
 pub(crate) struct GpuRender {
-    /// Shared by all geometry: depth writes and LessEqual depth testing are always enabled.
-    pub(crate) pipeline: RenderPipeline,
+    pipelines: HashMap<RenderState, RenderPipeline>,
+    shader: wgpu::ShaderModule,
+    pipeline_layout: wgpu::PipelineLayout,
+    surface_format: wgpu::TextureFormat,
 
     pub(crate) camera_layout: wgpu::BindGroupLayout,
 
@@ -70,64 +72,77 @@ impl GpuRender {
             push_constant_ranges: &[],
         });
 
-        let pipeline = Gpu.device().create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Render Pipeline"),
-            layout: Some(&render_pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Vertex::lib_wgpu_vertex_description()],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: surface_format,
-                    // Transparent texels (and vertex colors) blend with what is behind them.
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None, //Some(VertexIndex::GPU_INDEX_FORMAT),
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                // Setting this to anything other than Fill requires Features::POLYGON_MODE_LINE
-                // or Features::POLYGON_MODE_POINT
-                polygon_mode: wgpu::PolygonMode::Fill,
-                // Requires Features::DEPTH_CLIP_CONTROL
-                unclipped_depth: false,
-                // Requires Features::CONSERVATIVE_RASTERIZATION
-                conservative: false,
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::LessEqual,
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: 1,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            // Useful for optimizing shader compilation on Android
-            cache: None,
-            multiview: None,
-        });
-
         Self {
-            pipeline,
+            pipelines: HashMap::new(),
+            shader,
+            pipeline_layout: render_pipeline_layout,
+            surface_format,
             camera_layout,
             texture_bind_group_layout,
             texture_bind_groups: ___(),
             last_texture_bind_groups: ___(),
             white_pixel: Texture::from(Image::sized_one(ColorU8::WHITE)),
         }
+    }
+
+    /// Creates a pipeline only when a draw uses a new combination of states.
+    pub(crate) fn pipeline(&mut self, state: RenderState) -> RenderPipeline {
+        if let Some(pipeline) = self.pipelines.get(&state) {
+            return pipeline.clone();
+        }
+        let pipeline = Gpu.device().create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Render Pipeline"),
+            layout: Some(&self.pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &self.shader,
+                entry_point: Some("vs_main"),
+                buffers: &[Vertex::lib_wgpu_vertex_description()],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &self.shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: self.surface_format,
+                    blend: match state.blend_mode {
+                        BlendMode::Opaque => None,
+                        BlendMode::Alpha => Some(wgpu::BlendState::ALPHA_BLENDING),
+                        BlendMode::Additive => Some(wgpu::BlendState {
+                            color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::SrcAlpha, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add },
+                            alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add },
+                        }),
+                    },
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: match state.cull_mode {
+                    CullMode::None => None,
+                    CullMode::Front => Some(wgpu::Face::Front),
+                    CullMode::Back => Some(wgpu::Face::Back),
+                },
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: state.depth_test != DepthTest::Disabled,
+                depth_compare: match state.depth_test {
+                    DepthTest::Disabled => wgpu::CompareFunction::Always,
+                    DepthTest::Less => wgpu::CompareFunction::Less,
+                    DepthTest::LessEqual => wgpu::CompareFunction::LessEqual,
+                },
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            cache: None,
+            multiview: None,
+        });
+        self.pipelines.insert(state, pipeline.clone());
+        pipeline
     }
 
     /// Starts a frame: the bind groups of the last frame can be reused by [`Self::texture_bind_group`].

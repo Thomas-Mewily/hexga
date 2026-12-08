@@ -9,10 +9,27 @@ pub use immediate_render::*;
 mod immediate_render_builder;
 pub use immediate_render_builder::*;
 
+/// How fragment colors combine with the target.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BlendMode { Opaque, #[default] Alpha, Additive }
+/// Depth comparison and writes. `Disabled` always draws and leaves depth unchanged.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum DepthTest { Disabled, Less, #[default] LessEqual }
+/// Which triangle winding is discarded.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CullMode { None, Front, #[default] Back }
+/// Pipeline settings captured by each draw call.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct RenderState {
+    pub blend_mode: BlendMode,
+    pub depth_test: DepthTest,
+    pub cull_mode: CullMode,
+}
+
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        DrawCall, DrawParam,
+        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
     };
@@ -28,12 +45,14 @@ pub mod traits {
         GetDrawParam,
         GetOptionalTexture,
         GetOptionalSampler,
+        GetRenderState,
         ImmediateRendering,
         ImmediateStackableRendering,
 
         SetDrawParam,
         SetOptionalTexture,
         SetOptionalSampler,
+        SetRenderState,
     };
 }
 
@@ -75,6 +94,7 @@ pub struct DrawParam<F: Float = float> {
     pub texture: Option<Texture>,
     /// Overrides the texture sampler. `None` uses the texture's own sampler.
     pub sampler: Option<GpuSampler>,
+    pub render_state: RenderState,
 }
 
 impl<F: Float> Default for DrawParam<F> {
@@ -85,6 +105,7 @@ impl<F: Float> Default for DrawParam<F> {
             scissor: Scissor::default(),
             texture: None,
             sampler: None,
+            render_state: RenderState::default(),
         }
     }
 }
@@ -203,7 +224,31 @@ pub trait SetOptionalTexture {
     fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self;
 }
 
-pub trait GetDrawParam<F: Float = float>: GetCamera<F> + GetScissor + GetViewport<F> + GetOptionalTexture + GetOptionalSampler + GetPosition<F, 3> + GetScale<F, 3> {
+/// Reads blend, depth and culling settings of the current draw call.
+pub trait GetRenderState {
+    fn render_state(&self) -> RenderState;
+    fn blend_mode(&self) -> BlendMode { self.render_state().blend_mode }
+    fn depth_test(&self) -> DepthTest { self.render_state().depth_test }
+    fn cull_mode(&self) -> CullMode { self.render_state().cull_mode }
+}
+/// Changes blend, depth and culling settings for subsequent draw calls.
+pub trait SetRenderState {
+    fn set_render_state(&mut self, state: RenderState) -> &mut Self;
+    fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self;
+    fn set_depth_test(&mut self, test: DepthTest) -> &mut Self;
+    fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self;
+}
+impl<F: Float> GetRenderState for DrawParam<F> {
+    fn render_state(&self) -> RenderState { self.render_state }
+}
+impl<F: Float> SetRenderState for DrawParam<F> {
+    fn set_render_state(&mut self, state: RenderState) -> &mut Self { self.render_state = state; self }
+    fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self { self.render_state.blend_mode = mode; self }
+    fn set_depth_test(&mut self, test: DepthTest) -> &mut Self { self.render_state.depth_test = test; self }
+    fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { self.render_state.cull_mode = mode; self }
+}
+
+pub trait GetDrawParam<F: Float = float>: GetCamera<F> + GetScissor + GetViewport<F> + GetOptionalTexture + GetOptionalSampler + GetRenderState + GetPosition<F, 3> + GetScale<F, 3> {
     fn draw_param(&self) -> DrawParam<F> {
         DrawParam {
             camera: self.camera(),
@@ -211,16 +256,18 @@ pub trait GetDrawParam<F: Float = float>: GetCamera<F> + GetScissor + GetViewpor
             scissor: self.scissor(),
             texture: self.texture(),
             sampler: self.sampler(),
+            render_state: self.render_state(),
         }
     }
 }
-pub trait SetDrawParam<F: Float = float>: SetCamera<F> + SetScissor + SetViewport<F> + SetOptionalTexture + SetOptionalSampler + SetPosition<F, 3> + SetScale<F, 3> {
+pub trait SetDrawParam<F: Float = float>: SetCamera<F> + SetScissor + SetViewport<F> + SetOptionalTexture + SetOptionalSampler + SetRenderState + SetPosition<F, 3> + SetScale<F, 3> {
     fn set_draw_param(&mut self, param: DrawParam<F>) -> &mut Self {
         self.set_camera(param.camera);
         self.set_viewport(param.viewport);
         self.set_scissor(param.scissor);
         self.set_texture(param.texture);
         self.set_sampler(param.sampler);
+        self.set_render_state(param.render_state);
         self
     }
 

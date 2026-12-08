@@ -142,6 +142,24 @@ impl<F: Float, const N: usize> SetScissor for ImmediateRenderBuilder<F, N> {
         self
     }
 }
+impl<F: Float, const N: usize> GetRenderState for ImmediateRenderBuilder<F, N> {
+    fn render_state(&self) -> RenderState { self.params.render_state }
+}
+impl<F: Float, const N: usize> SetRenderState for ImmediateRenderBuilder<F, N> {
+    fn set_render_state(&mut self, state: RenderState) -> &mut Self {
+        self.map_draw_param(|p| p.render_state = state); self
+    }
+    fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self {
+        self.map_draw_param(|p| p.render_state.blend_mode = mode); self
+    }
+    fn set_depth_test(&mut self, test: DepthTest) -> &mut Self {
+        self.map_draw_param(|p| p.render_state.depth_test = test); self
+    }
+    fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self {
+        self.map_draw_param(|p| p.render_state.cull_mode = mode); self
+    }
+}
+
 impl<F: Float, const N: usize> GetOptionalSampler for ImmediateRenderBuilder<F, N> {
     fn sampler(&self) -> Option<GpuSampler> {
         self.params.sampler.clone()
