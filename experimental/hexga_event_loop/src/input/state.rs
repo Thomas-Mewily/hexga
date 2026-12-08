@@ -163,7 +163,7 @@ mod tests {
     fn losing_the_focus_releases_everything() {
         let mut input = InputState::default();
         input.handle_event(&down(KeyCode::Space));
-        input.handle_event(&AppEventAction::MouseClick(MouseClick { button: MouseButton::Left, state: ButtonState::Down }));
+        input.handle_event(&AppEventAction::MouseClick(MouseClick { button: MouseButton::Left, state: ButtonState::Down, repeat: ButtonRepeat::NotRepeated }));
         input.end_frame();
         input.handle_event(&AppEventAction::WindowFocus(false));
         assert!(input.is_released(KeyCode::Space) && input.is_up(KeyCode::Space));

@@ -15,12 +15,8 @@ pub struct MouseWheel {
     pub phase: TouchPhase,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct MouseClick {
-    pub button: MouseButton,
-    pub state: ButtonState,
-}
+/// A mouse button went down or up, in [`AppEventAction::MouseClick`].
+pub type MouseClick = ButtonEvent<MouseButton>;
 
 /// Describes a button of a mouse controller.
 ///

@@ -1,6 +1,28 @@
 use super::*;
 use std::hash::Hash;
 
+/// A button (mouse button, gamepad button...) went down or up.
+///
+/// `repeat` is only set by devices that report key-style auto repeat. Otherwise it is [`ButtonRepeat::NotRepeated`].
+/// See [`MouseClick`] and [`GamepadButtonEvent`].
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct ButtonEvent<B> {
+    pub button: B,
+    pub state: ButtonState,
+    pub repeat: ButtonRepeat,
+}
+impl<B> Has<ButtonState> for ButtonEvent<B> {
+    fn retrieve(&self) -> ButtonState {
+        self.state
+    }
+}
+impl<B> Has<ButtonRepeat> for ButtonEvent<B> {
+    fn retrieve(&self) -> ButtonRepeat {
+        self.repeat
+    }
+}
+
 /// The state of a set of buttons (keys, mouse buttons...) during a frame:
 /// the ones down now and at the end of the previous frame, the ones pressed or released during the frame.
 ///

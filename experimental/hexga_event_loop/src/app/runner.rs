@@ -800,6 +800,7 @@ where
                     AppEventAction::MouseClick(MouseClick {
                         button: button.convert(),
                         state: state.convert(),
+                        repeat: ButtonRepeat::NotRepeated,
                     }),
                 );
             }

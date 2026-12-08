@@ -90,19 +90,7 @@ pub enum GamepadAxis {
 }
 
 /// A button of a gamepad went down or up, in a [`GamepadEventKind::Button`].
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GamepadButtonEvent {
-    pub button: GamepadButton,
-    pub state: ButtonState,
-    pub repeat: ButtonRepeat,
-}
-
-impl Has<ButtonRepeat> for GamepadButtonEvent {
-    fn retrieve(&self) -> ButtonRepeat {
-        self.repeat
-    }
-}
+pub type GamepadButtonEvent = ButtonEvent<GamepadButton>;
 
 /// An axis of a gamepad moved, in a [`GamepadEventKind::Axis`].
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
