@@ -58,4 +58,5 @@ hexga.workspace = true
 hexga_event_loop.workspace = true
 hexga_engine_macro.workspace = true
 hexga_graphics = { workspace = true }
+hexga_image = { workspace = true }
 serde = { version = "1.0.0", features = ["derive"], optional = true }

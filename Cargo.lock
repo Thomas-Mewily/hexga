@@ -1396,6 +1396,7 @@ dependencies = [
  "hexga_engine_macro",
  "hexga_event_loop",
  "hexga_graphics",
+ "hexga_image",
  "serde",
 ]
 
