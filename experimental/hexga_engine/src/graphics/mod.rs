@@ -27,7 +27,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::draw::{Drawable, Drawer, UpdateAndDraw};
+    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, Drawer, UpdateAndDraw};
     pub(crate) use super::graphics_ctx::ExternLibConvert;
     pub use hexga_graphics::traits::*;
 }

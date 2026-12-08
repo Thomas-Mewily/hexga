@@ -249,3 +249,39 @@ impl Drawable for DrawLine {
         renderer.with_texture(None, |r| r.geometry(&vertices, &[0, 1, 2, 0, 2, 3]));
     }
 }
+
+/// Draws a [`DrawQuad`] with any [`Drawer`]: `Draw.quad(DrawQuad::new(...))`.
+pub trait DrawQuadExt: Drawer + Sized {
+    fn quad(&mut self, quad: DrawQuad) {
+        let mut quad = quad;
+        quad.draw_in(self);
+    }
+}
+impl<R: Drawer> DrawQuadExt for R {}
+
+/// Draws a [`DrawEllipse`] with any [`Drawer`]: `Draw.ellipse(DrawEllipse::new(...))`.
+pub trait DrawEllipseExt: Drawer + Sized {
+    fn ellipse(&mut self, ellipse: DrawEllipse) {
+        let mut ellipse = ellipse;
+        ellipse.draw_in(self);
+    }
+}
+impl<R: Drawer> DrawEllipseExt for R {}
+
+/// Draws a [`DrawCircle`] with any [`Drawer`]: `Draw.circle(DrawCircle::new(...))`.
+pub trait DrawCircleExt: Drawer + Sized {
+    fn circle(&mut self, circle: DrawCircle) {
+        let mut circle = circle;
+        circle.draw_in(self);
+    }
+}
+impl<R: Drawer> DrawCircleExt for R {}
+
+/// Draws a [`DrawLine`] with any [`Drawer`]: `Draw.line(DrawLine::new(...))`.
+pub trait DrawLineExt: Drawer + Sized {
+    fn line(&mut self, line: DrawLine) {
+        let mut line = line;
+        line.draw_in(self);
+    }
+}
+impl<R: Drawer> DrawLineExt for R {}
