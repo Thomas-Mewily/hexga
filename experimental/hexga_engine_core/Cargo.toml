@@ -15,7 +15,7 @@ categories = ["game-engines", "graphics"]
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "hexga_encoding_derive",
+            "serde", "serde_rc", "hexga_encoding_derive", "engine_controller",
 
             "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl"
@@ -45,6 +45,9 @@ gpu_backend_noop = ["hexga_graphics/gpu_backend_noop"]
 
 gpu_strict_asserts = ["hexga_graphics/gpu_strict_asserts"]
 gpu_wgsl = ["hexga_graphics/gpu_wgsl"]
+
+# Gamepads: forwarded to `hexga_event_loop`, which reads them with gilrs.
+engine_controller = ["hexga_event_loop/engine_controller"]
 
 [dependencies]
 hexga.workspace = true

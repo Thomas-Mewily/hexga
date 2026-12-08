@@ -472,6 +472,8 @@ where
             },
             proxy,
             param,
+            #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
+            gamepads: crate::input::Gamepads::new(),
         };
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -505,6 +507,9 @@ where
     state: AppState,
     proxy: AppProxy<CustomEvent>,
     param: EventLoopParam,
+    /// `None` when gilrs can't start.
+    #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
+    gamepads: Option<crate::input::Gamepads>,
 }
 
 impl<A, CustomEvent> AppSendEvent<AppEventAction> for AppRunner<A, CustomEvent>
@@ -667,6 +672,23 @@ where
         }
     }
 }
+impl<H, CustomEvent> AppRunner<H, CustomEvent>
+where
+    H: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
+    CustomEvent: AsyncEvent,
+{
+    /// Sends the gamepad events received since the last poll, before the update.
+    #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
+    fn poll_gamepads(&mut self, active: &WinitEventLoopActive) {
+        let Some(gamepads) = &mut self.gamepads else {
+            return;
+        };
+        for event in gamepads.poll() {
+            self.event(active, AppEventAction::Gamepad(event));
+        }
+    }
+}
+
 impl<H, CustomEvent> ::winit::application::ApplicationHandler<AppEventCustom<CustomEvent>> for AppRunner<H, CustomEvent>
 where
     H: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
@@ -685,6 +707,9 @@ where
     }
 
     fn about_to_wait(&mut self, active: &WinitEventLoopActive) {
+        #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
+        self.poll_gamepads(active);
+
         let time = Time::since_launch();
         let dt = time - self.state.time;
         self.state.time = time;

@@ -14,6 +14,8 @@ pub mod traits {}
 pub struct InputState {
     pub(crate) keyboard: Keyboard,
     pub(crate) mouse: Mouse,
+    #[cfg(feature = "engine_controller")]
+    pub(crate) gamepad: GamepadState,
 }
 
 impl InputState {
@@ -37,6 +39,8 @@ impl InputState {
             AppEventAction::MouseFocus(inside) => self.mouse.handle_focus(*inside),
             AppEventAction::MouseWheel(wheel) => self.mouse.handle_wheel(wheel),
             AppEventAction::MouseClick(click) => self.mouse.handle_click(*click),
+            #[cfg(feature = "engine_controller")]
+            AppEventAction::Gamepad(event) => self.gamepad.handle_event(event),
             // The release events won't be received.
             AppEventAction::WindowFocus(false) => {
                 self.keyboard.release_all();
@@ -50,6 +54,8 @@ impl InputState {
     pub fn end_frame(&mut self) {
         self.keyboard.end_frame();
         self.mouse.end_frame();
+        #[cfg(feature = "engine_controller")]
+        self.gamepad.end_frame();
     }
 }
 
