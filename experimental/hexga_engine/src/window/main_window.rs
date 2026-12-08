@@ -87,6 +87,16 @@ impl Windowable for CurrentWindow {
         WINDOW.get_mut().destroy_surface();
         self
     }
+    
+    fn set_skip_taskbar(&mut self, skip: bool) -> &mut Self {
+        WINDOW.get_mut().set_skip_taskbar(skip);
+        self
+    }
+    
+    fn set_taskbar_icon(&mut self, taskbar_icon: impl Into<Option<Image>>) -> &mut Self {
+        WINDOW.get_mut().set_taskbar_icon(taskbar_icon);
+        self
+    }
 }
 
 impl GetPosition<int, 2> for CurrentWindow {
