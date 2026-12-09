@@ -373,6 +373,20 @@ impl<T: Float> TimeOf<T> {
     pub fn timer_days(self) -> i32 {
         self.days().abs().floor().to_i32()
     }
+
+    /// The time elapsed between `start` and `self`: `self - start`. Negative if `start` is after `self`.
+    ///
+    /// `self` is the later instant: for the time elapsed since `start` until now, see
+    /// [`SinceLaunch::elapsed_since_launch`].
+    /// ```
+    /// use hexga_time::prelude::*;
+    /// debug_assert_eq!(5f32.secs().elapsed_since(2f32.secs()), 3f32.secs());
+    /// debug_assert_eq!(2f32.secs().elapsed_since(5f32.secs()), (-3f32).secs());
+    /// ```
+    pub fn elapsed_since(self, start: Self) -> Self
+    {
+        self - start
+    }
 }
 
 impl<T: Float> RangeDefault for TimeOf<T>
@@ -452,12 +466,25 @@ where
 pub trait SinceLaunch: Additive {
     /// Provides access to a notion of "current time" relative to some starting point.
     ///
-    /// The launch point may be program start, the first measurement,
+    /// The launch point may be program start, or the first measurement,
     /// or another fixed reference chosen by the implementation.
     ///
     /// Useful for generic code that needs a monotonically increasing
     /// notion of time without depending on a specific clock.
     fn since_launch() -> Self;
+
+    /// The time elapsed between `self`, a value of [`Self::since_launch`], and now: `Self::since_launch() - self`.
+    ///
+    /// Use it to measure how long ago something happened:
+    /// ```ignore
+    /// let start = Time::since_launch();
+    /// // ...
+    /// let duration = start.elapsed_since_launch();
+    /// ```
+    fn elapsed_since_launch(self) -> Self 
+    {
+        Self::since_launch() - self
+    }
 }
 
 impl<F> SinceLaunch for TimeOf<F>

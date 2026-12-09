@@ -70,9 +70,9 @@ fn save_if_unchanged_for() {
     fs::write(&file, "v1").unwrap();
 
     let mut a = Text::load(&file).unwrap();
-    let before = a.last_time_change();
+    let before = a.last_change();
     a.push_str("!");
-    assert!(a.last_time_change() >= before);
+    assert!(a.last_change() >= before);
 
     a.save_if_unchanged_for(1.hours()).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), "v1", "mutated recently");

@@ -43,9 +43,9 @@ fn hot_reload_and_auto_save() {
     let mut manager = Assets::of::<String>();
     assert_eq!(assets.auto_save_duration(), None);
 
-    let before = a.last_time_change();
+    let before = a.last_change();
     a.value_mut().push_str("!");
-    assert!(a.last_time_change() >= before);
+    assert!(a.last_change() >= before);
 
     assets.try_update_auto_save().unwrap();
     assert_eq!(fs::read_to_string(&a_path).unwrap(), "a3", "no auto save duration");

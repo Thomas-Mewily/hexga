@@ -275,7 +275,7 @@ where
         let is_draw = matches!(event, AppEvent::Flow(AppFlow::Draw(_)));
         if is_draw {
             let now = Time::since_launch();
-            self.state.dt = now - self.state.time_draw;
+            self.state.dt = now.elapsed_since(self.state.time_draw);
             self.state.time_draw = now;
             self.state.tick_draw = Tick::advance();
         }

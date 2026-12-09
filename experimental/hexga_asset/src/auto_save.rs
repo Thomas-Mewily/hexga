@@ -33,7 +33,7 @@ pub trait AutoSave {
 pub trait SaveIfUnchanged: TimeLastChange + Saveable {
     /// Save the value if it is dirty and was not changed for at least `duration`.
     fn save_if_unchanged_for(&mut self, duration: Duration) -> FileResult {
-        if self.unchanged_duration() < duration {
+        if self.elapsed_since_change() < duration {
             return Ok(());
         }
         // Dirty check is done by .save():

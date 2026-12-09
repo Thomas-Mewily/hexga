@@ -540,7 +540,7 @@ fn update<A: SpatialAcceleration>(world: &mut World<A>, dt: float) -> Stats {
         world[id].kind = Kind::Mover { velocity, pause, flash, indexed };
     }
 
-    stats.time = Time::since_launch() - start;
+    stats.time = start.elapsed_since_launch();
     stats
 }
 
@@ -801,7 +801,7 @@ async fn main() {
             stats.add(with_world!(&mut worlds, world => update(world, dt)));
         }
 
-        if last_title.is_none_or(|time| Time::since_launch() - time >= STATS_PERIOD) {
+        if last_title.is_none_or(|time| time.elapsed_since_launch() >= STATS_PERIOD) {
             let title = with_world!(&worlds, world => stats.title(&worlds.name(), world));
             let title = format!("{title} | {}", worlds.structure_stats());
             CurrentWindow.set_title(title);

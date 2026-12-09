@@ -721,7 +721,7 @@ where
         self.poll_gamepads(active);
 
         let time = Time::since_launch();
-        let dt = time - self.state.time;
+        let dt = time.elapsed_since(self.state.time);
         self.state.time = time;
 
         self.dispatch(active, AppEventCustom::Flow(AppFlow::Update(dt)));

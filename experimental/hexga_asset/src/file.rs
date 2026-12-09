@@ -179,8 +179,8 @@ where
     T: Load + Save,
 {
     /// When the value was initialized (loaded / reloaded) or mutated for the last time.
-    fn last_time_change(&self) -> Time {
-        self.value.as_ref().unwrap().last_time_change()
+    fn last_change(&self) -> Time {
+        self.value.as_ref().unwrap().last_change()
     }
 }
 

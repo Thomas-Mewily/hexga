@@ -229,8 +229,8 @@ impl<T, P> TimeLastChange for Dirty<T, P>
 where
     P: TimeLastChange,
 {
-    fn last_time_change(&self) -> Time {
-        self.policy.last_time_change()
+    fn last_change(&self) -> Time {
+        self.policy.last_change()
     }
 }
 impl<T, P> TimeLastUndirty for Dirty<T, P>
@@ -257,7 +257,7 @@ pub trait TimeLastUndirty {
 
     /// The duration since the value was initialized or undirtied for the last time.
     fn duration_since_undirty(&self) -> Duration {
-        Time::since_launch() - self.last_time_undirty()
+        self.last_time_undirty().elapsed_since_launch()
     }
 }
 
@@ -343,7 +343,7 @@ where
     }
 }
 impl<P> TimeLastChange for DirtyPolicyTimeChange<P> {
-    fn last_time_change(&self) -> Time {
+    fn last_change(&self) -> Time {
         self.time
     }
 }
@@ -567,7 +567,7 @@ mod tests {
         *value += 1;
         assert!(value.is_dirty());
         assert_eq!(value.dirty_generation(), 1);
-        assert!(value.last_time_change() >= undirty);
+        assert!(value.last_change() >= undirty);
 
         value.undirty();
         assert!(value.is_not_dirty());
@@ -576,7 +576,7 @@ mod tests {
 
         // Each policy deref to its inner policy, down to the dirty flag
         let inner: &DirtyPolicyTimeChange<DirtyPolicyTimeUndirty> = value.policy();
-        assert!(inner.last_time_change() >= undirty);
+        assert!(inner.last_change() >= undirty);
         let flag: &bool = value.policy();
         assert_eq!(*flag, value.is_dirty());
 

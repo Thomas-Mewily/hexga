@@ -234,8 +234,8 @@ where
     T: Load + Save + Async,
 {
     /// When the asset was initialized (loaded / reloaded) or mutated for the last time.
-    fn last_time_change(&self) -> Time {
-        self.get().last_time_change()
+    fn last_change(&self) -> Time {
+        self.get().last_change()
     }
 }
 

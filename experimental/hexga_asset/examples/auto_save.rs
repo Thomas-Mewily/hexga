@@ -31,7 +31,7 @@ fn main() {
     Assets.set_auto_save_duration(Some(0.2f32.secs()));
 
     Assets.update_auto_save();
-    println!("[early] value: {}, file: {} (not mutated for {:.3}ms)", *settings.value(), file(), settings.unchanged_duration().millis());
+    println!("[early] value: {}, file: {} (not mutated for {:.3}ms)", *settings.value(), file(), settings.elapsed_since_change().millis());
     assert_eq!(file(), "volume=50");
 
     thread::sleep(std::time::Duration::from_millis(300));
