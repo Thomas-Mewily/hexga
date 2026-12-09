@@ -19,10 +19,10 @@ use hexga_math_derive::math_vec;
 
 #[math_vec]
 #[repr(C)]
-pub struct Vector<T, const N: usize> {
+pub struct Vector<T, const N: usize>(
     // Not simd because we accept everythings.
-    pub(crate) array: [T; N],
-}
+    pub [T; N],
+);
 
 impl<T, const N: usize> Default for Vector<T, N>
 where
@@ -226,7 +226,7 @@ impl<T, const N: usize> Vector<T, N> {
     where
         T: Numeric,
     {
-        self.array.into_iter().zip(other.array).fold(T::ZERO, |acc, (a, b)| acc + a * b)
+        self.0.into_iter().zip(other.0).fold(T::ZERO, |acc, (a, b)| acc + a * b)
     }
 
     /* // replaced by direction_to
@@ -458,7 +458,7 @@ where
     /// assert_eq!(vec2i(3, -4).length(), 7);
     /// ```
     pub fn length(self) -> T {
-        T::component_length(self.array)
+        T::component_length(self.0)
     }
 
 }

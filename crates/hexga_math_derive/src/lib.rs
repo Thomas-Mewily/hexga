@@ -14,9 +14,9 @@ use syn::{Fields, GenericParam, Ident, ItemStruct, Type, parse_macro_input};
 ///
 ///      ```ignore
 ///      #[math_vec]
-///      pub struct Vector<T, const N: usize> { array: [T; N] }
+///      pub struct Vector<T, const N: usize>(pub [T; N]);
 ///
-///      let v = Vector { array: [1, 2, 3] };
+///      let v = Vector([1, 2, 3]);
 ///      // Serialized as tuple: [1, 2, 3]
 ///      ```
 ///
@@ -71,14 +71,18 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
             quote! { #len }
         }
 
-        (Fields::Named(fields), Some(_n)) => {
-            if fields.named.len() != 1 {
-                return syn::Error::new_spanned(fields, "math_vec with const generic requires exactly one array field")
+        (Fields::Named(_), Some(_)) | (Fields::Unnamed(_), Some(_)) => {
+            let mut fields_iter: Box<dyn Iterator<Item = &syn::Field>> = match &input.fields {
+                Fields::Named(f) => Box::new(f.named.iter()),
+                Fields::Unnamed(f) => Box::new(f.unnamed.iter()),
+                Fields::Unit => unreachable!(),
+            };
+            let (Some(field), None) = (fields_iter.next(), fields_iter.next()) else {
+                return syn::Error::new_spanned(&input.fields, "math_vec with const generic requires exactly one array field")
                     .to_compile_error()
                     .into();
-            }
+            };
 
-            let field = fields.named.iter().next().unwrap();
             match &field.ty {
                 Type::Array(arr) => {
                     let len = &arr.len;
@@ -91,7 +95,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
         }
 
         _ => {
-            return syn::Error::new_spanned(&input, "math_vec only supports structs with named fields")
+            return syn::Error::new_spanned(&input, "math_vec only supports structs with named fields (or a single-array tuple struct with a const generic)")
                 .to_compile_error()
                 .into();
         }

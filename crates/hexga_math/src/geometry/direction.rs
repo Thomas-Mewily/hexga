@@ -45,7 +45,7 @@ where
     where
         T: NumberSigned,
     {
-        Vector::from_array(T::component_normalized(self.direction().array))
+        Vector::from_array(T::component_normalized(self.direction().0))
     }
 }
 

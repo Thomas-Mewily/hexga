@@ -43,7 +43,7 @@ impl<T> From<(T, T, T, T)> for Vector4<T> {
 }
 impl<T> From<Vector4<T>> for (T, T, T, T) {
     fn from(value: Vector4<T>) -> Self {
-        let [x, y, z, w] = value.array;
+        let [x, y, z, w] = value.0;
         (x, y, z, w)
     }
 }

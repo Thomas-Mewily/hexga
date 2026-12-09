@@ -26,7 +26,7 @@ impl<T> Vector<T, 2> // Hardcode N here otherwise rust-analyser will not like it
         Self::from_array([x, y])
     }
     pub fn with_z(self, z: T) -> Vector3<T> {
-        let [x, y] = self.array;
+        let [x, y] = self.0;
         Vector3::new(x, y, z)
     }
 }
@@ -45,7 +45,7 @@ impl<T> From<(T, T)> for Vector2<T> {
 }
 impl<T> From<Vector2<T>> for (T, T) {
     fn from(value: Vector2<T>) -> Self {
-        let [x, y] = value.array;
+        let [x, y] = value.0;
         (x, y)
     }
 }
