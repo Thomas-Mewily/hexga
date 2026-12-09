@@ -160,7 +160,7 @@ where
 
     /// The slots that can overlap the rectangle, sorted and without duplicate.
     fn candidates(&self, rect: Rectangle<P, N>) -> Vec<usize> {
-        let mut slots: Vec<usize> = self.index.query_intersect_rect(rect).collect();
+        let mut slots: Vec<usize> = self.index.query_intersect_rect_non_determinist(rect).collect();
         slots.sort_unstable();
         slots.dedup();
         slots

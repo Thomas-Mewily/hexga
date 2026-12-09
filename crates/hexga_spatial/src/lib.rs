@@ -16,6 +16,7 @@ use hexga_generational::{
     gen_seq::{GenVec, GenVecOf},
     storage::{GenDisjointMut, GenStorage},
 };
+use std::borrow::BorrowMut;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};

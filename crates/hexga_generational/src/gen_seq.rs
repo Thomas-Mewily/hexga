@@ -1482,6 +1482,12 @@ where
         self.get_entry_from_index(index)?.value()
     }
 
+    /// The id of the value at this index. `None` for a free entry, an index outside the range, or an index already given.
+    pub fn get_id_from_index(&self, index: usize) -> Option<GenIDOf<T, Gen>> {
+        let entry = self.get_entry_from_index(index)?;
+        entry.value().map(|_| entry.get_id(index))
+    }
+
     /// The index was already given by [`Self::get_mut_from_index`] or [`Self::get_mut`].
     pub fn is_given(&self, index: usize) -> bool {
         self.given.contains(&index)

@@ -542,20 +542,22 @@ macro_rules! impl_read {
             Gen: GenerationalIndex,
             Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
         {
-            type IterNearestId<'b, Q>
-                = SpatialNearestIds<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>>
+            type IterNearestId<'b, Q, W>
+                = SpatialNearestIds<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>, W>
             where
                 Self: 'b,
                 Hitbox<P, N>: 'b + Distance<Q, Output = P>,
-                Q: 'b;
+                Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>;
 
-            fn iter_nearest_id_with<'b, Q>(&'b self, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IterNearestId<'b, Q>
+            fn iter_nearest_id_in<'b, Q, W>(&'b self, buffer: W, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IterNearestId<'b, Q, W>
             where
                 Hitbox<P, N>: 'b + Distance<Q, Output = P>,
                 Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>,
             {
                 let (spatial, area) = self.parts();
-                SpatialNearestIds::new(SpatialEntitiesNearestRef::new(spatial, area), search)
+                SpatialNearestIds::new_in(buffer, SpatialEntitiesNearestRef::new(spatial, area), search)
             }
         }
     };
@@ -622,21 +624,23 @@ macro_rules! impl_get {
             Gen: GenerationalIndex,
             Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
         {
-            type IterNearest<'b, Q>
-                = SpatialNearestRefs<'b, Self, <Self as ISpatialIterNearestId<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N>>::IterNearestId<'b, Q>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>
+            type IterNearest<'b, Q, W>
+                = SpatialNearestRefs<'b, Self, <Self as ISpatialIterNearestId<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N>>::IterNearestId<'b, Q, W>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>
             where
                 Self: 'b,
                 E: 'b,
                 Hitbox<P, N>: 'b + Distance<Q, Output = P>,
-                Q: 'b;
+                Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>;
 
-            fn iter_nearest_with<'b, Q>(&'b self, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IterNearest<'b, Q>
+            fn iter_nearest_in<'b, Q, W>(&'b self, buffer: W, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IterNearest<'b, Q, W>
             where
                 E: 'b,
                 Hitbox<P, N>: 'b + Distance<Q, Output = P>,
                 Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>,
             {
-                SpatialNearestRefs::new(self, self.iter_nearest_id_with(search))
+                SpatialNearestRefs::new(self, self.iter_nearest_id_in(buffer, search))
             }
         }
     };
@@ -730,21 +734,23 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type IterNearest<'b, Q>
-        = SpatialNearestIter<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>>
+    type IterNearest<'b, Q, W>
+        = SpatialNearestIter<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>, W>
     where
         Self: 'b,
         E: 'b,
         Hitbox<P, N>: 'b + Distance<Q, Output = P>,
-        Q: 'b;
+        Q: 'b,
+        W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>;
 
-    fn iter_nearest_with<'b, Q>(&'b self, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IterNearest<'b, Q>
+    fn iter_nearest_in<'b, Q, W>(&'b self, buffer: W, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IterNearest<'b, Q, W>
     where
         E: 'b,
         Hitbox<P, N>: 'b + Distance<Q, Output = P>,
         Q: 'b,
+        W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>,
     {
-        SpatialNearestIter::new(SpatialEntitiesNearestRef::new(self, ViewArea::All), search)
+        SpatialNearestIter::new_in(buffer, SpatialEntitiesNearestRef::new(self, ViewArea::All), search)
     }
 }
 
@@ -758,22 +764,24 @@ macro_rules! impl_write {
             Gen: GenerationalIndex,
             Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
         {
-            type IterNearestMut<'b, Q>
-                = SpatialNearestIter<usize, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>>
+            type IterNearestMut<'b, Q, W>
+                = SpatialNearestIter<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N, Q, SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>, W>
             where
                 Self: 'b,
                 E: 'b,
                 Hitbox<P, N>: 'b + Distance<Q, Output = P>,
-                Q: 'b;
+                Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>;
 
-            fn iter_nearest_mut_with<'b, Q>(&'b mut self, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IterNearestMut<'b, Q>
+            fn iter_nearest_mut_in<'b, Q, W>(&'b mut self, buffer: W, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IterNearestMut<'b, Q, W>
             where
                 E: 'b,
                 Hitbox<P, N>: 'b + Distance<Q, Output = P>,
                 Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>,
             {
                 let (spatial, area) = self.parts_mut();
-                SpatialNearestIter::new(SpatialEntitiesNearestMut::new(spatial, area), search.map_key(|id| id.index()))
+                SpatialNearestIter::new_in(buffer, SpatialEntitiesNearestMut::new(spatial, area), search)
             }
         }
     };
@@ -781,6 +789,26 @@ macro_rules! impl_write {
 impl_write!(['a] SpatialEntitiesViewMut<'a, E, P, N, A, Gen, Storage>);
 impl_write!(['a] SpatialEntitiesViewMove<'a, E, P, N, A, Gen, Storage>);
 impl_write!([] SpatialEntitiesOf<E, P, N, A, Gen, Storage>);
+
+/// [`for_each_move_in`], sorted by id.
+fn for_each_move_sorted<E, P, const N: usize, A, Gen, Storage, F>(spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>, mut f: F)
+where
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
+    F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>),
+{
+    // Taken before any move: the entities of the area don't change while they are given.
+    let mut ids: Vec<_> = iter_area(spatial, area).map(|entry| entry.key()).collect();
+    ids.sort_unstable();
+    let SpatialEntitiesOf { entities, index, .. } = spatial;
+    for id in ids {
+        if let Some(entity) = entities.get_value_mut(id) {
+            f(entry_move(index, id, entity));
+        }
+    }
+}
 
 /// The entities of the area, one at a time: their value and their rectangle can change.
 fn for_each_move_in<E, P, const N: usize, A, Gen, Storage, F>(spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>, mut f: F)
@@ -801,7 +829,8 @@ where
 }
 
 /// The entities of the area, the nearest first, one at a time: their value and their rectangle can change.
-fn for_each_nearest_move_in<E, P, const N: usize, A, Gen, Storage, Q, F>(
+fn for_each_nearest_move_of<E, P, const N: usize, A, Gen, Storage, Q, F, W>(
+    mut buffer: W,
     spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
     area: ViewArea<P, N>,
     search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>,
@@ -813,17 +842,17 @@ fn for_each_nearest_move_in<E, P, const N: usize, A, Gen, Storage, Q, F>(
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
     Hitbox<P, N>: Distance<Q, Output = P>,
     F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>) -> ControlFlow<()>,
+    W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>,
 {
-    let search = search.map_key(|id| id.index());
     let SpatialEntitiesOf { entities, index, .. } = spatial;
-    let mut state = SpatialNearestSearch::from_source(&search, &SlotSource::new(entities, index, area));
+    let state = BorrowMut::borrow_mut(&mut buffer);
+    state.reset_from_source(&search, &SlotSource::new(entities, index, area));
     let target = search.into_target();
     // The source only lives during a step of the search: the entry then borrows the entities and the index.
     loop {
-        let Some(slot) = state.next_from(&SlotSource::new(entities, index, area), &target) else {
+        let Some(id) = state.next_from(&SlotSource::new(entities, index, area), &target) else {
             break;
         };
-        let id = entities.index_to_id(slot);
         let Some(entity) = entities.get_value_mut(id) else {
             continue;
         };
@@ -861,12 +890,19 @@ macro_rules! impl_move {
             Gen: GenerationalIndex,
             Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
         {
-            fn for_each_move<F>(&mut self, f: F)
+            fn for_each_move_non_determinist<F>(&mut self, f: F)
             where
                 F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>),
             {
                 let (spatial, area) = self.parts_mut();
                 for_each_move_in(spatial, area, f);
+            }
+            fn for_each_move<F>(&mut self, f: F)
+            where
+                F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>),
+            {
+                let (spatial, area) = self.parts_mut();
+                for_each_move_sorted(spatial, area, f);
             }
         }
         impl<$($lt, )? E, P, const N: usize, A, Gen, Storage> ISpatialIterNearestMove<Index<A, P, N>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N> for $ty
@@ -876,13 +912,14 @@ macro_rules! impl_move {
             Gen: GenerationalIndex,
             Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
         {
-            fn for_each_nearest_move_with<Q, F>(&mut self, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>, f: F)
+            fn for_each_nearest_move_in<Q, F, W>(&mut self, buffer: W, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>, f: F)
             where
                 Hitbox<P, N>: Distance<Q, Output = P>,
                 F: FnMut(SpatialEntryMove<'_, Index<A, P, N>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>) -> ControlFlow<()>,
+                W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>,
             {
                 let (spatial, area) = self.parts_mut();
-                for_each_nearest_move_in(spatial, area, search, f);
+                for_each_nearest_move_of(buffer, spatial, area, search, f);
             }
             fn nearest_move_with<Q>(
                 &mut self,
@@ -926,16 +963,18 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type IntoIterNearest<Q>
-        = SpatialNearestIter<usize, Hitbox<P, N>, P, N, Q, SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>>
-    where
-        Hitbox<P, N>: Distance<Q, Output = P>;
-
-    fn into_iter_nearest_with<Q>(self, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IntoIterNearest<Q>
+    type IntoIterNearest<Q, W>
+        = SpatialNearestIter<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N, Q, SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>, W>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
+        W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>;
+
+    fn into_iter_nearest_in<Q, W>(self, buffer: W, search: SpatialNearest<GenIDOf<SpatialEntity<E, P, N>, Gen>, Q, P, N>) -> Self::IntoIterNearest<Q, W>
+    where
+        Hitbox<P, N>: Distance<Q, Output = P>,
+        W: BorrowMut<SpatialNearestSearch<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>>,
     {
-        SpatialNearestIter::new(SpatialEntitiesIntoNearest::new(self), search.map_key(|id| id.index()))
+        SpatialNearestIter::new_in(buffer, SpatialEntitiesIntoNearest::new(self), search)
     }
 }
 

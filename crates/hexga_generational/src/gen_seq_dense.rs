@@ -356,6 +356,14 @@ impl<'a, T, Gen: GenerationalIndex> GenDisjointMut<'a, T, Gen> for GenSeqDenseDi
         Some(unsafe { &*UnsafeCell::get(cell) })
     }
 
+    fn get_id_from_index(&self, slot: usize) -> Option<GenIDOf<T, Gen>> {
+        let position = *self.slots.get_from_index(slot)?;
+        if self.given.contains(&position) {
+            return None;
+        }
+        self.ids.get(position).copied()
+    }
+
     fn get_mut_from_index(&mut self, slot: usize) -> Option<(GenIDOf<T, Gen>, &'a mut T)> {
         let position = *self.slots.get_from_index(slot)?;
         let cell = self.values.get(position)?;

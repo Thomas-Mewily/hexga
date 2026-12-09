@@ -5,7 +5,8 @@ use hexga_core::prelude::*;
 use hexga_math::prelude::*;
 use hexga_spatial::prelude::*;
 // Not in the prelude: its `iter` would be ambiguous with the one of `hexga_core` for a concrete type.
-use hexga_spatial::ISpatialIter;
+// Its `iter` is sorted by key; `iter_non_determinist` (and `into_iter`) follow the storage.
+use hexga_spatial::{ISpatialIter, SpatialNearestSearch};
 
 /// Works with every spatial data structure, grids included.
 fn count_in<S, K, V, H>(spatial: &S, rect: Rect2) -> usize
@@ -16,7 +17,8 @@ where
 {
     let mut view = spatial.view();
     view.crop(rect);
-    view.iter().count()
+    // Only counted: the order doesn't matter.
+    view.iter_non_determinist().count()
 }
 
 fn main() {
@@ -43,13 +45,12 @@ fn main() {
         });
 
         // A bullet touching a wall is removed.
-        let hits: Vec<_> = bullets
-            .view()
-            .into_iter()
+        // Sorted by key: the same hits, in the same order, at every run.
+        let hits: Vec<_> = ISpatialIter::iter(&bullets.view())
             .filter_map(|bullet| {
                 let mut view = walls.view();
                 view.crop(bullet.bounding_box());
-                view.into_iter().next().map(|wall| (bullet.key(), wall.value().to_owned()))
+                ISpatialIter::iter(&view).next().map(|wall| (bullet.key(), wall.value().to_owned()))
             })
             .collect();
         for (id, wall) in hits {
@@ -57,5 +58,13 @@ fn main() {
             println!("frame {frame:3}: a bullet hit the {wall} at {:?}", bullet.rect.pos);
         }
     }
-    println!("still flying: {:?}", bullets.view().into_iter().map(|bullet| bullet.bounding_box().pos).collect::<Vec<_>>());
+    println!("still flying: {:?}", ISpatialIter::iter(&bullets.view()).map(|bullet| bullet.bounding_box().pos).collect::<Vec<_>>());
+
+    // Many nearest searches: one buffer, so its allocations are reused.
+    let mut buffer = SpatialNearestSearch::default();
+    for from in [vec2(-10., 0.), vec2(10., 0.)] {
+        if let Some(wall) = walls.view().iter_nearest_in(&mut buffer, SpatialNearest::new(from)).next() {
+            println!("the wall nearest to {from:?}: {}", wall.value());
+        }
+    }
 }

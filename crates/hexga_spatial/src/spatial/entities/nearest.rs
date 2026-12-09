@@ -1,8 +1,7 @@
 //! Where the nearest searches ([`ISpatialIterNearestId`]...) of the spatials find the entities: by ref
 //! ([`SpatialEntitiesNearestRef`]), by mut ([`SpatialEntitiesNearestMut`]) and by value ([`SpatialEntitiesIntoNearest`]).
 //!
-//! By ref, the keys are the ids of the entities. By mut and by value, the slots of the entities: a slot is read only
-//! while its entity isn't given.
+//! The keys are the ids of the entities. By mut and by value, an entity is read only while it isn't given.
 use super::ispatial::{get_in_area, ViewArea};
 use super::*;
 
@@ -27,7 +26,7 @@ where
     I: SpatialIndexQuery<usize, P, N>,
 {
     match area {
-        Some(area) => EitherIter::Left(index.query_intersect_rect(area)),
+        Some(area) => EitherIter::Left(index.query_intersect_rect_non_determinist(area)),
         None => EitherIter::Right(0..slot_count),
     }
 }
@@ -109,7 +108,7 @@ where
     }
 }
 
-/// The entities of a view or of a spatial, read only: their keys are their slots. A step of a moving search.
+/// The entities of a view or of a spatial, read only. A step of a moving search.
 pub(super) struct SlotSource<'b, E, P, const N: usize, I, Gen, Storage> {
     entities: &'b Storage,
     index: &'b I,
@@ -123,7 +122,7 @@ impl<'b, E, P, const N: usize, I, Gen, Storage> SlotSource<'b, E, P, N, I, Gen, 
     }
 }
 
-impl<'b, E, P, const N: usize, I, Gen, Storage> SpatialNearestSource<usize, Hitbox<P, N>, P, N> for SlotSource<'b, E, P, N, I, Gen, Storage>
+impl<'b, E, P, const N: usize, I, Gen, Storage> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SlotSource<'b, E, P, N, I, Gen, Storage>
 where
     P: Number,
     I: SpatialIndexQuery<usize, P, N>,
@@ -139,18 +138,19 @@ where
     fn nearest_view(&self) -> Option<Rectangle<P, N>> {
         self.area.view()
     }
-    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = usize> {
-        query_slots(self.index, self.entities.slot_count(), area)
+    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
+        let entities = self.entities;
+        query_slots(self.index, entities.slot_count(), area).filter_map(move |slot| entities.get_from_index(slot).map(|_| entities.index_to_id(slot)))
     }
-    fn nearest_distance<Q>(&self, slot: usize, target: &Q) -> Option<(P, Rectangle<P, N>)>
+    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {
-        self.entities.get_from_index(slot).map(|entity| entity_distance(entity, target))
+        self.entities.get_value(id).map(|entity| entity_distance(entity, target))
     }
 }
 
-/// The entities of a mutable view or of a spatial, by mut: their keys are their slots.
+/// The entities of a mutable view or of a spatial, by mut.
 pub struct SpatialEntitiesNearestMut<'b, E: 'b, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
 where
     P: Number,
@@ -188,7 +188,7 @@ where
     }
 }
 
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<usize, Hitbox<P, N>, P, N> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
 where
     SpatialEntity<E, P, N>: 'b,
     P: Number,
@@ -205,18 +205,21 @@ where
     fn nearest_view(&self) -> Option<Rectangle<P, N>> {
         self.area.view()
     }
-    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = usize> {
-        query_slots(self.index, self.slot_count, area)
+    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
+        query_slots(self.index, self.slot_count, area).filter_map(|slot| self.entities.get_id_from_index(slot))
     }
-    fn nearest_distance<Q>(&self, slot: usize, target: &Q) -> Option<(P, Rectangle<P, N>)>
+    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {
         // Never given yet: no entry borrows it.
-        self.entities.get_from_index(slot).map(|entity| entity_distance(entity, target))
+        if self.entities.get_id_from_index(id.index()) != Some(id) {
+            return None;
+        }
+        self.entities.get_from_index(id.index()).map(|entity| entity_distance(entity, target))
     }
 }
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<usize> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
 where
     SpatialEntity<E, P, N>: 'b,
     P: Number,
@@ -226,12 +229,12 @@ where
 {
     type Item = SpatialEntryMut<'b, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>;
 
-    fn nearest_take(&mut self, slot: usize) -> Option<Self::Item> {
-        self.entities.get_mut_from_index(slot).map(entry_mut)
+    fn nearest_take(&mut self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>) -> Option<Self::Item> {
+        self.entities.get_mut_from_index(id.index()).map(entry_mut)
     }
 }
 
-/// The entities of a spatial, moved out: their keys are their slots.
+/// The entities of a spatial, moved out.
 pub struct SpatialEntitiesIntoNearest<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
 where
     P: Number,
@@ -254,7 +257,7 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<usize, Hitbox<P, N>, P, N> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
 where
     P: Number,
     A: SpatialAcceleration,
@@ -270,17 +273,18 @@ where
     fn nearest_view(&self) -> Option<Rectangle<P, N>> {
         None
     }
-    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = usize> {
-        query_slots(&self.spatial.index, self.spatial.entities.slot_count(), area)
+    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
+        let entities = &self.spatial.entities;
+        query_slots(&self.spatial.index, entities.slot_count(), area).filter_map(move |slot| entities.get_from_index(slot).map(|_| entities.index_to_id(slot)))
     }
-    fn nearest_distance<Q>(&self, slot: usize, target: &Q) -> Option<(P, Rectangle<P, N>)>
+    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {
-        self.spatial.entities.get_from_index(slot).map(|entity| entity_distance(entity, target))
+        self.spatial.entities.get_value(id).map(|entity| entity_distance(entity, target))
     }
 }
-impl<E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<usize> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
 where
     P: Number,
     A: SpatialAcceleration,
@@ -289,11 +293,9 @@ where
 {
     type Item = SpatialEntry<GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Hitbox<P, N>, P, N>;
 
-    fn nearest_take(&mut self, slot: usize) -> Option<Self::Item> {
+    fn nearest_take(&mut self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>) -> Option<Self::Item> {
         // The index still has it, but it is never given twice.
-        let entities = &mut self.spatial.entities;
-        let id = entities.index_to_id(slot);
-        let entity = entities.remove(id)?;
+        let entity = self.spatial.entities.remove(id)?;
         Some(entry_owned((id, entity)))
     }
 }

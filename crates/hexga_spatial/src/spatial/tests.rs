@@ -1089,8 +1089,8 @@ impl<P: Number, const N: usize> SpatialIndexMove<usize, P, N> for CountingIndex 
     }
 }
 impl<P: Number, const N: usize> SpatialIndexQuery<usize, P, N> for CountingIndex {
-    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
-        SpatialIndexQuery::<usize, P, N>::query_intersect_rect(&self.0, rect)
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+        SpatialIndexQuery::<usize, P, N>::query_intersect_rect_non_determinist(&self.0, rect)
     }
 }
 impl Clear for CountingIndex {
@@ -1220,4 +1220,47 @@ fn dense_spatial_serde_keeps_ids_and_rejects_bad_slot_mappings() {
     let invalid = json.replace(&valid_ids, r#""ids":[null]"#);
     assert_ne!(invalid, json);
     assert!(DenseWorld::from_json(&invalid).is_err());
+}
+
+/// The orders only depend on the keys: not on the acceleration, nor on the order the entities were stored.
+fn check_determinist_orders<A: SpatialAcceleration>() {
+    let mut world = SpatialOf::<usize, float, 2, A>::default();
+    let ids: Vec<_> = (0..40).map(|i| world.insert(rect2((i % 4) as float, 0., 1., 1.), i)).collect();
+    for id in ids.iter().step_by(3) {
+        world.remove(*id);
+    }
+    for i in 0..5 {
+        world.insert(rect2(0., 0., 1., 1.), i);
+    }
+
+    let mut keys: Vec<_> = ids_in(&world, rect2(-10., -10., 100., 100.));
+    keys.sort_unstable();
+    let sorted: Vec<_> = ISpatialIter::iter(&world.view()).map(|entry| entry.key).collect();
+    assert_eq!(sorted, keys);
+    let mut moved = Vec::new();
+    world.for_each_move(|entry| moved.push(entry.key()));
+    assert_eq!(moved, keys);
+
+    // Many entities at the same distance: the smallest key first.
+    let target = vec2(0.5 as float, 5.);
+    let mut expected: Vec<_> = keys.iter().map(|&id| (world.rect(id).unwrap().distance_to(&target), id)).collect();
+    expected.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let expected: Vec<_> = expected.into_iter().map(|(_, id)| id).collect();
+
+    let mut buffer = SpatialNearestSearch::default();
+    for _ in 0..2 {
+        let found: Vec<_> = world.iter_nearest_id_in(&mut buffer, SpatialNearest::new(target)).collect();
+        assert_eq!(found, expected);
+    }
+    let by_mut: Vec<_> = world.iter_nearest_mut(target).map(|entry| entry.key).collect();
+    assert_eq!(by_mut, expected);
+    let by_value: Vec<_> = world.into_iter_nearest(target).map(|entry| entry.key).collect();
+    assert_eq!(by_value, expected);
+}
+
+#[test]
+fn orders_are_determinist() {
+    check_determinist_orders::<SpatialAccelerationDefault>();
+    check_determinist_orders::<SpatialHashGrid<1>>();
+    check_determinist_orders::<SpatialHashGrid<8>>();
 }

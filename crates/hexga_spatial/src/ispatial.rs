@@ -143,8 +143,40 @@ where
 }
 
 /// The key of an entry of a spatial structure: the position of a cell in a grid, the id of an entity in a spatial...
-pub trait SpatialKey: Copy + PartialEq {}
-impl<K> SpatialKey for K where K: Copy + PartialEq {}
+///
+/// Keys are ordered ([`Self::key_cmp`]): the deterministic iterations ([`ISpatialIter::iter`]...) sort by key, and
+/// the nearest searches give the entries at the same distance in this order.
+pub trait SpatialKey: Copy + Eq + std::hash::Hash {
+    fn key_cmp(&self, other: &Self) -> Ordering;
+}
+macro_rules! impl_spatial_key {
+    ($($ty:ty),*) => {$(
+        impl SpatialKey for $ty {
+            fn key_cmp(&self, other: &Self) -> Ordering {
+                Ord::cmp(self, other)
+            }
+        }
+    )*};
+}
+impl_spatial_key!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize);
+/// By slot, then generation.
+impl<T, Gen: GenerationalIndex> SpatialKey for GenIDOf<T, Gen> {
+    fn key_cmp(&self, other: &Self) -> Ordering {
+        Ord::cmp(self, other)
+    }
+}
+/// Row major: the last axis first, like the cells of a grid.
+impl<Idx: Integer, const N: usize> SpatialKey for Vector<Idx, N> {
+    fn key_cmp(&self, other: &Self) -> Ordering {
+        for axis in (0..N).rev() {
+            match self[axis].partial_cmp(&other[axis]) {
+                Some(Ordering::Equal) | None => continue,
+                Some(order) => return order,
+            }
+        }
+        Ordering::Equal
+    }
+}
 
 /// An entry moved out of a spatial structure ([`ISpatial`]): its key, its value, its hitbox and its bounding box.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -604,13 +636,26 @@ where
 /// [`IntoIterator`] over [`SpatialEntryRef`].
 pub trait ISpatialIter<K, V, H, T, const N: usize>
 where
+    K: SpatialKey,
     T: Number,
 {
+    type IterNonDeterminist<'b>: Iterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
+    where
+        Self: 'b,
+        V: 'b,
+        H: 'b;
     type Iter<'b>: Iterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
     where
         Self: 'b,
         V: 'b,
         H: 'b;
+    /// The entries in an order that depends on how the structure stores them: it can change between two runs, or
+    /// after an insertion or a removal. No allocation to sort them.
+    fn iter_non_determinist<'b>(&'b self) -> Self::IterNonDeterminist<'b>
+    where
+        V: 'b,
+        H: 'b;
+    /// The entries sorted by key ([`SpatialKey::key_cmp`]). Allocates to sort them.
     fn iter<'b>(&'b self) -> Self::Iter<'b>
     where
         V: 'b,
@@ -619,20 +664,36 @@ where
 impl<Itself, K, V, H, T, const N: usize> ISpatialIter<K, V, H, T, N> for Itself
 where
     for<'b> &'b Itself: IntoIterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>,
+    K: SpatialKey,
     T: Number,
 {
-    type Iter<'b>
+    type IterNonDeterminist<'b>
         = <&'b Itself as IntoIterator>::IntoIter
     where
         Self: 'b,
         V: 'b,
         H: 'b;
-    fn iter<'b>(&'b self) -> Self::Iter<'b>
+    type Iter<'b>
+        = std::vec::IntoIter<SpatialEntryRef<'b, K, V, H, T, N>>
+    where
+        Self: 'b,
+        V: 'b,
+        H: 'b;
+    fn iter_non_determinist<'b>(&'b self) -> Self::IterNonDeterminist<'b>
     where
         V: 'b,
         H: 'b,
     {
         self.into_iter()
+    }
+    fn iter<'b>(&'b self) -> Self::Iter<'b>
+    where
+        V: 'b,
+        H: 'b,
+    {
+        let mut entries: Vec<_> = self.into_iter().collect();
+        entries.sort_unstable_by(|a, b| a.key().key_cmp(&b.key()));
+        entries.into_iter()
     }
 }
 
@@ -640,13 +701,26 @@ where
 /// implemented for every type whose mutable reference is [`IntoIterator`] over [`SpatialEntryMut`].
 pub trait ISpatialIterMut<K, V, H, T, const N: usize>
 where
+    K: SpatialKey,
     T: Number,
 {
+    type IterMutNonDeterminist<'b>: Iterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
+    where
+        Self: 'b,
+        V: 'b,
+        H: 'b;
     type IterMut<'b>: Iterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
     where
         Self: 'b,
         V: 'b,
         H: 'b;
+    /// The entries in an order that depends on how the structure stores them: it can change between two runs, or
+    /// after an insertion or a removal. No allocation to sort them.
+    fn iter_mut_non_determinist<'b>(&'b mut self) -> Self::IterMutNonDeterminist<'b>
+    where
+        V: 'b,
+        H: 'b;
+    /// The entries sorted by key ([`SpatialKey::key_cmp`]). Allocates to sort them.
     fn iter_mut<'b>(&'b mut self) -> Self::IterMut<'b>
     where
         V: 'b,
@@ -655,20 +729,36 @@ where
 impl<Itself, K, V, H, T, const N: usize> ISpatialIterMut<K, V, H, T, N> for Itself
 where
     for<'b> &'b mut Itself: IntoIterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>,
+    K: SpatialKey,
     T: Number,
 {
-    type IterMut<'b>
+    type IterMutNonDeterminist<'b>
         = <&'b mut Itself as IntoIterator>::IntoIter
     where
         Self: 'b,
         V: 'b,
         H: 'b;
-    fn iter_mut<'b>(&'b mut self) -> Self::IterMut<'b>
+    type IterMut<'b>
+        = std::vec::IntoIter<SpatialEntryMut<'b, K, V, H, T, N>>
+    where
+        Self: 'b,
+        V: 'b,
+        H: 'b;
+    fn iter_mut_non_determinist<'b>(&'b mut self) -> Self::IterMutNonDeterminist<'b>
     where
         V: 'b,
         H: 'b,
     {
         self.into_iter()
+    }
+    fn iter_mut<'b>(&'b mut self) -> Self::IterMut<'b>
+    where
+        V: 'b,
+        H: 'b,
+    {
+        let mut entries: Vec<_> = self.into_iter().collect();
+        entries.sort_unstable_by(|a, b| a.key().key_cmp(&b.key()));
+        entries.into_iter()
     }
 }
 
@@ -683,6 +773,11 @@ where
     H: SpatialHitbox<T, N>,
     T: Number,
 {
+    /// The entries in an order that depends on how the structure stores them.
+    fn for_each_move_non_determinist<F>(&mut self, f: F)
+    where
+        F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>);
+    /// The entries sorted by key ([`SpatialKey::key_cmp`]). Allocates to sort them.
     fn for_each_move<F>(&mut self, f: F)
     where
         F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>);
@@ -745,27 +840,27 @@ where
 {
     /// Iterates the entries in parallel (unordered).
     ///
-    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIter::iter`]).
+    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIter::iter_non_determinist`]).
     #[cfg(feature = "rayon")]
-    fn par_iter<'b>(&'b self) -> impl rayon::iter::ParallelIterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
+    fn par_iter_non_determinist<'b>(&'b self) -> impl rayon::iter::ParallelIterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
     where
         V: 'b,
         H: 'b,
-        Self::Iter<'b>: Send,
+        Self::IterNonDeterminist<'b>: Send,
         SpatialEntryRef<'b, K, V, H, T, N>: Send,
     {
-        rayon::iter::ParallelBridge::par_bridge(self.iter())
+        rayon::iter::ParallelBridge::par_bridge(self.iter_non_determinist())
     }
     /// Iterates the entries in parallel (unordered).
     ///
-    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIter::iter`]).
+    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIter::iter_non_determinist`]).
     #[cfg(not(feature = "rayon"))]
-    fn par_iter<'b>(&'b self) -> impl Iterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
+    fn par_iter_non_determinist<'b>(&'b self) -> impl Iterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
     where
         V: 'b,
         H: 'b,
     {
-        self.iter()
+        self.iter_non_determinist()
     }
 }
 impl<Itself, K, V, H, T, const N: usize> ISpatialView<K, V, H, T, N> for Itself
@@ -804,27 +899,27 @@ where
 {
     /// Iterates the entries in parallel (unordered): the values can change, not where they are.
     ///
-    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIterMut::iter_mut`]).
+    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIterMut::iter_mut_non_determinist`]).
     #[cfg(feature = "rayon")]
-    fn par_iter_mut<'b>(&'b mut self) -> impl rayon::iter::ParallelIterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
+    fn par_iter_mut_non_determinist<'b>(&'b mut self) -> impl rayon::iter::ParallelIterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
     where
         V: 'b,
         H: 'b,
-        Self::IterMut<'b>: Send,
+        Self::IterMutNonDeterminist<'b>: Send,
         SpatialEntryMut<'b, K, V, H, T, N>: Send,
     {
-        rayon::iter::ParallelBridge::par_bridge(self.iter_mut())
+        rayon::iter::ParallelBridge::par_bridge(self.iter_mut_non_determinist())
     }
     /// Iterates the entries in parallel (unordered): the values can change, not where they are.
     ///
-    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIterMut::iter_mut`]).
+    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIterMut::iter_mut_non_determinist`]).
     #[cfg(not(feature = "rayon"))]
-    fn par_iter_mut<'b>(&'b mut self) -> impl Iterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
+    fn par_iter_mut_non_determinist<'b>(&'b mut self) -> impl Iterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
     where
         V: 'b,
         H: 'b,
     {
-        self.iter_mut()
+        self.iter_mut_non_determinist()
     }
 }
 impl<Itself, K, V, H, T, const N: usize> ISpatialViewMut<K, V, H, T, N> for Itself
@@ -938,10 +1033,10 @@ where
     K: SpatialKey,
 {
     /// The keys of the entries whose bounding box can overlap the rectangle (touching it included).
-    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<T, N>) -> impl Iterator<Item = K> + 'a;
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<T, N>) -> impl Iterator<Item = K> + 'a;
     /// The keys of the entries whose bounding box can contain the point (its border included).
-    fn query_intersect_point<'a>(&'a self, point: Vector<T, N>) -> impl Iterator<Item = K> + 'a {
-        self.query_intersect_rect(Rectangle::new(point, Vector::ZERO))
+    fn query_intersect_point_non_determinist<'a>(&'a self, point: Vector<T, N>) -> impl Iterator<Item = K> + 'a {
+        self.query_intersect_rect_non_determinist(Rectangle::new(point, Vector::ZERO))
     }
 }
 
@@ -1261,7 +1356,8 @@ mod tests {
             found.push(*entry.value());
             *entry.value_mut() = entry.value().to_ascii_uppercase();
         }
-        assert_eq!(found, "dca");
+        // `a` and `c` are at the same distance: the smallest key first.
+        assert_eq!(found, "dac");
         assert_eq!(world.get(vec2i(10, 0)), Some(&'D'));
         assert_eq!(world.get(vec2i(-100, 5)), Some(&'b'));
     }

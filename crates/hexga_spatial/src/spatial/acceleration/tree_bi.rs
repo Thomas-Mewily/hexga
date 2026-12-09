@@ -416,7 +416,7 @@ where
     P: Number,
     Policy: SpatialTreeBiPolicy,
 {
-    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
         let mut slots = Vec::new();
         self.query_with(rect, &mut |slot| slots.push(slot), &mut 0);
         slots.into_iter()

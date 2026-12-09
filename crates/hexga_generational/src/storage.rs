@@ -13,6 +13,8 @@ use crate::{
 pub trait GenDisjointMut<'a, T, Gen: GenerationalIndex = Generation> {
     fn get_from_index(&self, slot: usize) -> Option<&T>;
     fn get_mut_from_index(&mut self, slot: usize) -> Option<(GenIDOf<T, Gen>, &'a mut T)>;
+    /// The id of the value in this slot. `None` for a free slot, or a value already given.
+    fn get_id_from_index(&self, slot: usize) -> Option<GenIDOf<T, Gen>>;
 }
 
 /// A generational collection: stable, versioned IDs for live values. The behavior shared by
@@ -68,6 +70,9 @@ impl<'a, T, Gen: GenerationalIndex> GenDisjointMut<'a, T, Gen> for GenSeqDisjoin
     }
     fn get_mut_from_index(&mut self, slot: usize) -> Option<(GenIDOf<T, Gen>, &'a mut T)> {
         Self::get_mut_from_index(self, slot)
+    }
+    fn get_id_from_index(&self, slot: usize) -> Option<GenIDOf<T, Gen>> {
+        Self::get_id_from_index(self, slot)
     }
 }
 

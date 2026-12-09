@@ -106,19 +106,21 @@ macro_rules! impl_read {
             G: IGrid<T, Idx, N>,
             Idx: Integer,
         {
-            type IterNearestId<'b, Q>
-                = SpatialNearestIds<Vector<Idx, N>, Cell<Idx, N>, Idx, N, Q, GridNearestCells<Idx, N>>
+            type IterNearestId<'b, Q, W>
+                = SpatialNearestIds<Vector<Idx, N>, Cell<Idx, N>, Idx, N, Q, GridNearestCells<Idx, N>, W>
             where
                 Self: 'b,
                 Cell<Idx, N>: 'b + Distance<Q, Output = Idx>,
-                Q: 'b;
+                Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<Vector<Idx, N>, Idx, N>>;
 
-            fn iter_nearest_id_with<'b, Q>(&'b self, search: SpatialNearest<Vector<Idx, N>, Q, Idx, N>) -> Self::IterNearestId<'b, Q>
+            fn iter_nearest_id_in<'b, Q, W>(&'b self, buffer: W, search: SpatialNearest<Vector<Idx, N>, Q, Idx, N>) -> Self::IterNearestId<'b, Q, W>
             where
                 Cell<Idx, N>: 'b + Distance<Q, Output = Idx>,
                 Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<Vector<Idx, N>, Idx, N>>,
             {
-                SpatialNearestIds::new(GridNearestCells { view: self.parts().1 }, search)
+                SpatialNearestIds::new_in(buffer, GridNearestCells { view: self.parts().1 }, search)
             }
         }
         /// By [`Get`]: the entries of the keys of [`ISpatialIterNearestId`].
@@ -127,21 +129,23 @@ macro_rules! impl_read {
             G: IGrid<T, Idx, N>,
             Idx: Integer,
         {
-            type IterNearest<'b, Q>
-                = SpatialNearestRefs<'b, Self, <Self as ISpatialIterNearestId<Vector<Idx, N>, Cell<Idx, N>, Idx, N>>::IterNearestId<'b, Q>, Vector<Idx, N>, T, Cell<Idx, N>, Idx, N>
+            type IterNearest<'b, Q, W>
+                = SpatialNearestRefs<'b, Self, <Self as ISpatialIterNearestId<Vector<Idx, N>, Cell<Idx, N>, Idx, N>>::IterNearestId<'b, Q, W>, Vector<Idx, N>, T, Cell<Idx, N>, Idx, N>
             where
                 Self: 'b,
                 T: 'b,
                 Cell<Idx, N>: 'b + Distance<Q, Output = Idx>,
-                Q: 'b;
+                Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<Vector<Idx, N>, Idx, N>>;
 
-            fn iter_nearest_with<'b, Q>(&'b self, search: SpatialNearest<Vector<Idx, N>, Q, Idx, N>) -> Self::IterNearest<'b, Q>
+            fn iter_nearest_in<'b, Q, W>(&'b self, buffer: W, search: SpatialNearest<Vector<Idx, N>, Q, Idx, N>) -> Self::IterNearest<'b, Q, W>
             where
                 T: 'b,
                 Cell<Idx, N>: 'b + Distance<Q, Output = Idx>,
                 Q: 'b,
+                W: BorrowMut<SpatialNearestSearch<Vector<Idx, N>, Idx, N>>,
             {
-                SpatialNearestRefs::new(self, self.iter_nearest_id_with(search))
+                SpatialNearestRefs::new(self, self.iter_nearest_id_in(buffer, search))
             }
         }
     };
@@ -168,24 +172,26 @@ where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
 {
-    type IterNearestMut<'b, Q>
-        = SpatialNearestIter<Vector<Idx, N>, Cell<Idx, N>, Idx, N, Q, GridNearestCellsMut<'b, T, Idx, N>>
+    type IterNearestMut<'b, Q, W>
+        = SpatialNearestIter<Vector<Idx, N>, Cell<Idx, N>, Idx, N, Q, GridNearestCellsMut<'b, T, Idx, N>, W>
     where
         Self: 'b,
         T: 'b,
         Cell<Idx, N>: 'b + Distance<Q, Output = Idx>,
-        Q: 'b;
+        Q: 'b,
+        W: BorrowMut<SpatialNearestSearch<Vector<Idx, N>, Idx, N>>;
 
-    fn iter_nearest_mut_with<'b, Q>(&'b mut self, search: SpatialNearest<Vector<Idx, N>, Q, Idx, N>) -> Self::IterNearestMut<'b, Q>
+    fn iter_nearest_mut_in<'b, Q, W>(&'b mut self, buffer: W, search: SpatialNearest<Vector<Idx, N>, Q, Idx, N>) -> Self::IterNearestMut<'b, Q, W>
     where
         T: 'b,
         Cell<Idx, N>: 'b + Distance<Q, Output = Idx>,
         Q: 'b,
+        W: BorrowMut<SpatialNearestSearch<Vector<Idx, N>, Idx, N>>,
     {
         let (grid, view) = self.parts_mut();
         // The rectangle of the view is always inside the grid.
         let values = unsafe { GridViewIterMut::from_rect_unchecked(grid, view) }.collect();
-        SpatialNearestIter::new(GridNearestCellsMut { cells: GridNearestCells { view }, values }, search)
+        SpatialNearestIter::new_in(buffer, GridNearestCellsMut { cells: GridNearestCells { view }, values }, search)
     }
 }
 

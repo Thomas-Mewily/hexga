@@ -225,8 +225,8 @@ impl<P: Number, const N: usize, const EVERY: usize> Clear for AdaptiveIndex<P, N
     }
 }
 impl<P: Number, const N: usize, const EVERY: usize> SpatialIndexQuery<usize, P, N> for AdaptiveIndex<P, N, EVERY> {
-    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
-        let slots: Vec<usize> = with_inner!(&self.inner, index => index.query_intersect_rect(rect).collect());
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+        let slots: Vec<usize> = with_inner!(&self.inner, index => index.query_intersect_rect_non_determinist(rect).collect());
         slots.into_iter()
     }
 }

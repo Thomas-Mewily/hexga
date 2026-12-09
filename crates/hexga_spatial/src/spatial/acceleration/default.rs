@@ -68,7 +68,7 @@ impl<P: Number, const N: usize> Clear for SpatialIndexDefault<P, N> {
     }
 }
 impl<P: Number, const N: usize> SpatialIndexQuery<usize, P, N> for SpatialIndexDefault<P, N> {
-    fn query_intersect_rect<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
-        self.0.query_intersect_rect(rect)
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+        self.0.query_intersect_rect_non_determinist(rect)
     }
 }
