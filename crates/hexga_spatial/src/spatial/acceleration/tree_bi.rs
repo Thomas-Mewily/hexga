@@ -38,6 +38,13 @@ pub trait SpatialTreeBiPolicy: Clone + Default + fmt::Debug {
     fn max_entities(&self) -> usize;
     /// The depth of the deepest boxes (the root is at `0`): they are never split.
     fn max_depth(&self) -> usize;
+    /// The tree is built again, its root around every entity, when more entities than this are outside of the
+    /// root (they are checked by every query). `len` is the number of entities. By default: [`Self::max_entities`],
+    /// or a quarter of the entities if more.
+    fn max_outside(&self, _len: usize) -> usize {
+        4 * self.max_entities()
+        //Ord::max(self.max_entities(), len / 128)
+    }
 }
 
 /// Splits a box holding more than `MAX_ENTITIES` entities, until `MAX_DEPTH`: constants, taking no memory.
@@ -56,13 +63,30 @@ impl<const MAX_ENTITIES: usize, const MAX_DEPTH: usize> SpatialTreeBiPolicy for 
 /// Limits chosen at runtime: `8` entities and a depth of `16` by default.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct SpatialTreeBiPolicyRuntime {
+    /// A box holding more entities than this is split in `2^N` children (unless it is already at `max_depth`).
+    /// Smaller: a deeper tree, fewer entities compared per box, but more boxes to visit and more memory.
     max_entities: usize,
+    /// The depth of the deepest boxes (the root is at `0`): they are never split, even when holding more than
+    /// `max_entities`. It bounds the size of the tree (up to `2^N` times more boxes per level).
     max_depth: usize,
+    /// When more entities than this are outside of the root, the tree is built again around every entity.
+    /// `None`: [`SpatialTreeBiPolicy::max_outside`] default.
+    max_outside: Option<usize>,
 }
 
 impl SpatialTreeBiPolicyRuntime {
     pub const fn new(max_entities: usize, max_depth: usize) -> Self {
-        Self { max_entities, max_depth }
+        Self {
+            max_entities,
+            max_depth,
+            max_outside: None,
+        }
+    }
+    /// Builds the tree again when more than `max_outside` entities are outside of the root, whatever the number
+    /// of entities (see [`SpatialTreeBiPolicy::max_outside`] for the default).
+    pub const fn with_max_outside(mut self, max_outside: usize) -> Self {
+        self.max_outside = Some(max_outside);
+        self
     }
 }
 impl Default for SpatialTreeBiPolicyRuntime {
@@ -76,6 +100,9 @@ impl SpatialTreeBiPolicy for SpatialTreeBiPolicyRuntime {
     }
     fn max_depth(&self) -> usize {
         self.max_depth
+    }
+    fn max_outside(&self, len: usize) -> usize {
+        self.max_outside.unwrap_or_else(|| Ord::max(self.max_entities, len / 4))
     }
 }
 
@@ -356,7 +383,7 @@ where
         }
         self.place(slot, rect);
         // Enough entities outside: they are checked by every query, so the tree is built again around them.
-        if self.outside.len() > self.unplaceable + Ord::max(self.policy.max_entities(), self.len / 4) {
+        if self.outside.len() > self.unplaceable + self.policy.max_outside(self.len) {
             self.rebuild();
         }
     }
