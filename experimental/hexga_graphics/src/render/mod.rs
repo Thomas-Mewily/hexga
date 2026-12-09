@@ -9,6 +9,12 @@ pub use immediate_render::*;
 mod immediate_render_builder;
 pub use immediate_render_builder::*;
 
+mod shader;
+pub use shader::*;
+
+/// The textures of a draw call. The default shader only uses the first one.
+pub type Textures = [Option<Texture>; MAX_TEXTURES];
+
 /// How fragment colors combine with the target.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum BlendMode { Opaque, #[default] Alpha, Additive }
@@ -29,9 +35,10 @@ pub struct RenderState {
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState,
+        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, Textures,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
+        shader::{MAX_SHADER_PARAMS, Shader, ShaderError, ShaderParams, ShaderResult},
     };
 }
 
@@ -53,6 +60,8 @@ pub mod traits {
         SetOptionalTexture,
         SetOptionalSampler,
         SetRenderState,
+
+        shader::{ClearRenderTarget, GetOptionalShader, GetRenderTarget, SetOptionalShader, SetRenderTarget},
     };
 }
 
@@ -91,10 +100,15 @@ pub struct DrawParam<F: Float = float> {
     pub camera: Camera<F>,
     pub viewport: Viewport<F>,
     pub scissor: Scissor,
-    pub texture: Option<Texture>,
+    pub textures: Textures,
     /// Overrides the texture sampler. `None` uses the texture's own sampler.
     pub sampler: Option<GpuSampler>,
     pub render_state: RenderState,
+    /// `None` uses [`Shader::default`].
+    pub shader: Option<Shader>,
+    pub shader_params: ShaderParams,
+    /// Where it is drawn, `None` for the window.
+    pub target: Option<RenderTarget>,
 }
 
 impl<F: Float> Default for DrawParam<F> {
@@ -103,9 +117,12 @@ impl<F: Float> Default for DrawParam<F> {
             camera: Camera::CAMERA_2D,
             viewport: Viewport::default(),
             scissor: Scissor::default(),
-            texture: None,
+            textures: ___(),
             sampler: None,
             render_state: RenderState::default(),
+            shader: None,
+            shader_params: [GVec4::ZERO; MAX_SHADER_PARAMS],
+            target: None,
         }
     }
 }
@@ -186,13 +203,17 @@ impl<F: Float> SetScissor for DrawParam<F> {
     }
 }
 impl<F: Float> GetOptionalTexture for DrawParam<F> {
-    fn texture(&self) -> Option<Texture> {
-        self.texture.clone_handle()
+    fn textures(&self) -> Textures {
+        self.textures.clone()
     }
 }
 impl<F: Float> SetOptionalTexture for DrawParam<F> {
-    fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
-        self.texture = texture.into();
+    fn set_textures(&mut self, textures: Textures) -> &mut Self {
+        self.textures = textures;
+        self
+    }
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self {
+        self.textures[index] = texture.into();
         self
     }
 }
@@ -218,10 +239,23 @@ impl<F: Float> SetOptionalSampler for DrawParam<F> {
 }
 
 pub trait GetOptionalTexture {
-    fn texture(&self) -> Option<Texture>;
+    fn textures(&self) -> Textures;
+    /// The first texture.
+    fn texture(&self) -> Option<Texture> {
+        let [texture, ..] = self.textures();
+        texture
+    }
 }
 pub trait SetOptionalTexture {
-    fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self;
+    fn set_textures(&mut self, textures: Textures) -> &mut Self;
+    /// Sets one texture, drawn with the uv of the same index. Panics if `index` isn't less than [`MAX_TEXTURES`].
+    ///
+    /// The default shader only uses the first one: use the other ones with a [`Shader`].
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self;
+    /// Sets the first texture.
+    fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
+        self.set_texture_at(0, texture)
+    }
 }
 
 /// Reads blend, depth and culling settings of the current draw call.
@@ -248,26 +282,33 @@ impl<F: Float> SetRenderState for DrawParam<F> {
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { self.render_state.cull_mode = mode; self }
 }
 
-pub trait GetDrawParam<F: Float = float>: GetCamera<F> + GetScissor + GetViewport<F> + GetOptionalTexture + GetOptionalSampler + GetRenderState + GetPosition<F, 3> + GetScale<F, 3> {
+pub trait GetDrawParam<F: Float = float>: GetCamera<F> + GetScissor + GetViewport<F> + GetOptionalTexture + GetOptionalSampler + GetRenderState + GetOptionalShader + GetRenderTarget + GetPosition<F, 3> + GetScale<F, 3> {
     fn draw_param(&self) -> DrawParam<F> {
         DrawParam {
             camera: self.camera(),
             viewport: self.viewport(),
             scissor: self.scissor(),
-            texture: self.texture(),
+            textures: self.textures(),
             sampler: self.sampler(),
             render_state: self.render_state(),
+            shader: self.shader(),
+            shader_params: self.shader_params(),
+            target: self.render_target(),
         }
     }
 }
-pub trait SetDrawParam<F: Float = float>: SetCamera<F> + SetScissor + SetViewport<F> + SetOptionalTexture + SetOptionalSampler + SetRenderState + SetPosition<F, 3> + SetScale<F, 3> {
+pub trait SetDrawParam<F: Float = float>: SetCamera<F> + SetScissor + SetViewport<F> + SetOptionalTexture + SetOptionalSampler + SetRenderState + SetOptionalShader + SetRenderTarget + SetPosition<F, 3> + SetScale<F, 3> {
     fn set_draw_param(&mut self, param: DrawParam<F>) -> &mut Self {
+        // First: it changes the viewport and the scissor.
+        self.set_render_target(param.target);
         self.set_camera(param.camera);
         self.set_viewport(param.viewport);
         self.set_scissor(param.scissor);
-        self.set_texture(param.texture);
+        self.set_textures(param.textures);
         self.set_sampler(param.sampler);
         self.set_render_state(param.render_state);
+        self.set_shader(param.shader);
+        self.set_shader_params(param.shader_params);
         self
     }
 
@@ -489,6 +530,53 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
         self.set_texture(previous);
         output
     }
+
+    /// Draws with several textures inside `f`, then restores the previous ones. The missing ones are removed.
+    ///
+    /// Panics with more than [`MAX_TEXTURES`] textures. Use them with [`Self::with_shader`].
+    fn with_textures<O>(&mut self, textures: impl IntoIterator<Item = Texture>, f: impl FnOnce(&mut Self) -> O) -> O {
+        let mut all = Textures::default();
+        for (i, texture) in textures.into_iter().enumerate() {
+            all[i] = Some(texture);
+        }
+        let previous = self.textures();
+        self.set_textures(all);
+        let output = f(self);
+        self.set_textures(previous);
+        output
+    }
+
+    /// Draws with the shader and its parameters inside `f`, then restores the previous ones.
+    fn with_shader<O>(&mut self, shader: impl Into<Option<Shader>>, params: ShaderParams, f: impl FnOnce(&mut Self) -> O) -> O {
+        let previous = (self.shader(), self.shader_params());
+        self.set_shader(shader).set_shader_params(params);
+        let output = f(self);
+        self.set_shader(previous.0).set_shader_params(previous.1);
+        output
+    }
+
+    /// Draws on the target inside `f` (or on the window with `None`), then restores the previous target, viewport and
+    /// scissor.
+    ///
+    /// The target keeps what was drawn on it: use [`ClearRenderTarget::clear_target`] to start from an empty one.
+    ///
+    /// ```ignore
+    /// let target = RenderTarget::new(vec2i(256, 256));
+    /// Draw.with_render_target(target.clone(), |pen| {
+    ///     pen.clear_target(Color::BLACK);
+    ///     pen.circle(DrawCircle::new(vec2(0., 0.), 0.5, Color::RED));
+    /// });
+    /// Draw.quad(DrawQuad::new(Rect2::NDC, Color::WHITE).with_texture(target.texture().clone()));
+    /// ```
+    fn with_render_target<O>(&mut self, target: impl Into<Option<RenderTarget>>, f: impl FnOnce(&mut Self) -> O) -> O {
+        let (previous, viewport, scissor) = (self.render_target(), self.viewport(), self.scissor());
+        self.set_render_target(target);
+        let output = f(self);
+        self.set_render_target(previous);
+        self.set_viewport(viewport);
+        self.set_scissor(scissor);
+        output
+    }
 }
 impl<T, F: Float, const N: usize> ImmediateRendering<F, N> for T where T: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {}
 
@@ -545,6 +633,33 @@ mod tests {
         assert_eq!(geometry.vertices.end, 6);
         assert_eq!(geometry.indices.start, 3);
         assert_eq!(geometry.indices.end, 6);
+    }
+
+    #[test]
+    fn clear_and_shader_params_split_draw_calls() {
+        let mut builder = <ImmediateRenderBuilder>::default();
+        let triangle = |builder: &mut ImmediateRenderBuilder| builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
+        triangle(&mut builder);
+        builder.clear_target(Color::BLACK);
+        triangle(&mut builder);
+        let params = [GVec4::ONE; MAX_SHADER_PARAMS];
+        builder.with_shader(None, params, |b| triangle(b));
+        assert_eq!(builder.shader_params(), [GVec4::ZERO; MAX_SHADER_PARAMS]);
+
+        let calls = &builder.render.draw_call;
+        assert_eq!(calls.len(), 4);
+        assert!(matches!(calls[1].geometry, DrawGeometry::Clear(_)));
+        assert_eq!(calls[3].shader_params, params);
+    }
+
+    #[test]
+    fn drawing_on_a_target_restores_the_viewport() {
+        let mut builder = <ImmediateRenderBuilder>::default();
+        builder.window_size = Vec2i::new(640, 480);
+        let scissor = Vec2i::new(10, 20).to_rect();
+        builder.set_scissor(scissor);
+        builder.with_render_target(None, |b| assert_eq!(b.scissor(), Vec2i::new(640, 480).to_rect()));
+        assert_eq!(builder.scissor(), scissor);
     }
 
     #[test]

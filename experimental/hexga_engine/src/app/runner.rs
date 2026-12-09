@@ -42,34 +42,30 @@ where
     app: Option<A>,
     param: AppParam,
     proxy: AppInternalProxy,
-    /// When the window was last resized, until the surface is reconfigured to its size.
+    /// When the window was last resized, until it keeps its size for [`WINDOW_SETTLE_DELAY`].
     last_resize: Option<Time>,
 }
 
-/// The surface is reconfigured (slow) once the window didn't change its size for this long.
-/// Until then the frames are drawn on a render target, see `Graphics`.
-fn surface_settle_delay() -> Duration {
-    Duration::from_millis(500.)
-}
+/// The window is considered resized once it kept its size for this long: the surface then gets its exact size.
+/// The frames follow the window in the meantime, see [`GpuSurfaceConfigured::fit`].
+const WINDOW_SETTLE_DELAY: Duration = Duration::from_secs(0.5);
 
 impl<F, A> AppRunner<F, A>
 where
     F: AppInit<A>,
     A: EventHandler<AppEvent, Error: Debug>,
 {
-    /// Reconfigures the surface to the size of the window, once the window stopped resizing for [`surface_settle_delay`].
-    fn settle_surface_if_idle(&mut self) {
+    /// Makes the surface fit the window, before drawing a frame.
+    fn fit_surface(&mut self) {
         let Some(last_resize) = self.last_resize else {
             return;
         };
-        if Time::since_launch() - last_resize < surface_settle_delay() {
-            return;
+        let settled = last_resize.elapsed_since_launch() >= WINDOW_SETTLE_DELAY;
+        if settled {
+            self.last_resize = None;
         }
-        self.last_resize = None;
-        if let Ok(mut window) = WINDOW.try_get_mut()
-            && window.configure_surface()
-        {
-            window.request_draw();
+        if let Ok(mut window) = WINDOW.try_get_mut() {
+            window.fit_surface(settled);
         }
     }
 
@@ -166,7 +162,7 @@ where
         if matches!(ev, AppEventAction::Window(WindowEvent::Resize(_)))
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
-            // Cheap: the surface is only reconfigured once the window stops resizing, see `settle_surface_if_idle`.
+            // Cheap: the surface only changes before the next frame, see `fit_surface`.
             window.resize_surface();
             self.last_resize = Some(Time::since_launch());
             // Redraw right away: while the window is dragged, the platform may not wake the loop for anything else.
@@ -190,7 +186,6 @@ where
     }
 
     fn update(&mut self, dt: Duration) -> AppResult {
-        self.settle_surface_if_idle();
         self.send(AppEvent::Flow(AppFlow::Update(dt)))?;
         Ok(())
     }
@@ -199,11 +194,11 @@ where
         if self.app.is_none() {
             return Ok(());
         }
-        self.settle_surface_if_idle();
+        self.fit_surface();
         if self.last_resize.is_some()
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
-            // Keep drawing until the surface is reconfigured, even if the event loop only wakes up on events.
+            // Keep drawing until the window is settled, even if the event loop only wakes up on events.
             window.request_draw();
         }
         if !Self::begin_graphics_frame() {

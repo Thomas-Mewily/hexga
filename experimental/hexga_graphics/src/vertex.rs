@@ -1,7 +1,7 @@
 use super::*;
 
 pub mod prelude {
-    pub use super::{UV, Vertex, VertexIndex, traits::*};
+    pub use super::{MAX_TEXTURES, UV, Vertex, VertexIndex, traits::*};
 }
 
 pub mod traits {}
@@ -14,12 +14,16 @@ pub type Vertex = Vertex3;
 
 pub type UV = GVector<2>;
 
+/// The number of textures of a draw call, each one with its own [`UV`] in the vertices.
+pub const MAX_TEXTURES: usize = 4;
+
 #[repr(C)]
 #[derive(Copy, Clone, Default, Debug, PartialEq, PartialOrd)]
 pub struct VertexOf<const N: usize = 3> {
     pub pos: GVector<N>,
     pub color: GColor,
-    pub uv: UV,
+    /// The uv of each texture of the draw call.
+    pub uv: [UV; MAX_TEXTURES],
 }
 
 pub trait WgpuVertexDesc {
@@ -31,7 +35,7 @@ where
 {
     fn lib_wgpu_vertex_description() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
+            array_stride: std::mem::size_of::<Self>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &[
                 wgpu::VertexAttribute {
@@ -45,8 +49,23 @@ where
                     format: GColor::VERTEX_FORMAT,
                 },
                 wgpu::VertexAttribute {
-                    offset: std::mem::offset_of!(Self, uv) as wgpu::BufferAddress,
+                    offset: (std::mem::offset_of!(Self, uv) + 0 * std::mem::size_of::<UV>()) as wgpu::BufferAddress,
                     shader_location: 2,
+                    format: UV::VERTEX_FORMAT,
+                },
+                wgpu::VertexAttribute {
+                    offset: (std::mem::offset_of!(Self, uv) + 1 * std::mem::size_of::<UV>()) as wgpu::BufferAddress,
+                    shader_location: 3,
+                    format: UV::VERTEX_FORMAT,
+                },
+                wgpu::VertexAttribute {
+                    offset: (std::mem::offset_of!(Self, uv) + 2 * std::mem::size_of::<UV>()) as wgpu::BufferAddress,
+                    shader_location: 4,
+                    format: UV::VERTEX_FORMAT,
+                },
+                wgpu::VertexAttribute {
+                    offset: (std::mem::offset_of!(Self, uv) + 3 * std::mem::size_of::<UV>()) as wgpu::BufferAddress,
+                    shader_location: 5,
                     format: UV::VERTEX_FORMAT,
                 },
             ],
@@ -67,7 +86,7 @@ impl<const N: usize> VertexOf<N> {
         Self {
             pos: GVector::ZERO,
             color: GColor::WHITE,
-            uv: zero(),
+            uv: [zero(); MAX_TEXTURES],
         }
     }
     pub const fn with_position(self, position: GVector<N>) -> Self {
@@ -76,8 +95,14 @@ impl<const N: usize> VertexOf<N> {
     pub const fn with_color(self, color: GColor) -> Self {
         Self { color, ..self }
     }
+    /// The same uv for every texture.
     pub const fn with_uv(self, uv: UV) -> Self {
-        Self { uv, ..self }
+        Self { uv: [uv; MAX_TEXTURES], ..self }
+    }
+    /// The uv of one texture. Panics if `texture` isn't less than [`MAX_TEXTURES`].
+    pub const fn with_uv_at(mut self, texture: usize, uv: UV) -> Self {
+        self.uv[texture] = uv;
+        self
     }
 }
 impl From<Vertex2> for Vertex3 {

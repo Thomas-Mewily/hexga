@@ -91,7 +91,7 @@ macro_rules! impl_gpu_index
 mod usage;
 pub use usage::*;
 
-mod buffer;
+pub(crate) mod buffer;
 pub use buffer::*;
 
 mod slice;

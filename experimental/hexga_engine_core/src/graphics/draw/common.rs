@@ -49,25 +49,40 @@ where
     }
 }
 
-/// A filled rectangle, with an optional texture stretched on it.
+/// A filled rectangle, with optional textures stretched on it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawQuad {
     pub rect: Rect2,
     /// Multiplied by the texture.
     pub color: Color,
-    pub texture: Option<Texture>,
+    /// The default shader only uses the first one.
+    pub texture: Textures,
+    /// The part of each texture drawn on the rectangle, from its top left corner. `0` to `1` is the whole texture.
+    pub uv: [Rect2; MAX_TEXTURES],
 }
 
 impl DrawQuad {
     pub fn new(rect: Rect2, color: Color) -> Self {
-        Self { rect, color, texture: None }
+        Self { rect, color, texture: ___(), uv: [Rect2::new(Vec2::ZERO, Vec2::ONE); MAX_TEXTURES] }
     }
-    /// The whole texture is stretched on the rectangle.
+    /// Sets the first texture.
     pub fn with_texture(self, texture: impl Into<Option<Texture>>) -> Self {
-        Self {
-            texture: texture.into(),
-            ..self
-        }
+        self.with_texture_at(0, texture)
+    }
+    /// Sets one texture, see [`SetOptionalTexture::set_texture_at`].
+    pub fn with_texture_at(mut self, index: usize, texture: impl Into<Option<Texture>>) -> Self {
+        self.texture[index] = texture.into();
+        self
+    }
+    /// The part of the textures drawn on the rectangle, the same for each one.
+    pub fn with_uv(self, uv: Rect2) -> Self {
+        Self { uv: [uv; MAX_TEXTURES], ..self }
+    }
+    /// The part of one texture drawn on the rectangle. Outside of `0..=1`, it depends on the sampler (ex:
+    /// [`GpuSampler::repeat`]).
+    pub fn with_uv_at(mut self, index: usize, uv: Rect2) -> Self {
+        self.uv[index] = uv;
+        self
     }
     pub fn with_color(self, color: Color) -> Self {
         Self { color, ..self }
@@ -81,15 +96,24 @@ impl Drawable for DrawQuad {
     {
         let min = self.rect.pos;
         let max = self.rect.pos + self.rect.size;
-        let vertex = |x: float, y: float, u: float, v: float| Vertex::new().with_position(vec3(x, y, 0.)).with_uv(vec2(u, v)).with_color(self.color);
         // The uv (0, 0) is the top left pixel of the texture.
+        let vertex = |x: float, y: float, u: float, v: float| {
+            let mut vertex = Vertex::new().with_position(vec3(x, y, 0.)).with_color(self.color);
+            for (i, uv) in self.uv.iter().enumerate() {
+                vertex.uv[i] = uv.pos + uv.size * vec2(u, v);
+            }
+            vertex
+        };
         let vertices = [
             vertex(min.x, min.y, 0., 1.),
             vertex(max.x, min.y, 1., 1.),
             vertex(max.x, max.y, 1., 0.),
             vertex(min.x, max.y, 0., 0.),
         ];
-        renderer.with_texture(self.texture.clone_handle(), |r| r.geometry_indexed(&vertices, &[0, 1, 2, 0, 2, 3]));
+        let previous = renderer.textures();
+        renderer.set_textures(self.texture.clone());
+        renderer.geometry_indexed(&vertices, &[0, 1, 2, 0, 2, 3]);
+        renderer.set_textures(previous);
     }
 }
 

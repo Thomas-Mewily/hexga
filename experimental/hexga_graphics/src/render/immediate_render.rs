@@ -17,12 +17,14 @@ impl<F: Float, const N: usize> ImmediateRender<F, N> {
 pub enum DrawGeometry<const N: usize = 3> {
     Immediate(DrawGeometryImmediate),
     Retain(GMesh<N>),
+    /// No geometry: fills the whole target, and resets its depth.
+    Clear(Color),
 }
 impl<const N: usize> DrawGeometry<N> {
     pub fn is_empty(&self) -> bool {
         match self {
             DrawGeometry::Immediate(immediate) => immediate.is_empty(),
-            DrawGeometry::Retain(_) => false,
+            DrawGeometry::Retain(_) | DrawGeometry::Clear(_) => false,
         }
     }
 }

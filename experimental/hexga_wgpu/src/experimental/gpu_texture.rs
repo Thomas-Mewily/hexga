@@ -49,6 +49,11 @@ where
     Idx: Integer,
 {
     fn from(value: &ImageBaseOf<RgbaU8, Idx>) -> Self {
+        Self::from_image_with_format(value, wgpu::TextureFormat::Rgba8UnormSrgb)
+    }
+}
+impl GpuTexture {
+    fn from_image_with_format<Idx: Integer>(value: &ImageBaseOf<RgbaU8, Idx>, format: wgpu::TextureFormat) -> Self {
         let dimensions = value.size();
         let dimensions_u32 = dimensions.map_into(|v| v.to_u32());
 
@@ -57,7 +62,6 @@ where
             height: dimensions_u32.y,
             depth_or_array_layers: 1,
         };
-        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let texture = Gpu.device().create_texture(&wgpu::TextureDescriptor {
             label: None,
             size,
@@ -65,7 +69,7 @@ where
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
 
@@ -97,5 +101,142 @@ where
     fn from(value: ImageBaseOf<C, Idx>) -> Self {
         let rgba8 = value.to_rgba_u8();
         Self::from(&rgba8)
+    }
+}
+
+/// Reads the pixels back from the gpu (blocking): the texture needs [`wgpu::TextureUsages::COPY_SRC`], and an 8 bits rgba
+/// or bgra format. The pixels are the stored bytes: not converted between linear and sRGB.
+impl TryFrom<&GpuTexture> for Image {
+    type Error = EncodeError;
+
+    fn try_from(texture: &GpuTexture) -> Result<Self, Self::Error> {
+        if Gpu::is_not_init() {
+            return Err(EncodeError::custom("The Gpu was not initialized"));
+        }
+        let texture = &texture.lib_wgpu;
+        let swap_red_blue = match texture.format() {
+            wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb => false,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb => true,
+            format => return Err(EncodeError::custom(format!("can't read back a texture of format {format:?}"))),
+        };
+        if !texture.usage().contains(wgpu::TextureUsages::COPY_SRC) {
+            return Err(EncodeError::custom("the texture can't be read back: it was created without `COPY_SRC`"));
+        }
+        let (width, height) = (texture.width(), texture.height());
+        let row_bytes = 4 * width;
+        // A row of the copy must be aligned.
+        let padded_row_bytes = row_bytes.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+
+        let buffer = Gpu.device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("texture read back"),
+            size: padded_row_bytes as u64 * height as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = Gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("texture read back"),
+        });
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_row_bytes),
+                    rows_per_image: Some(height),
+                },
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        Gpu.queue().submit(Some(encoder.finish()));
+
+        let (sender, receiver) = std::sync::mpsc::channel();
+        buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            let _ = sender.send(result);
+        });
+        Gpu.wait();
+        receiver
+            .recv()
+            .map_err(|e| EncodeError::custom(e.to_string()))?
+            .map_err(|e| EncodeError::custom(e.to_string()))?;
+
+        let mapped = buffer.slice(..).get_mapped_range();
+        let mut pixels = Vec::with_capacity(width as usize * height as usize);
+        for row in mapped.chunks_exact(padded_row_bytes as usize) {
+            for p in row[..row_bytes as usize].chunks_exact(4) {
+                pixels.push(if swap_red_blue { RgbaU8::new(p[2], p[1], p[0], p[3]) } else { RgbaU8::new(p[0], p[1], p[2], p[3]) });
+            }
+        }
+        drop(mapped);
+        buffer.unmap();
+        Image::try_from_vec(vec2i(width as int, height as int), pixels).map_err(|e| EncodeError::custom(e.to_string()))
+    }
+}
+impl TryFrom<GpuTexture> for Image {
+    type Error = EncodeError;
+    fn try_from(texture: GpuTexture) -> Result<Self, Self::Error> {
+        Self::try_from(&texture)
+    }
+}
+
+/// Serialized as its [`Image`], like the deserialization.
+#[cfg(feature = "serde")]
+impl Serialize for GpuTexture {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        Image::try_from(self).map_err(serde::ser::Error::custom)?.serialize(serializer)
+    }
+}
+/// Saved as the [`Image`] read back from the gpu: it fails when the texture can't be read back (see [`Image::try_from`]).
+impl Save for GpuTexture {
+    fn save_custom_extensions() -> impl Iterator<Item = &'static extension> {
+        Image::save_custom_extensions()
+    }
+    fn save_to_writer_with_custom_extension<'ext, W>(&self, writer: W, extension: Option<&'ext extension>) -> EncodeResult<hexga::encoding::DeducedExtension<'ext>>
+    where
+        W: std::io::Write,
+    {
+        Image::try_from(self)?.save_to_writer_with_custom_extension(writer, extension)
+    }
+}
+
+#[cfg(all(test, feature = "gpu_backend_noop"))]
+mod tests {
+    use super::*;
+    use crate::buffer::buffer::tests::init_gpu;
+
+    #[test]
+    fn read_back_keeps_the_size_of_a_texture_with_unaligned_rows() {
+        init_gpu();
+        // 3 pixels per row: 12 bytes, not a multiple of `COPY_BYTES_PER_ROW_ALIGNMENT`.
+        let image = Image::from_fn(vec2i(3, 2), |_| RgbaU8::new(1, 2, 3, 4));
+        let read = Image::try_from(GpuTexture::from(&image)).unwrap();
+        assert_eq!(read.size(), vec2i(3, 2));
+    }
+    #[test]
+    fn read_back_fails_without_copy_src() {
+        init_gpu();
+        let texture = Gpu.device().create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: 2, height: 2, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        assert!(Image::try_from(GpuTexture::from(texture)).is_err());
     }
 }

@@ -475,8 +475,8 @@ macro_rules! forward_dirty_policy {
         where
             P: TimeLastChange,
         {
-            fn last_time_change(&self) -> Time {
-                self.inner.last_time_change()
+            fn last_change(&self) -> Time {
+                self.inner.last_change()
             }
         }
     };

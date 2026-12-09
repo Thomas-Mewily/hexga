@@ -10,9 +10,13 @@ pub use sampler::*;
 mod texture;
 pub use texture::*;
 
+mod render_target;
+pub use render_target::*;
+
 pub mod prelude {
     pub use super::sampler::GpuSampler;
-    pub use super::texture::{Texture, TextureSampled};
+    pub use super::render_target::RenderTarget;
+    pub use super::texture::Texture;
     pub use super::surface::{GpuSurface, GpuSurfaceConfigured};
     pub use super::traits::*;
 }

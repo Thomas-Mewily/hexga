@@ -4,6 +4,8 @@ use super::*;
 pub struct ImmediateRenderBuilder<F: Float = float, const N: usize = 3> {
     pub render: ImmediateRender<F, N>,
     pub params: NonEmptyStack<DrawParam<F>>,
+    /// The size of the window: the one of the viewport when drawing on it again, see [`SetRenderTarget`].
+    pub window_size: Vec2i,
 
     pub(crate) matrix_stack: NonEmptyStack<Matrix<F, 4, 4>>,
     pub(crate) viewports_stack: NonEmptyStack<Viewport<F>>,
@@ -15,6 +17,7 @@ impl<F: Float, const N: usize> Default for ImmediateRenderBuilder<F, N> {
         Self {
             render: ___(),
             params: ___(),
+            window_size: ___(),
             matrix_stack: NonEmptyStack::new(Matrix::IDENTITY),
             viewports_stack: NonEmptyStack::new(Viewport::default()),
             scissor_stack: NonEmptyStack::new(Rect2i::default()),
@@ -173,14 +176,57 @@ impl<F: Float, const N: usize> SetOptionalSampler for ImmediateRenderBuilder<F, 
 }
 
 impl<F: Float, const N: usize> GetOptionalTexture for ImmediateRenderBuilder<F, N> {
-    fn texture(&self) -> Option<Texture> {
-        self.params.texture.clone_handle()
+    fn textures(&self) -> Textures {
+        self.params.textures.clone()
     }
 }
 impl<F: Float, const N: usize> SetOptionalTexture for ImmediateRenderBuilder<F, N> {
-    fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
-        self.map_draw_param(|p| p.texture = texture.into());
+    fn set_textures(&mut self, textures: Textures) -> &mut Self {
+        self.map_draw_param(|p| p.textures = textures);
         self
+    }
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self {
+        self.map_draw_param(|p| p.textures[index] = texture.into());
+        self
+    }
+}
+
+impl<F: Float, const N: usize> GetOptionalShader for ImmediateRenderBuilder<F, N> {
+    fn shader(&self) -> Option<Shader> {
+        self.params.shader.clone()
+    }
+    fn shader_params(&self) -> ShaderParams {
+        self.params.shader_params
+    }
+}
+impl<F: Float, const N: usize> SetOptionalShader for ImmediateRenderBuilder<F, N> {
+    fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
+        self.map_draw_param(|p| p.shader = shader.into());
+        self
+    }
+    fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
+        self.map_draw_param(|p| p.shader_params = params);
+        self
+    }
+}
+
+impl<F: Float, const N: usize> GetRenderTarget for ImmediateRenderBuilder<F, N> {
+    fn render_target(&self) -> Option<RenderTarget> {
+        self.params.target.clone()
+    }
+}
+impl<F: Float, const N: usize> SetRenderTarget for ImmediateRenderBuilder<F, N> {
+    fn set_render_target(&mut self, target: impl Into<Option<RenderTarget>>) -> &mut Self {
+        let target = target.into();
+        let area = target.as_ref().map_or(self.window_size, RenderTarget::size).to_rect();
+        self.map_draw_param(|p| p.target = target);
+        self.set_viewport(Viewport { area: Rectangle2::new(area.pos.map_into(F::cast_from), area.size.map_into(F::cast_from)), ..___() });
+        self.set_scissor(area)
+    }
+}
+impl<F: Float, const N: usize> ClearRenderTarget for ImmediateRenderBuilder<F, N> {
+    fn clear_target(&mut self, color: Color) -> &mut Self {
+        self.push_draw_call(DrawGeometry::Clear(color))
     }
 }
 
@@ -243,11 +289,15 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
     }
 
     pub fn retain(&mut self, mesh: GMesh<N>) -> &mut Self {
+        self.push_draw_call(DrawGeometry::Retain(mesh))
+    }
+
+    fn push_draw_call(&mut self, geometry: DrawGeometry<N>) -> &mut Self {
         self.update_last_draw_call();
         self.pop_immediate_if_empty();
 
         self.render.draw_call.push(DrawCall {
-            geometry: DrawGeometry::Retain(mesh),
+            geometry,
             param: self.params.last().clone(),
         });
         self

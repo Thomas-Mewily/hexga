@@ -19,8 +19,20 @@ impl Texture {
         Self { texture, sampler, view }
     }
 
-    pub fn texture(&self) -> &GpuTexture {
+    pub fn gpu_texture(&self) -> &GpuTexture {
         &self.texture
+    }
+    
+    /// Reads another gpu texture with the same sampler.
+    pub fn set_texture(&mut self, texture: GpuTexture) -> &mut Self {
+        self.view = texture.lib_wgpu.create_view(&wgpu::TextureViewDescriptor::default());
+        self.texture = texture;
+        self
+    }
+    /// Same sampler, another gpu texture.
+    pub fn with_texture(mut self, texture: GpuTexture) -> Self {
+        self.set_texture(texture);
+        self
     }
     pub fn sampler(&self) -> &GpuSampler {
         &self.sampler
@@ -38,9 +50,11 @@ impl Texture {
         self.sampler = sampler;
         self
     }
+}
 
-    /// Size in pixels.
-    pub fn size(&self) -> Vec2i {
+/// Size in pixels.
+impl GetSize<int, 2> for Texture {
+    fn size(&self) -> Vec2i {
         let size = self.texture.lib_wgpu.size();
         Vec2i::new(size.width as _, size.height as _)
     }
@@ -102,26 +116,38 @@ impl<'de> Deserialize<'de> for Texture {
     }
 }
 
-/// A texture paired with an explicit sampler. `sampler` overrides the texture's default sampler.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct TextureSampled {
-    pub texture: Texture,
-    pub sampler: GpuSampler,
-}
-impl CloneHandle for TextureSampled {}
-impl TextureSampled {
-    pub fn new(texture: Texture, sampler: GpuSampler) -> Self {
-        Self { texture, sampler }
+/// Reads the pixels back from the gpu (blocking), see [`GpuTexture`].
+impl TryFrom<&Texture> for Image {
+    type Error = EncodeError;
+    fn try_from(texture: &Texture) -> Result<Self, Self::Error> {
+        Self::try_from(texture.gpu_texture())
     }
 }
-impl From<Texture> for TextureSampled {
-    fn from(texture: Texture) -> Self {
-        let sampler = texture.sampler().clone();
-        Self { texture, sampler }
+impl TryFrom<Texture> for Image {
+    type Error = EncodeError;
+    fn try_from(texture: Texture) -> Result<Self, Self::Error> {
+        Self::try_from(&texture)
     }
 }
-impl From<TextureSampled> for Texture {
-    fn from(sampled: TextureSampled) -> Self {
-        sampled.texture.with_sampler(sampled.sampler)
+
+#[cfg(feature = "serde")]
+impl Serialize for Texture {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.gpu_texture().serialize(serializer)
+    }
+}
+/// Saved as the [`Image`] read back from the gpu, without its sampler.
+impl Save for Texture {
+    fn save_custom_extensions() -> impl Iterator<Item = &'static extension> {
+        GpuTexture::save_custom_extensions()
+    }
+    fn save_to_writer_with_custom_extension<'ext, W>(&self, writer: W, extension: Option<&'ext extension>) -> EncodeResult<hexga::encoding::DeducedExtension<'ext>>
+    where
+        W: std::io::Write,
+    {
+        self.gpu_texture().save_to_writer_with_custom_extension(writer, extension)
     }
 }

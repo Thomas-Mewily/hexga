@@ -1,6 +1,7 @@
 use hexga_graphics::gpu::experimental::WgpuSliceable;
 
 use super::*;
+use std::collections::HashSet;
 
 #[derive(Debug)]
 pub struct Graphics {
@@ -13,73 +14,8 @@ pub struct Graphics {
     //pub(crate) immediate_mesh: Option<Mesh>,
     //pub(crate) background_color : Option<Color>,
 
-    /// Where the frames are drawn while the surface doesn't have the size of the window (the window is being resized).
-    target: Option<RenderTarget>,
-    /// The depth of the frames drawn directly on the surface, kept while the size of the surface is the same.
+    /// The depth of the window, and its size: kept while the surface has the same size.
     depth: Option<(Vec2i, wgpu::TextureView)>,
-    /// Shows the [`Self::target`] on the surface.
-    blit: Option<GpuBlit>,
-}
-
-/// The color and the depth where a frame is drawn when the surface doesn't have the size of the window.
-///
-/// Recreating the surface at each resize of the window is slow, so it waits for the window to stop resizing.
-/// In the meantime the frames are drawn on the top left of this target, which is only recreated when it is too small
-/// (it is bigger than needed, to not be recreated at each growth), and then scaled on the surface.
-#[derive(Debug)]
-struct RenderTarget {
-    /// The size of the textures, which can be bigger than the size of the frames.
-    size: Vec2i,
-    color: wgpu::TextureView,
-    depth: wgpu::TextureView,
-}
-
-impl RenderTarget {
-    /// The granularity of the growth of the target.
-    const GROWTH: int = 256;
-
-    /// The size of the target for frames of `needed` size: the `current` one if it is big enough.
-    fn capacity(needed: Vec2i, current: Option<Vec2i>) -> Vec2i {
-        let current = current.unwrap_or(zero());
-        if current.x >= needed.x && current.y >= needed.y {
-            return current;
-        }
-        let max = Gpu.device().limits().max_texture_dimension_2d as int;
-        let round_up = |v: int| (v + Self::GROWTH - 1) / Self::GROWTH * Self::GROWTH;
-        let grown = vec2i(round_up(needed.x), round_up(needed.y));
-        current.max(grown).min(Vec2i::splat(max)).max(needed)
-    }
-
-    fn create_depth(size: Vec2i) -> wgpu::Texture {
-        Gpu.device().create_texture(&wgpu::TextureDescriptor {
-            label: Some("frame depth"),
-            size: wgpu::Extent3d { width: size.x as u32, height: size.y as u32, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Depth32Float,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        })
-    }
-
-    fn new(size: Vec2i, format: wgpu::TextureFormat) -> Self {
-        let color = Gpu.device().create_texture(&wgpu::TextureDescriptor {
-            label: Some("frame color"),
-            size: wgpu::Extent3d { width: size.x as u32, height: size.y as u32, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        });
-        Self {
-            size,
-            color: color.create_view(&Default::default()),
-            depth: Self::create_depth(size).create_view(&Default::default()),
-        }
-    }
 }
 
 /*
@@ -111,15 +47,14 @@ impl Graphics {
             immediate: ___(),
             immediate_mesh: None,
             render: GpuRender::new(config.format),
-            target: None,
             depth: None,
-            blit: None,
         }
     }
 
     /// Starts a frame drawn on `surface`: the viewport and the scissor cover the whole surface.
     pub fn begin_draw(&mut self, surface: &GpuSurfaceConfigured<'_>) {
         self.immediate.clear();
+        self.immediate.window_size = surface.size();
 
         let area = surface.size().to_rect();
         self.immediate.set_viewport(Viewport {
@@ -131,154 +66,151 @@ impl Graphics {
 
     /// Ends the frame drawn on `surface`, and presents it.
     pub fn end_draw(&mut self, surface: &GpuSurfaceConfigured<'_>) {
-        let max_scissor = surface.size().to_rect();
-        let max_viewport = max_scissor.to_float();
-
-        let size = surface.size();
-        // While the window is being resized, the surface keeps its size: see `RenderTarget`.
-        let direct = surface.is_configured();
-
-        let surface_texture = match surface.surface().lib_wgpu.get_current_texture() {
-            Ok(s) => s,
+        let get_texture = || surface.surface().lib_wgpu.get_current_texture();
+        let surface_texture = match get_texture() {
             Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
                 surface.reconfigure();
-                return;
+                get_texture()
             }
-            Err(_) => return,
+            result => result,
+        };
+        let Ok(surface_texture) = surface_texture else {
+            return;
         };
         let surface_view = surface_texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        let (texture_view, depth_view) = if direct {
-            self.target = None;
-            if self.depth.as_ref().is_none_or(|(depth_size, _)| *depth_size != size) {
-                self.depth = Some((size, RenderTarget::create_depth(size).create_view(&Default::default())));
-            }
-            (surface_view.clone(), self.depth.as_ref().unwrap().1.clone())
-        } else {
-            self.depth = None;
-            let capacity = RenderTarget::capacity(size, self.target.as_ref().map(|t| t.size));
-            if self.target.as_ref().is_none_or(|t| t.size != capacity) {
-                self.target = Some(RenderTarget::new(capacity, self.render.surface_format()));
-            }
-            let target = self.target.as_ref().unwrap();
-            (target.color.clone(), target.depth.clone())
-        };
+        // The depth needs the size of the surface, which can be bigger than the window.
+        let surface_size = surface.surface_size();
+        if self.depth.as_ref().is_none_or(|(size, _)| *size != surface_size) {
+            self.depth = Some((surface_size, RenderTarget::create_depth(surface_size)));
+        }
+        let surface_depth = self.depth.as_ref().unwrap().1.clone();
+
+        if !self.immediate.render.geometry.is_empty() {
+            self.immediate.render.geometry.build_in_option(&mut self.immediate_mesh);
+        }
 
         // A distinct uniform per draw preserves each camera when several views share a frame.
-        let cameras: Vec<_> = self.immediate.render.draw_call.iter().map(|dc| {
-            let buffer = GBuffer::<GMat4>::new(&[dc.camera.matrix], GBufferUsageFlags::Uniform);
-            let binding = Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("draw camera"),
-                layout: &self.render.camera_layout,
+        let uniforms: Vec<_> = self.immediate.render.draw_call.iter().map(|dc| {
+            let params = GMat4::from_col(dc.shader_params.into());
+            let buffer = GBuffer::<GMat4>::new(&[dc.camera.matrix, params], GBufferUsageFlags::Uniform);
+            Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("draw uniform"),
+                layout: &self.render.draw_layout,
                 entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.lib_wgpu_buffer_ref().as_entire_binding() }],
-            });
-            (buffer, binding)
+            })
         }).collect();
-        let pipelines: Vec<_> = self.immediate.render.draw_call.iter()
-            .map(|dc| self.render.pipeline(dc.render_state)).collect();
 
         let mut encoder = Gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        self.render.begin_frame();
 
-        {
+        // One pass each time the target changes or is cleared. The window is always cleared first.
+        let mut target: Option<RenderTarget> = None;
+        let mut clear = Some(self.background_color);
+        let mut drawn: HashSet<Option<RenderTarget>> = HashSet::new();
+        let draw_calls = &self.immediate.render.draw_call;
+        let mut next = 0;
+        loop {
+            let (color, depth, size, origin, format) = match &target {
+                Some(target) => (target.texture().lib_wgpu_view(), target.lib_wgpu_depth_view(), target.size(), zero(), RenderTarget::FORMAT),
+                None => (&surface_view, &surface_depth, surface.size(), surface.frame_origin(), self.render.surface_format()),
+            };
+            let first_pass = drawn.insert(target.clone());
+            let max_scissor = size.to_rect();
+            let max_viewport = max_scissor.to_float();
+
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &texture_view,
+                    view: color,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(self.background_color.convert()),
+                        load: clear.map_or(wgpu::LoadOp::Load, |color| wgpu::LoadOp::Clear(color.convert())),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &depth_view,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                    view: depth,
+                    depth_ops: Some(wgpu::Operations {
+                        // The depth of a target isn't kept between two frames.
+                        load: if clear.is_some() || first_pass { wgpu::LoadOp::Clear(1.0) } else { wgpu::LoadOp::Load },
+                        store: wgpu::StoreOp::Store,
+                    }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
 
-            self.render.begin_frame();
+            while let Some(dc) = draw_calls.get(next) {
+                if dc.is_geometry_empty() {
+                    next += 1;
+                    continue;
+                }
+                if dc.target != target || matches!(dc.geometry, DrawGeometry::Clear(_)) {
+                    break;
+                }
+                let uniform = &uniforms[next];
+                next += 1;
 
-            if !self.immediate.render.draw_call.is_empty() {
-                if !self.immediate.render.geometry.is_empty() {
-                    self.immediate.render.geometry.build_in_option(&mut self.immediate_mesh);
+                let viewport = max_viewport.intersect_or_empty(dc.viewport.area);
+                let scissor = max_scissor.intersect_or_empty(dc.scissor);
+                if viewport.size.is_empty() || scissor.size.is_empty() {
+                    continue;
+                }
+                if let Some(target) = &target
+                    && dc.textures.iter().flatten().any(|texture| texture.gpu_texture() == target.texture().gpu_texture())
+                {
+                    warn!("a render target can't be drawn on itself: draw call skipped");
+                    continue;
                 }
 
-                for ((dc, (_, camera_binding)), pipeline) in self.immediate.render.draw_call.iter().zip(&cameras).zip(&pipelines) {
-                    rpass.set_pipeline(pipeline);
-                    rpass.set_bind_group(1, camera_binding, &[]);
-                    //dbg!(&dc);
+                rpass.set_pipeline(&self.render.pipeline(dc.render_state, dc.shader.as_ref(), format));
+                rpass.set_bind_group(0, self.render.texture_bind_group(&dc.textures, dc.sampler.as_ref()), &[]);
+                rpass.set_bind_group(1, uniform, &[]);
+                rpass.set_viewport(
+                    viewport.pos.x as f32 + origin.x as f32,
+                    viewport.pos.y as f32 + origin.y as f32,
+                    viewport.size.x as _,
+                    viewport.size.y as _,
+                    dc.viewport.depth.start as _,
+                    dc.viewport.depth.end as _,
+                );
+                rpass.set_scissor_rect((scissor.pos.x + origin.x) as _, (scissor.pos.y + origin.y) as _, scissor.size.x as _, scissor.size.y as _);
 
-                    let Viewport { area: mut viewport, mut depth } = dc.viewport;
-                    let (viewport_min_depth, viewport_max_depth) = (dc.viewport.depth.start, dc.viewport.depth.end);
-                    let mut scissor: math::rectangle::Rectangle<Vector<i32, 2>> = dc.scissor;
-
-                    viewport = max_viewport.intersect_or_empty(viewport);
-                    scissor = max_scissor.intersect_or_empty(scissor);
-
-                    if viewport.size.is_empty() || scissor.size.is_empty() {
-                        continue;
+                match &dc.geometry {
+                    DrawGeometry::Immediate(im) => {
+                        let Some(mesh) = self.immediate_mesh.as_ref() else {
+                            continue;
+                        };
+                        rpass.set_vertex_buffer(0, mesh.vertices.lib_wgpu_slice(im.vertices));
+                        rpass.set_index_buffer(mesh.indices.lib_wgpu_slice(im.indices), VertexIndex::INDEX_FORMAT);
+                        // Indice are relative to global big mesh, not relative to the current vertices slice passed to wgpu, hence the -(vertices_begin as i32)
+                        rpass.draw_indexed(0..((im.indices.end - im.indices.start) as _), -(im.vertices.start as i32), 0..1);
                     }
-
-                    /*
-                    let viewport : Rect2i = viewport.cast_into();
-                    let scissor : Rect2i = scissor.cast_into();
-                    dbg!(viewport);
-
-                    if viewport.width().is_zero() { continue; }
-                    if scissor.width().is_zero() { continue; }
-                    */
-
-                    rpass.set_viewport(
-                        viewport.pos.x as _,
-                        viewport.pos.y as _,
-                        viewport.size.x as _,
-                        viewport.size.y as _,
-                        viewport_min_depth,
-                        viewport_max_depth,
-                    );
-                    rpass.set_scissor_rect(scissor.pos.x as _, scissor.pos.y as _, scissor.size.x as _, scissor.size.y as _);
-
-                    rpass.set_bind_group(0, self.render.texture_bind_group(dc.texture.as_ref(), dc.sampler.as_ref()), &[]);
-
-                    match &dc.geometry {
-                        DrawGeometry::Immediate(im) => {
-                            let Some(mesh) = self.immediate_mesh.as_ref() else {
-                                continue;
-                            };
-                            if im.is_empty() {
-                                continue;
-                            }
-
-                            rpass.set_vertex_buffer(0, mesh.vertices.lib_wgpu_slice(im.vertices));
-                            rpass.set_index_buffer(mesh.indices.lib_wgpu_slice(im.indices), VertexIndex::INDEX_FORMAT);
-                            //rpass.draw_indexed(0 ..(indices_len as _), 0, 0..1);
-                            // Indice are relative to global big mesh, not relative to the current vertices slice passed to wgpu, hence the -(vertices_begin as i32)
-                            rpass.draw_indexed(0..((im.indices.end - im.indices.start) as _), -(im.vertices.start as i32), 0..1);
-                        }
-                        DrawGeometry::Retain(mesh) => {
-                            rpass.set_vertex_buffer(0, mesh.vertices.lib_wgpu_slice(..));
-                            rpass.set_index_buffer(mesh.indices.lib_wgpu_slice(..), VertexIndex::INDEX_FORMAT);
-                            rpass.draw_indexed(0..(mesh.indices.len() as _), 0, 0..1);
-                        }
+                    DrawGeometry::Retain(mesh) => {
+                        rpass.set_vertex_buffer(0, mesh.vertices.lib_wgpu_slice(..));
+                        rpass.set_index_buffer(mesh.indices.lib_wgpu_slice(..), VertexIndex::INDEX_FORMAT);
+                        rpass.draw_indexed(0..(mesh.indices.len() as _), 0, 0..1);
                     }
+                    // Starts another pass, see above.
+                    DrawGeometry::Clear(_) => {}
                 }
             }
-            self.render.end_frame();
-        }
+            drop(rpass);
 
-        if !direct {
-            // The frame is on the top left of the render target: scale it on the whole surface.
-            let target_size = self.target.as_ref().map(|t| t.size).unwrap_or(size);
-            let format = surface_texture.texture.format();
-            if self.blit.as_ref().is_none_or(|blit| blit.format != format) {
-                self.blit = Some(GpuBlit::new(format));
+            let Some(dc) = draw_calls.get(next) else {
+                break;
+            };
+            target = dc.target.clone();
+            clear = None;
+            if let DrawGeometry::Clear(color) = dc.geometry {
+                clear = Some(color);
+                next += 1;
             }
-            self.blit.as_ref().unwrap().draw(&mut encoder, &texture_view, target_size, size, &surface_view);
         }
 
+        self.render.end_frame();
         Gpu.queue().submit(std::iter::once(encoder.finish()));
         surface_texture.present();
     }
@@ -297,14 +229,18 @@ impl SetDrawParam for Graphics {}
 impl GetDrawParam for Graphics {}
 
 impl SetOptionalTexture for Graphics {
-    fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
-        self.immediate.set_texture(texture);
+    fn set_textures(&mut self, textures: Textures) -> &mut Self {
+        self.immediate.set_textures(textures);
+        self
+    }
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self {
+        self.immediate.set_texture_at(index, texture);
         self
     }
 }
 impl GetOptionalTexture for Graphics {
-    fn texture(&self) -> Option<Texture> {
-        self.immediate.texture()
+    fn textures(&self) -> Textures {
+        self.immediate.textures()
     }
 }
 
@@ -511,6 +447,43 @@ impl GetOptionalSampler for Graphics {
 impl SetOptionalSampler for Graphics {
     fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
         self.immediate.set_sampler(sampler);
+        self
+    }
+}
+
+impl GetOptionalShader for Graphics {
+    fn shader(&self) -> Option<Shader> {
+        self.immediate.shader()
+    }
+    fn shader_params(&self) -> ShaderParams {
+        self.immediate.shader_params()
+    }
+}
+impl SetOptionalShader for Graphics {
+    fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
+        self.immediate.set_shader(shader);
+        self
+    }
+    fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
+        self.immediate.set_shader_params(params);
+        self
+    }
+}
+
+impl GetRenderTarget for Graphics {
+    fn render_target(&self) -> Option<RenderTarget> {
+        self.immediate.render_target()
+    }
+}
+impl SetRenderTarget for Graphics {
+    fn set_render_target(&mut self, target: impl Into<Option<RenderTarget>>) -> &mut Self {
+        self.immediate.set_render_target(target);
+        self
+    }
+}
+impl ClearRenderTarget for Graphics {
+    fn clear_target(&mut self, color: Color) -> &mut Self {
+        self.immediate.clear_target(color);
         self
     }
 }

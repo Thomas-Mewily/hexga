@@ -185,13 +185,17 @@ impl SetScissor for Draw {
     }
 }
 impl GetOptionalTexture for Draw {
-    fn texture(&self) -> Option<Texture> {
-        GRAPHICS.get_mut().texture()
+    fn textures(&self) -> Textures {
+        GRAPHICS.get_mut().textures()
     }
 }
 impl SetOptionalTexture for Draw {
-    fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
-        GRAPHICS.get_mut().set_texture(texture);
+    fn set_textures(&mut self, textures: Textures) -> &mut Self {
+        GRAPHICS.get_mut().set_textures(textures);
+        self
+    }
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self {
+        GRAPHICS.get_mut().set_texture_at(index, texture);
         self
     }
 }
@@ -215,6 +219,43 @@ impl GetOptionalSampler for Draw {
 impl SetOptionalSampler for Draw {
     fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
         GRAPHICS.get_mut().set_sampler(sampler);
+        self
+    }
+}
+
+impl GetOptionalShader for Draw {
+    fn shader(&self) -> Option<Shader> {
+        GRAPHICS.get_mut().shader()
+    }
+    fn shader_params(&self) -> ShaderParams {
+        GRAPHICS.get_mut().shader_params()
+    }
+}
+impl SetOptionalShader for Draw {
+    fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
+        GRAPHICS.get_mut().set_shader(shader);
+        self
+    }
+    fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
+        GRAPHICS.get_mut().set_shader_params(params);
+        self
+    }
+}
+
+impl GetRenderTarget for Draw {
+    fn render_target(&self) -> Option<RenderTarget> {
+        GRAPHICS.get_mut().render_target()
+    }
+}
+impl SetRenderTarget for Draw {
+    fn set_render_target(&mut self, target: impl Into<Option<RenderTarget>>) -> &mut Self {
+        GRAPHICS.get_mut().set_render_target(target);
+        self
+    }
+}
+impl ClearRenderTarget for Draw {
+    fn clear_target(&mut self, color: Color) -> &mut Self {
+        GRAPHICS.get_mut().clear_target(color);
         self
     }
 }

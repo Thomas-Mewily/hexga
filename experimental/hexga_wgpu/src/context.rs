@@ -7,6 +7,7 @@ pub struct GpuContext {
     queue: wgpu::Queue,
     pub(crate) nearest_sampler: std::sync::OnceLock<wgpu::Sampler>,
     pub(crate) linear_sampler: std::sync::OnceLock<wgpu::Sampler>,
+    pub(crate) repeat_sampler: std::sync::OnceLock<wgpu::Sampler>,
 }
 impl GpuContext {
     pub fn from_wgpu(instance: wgpu::Instance, adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Queue) -> Self {
@@ -17,6 +18,7 @@ impl GpuContext {
             queue,
             nearest_sampler: Default::default(),
             linear_sampler: Default::default(),
+            repeat_sampler: Default::default(),
         }
     }
 }

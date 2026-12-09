@@ -161,7 +161,7 @@ where
 }
 
 #[cfg(all(test, feature = "gpu_backend_noop"))]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::*;
 
     pub(crate) fn init_gpu() {

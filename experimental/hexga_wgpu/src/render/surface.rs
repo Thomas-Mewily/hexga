@@ -19,9 +19,7 @@ impl<'a> From<GpuSurface<'a>> for wgpu::Surface<'a> {
 pub struct GpuSurfaceConfigured<'a> {
     pub(crate) surface: GpuSurface<'a>,
     pub(crate) configuration: wgpu::SurfaceConfiguration,
-    /// The size of the frames: the window size.
-    ///
-    /// Differs from the configured size while the window is being resized, see [`Self::configure`].
+    /// The size of the frames: the window size. The surface can be bigger, see [`Self::fit`].
     pub(crate) size: Vec2i,
 }
 
@@ -37,25 +35,42 @@ impl<'a> GpuSurfaceConfigured<'a> {
         &self.surface
     }
 
-    /// The size the surface is configured with. Can differ from [`GetSize::size`], the size of the frames.
+    /// The size the surface is configured with: at least the one of the frames ([`GetSize::size`]) after [`Self::fit`].
     pub fn surface_size(&self) -> Vec2i {
         vec2i(self.configuration.width as _, self.configuration.height as _)
     }
 
-    /// `true` if the surface is configured with the size of the frames.
-    pub fn is_configured(&self) -> bool {
-        self.surface_size() == self.size
+    /// Where the frame starts in the surface (its top left pixel): not zero when the surface is bigger than the window.
+    pub fn frame_origin(&self) -> Vec2i {
+        // The window shows the bottom left of a bigger surface, see `can_exceed_window`.
+        vec2i(0, Max::max(self.surface_size().y - self.size.y, 0))
     }
 
-    /// Reconfigures the surface to the size of the frames. Expensive: it recreates the swapchain.
+    /// The surface can be bigger than the window, which then shows a part of it, not scaled.
     ///
-    /// Returns `true` if the surface changed.
-    pub fn configure(&mut self) -> bool {
-        if self.is_configured() {
+    /// With OpenGL on Windows, wgpu copies the surface on the window pixel by pixel, from their bottom left corners.
+    /// The other backends need the exact size, or scale the surface.
+    fn can_exceed_window() -> bool {
+        cfg!(windows) && Gpu.adapter().get_info().backend == wgpu::Backend::Gl
+    }
+
+    /// Makes the surface fit the frames, reconfiguring it (slow) only if needed. Returns `true` if it was reconfigured.
+    ///
+    /// Call it before each frame while the window is resized. When the surface can be bigger than the window, it is only
+    /// reconfigured when it is too small, with some margin, until the window is `settled`: it then gets its exact size.
+    pub fn fit(&mut self, settled: bool) -> bool {
+        let current = self.surface_size();
+        let wanted = if settled || !Self::can_exceed_window() {
+            self.size
+        } else {
+            let max = Gpu.device().limits().max_texture_dimension_2d as int;
+            current.map_with(self.size, |current, needed| if current >= needed { current } else { Max::max(Min::min(needed + needed / 2, max), needed) })
+        };
+        if wanted == current {
             return false;
         }
-        self.configuration.width = self.size.x as _;
-        self.configuration.height = self.size.y as _;
+        self.configuration.width = wanted.x as _;
+        self.configuration.height = wanted.y as _;
         self.reconfigure();
         true
     }
@@ -72,7 +87,7 @@ impl<'a> AsRef<GpuSurface<'a>> for GpuSurfaceConfigured<'a> {
 }
 
 impl<'a> SetSize<int, 2> for GpuSurfaceConfigured<'a> {
-    /// Only changes the size of the frames, the surface is not reconfigured (see [`GpuSurfaceConfigured::configure`]),
+    /// Only changes the size of the frames, the surface is not reconfigured (see [`GpuSurfaceConfigured::fit`]),
     /// so it is cheap to call on each resize of the window.
     ///
     /// The size must be at least one on each axis: returns `false` (and does nothing) otherwise.

@@ -28,17 +28,27 @@ impl GpuSampler {
     /// Reuses the nearest sampler cached by the current GPU context.
     pub fn nearest() -> Self {
         let gpu = &*Gpu;
-        gpu.nearest_sampler.get_or_init(|| Self::create(wgpu::FilterMode::Nearest)).clone().into()
+        gpu.nearest_sampler.get_or_init(|| Self::create(wgpu::FilterMode::Nearest, wgpu::AddressMode::ClampToEdge)).clone().into()
     }
 
     /// Reuses the linear sampler cached by the current GPU context.
     pub fn linear() -> Self {
         let gpu = &*Gpu;
-        gpu.linear_sampler.get_or_init(|| Self::create(wgpu::FilterMode::Linear)).clone().into()
+        gpu.linear_sampler.get_or_init(|| Self::create(wgpu::FilterMode::Linear, wgpu::AddressMode::ClampToEdge)).clone().into()
     }
 
-    fn create(filter: wgpu::FilterMode) -> wgpu::Sampler {
+    /// Linear, and the texture is repeated for an uv outside of `0..=1`.
+    /// Reuses the sampler cached by the current GPU context.
+    pub fn repeat() -> Self {
+        let gpu = &*Gpu;
+        gpu.repeat_sampler.get_or_init(|| Self::create(wgpu::FilterMode::Linear, wgpu::AddressMode::Repeat)).clone().into()
+    }
+
+    fn create(filter: wgpu::FilterMode, address: wgpu::AddressMode) -> wgpu::Sampler {
         Gpu.device().create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: address,
+            address_mode_v: address,
+            address_mode_w: address,
             mag_filter: filter,
             min_filter: filter,
             mipmap_filter: filter,
