@@ -1,11 +1,11 @@
-//! # Geometry Rectangle Module
+//! # Geometry RectOf Module
 //!
 //! This module provides generic, N-dimensional rectangles and related utilities for geometric computations.
 //! It supports rectangles in arbitrary dimensions, with methods for construction, manipulation, cropping, intersection, and iteration.
 //!
 //! ## Features
 //!
-//! - Generic `Rectangle<T, N>` type for N-dimensional rectangles
+//! - Generic `RectOf<T, N>` type for N-dimensional rectangles
 //! - Construction from position and size, or from two corner points
 //! - Querying rectangle corners, edges, and center points
 //! - Cropping and margin operations
@@ -51,7 +51,7 @@ pub mod prelude {
     pub use super::{
         min_max::MinMax,
         iter::RectangleIter,
-        rectangle::{Rectangle, RectangleOf, RectangleOfWithDefault},
+        rectangle::{PosAndSize, RectOf, Rectangle, RectangleWithDefault},
         typedef::*,
     };
     pub use super::traits::*;

@@ -314,7 +314,7 @@ where
 /// Not a NaN or an infinity, in a component way: every component is finite. Always true for an integer.
 ///
 /// Generic friendly: unlike comparing with [`NaNValue::NAN`] (a NaN is equal to nothing), also works for a NaN.
-/// Works on anything [`Map`] whose items are [`IsFinite`]: an array, a `Vec`, a `Vector`, a `Rectangle` (its position
+/// Works on anything [`Map`] whose items are [`IsFinite`]: an array, a `Vec`, a `Vector`, a `RectOf` (its position
 /// and its size), a `Matrix`, a `Grid`...
 pub trait IsFinite: Sized {
     /// Every component is finite (not a NaN or an infinity).

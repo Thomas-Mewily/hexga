@@ -6,7 +6,7 @@ use super::ispatial::{get_in_area, ViewArea};
 use super::*;
 
 /// The hitbox of an entity: its rectangle.
-type Hitbox<P, const N: usize> = Rectangle<P, N>;
+type Hitbox<P, const N: usize> = RectOf<P, N>;
 
 /// The largest side of the first stored entity, to choose the size of the first search.
 fn first_radius<E, P, const N: usize, Gen>(entities: &impl GenStorage<SpatialEntity<E, P, N>, Gen>) -> Option<P>
@@ -20,7 +20,7 @@ where
 }
 
 /// The slots of the entities whose rectangle in the index can overlap the area, or every slot for `None`.
-fn query_slots<'b, P, const N: usize, I>(index: &'b I, slot_count: usize, area: Option<Rectangle<P, N>>) -> EitherIter<impl Iterator<Item = usize> + 'b, std::ops::Range<usize>>
+fn query_slots<'b, P, const N: usize, I>(index: &'b I, slot_count: usize, area: Option<RectOf<P, N>>) -> EitherIter<impl Iterator<Item = usize> + 'b, std::ops::Range<usize>>
 where
     P: Number,
     I: SpatialIndexQuery<usize, P, N>,
@@ -32,7 +32,7 @@ where
 }
 
 /// The distance from the entity to the target, and its rectangle.
-fn entity_distance<E, P, const N: usize, Q>(entity: &SpatialEntity<E, P, N>, target: &Q) -> (P, Rectangle<P, N>)
+fn entity_distance<E, P, const N: usize, Q>(entity: &SpatialEntity<E, P, N>, target: &Q) -> (P, RectOf<P, N>)
 where
     P: Number,
     Hitbox<P, N>: Distance<Q, Output = P>,
@@ -77,14 +77,14 @@ where
     fn nearest_first_radius(&self) -> Option<P> {
         first_radius(&self.spatial.entities)
     }
-    fn nearest_view(&self) -> Option<Rectangle<P, N>> {
+    fn nearest_view(&self) -> Option<RectOf<P, N>> {
         self.area.view()
     }
-    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
+    fn nearest_query(&self, area: Option<RectOf<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
         let entities = &self.spatial.entities;
         query_slots(&self.spatial.index, entities.slot_count(), area).filter_map(move |slot| entities.get_from_index(slot).map(|_| entities.index_to_id(slot)))
     }
-    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
+    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, RectOf<P, N>)>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {
@@ -135,14 +135,14 @@ where
     fn nearest_first_radius(&self) -> Option<P> {
         first_radius(self.entities)
     }
-    fn nearest_view(&self) -> Option<Rectangle<P, N>> {
+    fn nearest_view(&self) -> Option<RectOf<P, N>> {
         self.area.view()
     }
-    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
+    fn nearest_query(&self, area: Option<RectOf<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
         let entities = self.entities;
         query_slots(self.index, entities.slot_count(), area).filter_map(move |slot| entities.get_from_index(slot).map(|_| entities.index_to_id(slot)))
     }
-    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
+    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, RectOf<P, N>)>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {
@@ -202,13 +202,13 @@ where
     fn nearest_first_radius(&self) -> Option<P> {
         self.first_radius
     }
-    fn nearest_view(&self) -> Option<Rectangle<P, N>> {
+    fn nearest_view(&self) -> Option<RectOf<P, N>> {
         self.area.view()
     }
-    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
+    fn nearest_query(&self, area: Option<RectOf<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
         query_slots(self.index, self.slot_count, area).filter_map(|slot| self.entities.get_id_from_index(slot))
     }
-    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
+    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, RectOf<P, N>)>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {
@@ -270,14 +270,14 @@ where
     fn nearest_first_radius(&self) -> Option<P> {
         first_radius(&self.spatial.entities)
     }
-    fn nearest_view(&self) -> Option<Rectangle<P, N>> {
+    fn nearest_view(&self) -> Option<RectOf<P, N>> {
         None
     }
-    fn nearest_query(&self, area: Option<Rectangle<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
+    fn nearest_query(&self, area: Option<RectOf<P, N>>) -> impl Iterator<Item = GenIDOf<SpatialEntity<E, P, N>, Gen>> {
         let entities = &self.spatial.entities;
         query_slots(&self.spatial.index, entities.slot_count(), area).filter_map(move |slot| entities.get_from_index(slot).map(|_| entities.index_to_id(slot)))
     }
-    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, Rectangle<P, N>)>
+    fn nearest_distance<Q>(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, target: &Q) -> Option<(P, RectOf<P, N>)>
     where
         Hitbox<P, N>: Distance<Q, Output = P>,
     {

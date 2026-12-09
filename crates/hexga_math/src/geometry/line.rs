@@ -97,24 +97,51 @@ pub type LineRange4i = LineRange4Of<float>;
 
 /// A line through two points, extending infinitely in both directions.
 #[math_vec]
-pub struct LineOf<T> {
-    pub from: T,
-    pub to: T,
-}
+#[repr(C)]
+pub struct LineOf<T>(pub T, pub T);
 
 /// A ray starting at `from` and extending infinitely through `to`.
 #[math_vec]
-pub struct RayOf<T> {
+#[repr(C)]
+pub struct RayOf<T>(pub T, pub T);
+
+/// A finite line segment that includes both endpoints.
+#[math_vec]
+#[repr(C)]
+pub struct SegmentOf<T>(pub T, pub T);
+
+/// The named view of a [`LineOf`], [`RayOf`] or [`SegmentOf`]: `line.from` and `line.to` go through [`Deref`](core::ops::Deref).
+///
+/// Same layout as the line types.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(C)]
+pub struct FromTo<T> {
     pub from: T,
     pub to: T,
 }
 
-/// A finite line segment that includes both endpoints.
-#[math_vec]
-pub struct SegmentOf<T> {
-    pub from: T,
-    pub to: T,
+macro_rules! impl_from_to_deref {
+    ($($shape:ident),*) => {
+        $(
+            impl<T> core::ops::Deref for $shape<T> {
+                type Target = FromTo<T>;
+                #[inline(always)]
+                fn deref(&self) -> &FromTo<T> {
+                    // SAFETY: both are `#[repr(C)]` with two `T` fields.
+                    unsafe { &*(self as *const Self as *const FromTo<T>) }
+                }
+            }
+            impl<T> core::ops::DerefMut for $shape<T> {
+                #[inline(always)]
+                fn deref_mut(&mut self) -> &mut FromTo<T> {
+                    // SAFETY: both are `#[repr(C)]` with two `T` fields.
+                    unsafe { &mut *(self as *mut Self as *mut FromTo<T>) }
+                }
+            }
+        )*
+    };
 }
+impl_from_to_deref!(LineOf, RayOf, SegmentOf);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -451,7 +478,7 @@ macro_rules! impl_line_bounds {
         where
             T: Number,
         {
-            const SIZED_ONE: Self = Self { from: Vector::ZERO, to: Vector::ONE };
+            const SIZED_ONE: Self = Self(Vector::ZERO, Vector::ONE);
         }
 
         impl<T> ILine<T> for $shape<T>
@@ -459,21 +486,21 @@ macro_rules! impl_line_bounds {
             T: Zero + One + Add<T, Output = T> + Copy,
         {
             fn new(from_pos: T, to_pos: T) -> Self {
-                Self { from: from_pos, to: to_pos }
+                Self(from_pos, to_pos)
             }
             fn with_direction(pos: T, direction: T) -> Self {
-                Self { from: pos, to: pos + direction }
+                Self(pos, pos + direction)
             }
         }
 
         impl<T> From<(T, T)> for $shape<T> {
             fn from((from, to): (T, T)) -> Self {
-                Self { from, to }
+                Self(from, to)
             }
         }
         impl<T> From<$shape<T>> for (T, T) {
             fn from(value: $shape<T>) -> Self {
-                (value.from, value.to)
+                (value.0, value.1)
             }
         }
 
@@ -485,7 +512,7 @@ macro_rules! impl_line_bounds {
         {
             type Output = Self;
             fn mul(self, rhs: T) -> Self {
-                Self { from: self.from, to: self.from + (self.to - self.from) * rhs }
+                Self(self.0, self.0 + (self.1 - self.0) * rhs)
             }
         }
         impl<T, const N: usize> MulAssign<T> for $shape<Vector<T, N>>
@@ -502,7 +529,7 @@ macro_rules! impl_line_bounds {
         {
             type Output = Self;
             fn div(self, rhs: T) -> Self {
-                Self { from: self.from, to: self.from + (self.to - self.from) / rhs }
+                Self(self.0, self.0 + (self.1 - self.0) / rhs)
             }
         }
         impl<T, const N: usize> DivAssign<T> for $shape<Vector<T, N>>
@@ -571,26 +598,26 @@ macro_rules! impl_line_axis {
             where
                 T: 'a,
             {
-                self.from.$iter().chain(self.to.$iter())
+                self.0.$iter().chain(self.1.$iter())
             }
             fn $iter_mut<'a>(&'a mut self) -> impl Iterator<Item = &'a mut T>
             where
                 T: 'a,
             {
-                self.from.$iter_mut().chain(self.to.$iter_mut())
+                self.0.$iter_mut().chain(self.1.$iter_mut())
             }
         }
         impl<T, V> $have_one<T> for $shape<V>
         where
             V: $have_one<T>,
         {
-            const $one: Self = Self { from: V::$one, to: V::$one };
+            const $one: Self = Self(V::$one, V::$one);
         }
         impl<T, V> $have_minus_one<T> for $shape<V>
         where
             V: $have_minus_one<T>,
         {
-            const $minus_one: Self = Self { from: V::$minus_one, to: V::$minus_one };
+            const $minus_one: Self = Self(V::$minus_one, V::$minus_one);
         }
     };
 }
@@ -601,7 +628,7 @@ macro_rules! impl_line_convert {
         $(
             impl<T> From<$src<T>> for $dst<T> {
                 fn from(value: $src<T>) -> Self {
-                    Self { from: value.from, to: value.to }
+                    Self(value.0, value.1)
                 }
             }
         )*

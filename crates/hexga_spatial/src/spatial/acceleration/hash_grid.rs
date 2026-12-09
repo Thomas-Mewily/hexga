@@ -164,14 +164,14 @@ pub struct HashGridIndex<P: Number, const N: usize, Policy: SpatialHashGridPolic
     /// The entities spanning too many cells.
     big: Vec<usize>,
     /// Only for an adaptive size ([`SpatialHashGridPolicyOf::adapt_every`]): the rectangle of each slot, to build the index again.
-    rects: Vec<Option<Rectangle<P, N>>>,
+    rects: Vec<Option<RectOf<P, N>>>,
     /// Only for an adaptive size: the number of entities, and of changes since the size was last tried.
     len: usize,
     changes: usize,
 }
 
 /// The cells touched by a rectangle, both ends included: `cell_of` of its start, and of its end.
-type CellRange<const N: usize> = Rectangle<int, N>;
+type CellRange<const N: usize> = RectOf<int, N>;
 
 /// The number of cells, saturating. `0` when empty.
 fn cell_count<const N: usize>(range: &CellRange<N>) -> u64 {
@@ -226,9 +226,9 @@ where
     }
     /// The rectangle of a cell, in the unit of the coordinates. Can overflow for a cell far away (a clamped one):
     /// to debug or draw it.
-    pub fn cell_rect(&self, cell: VecI<N>) -> Rectangle<P, N> {
+    pub fn cell_rect(&self, cell: VecI<N>) -> RectOf<P, N> {
         let size = self.cell_size();
-        Rectangle::new(Vector::from(std::array::from_fn(|axis| <P as CastFrom<i64>>::cast_from(cell[axis] as i64) * size)), Vector::splat(size))
+        RectOf::new(Vector::from(std::array::from_fn(|axis| <P as CastFrom<i64>>::cast_from(cell[axis] as i64) * size)), Vector::splat(size))
     }
     /// The number of entities spanning more than [`Self::MAX_CELLS`] cells: checked by every query.
     pub fn big_len(&self) -> usize {
@@ -277,17 +277,17 @@ where
         Ord::clamp(cell, -Self::LIMIT, Self::LIMIT) as int
     }
 
-    fn range_with(rect: &Rectangle<P, N>, size: P) -> CellRange<N> {
+    fn range_with(rect: &RectOf<P, N>, size: P) -> CellRange<N> {
         let min = Vector::from(std::array::from_fn(|axis| Self::cell_of_with(rect.pos[axis], size)));
         let max = Vector::from(std::array::from_fn(|axis| Self::cell_of_with(rect.pos[axis] + rect.size[axis], size)));
-        Rectangle::new(min, max - min)
+        RectOf::new(min, max - min)
     }
 
-    fn range_of(&self, rect: &Rectangle<P, N>) -> CellRange<N> {
+    fn range_of(&self, rect: &RectOf<P, N>) -> CellRange<N> {
         Self::range_with(rect, self.cell_size())
     }
 
-    fn insert_cells(&mut self, slot: usize, rect: Rectangle<P, N>) {
+    fn insert_cells(&mut self, slot: usize, rect: RectOf<P, N>) {
         let range = self.range_of(&rect);
         if cell_count(&range) > Self::MAX_CELLS {
             self.big.push(slot);
@@ -296,7 +296,7 @@ where
         for_each_cell(&range, |cell| self.cells.entry(cell).or_default().push(slot));
     }
 
-    fn remove_cells(&mut self, slot: usize, rect: Rectangle<P, N>) {
+    fn remove_cells(&mut self, slot: usize, rect: RectOf<P, N>) {
         let range = self.range_of(&rect);
         if cell_count(&range) > Self::MAX_CELLS {
             if let Some(i) = self.big.iter().position(|s| *s == slot) {
@@ -406,13 +406,13 @@ where
     }
 
     /// The work of a query: the cells looked at, and the candidates given.
-    pub(crate) fn query_work(&self, rect: Rectangle<P, N>) -> usize {
+    pub(crate) fn query_work(&self, rect: RectOf<P, N>) -> usize {
         let mut work = 0;
         self.query_with(rect, &mut |_| {}, &mut work);
         work
     }
 
-    fn query_with(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
+    fn query_with(&self, rect: RectOf<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
         *work += self.big.len();
         for &slot in &self.big {
             candidate(slot);
@@ -545,7 +545,7 @@ where
     P: Number,
     Policy: SpatialHashGridPolicy,
 {
-    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: RectOf<P, N>) -> impl Iterator<Item = usize> + 'a {
         let mut slots = Vec::new();
         self.query_with(rect, &mut |slot| slots.push(slot), &mut 0);
         slots.into_iter()

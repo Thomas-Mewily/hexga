@@ -59,7 +59,7 @@ macro_rules! with_inner {
 }
 
 impl<P: Number, const N: usize> Inner<P, N> {
-    fn query_work(&self, rect: Rectangle<P, N>) -> usize {
+    fn query_work(&self, rect: RectOf<P, N>) -> usize {
         with_inner!(self, index => index.query_work(rect))
     }
     fn same_kind(&self, other: &Self) -> bool {
@@ -72,7 +72,7 @@ impl<P: Number, const N: usize> Inner<P, N> {
 pub struct AdaptiveIndex<P: Number, const N: usize, const EVERY: usize> {
     inner: Inner<P, N>,
     /// The rectangle of each slot, to build the other accelerations.
-    rects: Vec<Option<Rectangle<P, N>>>,
+    rects: Vec<Option<RectOf<P, N>>>,
     len: usize,
     /// Since the accelerations were last compared.
     changes: usize,
@@ -126,7 +126,7 @@ impl<P: Number, const N: usize, const EVERY: usize> AdaptiveIndex<P, N, EVERY> {
     fn compare(&mut self) {
         self.changes = 0;
         let stride = Ord::max(self.len / Self::SAMPLES, 1);
-        let samples: Vec<Rectangle<P, N>> = self.rects.iter().flatten().step_by(stride).take(Self::SAMPLES).copied().collect();
+        let samples: Vec<RectOf<P, N>> = self.rects.iter().flatten().step_by(stride).take(Self::SAMPLES).copied().collect();
         if samples.is_empty() {
             return;
         }
@@ -225,7 +225,7 @@ impl<P: Number, const N: usize, const EVERY: usize> Clear for AdaptiveIndex<P, N
     }
 }
 impl<P: Number, const N: usize, const EVERY: usize> SpatialIndexQuery<usize, P, N> for AdaptiveIndex<P, N, EVERY> {
-    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: RectOf<P, N>) -> impl Iterator<Item = usize> + 'a {
         let slots: Vec<usize> = with_inner!(&self.inner, index => index.query_intersect_rect_non_determinist(rect).collect());
         slots.into_iter()
     }

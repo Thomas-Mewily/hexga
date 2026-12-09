@@ -193,7 +193,7 @@ where
         };
         self.cells.values().as_slice().iter().enumerate().filter_map(entry)
     }
-    fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    fn query<'a>(&'a self, rect: RectOf<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
     where
         T: 'a,
     {
@@ -246,7 +246,7 @@ where
         };
         self.cells.values_mut().as_mut_slice().iter_mut().enumerate().filter_map(entry)
     }
-    fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
+    fn query_mut<'a>(&'a mut self, rect: RectOf<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
     where
         T: 'a,
     {

@@ -50,7 +50,7 @@ impl Object {
     fn name(&self) -> String {
         let kind = match &self.shape {
             Shapes::Point(_) => "Point",
-            Shapes::Rectangle(_) => "Rectangle",
+            Shapes::RectOf(_) => "RectOf",
             Shapes::Ellipse(e) if e.radius.x == e.radius.y => "Circle",
             Shapes::Ellipse(_) => "Ellipse",
             Shapes::Linear(line) => line_kind_name(&line.value),
@@ -61,7 +61,7 @@ impl Object {
     fn color(&self) -> Color {
         match &self.shape {
             Shapes::Point(_) => Color::rgb(0.9, 0.9, 0.9),
-            Shapes::Rectangle(_) => Color::rgb(0.25, 0.5, 0.95),
+            Shapes::RectOf(_) => Color::rgb(0.25, 0.5, 0.95),
             Shapes::Ellipse(_) => Color::rgb(0.3, 0.8, 0.4),
             Shapes::Linear(_) => Color::rgb(0.95, 0.6, 0.2),
         }
@@ -69,7 +69,7 @@ impl Object {
 }
 
 fn segment(from: Vec2, to: Vec2, radius: [float; 2]) -> Shape {
-    Shapes::Linear(Tickness { value: LineRange::Segment(Segment { from, to }), radius })
+    Shapes::Linear(Tickness { value: LineRange::Segment(Segment::new(from, to)), radius })
 }
 
 /// The scene: 3 shapes of each kind, small, medium and big.
@@ -78,9 +78,9 @@ fn scene() -> Vec<Object> {
         Shapes::Point(vec2(2., 20.)),
         Shapes::Point(vec2(5., 21.)),
         Shapes::Point(vec2(8., 19.5)),
-        Shapes::Rectangle(rect2(14., 19., 1., 1.)),
-        Shapes::Rectangle(rect2(18., 18., 3., 2.)),
-        Shapes::Rectangle(rect2(25., 16., 6., 4.)),
+        Shapes::RectOf(rect2(14., 19., 1., 1.)),
+        Shapes::RectOf(rect2(18., 18., 3., 2.)),
+        Shapes::RectOf(rect2(25., 16., 6., 4.)),
         Shapes::Ellipse(Ellipse::new(vec2(3., 12.), Vec2::splat(0.5))),
         Shapes::Ellipse(Ellipse::new(vec2(8.5, 12.), Vec2::splat(1.5))),
         Shapes::Ellipse(Ellipse::new(vec2(17., 11.), Vec2::splat(3.))),
@@ -169,7 +169,7 @@ fn line_range(line: &TickLineRange<float, 2>, far: float) -> Option<(float, floa
 fn inside_point(shape: &Shape) -> Vec2 {
     match shape {
         Shapes::Point(p) => *p,
-        Shapes::Rectangle(r) => r.pos + r.size / 2.,
+        Shapes::RectOf(r) => r.pos + r.size / 2.,
         Shapes::Ellipse(e) => e.value,
         Shapes::Linear(l) => line_ends(&l.value)[0],
     }
@@ -178,7 +178,7 @@ fn inside_point(shape: &Shape) -> Vec2 {
 fn translate(shape: &mut Shape, delta: Vec2) {
     match shape {
         Shapes::Point(p) => *p += delta,
-        Shapes::Rectangle(r) => r.pos += delta,
+        Shapes::RectOf(r) => r.pos += delta,
         Shapes::Ellipse(e) => e.value += delta,
         Shapes::Linear(l) => {
             let [start, end] = l.bounds();
@@ -228,7 +228,7 @@ fn scale_direction() -> Vec2 {
 /// than [`MIN_SIZE`].
 fn scale(shape: &mut Shape, factor: float) {
     match shape {
-        Shapes::Rectangle(r) => {
+        Shapes::RectOf(r) => {
             let factor = factor.max(MIN_SIZE / r.size.x.min(r.size.y));
             let center = r.pos + r.size / 2.;
             r.size = r.size * factor;
@@ -251,7 +251,7 @@ fn corners(rect: &Rect2) -> [Vec2; 4] {
 fn handles(shape: &Shape) -> Vec<(Handle, Vec2)> {
     match shape {
         Shapes::Point(_) => Vec::new(),
-        Shapes::Rectangle(r) => corners(r).into_iter().enumerate().map(|(i, pos)| (Handle::Corner(i), pos)).collect(),
+        Shapes::RectOf(r) => corners(r).into_iter().enumerate().map(|(i, pos)| (Handle::Corner(i), pos)).collect(),
         Shapes::Ellipse(e) => vec![
             (Handle::Radius(0), e.value + vec2(e.radius.x, 0.)),
             (Handle::Radius(1), e.value + vec2(0., e.radius.y)),
@@ -270,7 +270,7 @@ fn drag_handle(shape: &mut Shape, handle: Handle, pos: Vec2) {
         return;
     }
     match (shape, handle) {
-        (Shapes::Rectangle(r), Handle::Corner(i)) => {
+        (Shapes::RectOf(r), Handle::Corner(i)) => {
             // The opposite corner stays.
             let opposite = corners(r)[(i + 2) % 4];
             let (min, max) = (pos.min(opposite), pos.max(opposite));
@@ -462,7 +462,7 @@ impl Camera {
     fn shape(&self, shape: &Shape, color: Color) {
         match shape {
             Shapes::Point(p) => self.ellipse(*p, Vec2::splat(3. * self.pixel()), color),
-            Shapes::Rectangle(r) => self.convex(corners(r), color),
+            Shapes::RectOf(r) => self.convex(corners(r), color),
             Shapes::Ellipse(e) => self.ellipse(e.value, e.radius, color),
             Shapes::Linear(l) => {
                 if let Some(span) = self.line_span(l) {
@@ -493,7 +493,7 @@ impl Camera {
     fn bounding_box(&self, shape: &Shape) -> Option<(Rect2, bool)> {
         match shape {
             Shapes::Point(p) => Some((Rect2::new(*p, Vec2::ZERO), true)),
-            Shapes::Rectangle(r) => Some((*r, true)),
+            Shapes::RectOf(r) => Some((*r, true)),
             Shapes::Ellipse(e) => Some((Rect2::new(e.value - e.radius, e.radius * 2.), true)),
             Shapes::Linear(l) => {
                 // The two discs at the ends contain the line between them.
@@ -510,7 +510,7 @@ impl Camera {
     fn shape_outline(&self, shape: &Shape, color: Color) {
         match shape {
             Shapes::Point(p) => self.ellipse(*p, Vec2::splat(5. * self.pixel()), color),
-            Shapes::Rectangle(r) => self.outline(&corners(r), color),
+            Shapes::RectOf(r) => self.outline(&corners(r), color),
             Shapes::Ellipse(e) => {
                 let points: Vec<Vec2> = (0..ROUND_SEGMENTS)
                     .map(|i| {
@@ -638,7 +638,7 @@ async fn main() {
                         line.radius[end] = (line.radius[end] + wheel * THICKNESS_STEP).max(0.);
                     }
                 }
-                (_, Some(index)) if matches!(objects[index].shape, Shapes::Rectangle(_) | Shapes::Ellipse(_)) => {
+                (_, Some(index)) if matches!(objects[index].shape, Shapes::RectOf(_) | Shapes::Ellipse(_)) => {
                     scale(&mut objects[index].shape, SCALE_STEP.powf(wheel));
                 }
                 _ => camera.zoom(wheel, cursor),

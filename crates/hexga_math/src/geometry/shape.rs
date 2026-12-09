@@ -1,10 +1,10 @@
 //! [`Distance`] and [`ShapeDistance`] between every pair of shapes:
-//! [`Vector`] (a point), [`Rectangle`], [`MinMax`], [`Ray`], [`Line`], [`Segment`], [`LineRange`], [`Circle`], [`Ellipse`],
+//! [`Vector`] (a point), [`RectOf`], [`MinMax`], [`Ray`], [`Line`], [`Segment`], [`LineRange`], [`Circle`], [`Ellipse`],
 //! and the [`Tickness`] of each of them.
 //!
 //! Shapes are solid: the distance is zero when they touch or overlap.
 //!
-//! - Between [`Vector`], [`Rectangle`] and [`MinMax`]: any [`Number`], measured with [`DistanceDefault`]
+//! - Between [`Vector`], [`RectOf`] and [`MinMax`]: any [`Number`], measured with [`DistanceDefault`]
 //!   (Euclidean for float, Manhattan for integer).
 //! - Every other pair: any [`DistanceScalar`] (every primitive number). Euclidean for float. For integer, the closest
 //!   points are found with `f64`, then the gap between them is measured like [`DistanceDefault`] (Manhattan)
@@ -42,7 +42,7 @@ pub mod traits {
 /// ```rust
 /// use hexga_math::prelude::*;
 /// assert_eq!(Segment::<int, 2>::SIZED_ONE, Segment::new(vec2i(0, 0), vec2i(1, 1)));
-/// assert_eq!(Rectangle::<int, 2>::SIZED_ONE, rect2i(0, 0, 1, 1));
+/// assert_eq!(RectOf::<int, 2>::SIZED_ONE, rect2i(0, 0, 1, 1));
 /// ```
 pub trait SizedOne {
     const SIZED_ONE: Self;

@@ -128,7 +128,7 @@ where
     }
 
     /// The first and the last position of the rectangle, or an empty range.
-    fn range_of(rect: Rectangle<Idx, N>) -> ([i64; N], [i64; N]) {
+    fn range_of(rect: RectOf<Idx, N>) -> ([i64; N], [i64; N]) {
         rect_to_range(rect).unwrap_or(([0; N], [-1; N]))
     }
 
@@ -368,7 +368,7 @@ where
             marker: PhantomData,
         }
     }
-    fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    fn query<'a>(&'a self, rect: RectOf<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
     where
         T: 'a,
     {
@@ -413,7 +413,7 @@ where
             marker: PhantomData,
         }
     }
-    fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
+    fn query_mut<'a>(&'a mut self, rect: RectOf<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
     where
         T: 'a,
     {

@@ -19,14 +19,14 @@ pub trait IsInside<Rhs>
     fn is_inside_exclusive(&self, rhs: Rhs) -> bool;
 }
 
-/// Methods shared by every rectangle representation ([`Rectangle`] stored as `pos` + `size`, [`MinMax`] stored as its corners).
+/// Methods shared by every rectangle representation ([`RectOf`] stored as `pos` + `size`, [`MinMax`] stored as its corners).
 ///
 /// Every point/edge query uses the coordinates of the corners ([`GetRectangle::min_corner`], [`GetRectangle::max_corner`]).
 pub trait IRectangle<T, const N: usize>:
     GetRectangle<T, N>
     + SetRectangle<T, N>
     + Default
-    + From<Rectangle<T, N>>
+    + From<RectOf<T, N>>
     + From<MinMax<T, N>>
     + From<(Vector<T,N>,Vector<T,N>)>
     + From<[Vector<T,N>;2]>
@@ -35,7 +35,7 @@ pub trait IRectangle<T, const N: usize>:
     + Zero 
     + SizedOne
     + IsInside<Vector<T,N>>
-    + IsInside<Rectangle<T,N>>
+    + IsInside<RectOf<T,N>>
     + IsInside<MinMax<T,N>>
     + IsInside<Self>
 where
@@ -67,10 +67,10 @@ where
     }
 
     fn new_centered(pos_middle: Vector<T, N>, size: Vector<T, N>) -> Self {
-        Self::from(Rectangle::new(pos_middle - size / Vector::<T, N>::two(), size))
+        Self::from(RectOf::new(pos_middle - size / Vector::<T, N>::two(), size))
     }
     fn new_with_center(bottom_left: Vector<T, N>, size: Vector<T, N>, center_coef: Vector<T, N>) -> Self {
-        Self::from(Rectangle::new(bottom_left - center_coef * size, size))
+        Self::from(RectOf::new(bottom_left - center_coef * size, size))
     }
 
     fn clamp_unchecked(&self, coef: Vector<T, N>) -> Vector<T, N> {
@@ -345,12 +345,12 @@ macro_rules! impl_is_inside {
             }
         }
 
-        impl<T: Number, const N: usize> IsInside<Rectangle<T, N>> for $rect {
-            fn is_inside(&self, other: Rectangle<T, N>) -> bool {
+        impl<T: Number, const N: usize> IsInside<RectOf<T, N>> for $rect {
+            fn is_inside(&self, other: RectOf<T, N>) -> bool {
                 self.is_rect_inside(other)
             }
 
-            fn is_inside_exclusive(&self, other: Rectangle<T, N>) -> bool {
+            fn is_inside_exclusive(&self, other: RectOf<T, N>) -> bool {
                 self.is_inside(other.begin()) && self.is_inside(other.end())
             }
         }
@@ -366,7 +366,7 @@ macro_rules! impl_is_inside {
         }
     };
 }
-impl_is_inside!(Rectangle<T, N>);
+impl_is_inside!(RectOf<T, N>);
 impl_is_inside!(MinMax<T, N>);
 
 
@@ -385,13 +385,13 @@ where
     ///
     /// The sub rectangle will always be inside the current rectangle.
     /// If the sub rectangle is outside or partially outside the current view, it will be intersected with the current rectangle.
-    fn crop(&mut self, subrect: Rectangle<T, N>) {
+    fn crop(&mut self, subrect: RectOf<T, N>) {
         let current = self.rect();
         unsafe { self.set_rect_cropped(current, subrect) }
     }
 
     /// The same cropped to the given sub rectangle, see [`Self::crop`]: `view.cropped(area).to_grid()`.
-    fn cropped(mut self, subrect: Rectangle<T, N>) -> Self {
+    fn cropped(mut self, subrect: RectOf<T, N>) -> Self {
         self.crop(subrect);
         self
     }
@@ -403,7 +403,7 @@ where
     /// # Safety
     ///
     /// `subrect` must be inside [`GetRectangle::rect`] (see [`SetRectangle::set_rect_unchecked`]).
-    unsafe fn crop_unchecked(&mut self, subrect: Rectangle<T, N>) {
+    unsafe fn crop_unchecked(&mut self, subrect: RectOf<T, N>) {
         let current = self.rect();
         unsafe { self.set_rect_cropped(current, subrect) }
     }
@@ -411,7 +411,7 @@ where
     /// Crop the current rectangle to the given sub rectangle.
     ///
     /// The sub rectangle must be inside the current rectangle, otherwise it return an [`Err`] with `self` unchanged.
-    fn try_crop(mut self, subrect: Rectangle<T, N>) -> Result<Self, Self>
+    fn try_crop(mut self, subrect: RectOf<T, N>) -> Result<Self, Self>
     {
         if self.rect().is_rect_inside(subrect)
         {
@@ -428,7 +428,7 @@ where
     ///
     /// Panics if the sub rectangle is not inside the current rectangle.
     #[track_caller]
-    fn crop_or_panic(&mut self, subrect: Rectangle<T, N>) {
+    fn crop_or_panic(&mut self, subrect: RectOf<T, N>) {
         assert!(self.rect().is_rect_inside(subrect), "invalid subrect");
         unsafe { self.crop_unchecked(subrect) }
     }
@@ -465,7 +465,7 @@ where
     /// The sub self will always be inside the self.
     fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         let size = self.size() - margin_start - margin_end;
-        self.crop(Rectangle::new(margin_start, size))
+        self.crop(RectOf::new(margin_start, size))
     }
     */
 }
@@ -608,8 +608,8 @@ where
     }
 
     #[inline(always)]
-    fn rect(&self) -> Rectangle<T, N> {
-        Rectangle::new(self.begin(), self.size())
+    fn rect(&self) -> RectOf<T, N> {
+        RectOf::new(self.begin(), self.size())
     }
 
     fn iter_x(&self) -> Range<T>
@@ -836,13 +836,13 @@ where
     ///
     /// `rect` is in the coordinates of [`GetRectangle::rect`].
     /// Returns `false` if this rectangle can not be applied: `self` is then left as it was.
-    fn set_rect(&mut self, rect: Rectangle<T, N>) -> bool;
+    fn set_rect(&mut self, rect: RectOf<T, N>) -> bool;
     /// Changes the position and the size, without checking that `rect` can be applied.
     ///
     /// # Safety
     ///
     /// `rect` must be a rectangle that [`Self::set_rect`] would accept.
-    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<T, N>) { self.set_rect(rect); }
+    unsafe fn set_rect_unchecked(&mut self, rect: RectOf<T, N>) { self.set_rect(rect); }
 
     /// Crops the rectangle `current` to `subrect`: called by [`Crop::crop`] and [`Crop::crop_unchecked`].
     ///
@@ -853,7 +853,7 @@ where
     /// # Safety
     ///
     /// `current` must be [`GetRectangle::rect`].
-    unsafe fn set_rect_cropped(&mut self, current: Rectangle<T, N>, subrect: Rectangle<T, N>) {
+    unsafe fn set_rect_cropped(&mut self, current: RectOf<T, N>, subrect: RectOf<T, N>) {
         unsafe { self.set_rect_unchecked(current.intersect_or_empty(subrect)) }
     }
 }
@@ -926,7 +926,7 @@ where
     }
 }
 
-impl<U, const N: usize> RectangleSplit<U, N> for Rectangle<U, N> where U: Unit + Number {}
+impl<U, const N: usize> RectangleSplit<U, N> for RectOf<U, N> where U: Unit + Number {}
 impl<U, const N: usize> RectangleSplit<U, N> for MinMax<U, N> where U: Unit + Number {}
 #[cfg(test)]
 mod rect_split_test {

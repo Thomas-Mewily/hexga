@@ -48,13 +48,13 @@ where
 {
     type Key = GenIDOf<SpatialEntity<E, P, N>, Gen>;
     type Value = E;
-    type Hitbox = Rectangle<P, N>;
+    type Hitbox = RectOf<P, N>;
     type Error = SpatialPolicyError;
 
-    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: Rectangle<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
+    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: RectOf<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
         Ok(spatial.insert(hitbox, value))
     }
-    fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key, hitbox: Rectangle<P, N>) -> Result<(), Self::Error> {
+    fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key, hitbox: RectOf<P, N>) -> Result<(), Self::Error> {
         spatial.set_rect(key, hitbox).then_some(()).ok_or(SpatialPolicyError::NotFound)
     }
     fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key) -> Result<E, Self::Error> {
@@ -97,7 +97,7 @@ pub enum SpatialPolicyNoOverlapError<K> {
 /// An entity other than `except` overlapping `rect` (touching is not overlapping).
 fn overlapping<E, P, const N: usize, A, Gen, Storage>(
     spatial: &SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
-    rect: Rectangle<P, N>,
+    rect: RectOf<P, N>,
     except: Option<GenIDOf<SpatialEntity<E, P, N>, Gen>>,
 ) -> Option<GenIDOf<SpatialEntity<E, P, N>, Gen>>
 where
@@ -122,16 +122,16 @@ where
 {
     type Key = GenIDOf<SpatialEntity<E, P, N>, Gen>;
     type Value = E;
-    type Hitbox = Rectangle<P, N>;
+    type Hitbox = RectOf<P, N>;
     type Error = SpatialPolicyNoOverlapError<GenIDOf<SpatialEntity<E, P, N>, Gen>>;
 
-    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: Rectangle<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
+    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: RectOf<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
         match overlapping(spatial, hitbox, None) {
             Some(other) => Err((SpatialPolicyNoOverlapError::Overlap(other), value)),
             None => Ok(spatial.insert(hitbox, value)),
         }
     }
-    fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key, hitbox: Rectangle<P, N>) -> Result<(), Self::Error> {
+    fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key, hitbox: RectOf<P, N>) -> Result<(), Self::Error> {
         if spatial.entity(key).is_none() {
             return Err(SpatialPolicyNoOverlapError::NotFound);
         }

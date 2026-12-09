@@ -146,7 +146,7 @@ where
         let entry: fn((&'a Vector<Idx, N>, &'a T)) -> (Vector<Idx, N>, &'a T) = |(pos, value)| (*pos, value);
         self.values.iter().map(entry)
     }
-    fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    fn query<'a>(&'a self, rect: RectOf<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
     where
         T: 'a,
     {
@@ -184,7 +184,7 @@ where
         let entry: fn((&'a Vector<Idx, N>, &'a mut T)) -> (Vector<Idx, N>, &'a mut T) = |(pos, value)| (*pos, value);
         self.values.iter_mut().map(entry)
     }
-    fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
+    fn query_mut<'a>(&'a mut self, rect: RectOf<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
     where
         T: 'a,
     {

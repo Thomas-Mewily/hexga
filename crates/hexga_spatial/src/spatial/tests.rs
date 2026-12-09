@@ -2,7 +2,7 @@ use super::*;
 use std::ops::ControlFlow;
 
 /// The ids of the entities overlapping the rectangle (touching it included), by slot: from a view.
-fn ids_in<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<SpatialID<E, P, N>>
+fn ids_in<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, rect: RectOf<P, N>) -> Vec<SpatialID<E, P, N>>
 where
     P: Number,
     A: SpatialAcceleration,
@@ -12,7 +12,7 @@ where
     view.into_iter().map(|entry| entry.key).collect()
 }
 /// [`ids_in`], from a mutable view.
-fn ids_in_mut<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<SpatialID<E, P, N>>
+fn ids_in_mut<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: RectOf<P, N>) -> Vec<SpatialID<E, P, N>>
 where
     P: Number,
     A: SpatialAcceleration,
@@ -22,7 +22,7 @@ where
     view.into_iter().map(|entry| entry.key).collect()
 }
 /// [`ids_in`], from a moving view.
-fn ids_in_move<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: Rectangle<P, N>) -> Vec<SpatialID<E, P, N>>
+fn ids_in_move<E, P, const N: usize, A>(world: &mut SpatialEntitiesOf<E, P, N, A>, rect: RectOf<P, N>) -> Vec<SpatialID<E, P, N>>
 where
     P: Number,
     A: SpatialAcceleration,
@@ -90,7 +90,7 @@ where
     let random_rect = |rng: &mut Lcg| {
         // Sometimes much bigger than the others.
         let max_size = if rng.range(0, 20) == 0 { 5000 } else { 30 };
-        Rectangle::new(
+        RectOf::new(
             Vector2::new(coord(rng.range(-200, 200)), coord(rng.range(-200, 200))),
             Vector2::new(coord(rng.range(0, max_size)), coord(rng.range(0, max_size))),
         )
@@ -219,10 +219,10 @@ fn tree_in_3d() {
     let mut rng = Lcg(3);
     for value in 0..200 {
         let pos = Vector3::new(rng.range(-50, 50) as float, rng.range(-50, 50) as float, rng.range(-50, 50) as float);
-        world.insert(Rectangle::new(pos, Vector3::splat(rng.range(0, 6) as float)), value);
+        world.insert(RectOf::new(pos, Vector3::splat(rng.range(0, 6) as float)), value);
     }
     for _ in 0..100 {
-        let query = Rectangle::new(
+        let query = RectOf::new(
             Vector3::new(rng.range(-60, 60) as float, rng.range(-60, 60) as float, rng.range(-60, 60) as float),
             Vector3::splat(rng.range(0, 30) as float),
         );
@@ -284,12 +284,12 @@ fn hash_grid_with_a_runtime_cell_size() {
 fn hash_grid_with_integer_positions_and_a_runtime_cell_size() {
     let mut world = SpatialOf::<char, u32, 2, SpatialHashGridRuntime>::with_index(HashGridIndex::new(SpatialHashGridPolicyRuntimeOf::new(5)));
     assert_eq!(world.index().cell_size(), 5);
-    let a = world.insert(Rectangle::new(Vector2::new(3, 3), Vector2::new(4, 1)), 'a');
-    let b = world.insert(Rectangle::new(Vector2::new(10, 0), Vector2::new(0, 0)), 'b');
+    let a = world.insert(RectOf::new(Vector2::new(3, 3), Vector2::new(4, 1)), 'a');
+    let b = world.insert(RectOf::new(Vector2::new(10, 0), Vector2::new(0, 0)), 'b');
     assert_eq!(world.index().cells().count(), 3);
-    assert_eq!(ids_in(&world, Rectangle::new(Vector2::new(6, 0), Vector2::new(4, 4))), [a, b]);
-    assert_eq!(ids_in(&world, Rectangle::new(Vector2::new(8, 0), Vector2::new(1, 9))), []);
-    assert_eq!(world.index().cell_rect(Vector2::new(2, 0)), Rectangle::new(Vector2::new(10, 0), Vector2::new(5, 5)));
+    assert_eq!(ids_in(&world, RectOf::new(Vector2::new(6, 0), Vector2::new(4, 4))), [a, b]);
+    assert_eq!(ids_in(&world, RectOf::new(Vector2::new(8, 0), Vector2::new(1, 9))), []);
+    assert_eq!(world.index().cell_rect(Vector2::new(2, 0)), RectOf::new(Vector2::new(10, 0), Vector2::new(5, 5)));
 }
 
 #[test]
@@ -618,7 +618,7 @@ fn every_acceleration_gives_the_same_results_in_3d() {
         let mut world = SpatialOf::<usize, int, 3, A>::new();
         let mut random_rect = || {
             let mut coord = |min, max| rng.range(min, max) as int;
-            Rectangle::new(Vector3::new(coord(-60, 60), coord(-60, 60), coord(-60, 60)), Vector3::splat(coord(0, 8)))
+            RectOf::new(Vector3::new(coord(-60, 60), coord(-60, 60), coord(-60, 60)), Vector3::splat(coord(0, 8)))
         };
         let ids: Vec<_> = (0..300).map(|value| world.insert(random_rect(), value)).collect();
         for id in ids.iter().step_by(3) {
@@ -657,7 +657,7 @@ fn tree_with_integers_near_their_limits() {
         for &x in &corners {
             for &y in &corners {
                 for &size in &sizes {
-                    let rect = Rectangle::new(Vector2::new(x, y), Vector2::new(size, size));
+                    let rect = RectOf::new(Vector2::new(x, y), Vector2::new(size, size));
                     tree.insert(rect, value);
                     linear.insert(rect, value);
                     value += 1;
@@ -667,7 +667,7 @@ fn tree_with_integers_near_their_limits() {
         for &x in &corners {
             for &y in &corners {
                 for &size in &sizes {
-                    let query = Rectangle::new(Vector2::new(x, y), Vector2::new(size, size));
+                    let query = RectOf::new(Vector2::new(x, y), Vector2::new(size, size));
                     assert_eq!(ids_in(&tree, query).len(), ids_in(&linear, query).len(), "{query:?}");
                 }
             }
@@ -686,7 +686,7 @@ fn every_precision<A: SpatialAcceleration>() {
         let mut world = SpatialOf::<usize, P, 2, A>::new();
         let random_rect = |rng: &mut Lcg| {
             let (x, y, w, h) = (rng.range(0, 100), rng.range(0, 100), rng.range(0, 20), rng.range(0, 20));
-            Rectangle::new(Vector2::new(coord(x), coord(y)), Vector2::new(coord(w), coord(h)))
+            RectOf::new(Vector2::new(coord(x), coord(y)), Vector2::new(coord(w), coord(h)))
         };
         let mut ids: Vec<_> = (0..200).map(|value| world.insert(random_rect(&mut rng), value)).collect();
         for _ in 0..200 {
@@ -725,7 +725,7 @@ fn adaptive_hash_grid_follows_the_size_of_the_entities() {
         let mut world = SpatialOf::<usize, float, 2, SpatialHashGridAdaptive<16>>::new();
         for i in 0..400 {
             let pos = Vector2::new((i % 20) as float * spacing, (i / 20) as float * spacing);
-            world.insert(Rectangle::new(pos, Vector2::splat(size)), i);
+            world.insert(RectOf::new(pos, Vector2::splat(size)), i);
         }
         world.index().cell_size()
     };
@@ -738,11 +738,11 @@ fn adaptive_hash_grid_follows_the_size_of_the_entities() {
     // With integer positions too.
     let mut world = SpatialOf::<usize, u16, 2, SpatialHashGridAdaptive<16>>::new();
     for i in 0..400u16 {
-        world.insert(Rectangle::new(Vector2::new(i % 20 * 3, i / 20 * 3), Vector2::splat(1)), i as usize);
+        world.insert(RectOf::new(Vector2::new(i % 20 * 3, i / 20 * 3), Vector2::splat(1)), i as usize);
     }
     let size = world.index().cell_size();
     assert!((1..16).contains(&size), "{size}");
-    assert_eq!(ids_in(&world, Rectangle::new(Vector2::new(0, 0), Vector2::new(1, 1))).len(), 1);
+    assert_eq!(ids_in(&world, RectOf::new(Vector2::new(0, 0), Vector2::new(1, 1))).len(), 1);
 }
 
 /// Changes its acceleration, and still finds the same entities.
@@ -760,15 +760,15 @@ fn adaptive_switches_and_still_finds_the_entities() {
                 1 => (Vector2::new(rng.range(-500, 500) as float, rng.range(-500, 500) as float), Vector2::splat(rng.range(0, 300) as float)),
                 _ => (Vector2::splat(3.), Vector2::splat(1.)),
             };
-            world.insert(Rectangle::new(pos, size), i);
-            linear.insert(Rectangle::new(pos, size), i);
+            world.insert(RectOf::new(pos, size), i);
+            linear.insert(RectOf::new(pos, size), i);
         }
         let name = world.index().choice().name();
         if !seen.iter().any(|seen| *seen == name) {
             seen.push(name);
         }
         for _ in 0..50 {
-            let query = Rectangle::new(Vector2::new(rng.range(-500, 500) as float, rng.range(-500, 500) as float), Vector2::splat(rng.range(0, 200) as float));
+            let query = RectOf::new(Vector2::new(rng.range(-500, 500) as float, rng.range(-500, 500) as float), Vector2::splat(rng.range(0, 200) as float));
             assert_eq!(ids_in(&world, query), ids_in(&linear, query), "{name}");
         }
         world.clear();
@@ -785,7 +785,7 @@ test_every_acceleration! {
 
 /// The distance from the point to the rectangle (`0` inside), checking every axis: euclidean for the floats, manhattan
 /// for the integers.
-fn brute_distance<P: Number, const N: usize>(point: Vector<P, N>, rect: &Rectangle<P, N>) -> P {
+fn brute_distance<P: Number, const N: usize>(point: Vector<P, N>, rect: &RectOf<P, N>) -> P {
     let gaps: [P; N] = core::array::from_fn(|axis| {
         let (start, end, at) = (rect.pos[axis], rect.pos[axis] + rect.size[axis], point[axis]);
         if at < start { start - at } else if at > end { at - end } else { P::ZERO }
@@ -794,7 +794,7 @@ fn brute_distance<P: Number, const N: usize>(point: Vector<P, N>, rect: &Rectang
 }
 
 /// The ids by distance to the point, then by slot, checking every entity (only the ones overlapping `view`).
-fn by_distance<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, point: Vector<P, N>, view: Option<Rectangle<P, N>>) -> Vec<SpatialID<E, P, N>>
+fn by_distance<E, P, const N: usize, A>(world: &SpatialEntitiesOf<E, P, N, A>, point: Vector<P, N>, view: Option<RectOf<P, N>>) -> Vec<SpatialID<E, P, N>>
 where
     P: Number,
     A: SpatialAcceleration,
@@ -838,7 +838,7 @@ fn nearest_first<A: SpatialAcceleration>() {
         let mut world = SpatialOf::<usize, P, 2, A>::new();
         let random_rect = |rng: &mut Lcg| {
             let (x, y, w, h) = (rng.range(30, 130), rng.range(30, 130), rng.range(0, 10), rng.range(0, 10));
-            Rectangle::new(Vector2::new(coord(x), coord(y)), Vector2::new(coord(w), coord(h)))
+            RectOf::new(Vector2::new(coord(x), coord(y)), Vector2::new(coord(w), coord(h)))
         };
         let random_point = |rng: &mut Lcg| Vector2::new(coord(rng.range(0, 160)), coord(rng.range(0, 160)));
 
@@ -871,7 +871,7 @@ fn nearest_first<A: SpatialAcceleration>() {
             });
             assert_eq!(ties_by_slot(&distances, moved), expected, "{name}");
 
-            let crop = Rectangle::new(random_point(&mut rng), Vector2::new(coord(30), coord(30)));
+            let crop = RectOf::new(random_point(&mut rng), Vector2::new(coord(30), coord(30)));
             let expected = by_distance(&world, point, Some(crop));
             let mut view = world.view();
             view.crop(crop);
@@ -942,7 +942,7 @@ fn nearest_first_in_3d<A: SpatialAcceleration>() {
     let mut world = SpatialOf::<usize, i32, 3, A>::new();
     for value in 0..100 {
         let (x, y, z) = (rng.range(-50, 50) as i32, rng.range(-50, 50) as i32, rng.range(-50, 50) as i32);
-        world.insert(Rectangle::new(Vector3::new(x, y, z), Vector3::splat(rng.range(0, 5) as i32)), value);
+        world.insert(RectOf::new(Vector3::new(x, y, z), Vector3::splat(rng.range(0, 5) as i32)), value);
     }
     for _ in 0..10 {
         let point = Vector3::new(rng.range(-80, 80) as i32, rng.range(-80, 80) as i32, rng.range(-80, 80) as i32);
@@ -1089,7 +1089,7 @@ impl<P: Number, const N: usize> SpatialIndexMove<usize, P, N> for CountingIndex 
     }
 }
 impl<P: Number, const N: usize> SpatialIndexQuery<usize, P, N> for CountingIndex {
-    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: RectOf<P, N>) -> impl Iterator<Item = usize> + 'a {
         SpatialIndexQuery::<usize, P, N>::query_intersect_rect_non_determinist(&self.0, rect)
     }
 }

@@ -16,7 +16,7 @@ use std::collections::{BinaryHeap, HashSet};
 use std::hash::Hash;
 
 /// A shape the nearest entries of a spatial structure can be searched from ([`SpatialNearest::new`]): [`Vector`] (a
-/// point), [`Rectangle`], [`MinMax`], [`Line`], [`Ray`], [`Segment`], [`LineRange`], and a [`Tickness`] around each of
+/// point), [`RectOf`], [`MinMax`], [`Line`], [`Ray`], [`Segment`], [`LineRange`], and a [`Tickness`] around each of
 /// them ([`Circle`], [`Ellipse`], [`TickLineRange`]...).
 ///
 /// The distance from an entry to it is the one of its hitbox ([`Distance`]).
@@ -26,33 +26,33 @@ where
 {
     /// The rectangle containing the shape: the entries are searched around it. `None` when the shape is infinite (a
     /// line, a ray): every entry is checked once.
-    fn target_bounding_box(&self) -> Option<Rectangle<T, N>>;
+    fn target_bounding_box(&self) -> Option<RectOf<T, N>>;
 }
 
 /// The rectangle between two corners, in any order.
-fn corners_box<T: Number, const N: usize>(a: Vector<T, N>, b: Vector<T, N>) -> Rectangle<T, N> {
+fn corners_box<T: Number, const N: usize>(a: Vector<T, N>, b: Vector<T, N>) -> RectOf<T, N> {
     let min = a.map_with(b, Min::min);
-    Rectangle::new(min, a.map_with(b, Max::max) - min)
+    RectOf::new(min, a.map_with(b, Max::max) - min)
 }
 
 /// The rectangle grown by `margin` on each side.
-fn grown<T: Number, const N: usize>(rect: Rectangle<T, N>, margin: Vector<T, N>) -> Rectangle<T, N> {
-    Rectangle::new(rect.pos - margin, rect.size + margin + margin)
+fn grown<T: Number, const N: usize>(rect: RectOf<T, N>, margin: Vector<T, N>) -> RectOf<T, N> {
+    RectOf::new(rect.pos - margin, rect.size + margin + margin)
 }
 
 impl<T, const N: usize> SpatialNearestTarget<T, N> for Vector<T, N>
 where
     T: Number,
 {
-    fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
-        Some(Rectangle::new(*self, Vector::ZERO))
+    fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
+        Some(RectOf::new(*self, Vector::ZERO))
     }
 }
-impl<T, const N: usize> SpatialNearestTarget<T, N> for Rectangle<T, N>
+impl<T, const N: usize> SpatialNearestTarget<T, N> for RectOf<T, N>
 where
     T: Number,
 {
-    fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
+    fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
         Some(corners_box(self.min_corner(), self.max_corner()))
     }
 }
@@ -60,13 +60,13 @@ impl<T, const N: usize> SpatialNearestTarget<T, N> for MinMax<T, N>
 where
     T: Number,
 {
-    fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
+    fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
         Some(corners_box(self.min_corner(), self.max_corner()))
     }
 }
 
 /// Infinite (`None`), unless it is a segment or a point.
-fn line_bounding_box<L, T, const N: usize>(line: &L) -> Option<Rectangle<T, N>>
+fn line_bounding_box<L, T, const N: usize>(line: &L) -> Option<RectOf<T, N>>
 where
     L: LineBounds<T, N>,
     T: Number,
@@ -82,7 +82,7 @@ macro_rules! impl_line_target {
             where
                 T: Number,
             {
-                fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
+                fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
                     line_bounding_box(self)
                 }
             }
@@ -97,7 +97,7 @@ where
     X: SpatialNearestTarget<T, N>,
     T: Number,
 {
-    fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
+    fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
         Some(grown(self.value.target_bounding_box()?, Vector::splat(Max::max(self.radius, T::ZERO))))
     }
 }
@@ -107,7 +107,7 @@ where
     X: SpatialNearestTarget<T, N>,
     T: Number,
 {
-    fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
+    fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
         let [start, end] = self.radius;
         Some(grown(self.value.target_bounding_box()?, Vector::splat(Max::max(Max::max(start, end), T::ZERO))))
     }
@@ -118,7 +118,7 @@ where
     X: SpatialNearestTarget<T, N>,
     T: Number,
 {
-    fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
+    fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
         Some(grown(self.value.target_bounding_box()?, self.radius.map(Abs::abs)))
     }
 }
@@ -127,7 +127,7 @@ where
     S: SpatialNearestTarget<T, N>,
     T: Number,
 {
-    fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
+    fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
         self.value.target_bounding_box()
     }
 }
@@ -141,7 +141,7 @@ where
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct SpatialNearest<K, Q, T, const N: usize> {
     target: Q,
-    target_bounding_box: Option<Rectangle<T, N>>,
+    target_bounding_box: Option<RectOf<T, N>>,
     offset: T,
     skip: Option<K>,
 }
@@ -195,7 +195,7 @@ where
         self.target
     }
     /// The rectangle containing the target, `None` when it is infinite.
-    pub fn target_bounding_box(&self) -> Option<Rectangle<T, N>> {
+    pub fn target_bounding_box(&self) -> Option<RectOf<T, N>> {
         self.target_bounding_box
     }
     /// The entries closer to the target are skipped.
@@ -243,11 +243,11 @@ impl<K: SpatialKey, T: PartialOrd> Eq for Candidate<K, T> {}
 /// outside can be closer. An infinite target (a line...) checks every entry once.
 pub struct SpatialNearestSearch<K, T, const N: usize> {
     /// The bounding box of the target, `None` when it is infinite.
-    target: Option<Rectangle<T, N>>,
+    target: Option<RectOf<T, N>>,
     offset: T,
     skip: Option<K>,
     /// Only the entries overlapping it (a cropped view), `None` for every entry.
-    view: Option<Rectangle<T, N>>,
+    view: Option<RectOf<T, N>>,
     /// The radius of the first search.
     first_radius: T,
     /// The radius of the last search, `None` before the first one.
@@ -314,7 +314,7 @@ where
     }
 
     /// Only the entries overlapping the rectangle (touching it included): a cropped view.
-    pub fn with_view(self, view: Rectangle<T, N>) -> Self {
+    pub fn with_view(self, view: RectOf<T, N>) -> Self {
         Self { view: Some(view), ..self }
     }
 
@@ -326,8 +326,8 @@ where
     ///   Called once per entry.
     pub fn next<I>(
         &mut self,
-        mut query: impl FnMut(Option<Rectangle<T, N>>) -> I,
-        mut entry: impl FnMut(K) -> Option<(T, Rectangle<T, N>)>,
+        mut query: impl FnMut(Option<RectOf<T, N>>) -> I,
+        mut entry: impl FnMut(K) -> Option<(T, RectOf<T, N>)>,
     ) -> Option<K>
     where
         I: IntoIterator<Item = K>,
@@ -345,7 +345,7 @@ where
     }
 
     /// The bounding box of the target grown by the next radius (doubled), `None` when it covers every value of `T`.
-    fn grow(&mut self, target: Rectangle<T, N>) -> Option<Rectangle<T, N>> {
+    fn grow(&mut self, target: RectOf<T, N>) -> Option<RectOf<T, N>> {
         let radius = match self.radius {
             None => self.first_radius,
             Some(radius) if radius > T::MAX / (T::TWO) => T::MAX,
@@ -360,11 +360,11 @@ where
         // Its size doesn't fit in `T` (more than half the range of a signed integer), or it covers every value.
         let too_large = (0..N).any(|axis| start[axis] < T::ZERO && end[axis] > T::MAX + start[axis]);
         let everything = (0..N).all(|axis| start[axis] == T::MIN && end[axis] == T::MAX);
-        (!too_large && !everything).then(|| Rectangle::new(start, end - start))
+        (!too_large && !everything).then(|| RectOf::new(start, end - start))
     }
 
     /// Searches a radius twice larger than the last one, or every entry.
-    fn search<I>(&mut self, query: &mut impl FnMut(Option<Rectangle<T, N>>) -> I, entry: &mut impl FnMut(K) -> Option<(T, Rectangle<T, N>)>)
+    fn search<I>(&mut self, query: &mut impl FnMut(Option<RectOf<T, N>>) -> I, entry: &mut impl FnMut(K) -> Option<(T, RectOf<T, N>)>)
     where
         I: IntoIterator<Item = K>,
     {
@@ -442,14 +442,14 @@ where
         None
     }
     /// Only the entries overlapping it (touching it included): the rectangle of a cropped view. `None` for every entry.
-    fn nearest_view(&self) -> Option<Rectangle<T, N>>;
+    fn nearest_view(&self) -> Option<RectOf<T, N>>;
     /// The keys of the entries whose bounding box can overlap the rectangle (touching it included), or of every entry
     /// for `None`. A key can come more than once, or overlap nothing.
-    fn nearest_query(&self, area: Option<Rectangle<T, N>>) -> impl Iterator<Item = K>;
+    fn nearest_query(&self, area: Option<RectOf<T, N>>) -> impl Iterator<Item = K>;
     /// The distance from the hitbox of the entry to the target, and its bounding box. `None` if there is no such entry.
     ///
     /// Only called for an entry not given yet.
-    fn nearest_distance<Q>(&self, key: K, target: &Q) -> Option<(T, Rectangle<T, N>)>
+    fn nearest_distance<Q>(&self, key: K, target: &Q) -> Option<(T, RectOf<T, N>)>
     where
         H: Distance<Q, Output = T>;
 }
@@ -599,7 +599,7 @@ where
 pub trait ISpatialGetHitbox<K, H> {
     /// A copy of the hitbox of the entry `key`, `None` if there is no such entry.
     ///
-    /// For a grid, the cell (a [`Rectangle`] of size one at its position).
+    /// For a grid, the cell (a [`RectOf`] of size one at its position).
     fn get_hitbox(&self, key: K) -> Option<H>;
 }
 
@@ -1158,63 +1158,63 @@ mod tests {
     #[derive(Clone)]
     struct World<V, T, const N: usize> {
         values: Vec<Option<V>>,
-        hitboxes: Vec<Option<Rectangle<T, N>>>,
+        hitboxes: Vec<Option<RectOf<T, N>>>,
     }
 
     impl<V, T, const N: usize> World<V, T, N>
     where
         T: Number,
     {
-        fn new(entries: impl IntoIterator<Item = (Rectangle<T, N>, V)>) -> Self {
+        fn new(entries: impl IntoIterator<Item = (RectOf<T, N>, V)>) -> Self {
             let (hitboxes, values) = entries.into_iter().map(|(hitbox, value)| (Some(hitbox), Some(value))).unzip();
             Self { values, hitboxes }
         }
     }
 
     /// The keys of the hitboxes overlapping the area (every hitbox for `None`).
-    fn query<T: Number, const N: usize>(hitboxes: &[Option<Rectangle<T, N>>], area: Option<Rectangle<T, N>>) -> std::vec::IntoIter<usize> {
+    fn query<T: Number, const N: usize>(hitboxes: &[Option<RectOf<T, N>>], area: Option<RectOf<T, N>>) -> std::vec::IntoIter<usize> {
         (0..hitboxes.len())
             .filter(|key| hitboxes[*key].is_some_and(|hitbox| area.is_none_or(|area| overlaps(&hitbox, &area))))
             .collect::<Vec<_>>()
             .into_iter()
     }
     /// The distance from the entry to the target, and its bounding box.
-    fn distance<T, Q, const N: usize>(hitboxes: &[Option<Rectangle<T, N>>], key: usize, target: &Q) -> Option<(T, Rectangle<T, N>)>
+    fn distance<T, Q, const N: usize>(hitboxes: &[Option<RectOf<T, N>>], key: usize, target: &Q) -> Option<(T, RectOf<T, N>)>
     where
         T: Number,
-        Rectangle<T, N>: Distance<Q, Output = T>,
+        RectOf<T, N>: Distance<Q, Output = T>,
     {
         let hitbox = hitboxes.get(key).copied().flatten()?;
         Some((hitbox.distance_to(target), hitbox))
     }
 
     /// Every entry, by ref.
-    impl<'b, V, T, const N: usize> SpatialNearestSource<usize, Rectangle<T, N>, T, N> for &'b World<V, T, N>
+    impl<'b, V, T, const N: usize> SpatialNearestSource<usize, RectOf<T, N>, T, N> for &'b World<V, T, N>
     where
         T: Number,
     {
         fn nearest_len(&self) -> usize {
             self.hitboxes.iter().flatten().count()
         }
-        fn nearest_view(&self) -> Option<Rectangle<T, N>> {
+        fn nearest_view(&self) -> Option<RectOf<T, N>> {
             None
         }
-        fn nearest_query(&self, area: Option<Rectangle<T, N>>) -> impl Iterator<Item = usize> {
+        fn nearest_query(&self, area: Option<RectOf<T, N>>) -> impl Iterator<Item = usize> {
             query(&self.hitboxes, area)
         }
-        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, Rectangle<T, N>)>
+        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, RectOf<T, N>)>
         where
-            Rectangle<T, N>: Distance<Q, Output = T>,
+            RectOf<T, N>: Distance<Q, Output = T>,
         {
             distance(&self.hitboxes, key, target)
         }
     }
 
-    impl<V, T, const N: usize> ISpatialGetHitbox<usize, Rectangle<T, N>> for World<V, T, N>
+    impl<V, T, const N: usize> ISpatialGetHitbox<usize, RectOf<T, N>> for World<V, T, N>
     where
         T: Copy,
     {
-        fn get_hitbox(&self, key: usize) -> Option<Rectangle<T, N>> {
+        fn get_hitbox(&self, key: usize) -> Option<RectOf<T, N>> {
             self.hitboxes.get(key).copied().flatten()
         }
     }
@@ -1224,7 +1224,7 @@ mod tests {
     {
         type Output = V;
         type Ref<'a>
-            = SpatialEntryRef<'a, usize, V, Rectangle<T, N>, T, N>
+            = SpatialEntryRef<'a, usize, V, RectOf<T, N>, T, N>
         where
             Self: 'a;
     }
@@ -1240,11 +1240,11 @@ mod tests {
             Some(SpatialEntryOf::new_with_bounding_box(key, self.values[key].as_ref()?, hitbox, *hitbox))
         }
     }
-    impl<V, T, const N: usize> ISpatialGetValue<usize, V, Rectangle<T, N>, T, N> for World<V, T, N>
+    impl<V, T, const N: usize> ISpatialGetValue<usize, V, RectOf<T, N>, T, N> for World<V, T, N>
     where
         T: Number,
     {
-        fn to_entry<'a>(entry: Self::Ref<'a>) -> SpatialEntryRef<'a, usize, V, Rectangle<T, N>, T, N>
+        fn to_entry<'a>(entry: Self::Ref<'a>) -> SpatialEntryRef<'a, usize, V, RectOf<T, N>, T, N>
         where
             Self: 'a,
         {
@@ -1252,46 +1252,46 @@ mod tests {
         }
     }
     /// By [`Get`]: the entries of the keys of [`ISpatialIterNearestId`].
-    impl<V, T, const N: usize> ISpatialIterNearest<usize, V, Rectangle<T, N>, T, N> for World<V, T, N>
+    impl<V, T, const N: usize> ISpatialIterNearest<usize, V, RectOf<T, N>, T, N> for World<V, T, N>
     where
         T: Number,
-        Rectangle<T, N>: SpatialHitbox<T, N>,
+        RectOf<T, N>: SpatialHitbox<T, N>,
     {
         type IterNearest<'b, Q, W>
-            = SpatialNearestRefs<'b, Self, <Self as ISpatialIterNearestId<usize, Rectangle<T, N>, T, N>>::IterNearestId<'b, Q, W>, usize, V, Rectangle<T, N>, T, N>
+            = SpatialNearestRefs<'b, Self, <Self as ISpatialIterNearestId<usize, RectOf<T, N>, T, N>>::IterNearestId<'b, Q, W>, usize, V, RectOf<T, N>, T, N>
         where
             Self: 'b,
             V: 'b,
-            Rectangle<T, N>: 'b + Distance<Q, Output = T>,
+            RectOf<T, N>: 'b + Distance<Q, Output = T>,
             Q: 'b,
             W: BorrowMut<SpatialNearestSearch<usize, T, N>>;
 
         fn iter_nearest_in<'b, Q, W>(&'b self, buffer: W, search: SpatialNearest<usize, Q, T, N>) -> Self::IterNearest<'b, Q, W>
         where
             V: 'b,
-            Rectangle<T, N>: 'b + Distance<Q, Output = T>,
+            RectOf<T, N>: 'b + Distance<Q, Output = T>,
             Q: 'b,
             W: BorrowMut<SpatialNearestSearch<usize, T, N>>,
         {
             SpatialNearestRefs::new(self, self.iter_nearest_id_in(buffer, search))
         }
     }
-    impl<V, T, const N: usize> ISpatialIterNearestId<usize, Rectangle<T, N>, T, N> for World<V, T, N>
+    impl<V, T, const N: usize> ISpatialIterNearestId<usize, RectOf<T, N>, T, N> for World<V, T, N>
     where
         T: Number,
-        Rectangle<T, N>: SpatialHitbox<T, N>,
+        RectOf<T, N>: SpatialHitbox<T, N>,
     {
         type IterNearestId<'b, Q, W>
-            = SpatialNearestIds<usize, Rectangle<T, N>, T, N, Q, &'b Self, W>
+            = SpatialNearestIds<usize, RectOf<T, N>, T, N, Q, &'b Self, W>
         where
             Self: 'b,
-            Rectangle<T, N>: 'b + Distance<Q, Output = T>,
+            RectOf<T, N>: 'b + Distance<Q, Output = T>,
             Q: 'b,
             W: BorrowMut<SpatialNearestSearch<usize, T, N>>;
 
         fn iter_nearest_id_in<'b, Q, W>(&'b self, buffer: W, search: SpatialNearest<usize, Q, T, N>) -> Self::IterNearestId<'b, Q, W>
         where
-            Rectangle<T, N>: 'b + Distance<Q, Output = T>,
+            RectOf<T, N>: 'b + Distance<Q, Output = T>,
             Q: 'b,
             W: BorrowMut<SpatialNearestSearch<usize, T, N>>,
         {
@@ -1302,24 +1302,24 @@ mod tests {
     /// Every entry, by mut: the values not given yet.
     struct WorldMut<'b, V, T, const N: usize> {
         values: Vec<Option<&'b mut V>>,
-        hitboxes: &'b [Option<Rectangle<T, N>>],
+        hitboxes: &'b [Option<RectOf<T, N>>],
     }
-    impl<'b, V, T, const N: usize> SpatialNearestSource<usize, Rectangle<T, N>, T, N> for WorldMut<'b, V, T, N>
+    impl<'b, V, T, const N: usize> SpatialNearestSource<usize, RectOf<T, N>, T, N> for WorldMut<'b, V, T, N>
     where
         T: Number,
     {
         fn nearest_len(&self) -> usize {
             self.hitboxes.iter().flatten().count()
         }
-        fn nearest_view(&self) -> Option<Rectangle<T, N>> {
+        fn nearest_view(&self) -> Option<RectOf<T, N>> {
             None
         }
-        fn nearest_query(&self, area: Option<Rectangle<T, N>>) -> impl Iterator<Item = usize> {
+        fn nearest_query(&self, area: Option<RectOf<T, N>>) -> impl Iterator<Item = usize> {
             query(self.hitboxes, area)
         }
-        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, Rectangle<T, N>)>
+        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, RectOf<T, N>)>
         where
-            Rectangle<T, N>: Distance<Q, Output = T>,
+            RectOf<T, N>: Distance<Q, Output = T>,
         {
             distance(self.hitboxes, key, target)
         }
@@ -1328,30 +1328,30 @@ mod tests {
     where
         T: Number,
     {
-        type Item = SpatialEntryMut<'b, usize, V, Rectangle<T, N>, T, N>;
+        type Item = SpatialEntryMut<'b, usize, V, RectOf<T, N>, T, N>;
         fn nearest_take(&mut self, key: usize) -> Option<Self::Item> {
             let hitbox = self.hitboxes[key].as_ref()?;
             Some(SpatialEntryOf::new_with_bounding_box(key, self.values[key].take()?, hitbox, *hitbox))
         }
     }
-    impl<V, T, const N: usize> ISpatialIterNearestMut<usize, V, Rectangle<T, N>, T, N> for World<V, T, N>
+    impl<V, T, const N: usize> ISpatialIterNearestMut<usize, V, RectOf<T, N>, T, N> for World<V, T, N>
     where
         T: Number,
-        Rectangle<T, N>: SpatialHitbox<T, N>,
+        RectOf<T, N>: SpatialHitbox<T, N>,
     {
         type IterNearestMut<'b, Q, W>
-            = SpatialNearestIter<usize, Rectangle<T, N>, T, N, Q, WorldMut<'b, V, T, N>, W>
+            = SpatialNearestIter<usize, RectOf<T, N>, T, N, Q, WorldMut<'b, V, T, N>, W>
         where
             Self: 'b,
             V: 'b,
-            Rectangle<T, N>: 'b + Distance<Q, Output = T>,
+            RectOf<T, N>: 'b + Distance<Q, Output = T>,
             Q: 'b,
             W: BorrowMut<SpatialNearestSearch<usize, T, N>>;
 
         fn iter_nearest_mut_in<'b, Q, W>(&'b mut self, buffer: W, search: SpatialNearest<usize, Q, T, N>) -> Self::IterNearestMut<'b, Q, W>
         where
             V: 'b,
-            Rectangle<T, N>: 'b + Distance<Q, Output = T>,
+            RectOf<T, N>: 'b + Distance<Q, Output = T>,
             Q: 'b,
             W: BorrowMut<SpatialNearestSearch<usize, T, N>>,
         {
@@ -1362,22 +1362,22 @@ mod tests {
 
     /// Every entry, by value.
     struct WorldInto<V, T, const N: usize>(World<V, T, N>);
-    impl<V, T, const N: usize> SpatialNearestSource<usize, Rectangle<T, N>, T, N> for WorldInto<V, T, N>
+    impl<V, T, const N: usize> SpatialNearestSource<usize, RectOf<T, N>, T, N> for WorldInto<V, T, N>
     where
         T: Number,
     {
         fn nearest_len(&self) -> usize {
             self.0.hitboxes.iter().flatten().count()
         }
-        fn nearest_view(&self) -> Option<Rectangle<T, N>> {
+        fn nearest_view(&self) -> Option<RectOf<T, N>> {
             None
         }
-        fn nearest_query(&self, area: Option<Rectangle<T, N>>) -> impl Iterator<Item = usize> {
+        fn nearest_query(&self, area: Option<RectOf<T, N>>) -> impl Iterator<Item = usize> {
             query(&self.0.hitboxes, area)
         }
-        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, Rectangle<T, N>)>
+        fn nearest_distance<Q>(&self, key: usize, target: &Q) -> Option<(T, RectOf<T, N>)>
         where
-            Rectangle<T, N>: Distance<Q, Output = T>,
+            RectOf<T, N>: Distance<Q, Output = T>,
         {
             distance(&self.0.hitboxes, key, target)
         }
@@ -1385,27 +1385,27 @@ mod tests {
     impl<V, T, const N: usize> SpatialNearestTake<usize> for WorldInto<V, T, N>
     where
         T: Number,
-        Rectangle<T, N>: SpatialHitbox<T, N>,
+        RectOf<T, N>: SpatialHitbox<T, N>,
     {
-        type Item = SpatialEntry<usize, V, Rectangle<T, N>, T, N>;
+        type Item = SpatialEntry<usize, V, RectOf<T, N>, T, N>;
         fn nearest_take(&mut self, key: usize) -> Option<Self::Item> {
             Some(SpatialEntry::new(key, self.0.values[key].take()?, self.0.hitboxes[key]?))
         }
     }
-    impl<V, T, const N: usize> ISpatialIntoIterNearest<usize, V, Rectangle<T, N>, T, N> for World<V, T, N>
+    impl<V, T, const N: usize> ISpatialIntoIterNearest<usize, V, RectOf<T, N>, T, N> for World<V, T, N>
     where
         T: Number,
-        Rectangle<T, N>: SpatialHitbox<T, N>,
+        RectOf<T, N>: SpatialHitbox<T, N>,
     {
         type IntoIterNearest<Q, W>
-            = SpatialNearestIter<usize, Rectangle<T, N>, T, N, Q, WorldInto<V, T, N>, W>
+            = SpatialNearestIter<usize, RectOf<T, N>, T, N, Q, WorldInto<V, T, N>, W>
         where
-            Rectangle<T, N>: Distance<Q, Output = T>,
+            RectOf<T, N>: Distance<Q, Output = T>,
             W: BorrowMut<SpatialNearestSearch<usize, T, N>>;
 
         fn into_iter_nearest_in<Q, W>(self, buffer: W, search: SpatialNearest<usize, Q, T, N>) -> Self::IntoIterNearest<Q, W>
         where
-            Rectangle<T, N>: Distance<Q, Output = T>,
+            RectOf<T, N>: Distance<Q, Output = T>,
             W: BorrowMut<SpatialNearestSearch<usize, T, N>>,
         {
             SpatialNearestIter::new_in(buffer, WorldInto(self), search)
@@ -1417,7 +1417,7 @@ mod tests {
     fn nearest_move<S, W>(world: &mut W) -> Option<usize>
     where
         S: SpatialIndexMove<usize, f32, 2>,
-        W: ISpatialIterNearestMove<S, usize, char, Rectangle<f32, 2>, f32, 2>,
+        W: ISpatialIterNearestMove<S, usize, char, RectOf<f32, 2>, f32, 2>,
     {
         let mut keys = Vec::new();
         world.for_each_nearest_move(vector2(0f32, 0.), |mut entry| {
@@ -1454,10 +1454,10 @@ mod tests {
     fn check<T, Q>(world: &World<usize, T, 2>, target: Q, offset: T)
     where
         T: Number + Debug,
-        Rectangle<T, 2>: SpatialHitbox<T, 2> + Distance<Q, Output = T>,
+        RectOf<T, 2>: SpatialHitbox<T, 2> + Distance<Q, Output = T>,
         Q: SpatialNearestTarget<T, 2> + Clone + Debug,
     {
-        let distance = |hitbox: &Rectangle<T, 2>| hitbox.distance_to(&target);
+        let distance = |hitbox: &RectOf<T, 2>| hitbox.distance_to(&target);
         let mut expected: Vec<T> = world.hitboxes.iter().flatten().map(distance).filter(|d| *d >= offset).collect();
         expected.sort_by(|a, b| a.partial_cmp(b).unwrap());
 

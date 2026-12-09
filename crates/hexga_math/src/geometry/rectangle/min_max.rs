@@ -9,7 +9,7 @@ use super::*;
 /// let bounds = MinMax::from(rect2(4., 1., -3., 2.));
 /// assert_eq!(bounds.min, vec2(1., 1.));
 /// assert_eq!(bounds.max, vec2(4., 3.));
-/// assert_eq!(Rectangle::from(bounds), rect2(1., 1., 3., 2.));
+/// assert_eq!(RectOf::from(bounds), rect2(1., 1., 3., 2.));
 /// assert_eq!(bounds.center(), vec2(2.5, 2.));
 /// assert!(bounds.is_inside(vec2(1., 1.)));
 /// assert!(!bounds.is_inside(vec2(4., 3.)));
@@ -45,14 +45,14 @@ impl<T, const N: usize> MinMax<T,N> where T: Number {
 }
 
 
-impl<T: Number, const N: usize> From<Rectangle<T, N>> for MinMax<T, N> {
-    fn from(rect: Rectangle<T, N>) -> Self {
+impl<T: Number, const N: usize> From<RectOf<T, N>> for MinMax<T, N> {
+    fn from(rect: RectOf<T, N>) -> Self {
         let end = rect.pos + rect.size;
         Self::new(rect.pos.min(end), rect.pos.max(end))
     }
 }
 
-impl<T: Number, const N: usize> From<MinMax<T, N>> for Rectangle<T, N> {
+impl<T: Number, const N: usize> From<MinMax<T, N>> for RectOf<T, N> {
     fn from(bounds: MinMax<T, N>) -> Self {
         Self::new(bounds.min, bounds.max - bounds.min)
     }
@@ -118,7 +118,7 @@ impl<T: Number, const N: usize> SetSize<T, N> for MinMax<T, N> {
 }
 
 impl<T: Number, const N: usize> SetRectangle<T, N> for MinMax<T, N> {
-    fn set_rect(&mut self, rect: Rectangle<T, N>) -> bool {
+    fn set_rect(&mut self, rect: RectOf<T, N>) -> bool {
         *self = Self::new(rect.pos, rect.pos + rect.size);
         true
     }
@@ -164,12 +164,12 @@ mod tests {
         assert_eq!(bounds.middle_left(), rect.middle_left());
         assert_eq!(bounds.top_value(), rect.top_value());
         assert_eq!(bounds.clamp_unchecked(vec2i(1, 0)), rect.clamp_unchecked(vec2i(1, 0)));
-        assert_eq!(Rectangle::from(bounds.expand(2)), rect.expand(2));
+        assert_eq!(RectOf::from(bounds.expand(2)), rect.expand(2));
         assert_eq!(
-            Rectangle::from(bounds.crop_margin_intersect(vec2i(1, 1), vec2i(1, 2))),
+            RectOf::from(bounds.crop_margin_intersect(vec2i(1, 1), vec2i(1, 2))),
             rect.crop_margin_intersect(vec2i(1, 1), vec2i(1, 2))
         );
-        assert_eq!(Rectangle::from(MinMax::from_pos_to_pos(vec2i(3, 5), vec2i(1, 9))), Rect2i::from_pos_to_pos(vec2i(3, 5), vec2i(1, 9)));
+        assert_eq!(RectOf::from(MinMax::from_pos_to_pos(vec2i(3, 5), vec2i(1, 9))), Rect2i::from_pos_to_pos(vec2i(3, 5), vec2i(1, 9)));
         assert!(bounds.is_rect_inside(rect2i(4, 6, 2, 2)));
     }
 

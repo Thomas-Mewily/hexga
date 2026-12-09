@@ -40,7 +40,7 @@ pub trait InfiniteStoreRef<T, Idx, const N: usize>: Length + Get<Vector<Idx, N>,
         T: 'a;
 
     /// The values inside the rectangle (its end excluded), in any order.
-    fn query<'a>(&'a self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
+    fn query<'a>(&'a self, rect: RectOf<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a T)>
     where
         T: 'a;
 }
@@ -76,7 +76,7 @@ pub trait InfiniteStoreMut<T, Idx, const N: usize>:
         T: 'a;
 
     /// The values inside the rectangle (its end excluded), in any order.
-    fn query_mut<'a>(&'a mut self, rect: Rectangle<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
+    fn query_mut<'a>(&'a mut self, rect: RectOf<Idx, N>) -> impl Iterator<Item = (Vector<Idx, N>, &'a mut T)>
     where
         T: 'a;
 }

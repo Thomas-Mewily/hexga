@@ -1,13 +1,13 @@
-//! A grid as a spatial data structure ([`ispatial`]): its cells, found by their position. The hitbox of a cell is [`Rectangle::SIZED_ONE`] (the shape of a cell), its bounding box the cell.
+//! A grid as a spatial data structure ([`ispatial`]): its cells, found by their position. The hitbox of a cell is [`RectOf::SIZED_ONE`] (the shape of a cell), its bounding box the cell.
 use super::*;
 use crate::ispatial::{cell_entry, cell_entry_mut, cell_entry_ref};
 
-/// The entry of a cell of a grid, moved out. Its hitbox (and its bounding box) is the cell, a [`Rectangle`] of size one.
-pub type GridEntry<T, Idx, const N: usize> = SpatialEntry<Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+/// The entry of a cell of a grid, moved out. Its hitbox (and its bounding box) is the cell, a [`RectOf`] of size one.
+pub type GridEntry<T, Idx, const N: usize> = SpatialEntry<Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
 /// The entry of a cell of a grid, borrowed.
-pub type GridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+pub type GridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
 /// The entry of a cell of a grid, borrowed mutably.
-pub type GridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+pub type GridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
 
 /// Every cell, with its position.
 impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> IntoIterator for &'a GridOf<T, Idx, N, B, F, S, A>

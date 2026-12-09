@@ -71,6 +71,11 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
             quote! { #len }
         }
 
+        (Fields::Unnamed(fields), None) => {
+            let len = fields.unnamed.len();
+            quote! { #len }
+        }
+
         (Fields::Named(_), Some(_)) | (Fields::Unnamed(_), Some(_)) => {
             let mut fields_iter: Box<dyn Iterator<Item = &syn::Field>> = match &input.fields {
                 Fields::Named(f) => Box::new(f.named.iter()),

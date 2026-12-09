@@ -49,7 +49,7 @@ where
         assert_eq!(grid.len(), expected.len());
 
         if step % 50 == 0 {
-            let rect = Rectangle::new(rng.pos(spread), vec2i(rng.range(0, spread), rng.range(0, spread)));
+            let rect = RectOf::new(rng.pos(spread), vec2i(rng.range(0, spread), rng.range(0, spread)));
             let inside = |pos: &Vec2i| rect.is_inside(*pos);
             let want: Vec<_> = expected.iter().filter(|(pos, _)| inside(pos)).map(|(pos, value)| (*pos, *value)).collect();
             assert_eq!(sorted(in_rect(&grid, rect)), want, "query {rect:?}");
@@ -177,7 +177,7 @@ fn spatial_interface() {
     // The hitbox of a cell is the shape of a cell, its bounding box is the cell.
     let cell = in_rect(&grid, rect2i(5, -1, 1, 1)).next().unwrap();
     let rect = rect2i(5, -1, 1, 1);
-    assert_eq!((cell.key, *cell.hitbox, cell.bounding_box, *cell.value), (vec2i(5, -1), Rectangle::SIZED_ONE, rect, 2));
+    assert_eq!((cell.key, *cell.hitbox, cell.bounding_box, *cell.value), (vec2i(5, -1), RectOf::SIZED_ONE, rect, 2));
     assert_eq!(in_rect(&grid, rect2i(1, 1, 1, 1)).count(), 0);
     let mut view = grid.view_mut();
     view.crop(rect);

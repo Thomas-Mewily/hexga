@@ -4,8 +4,8 @@ use super::*;
 use crate::ispatial::{cell_box, cell_distance, cells_touching, cell_entry_mut, cell_entry_ref, query_rect, whole_space};
 use std::collections::HashMap;
 
-/// The hitbox of a grid cell: [`Rectangle::SIZED_ONE`].
-type Cell<Idx, const N: usize> = Rectangle<Idx, N>;
+/// The hitbox of a grid cell: [`RectOf::SIZED_ONE`].
+type Cell<Idx, const N: usize> = RectOf<Idx, N>;
 
 /// A read only view of a part of an [`InfiniteGridOf`], in the coordinates of the grid.
 ///
@@ -17,7 +17,7 @@ where
 {
     grid: &'a InfiniteGridOf<T, Idx, N, S>,
     /// `None` for the whole grid.
-    rect: Option<Rectangle<Idx, N>>,
+    rect: Option<RectOf<Idx, N>>,
 }
 
 /// A mutable view of a part of an [`InfiniteGridOf`], in the coordinates of the grid: the values can change.
@@ -30,11 +30,11 @@ where
 {
     grid: &'a mut InfiniteGridOf<T, Idx, N, S>,
     /// `None` for the whole grid.
-    rect: Option<Rectangle<Idx, N>>,
+    rect: Option<RectOf<Idx, N>>,
 }
 
 /// The rectangle of a view: the whole space for the whole grid.
-fn view_rect<Idx, const N: usize>(rect: Option<Rectangle<Idx, N>>) -> Rectangle<Idx, N>
+fn view_rect<Idx, const N: usize>(rect: Option<RectOf<Idx, N>>) -> RectOf<Idx, N>
 where
     Idx: Integer,
 {
@@ -84,7 +84,7 @@ macro_rules! impl_view {
             S: InfiniteStorage,
         {
             fn set_pos(&mut self, pos: Vector<Idx, N>) -> bool {
-                self.set_rect(Rectangle::new(pos, self.size()))
+                self.set_rect(RectOf::new(pos, self.size()))
             }
         }
         /// Resizes the view from its start: never refused.
@@ -94,7 +94,7 @@ macro_rules! impl_view {
             S: InfiniteStorage,
         {
             fn set_size(&mut self, size: Vector<Idx, N>) -> bool {
-                self.set_rect(Rectangle::new(self.pos(), size))
+                self.set_rect(RectOf::new(self.pos(), size))
             }
         }
         /// Never refused: the grid has no bounds.
@@ -103,15 +103,15 @@ macro_rules! impl_view {
             Idx: Integer,
             S: InfiniteStorage,
         {
-            fn set_rect(&mut self, rect: Rectangle<Idx, N>) -> bool {
+            fn set_rect(&mut self, rect: RectOf<Idx, N>) -> bool {
                 self.rect = Some(rect);
                 true
             }
-            unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<Idx, N>) {
+            unsafe fn set_rect_unchecked(&mut self, rect: RectOf<Idx, N>) {
                 self.rect = Some(rect);
             }
             /// The first crop keeps the whole sub rectangle: the whole space can't hold the whole range of a signed integer.
-            unsafe fn set_rect_cropped(&mut self, _current: Rectangle<Idx, N>, subrect: Rectangle<Idx, N>) {
+            unsafe fn set_rect_cropped(&mut self, _current: RectOf<Idx, N>, subrect: RectOf<Idx, N>) {
                 self.rect = Some(match self.rect {
                     None => subrect,
                     Some(rect) => rect.intersect_or_empty(subrect),
@@ -150,7 +150,7 @@ where
     }
 }
 
-/// The values inside the view (its end excluded), in any order. Their hitbox is [`Rectangle::SIZED_ONE`], their bounding box their cell.
+/// The values inside the view (its end excluded), in any order. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'a, T, Idx, const N: usize, S> IntoIterator for InfiniteGridView<'a, T, Idx, N, S>
 where
     Idx: Integer,
@@ -167,7 +167,7 @@ where
         }
     }
 }
-/// The values inside the view (its end excluded), in any order. Their hitbox is [`Rectangle::SIZED_ONE`], their bounding box their cell.
+/// The values inside the view (its end excluded), in any order. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'a, T, Idx, const N: usize, S> IntoIterator for InfiniteGridViewMut<'a, T, Idx, N, S>
 where
     Idx: Integer,
@@ -184,7 +184,7 @@ where
         }
     }
 }
-/// The values inside the view (its end excluded), in any order. Their hitbox is [`Rectangle::SIZED_ONE`], their bounding box their cell.
+/// The values inside the view (its end excluded), in any order. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'b, 'a, T, Idx, const N: usize, S> IntoIterator for &'b InfiniteGridView<'a, T, Idx, N, S>
 where
     Idx: Integer,
@@ -197,7 +197,7 @@ where
         (*self).into_iter()
     }
 }
-/// The values inside the view (its end excluded), in any order. Their hitbox is [`Rectangle::SIZED_ONE`], their bounding box their cell.
+/// The values inside the view (its end excluded), in any order. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'b, 'a, T, Idx, const N: usize, S> IntoIterator for &'b InfiniteGridViewMut<'a, T, Idx, N, S>
 where
     Idx: Integer,
@@ -210,7 +210,7 @@ where
         self.as_view().into_iter()
     }
 }
-/// The values inside the view (its end excluded), in any order: they can change. Their hitbox is [`Rectangle::SIZED_ONE`], their bounding box their cell.
+/// The values inside the view (its end excluded), in any order: they can change. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'b, 'a, T, Idx, const N: usize, S> IntoIterator for &'b mut InfiniteGridViewMut<'a, T, Idx, N, S>
 where
     Idx: Integer,
@@ -234,7 +234,7 @@ where
 }
 
 /// The rectangle to query in a view (`None` for the whole grid): the cells touching the area, inside the view.
-fn nearest_query_rect<Idx, const N: usize>(rect: Option<Rectangle<Idx, N>>, area: Option<Rectangle<Idx, N>>) -> Option<Rectangle<Idx, N>>
+fn nearest_query_rect<Idx, const N: usize>(rect: Option<RectOf<Idx, N>>, area: Option<RectOf<Idx, N>>) -> Option<RectOf<Idx, N>>
 where
     Idx: Integer,
 {
@@ -253,17 +253,17 @@ where
     fn nearest_len(&self) -> usize {
         self.view.grid.len()
     }
-    fn nearest_view(&self) -> Option<Rectangle<Idx, N>> {
+    fn nearest_view(&self) -> Option<RectOf<Idx, N>> {
         self.view.rect
     }
-    fn nearest_query(&self, area: Option<Rectangle<Idx, N>>) -> impl Iterator<Item = Vector<Idx, N>> {
+    fn nearest_query(&self, area: Option<RectOf<Idx, N>>) -> impl Iterator<Item = Vector<Idx, N>> {
         let store = &self.view.grid.store;
         match nearest_query_rect(self.view.rect, area) {
             None => EitherIter::Left(store.iter().map(|(pos, _)| pos)),
             Some(rect) => EitherIter::Right(store.query(rect).map(|(pos, _)| pos)),
         }
     }
-    fn nearest_distance<Q>(&self, pos: Vector<Idx, N>, target: &Q) -> Option<(Idx, Rectangle<Idx, N>)>
+    fn nearest_distance<Q>(&self, pos: Vector<Idx, N>, target: &Q) -> Option<(Idx, RectOf<Idx, N>)>
     where
         Cell<Idx, N>: Distance<Q, Output = Idx>,
     {
@@ -273,7 +273,7 @@ where
 
 /// The values of a mutable infinite grid view, searched by a nearest search: the values not given yet.
 pub struct InfiniteGridNearestCellsMut<'b, T, Idx, const N: usize> {
-    rect: Option<Rectangle<Idx, N>>,
+    rect: Option<RectOf<Idx, N>>,
     len: usize,
     values: HashMap<Vector<Idx, N>, &'b mut T>,
 }
@@ -285,14 +285,14 @@ where
     fn nearest_len(&self) -> usize {
         self.len
     }
-    fn nearest_view(&self) -> Option<Rectangle<Idx, N>> {
+    fn nearest_view(&self) -> Option<RectOf<Idx, N>> {
         self.rect
     }
-    fn nearest_query(&self, area: Option<Rectangle<Idx, N>>) -> impl Iterator<Item = Vector<Idx, N>> {
+    fn nearest_query(&self, area: Option<RectOf<Idx, N>>) -> impl Iterator<Item = Vector<Idx, N>> {
         let rect = nearest_query_rect(self.rect, area);
         self.values.keys().copied().filter(move |pos| rect.is_none_or(|rect| pos.is_inside_rect(rect)))
     }
-    fn nearest_distance<Q>(&self, pos: Vector<Idx, N>, target: &Q) -> Option<(Idx, Rectangle<Idx, N>)>
+    fn nearest_distance<Q>(&self, pos: Vector<Idx, N>, target: &Q) -> Option<(Idx, RectOf<Idx, N>)>
     where
         Cell<Idx, N>: Distance<Q, Output = Idx>,
     {
@@ -634,7 +634,7 @@ macro_rules! impl_to_grid {
         {
             type Output = GridOf<T, Idx, N>;
             fn to_grid(self) -> Self::Output {
-                let rect = self.rect.or_else(|| self.grid.bounding_box()).unwrap_or(Rectangle::new(Vector::ZERO, Vector::ZERO));
+                let rect = self.rect.or_else(|| self.grid.bounding_box()).unwrap_or(RectOf::new(Vector::ZERO, Vector::ZERO));
                 GridOf::from_fn(rect.size, |p| self.grid.get(rect.pos + p).cloned().unwrap_or_default())
             }
         }

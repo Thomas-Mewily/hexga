@@ -92,7 +92,7 @@ fn middle<P: Number>(min: P, max: P) -> P {
 }
 
 /// The child `index` of the box: the bit `axis` of `index` chooses the upper half of this axis.
-fn child<P: Number, const N: usize>(rect: &Rectangle<P, N>, index: usize) -> Rectangle<P, N> {
+fn child<P: Number, const N: usize>(rect: &RectOf<P, N>, index: usize) -> RectOf<P, N> {
     let mut child = *rect;
     for axis in 0..N {
         let (min, max) = (rect.pos[axis], rect.pos[axis] + rect.size[axis]);
@@ -113,15 +113,15 @@ fn child<P: Number, const N: usize>(rect: &Rectangle<P, N>, index: usize) -> Rec
 /// a float is rounded): a box not touching a query has no entity touching it.
 #[derive(Clone, Debug)]
 struct Node<P, const N: usize> {
-    rect: Rectangle<P, N>,
-    entities: Vec<(usize, Rectangle<P, N>)>,
+    rect: RectOf<P, N>,
+    entities: Vec<(usize, RectOf<P, N>)>,
     children: Vec<Node<P, N>>,
 }
 
 impl<P: Number, const N: usize> Node<P, N> {
     const CHILDREN: usize = 1 << N;
 
-    fn new(rect: Rectangle<P, N>) -> Self {
+    fn new(rect: RectOf<P, N>) -> Self {
         Self {
             rect,
             entities: Vec::new(),
@@ -130,12 +130,12 @@ impl<P: Number, const N: usize> Node<P, N> {
     }
 
     /// The first child containing the rectangle: an entity always goes down the same path.
-    fn child_containing(&mut self, rect: &Rectangle<P, N>) -> Option<&mut Node<P, N>> {
+    fn child_containing(&mut self, rect: &RectOf<P, N>) -> Option<&mut Node<P, N>> {
         self.children.iter_mut().find(|child| contains(&child.rect, rect))
     }
 
     /// `rect` is inside the box. Stored in the deepest box containing it.
-    fn insert(&mut self, slot: usize, rect: Rectangle<P, N>, depth: usize, max_entities: usize, max_depth: usize) {
+    fn insert(&mut self, slot: usize, rect: RectOf<P, N>, depth: usize, max_entities: usize, max_depth: usize) {
         if !self.children.is_empty() {
             match self.child_containing(&rect) {
                 Some(child) => child.insert(slot, rect, depth + 1, max_entities, max_depth),
@@ -161,7 +161,7 @@ impl<P: Number, const N: usize> Node<P, N> {
     }
 
     /// Follows the path of an insertion. `false` when the entity is not there.
-    fn remove(&mut self, slot: usize, rect: &Rectangle<P, N>, max_entities: usize) -> bool {
+    fn remove(&mut self, slot: usize, rect: &RectOf<P, N>, max_entities: usize) -> bool {
         let in_child = self.child_containing(rect).is_some_and(|child| child.remove(slot, rect, max_entities));
         let removed = in_child || self.remove_here(slot);
         if removed {
@@ -203,7 +203,7 @@ impl<P: Number, const N: usize> Node<P, N> {
     }
 
     /// `work` counts the boxes and the entities compared with `rect`.
-    fn query(&self, rect: &Rectangle<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
+    fn query(&self, rect: &RectOf<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
         *work += 1;
         if !overlaps(&self.rect, rect) {
             return;
@@ -219,7 +219,7 @@ impl<P: Number, const N: usize> Node<P, N> {
         }
     }
 
-    fn for_each_box(&self, depth: usize, f: &mut impl FnMut(&Rectangle<P, N>, usize, usize)) {
+    fn for_each_box(&self, depth: usize, f: &mut impl FnMut(&RectOf<P, N>, usize, usize)) {
         f(&self.rect, depth, self.entities.len());
         for child in &self.children {
             child.for_each_box(depth + 1, f);
@@ -227,7 +227,7 @@ impl<P: Number, const N: usize> Node<P, N> {
     }
 
     /// Moves every entity of the tree into `entities`.
-    fn drain_into(self, entities: &mut Vec<(usize, Rectangle<P, N>)>) {
+    fn drain_into(self, entities: &mut Vec<(usize, RectOf<P, N>)>) {
         entities.extend(self.entities);
         for child in self.children {
             child.drain_into(entities);
@@ -242,7 +242,7 @@ pub struct TreeBiIndex<P, const N: usize, Policy = SpatialTreeBiPolicyConst> {
     /// The bounding box of the entities when the tree was last built.
     root: Option<Node<P, N>>,
     /// The entities not inside the root: checked by every query.
-    outside: Vec<(usize, Rectangle<P, N>)>,
+    outside: Vec<(usize, RectOf<P, N>)>,
     /// The entities that stayed outside the last time the tree was built: they don't contain themselves (a NaN...).
     unplaceable: usize,
     len: usize,
@@ -266,7 +266,7 @@ impl<P: Number, const N: usize, Policy: SpatialTreeBiPolicy> TreeBiIndex<P, N, P
 
     /// Every box of the tree, each parent before its children: its rectangle, its depth (`0` for the root), and the
     /// number of entities it holds (not counting the ones of its children). To debug or draw it.
-    pub fn for_each_box(&self, mut f: impl FnMut(&Rectangle<P, N>, usize, usize)) {
+    pub fn for_each_box(&self, mut f: impl FnMut(&RectOf<P, N>, usize, usize)) {
         if let Some(root) = &self.root {
             root.for_each_box(0, &mut f);
         }
@@ -277,13 +277,13 @@ impl<P: Number, const N: usize, Policy: SpatialTreeBiPolicy> TreeBiIndex<P, N, P
     }
 
     /// The work of a query: the boxes and the entities compared with it, and the ones checked by every query.
-    pub(crate) fn query_work(&self, rect: Rectangle<P, N>) -> usize {
+    pub(crate) fn query_work(&self, rect: RectOf<P, N>) -> usize {
         let mut work = 0;
         self.query_with(rect, &mut |_| {}, &mut work);
         work
     }
 
-    fn query_with(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
+    fn query_with(&self, rect: RectOf<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
         // Every one: some can't be compared (a NaN coordinate), the spatial checks them.
         *work += self.outside.len();
         for &(slot, _) in &self.outside {
@@ -295,7 +295,7 @@ impl<P: Number, const N: usize, Policy: SpatialTreeBiPolicy> TreeBiIndex<P, N, P
     }
 
     /// Inside the root, or outside of it.
-    fn place(&mut self, slot: usize, rect: Rectangle<P, N>) {
+    fn place(&mut self, slot: usize, rect: RectOf<P, N>) {
         match &mut self.root {
             Some(root) if contains(&root.rect, &rect) => root.insert(slot, rect, 0, self.policy.max_entities(), self.policy.max_depth()),
             _ => self.outside.push((slot, rect)),
@@ -416,7 +416,7 @@ where
     P: Number,
     Policy: SpatialTreeBiPolicy,
 {
-    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: RectOf<P, N>) -> impl Iterator<Item = usize> + 'a {
         let mut slots = Vec::new();
         self.query_with(rect, &mut |slot| slots.push(slot), &mut 0);
         slots.into_iter()

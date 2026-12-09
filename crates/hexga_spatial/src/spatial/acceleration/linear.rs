@@ -54,7 +54,7 @@ impl Clear for LinearIndex {
     }
 }
 impl<P: Number, const N: usize> SpatialIndexQuery<usize, P, N> for LinearIndex {
-    fn query_intersect_rect_non_determinist<'a>(&'a self, _: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+    fn query_intersect_rect_non_determinist<'a>(&'a self, _: RectOf<P, N>) -> impl Iterator<Item = usize> + 'a {
         self.used.iter().enumerate().filter(|(_, used)| **used).map(|(slot, _)| slot)
     }
 }

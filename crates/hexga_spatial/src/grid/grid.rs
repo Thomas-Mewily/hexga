@@ -610,7 +610,7 @@ where
     ///
     /// # Safety
     /// `rect` must be inside the grid.
-    unsafe fn keep_rect_unchecked(&mut self, rect: Rectangle<Idx, N>) {
+    unsafe fn keep_rect_unchecked(&mut self, rect: RectOf<Idx, N>) {
         if rect != self.rect() {
             *self = unsafe { GridView::from_rect_unchecked(self, rect) }.to_grid();
         }
@@ -626,7 +626,7 @@ where
     T: Clone,
 {
     fn set_pos(&mut self, pos: Vector<Idx, N>) -> bool {
-        self.set_rect(Rectangle::new(pos, self.size - pos))
+        self.set_rect(RectOf::new(pos, self.size - pos))
     }
 }
 /// Keeps the cells from zero to `size`.
@@ -638,7 +638,7 @@ where
     T: Clone,
 {
     fn set_size(&mut self, size: Vector<Idx, N>) -> bool {
-        self.set_rect(Rectangle::new(zero(), size))
+        self.set_rect(RectOf::new(zero(), size))
     }
 }
 /// Keeps the cells inside `rect`, moved so `rect` starts at zero.
@@ -649,14 +649,14 @@ where
     B: GridBijection<Idx, N>,
     T: Clone,
 {
-    fn set_rect(&mut self, rect: Rectangle<Idx, N>) -> bool {
+    fn set_rect(&mut self, rect: RectOf<Idx, N>) -> bool {
         if !self.rect().is_rect_inside(rect) {
             return false;
         }
         unsafe { self.keep_rect_unchecked(rect) };
         true
     }
-    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<Idx, N>) {
+    unsafe fn set_rect_unchecked(&mut self, rect: RectOf<Idx, N>) {
         unsafe { self.keep_rect_unchecked(rect) }
     }
 }

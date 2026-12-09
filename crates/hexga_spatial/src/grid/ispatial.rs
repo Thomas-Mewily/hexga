@@ -1,20 +1,20 @@
 //! The spatial interface ([`ispatial`]) of the grids: a view and a mutable view.
 //! A grid cell can't move, so a grid has no moving view.
 //!
-//! The hitbox of a cell is [`Rectangle::SIZED_ONE`] (the shape of a cell), its bounding box is the cell (a rectangle
+//! The hitbox of a cell is [`RectOf::SIZED_ONE`] (the shape of a cell), its bounding box is the cell (a rectangle
 //! of size one at its position): the distance to a cell is the one of its bounding box.
 use super::*;
 use crate::ispatial::{cell_box, cell_distance, cell_entry_mut, cell_entry_ref, cells_touching};
 use std::collections::HashMap;
 
-/// The hitbox of a grid cell: [`Rectangle::SIZED_ONE`].
-type Cell<Idx, const N: usize> = Rectangle<Idx, N>;
+/// The hitbox of a grid cell: [`RectOf::SIZED_ONE`].
+type Cell<Idx, const N: usize> = RectOf<Idx, N>;
 
 /// The cells of a grid view, searched by a nearest search: their keys are their positions.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct GridNearestCells<Idx, const N: usize> {
     /// The rectangle of the view in the grid.
-    view: Rectangle<Idx, N>,
+    view: RectOf<Idx, N>,
 }
 
 impl<Idx, const N: usize> SpatialNearestSource<Vector<Idx, N>, Cell<Idx, N>, Idx, N> for GridNearestCells<Idx, N>
@@ -24,13 +24,13 @@ where
     fn nearest_len(&self) -> usize {
         self.view.size.area_usize()
     }
-    fn nearest_view(&self) -> Option<Rectangle<Idx, N>> {
+    fn nearest_view(&self) -> Option<RectOf<Idx, N>> {
         None
     }
-    fn nearest_query(&self, area: Option<Rectangle<Idx, N>>) -> impl Iterator<Item = Vector<Idx, N>> {
+    fn nearest_query(&self, area: Option<RectOf<Idx, N>>) -> impl Iterator<Item = Vector<Idx, N>> {
         area.map_or(self.view, |area| cells_touching(self.view, area)).iter_index()
     }
-    fn nearest_distance<Q>(&self, pos: Vector<Idx, N>, target: &Q) -> Option<(Idx, Rectangle<Idx, N>)>
+    fn nearest_distance<Q>(&self, pos: Vector<Idx, N>, target: &Q) -> Option<(Idx, RectOf<Idx, N>)>
     where
         Cell<Idx, N>: Distance<Q, Output = Idx>,
     {
@@ -51,13 +51,13 @@ where
     fn nearest_len(&self) -> usize {
         self.cells.nearest_len()
     }
-    fn nearest_view(&self) -> Option<Rectangle<Idx, N>> {
+    fn nearest_view(&self) -> Option<RectOf<Idx, N>> {
         self.cells.nearest_view()
     }
-    fn nearest_query(&self, area: Option<Rectangle<Idx, N>>) -> impl Iterator<Item = Vector<Idx, N>> {
+    fn nearest_query(&self, area: Option<RectOf<Idx, N>>) -> impl Iterator<Item = Vector<Idx, N>> {
         self.cells.nearest_query(area)
     }
-    fn nearest_distance<Q>(&self, pos: Vector<Idx, N>, target: &Q) -> Option<(Idx, Rectangle<Idx, N>)>
+    fn nearest_distance<Q>(&self, pos: Vector<Idx, N>, target: &Q) -> Option<(Idx, RectOf<Idx, N>)>
     where
         Cell<Idx, N>: Distance<Q, Output = Idx>,
     {

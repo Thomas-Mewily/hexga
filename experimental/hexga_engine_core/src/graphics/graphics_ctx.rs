@@ -129,7 +129,7 @@ impl Graphics {
 
                     let Viewport { area: mut viewport, mut depth } = dc.viewport;
                     let (viewport_min_depth, viewport_max_depth) = (dc.viewport.depth.start, dc.viewport.depth.end);
-                    let mut scissor: math::rectangle::RectangleOf<Vector<i32, 2>> = dc.scissor;
+                    let mut scissor: math::rectangle::Rectangle<Vector<i32, 2>> = dc.scissor;
 
                     viewport = max_viewport.intersect_or_empty(viewport);
                     scissor = max_scissor.intersect_or_empty(scissor);

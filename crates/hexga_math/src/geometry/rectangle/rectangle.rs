@@ -1,17 +1,17 @@
 use super::*;
 
-pub type Rectangle<T, const N: usize> = RectangleOf<Vector<T, N>>;
+pub type RectOf<T, const N: usize> = Rectangle<Vector<T, N>>;
 
-impl<T: MinusHalf + One + Copy, const N: usize> CenteredSizeOne for Rectangle<T, N> {
-    const CENTERED_UNIT: Self = RectangleOf::new(Vector::MINUS_HALF, Vector::ONE);
+impl<T: MinusHalf + One + Copy, const N: usize> CenteredSizeOne for RectOf<T, N> {
+    const CENTERED_UNIT: Self = Rectangle::new(Vector::MINUS_HALF, Vector::ONE);
 }
 
 impl<T: MinusHalf + Half + Copy, const N: usize> CenteredSizeOne for MinMax<T, N> {
     const CENTERED_UNIT: Self = MinMaxOf::new(Vector::MINUS_HALF, Vector::HALF);
 }
 
-impl<T: MinusOne + Two + Copy, const N: usize> RectangleNDC for Rectangle<T, N> {
-    const NDC: Self = RectangleOf::new(Vector::MINUS_ONE, Vector::TWO);
+impl<T: MinusOne + Two + Copy, const N: usize> RectangleNDC for RectOf<T, N> {
+    const NDC: Self = Rectangle::new(Vector::MINUS_ONE, Vector::TWO);
 }
 
 impl<T: MinusOne + One + Copy, const N: usize> RectangleNDC for MinMax<T, N> {
@@ -22,19 +22,42 @@ impl<T: MinusOne + One + Copy, const N: usize> RectangleNDC for MinMax<T, N> {
 ///
 #[math_vec]
 #[repr(C)]
-pub struct RectangleOf<T> {
+pub struct Rectangle<T>(pub T, pub T);
+
+/// The named view of a [`Rectangle`]: `rect.pos` and `rect.size` go through [`Deref`](core::ops::Deref).
+///
+/// Same layout as `Rectangle<T>`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(C)]
+pub struct PosAndSize<T> {
     pub pos: T,
     pub size: T,
 }
 
-impl<T, const N: usize> SizedOne for Rectangle<T, N>
+impl<T> core::ops::Deref for Rectangle<T> {
+    type Target = PosAndSize<T>;
+    #[inline(always)]
+    fn deref(&self) -> &PosAndSize<T> {
+        // SAFETY: both are `#[repr(C)]` with two `T` fields.
+        unsafe { &*(self as *const Self as *const PosAndSize<T>) }
+    }
+}
+impl<T> core::ops::DerefMut for Rectangle<T> {
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut PosAndSize<T> {
+        // SAFETY: both are `#[repr(C)]` with two `T` fields.
+        unsafe { &mut *(self as *mut Self as *mut PosAndSize<T>) }
+    }
+}
+
+impl<T, const N: usize> SizedOne for RectOf<T, N>
 where
     T: Number,
 {
-    const SIZED_ONE: Self = RectangleOf::new_sized(Vector::ONE);
+    const SIZED_ONE: Self = Rectangle::new_sized(Vector::ONE);
 }
 
-impl<T, const N: usize> IRectangle<T, N> for Rectangle<T, N>
+impl<T, const N: usize> IRectangle<T, N> for RectOf<T, N>
 where
     T: Number,
 {
@@ -45,7 +68,7 @@ where
 }
 
 
-impl<T> Default for RectangleOf<T>
+impl<T> Default for Rectangle<T>
 where
     T: Zero + One,
 {
@@ -54,19 +77,19 @@ where
     }
 }
 
-impl<T> From<(T, T)> for RectangleOf<T> {
+impl<T> From<(T, T)> for Rectangle<T> {
     fn from(value: (T, T)) -> Self {
         Self::new(value.0, value.1)
     }
 }
 
-impl<T> From<RectangleOf<T>> for (T, T) {
-    fn from(value: RectangleOf<T>) -> Self {
-        (value.pos, value.size)
+impl<T> From<Rectangle<T>> for (T, T) {
+    fn from(value: Rectangle<T>) -> Self {
+        (value.0, value.1)
     }
 }
 
-impl<T, const N: usize> GetSize<T, N> for Rectangle<T, N>
+impl<T, const N: usize> GetSize<T, N> for RectOf<T, N>
 where
     T: Number,
 {
@@ -76,7 +99,7 @@ where
     }
 }
 
-impl<T, const N: usize> SetSize<T, N> for Rectangle<T, N>
+impl<T, const N: usize> SetSize<T, N> for RectOf<T, N>
 where
     T: Number,
 {
@@ -87,17 +110,17 @@ where
     }
 }
 
-impl<T, const N: usize> SetRectangle<T, N> for Rectangle<T, N>
+impl<T, const N: usize> SetRectangle<T, N> for RectOf<T, N>
 where
     T: Number,
 {
     #[inline(always)]
-    fn set_rect(&mut self, rect: Rectangle<T, N>) -> bool {
+    fn set_rect(&mut self, rect: RectOf<T, N>) -> bool {
         *self = rect;
         true
     }
     #[inline(always)]
-    unsafe fn set_rect_unchecked(&mut self, rect: Rectangle<T, N>) {
+    unsafe fn set_rect_unchecked(&mut self, rect: RectOf<T, N>) {
         *self = rect;
     }
 }
@@ -113,10 +136,10 @@ pub trait SplitOn<T>
 
 
 
-impl<T> RectangleOf<T> {
+impl<T> Rectangle<T> {
     /// assume the size is valid
     pub const fn new(pos: T, size: T) -> Self {
-        Self { pos, size }
+        Self(pos, size)
     }
     /// assume the size is valid
     pub const fn new_sized(size: T) -> Self
@@ -126,7 +149,7 @@ impl<T> RectangleOf<T> {
         Self::new(zero(), size)
     }
 }
-impl<T, const N: usize> Rectangle<T,N> where T: Number {
+impl<T, const N: usize> RectOf<T,N> where T: Number {
     pub fn is_empty(&self) -> bool
     {
         self.size().is_empty()
@@ -134,7 +157,7 @@ impl<T, const N: usize> Rectangle<T,N> where T: Number {
 }
 
 
-impl<T, const N: usize> GetPosition<T, N> for Rectangle<T, N>
+impl<T, const N: usize> GetPosition<T, N> for RectOf<T, N>
 where
     T: Number,
 {
@@ -143,7 +166,7 @@ where
         self.pos
     }
 }
-impl<T, const N: usize> SetPosition<T, N> for Rectangle<T, N>
+impl<T, const N: usize> SetPosition<T, N> for RectOf<T, N>
 where
     T: Number,
 {
@@ -156,36 +179,36 @@ where
 
 /*
 
-impl<T,const N: usize> Rectangle<T,N>
+impl<T,const N: usize> RectOf<T,N>
     where Vector<T,N>: Number,
     T: Number ,
     usize: CastInto<T>
 {
-    pub fn split_axis(&self, axis: Vector<T,N>, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_
+    pub fn split_axis(&self, axis: Vector<T,N>, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_
     {
         let coef = (Vector::splat(nb.cast_into()) * axis).max(Vector::ONE);
         let size = self.size / coef;
         let offset = size * axis;
-        (0..nb).map(move |i| Rectangle::new(self.pos + offset * Vector::splat(i.cast_into()), size))
+        (0..nb).map(move |i| RectOf::new(self.pos + offset * Vector::splat(i.cast_into()), size))
     }
 
 
-    fn split_x(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveXAndOne<T> { self.split_axis(Vector::<T,N>::X, nb) }
-    fn split_y(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveYAndOne<T> { self.split_axis(Vector::<T,N>::Y, nb) }
-    fn split_z(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveZAndOne<T> { self.split_axis(Vector::<T,N>::Z, nb) }
-    fn split_w(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where Vector<T,N>: HaveWAndOne<T> { self.split_axis(Vector::<T,N>::W, nb) }
+    fn split_x(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where Vector<T,N>: HaveXAndOne<T> { self.split_axis(Vector::<T,N>::X, nb) }
+    fn split_y(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where Vector<T,N>: HaveYAndOne<T> { self.split_axis(Vector::<T,N>::Y, nb) }
+    fn split_z(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where Vector<T,N>: HaveZAndOne<T> { self.split_axis(Vector::<T,N>::Z, nb) }
+    fn split_w(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where Vector<T,N>: HaveWAndOne<T> { self.split_axis(Vector::<T,N>::W, nb) }
 
-    pub fn split_min(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where
+    pub fn split_min(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where
     {
         self.split_axis(Vector::ZERO.with(self.size.min_element_idx(), T::ONE), nb)
     }
 
-    pub fn split_max(&self, nb: usize) -> impl Iterator<Item = Rectangle<T,N>> + '_ where
+    pub fn split_max(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where
     {
         self.split_axis(Vector::ZERO.with(self.size.max_element_idx(), T::ONE), nb)
     }
 
-    pub fn split_on(&self, nb: usize, split_on: SplitOn) -> impl Iterator<Item = Rectangle<T,N>> + '_ where
+    pub fn split_on(&self, nb: usize, split_on: SplitOn) -> impl Iterator<Item = RectOf<T,N>> + '_ where
     {
         let v = match split_on
         {
@@ -206,7 +229,7 @@ pub enum SplitOn
 }
 
 /*
-impl<T,const N: usize> Rectangle<T,N> where T: ArrayLike<N> + Copy
+impl<T,const N: usize> RectOf<T,N> where T: ArrayLike<N> + Copy
 {
     fn map_pos(&mut self, )
     fn into_map_pos(mut self, )
@@ -214,7 +237,7 @@ impl<T,const N: usize> Rectangle<T,N> where T: ArrayLike<N> + Copy
 */
 */
 
-impl<Idx, const N: usize> IterIndex<Idx, N> for Rectangle<Idx, N>
+impl<Idx, const N: usize> IterIndex<Idx, N> for RectOf<Idx, N>
 where
     Idx: Integer,
 {

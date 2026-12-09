@@ -72,13 +72,13 @@ impl SpatialTreeRPolicy for SpatialTreeRPolicyRuntime {
 }
 
 /// Every coordinate, and the end, is finite (the end can overflow to an infinity). Always true for an integer.
-fn is_finite<P: Number, const N: usize>(rect: &Rectangle<P, N>) -> bool {
+fn is_finite<P: Number, const N: usize>(rect: &RectOf<P, N>) -> bool {
     rect.is_finite() && (rect.pos + rect.size).is_finite()
 }
 
 /// The rectangle containing both, as [`contains`] checks it: grown when a float rounds its end below the end of `a`
 /// or `b`. Both are finite.
-fn cover<P: Number, const N: usize>(a: &Rectangle<P, N>, b: &Rectangle<P, N>) -> Rectangle<P, N> {
+fn cover<P: Number, const N: usize>(a: &RectOf<P, N>, b: &RectOf<P, N>) -> RectOf<P, N> {
     let mut rect = rect_union(*a, *b);
     for axis in 0..N {
         let (a_end, b_end) = (a.pos[axis] + a.size[axis], b.pos[axis] + b.size[axis]);
@@ -101,14 +101,14 @@ fn cover<P: Number, const N: usize>(a: &Rectangle<P, N>, b: &Rectangle<P, N>) ->
 }
 
 /// The rectangle containing all of them. Not empty.
-fn cover_all<P: Number, const N: usize>(mut rects: impl Iterator<Item = Rectangle<P, N>>) -> Rectangle<P, N> {
+fn cover_all<P: Number, const N: usize>(mut rects: impl Iterator<Item = RectOf<P, N>>) -> RectOf<P, N> {
     let first = rects.next().expect("a node is not empty");
     rects.fold(first, |cover_rect, rect| cover(&cover_rect, &rect))
 }
 
 /// The mean size of the rectangle on its axes (rounded down for an integer), in `P`: only to choose where to put an
 /// entity. Unlike the area, never bigger than the rectangle (no overflow), and not `0` for a flat rectangle.
-fn mean_size<P: Number, const N: usize>(rect: &Rectangle<P, N>) -> P {
+fn mean_size<P: Number, const N: usize>(rect: &RectOf<P, N>) -> P {
     let n = (0..N).fold(P::ZERO, |n, _| n + P::ONE);
     let size = |axis: usize| if rect.size[axis] > P::ZERO { rect.size[axis] } else { P::ZERO };
     let mean = (0..N).fold(P::ZERO, |mean, axis| mean + size(axis) / n);
@@ -121,7 +121,7 @@ fn mean_size<P: Number, const N: usize>(rect: &Rectangle<P, N>) -> P {
 }
 
 /// How much `rect` grows to contain `other`. Never negative for an integer: the cover contains `rect`.
-fn enlargement<P: Number, const N: usize>(rect: &Rectangle<P, N>, other: &Rectangle<P, N>) -> P {
+fn enlargement<P: Number, const N: usize>(rect: &RectOf<P, N>, other: &RectOf<P, N>) -> P {
     let (grown, size) = (mean_size(&cover(rect, other)), mean_size(rect));
     if grown > size { grown - size } else { P::ZERO }
 }
@@ -134,18 +134,18 @@ fn distance<P: Number>(a: P, b: P) -> P {
 /// A node of the tree, with the bounding box of its children. Every leaf is at the same depth.
 #[derive(Clone, Debug)]
 struct Node<P, const N: usize> {
-    rect: Rectangle<P, N>,
+    rect: RectOf<P, N>,
     children: Children<P, N>,
 }
 
 #[derive(Clone, Debug)]
 enum Children<P, const N: usize> {
-    Leaf(Vec<(usize, Rectangle<P, N>)>),
+    Leaf(Vec<(usize, RectOf<P, N>)>),
     Inner(Vec<Node<P, N>>),
 }
 
 /// Splits the items (more than `2 * min`) in two groups of at least `min`: Guttman's quadratic split.
-fn split<T, P: Number, const N: usize>(mut items: Vec<T>, rect_of: impl Fn(&T) -> Rectangle<P, N>, min: usize) -> (Vec<T>, Vec<T>) {
+fn split<T, P: Number, const N: usize>(mut items: Vec<T>, rect_of: impl Fn(&T) -> RectOf<P, N>, min: usize) -> (Vec<T>, Vec<T>) {
     // The two seeds: the pair wasting the most space together (how much the cover is bigger than both).
     let (mut first, mut second, mut waste) = (0, 1, None);
     for i in 0..items.len() {
@@ -200,7 +200,7 @@ fn split<T, P: Number, const N: usize>(mut items: Vec<T>, rect_of: impl Fn(&T) -
 }
 
 impl<P: Number, const N: usize> Node<P, N> {
-    fn leaf(slot: usize, rect: Rectangle<P, N>) -> Self {
+    fn leaf(slot: usize, rect: RectOf<P, N>) -> Self {
         Self {
             rect,
             children: Children::Leaf(vec![(slot, rect)]),
@@ -223,7 +223,7 @@ impl<P: Number, const N: usize> Node<P, N> {
     }
 
     /// Inserts in the leaf growing the least. Returns the new sibling of this node when it was split.
-    fn insert(&mut self, slot: usize, rect: Rectangle<P, N>, max: usize, min: usize) -> Option<Node<P, N>> {
+    fn insert(&mut self, slot: usize, rect: RectOf<P, N>, max: usize, min: usize) -> Option<Node<P, N>> {
         self.rect = cover(&self.rect, &rect);
         let sibling = match &mut self.children {
             Children::Leaf(entities) => {
@@ -260,7 +260,7 @@ impl<P: Number, const N: usize> Node<P, N> {
     }
 
     /// The child growing the least to contain `rect`, then the smallest.
-    fn choose(nodes: &[Node<P, N>], rect: &Rectangle<P, N>) -> usize {
+    fn choose(nodes: &[Node<P, N>], rect: &RectOf<P, N>) -> usize {
         let mut best: Option<(usize, P, P)> = None;
         for (i, node) in nodes.iter().enumerate() {
             let (growth, size) = (enlargement(&node.rect, rect), mean_size(&node.rect));
@@ -273,7 +273,7 @@ impl<P: Number, const N: usize> Node<P, N> {
 
     /// Removes the entity, looking only in the nodes containing `rect` (or in every node, without it).
     /// The children left with less than `min` are removed, their entities put in `orphans`. `false` when not found.
-    fn remove(&mut self, slot: usize, rect: Option<&Rectangle<P, N>>, min: usize, orphans: &mut Vec<(usize, Rectangle<P, N>)>) -> bool {
+    fn remove(&mut self, slot: usize, rect: Option<&RectOf<P, N>>, min: usize, orphans: &mut Vec<(usize, RectOf<P, N>)>) -> bool {
         match &mut self.children {
             Children::Leaf(entities) => match entities.iter().position(|(s, _)| *s == slot) {
                 Some(index) => {
@@ -298,7 +298,7 @@ impl<P: Number, const N: usize> Node<P, N> {
     }
 
     /// `work` counts the nodes and the entities compared with `rect`.
-    fn query(&self, rect: &Rectangle<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
+    fn query(&self, rect: &RectOf<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
         *work += 1;
         if !overlaps(&self.rect, rect) {
             return;
@@ -316,7 +316,7 @@ impl<P: Number, const N: usize> Node<P, N> {
         }
     }
 
-    fn for_each_box(&self, depth: usize, f: &mut impl FnMut(&Rectangle<P, N>, usize, usize)) {
+    fn for_each_box(&self, depth: usize, f: &mut impl FnMut(&RectOf<P, N>, usize, usize)) {
         match &self.children {
             Children::Leaf(entities) => f(&self.rect, depth, entities.len()),
             Children::Inner(nodes) => {
@@ -327,7 +327,7 @@ impl<P: Number, const N: usize> Node<P, N> {
     }
 
     /// Moves every entity of the node into `entities`.
-    fn drain_into(self, entities: &mut Vec<(usize, Rectangle<P, N>)>) {
+    fn drain_into(self, entities: &mut Vec<(usize, RectOf<P, N>)>) {
         match self.children {
             Children::Leaf(leaf) => entities.extend(leaf),
             Children::Inner(nodes) => nodes.into_iter().for_each(|node| node.drain_into(entities)),
@@ -369,7 +369,7 @@ impl<P: Number, const N: usize, Policy: SpatialTreeRPolicy> TreeRIndex<P, N, Pol
 
     /// Every node of the tree, each parent before its children: its bounding box, its depth (`0` for the root), and
     /// its number of entities (`0` for a node that is not a leaf). To debug or draw it.
-    pub fn for_each_box(&self, mut f: impl FnMut(&Rectangle<P, N>, usize, usize)) {
+    pub fn for_each_box(&self, mut f: impl FnMut(&RectOf<P, N>, usize, usize)) {
         if let Some(root) = &self.root {
             root.for_each_box(0, &mut f);
         }
@@ -380,13 +380,13 @@ impl<P: Number, const N: usize, Policy: SpatialTreeRPolicy> TreeRIndex<P, N, Pol
     }
 
     /// The work of a query: the nodes and the entities compared with it, and the ones checked by every query.
-    pub(crate) fn query_work(&self, rect: Rectangle<P, N>) -> usize {
+    pub(crate) fn query_work(&self, rect: RectOf<P, N>) -> usize {
         let mut work = 0;
         self.query_with(rect, &mut |_| {}, &mut work);
         work
     }
 
-    fn query_with(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
+    fn query_with(&self, rect: RectOf<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
         // Every one: their coordinates can't be compared, the spatial checks them.
         *work += self.outside.len();
         for &slot in &self.outside {
@@ -512,7 +512,7 @@ where
     P: Number,
     Policy: SpatialTreeRPolicy,
 {
-    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: RectOf<P, N>) -> impl Iterator<Item = usize> + 'a {
         let mut slots = Vec::new();
         self.query_with(rect, &mut |slot| slots.push(slot), &mut 0);
         slots.into_iter()

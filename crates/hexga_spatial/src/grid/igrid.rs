@@ -50,8 +50,8 @@ pub trait IGrid<T, Idx, const N: usize> :
     + Index<Vector<Idx,N>,Output=T>
 
     /*
-    + for<'a> Get<Rectangle<Idx,N>,Output=GridView<'a,>
-    + Index<Rectangle<Idx,N>,Output=T>
+    + for<'a> Get<RectOf<Idx,N>,Output=GridView<'a,>
+    + Index<RectOf<Idx,N>,Output=T>
 */
 
     + GetMut<Vector<Idx,N>,Output = T> + TryGetMut<Vector<Idx,N>,Output = T> + GetManyMut<Vector<Idx,N>,Output=T>

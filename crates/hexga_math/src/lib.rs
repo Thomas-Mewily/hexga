@@ -5,13 +5,13 @@
 //! This crate define N dimensional math stuff (2d, 3d, 4d, ... nd) like vector/point of any type (float, int, uint, or even user defined) :
 //!
 //! - [`Vector`] (fixed size array wrapper)
-//! - [`Rectangle`]
+//! - [`RectOf`]
 //! - [`Matrix`]
 //!
 //! The *same* common functions such as [`min`], [`max`], [`mix`],
 //! [`abs`], and [`clamp`] work for
 //! - primitive values(`u32`, `i32`, `f32`, `bool`, ...)
-//! - and on composite types (`Array`, `Vector`, `Color`, `Rectangle`, `Matrix`, ...) that implement the [`Map`] / [`MapInto`] / [`MapZip`] / [`MapZipInto`] traits.
+//! - and on composite types (`Array`, `Vector`, `Color`, `RectOf`, `Matrix`, ...) that implement the [`Map`] / [`MapInto`] / [`MapZip`] / [`MapZipInto`] traits.
 //!
 //! Any external type implementing these traits automatically gains support for these common functions.
 //!
@@ -36,8 +36,8 @@
 //! - [`int`], [`uint`] and [`float`]  : The default primitive precision used in the typedef. (can be change with the feature flags)
 //! - [`Vec2i`], [`Vec3i`], [`Vec4i`] for Vector of [`int`],
 //! - [`Vec2`], [`Vec3`], [`Vec4`] for Vector of [`float`],
-//! - [`Rect2`], [`Rect3`], [`Rect4`] for Rectangle of [`float`],
-//! - [`Rect2i`], [`Rect3i`], [`Rect4i`] for Rectangle of [`int`] (`P` for point),
+//! - [`Rect2`], [`Rect3`], [`Rect4`] for RectOf of [`float`],
+//! - [`Rect2i`], [`Rect3i`], [`Rect4i`] for RectOf of [`int`] (`P` for point),
 //! - [`Mat2`], [`Mat3`], [`Mat4`] for Matrix of [`float`], and [`Mat2i`], [`Mat3i`], [`Mat4i`] use [`int`],
 //!
 //! ## More advanced type

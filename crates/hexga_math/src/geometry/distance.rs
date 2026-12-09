@@ -124,7 +124,7 @@ where
 /// of steps on a grid when moving one axis at a time.
 ///
 /// It measures a vector with its [`Vector::length`], so with the [`ComponentLength`] of the number type.
-/// This is the policy of [`Vector`], [`Rectangle`] and [`MinMax`] distances, and of spatial nearest searches.
+/// This is the policy of [`Vector`], [`RectOf`] and [`MinMax`] distances, and of spatial nearest searches.
 ///
 /// ```rust
 /// use hexga_math::prelude::*;
@@ -250,7 +250,7 @@ macro_rules! impl_rectangle_distance {
         }
     };
 }
-impl_rectangle_distance!(Rectangle);
+impl_rectangle_distance!(RectOf);
 impl_rectangle_distance!(MinMax);
 
 impl<T, P, const N: usize> From<ShapeWithDistance<Vector<T, N>, P>> for Vector<T, N> {

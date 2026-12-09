@@ -79,12 +79,12 @@ where
     }
 }
 
-/// The entry of a cell of an infinite grid, moved out. Its hitbox (and its bounding box) is the cell, a [`Rectangle`] of size one.
-pub type InfiniteGridEntry<T, Idx, const N: usize> = SpatialEntry<Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+/// The entry of a cell of an infinite grid, moved out. Its hitbox (and its bounding box) is the cell, a [`RectOf`] of size one.
+pub type InfiniteGridEntry<T, Idx, const N: usize> = SpatialEntry<Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
 /// The entry of a cell of an infinite grid, borrowed.
-pub type InfiniteGridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+pub type InfiniteGridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
 /// The entry of a cell of an infinite grid, borrowed mutably.
-pub type InfiniteGridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, Rectangle<Idx, N>, Idx, N>;
+pub type InfiniteGridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
 
 type StoreOf<T, Idx, const N: usize, S> = <S as InfiniteStorage>::Store<T, Idx, N>;
 
@@ -418,7 +418,7 @@ where
     S: InfiniteStorage,
 {
     /// The smallest rectangle containing every value, `None` when there is none.
-    pub fn bounding_box(&self) -> Option<Rectangle<Idx, N>> {
+    pub fn bounding_box(&self) -> Option<RectOf<Idx, N>> {
         let mut positions = self.store.iter().map(|(pos, _)| pos);
         let first = positions.next()?;
         let (min, max) = positions.fold((first, first), |(mut min, mut max), pos| {
@@ -432,7 +432,7 @@ where
             }
             (min, max)
         });
-        Some(Rectangle::new(min, max - min + Vector::ONE))
+        Some(RectOf::new(min, max - min + Vector::ONE))
     }
 }
 

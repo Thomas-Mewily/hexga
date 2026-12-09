@@ -7,7 +7,7 @@ pub mod traits {}
 // TODO: review it. this file 100% LLM written:
 
 
-// ---------- Vector, Rectangle, MinMax: any number ----------
+// ---------- Vector, RectOf, MinMax: any number ----------
 
 /// The `(min, max)` corners, ordered on every axis.
 fn rect_box<R: GetRectangle<T, N>, T: Number, const N: usize>(rect: &R) -> (Vector<T, N>, Vector<T, N>) {
@@ -201,7 +201,7 @@ fn clamp_opt<T: Float>(t: T, lo: Option<T>, hi: Option<T>) -> T {
 /// use hexga_math::prelude::*;
 /// use hexga_math::collision::Shapes;
 ///
-/// let a = Shapes::Rectangle(rect2(0., 0., 1., 1.));
+/// let a = Shapes::RectOf(rect2(0., 0., 1., 1.));
 /// let b = Shapes::Ellipse(Ellipse::new(vec2(4., 0.5), vec2(1., 1.)));
 /// assert_eq!(a.distance_to(&b), 2.);
 /// assert_eq!(a.distance_to(&vec2(1., 4.)), 3.);
@@ -210,7 +210,7 @@ fn clamp_opt<T: Float>(t: T, lo: Option<T>, hi: Option<T>) -> T {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum Shapes<T, const N: usize> {
     Point(Vector<T, N>),
-    Rectangle(Rectangle<T, N>),
+    RectOf(RectOf<T, N>),
     Ellipse(Ellipse<T, N>),
     Linear(TickLineRange<T,N>),
 }
@@ -220,7 +220,7 @@ impl<T: Float, const N: usize> Shapes<T, N> {
     fn closest_point(&self, point: Vector<T, N>) -> Vector<T, N> {
         match self {
             Shapes::Point(p) => *p,
-            Shapes::Rectangle(r) => point - r.direction_to(&point),
+            Shapes::RectOf(r) => point - r.direction_to(&point),
             Shapes::Ellipse(e) => point - ellipse_direction(e, point),
             Shapes::Linear(l) => point - tapered_direction(l, point),
         }
@@ -230,7 +230,7 @@ impl<T: Float, const N: usize> Shapes<T, N> {
     fn center(&self) -> Vector<T, N> {
         match self {
             Shapes::Point(p) => *p,
-            Shapes::Rectangle(r) => IRectangle::center(r),
+            Shapes::RectOf(r) => IRectangle::center(r),
             Shapes::Ellipse(e) => e.value,
             Shapes::Linear(l) => l.value.from_pos(),
         }
@@ -249,7 +249,7 @@ impl<T: Float, const N: usize> Shapes<T, N> {
 /// Grows a rounded shape: a rectangle on every side, other shapes get a bigger radius.
 fn thicken<T: Float, const N: usize>(shape: Tickness<Shapes<T, N>, T>, radius: T) -> Tickness<Shapes<T, N>, T> {
     match shape.value {
-        Shapes::Rectangle(r) => Tickness { value: Shapes::Rectangle(IRectangle::expand(r, radius)), radius: shape.radius },
+        Shapes::RectOf(r) => Tickness { value: Shapes::RectOf(IRectangle::expand(r, radius)), radius: shape.radius },
         _ => shape.with_tickness(shape.radius + radius),
     }
 }
@@ -267,9 +267,9 @@ fn float_vector<T: DistanceScalar, const N: usize>(vector: Vector<T, N>) -> Vect
 
 fn float_line<T: DistanceScalar, const N: usize>(line: line::LineRange<T, N>) -> line::LineRange<T::Float, N> {
     match line {
-        line::LineRangeOf::Line(v) => line::LineRangeOf::Line(line::LineOf { from: float_vector(v.from), to: float_vector(v.to) }),
-        line::LineRangeOf::Ray(v) => line::LineRangeOf::Ray(line::RayOf { from: float_vector(v.from), to: float_vector(v.to) }),
-        line::LineRangeOf::Segment(v) => line::LineRangeOf::Segment(line::SegmentOf { from: float_vector(v.from), to: float_vector(v.to) }),
+        line::LineRangeOf::Line(v) => line::LineRangeOf::Line(line::LineOf(float_vector(v.0), float_vector(v.1))),
+        line::LineRangeOf::Ray(v) => line::LineRangeOf::Ray(line::RayOf(float_vector(v.0), float_vector(v.1))),
+        line::LineRangeOf::Segment(v) => line::LineRangeOf::Segment(line::SegmentOf(float_vector(v.0), float_vector(v.1))),
     }
 }
 
@@ -284,13 +284,13 @@ macro_rules! impl_rectangle_to_rounded {
             impl<T: DistanceScalar, const N: usize> ToRounded<T, N> for $shape<T, N> {
                 fn to_rounded(&self) -> Rounded<T::Float, N> {
                     let (min, max) = rect_box(self);
-                    Tickness::from_value(Shapes::Rectangle(IRectangle::from_min_max(float_vector(min), float_vector(max))))
+                    Tickness::from_value(Shapes::RectOf(IRectangle::from_min_max(float_vector(min), float_vector(max))))
                 }
             }
         )*
     };
 }
-impl_rectangle_to_rounded!(Rectangle, MinMax);
+impl_rectangle_to_rounded!(RectOf, MinMax);
 macro_rules! impl_line_to_rounded {
     ($($shape:ident),*) => {
         $(
@@ -329,7 +329,7 @@ impl<T: DistanceScalar, const N: usize> ToRounded<T, N> for Shapes<T, N> {
     fn to_rounded(&self) -> Rounded<T::Float, N> {
         match self {
             Shapes::Point(p) => p.to_rounded(),
-            Shapes::Rectangle(r) => r.to_rounded(),
+            Shapes::RectOf(r) => r.to_rounded(),
             Shapes::Ellipse(e) => e.to_rounded(),
             Shapes::Linear(l) => l.to_rounded(),
         }
@@ -337,7 +337,7 @@ impl<T: DistanceScalar, const N: usize> ToRounded<T, N> for Shapes<T, N> {
 }
 
 /// Closest points of two rectangles.
-fn rectangle_rectangle<T: Float, const N: usize>(a: &Rectangle<T, N>, b: &Rectangle<T, N>) -> (Vector<T, N>, Vector<T, N>) {
+fn rectangle_rectangle<T: Float, const N: usize>(a: &RectOf<T, N>, b: &RectOf<T, N>) -> (Vector<T, N>, Vector<T, N>) {
     let ((a_min, a_max), (b_min, b_max)) = (rect_box(a), rect_box(b));
     let mut pa = Vector::ZERO;
     let mut pb = Vector::ZERO;
@@ -469,7 +469,7 @@ fn closest_pair<T: Float, const N: usize>(a: &Shapes<T, N>, b: &Shapes<T, N>) ->
     match (a, b) {
         (Shapes::Point(p), _) => (*p, b.closest_point(*p)),
         (_, Shapes::Point(p)) => (a.closest_point(*p), *p),
-        (Shapes::Rectangle(ra), Shapes::Rectangle(rb)) => rectangle_rectangle(ra, rb),
+        (Shapes::RectOf(ra), Shapes::RectOf(rb)) => rectangle_rectangle(ra, rb),
         (Shapes::Linear(la), Shapes::Linear(lb)) if la.radius == [T::ZERO; 2] && lb.radius == [T::ZERO; 2] => {
             let (s, t) = line_line_params(&la.value, &lb.value);
             (la.value.from_pos() + la.value.direction() * s, lb.value.from_pos() + lb.value.direction() * t)
@@ -538,12 +538,12 @@ macro_rules! impl_shape_distance {
 }
 
 impl_shape_distance!(
-    boxes: [Vector<T, N> => point_box, Rectangle<T, N> => rect_box, MinMax<T, N> => rect_box],
+    boxes: [Vector<T, N> => point_box, RectOf<T, N> => rect_box, MinMax<T, N> => rect_box],
     other: [
         Ray<T, N>, Line<T, N>, Segment<T, N>, LineRange<T, N>, Circle<T, N>, Ellipse<T, N>,
         TickRay<T, N>, TickLine<T, N>, TickSegment<T, N>, TickLineRange<T, N>,
         TickUniformRay<T, N>, TickUniformLine<T, N>, TickUniformSegment<T, N>, TickUniformLineRange<T, N>,
-        Tickness<Rectangle<T, N>, T>, Tickness<MinMax<T, N>, T>,
+        Tickness<RectOf<T, N>, T>, Tickness<MinMax<T, N>, T>,
         Tickness<Circle<T, N>, T>, Tickness<Ellipse<T, N>, T>,
         Shapes<T, N>
     ]
@@ -721,7 +721,7 @@ mod tests {
         assert_eq!(Segment::new(vec2i(0, 3), vec2i(10, 3)).direction_to(&rect2i(0, 0, 1, 1)), vec2i(0, -2));
         assert_eq!(Ellipse::new(vec2i(0, 0), vec2i(4, 2)).distance_to(&vec2i(0, 5)), 3);
         // Unsigned: the distance only.
-        let rect: Rectangle<u32, 2> = rectangle2(0, 0, 1, 1);
+        let rect: RectOf<u32, 2> = rectangle2(0, 0, 1, 1);
         assert_eq!(rect.distance_to(&Circle::new(vector2(4u32, 5), 2)), 5);
         assert_eq!(rect.distance_to(&vector2(4u32, 5)), 7);
         assert_eq!(Segment::new(vector2(0u8, 3), vector2(10, 3)).distance_to(&rectangle2(0u8, 0, 1, 1)), 2);

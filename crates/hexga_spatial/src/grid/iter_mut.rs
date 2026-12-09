@@ -26,7 +26,7 @@ where
         }
     }
 
-    pub fn from_rect(grid: &'a mut G, rect: Rectangle<Idx, N>) -> Option<Self> {
+    pub fn from_rect(grid: &'a mut G, rect: RectOf<Idx, N>) -> Option<Self> {
         if !grid.rect().is_rect_inside(rect) {
             None
         } else {
@@ -34,7 +34,7 @@ where
         }
     }
 
-    pub unsafe fn from_rect_unchecked(grid: &'a mut G, rect: Rectangle<Idx, N>) -> Self {
+    pub unsafe fn from_rect_unchecked(grid: &'a mut G, rect: RectOf<Idx, N>) -> Self {
         Self {
             grid,
             rect: rect.iter_index(),
@@ -42,7 +42,7 @@ where
         }
     }
 
-    pub fn from_rect_intersect(grid: &'a mut G, rect: Rectangle<Idx, N>) -> Self {
+    pub fn from_rect_intersect(grid: &'a mut G, rect: RectOf<Idx, N>) -> Self {
         let rect = grid.rect().intersect_or_empty(rect).iter_index();
         Self {
             grid,

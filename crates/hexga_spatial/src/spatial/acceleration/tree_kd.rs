@@ -73,14 +73,14 @@ impl SpatialTreeKDPolicy for SpatialTreeKDPolicyRuntime {
 /// (indices in [`TreeKDIndex::nodes`]) or none for a leaf.
 #[derive(Clone, Debug)]
 struct Node<P, const N: usize> {
-    rect: Rectangle<P, N>,
+    rect: RectOf<P, N>,
     start: usize,
     end: usize,
     children: Option<(usize, usize)>,
 }
 
 /// An entity of the tree: `None` once removed, until the tree is built again.
-type Entry<P, const N: usize> = Option<(usize, Rectangle<P, N>)>;
+type Entry<P, const N: usize> = Option<(usize, RectOf<P, N>)>;
 
 /// The [`SpatialIndex`] of [`SpatialTreeKDOf`].
 #[derive(Clone)]
@@ -91,7 +91,7 @@ pub struct TreeKDIndex<P, const N: usize, Policy = SpatialTreeKDPolicyConst> {
     /// The boxes of the tree, the root first.
     nodes: Vec<Node<P, N>>,
     /// The entities inserted since the tree was built, and the ones that can't be placed (a NaN...): checked by every query.
-    outside: Vec<(usize, Rectangle<P, N>)>,
+    outside: Vec<(usize, RectOf<P, N>)>,
     /// The entities that stayed outside the last time the tree was built.
     unplaceable: usize,
     /// The entities of the tree marked removed.
@@ -100,7 +100,7 @@ pub struct TreeKDIndex<P, const N: usize, Policy = SpatialTreeKDPolicyConst> {
 }
 
 /// `a < b` along the axis, the incomparable ones (a NaN) equal.
-fn compare<P: Number, const N: usize>(a: &Rectangle<P, N>, b: &Rectangle<P, N>, axis: usize) -> Ordering {
+fn compare<P: Number, const N: usize>(a: &RectOf<P, N>, b: &RectOf<P, N>, axis: usize) -> Ordering {
     a.pos[axis].partial_cmp(&b.pos[axis]).unwrap_or(Ordering::Equal)
 }
 
@@ -124,12 +124,12 @@ impl<P: Number, const N: usize, Policy: SpatialTreeKDPolicy> TreeKDIndex<P, N, P
 
     /// Every box of the tree, each parent before its children: its rectangle, its depth (`0` for the root), and the
     /// number of entities it holds (`0` for a box with children: only a leaf holds entities). To debug or draw it.
-    pub fn for_each_box(&self, mut f: impl FnMut(&Rectangle<P, N>, usize, usize)) {
+    pub fn for_each_box(&self, mut f: impl FnMut(&RectOf<P, N>, usize, usize)) {
         if !self.nodes.is_empty() {
             self.for_each_box_from(0, 0, &mut f);
         }
     }
-    fn for_each_box_from(&self, node: usize, depth: usize, f: &mut impl FnMut(&Rectangle<P, N>, usize, usize)) {
+    fn for_each_box_from(&self, node: usize, depth: usize, f: &mut impl FnMut(&RectOf<P, N>, usize, usize)) {
         let n = &self.nodes[node];
         let count = if n.children.is_some() { 0 } else { self.entities[n.start..n.end].iter().flatten().count() };
         f(&n.rect, depth, count);
@@ -144,7 +144,7 @@ impl<P: Number, const N: usize, Policy: SpatialTreeKDPolicy> TreeKDIndex<P, N, P
         self.outside.len()
     }
 
-    fn query_with(&self, rect: Rectangle<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
+    fn query_with(&self, rect: RectOf<P, N>, candidate: &mut dyn FnMut(usize), work: &mut usize) {
         // Every one: some can't be compared (a NaN coordinate), the spatial checks them.
         *work += self.outside.len();
         for &(slot, _) in &self.outside {
@@ -175,7 +175,7 @@ impl<P: Number, const N: usize, Policy: SpatialTreeKDPolicy> TreeKDIndex<P, N, P
     }
 
     /// Marks the entity removed in the leaf where its rectangle leads, else in any leaf. `false` when it is not there.
-    fn remove_in_tree(&mut self, slot: usize, rect: &Rectangle<P, N>) -> bool {
+    fn remove_in_tree(&mut self, slot: usize, rect: &RectOf<P, N>) -> bool {
         let found = self.find_leaf_entry(slot, Some(rect)).or_else(|| self.find_leaf_entry(slot, None));
         match found {
             Some(index) => {
@@ -187,7 +187,7 @@ impl<P: Number, const N: usize, Policy: SpatialTreeKDPolicy> TreeKDIndex<P, N, P
         }
     }
     /// The index in `entities` of the entity, looking only in the boxes containing `rect` when given.
-    fn find_leaf_entry(&self, slot: usize, rect: Option<&Rectangle<P, N>>) -> Option<usize> {
+    fn find_leaf_entry(&self, slot: usize, rect: Option<&RectOf<P, N>>) -> Option<usize> {
         if self.nodes.is_empty() {
             return None;
         }
@@ -211,7 +211,7 @@ impl<P: Number, const N: usize, Policy: SpatialTreeKDPolicy> TreeKDIndex<P, N, P
 
     /// Builds the tree again with every entity. Only comparisons: no overflow.
     fn rebuild(&mut self) {
-        let mut entities: Vec<(usize, Rectangle<P, N>)> = self.entities.drain(..).flatten().collect();
+        let mut entities: Vec<(usize, RectOf<P, N>)> = self.entities.drain(..).flatten().collect();
         entities.append(&mut self.outside);
         // A rectangle not containing itself (a NaN coordinate) stays outside.
         let (placeable, unplaceable): (Vec<_>, Vec<_>) = entities.into_iter().partition(|(_, rect)| contains(rect, rect));
@@ -229,7 +229,7 @@ impl<P: Number, const N: usize, Policy: SpatialTreeKDPolicy> TreeKDIndex<P, N, P
     }
 
     /// Fills the node `node` with the entities, the first one at `start` in `entities`, split along `axis`.
-    fn build(&mut self, node: usize, entities: &mut [(usize, Rectangle<P, N>)], start: usize, axis: usize) {
+    fn build(&mut self, node: usize, entities: &mut [(usize, RectOf<P, N>)], start: usize, axis: usize) {
         let rect = entities.iter().map(|(_, rect)| *rect).reduce(rect_union).expect("a box has entities");
         let end = start + entities.len();
         self.nodes[node] = Node { rect, start, end, children: None };
@@ -350,7 +350,7 @@ where
     P: Number,
     Policy: SpatialTreeKDPolicy,
 {
-    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rectangle<P, N>) -> impl Iterator<Item = usize> + 'a {
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: RectOf<P, N>) -> impl Iterator<Item = usize> + 'a {
         let mut slots = Vec::new();
         self.query_with(rect, &mut |slot| slots.push(slot), &mut 0);
         slots.into_iter()
