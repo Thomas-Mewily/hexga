@@ -1,3 +1,5 @@
+use std::sync::RwLock;
+
 use super::*;
 
 pub struct GpuContext {
@@ -5,9 +7,8 @@ pub struct GpuContext {
     adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    pub(crate) nearest_sampler: std::sync::OnceLock<wgpu::Sampler>,
-    pub(crate) linear_sampler: std::sync::OnceLock<wgpu::Sampler>,
-    pub(crate) repeat_sampler: std::sync::OnceLock<wgpu::Sampler>,
+    /// Every sampler created by [`GpuSampler::new`]: one per description.
+    pub(crate) samplers: RwLock<std::collections::BTreeMap<Sampler, GpuSampler>>,
 }
 impl GpuContext {
     pub fn from_wgpu(instance: wgpu::Instance, adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Queue) -> Self {
@@ -16,9 +17,7 @@ impl GpuContext {
             adapter,
             device,
             queue,
-            nearest_sampler: Default::default(),
-            linear_sampler: Default::default(),
-            repeat_sampler: Default::default(),
+            samplers: Default::default(),
         }
     }
 }

@@ -1,4 +1,4 @@
-use hexga_graphics::gpu::experimental::WgpuSliceable;
+use hexga_graphics::gpu::{GpuSampler, experimental::WgpuSliceable};
 
 use super::*;
 
@@ -159,11 +159,11 @@ impl GpuRender {
     ///
     /// Reuses the bind group of the last frame when the textures are drawn again.
     /// The cache key includes the sampler override, when present.
-    pub(crate) fn texture_bind_group(&mut self, textures: &Textures, sampler: Option<&GpuSampler>) -> &wgpu::BindGroup {
+    pub(crate) fn texture_bind_group(&mut self, textures: &Textures, sampler: Option<Sampler>) -> &wgpu::BindGroup {
         let texture: BoundTextures = std::array::from_fn(|i| {
             let texture = textures[i].as_ref().unwrap_or(&self.white_pixel).clone();
             match sampler {
-                Some(sampler) => texture.with_sampler(sampler.clone()),
+                Some(sampler) => texture.with_sampler(sampler),
                 None => texture,
             }
         });
@@ -182,9 +182,11 @@ impl GpuRender {
             binding: i as u32,
             resource: wgpu::BindingResource::TextureView(texture.lib_wgpu_view()),
         });
-        let samplers = textures.iter().enumerate().map(|(i, texture)| wgpu::BindGroupEntry {
+        // Kept alive until the bind group is created: the entries borrow them.
+        let gpu_samplers: [GpuSampler; MAX_TEXTURES] = std::array::from_fn(|i| GpuSampler::from(textures[i].sampler()));
+        let samplers = gpu_samplers.iter().enumerate().map(|(i, sampler)| wgpu::BindGroupEntry {
             binding: (MAX_TEXTURES + i) as u32,
-            resource: wgpu::BindingResource::Sampler(&texture.sampler().lib_wgpu),
+            resource: wgpu::BindingResource::Sampler(&sampler.lib_wgpu),
         });
         Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
             layout,

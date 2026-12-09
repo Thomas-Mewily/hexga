@@ -7,14 +7,14 @@ use hexga::image::ImageBaseOf;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Texture {
     texture: GpuTexture,
-    sampler: GpuSampler,
     /// View on the whole texture, used to bind it.
     view: wgpu::TextureView,
+    sampler: Sampler,
 }
 impl CloneHandle for Texture {}
 
 impl Texture {
-    pub fn new(texture: GpuTexture, sampler: GpuSampler) -> Self {
+    pub fn new(texture: GpuTexture, sampler: Sampler) -> Self {
         let view = texture.lib_wgpu.create_view(&wgpu::TextureViewDescriptor::default());
         Self { texture, sampler, view }
     }
@@ -34,21 +34,22 @@ impl Texture {
         self.set_texture(texture);
         self
     }
-    pub fn sampler(&self) -> &GpuSampler {
-        &self.sampler
+    pub fn sampler(&self) -> Sampler {
+        self.sampler
     }
+
+    /// Same texture, read with another sampler (ex: `GpuSampler::from(Sampler::NEAREST)`).
+    pub fn with_sampler(self, sampler: Sampler) -> Self {
+        Self { sampler, ..self }
+    }
+    pub fn set_sampler(&mut self, sampler: Sampler) -> &mut Self {
+        self.sampler = sampler;
+        self
+    }
+
     /// The view on the whole texture, to bind it with its sampler.
     pub fn lib_wgpu_view(&self) -> &wgpu::TextureView {
         &self.view
-    }
-
-    /// Same texture, read with another sampler (ex: [`GpuSampler::new_pixel_art`]).
-    pub fn with_sampler(self, sampler: GpuSampler) -> Self {
-        Self { sampler, ..self }
-    }
-    pub fn set_sampler(&mut self, sampler: GpuSampler) -> &mut Self {
-        self.sampler = sampler;
-        self
     }
 }
 
@@ -63,7 +64,7 @@ impl GetSize<int, 2> for Texture {
 /// Read with the default sampler ([`GpuSampler::default`]).
 impl From<GpuTexture> for Texture {
     fn from(texture: GpuTexture) -> Self {
-        Self::new(texture, GpuSampler::default())
+        Self::new(texture, Sampler::default())
     }
 }
 impl From<Texture> for GpuTexture {

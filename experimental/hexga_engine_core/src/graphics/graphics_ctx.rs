@@ -166,7 +166,7 @@ impl Graphics {
                 }
 
                 rpass.set_pipeline(&self.render.pipeline(dc.render_state, dc.shader.as_ref(), format));
-                rpass.set_bind_group(0, self.render.texture_bind_group(&dc.textures, dc.sampler.as_ref()), &[]);
+                rpass.set_bind_group(0, self.render.texture_bind_group(&dc.textures, dc.sampler), &[]);
                 rpass.set_bind_group(1, uniform, &[]);
                 rpass.set_viewport(
                     viewport.pos.x as f32 + origin.x as f32,
@@ -440,12 +440,12 @@ where
 }
 
 impl GetOptionalSampler for Graphics {
-    fn sampler(&self) -> Option<GpuSampler> {
+    fn sampler(&self) -> Option<Sampler> {
         self.immediate.sampler()
     }
 }
 impl SetOptionalSampler for Graphics {
-    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
+    fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
         self.immediate.set_sampler(sampler);
         self
     }

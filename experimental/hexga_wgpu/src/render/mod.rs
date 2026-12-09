@@ -14,11 +14,13 @@ mod render_target;
 pub use render_target::*;
 
 pub mod prelude {
-    pub use super::sampler::GpuSampler;
+    pub use super::sampler::{Sampler, SamplerAddress, SamplerFilter};
     pub use super::render_target::RenderTarget;
     pub use super::texture::Texture;
     pub use super::surface::{GpuSurface, GpuSurfaceConfigured};
     pub use super::traits::*;
 }
 
-pub mod traits {}
+pub mod traits {
+    pub use super::sampler::{SamplerAddressExt, SamplerFilterExt};
+}

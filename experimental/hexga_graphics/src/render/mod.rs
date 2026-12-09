@@ -102,7 +102,7 @@ pub struct DrawParam<F: Float = float> {
     pub scissor: Scissor,
     pub textures: Textures,
     /// Overrides the texture sampler. `None` uses the texture's own sampler.
-    pub sampler: Option<GpuSampler>,
+    pub sampler: Option<Sampler>,
     pub render_state: RenderState,
     /// `None` uses [`Shader::default`].
     pub shader: Option<Shader>,
@@ -220,19 +220,19 @@ impl<F: Float> SetOptionalTexture for DrawParam<F> {
 
 /// The current sampler override; `None` uses each texture's sampler.
 pub trait GetOptionalSampler {
-    fn sampler(&self) -> Option<GpuSampler>;
+    fn sampler(&self) -> Option<Sampler>;
 }
 pub trait SetOptionalSampler {
     /// Sets the sampler override, or clears it with `None`.
-    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self;
+    fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self;
 }
 impl<F: Float> GetOptionalSampler for DrawParam<F> {
-    fn sampler(&self) -> Option<GpuSampler> {
-        self.sampler.clone()
+    fn sampler(&self) -> Option<Sampler> {
+        self.sampler
     }
 }
 impl<F: Float> SetOptionalSampler for DrawParam<F> {
-    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
+    fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
         self.sampler = sampler.into();
         self
     }
@@ -510,7 +510,7 @@ impl<F: Float, const N: usize> Pop<Scissor> for ImmediateRenderBuilder<F, N> {
 /// Passing `None` restores the use of each texture's sampler. The engine resets draw state each frame.
 pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {
     /// Draws with the sampler override inside `f`, then restores the previous override.
-    fn with_sampler<O>(&mut self, sampler: impl Into<Option<GpuSampler>>, f: impl FnOnce(&mut Self) -> O) -> O {
+    fn with_sampler<O>(&mut self, sampler: impl Into<Option<Sampler>>, f: impl FnOnce(&mut Self) -> O) -> O {
         let previous = self.sampler();
         self.set_sampler(sampler);
         let output = f(self);

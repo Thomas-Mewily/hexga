@@ -164,12 +164,12 @@ impl<F: Float, const N: usize> SetRenderState for ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> GetOptionalSampler for ImmediateRenderBuilder<F, N> {
-    fn sampler(&self) -> Option<GpuSampler> {
-        self.params.sampler.clone()
+    fn sampler(&self) -> Option<Sampler> {
+        self.params.sampler
     }
 }
 impl<F: Float, const N: usize> SetOptionalSampler for ImmediateRenderBuilder<F, N> {
-    fn set_sampler(&mut self, sampler: impl Into<Option<GpuSampler>>) -> &mut Self {
+    fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
         self.map_draw_param(|p| p.sampler = sampler.into());
         self
     }

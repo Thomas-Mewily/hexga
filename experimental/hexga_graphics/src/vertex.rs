@@ -1,7 +1,7 @@
 use super::*;
 
 pub mod prelude {
-    pub use super::{MAX_TEXTURES, UV, Vertex, VertexIndex, traits::*};
+    pub use super::{MAX_TEXTURES, UV, UVRect, Vertex, VertexIndex, traits::*};
 }
 
 pub mod traits {}
@@ -13,6 +13,7 @@ pub type Vertex3 = VertexOf<3>;
 pub type Vertex = Vertex3;
 
 pub type UV = GVector<2>;
+pub type UVRect = GRect2;
 
 /// The number of textures of a draw call, each one with its own [`UV`] in the vertices.
 pub const MAX_TEXTURES: usize = 4;

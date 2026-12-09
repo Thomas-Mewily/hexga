@@ -34,6 +34,48 @@ where
     }
 }
 
+/// Draws the `Ok` value, and nothing for an `Err`.
+impl<T, E> Drawable for Result<T, E>
+where
+    T: Drawable,
+    E: std::error::Error
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        if let Ok(value) = self {
+            value.draw_in(renderer);
+        }
+    }
+}
+
+/// Draws the value of the file.
+impl<T> Drawable for File<T>
+where
+    T: Load + Save + Drawable,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        self.value().draw_in(renderer);
+    }
+}
+
+/// Draws the current value of the asset: it is read-locked while drawing, so a hot reload waits for the end of the draw.
+impl<T> Drawable for Asset<T>
+where
+    T: Load + Save + Async + Drawable,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        self.value().draw_in(renderer);
+    }
+}
+
 /// Draws the current frame.
 impl<T, S> Drawable for AnimatedOf<T, S>
 where
@@ -49,6 +91,31 @@ where
     }
 }
 
+/// A texture of a [`DrawQuad`], and the part of it drawn on the rectangle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DrawQuadTexture {
+    pub texture: Option<Texture>,
+    /// The part of the texture drawn on the rectangle, from its top left corner. `0` to `1` is the whole texture.
+    /// Outside of it, it depends on the sampler (ex: a repeating [`SamplerAddress`]).
+    pub uv: UVRect,
+}
+
+
+impl DrawQuadTexture {
+    pub fn new(texture: impl Into<Option<Texture>>) -> Self {
+        Self { texture: texture.into(), uv: UVRect::SIZED_ONE }
+    }
+    pub fn with_uv(self, uv: Rect2) -> Self {
+        Self { uv, ..self }
+    }
+}
+impl Default for DrawQuadTexture {
+    /// No texture, and the whole of it.
+    fn default() -> Self {
+        Self::new(None)
+    }
+}
+
 /// A filled rectangle, with optional textures stretched on it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawQuad {
@@ -56,14 +123,12 @@ pub struct DrawQuad {
     /// Multiplied by the texture.
     pub color: Color,
     /// The default shader only uses the first one.
-    pub texture: Textures,
-    /// The part of each texture drawn on the rectangle, from its top left corner. `0` to `1` is the whole texture.
-    pub uv: [Rect2; MAX_TEXTURES],
+    pub textures: [DrawQuadTexture; MAX_TEXTURES],
 }
 
 impl DrawQuad {
     pub fn new(rect: Rect2, color: Color) -> Self {
-        Self { rect, color, texture: ___(), uv: [Rect2::new(Vec2::ZERO, Vec2::ONE); MAX_TEXTURES] }
+        Self { rect, color, textures: Default::default() }
     }
     /// Sets the first texture.
     pub fn with_texture(self, texture: impl Into<Option<Texture>>) -> Self {
@@ -71,17 +136,19 @@ impl DrawQuad {
     }
     /// Sets one texture, see [`SetOptionalTexture::set_texture_at`].
     pub fn with_texture_at(mut self, index: usize, texture: impl Into<Option<Texture>>) -> Self {
-        self.texture[index] = texture.into();
+        self.textures[index].texture = texture.into();
         self
     }
     /// The part of the textures drawn on the rectangle, the same for each one.
-    pub fn with_uv(self, uv: Rect2) -> Self {
-        Self { uv: [uv; MAX_TEXTURES], ..self }
+    pub fn with_uv(mut self, uv: Rect2) -> Self {
+        for texture in &mut self.textures {
+            texture.uv = uv;
+        }
+        self
     }
-    /// The part of one texture drawn on the rectangle. Outside of `0..=1`, it depends on the sampler (ex:
-    /// [`GpuSampler::repeat`]).
+    /// The part of one texture drawn on the rectangle, see [`DrawQuadTexture::uv`].
     pub fn with_uv_at(mut self, index: usize, uv: Rect2) -> Self {
-        self.uv[index] = uv;
+        self.textures[index].uv = uv;
         self
     }
     pub fn with_color(self, color: Color) -> Self {
@@ -99,8 +166,8 @@ impl Drawable for DrawQuad {
         // The uv (0, 0) is the top left pixel of the texture.
         let vertex = |x: float, y: float, u: float, v: float| {
             let mut vertex = Vertex::new().with_position(vec3(x, y, 0.)).with_color(self.color);
-            for (i, uv) in self.uv.iter().enumerate() {
-                vertex.uv[i] = uv.pos + uv.size * vec2(u, v);
+            for (i, texture) in self.textures.iter().enumerate() {
+                vertex.uv[i] = texture.uv.pos + texture.uv.size * vec2(u, v);
             }
             vertex
         };
@@ -111,7 +178,7 @@ impl Drawable for DrawQuad {
             vertex(min.x, max.y, 0., 0.),
         ];
         let previous = renderer.textures();
-        renderer.set_textures(self.texture.clone());
+        renderer.set_textures(std::array::from_fn(|i| self.textures[i].texture.clone_handle()));
         renderer.geometry_indexed(&vertices, &[0, 1, 2, 0, 2, 3]);
         renderer.set_textures(previous);
     }
