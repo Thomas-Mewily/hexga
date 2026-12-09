@@ -12,6 +12,74 @@ pub struct Graphics {
     pub(crate) render: GpuRender,
     //pub(crate) immediate_mesh: Option<Mesh>,
     //pub(crate) background_color : Option<Color>,
+
+    /// Where the frames are drawn while the surface doesn't have the size of the window (the window is being resized).
+    target: Option<RenderTarget>,
+    /// The depth of the frames drawn directly on the surface, kept while the size of the surface is the same.
+    depth: Option<(Vec2i, wgpu::TextureView)>,
+    /// Shows the [`Self::target`] on the surface.
+    blit: Option<GpuBlit>,
+}
+
+/// The color and the depth where a frame is drawn when the surface doesn't have the size of the window.
+///
+/// Recreating the surface at each resize of the window is slow, so it waits for the window to stop resizing.
+/// In the meantime the frames are drawn on the top left of this target, which is only recreated when it is too small
+/// (it is bigger than needed, to not be recreated at each growth), and then scaled on the surface.
+#[derive(Debug)]
+struct RenderTarget {
+    /// The size of the textures, which can be bigger than the size of the frames.
+    size: Vec2i,
+    color: wgpu::TextureView,
+    depth: wgpu::TextureView,
+}
+
+impl RenderTarget {
+    /// The granularity of the growth of the target.
+    const GROWTH: int = 256;
+
+    /// The size of the target for frames of `needed` size: the `current` one if it is big enough.
+    fn capacity(needed: Vec2i, current: Option<Vec2i>) -> Vec2i {
+        let current = current.unwrap_or(zero());
+        if current.x >= needed.x && current.y >= needed.y {
+            return current;
+        }
+        let max = Gpu.device().limits().max_texture_dimension_2d as int;
+        let round_up = |v: int| (v + Self::GROWTH - 1) / Self::GROWTH * Self::GROWTH;
+        let grown = vec2i(round_up(needed.x), round_up(needed.y));
+        current.max(grown).min(Vec2i::splat(max)).max(needed)
+    }
+
+    fn create_depth(size: Vec2i) -> wgpu::Texture {
+        Gpu.device().create_texture(&wgpu::TextureDescriptor {
+            label: Some("frame depth"),
+            size: wgpu::Extent3d { width: size.x as u32, height: size.y as u32, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        })
+    }
+
+    fn new(size: Vec2i, format: wgpu::TextureFormat) -> Self {
+        let color = Gpu.device().create_texture(&wgpu::TextureDescriptor {
+            label: Some("frame color"),
+            size: wgpu::Extent3d { width: size.x as u32, height: size.y as u32, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        Self {
+            size,
+            color: color.create_view(&Default::default()),
+            depth: Self::create_depth(size).create_view(&Default::default()),
+        }
+    }
 }
 
 /*
@@ -43,6 +111,9 @@ impl Graphics {
             immediate: ___(),
             immediate_mesh: None,
             render: GpuRender::new(config.format),
+            target: None,
+            depth: None,
+            blit: None,
         }
     }
 
@@ -63,13 +134,35 @@ impl Graphics {
         let max_scissor = surface.size().to_rect();
         let max_viewport = max_scissor.to_float();
 
-        let surface = surface.surface();
-        let surface_texture = match surface.lib_wgpu.get_current_texture() {
+        let size = surface.size();
+        // While the window is being resized, the surface keeps its size: see `RenderTarget`.
+        let direct = surface.is_configured();
+
+        let surface_texture = match surface.surface().lib_wgpu.get_current_texture() {
             Ok(s) => s,
+            Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
+                surface.reconfigure();
+                return;
+            }
             Err(_) => return,
         };
+        let surface_view = surface_texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        let texture_view = surface_texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let (texture_view, depth_view) = if direct {
+            self.target = None;
+            if self.depth.as_ref().is_none_or(|(depth_size, _)| *depth_size != size) {
+                self.depth = Some((size, RenderTarget::create_depth(size).create_view(&Default::default())));
+            }
+            (surface_view.clone(), self.depth.as_ref().unwrap().1.clone())
+        } else {
+            self.depth = None;
+            let capacity = RenderTarget::capacity(size, self.target.as_ref().map(|t| t.size));
+            if self.target.as_ref().is_none_or(|t| t.size != capacity) {
+                self.target = Some(RenderTarget::new(capacity, self.render.surface_format()));
+            }
+            let target = self.target.as_ref().unwrap();
+            (target.color.clone(), target.depth.clone())
+        };
 
         // A distinct uniform per draw preserves each camera when several views share a frame.
         let cameras: Vec<_> = self.immediate.render.draw_call.iter().map(|dc| {
@@ -81,15 +174,6 @@ impl Graphics {
             });
             (buffer, binding)
         }).collect();
-        let depth = Gpu.device().create_texture(&wgpu::TextureDescriptor {
-            label: Some("frame depth"),
-            size: wgpu::Extent3d { width: max_scissor.size.x as u32, height: max_scissor.size.y as u32, depth_or_array_layers: 1 },
-            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Depth32Float,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[],
-        });
-        let depth_view = depth.create_view(&Default::default());
-
         let pipelines: Vec<_> = self.immediate.render.draw_call.iter()
             .map(|dc| self.render.pipeline(dc.render_state)).collect();
 
@@ -183,6 +267,16 @@ impl Graphics {
                 }
             }
             self.render.end_frame();
+        }
+
+        if !direct {
+            // The frame is on the top left of the render target: scale it on the whole surface.
+            let target_size = self.target.as_ref().map(|t| t.size).unwrap_or(size);
+            let format = surface_texture.texture.format();
+            if self.blit.as_ref().is_none_or(|blit| blit.format != format) {
+                self.blit = Some(GpuBlit::new(format));
+            }
+            self.blit.as_ref().unwrap().draw(&mut encoder, &texture_view, target_size, size, &surface_view);
         }
 
         Gpu.queue().submit(std::iter::once(encoder.finish()));

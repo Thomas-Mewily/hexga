@@ -13,6 +13,9 @@ pub use graphics_ctx::*;
 mod gpu_render;
 pub(crate) use gpu_render::*;
 
+mod gpu_blit;
+pub(crate) use gpu_blit::*;
+
 pub mod prelude {
     pub use super::draw::{DrawCircle, DrawEllipse, DrawLine, DrawQuad};
     pub use super::traits::*;

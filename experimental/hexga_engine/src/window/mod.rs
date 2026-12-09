@@ -8,7 +8,10 @@ pub use hexga_engine_core::window::{AppWindow, AppWindowSurface};
 
 pub(crate) trait WindowInitGpu {
     fn initialize_surface(&mut self, param: &GpuParam, event_loop: &AppInternalEventLoop) -> GpuResult;
-    fn configure_surface(&mut self);
+    /// Follows the size of the window, without reconfiguring the surface (slow): see [`Self::configure_surface`].
+    fn resize_surface(&mut self);
+    /// Reconfigures the surface to the size of the window. Returns `true` if the surface changed.
+    fn configure_surface(&mut self) -> bool;
 }
 
 impl WindowInitGpu for AppWindow {
@@ -29,14 +32,21 @@ impl WindowInitGpu for AppWindow {
         }
     }
 
-    fn configure_surface(&mut self) {
+    fn resize_surface(&mut self) {
         if let Some(mut surface) = self.replace_surface(None) {
-            let size = self.size().max(one());
-            if surface.size() != size {
-                surface.resize(size);
-            }
+            surface.set_size(self.size().max(one()));
             self.replace_surface(Some(surface));
         }
+    }
+
+    fn configure_surface(&mut self) -> bool {
+        let Some(mut surface) = self.replace_surface(None) else {
+            return false;
+        };
+        surface.set_size(self.size().max(one()));
+        let changed = surface.configure();
+        self.replace_surface(Some(surface));
+        changed
     }
 }
 

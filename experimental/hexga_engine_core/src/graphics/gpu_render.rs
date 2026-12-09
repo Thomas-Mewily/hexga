@@ -85,6 +85,11 @@ impl GpuRender {
         }
     }
 
+    /// The format the frames are drawn with.
+    pub(crate) fn surface_format(&self) -> wgpu::TextureFormat {
+        self.surface_format
+    }
+
     /// Creates a pipeline only when a draw uses a new combination of states.
     pub(crate) fn pipeline(&mut self, state: RenderState) -> RenderPipeline {
         if let Some(pipeline) = self.pipelines.get(&state) {

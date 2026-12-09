@@ -26,7 +26,7 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
         F: AppInit<Self>,
     {
         let p = param.event_loop.clone();
-        AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner { init, app: None, param, proxy }, p)
+        AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner { init, app: None, param, proxy, last_resize: None }, p)
     }
 }
 impl<S> AppRun for S where S: EventHandler<AppEvent, Error: Debug> + Sized + 'static {}
@@ -42,6 +42,14 @@ where
     app: Option<A>,
     param: AppParam,
     proxy: AppInternalProxy,
+    /// When the window was last resized, until the surface is reconfigured to its size.
+    last_resize: Option<Time>,
+}
+
+/// The surface is reconfigured (slow) once the window didn't change its size for this long.
+/// Until then the frames are drawn on a render target, see `Graphics`.
+fn surface_settle_delay() -> Duration {
+    Duration::from_millis(500.)
 }
 
 impl<F, A> AppRunner<F, A>
@@ -49,6 +57,22 @@ where
     F: AppInit<A>,
     A: EventHandler<AppEvent, Error: Debug>,
 {
+    /// Reconfigures the surface to the size of the window, once the window stopped resizing for [`surface_settle_delay`].
+    fn settle_surface_if_idle(&mut self) {
+        let Some(last_resize) = self.last_resize else {
+            return;
+        };
+        if Time::since_launch() - last_resize < surface_settle_delay() {
+            return;
+        }
+        self.last_resize = None;
+        if let Ok(mut window) = WINDOW.try_get_mut()
+            && window.configure_surface()
+        {
+            window.request_draw();
+        }
+    }
+
     fn exit(&mut self) {
         WINDOW.reset();
         self.app = None;
@@ -114,7 +138,7 @@ where
                 };
                 let size = window.size();
                 window.replace_surface(Some(GpuSurfaceConfigured::from_surface(surface, size)));
-                window.configure_surface();
+                window.resize_surface();
                 window.request_draw();
                 drop(window);
                 self.init_stuff_if_needed()
@@ -142,7 +166,9 @@ where
         if matches!(ev, AppEventAction::Window(WindowEvent::Resize(_)))
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
-            window.configure_surface();
+            // Cheap: the surface is only reconfigured once the window stops resizing, see `settle_surface_if_idle`.
+            window.resize_surface();
+            self.last_resize = Some(Time::since_launch());
         }
         // Reload all the loaded assets. The event is still sent to the app.
         if matches!(ev, AppEventAction::Action(ActionEvent::HotReload)) {
@@ -162,6 +188,7 @@ where
     }
 
     fn update(&mut self, dt: Duration) -> AppResult {
+        self.settle_surface_if_idle();
         self.send(AppEvent::Flow(AppFlow::Update(dt)))?;
         Ok(())
     }
@@ -169,6 +196,13 @@ where
     fn draw(&mut self, dt: Duration) -> AppResult {
         if self.app.is_none() {
             return Ok(());
+        }
+        self.settle_surface_if_idle();
+        if self.last_resize.is_some()
+            && let Ok(mut window) = WINDOW.try_get_mut()
+        {
+            // Keep drawing until the surface is reconfigured, even if the event loop only wakes up on events.
+            window.request_draw();
         }
         if !Self::begin_graphics_frame() {
             return Ok(());
