@@ -20,7 +20,7 @@ pub type MinMax<T, const N: usize>  = MinMaxOf<Vector<T,N>>;
 #[repr(C)]
 pub struct MinMaxOf<T>(pub T, pub T);
 
-/// The named view of a [`MinMaxOf`]: `bounds.min` and `bounds.max` go through [`Deref`](core::ops::Deref).
+/// The named view of a [`MinMaxOf`]: `bounds.min` and `bounds.max` go through [`Deref`](Deref).
 ///
 /// Same layout as `MinMaxOf<T>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -30,7 +30,7 @@ pub struct MinAndMax<T> {
     pub max: T,
 }
 
-impl<T> core::ops::Deref for MinMaxOf<T> {
+impl<T> Deref for MinMaxOf<T> {
     type Target = MinAndMax<T>;
     #[inline(always)]
     fn deref(&self) -> &MinAndMax<T> {
@@ -38,7 +38,7 @@ impl<T> core::ops::Deref for MinMaxOf<T> {
         unsafe { &*(self as *const Self as *const MinAndMax<T>) }
     }
 }
-impl<T> core::ops::DerefMut for MinMaxOf<T> {
+impl<T> DerefMut for MinMaxOf<T> {
     #[inline(always)]
     fn deref_mut(&mut self) -> &mut MinAndMax<T> {
         // SAFETY: both are `#[repr(C)]` with two `T` fields.
