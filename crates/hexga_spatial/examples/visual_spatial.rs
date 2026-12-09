@@ -719,7 +719,7 @@ async fn main() {
     // The acceleration used by default (`SpatialAccelerationDefault`) first: `SpatialLinear` is slow with this many
     // rectangles.
     let mut movers = DEFAULT_MOVERS;
-    let mut worlds = Worlds::TreeR(room(movers));
+    let mut worlds = Worlds::TreeBi(room(movers));
     let mut camera = Camera { center: Vec2::ZERO, height: HEIGHT + 2., window: vec2(1., 1.) };
 
     let mut stats = Stats::default();
