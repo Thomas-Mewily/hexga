@@ -2,7 +2,7 @@
 use super::*;
 
 /// The acceleration behind [`SpatialAccelerationDefault`]: an implementation detail, it can change.
-type Inner = SpatialTreeR;
+type Inner = SpatialTreeBi;
 
 /// The acceleration of a [`SpatialOf`] when none is chosen: good in most cases.
 ///
