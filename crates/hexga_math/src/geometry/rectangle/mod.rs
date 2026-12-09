@@ -49,7 +49,7 @@ pub use irectangle::*;
 
 pub mod prelude {
     pub use super::{
-        min_max::MinMax,
+        min_max::{MinAndMax, MinMax, MinMaxOf},
         iter::RectangleIter,
         rectangle::{PosAndSize, RectOf, Rectangle, RectangleWithDefault},
         typedef::*,

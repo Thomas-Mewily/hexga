@@ -18,15 +18,38 @@ pub type MinMax<T, const N: usize>  = MinMaxOf<Vector<T,N>>;
 
 #[math_vec]
 #[repr(C)]
-pub struct MinMaxOf<T> {
+pub struct MinMaxOf<T>(pub T, pub T);
+
+/// The named view of a [`MinMaxOf`]: `bounds.min` and `bounds.max` go through [`Deref`](core::ops::Deref).
+///
+/// Same layout as `MinMaxOf<T>`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(C)]
+pub struct MinAndMax<T> {
     pub min: T,
     pub max: T,
+}
+
+impl<T> core::ops::Deref for MinMaxOf<T> {
+    type Target = MinAndMax<T>;
+    #[inline(always)]
+    fn deref(&self) -> &MinAndMax<T> {
+        // SAFETY: both are `#[repr(C)]` with two `T` fields.
+        unsafe { &*(self as *const Self as *const MinAndMax<T>) }
+    }
+}
+impl<T> core::ops::DerefMut for MinMaxOf<T> {
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut MinAndMax<T> {
+        // SAFETY: both are `#[repr(C)]` with two `T` fields.
+        unsafe { &mut *(self as *mut Self as *mut MinAndMax<T>) }
+    }
 }
 
 impl<T, const N: usize> MinMax<T, N> {
     /// Constructs bounds from corners already ordered on every axis.
     pub const fn new(min: Vector<T, N>, max: Vector<T, N>) -> Self {
-        Self { min, max }
+        Self(min, max)
     }
 
     /// assume the size is valid
@@ -66,7 +89,7 @@ impl<T, const N: usize> From<(Vector<T, N>, Vector<T, N>)> for MinMax<T, N> {
 
 impl<T, const N: usize> From<MinMax<T, N>> for (Vector<T, N>, Vector<T, N>) {
     fn from(bounds: MinMax<T, N>) -> Self {
-        (bounds.min, bounds.max)
+        (bounds.0, bounds.1)
     }
 }
 
