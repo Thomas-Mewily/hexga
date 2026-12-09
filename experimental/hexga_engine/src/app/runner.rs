@@ -169,6 +169,8 @@ where
             // Cheap: the surface is only reconfigured once the window stops resizing, see `settle_surface_if_idle`.
             window.resize_surface();
             self.last_resize = Some(Time::since_launch());
+            // Redraw right away: while the window is dragged, the platform may not wake the loop for anything else.
+            window.request_draw();
         }
         // Reload all the loaded assets. The event is still sent to the app.
         if matches!(ev, AppEventAction::Action(ActionEvent::HotReload)) {
