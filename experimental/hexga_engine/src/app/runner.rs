@@ -98,7 +98,7 @@ where
         }
 
         self.app = Some((self.init)());
-        self.send(AppEvent::Event(AppEventAction::WindowOpen))?;
+        self.send(AppEvent::Event(AppEventAction::Window(WindowEvent::Open)))?;
         self.send(AppEvent::Flow(AppFlow::Resume(zero())))?;
         if let Ok(mut w) = WINDOW.try_get_mut() {
             w.request_draw();
@@ -139,13 +139,13 @@ where
     }
 
     fn event(&mut self, ev: AppEventAction) -> AppResult<Option<AppEventAction>> {
-        if matches!(ev, AppEventAction::WindowResize(_))
+        if matches!(ev, AppEventAction::Window(WindowEvent::Resize(_)))
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
             window.configure_surface();
         }
         // Reload all the loaded assets. The event is still sent to the app.
-        if matches!(ev, AppEventAction::HotReload) {
+        if matches!(ev, AppEventAction::Action(ActionEvent::HotReload)) {
             use hexga::asset::HotReload;
             if let Err(errors) = hexga::asset::Assets.try_hot_reload() {
                 for error in errors {
@@ -154,7 +154,7 @@ where
             }
         }
         // Before the app, so `Input` already sees the event when the app receives it.
-        INPUT.get_mut().handle_event(&ev);
+        let _ = INPUT.get_mut().handle_event(&ev);
         match self.send(AppEvent::Event(ev))? {
             Some(AppEvent::Event(event)) => Ok(Some(event)),
             _ => Ok(None),

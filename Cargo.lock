@@ -1473,6 +1473,7 @@ dependencies = [
  "gilrs",
  "hexga_async",
  "hexga_bit_flags",
+ "hexga_bit_set",
  "hexga_core",
  "hexga_event",
  "hexga_image",
@@ -1639,6 +1640,7 @@ name = "hexga_utils"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga_core",
+ "hexga_event",
  "hexga_time",
  "serde",
 ]

@@ -19,6 +19,7 @@ pub mod prelude {
     pub use super::{WindowAttribute, WindowEvent};
     */
     //pub use super::{WindowEvent};
+    pub use super::event::WindowEvent;
     pub use super::traits::*;
     pub(crate) use super::winit_convert::ExternLibConvert;
 }

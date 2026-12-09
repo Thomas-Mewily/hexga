@@ -3,7 +3,7 @@
 //! The first connected gamepad is the one read. Connect or disconnect one while it runs: the count is printed.
 //! The sticks have a dead zone, so they stay still when released.
 //!
-//! Needs the `engine_controller` feature (enabled by default). Run with `cargo run -p hexga_engine --example controller`
+//! Needs the `gamepad` feature (enabled by default). Run with `cargo run -p hexga_engine --example gamepad`
 use hexga_engine::prelude::*;
 
 /// The colour of a button: its own colour when down, dark grey when up.
@@ -12,7 +12,7 @@ fn lit(down: bool, color: Color) -> Color {
 }
 
 /// A stick as a 2D vector, in `[-1, 1]` on each axis, with a dead zone around the center.
-fn stick(input: &InputState, pad: Option<GamepadId>, x: GamepadAxis, y: GamepadAxis) -> Vec2 {
+fn stick(input: &InputState, pad: Option<GamepadID>, x: GamepadAxis, y: GamepadAxis) -> Vec2 {
     let Some(pad) = pad else {
         return Vec2::ZERO;
     };

@@ -121,12 +121,12 @@ impl ExternLibConvert<MouseButton> for winit::event::MouseButton {
     }
 }
 
-impl ExternLibConvert<Touch> for winit::event::Touch {
-    fn convert(self) -> Touch {
-        Touch {
+impl ExternLibConvert<TouchEvent> for winit::event::Touch {
+    fn convert(self) -> TouchEvent {
+        TouchEvent {
             phase: self.phase.convert(),
             pos: self.location.convert(),
-            id: self.id,
+            id: self.id.into(),
         }
     }
 }

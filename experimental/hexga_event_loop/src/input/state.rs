@@ -6,7 +6,7 @@ pub mod prelude {
 }
 pub mod traits {}
 
-/// The keyboard and the mouse during a frame, built from the app events.
+/// The keyboard, the mouse, the touches and the gamepads during a frame, built from the app events.
 ///
 /// Give it every event with [`Self::handle_event`], and call [`Self::end_frame`] once the frame is done.
 /// Read it with [`ButtonInput`] (for [`KeyCode`] and [`MouseButton`]) and [`MouseInput`].
@@ -15,8 +15,9 @@ pub mod traits {}
 pub struct InputState {
     pub keyboard: Keyboard,
     pub mouse: Mouse,
-    #[cfg(feature = "engine_controller")]
-    pub gamepad: Gamepads,
+    pub touchs: Touchs,
+    #[cfg(feature = "gamepad")]
+    pub gamepads: Gamepads,
 }
 
 impl InputState {
@@ -33,30 +34,50 @@ impl InputState {
         &mut self.mouse
     }
 
-    pub fn handle_event(&mut self, event: &AppEventAction) {
-        match event {
-            AppEventAction::Key(key) => self.keyboard.handle_event(key),
-            AppEventAction::MouseMove(pos) => self.mouse.handle_move(*pos),
-            AppEventAction::MouseFocus(inside) => self.mouse.handle_focus(*inside),
-            AppEventAction::MouseWheel(wheel) => self.mouse.handle_wheel(wheel),
-            AppEventAction::MouseClick(click) => self.mouse.handle_click(*click),
-            #[cfg(feature = "engine_controller")]
-            AppEventAction::Gamepad(event) => self.gamepad.handle_event(event),
-            // The release events won't be received.
-            AppEventAction::WindowFocus(false) => {
-                self.keyboard.release_all();
-                self.mouse.buttons.release_all();
-            }
-            _ => {}
-        }
-    }
+}
 
-    /// Starts the next frame: the current state becomes the previous one, nothing is pressed or released yet.
-    pub fn end_frame(&mut self) {
+/// Starts the next frame of every device.
+impl EndFrame for InputState {
+    fn end_frame(&mut self) {
         self.keyboard.end_frame();
         self.mouse.end_frame();
-        #[cfg(feature = "engine_controller")]
-        self.gamepad.end_frame();
+        self.touchs.end_frame();
+        #[cfg(feature = "gamepad")]
+        self.gamepads.end_frame();
+    }
+}
+
+/// Routes each event to the keyboard, the mouse or the gamepads. Other events are given back.
+impl<'a> EventHandler<&'a AppEventAction> for InputState {
+    type Error = ();
+    fn handle_event(&mut self, event: &'a AppEventAction) -> EventResult<&'a AppEventAction, Self::Error> {
+        match event {
+            AppEventAction::Mouse(mouse) => self.mouse.handle_event(mouse).map(|_| None),
+            AppEventAction::Key(key) => self.keyboard.handle_event(key).map(|_| None),
+            AppEventAction::Touch(touch) => self.touchs.handle_event(touch).map(|_| None),
+            #[cfg(feature = "gamepad")]
+            AppEventAction::Gamepad(event) => self.gamepads.handle_event(event).map(|_| None),
+            // The release events won't be received.
+            AppEventAction::Window(WindowEvent::Focus(false)) => {
+                self.keyboard.release_all();
+                self.mouse.release_all();
+                #[cfg(feature = "gamepad")]
+                self.gamepads.release_all();
+                Ok(Some(event))
+            }
+            _ => Ok(Some(event)),
+        }
+    }
+}
+
+/// Forgets the presses, releases and axis values. Keeps which gamepads are connected, and where the mouse is.
+impl Clear for InputState {
+    fn clear(&mut self) {
+        self.keyboard.clear();
+        self.mouse.clear();
+        self.touchs.clear();
+        #[cfg(feature = "gamepad")]
+        self.gamepads.clear();
     }
 }
 
@@ -164,20 +185,38 @@ mod tests {
     fn losing_the_focus_releases_everything() {
         let mut input = InputState::default();
         input.handle_event(&down(KeyCode::Space));
-        input.handle_event(&AppEventAction::MouseClick(MouseClick { button: MouseButton::Left, state: ButtonState::Down, repeat: ButtonRepeat::NotRepeated }));
+        input.handle_event(&AppEventAction::Mouse(MouseEvent::Click(MouseClick { button: MouseButton::Left, state: ButtonState::Down, repeat: ButtonRepeat::NotRepeated })));
         input.end_frame();
-        input.handle_event(&AppEventAction::WindowFocus(false));
+        input.handle_event(&AppEventAction::Window(WindowEvent::Focus(false)));
         assert!(input.is_released(KeyCode::Space) && input.is_up(KeyCode::Space));
         assert!(input.is_released(MouseButton::Left) && input.is_up(MouseButton::Left));
     }
 
     #[test]
+    fn touches_are_read_during_a_frame() {
+        let mut input = InputState::default();
+        let touch = |phase, id: u64, x| AppEventAction::Touch(TouchEvent { phase, pos: vec2(x, 0.), id: TouchID::from(id) });
+        input.handle_event(&touch(TouchPhase::Begin, 1, 1.));
+        input.handle_event(&touch(TouchPhase::Begin, 2, 2.));
+        assert_eq!(input.touchs.len(), 2);
+        assert_eq!(input.touchs.pressed().count(), 2);
+
+        input.end_frame();
+        input.handle_event(&touch(TouchPhase::End, 1, 3.));
+        assert_eq!(input.touchs.len(), 1);
+        assert_eq!(input.touchs.released().count(), 1);
+
+        input.end_frame();
+        assert_eq!(input.touchs.released().count(), 0);
+    }
+
+    #[test]
     fn mouse_moves_and_scrolls_during_a_frame() {
         let mut input = InputState::default();
-        input.handle_event(&AppEventAction::MouseMove(vec2(10., 20.)));
+        input.handle_event(&AppEventAction::Mouse(MouseEvent::Move(vec2(10., 20.))));
         input.end_frame();
-        input.handle_event(&AppEventAction::MouseMove(vec2(15., 18.)));
-        let wheel = |y| AppEventAction::MouseWheel(MouseWheel { delta: vec2(0., y), phase: TouchPhase::Move });
+        input.handle_event(&AppEventAction::Mouse(MouseEvent::Move(vec2(15., 18.))));
+        let wheel = |y| AppEventAction::Mouse(MouseEvent::Wheel(MouseWheel { delta: vec2(0., y), phase: TouchPhase::Move }));
         input.handle_event(&wheel(1.));
         input.handle_event(&wheel(2.));
         assert_eq!(input.mouse_pos(), vec2(15., 18.));

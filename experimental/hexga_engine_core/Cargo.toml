@@ -15,7 +15,7 @@ categories = ["game-engines", "graphics"]
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "hexga_encoding_derive", "engine_controller",
+            "serde", "serde_rc", "hexga_encoding_derive", "gamepad",
 
             "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl"
@@ -52,7 +52,7 @@ log_env = ["hexga_event_loop/log_env"]
 hot_reload = ["hexga_event_loop/hot_reload"]
 
 # Gamepads: forwarded to `hexga_event_loop`, which reads them with gilrs.
-engine_controller = ["hexga_event_loop/engine_controller"]
+gamepad = ["hexga_event_loop/gamepad"]
 
 [dependencies]
 hexga.workspace = true

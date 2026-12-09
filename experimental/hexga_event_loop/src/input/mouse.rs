@@ -2,7 +2,7 @@ use super::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{Mouse, MouseButton, MouseClick, MouseWheel, TouchPhase};
+    pub use super::{Mouse, MouseButton, MouseClick, MouseEvent, MouseWheel, TouchPhase};
 }
 pub mod traits {
     pub use super::TouchPhaseExtension;
@@ -15,7 +15,18 @@ pub struct MouseWheel {
     pub phase: TouchPhase,
 }
 
-/// A mouse button went down or up, in [`AppEventAction::MouseClick`].
+/// A change of the mouse, received as [`AppEventAction::Mouse`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum MouseEvent {
+    /// The cursor moved to this position, in pixels.
+    Move(Vec2),
+    /// The cursor entered (`true`) or left the window.
+    Focus(bool),
+    Wheel(MouseWheel),
+    Click(MouseClick),
+}
+
+/// A mouse button went down or up, in [`MouseEvent::Click`].
 pub type MouseClick = ButtonEvent<MouseButton>;
 
 /// Describes a button of a mouse controller.
@@ -108,24 +119,44 @@ impl Mouse {
         &mut self.buttons
     }
 
-    pub fn handle_move(&mut self, pos: Vec2) {
-        self.pos = pos;
-    }
-    pub fn handle_wheel(&mut self, wheel: &MouseWheel) {
-        self.wheel += wheel.delta;
-    }
-    pub fn handle_click(&mut self, click: MouseClick) {
-        self.buttons.handle_event(click.button, click.state);
-    }
-    pub fn handle_focus(&mut self, inside: bool) {
-        self.inside = inside;
-    }
 
-    /// Starts the next frame (see [`ButtonManager::end_frame`]).
-    pub fn end_frame(&mut self) {
+}
+
+impl<'a> EventHandler<&'a MouseEvent> for Mouse {
+    type Error = ();
+    fn handle_event(&mut self, event: &'a MouseEvent) -> EventResult<&'a MouseEvent, Self::Error> {
+        match event {
+            MouseEvent::Move(pos) => self.pos = *pos,
+            MouseEvent::Focus(inside) => self.inside = *inside,
+            MouseEvent::Wheel(wheel) => self.wheel += wheel.delta,
+            MouseEvent::Click(click) => {
+                let _ = self.buttons.handle_event(click);
+            }
+        }
+        Ok(None)
+    }
+}
+
+impl ButtonReleaseAll for Mouse {
+    fn release_all(&mut self) {
+        self.buttons.release_all();
+    }
+}
+
+/// Starts the next frame: the position becomes the previous one, and the scroll starts again from zero.
+impl EndFrame for Mouse {
+    fn end_frame(&mut self) {
         self.old_pos = self.pos;
         self.wheel = zero();
         self.buttons.end_frame();
+    }
+}
+
+/// Forgets the button states and the scroll. Keeps the position, and whether the cursor is inside the window.
+impl Clear for Mouse {
+    fn clear(&mut self) {
+        self.wheel = zero();
+        self.buttons.clear();
     }
 }
 

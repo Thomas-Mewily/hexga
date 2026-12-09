@@ -31,7 +31,7 @@ pub mod experimental {
 pub mod prelude {
     pub use super::app::{EventLoop, AppEventLoopPlatform};
     pub use super::EventResult;
-    pub use super::event::{AppEvent, AppEventAction, AppFlow, AppEventCustom};
+    pub use super::event::{ActionEvent, AppEvent, AppEventAction, AppEventCustom, AppFlow, ClipboardEvent, FileEvent};
     pub use super::runner::{AppControlFlow, AppShortcut, EventLoopParam};
     pub use super::theme::AppTheme;
     pub use super::{AppError, AppResult};

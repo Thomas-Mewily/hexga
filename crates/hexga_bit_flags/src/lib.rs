@@ -108,6 +108,16 @@
 //!
 //! \+ some other methods and trait implementations.
 //!
+//! ## Attributes
+//!
+//! The doc comments and the other attributes of the enum and of its variants are kept
+//! (ex: `#[derive(Default)]` with `#[default]`). The derives already added by the macro are skipped.
+//!
+//! ## Serde
+//!
+//! With the `serde` feature, the enum and its flags use the same names, `snake_case` by default.
+//! Choose another format per enum with `#[serde(rename_all = "...")]`, and rename one variant with `#[serde(rename = "...")]`.
+//!
 //! ## Inspiration & Motivation
 //!
 //! This crate was mainly inspired by
@@ -126,21 +136,86 @@ extern crate proc_macro;
 use heck::ToSnakeCase;
 use proc_macro::TokenStream;
 use quote::{ToTokens, format_ident, quote};
-use syn::{Ident, ItemEnum, parse_macro_input};
+use syn::{Attribute, Ident, ItemEnum, LitStr, parse_macro_input};
+
+/// The derives the macro already adds to the enum.
+const DERIVED: [&str; 10] = ["Clone", "Copy", "Debug", "PartialEq", "Eq", "PartialOrd", "Ord", "Hash", "Serialize", "Deserialize"];
+
+/// The value of `#[serde(key = "value")]`, if one of the attributes has it.
+fn serde_value(attrs: &[Attribute], key: &str) -> syn::Result<Option<LitStr>> {
+    let mut found = None;
+    for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
+        attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident(key) {
+                found = Some(meta.value()?.parse::<LitStr>()?);
+                Ok(())
+            } else {
+                Err(meta.error(format!("bit_index only supports `{key}` here")))
+            }
+        })?;
+    }
+    Ok(found)
+}
+
+/// Same naming as serde's `rename_all` on enum variants.
+fn rename(variant: &str, rule: &str) -> Option<String> {
+    let separated = |separator: char| {
+        let mut out = String::new();
+        for (i, c) in variant.char_indices() {
+            if i > 0 && c.is_uppercase() {
+                out.push(separator);
+            }
+            out.push(c.to_ascii_lowercase());
+        }
+        out
+    };
+    Some(match rule {
+        "lowercase" => variant.to_ascii_lowercase(),
+        "UPPERCASE" => variant.to_ascii_uppercase(),
+        "PascalCase" => variant.to_string(),
+        "camelCase" => variant[..1].to_ascii_lowercase() + &variant[1..],
+        "snake_case" => separated('_'),
+        "SCREAMING_SNAKE_CASE" => separated('_').to_ascii_uppercase(),
+        "kebab-case" => separated('-'),
+        "SCREAMING-KEBAB-CASE" => separated('-').to_ascii_uppercase(),
+        _ => return None,
+    })
+}
+
+/// The attributes of the enum to keep: all but `repr` and `serde` (emitted apart), without the derives the macro adds.
+fn kept_enum_attrs(attrs: &[Attribute]) -> syn::Result<Vec<proc_macro2::TokenStream>> {
+    let mut kept = Vec::new();
+    for attr in attrs {
+        if attr.path().is_ident("repr") || attr.path().is_ident("serde") {
+            continue;
+        }
+        if attr.path().is_ident("derive") {
+            let derives = attr.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated)?;
+            let others: Vec<_> = derives.iter().filter(|path| path.segments.last().is_some_and(|s| !DERIVED.contains(&s.ident.to_string().as_str()))).collect();
+            if !others.is_empty() {
+                kept.push(quote! { #[derive(#(#others),*)] });
+            }
+            continue;
+        }
+        kept.push(quote! { #attr });
+    }
+    Ok(kept)
+}
 
 #[allow(unexpected_cfgs)]
 #[cfg(feature = "serde")]
 fn emit_serde_code(
-    repr_type: &Ident, struct_name: &Ident, enum_variants_name: &[Ident],
+    repr_type: &Ident, struct_name: &Ident, enum_variants_name: &[Ident], rename_all: &str, serde_names: &[String],
 ) -> (proc_macro2::TokenStream, proc_macro2::TokenStream, proc_macro2::TokenStream) {
     let helper_struct_name = format_ident!("{}SerdeHelper", struct_name);
 
     // Generate boolean fields for the helper struct
     let helper_fields: Vec<_> = enum_variants_name
         .iter()
-        .map(|variant| {
+        .zip(serde_names)
+        .map(|(variant, name)| {
             let field_name = format_ident!("{}", variant.to_string().to_lowercase());
-            quote! { #field_name: bool }
+            quote! { #[serde(rename = #name)] #field_name: bool }
         })
         .collect();
 
@@ -165,7 +240,7 @@ fn emit_serde_code(
     (
         quote! {
             #[allow(unexpected_cfgs)]
-            #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+            #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize), serde(rename_all = #rename_all))]
         },
         quote! {
             #[allow(unexpected_cfgs)]
@@ -231,7 +306,6 @@ fn emit_serde_code(
             #[allow(unexpected_cfgs)]
             #[cfg(feature = "serde")]
             #[derive(::serde::Serialize, ::serde::Deserialize)]
-            #[serde(rename_all = "snake_case")]
             #[doc(hidden)]
             struct #helper_struct_name {
                 #(#helper_fields,)*
@@ -242,7 +316,7 @@ fn emit_serde_code(
 
 #[allow(unexpected_cfgs)]
 #[cfg(not(feature = "serde"))]
-fn emit_serde_code(_: &Ident, _: &Ident, _: &[Ident]) -> (proc_macro2::TokenStream, proc_macro2::TokenStream, proc_macro2::TokenStream) {
+fn emit_serde_code(_: &Ident, _: &Ident, _: &[Ident], _: &str, _: &[String]) -> (proc_macro2::TokenStream, proc_macro2::TokenStream, proc_macro2::TokenStream) {
     (quote! {}, quote! {}, quote! {})
 }
 
@@ -262,6 +336,20 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let enum_name = &input.ident;
     let struct_name = format_ident!("{enum_name}Flags");
 
+    let enum_attrs = match kept_enum_attrs(&input.attrs) {
+        Ok(attrs) => attrs,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let rename_all = match serde_value(&input.attrs, "rename_all") {
+        Ok(value) => value,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let rename_all_rule = rename_all.as_ref().map_or_else(|| "snake_case".to_string(), LitStr::value);
+    if rename("A", &rename_all_rule).is_none() {
+        return syn::Error::new_spanned(&rename_all, "unknown rename_all format").to_compile_error().into();
+    }
+    let mut serde_names = Vec::new();
+
     let max_bits = match repr_type.to_string().as_str() {
         "u8" => 8,
         "u16" => 16,
@@ -274,6 +362,9 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         let var_ident = &variant.ident;
         let flag_ident = var_ident.clone();
 
+        // The flag constants only get the attributes that make sense on a constant.
+        let const_attrs: Vec<_> = variant.attrs.iter().filter(|attr| ["doc", "allow", "deprecated"].iter().any(|name| attr.path().is_ident(name))).collect();
+
         // Check if the variant has a custom discriminant
         // Can probably be abused `Self::Red | 0b01`
         if let Some((_, expr)) = &variant.discriminant {
@@ -285,6 +376,7 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 _ => {
                     let tt = add_bits_field(expr);
                     struct_composite_const.push(quote! {
+                        #(#const_attrs)*
                         #[allow(non_upper_case_globals)]
                         pub const #flag_ident: #struct_name = #struct_name { _bits_do_not_use_it: #tt };
                     });
@@ -295,7 +387,7 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         }
 
         struct_non_composite_const
-            .push(quote! { pub const #flag_ident: #struct_name = #struct_name { _bits_do_not_use_it: 1 << (#enum_name::#flag_ident as #repr_type) }; });
+            .push(quote! { #(#const_attrs)* pub const #flag_ident: #struct_name = #struct_name { _bits_do_not_use_it: 1 << (#enum_name::#flag_ident as #repr_type) }; });
         enum_variants_name.push(flag_ident.clone());
         let value = quote! {
             #index as #repr_type
@@ -313,7 +405,17 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
             .into();
         }
 
+        let serde_name = match serde_value(&variant.attrs, "rename") {
+            Ok(value) => value,
+            Err(error) => return error.to_compile_error().into(),
+        };
+        serde_names.push(serde_name.as_ref().map_or_else(|| rename(&flag_ident.to_string(), &rename_all_rule).unwrap_or_default(), LitStr::value));
+        let serde_attr = serde_name.filter(|_| cfg!(feature = "serde")).map(|name| quote! { #[cfg_attr(feature = "serde", serde(rename = #name))] });
+        let variant_attrs = variant.attrs.iter().filter(|attr| !attr.path().is_ident("serde"));
+
         enum_variants.push(quote! {
+            #(#variant_attrs)*
+            #serde_attr
             #flag_ident = #value,
         });
 
@@ -425,10 +527,12 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         })
         .collect();
 
-    let (serde_serialize_deserialize, serde_serialize_flags, serde_deserialiaze_flags) = emit_serde_code(&repr_type, &struct_name, &enum_variants_name);
+    let (serde_serialize_deserialize, serde_serialize_flags, serde_deserialiaze_flags) = emit_serde_code(&repr_type, &struct_name, &enum_variants_name, &rename_all_rule, &serde_names);
+    let flags_doc = format!("A set of [`{enum_name}`] flags.");
 
     let output = quote! {
 
+        #(#enum_attrs)*
         #serde_serialize_deserialize
         #[repr(#repr_type)]
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -542,6 +646,7 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         }
 
         #serde_serialize_flags
+        #[doc = #flags_doc]
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
         #visibility struct #struct_name
         {

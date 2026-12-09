@@ -1,11 +1,15 @@
 use super::*;
+use std::{collections::HashSet, mem};
+use std::hash::Hash;
+use std::marker::PhantomData;
+use hexga_event::{EventHandler, EventResult};
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{ButtonAction, ButtonEvolution, ButtonRepeat, ButtonState, ButtonStateEvolution, ButtonToggle};
+    pub use super::{ButtonAction, ButtonEvent, ButtonEvolution, ButtonManager, ButtonRepeat, ButtonState, ButtonStateEvolution, ButtonToggle};
 }
 pub mod traits {
-    pub use super::{ButtonActionInput, ButtonEvolutionExt, ButtonRepeatExt, ButtonStateExt, ButtonToggleExt};
+    pub use super::{ButtonActionInput, ButtonEvolutionExt, ButtonInput, ButtonReleaseAll, ButtonRepeatExt, ButtonSet, ButtonStateExt, ButtonToggleExt, EndFrame, FrameChanges};
 }
 
 pub type ButtonEvolution = PreviousValue<ButtonState>;
@@ -278,6 +282,244 @@ impl<B: Copy, Ctx: ButtonActionInput<B> + ?Sized> Requestable<Ctx> for ButtonAct
             ButtonToggle::Hold => hold,
             ButtonToggle::Toggle => hold && evo.value() != evo.old_value(),
         }
+    }
+}
+
+/// A button (mouse button, gamepad button...) went down or up.
+///
+/// `repeat` is only set by devices that report key-style auto repeat. Otherwise it is [`ButtonRepeat::NotRepeated`].
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct ButtonEvent<B> {
+    pub button: B,
+    pub state: ButtonState,
+    pub repeat: ButtonRepeat,
+}
+impl<B> Has<ButtonState> for ButtonEvent<B> {
+    fn retrieve(&self) -> ButtonState {
+        self.state
+    }
+}
+impl<B> Has<ButtonRepeat> for ButtonEvent<B> {
+    fn retrieve(&self) -> ButtonRepeat {
+        self.repeat
+    }
+}
+
+/// What changed during the frame, for a set of items (buttons, fingers...): the ones down now, and the ones that went down or up during the frame.
+pub trait FrameChanges {
+    /// What the set holds: a button, a finger...
+    type Item;
+    /// Down now.
+    fn down(&self) -> impl Iterator<Item = Self::Item> + '_;
+    /// Went down during the frame.
+    fn pressed(&self) -> impl Iterator<Item = Self::Item> + '_;
+    /// Went up during the frame.
+    fn released(&self) -> impl Iterator<Item = Self::Item> + '_;
+}
+
+/// Releases every button, ex: when the window loses the focus (it won't receive the release events).
+pub trait ButtonReleaseAll {
+    fn release_all(&mut self);
+}
+
+/// Starts the next frame of an input state: the current state becomes the previous one, and nothing is pressed or released yet.
+pub trait EndFrame {
+    fn end_frame(&mut self);
+}
+
+/// Reads the state of buttons during the current frame: keys, mouse buttons, gamepad buttons...
+///
+/// Implemented by the state (`InputState`, `Keyboard`, `Mouse`...) and by a singleton like `Input` in the engine:
+///
+/// ```ignore
+/// if Input.is_pressed(KeyCode::Space) { jump(); }
+/// if Input.is_down(MouseButton::Left) { shoot(); }
+/// ```
+pub trait ButtonInput<B> {
+    /// Down or up now.
+    fn button_state(&self, button: B) -> ButtonState;
+    /// Down or up at the end of the previous frame.
+    fn old_button_state(&self, button: B) -> ButtonState;
+
+    /// Went down during the frame, even if it was released since.
+    fn is_pressed(&self, button: B) -> bool;
+    /// Went up during the frame.
+    fn is_released(&self, button: B) -> bool;
+
+    fn is_down(&self, button: B) -> bool {
+        self.button_state(button).is_down()
+    }
+    fn is_up(&self, button: B) -> bool {
+        self.button_state(button).is_up()
+    }
+    /// Down at the end of the previous frame.
+    fn was_down(&self, button: B) -> bool {
+        self.old_button_state(button).is_down()
+    }
+    /// Up at the end of the previous frame.
+    fn was_up(&self, button: B) -> bool {
+        self.old_button_state(button).is_up()
+    }
+}
+
+/// The set of buttons a [`ButtonManager`] stores: a `HashSet` by default,
+/// or a bit set when the buttons are few and known in advance.
+///
+/// `get(&button)` gives the button when it is in the set.
+pub trait ButtonSet<B>: Default + Clone + Clear + Insert<B> + for<'a> Remove<&'a B> + for<'a> Get<&'a B, Output = B> {
+    /// The buttons in the set.
+    fn buttons(&self) -> impl Iterator<Item = B> + '_;
+}
+
+impl<B> ButtonSet<B> for HashSet<B>
+where
+    B: Copy + Eq + Hash,
+{
+    fn buttons(&self) -> impl Iterator<Item = B> + '_ {
+        self.iter().copied()
+    }
+}
+
+/// The state of a set of buttons (keys, mouse buttons...) during a frame:
+/// the ones down now and at the end of the previous frame, the ones pressed or released during the frame.
+///
+/// Read it with [`ButtonInput`]. [`Self::end_frame`] starts the next frame.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ButtonManager<B, S = HashSet<B>> {
+    /// When repeated, each auto repeated event of a held button also counts as a press.
+    pub(crate) repeat: ButtonRepeat,
+    pub(crate) down: S,
+    pub(crate) old_down: S,
+    pub(crate) pressed: S,
+    pub(crate) released: S,
+    pub(crate) button: PhantomData<B>,
+}
+
+impl<B, S: Default> Default for ButtonManager<B, S> {
+    fn default() -> Self {
+        Self::new(ButtonRepeat::NotRepeated)
+    }
+}
+
+impl<B, S: Default> ButtonManager<B, S> {
+    pub fn new(repeat: ButtonRepeat) -> Self {
+        Self {
+            repeat,
+            down: ___(),
+            old_down: ___(),
+            pressed: ___(),
+            released: ___(),
+            button: PhantomData,
+        }
+    }
+}
+
+impl<B, S> ButtonManager<B, S>
+where
+    B: Copy,
+    S: ButtonSet<B>,
+{
+
+    pub fn evolution(&self, button: B) -> ButtonEvolution {
+        PreviousValue::new(self.button_state(button), self.old_button_state(button))
+    }
+}
+
+impl<B, S> ButtonInput<B> for ButtonManager<B, S>
+where
+    B: Copy,
+    S: ButtonSet<B>,
+{
+    fn button_state(&self, button: B) -> ButtonState {
+        self.down.get(&button).is_some().into()
+    }
+    fn old_button_state(&self, button: B) -> ButtonState {
+        self.old_down.get(&button).is_some().into()
+    }
+    fn is_pressed(&self, button: B) -> bool {
+        self.pressed.get(&button).is_some()
+    }
+    fn is_released(&self, button: B) -> bool {
+        self.released.get(&button).is_some()
+    }
+}
+
+/// Handles a button going down or up. The event's `repeat` is ignored: the manager keeps its own repeat setting.
+impl<'a, B, S> EventHandler<&'a ButtonEvent<B>> for ButtonManager<B, S>
+where
+    B: Copy,
+    S: ButtonSet<B>,
+{
+    type Error = ();
+    fn handle_event(&mut self, event: &'a ButtonEvent<B>) -> EventResult<&'a ButtonEvent<B>, Self::Error> {
+        match event.state {
+            ButtonState::Up => {
+                if self.down.remove(&event.button).is_some() {
+                    self.released.insert(event.button, ());
+                }
+            }
+            ButtonState::Down => {
+                if self.repeat.is_repeated() || self.down.get(&event.button).is_none() {
+                    self.pressed.insert(event.button, ());
+                }
+                self.down.insert(event.button, ());
+            }
+        }
+        Ok(None)
+    }
+}
+
+impl<B, S> ButtonReleaseAll for ButtonManager<B, S>
+where
+    B: Copy,
+    S: ButtonSet<B>,
+{
+    fn release_all(&mut self) {
+        for button in self.down.buttons() {
+            self.released.insert(button, ());
+        }
+        self.down.clear();
+    }
+}
+
+/// The buttons, read through [`FrameChanges`].
+impl<B, S> FrameChanges for ButtonManager<B, S>
+where
+    B: Copy,
+    S: ButtonSet<B>,
+{
+    type Item = B;
+    fn down(&self) -> impl Iterator<Item = B> + '_ {
+        self.down.buttons()
+    }
+    fn pressed(&self) -> impl Iterator<Item = B> + '_ {
+        self.pressed.buttons()
+    }
+    fn released(&self) -> impl Iterator<Item = B> + '_ {
+        self.released.buttons()
+    }
+}
+
+impl<B, S> EndFrame for ButtonManager<B, S>
+where
+    B: Copy,
+    S: ButtonSet<B>,
+{
+    fn end_frame(&mut self) {
+        self.old_down.clone_from(&self.down);
+        self.pressed.clear();
+        self.released.clear();
+    }
+}
+
+/// Forgets every press, release and down state. The repeat setting is kept.
+impl<B, S: Clear> Clear for ButtonManager<B, S> {
+    fn clear(&mut self) {
+        self.down.clear();
+        self.old_down.clear();
+        self.pressed.clear();
+        self.released.clear();
     }
 }
 

@@ -15,7 +15,7 @@ categories = ["asynchronous", "game-development"]
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "log_env", "hot_reload", "engine_controller", #"hexga_encoding_derive"
+            "serde", "serde_rc", "log_env", "hot_reload", "gamepad", #"hexga_encoding_derive"
           ]
 
 
@@ -39,13 +39,14 @@ log_env = ["hexga_core/log_env"]
 hot_reload = ["dep:subsecond", "dep:dioxus-devtools"]
 
 # Gamepads with gilrs: the events are `AppEventAction::Gamepad`, and `Input` reads their buttons and axes.
-engine_controller = ["dep:gilrs"]
+gamepad = ["dep:gilrs"]
 
 #hexga_encoding_derive = ["hexga_math/hexga_encoding_derive"]
 
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
 hexga_bit_flags.workspace = true
+hexga_bit_set.workspace = true
 hexga_math.workspace = true
 hexga_utils.workspace = true
 hexga_event.workspace = true
@@ -64,6 +65,6 @@ console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2"
 
 
-# Gamepads, through `engine_controller`. gilrs has no wasm backend.
+# Gamepads, through `gamepad`. gilrs has no wasm backend.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 gilrs = { version = "0.11.2", optional = true }

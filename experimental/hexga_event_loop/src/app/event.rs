@@ -8,20 +8,24 @@ impl<E> AsyncEvent for E where E: Async {}
 pub enum AppEventAction {
     Key(KeyEvent),
     KeyModifiers(KeyModifiersFlags),
-
-    MouseMove(Vec2),
-    MouseFocus(bool),
-    MouseWheel(MouseWheel),
-    MouseClick(MouseClick),
-
-    Theme(AppTheme),
-
-    Touch(Touch),
-
-    /// A gamepad was connected or disconnected, or one of its buttons or axes changed (feature `engine_controller`).
-    #[cfg(feature = "engine_controller")]
+    Mouse(MouseEvent),
+    Touch(TouchEvent),
+    /// A gamepad was connected or disconnected, or one of its buttons or axes changed (feature `gamepad`).
+    #[cfg(feature = "gamepad")]
     Gamepad(GamepadEvent),
 
+    Theme(AppTheme),
+    /// The user asks the app to do something, ex: with a shortcut.
+    Action(ActionEvent),
+    Clipboard(ClipboardEvent),
+    File(FileEvent),
+    Window(WindowEvent),
+}
+
+
+/// Something the user asks the app to do, ex: with a shortcut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ActionEvent {
     /// User want to undo
     Undo,
     /// User want to redo
@@ -43,40 +47,68 @@ pub enum AppEventAction {
     /// Hot reload the assets
     HotReload,
 
-    // The comment was taken from the notan codebase
+    // Todo: SaveAs(Path) ??? should take a path ?
+    // GetPath : Get the current item path ? Absolute ? Relative ?
+}
+
+// The comment was taken from the notan codebase
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ClipboardEvent {
     /// Text cut to the clipboard
-    ClipboardCut,
+    Cut,
     /// Text pasted from the clipboard
-    ClipboardPaste(String),
+    Paste(String),
     /// Need to copy the text/image/selection to the clipboard
-    ClipboardCopy,
+    Copy,
+}
 
-    FileDrop(PathBuf),
-    FileHover(PathBuf),
-    FileHoveredCancel,
-
-    // Window:
-    /// The window was resized
-    WindowResize(Vec2i),
-    /// The window was moved
-    WindowMove(Vec2i),
-    /// The window is open
-    WindowOpen,
-    /// The window will be closed
-    WindowClose,
-    /// The window has been destroyed
-    WindowDestroy,
-    /// Toggle the window fullscreen
-    WindowToggleFullScreen,
-    /// The window gain/lose focus
-    WindowFocus(bool),
-    //MouseClick(MouseClick),
-    //Custom(Ev),
+/// A file dragged over the window.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum FileEvent {
+    Drop(PathBuf),
+    Hover(PathBuf),
+    HoveredCancel,
 }
 
 impl From<KeyEvent> for AppEventAction {
-    fn from(key: KeyEvent) -> Self {
-        Self::Key(key)
+    fn from(event: KeyEvent) -> Self {
+        Self::Key(event)
+    }
+}
+impl From<MouseEvent> for AppEventAction {
+    fn from(event: MouseEvent) -> Self {
+        Self::Mouse(event)
+    }
+}
+impl From<TouchEvent> for AppEventAction {
+    fn from(event: TouchEvent) -> Self {
+        Self::Touch(event)
+    }
+}
+#[cfg(feature = "gamepad")]
+impl From<GamepadEvent> for AppEventAction {
+    fn from(event: GamepadEvent) -> Self {
+        Self::Gamepad(event)
+    }
+}
+impl From<ActionEvent> for AppEventAction {
+    fn from(event: ActionEvent) -> Self {
+        Self::Action(event)
+    }
+}
+impl From<ClipboardEvent> for AppEventAction {
+    fn from(event: ClipboardEvent) -> Self {
+        Self::Clipboard(event)
+    }
+}
+impl From<FileEvent> for AppEventAction {
+    fn from(event: FileEvent) -> Self {
+        Self::File(event)
+    }
+}
+impl From<WindowEvent> for AppEventAction {
+    fn from(event: WindowEvent) -> Self {
+        Self::Window(event)
     }
 }
 

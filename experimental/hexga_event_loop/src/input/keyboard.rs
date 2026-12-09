@@ -24,23 +24,6 @@ impl Default for Keyboard {
 }
 
 impl Keyboard {
-    pub fn handle_event(&mut self, ev: &KeyEvent) {
-        if ev.repeat.is_not_repeated() {
-            self.key.handle_event(ev.code, ev.state);
-        }
-        self.key_repeated.handle_event(ev.code, ev.state);
-    }
-
-    /// Starts the next frame (see [`ButtonManager::end_frame`]).
-    pub fn end_frame(&mut self) {
-        self.key.end_frame();
-        self.key_repeated.end_frame();
-    }
-    /// Releases every key, ex: when the window loses the focus.
-    pub fn release_all(&mut self) {
-        self.key.release_all();
-        self.key_repeated.release_all();
-    }
 
     pub fn keys(&self) -> &KeyCodeManager {
         &self.key
@@ -70,6 +53,41 @@ impl Keyboard {
         } else {
             &mut self.key
         }
+    }
+}
+
+impl<'a> EventHandler<&'a KeyEvent> for Keyboard {
+    type Error = ();
+    fn handle_event(&mut self, ev: &'a KeyEvent) -> EventResult<&'a KeyEvent, Self::Error> {
+        let button = ButtonEvent { button: ev.code, state: ev.state, repeat: ev.repeat };
+        if ev.repeat.is_not_repeated() {
+            let _ = self.key.handle_event(&button);
+        }
+        let _ = self.key_repeated.handle_event(&button);
+        Ok(None)
+    }
+}
+
+impl ButtonReleaseAll for Keyboard {
+    fn release_all(&mut self) {
+        self.key.release_all();
+        self.key_repeated.release_all();
+    }
+}
+
+/// Starts the next frame of every key.
+impl EndFrame for Keyboard {
+    fn end_frame(&mut self) {
+        self.key.end_frame();
+        self.key_repeated.end_frame();
+    }
+}
+
+/// Forgets the presses, releases and down states of every key.
+impl Clear for Keyboard {
+    fn clear(&mut self) {
+        self.key.clear();
+        self.key_repeated.clear();
     }
 }
 

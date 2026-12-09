@@ -472,8 +472,10 @@ where
             },
             proxy,
             param,
-            #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
+            #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
             gamepads: crate::input::InternalGamepads::new(),
+            #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+            gamepad_events: Vec::new(),
         };
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -508,8 +510,11 @@ where
     proxy: AppProxy<CustomEvent>,
     param: EventLoopParam,
     /// `None` when gilrs can't start.
-    #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
     gamepads: Option<crate::input::InternalGamepads>,
+    /// Empty between two polls, kept to reuse its allocation.
+    #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+    gamepad_events: Vec<crate::input::GamepadEvent>,
 }
 
 impl<A, CustomEvent> AppSendEvent<AppEventAction> for AppRunner<A, CustomEvent>
@@ -569,7 +574,7 @@ where
                     }
                     k.modifiers = self.state.key_modifiers;
                 }
-                AppEventAction::WindowClose => {
+                AppEventAction::Window(WindowEvent::Close) => {
                     active.exit();
                 }
                 _ => {}
@@ -585,55 +590,55 @@ where
                 AppEventAction::Key(k) => {
                     if k.is_down() && k.is_not_repeated() {
                         if self.param.shortcut.exit.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::WindowClose);
+                            let _ = self.send_event(AppEventAction::Window(WindowEvent::Close));
                         }
                         if self.param.shortcut.copy.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::ClipboardCopy);
+                            let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Copy));
                         }
                         if self.param.shortcut.paste.is_requested_in(&k)
                             && let Some(txt) = self.state.get_clipboard()
                         {
-                            let _ = self.send_event(AppEventAction::ClipboardPaste(txt));
+                            let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Paste(txt)));
                         }
                         if self.param.shortcut.cut.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::ClipboardCut);
+                            let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Cut));
                         }
                         // `F5` also matches `Control + F5`: Hot Reload takes priority.
                         if self.param.shortcut.hot_reload.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::HotReload);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::HotReload));
                         } else if self.param.shortcut.reload.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::Reload);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::Reload));
                         }
                         if self.param.shortcut.fullscreen.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::WindowToggleFullScreen);
+                            let _ = self.send_event(AppEventAction::Window(WindowEvent::ToggleFullScreen));
                         }
                         if self.param.shortcut.open.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::Open);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::Open));
                         }
                         // `Control + S` also matches `Control + Shift + S`: Save As takes priority.
                         if self.param.shortcut.save_as.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::SaveAs);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::SaveAs));
                         } else if self.param.shortcut.save.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::Save);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::Save));
                         }
                         if self.param.shortcut.new.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::New);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::New));
                         }
                         if self.param.shortcut.print.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::Print);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::Print));
                         }
                         if self.param.shortcut.search.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::Search);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::Search));
                         }
                         if self.param.shortcut.undo.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::Undo);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::Undo));
                         }
                         if self.param.shortcut.redo.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::Redo);
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::Redo));
                         }
                     }
                 }
-                AppEventAction::ClipboardPaste(txt) => {
+                AppEventAction::Clipboard(ClipboardEvent::Paste(txt)) => {
                     let key_event = KeyEvent {
                         code: KeyCode::Unknow(KeyCodeNative::Unknow),
                         state: KeyState::Down,
@@ -678,14 +683,19 @@ where
     CustomEvent: AsyncEvent,
 {
     /// Sends the gamepad events received since the last poll, before the update.
-    #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
     fn poll_gamepads(&mut self, active: &WinitEventLoopActive) {
         let Some(gamepads) = &mut self.gamepads else {
             return;
         };
-        for event in gamepads.poll() {
+        self.gamepad_events.clear();
+        gamepads.poll_in(&mut self.gamepad_events);
+        // By index: each event is copied out, so `self` isn't borrowed while `self.event` runs.
+        for i in 0..self.gamepad_events.len() {
+            let event = self.gamepad_events[i];
             self.event(active, AppEventAction::Gamepad(event));
         }
+        self.gamepad_events.clear();
     }
 }
 
@@ -707,7 +717,7 @@ where
     }
 
     fn about_to_wait(&mut self, active: &WinitEventLoopActive) {
-        #[cfg(all(feature = "engine_controller", not(target_arch = "wasm32")))]
+        #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
         self.poll_gamepads(active);
 
         let time = Time::since_launch();
@@ -726,16 +736,16 @@ where
     fn window_event(&mut self, active: &WinitEventLoopActive, window_id: winit::window::WindowId, event: WinitWindowEvent) {
         match event {
             WinitWindowEvent::Moved(pos) => {
-                self.event(active, AppEventAction::WindowMove(pos.convert()));
+                self.event(active, AppEventAction::Window(WindowEvent::Move(pos.convert())));
             }
             WinitWindowEvent::Resized(size) => {
-                self.event(active, AppEventAction::WindowResize(size.convert()));
+                self.event(active, AppEventAction::Window(WindowEvent::Resize(size.convert())));
             }
             WinitWindowEvent::CloseRequested => {
-                self.event(active, AppEventAction::WindowClose);
+                self.event(active, AppEventAction::Window(WindowEvent::Close));
             }
             WinitWindowEvent::Destroyed => {
-                self.event(active, AppEventAction::WindowDestroy);
+                self.event(active, AppEventAction::Window(WindowEvent::Destroy));
             }
             WinitWindowEvent::KeyboardInput {
                 device_id: _,
@@ -763,45 +773,45 @@ where
             WinitWindowEvent::CloseRequested => {}
             WinitWindowEvent::Destroyed => {}
             WinitWindowEvent::DroppedFile(path_buf) => {
-                self.event(active, AppEventAction::FileDrop(path_buf));
+                self.event(active, AppEventAction::File(FileEvent::Drop(path_buf)));
             }
             WinitWindowEvent::HoveredFile(path_buf) => {
-                self.event(active, AppEventAction::FileHover(path_buf));
+                self.event(active, AppEventAction::File(FileEvent::Hover(path_buf)));
             }
             WinitWindowEvent::HoveredFileCancelled => {
-                self.event(active, AppEventAction::FileHoveredCancel);
+                self.event(active, AppEventAction::File(FileEvent::HoveredCancel));
             }
             WinitWindowEvent::Focused(focus) => {
-                self.event(active, AppEventAction::WindowFocus(focus));
+                self.event(active, AppEventAction::Window(WindowEvent::Focus(focus)));
             }
             //WinitWindowEvent::ModifiersChanged(modifiers) => { self.event(active, AppEvent::KeyModifiers(modifiers.into())); },
             WinitWindowEvent::Ime(ime) => {}
             WinitWindowEvent::CursorMoved { device_id, position } => {
-                self.event(active, AppEventAction::MouseMove(position.convert()));
+                self.event(active, AppEventAction::Mouse(MouseEvent::Move(position.convert())));
             }
             WinitWindowEvent::CursorEntered { device_id } => {
-                self.event(active, AppEventAction::MouseFocus(true));
+                self.event(active, AppEventAction::Mouse(MouseEvent::Focus(true)));
             }
             WinitWindowEvent::CursorLeft { device_id } => {
-                self.event(active, AppEventAction::MouseFocus(false));
+                self.event(active, AppEventAction::Mouse(MouseEvent::Focus(false)));
             }
             WinitWindowEvent::MouseWheel { device_id, delta, phase } => {
                 self.event(
                     active,
-                    AppEventAction::MouseWheel(MouseWheel {
+                    AppEventAction::Mouse(MouseEvent::Wheel(MouseWheel {
                         delta: delta.convert(),
                         phase: phase.convert(),
-                    }),
+                    })),
                 );
             }
             WinitWindowEvent::MouseInput { device_id, state, button } => {
                 self.event(
                     active,
-                    AppEventAction::MouseClick(MouseClick {
+                    AppEventAction::Mouse(MouseEvent::Click(MouseClick {
                         button: button.convert(),
                         state: state.convert(),
                         repeat: ButtonRepeat::NotRepeated,
-                    }),
+                    })),
                 );
             }
             // macOS and iOS specific

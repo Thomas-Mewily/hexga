@@ -31,5 +31,6 @@ serde_rc = ["serde/rc"]
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
 hexga_time.workspace = true
+hexga_event.workspace = true
 
 serde = { version = "1.0.0", features = ["derive"], optional = true }

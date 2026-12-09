@@ -33,9 +33,9 @@ pub use touch::*;
 mod action;
 pub use action::*;
 
-#[cfg(feature = "engine_controller")]
+#[cfg(feature = "gamepad")]
 mod gamepad;
-#[cfg(feature = "engine_controller")]
+#[cfg(feature = "gamepad")]
 pub use gamepad::*;
 
 pub mod prelude {
@@ -44,8 +44,8 @@ pub mod prelude {
         clipboard::prelude::*, event::prelude::*, input_trait::prelude::*, key::prelude::*, keyboard::prelude::*, keycode::prelude::*, mouse::prelude::*, state::prelude::*,
         touch::prelude::*, action::prelude::*,
     };
-    #[cfg(feature = "engine_controller")]
-    pub use super::gamepad::{GamepadAxis, GamepadAxisEvent, GamepadButton, GamepadButtonEvent, GamepadEvent, GamepadEventKind, GamepadId};
+    #[cfg(feature = "gamepad")]
+    pub use super::gamepad::{GamepadAxis, GamepadAxisEvent, GamepadButton, GamepadButtonEvent, GamepadEvent, GamepadEventKind, GamepadID};
 }
 
 pub mod traits {
