@@ -84,7 +84,7 @@ impl<T, const N: usize> Vector<T, N> {
     where
         T: Number,
     {
-        self.iter().fold(T::ONE, |a, b| a * (*b).max_partial(T::ZERO))
+        self.0.iter().fold(T::ONE, |a, b| a * (*b).max_partial(T::ZERO))
     }
     /// Will always be >= 0.
     ///
@@ -94,9 +94,9 @@ impl<T, const N: usize> Vector<T, N> {
         T: Integer,
     {
         if T::PRIMITIVE_TYPE.is_integer_unsigned() {
-            self.iter().map(|v| v.to_usize()).product()
+            self.0.iter().map(|v| v.to_usize()).product()
         } else {
-            self.iter().fold(usize::ONE, |a, b| a * (*b).max_partial(T::ZERO).to_usize())
+            self.0.iter().fold(usize::ONE, |a, b| a * (*b).max_partial(T::ZERO).to_usize())
         }
     }
 
@@ -108,7 +108,7 @@ impl<T, const N: usize> Vector<T, N> {
         T: Integer,
     {
         let mut area = 1usize;
-        for v in self.iter() {
+        for v in self.0.iter() {
             if T::PRIMITIVE_TYPE.is_integer_signed() && v < &T::ZERO {
                 return None;
             }

@@ -67,7 +67,8 @@ impl Drawable for GMesh {
 /// To place it elsewhere, draw its [`GetGpuTexture::gpu_texture`] with a [`DrawQuad`].
 impl<C> Drawable for GpuImage<C>
 where
-    C: GpuPixel,
+    C: IColor<ToRgba<u8> = RgbaU8>,
+    u8: CastRangeFrom<C::Component>,
 {
     fn draw_in<R>(&self, renderer: &mut R)
     where

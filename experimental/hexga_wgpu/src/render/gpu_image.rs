@@ -4,20 +4,6 @@ use hexga::spatial::{GridView, GridViewMut};
 use std::cell::RefCell;
 use std::ops::{Index, IndexMut};
 
-/// A pixel a [`GpuImage`] can show: it is converted to 8 bits rgba to fill its texture.
-pub trait GpuPixel {
-    fn to_gpu_pixel(&self) -> RgbaU8;
-}
-impl<C> GpuPixel for C
-where
-    C: IColor<ToRgba<u8> = RgbaU8>,
-    u8: CastRangeFrom<C::Component>,
-{
-    fn to_gpu_pixel(&self) -> RgbaU8 {
-        self.to_rgba_u8()
-    }
-}
-
 /// What changed in a [`GpuImage`] since its texture was updated for the last time.
 ///
 /// Like a dirty flag, but it remembers where: only this part is uploaded to the gpu.
@@ -227,7 +213,8 @@ impl<C> GpuImage<C> {
 
 impl<C> GpuImage<C>
 where
-    C: GpuPixel,
+    C: IColor<ToRgba<u8> = RgbaU8>,
+    u8: CastRangeFrom<C::Component>,
 {
     /// Uploads what changed to the texture, so the next draw doesn't have to. The texture is created the first time, and
     /// again if the size of the image changed: the gpu must be initialized.
@@ -241,7 +228,7 @@ where
         if !up_to_date_size {
             let pixels = match size.area_usize() {
                 0 => vec![RgbaU8::new(0, 0, 0, 0)],
-                _ => self.image.values().iter().map(GpuPixel::to_gpu_pixel).collect(),
+                _ => self.image.values().iter().map(|pixel| pixel.to_rgba_u8()).collect(),
             };
             let rgba = ImageOf::<RgbaU8>::from_vec(texture_size, pixels).expect("one pixel for each position");
             gpu.texture = Some(GpuTexture::from(&rgba));
@@ -258,7 +245,7 @@ where
         let mut pixels = Vec::with_capacity(region.size.area_usize());
         for y in (region.pos.y..region.pos.y + region.size.y).rev() {
             for x in region.pos.x..region.pos.x + region.size.x {
-                pixels.push(self.image[vec2i(x, y)].to_gpu_pixel());
+                pixels.push(self.image[vec2i(x, y)].to_rgba_u8());
             }
         }
         let texture = gpu.texture.as_ref().expect("the texture exists with the right size");
@@ -272,7 +259,8 @@ where
 /// The same texture while the image keeps its size: drawing it doesn't create anything.
 impl<C> GetGpuTexture for GpuImage<C>
 where
-    C: GpuPixel,
+    C: IColor<ToRgba<u8> = RgbaU8>,
+    u8: CastRangeFrom<C::Component>,
 {
     fn gpu_texture(&self) -> GpuTexture {
         self.update();

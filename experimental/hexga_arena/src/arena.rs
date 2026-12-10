@@ -33,7 +33,7 @@ where
             .field("used", &used)
             .field("capacity", &cap)
             .field("used %", &format_args!("{:.1}%", used_pourcent * 100.0))
-            .field("nb_entry", &self.arenas.iter().count())
+            .field("nb_entry", &(&self.arenas).into_iter().count())
             .finish()
     }
 }

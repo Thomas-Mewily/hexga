@@ -21,7 +21,7 @@ pub use gpu_image::*;
 
 pub mod prelude {
     pub use super::sampler::{Sampler, SamplerAddress, SamplerFilter};
-    pub use super::gpu_image::{DirtyRegion, GpuImage, GpuPixel};
+    pub use super::gpu_image::{DirtyRegion, GpuImage};
     pub use super::render_target::RenderTarget;
     pub use super::sampled::Sampled;
     pub use super::texture::Texture;

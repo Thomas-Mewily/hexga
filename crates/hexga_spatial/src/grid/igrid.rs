@@ -97,7 +97,7 @@ pub trait IGrid<T, Idx, const N: usize> :
     fn try_from_vec<P>(size: P, values: Vec<T, Self::Allocator>) -> Result<Self, GridErrorOf<Idx,N>> where P: Into<Vector<Idx,N>>
     {
         let size = size.into();
-        if size.iter().any(|dimension| *dimension < Idx::ZERO)
+        if size.0.iter().any(|dimension| *dimension < Idx::ZERO)
         {
             return Err(GridErrorOf::NegativeSize(size));
         }
