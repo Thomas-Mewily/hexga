@@ -57,7 +57,8 @@ pub trait IGrid<T, Idx, const N: usize> :
     + GetMut<Vector<Idx,N>,Output = T> + TryGetMut<Vector<Idx,N>,Output = T> + GetManyMut<Vector<Idx,N>,Output=T>
     + IndexMut<Vector<Idx,N>, Output = T>
 
-    + Map<Item=T> + MapInto<Item=T>
+    + Map<Item=T> + MapInto<Item=T> + MapZip + MapZipInto
+    + ParMap + ParMapInto + ParMapZip + ParMapZipInto
 
     + Sized
     where Idx: Integer
@@ -164,8 +165,9 @@ pub trait IGrid<T, Idx, const N: usize> :
     }
 
     /// Create a grid from a function in parallel using the default allocator.
-    #[cfg(feature = "rayon")]
-    fn from_fn_par<P, F>(size: P, f: F) -> Self
+    ///
+    /// Without the `rayon` feature, it is [`Self::from_fn`].
+    fn par_from_fn<P, F>(size: P, f: F) -> Self
     where
         F: Fn(P) -> T + Sync,
         P: Into<Vector<Idx, N>>,
@@ -174,14 +176,16 @@ pub trait IGrid<T, Idx, const N: usize> :
         Idx: Sync,
         Self::Allocator: Default,
     {
-        Self::from_fn_par_in(size, f, Self::Allocator::default())
+        Self::par_from_fn_in(size, f, Self::Allocator::default())
     }
 
     /// Create a grid from a function in parallel using the supplied allocator.
     ///
     /// Parallel generation uses a temporary buffer before moving the values into the grid.
+    ///
+    /// Without the `rayon` feature, it is [`Self::from_fn_in`].
     #[cfg(feature = "rayon")]
-    fn from_fn_par_in<P, F>(size: P, f: F, allocator: Self::Allocator) -> Self
+    fn par_from_fn_in<P, F>(size: P, f: F, allocator: Self::Allocator) -> Self
     where
         F: Fn(P) -> T + Sync,
         P: Into<Vector<Idx, N>>,
@@ -199,6 +203,21 @@ pub trait IGrid<T, Idx, const N: usize> :
         let mut values = Vec::with_capacity_in(area, allocator);
         values.extend(generated);
         Self::try_from_vec(size, values).unwrap()
+    }
+
+    /// Create a grid from a function in parallel using the supplied allocator.
+    ///
+    /// Without the `rayon` feature, it is [`Self::from_fn_in`].
+    #[cfg(not(feature = "rayon"))]
+    fn par_from_fn_in<P, F>(size: P, f: F, allocator: Self::Allocator) -> Self
+    where
+        F: Fn(P) -> T + Sync,
+        P: Into<Vector<Idx, N>>,
+        Vector<Idx, N>: Into<P>,
+        T: Send,
+        Idx: Sync,
+    {
+        Self::from_fn_in(size, f, allocator)
     }
 
     fn new(size: Vector<Idx, N>) -> Self

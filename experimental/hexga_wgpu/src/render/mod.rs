@@ -13,8 +13,12 @@ pub use texture::*;
 mod render_target;
 pub use render_target::*;
 
+mod gpu_image;
+pub use gpu_image::*;
+
 pub mod prelude {
     pub use super::sampler::{Sampler, SamplerAddress, SamplerFilter};
+    pub use super::gpu_image::{DirtyRegion, GpuImage, GpuPixel};
     pub use super::render_target::RenderTarget;
     pub use super::texture::Texture;
     pub use super::surface::{GpuSurface, GpuSurfaceConfigured};

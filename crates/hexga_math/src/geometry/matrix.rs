@@ -762,6 +762,11 @@ impl<T, const ROW: usize, const COL: usize> MapZipInto for Matrix<T, ROW, COL> {
         }))
     }
 }
+// A matrix is too small to be worth many threads: the regular maps.
+impl<T, const ROW: usize, const COL: usize> ParMap for Matrix<T, ROW, COL> {}
+impl<T, const ROW: usize, const COL: usize> ParMapInto for Matrix<T, ROW, COL> {}
+impl<T, const ROW: usize, const COL: usize> ParMapZip for Matrix<T, ROW, COL> {}
+impl<T, const ROW: usize, const COL: usize> ParMapZipInto for Matrix<T, ROW, COL> {}
 impl<T, const N: usize> MatrixSquare<T, N>
 where
     T: Float,

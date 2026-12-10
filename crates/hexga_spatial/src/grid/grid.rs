@@ -207,7 +207,9 @@ where
     }
 }
 /// Zips over the intersection of the grids: the result size is the component-wise min of all the sizes.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone + Default> MapZip for GridOf<T, Idx, N, B, F, S, A>
+///
+/// Zipping no grid (`M == 0`) doesn't compile: there is no allocator to give to an empty grid.
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> MapZip for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
     B: GridBijection<Idx, N>,
@@ -220,7 +222,9 @@ where
     }
 }
 /// Zips over the intersection of the grids: the result size is the component-wise min of all the sizes.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone + Default> MapZipInto for GridOf<T, Idx, N, B, F, S, A>
+///
+/// Zipping no grid (`M == 0`) doesn't compile: there is no allocator to give to an empty grid.
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> MapZipInto for GridOf<T, Idx, N, B, F, S, A>
 where
     Idx: Integer,
     B: GridBijection<Idx, N>,
@@ -229,21 +233,128 @@ where
     where
         Func: FnMut([T; M]) -> R,
     {
-        if M == 0 {
-            return ___();
-        }
-        let sizes = this.each_ref().map(|g| g.size);
-        let size = sizes.iter().fold(sizes[0], |a, b| a.map_with(*b, |a, b| if b < a { b } else { a }));
-
+        let (size, sizes) = Self::zip_size(&this);
         if sizes.iter().all(|s| *s == size) {
             // Same layout everywhere: zip the storage directly.
+            let allocator = this[0].values.allocator().clone();
+            let mut iters = this.map(|g| g.values.into_iter());
+            let mut values = Vec::with_capacity_in(size.area_usize(), allocator);
+            for _ in 0..size.area_usize() {
+                values.push(f(core::array::from_fn(|i| iters[i].next().expect("the grids have the same size"))));
+            }
             return GridOf {
                 size,
-                values: <Vec<T, A> as MapZipInto>::map_zip_into(this.map(|g| g.values), f),
+                values,
                 marker: PhantomData,
             };
         }
+        Self::zip_different_sizes(this, size, sizes, f)
+    }
+}
 
+/// Like [`MapZip`], the storage of the grids is zipped on many threads when the grids have the same size.
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMap for GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+{
+    fn par_map<Func>(mut self, f: Func) -> Self
+    where
+        Func: Fn(T) -> T + Sync,
+        T: Send,
+    {
+        self.values = self.values.par_map(f);
+        self
+    }
+}
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMapInto for GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+{
+    fn par_map_into<Func, R>(self, f: Func) -> Self::WithType<R>
+    where
+        Func: Fn(T) -> R + Sync,
+        R: Send,
+        T: Send,
+    {
+        GridOf {
+            size: self.size,
+            values: self.values.par_map_into(f),
+            marker: PhantomData,
+        }
+    }
+}
+impl<T: Copy + Sync, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMapInto for &GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+{
+    fn par_map_into<Func, R>(self, f: Func) -> Self::WithType<R>
+    where
+        Func: Fn(T) -> R + Sync,
+        R: Send,
+        T: Send,
+    {
+        GridOf {
+            size: self.size,
+            values: (&self.values).par_map_into(f),
+            marker: PhantomData,
+        }
+    }
+}
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMapZip for GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+    B: GridBijection<Idx, N>,
+{
+    fn par_map_zip<Func, const M: usize>(this: [Self; M], f: Func) -> Self
+    where
+        Func: Fn([T; M]) -> T + Sync,
+        T: Send,
+    {
+        Self::par_map_zip_into(this, f)
+    }
+}
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMapZipInto for GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+    B: GridBijection<Idx, N>,
+{
+    fn par_map_zip_into<Func, R, const M: usize>(this: [Self; M], f: Func) -> Self::WithType<R>
+    where
+        Func: Fn([T; M]) -> R + Sync,
+        R: Send,
+        T: Send,
+    {
+        let (size, sizes) = Self::zip_size(&this);
+        if sizes.iter().all(|s| *s == size) {
+            let allocator = this[0].values.allocator().clone();
+            return GridOf {
+                size,
+                values: par_map_zip_into_vec_in(this.map(|g| g.values), f, allocator),
+                marker: PhantomData,
+            };
+        }
+        // The bijection reads each source once, in the order of the result: not worth many threads.
+        Self::zip_different_sizes(this, size, sizes, f)
+    }
+}
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GridOf<T, Idx, N, B, F, S, A>
+where
+    Idx: Integer,
+    B: GridBijection<Idx, N>,
+{
+    /// The size of the intersection of the grids, and the size of each one.
+    fn zip_size<const M: usize>(this: &[Self; M]) -> (Vector<Idx, N>, [Vector<Idx, N>; M]) {
+        const { assert!(M > 0, "can't zip no grid: there is no allocator for the empty one") };
+        let sizes = this.each_ref().map(|g| g.size);
+        let size = sizes.iter().fold(sizes[0], |a, b| a.map_with(*b, |a, b| if b < a { b } else { a }));
+        (size, sizes)
+    }
+
+    /// The grids don't have the same layout: the value at each position of the intersection is moved from each grid.
+    fn zip_different_sizes<R, Func, const M: usize>(this: [Self; M], size: Vector<Idx, N>, sizes: [Vector<Idx, N>; M], mut f: Func) -> GridOf<R, Idx, N, B, F, S, A>
+    where
+        Func: FnMut([T; M]) -> R,
+    {
         let allocator = this[0].values.allocator().clone();
         let mut values = this.map(|g| g.values.map_into(Some));
         let area = size.area_usize();
@@ -664,6 +775,29 @@ where
 #[cfg(test)]
 mod grid_test {
     use super::*;
+
+    #[test]
+    fn the_parallel_maps_give_the_regular_ones() {
+        let a = Grid2::from_fn(vec2i(30, 20), |p| p.x + 100 * p.y);
+        let b = Grid2::from_fn(vec2i(30, 20), |p| p.x * p.y);
+
+        assert_eq!(ParMap::par_map(a.clone(), |v| v + 1), Map::map(a.clone(), |v| v + 1));
+        assert_eq!(a.clone().par_map_into(|v| v as f32), a.clone().map_into(|v| v as f32));
+        assert_eq!((&a).par_map_into(|v| v * 2), (&a).map_into(|v| v * 2));
+        assert_eq!(a.clone().par_map_with(b.clone(), |x, y| x + y), a.clone().map_with(b.clone(), |x, y| x + y));
+        assert_eq!(a.clone().par_map_with_into(b.clone(), |x, y| x * y), a.clone().map_with_into(b.clone(), |x, y| x * y));
+    }
+
+    #[test]
+    fn the_parallel_zip_of_different_sizes_keeps_the_intersection() {
+        let a = Grid2::from_fn(vec2i(30, 20), |p| p.x + 100 * p.y);
+        let c = Grid2::from_fn(vec2i(10, 25), |p| p.x - p.y);
+
+        let par = Grid2::par_map_zip_into([a.clone(), c.clone()], |[x, y]| x + y);
+        assert_eq!(par.size(), vec2i(10, 20));
+        assert_eq!(par, Grid2::map_zip_into([a.clone(), c.clone()], |[x, y]| x + y));
+        assert_eq!(par[vec2i(3, 4)], (3 + 400) + (3 - 4));
+    }
 
     #[test]
     fn index_order() {

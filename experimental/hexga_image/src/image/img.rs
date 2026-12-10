@@ -124,7 +124,7 @@ where
 {
     type Output = ImageBaseOf<C, Idx, A>;
     fn to_image(self) -> Self::Output {
-        self.transform(C::clone).to_image()
+        self.map_into(C::clone).to_image()
     }
 }
 impl<'a, C, Idx, B, F, S, A: Allocator + Clone> ToImage for GridViewMut<'a, GridOf<C, Idx, 2, B, F, S, A>, C, Idx, 2>

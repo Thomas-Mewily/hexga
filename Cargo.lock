@@ -1587,6 +1587,7 @@ dependencies = [
  "hexga_array",
  "hexga_core",
  "hexga_map_on",
+ "rayon",
  "serde",
 ]
 

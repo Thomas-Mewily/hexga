@@ -14,7 +14,7 @@ categories = ["mathematics", "rust-patterns"]
 
 [features]
 default = [
-    "serde", "serde_rc",
+    "serde", "serde_rc", "rayon",
     #"int_are_32_bits", "float_are_32_bits"
 ]
 
@@ -32,9 +32,13 @@ serde = ["dep:serde"]
 
 serde_rc = ["serde/rc"]
 
+# The parallel `Par*` map traits of `Vec` run on the rayon thread pool, instead of being the regular ones.
+rayon = ["dep:rayon"]
+
 [dependencies]
 hexga_map_on.workspace = true
 hexga_core.workspace = true
 #hexga_typedef.workspace = true
 hexga_array.workspace = true
 serde = { version = "1.0.0", features = ["derive"], optional = true }
+rayon = { version = "1.10.0", optional = true }

@@ -50,6 +50,23 @@ where
     }
 }
 
+/// Draws the image on its own rectangle (one unit for each pixel, its bottom left pixel at the origin), after uploading to
+/// its texture what changed since the last draw: only that part, see [`GpuImage`].
+///
+/// To place it elsewhere, draw its [`GpuImage::texture`] with a [`DrawQuad`].
+impl<C> Drawable for GpuImage<C>
+where
+    C: GpuPixel,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let rect = Rect2::new(self.pos().to_float(), self.size().to_float());
+        DrawQuad::new(rect, Color::WHITE).with_texture(self.texture()).draw_in(renderer);
+    }
+}
+
 /// Draws the value of the file.
 impl<T> Drawable for File<T>
 where

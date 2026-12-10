@@ -193,6 +193,12 @@ impl<T> MapZipInto for Quaternion<T> {
     }
 }
 
+// A quaternion is too small to be worth many threads: the regular maps.
+impl<T> ParMap for Quaternion<T> {}
+impl<T> ParMapInto for Quaternion<T> {}
+impl<T> ParMapZip for Quaternion<T> {}
+impl<T> ParMapZipInto for Quaternion<T> {}
+
 impl<T: Copy> Quaternion<T> {
     pub const fn from_scalar_vector(w: T, vector: Vector<T, 3>) -> Self {
         let [x, y, z] = vector.to_array();

@@ -38,7 +38,7 @@ serde_rc = ["serde/rc", "hexga_time/serde_rc"]
 
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
-hexga_number.workspace = true
+hexga_number = { workspace = true, features = ["rayon"] }
 hexga_time.workspace = true
 hexga_array.workspace = true
 hexga_typedef.workspace = true

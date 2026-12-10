@@ -51,27 +51,6 @@ where
         self.subview_intersect(subrect).to_grid()
     }
 
-    pub fn transform<Dest, F>(&self, mut f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
-    where
-        F: FnMut(&T) -> Dest,
-    {
-        let allocator = self.grid.allocator().clone();
-        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_in(self.size(), |idx| f(&self.grid[self.rect.pos + idx]), allocator)
-    }
-
-    #[cfg(feature = "rayon")]
-    pub fn transform_par<Dest, F>(&self, f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
-    where
-        F: Fn(&T) -> Dest + Sync,
-        T: Send + Sync,
-        Dest: Send,
-        Idx: Sync,
-        G: Sync,
-    {
-        let allocator = self.grid.allocator().clone();
-        <G as IGrid<T, Idx, N>>::WithType::<Dest>::from_fn_par_in(self.size(), |idx| f(&self.grid[self.rect.pos + idx]), allocator)
-    }
-
     pub fn update_into_or_panic<G2>(&self, other: &mut GridViewMut<'_, G2, T, Idx, N>)
     where
         G2: IGrid<T, Idx, N>,
@@ -97,6 +76,43 @@ where
     /// The grid, and the rectangle of the view in it.
     pub(crate) fn parts(&self) -> (&'a G, RectOf<Idx, N>) {
         (self.grid, self.rect)
+    }
+}
+
+/// Maps the cells of the view, borrowed: the grid is kept. The result is a new grid of the size of the view.
+impl<'a, G, T, Idx, const N: usize> MapInto for GridView<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    T: 'a,
+    Idx: Integer,
+{
+    type Item = &'a T;
+    type WithType<R> = <G as IGrid<T, Idx, N>>::WithType<R>;
+
+    fn map_into<F, R>(self, mut f: F) -> Self::WithType<R>
+    where
+        F: FnMut(&'a T) -> R,
+    {
+        let grid: &'a G = self.grid;
+        let allocator = grid.allocator().clone();
+        <G as IGrid<T, Idx, N>>::WithType::<R>::from_fn_in(self.size(), |idx| f(&grid[self.rect.pos + idx]), allocator)
+    }
+}
+/// In parallel (with the `rayon` feature, see [`IGrid::par_from_fn_in`]).
+impl<'a, G, T, Idx, const N: usize> ParMapInto for GridView<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N> + Sync,
+    T: Sync + 'a,
+    Idx: Integer + Sync,
+{
+    fn par_map_into<F, R>(self, f: F) -> Self::WithType<R>
+    where
+        F: Fn(&'a T) -> R + Sync,
+        R: Send,
+    {
+        let grid: &'a G = self.grid;
+        let allocator = grid.allocator().clone();
+        <G as IGrid<T, Idx, N>>::WithType::<R>::par_from_fn_in(self.size(), |idx| f(&grid[self.rect.pos + idx]), allocator)
     }
 }
 
@@ -382,5 +398,29 @@ where
     fn into_iter(self) -> Self::IntoIter {
         // The rectangle of the view is always inside the grid.
         unsafe { GridViewIter::from_rect_unchecked(self.grid, self.rect) }.map(crate::ispatial::cell_entry_ref as fn((Vector<Idx, N>, &'a T)) -> Self::Item)
+    }
+}
+
+#[cfg(test)]
+mod map_test {
+    use super::*;
+
+    #[test]
+    fn a_view_maps_its_cells_to_a_new_grid_and_keeps_the_source() {
+        let grid = Grid2::from_fn(vec2i(4, 3), |p| p.x + 10 * p.y);
+        let view = grid.view().subview(Rect2i::new(vec2i(1, 1), vec2i(2, 2))).unwrap();
+
+        let mapped = view.map_into(|v| v * 2);
+        assert_eq!(mapped.size(), vec2i(2, 2));
+        assert_eq!(mapped[vec2i(0, 0)], 22);
+        assert_eq!(mapped[vec2i(1, 1)], 2 * 22);
+        assert_eq!(grid[vec2i(1, 1)], 11);
+    }
+
+    #[test]
+    fn par_map_into_gives_the_same_grid_as_map_into() {
+        let grid = Grid2::from_fn(vec2i(5, 4), |p| p.x * p.y);
+        let view = grid.view();
+        assert_eq!(view.par_map_into(|v| v + 1), view.map_into(|v| v + 1));
     }
 }

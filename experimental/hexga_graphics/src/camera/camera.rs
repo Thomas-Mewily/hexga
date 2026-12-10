@@ -188,6 +188,10 @@ impl<T> MapInto for Camera<T> {
     }
 }
 
+// A camera is too small to be worth many threads: the regular maps.
+impl<T> ParMap for Camera<T> {}
+impl<T> ParMapInto for Camera<T> {}
+
 impl<F> GetPosition<F, 3> for Camera<F>
 where
     F: Float,

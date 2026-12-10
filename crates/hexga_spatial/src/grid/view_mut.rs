@@ -68,25 +68,6 @@ where
         self.as_view().subgrid(subrect)
     }
 
-    pub fn transform<Dest, F>(&self, f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
-    where
-        F: FnMut(&T) -> Dest,
-    {
-        self.as_view().transform(f)
-    }
-
-    #[cfg(feature = "rayon")]
-    pub fn transform_par<Dest, F>(&self, f: F) -> <G as IGrid<T, Idx, N>>::WithType<Dest>
-    where
-        F: Fn(&T) -> Dest + Sync,
-        T: Send + Sync,
-        Dest: Send,
-        Idx: Sync,
-        G: Sync,
-    {
-        self.as_view().transform_par(f)
-    }
-
     pub fn update_into_or_panic<G2>(&self, other: &mut GridViewMut<'_, G2, T, Idx, N>)
     where
         G2: IGrid<T, Idx, N>,
@@ -537,5 +518,38 @@ where
     fn into_iter(self) -> Self::IntoIter {
         // The rectangle of the view is always inside the grid.
         unsafe { GridViewIterMut::from_rect_unchecked(self.grid, self.rect) }.map(crate::ispatial::cell_entry_mut as fn((Vector<Idx, N>, &'a mut T)) -> Self::Item)
+    }
+}
+
+/// Maps the cells of the view, borrowed: see [`MapInto`] for [`GridView`].
+impl<'a, 'b, G, T, Idx, const N: usize> MapInto for &'b GridViewMut<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N>,
+    T: 'b,
+    Idx: Integer,
+{
+    type Item = &'b T;
+    type WithType<R> = <G as IGrid<T, Idx, N>>::WithType<R>;
+
+    fn map_into<F, R>(self, f: F) -> Self::WithType<R>
+    where
+        F: FnMut(&'b T) -> R,
+    {
+        self.as_view().map_into(f)
+    }
+}
+/// In parallel (with the `rayon` feature).
+impl<'a, 'b, G, T, Idx, const N: usize> ParMapInto for &'b GridViewMut<'a, G, T, Idx, N>
+where
+    G: IGrid<T, Idx, N> + Sync,
+    T: Sync + 'b,
+    Idx: Integer + Sync,
+{
+    fn par_map_into<F, R>(self, f: F) -> Self::WithType<R>
+    where
+        F: Fn(&'b T) -> R + Sync,
+        R: Send,
+    {
+        self.as_view().par_map_into(f)
     }
 }

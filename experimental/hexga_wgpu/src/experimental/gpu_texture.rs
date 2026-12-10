@@ -52,7 +52,60 @@ where
         Self::from_image_with_format(value, wgpu::TextureFormat::Rgba8UnormSrgb)
     }
 }
+/// Size in pixels.
+impl GetSize<int, 2> for GpuTexture {
+    fn size(&self) -> Vec2i {
+        vec2i(self.lib_wgpu.width() as _, self.lib_wgpu.height() as _)
+    }
+}
+
 impl GpuTexture {
+    /// Overwrites the pixels of `rect`, the other ones are kept: updating a part of a texture costs the size of this part.
+    ///
+    /// Like the position of an image, the y of `rect` goes up. `pixels` are the ones of the rectangle, its top row first:
+    /// the order of an image in memory. The texture must be [`wgpu::TextureFormat::Rgba8UnormSrgb`] (or `Rgba8Unorm`) with
+    /// [`wgpu::TextureUsages::COPY_DST`], like the ones created from an image.
+    ///
+    /// Nothing is written and `false` is returned when `rect` is not inside the texture, or when `pixels` doesn't have
+    /// exactly one pixel for each position of `rect`.
+    pub fn write_pixels(&self, rect: Rect2i, pixels: &[RgbaU8]) -> bool {
+        let size = self.size();
+        let end = rect.pos + rect.size;
+        let inside = rect.pos.x >= 0 && rect.pos.y >= 0 && rect.size.x >= 0 && rect.size.y >= 0 && end.x <= size.x && end.y <= size.y;
+        if !inside || pixels.len() != rect.size.area_usize() {
+            return false;
+        }
+        if pixels.is_empty() {
+            return true;
+        }
+        let (width, height) = (rect.size.x as u32, rect.size.y as u32);
+        Gpu.queue().write_texture(
+            wgpu::TexelCopyTextureInfo {
+                aspect: wgpu::TextureAspect::All,
+                texture: &self.lib_wgpu,
+                mip_level: 0,
+                // The memory starts with the top row.
+                origin: wgpu::Origin3d {
+                    x: rect.pos.x as u32,
+                    y: (size.y - end.y) as u32,
+                    z: 0,
+                },
+            },
+            bit::transmute_slice(pixels),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * width),
+                rows_per_image: Some(height),
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        true
+    }
+
     fn from_image_with_format<Idx: Integer>(value: &ImageBaseOf<RgbaU8, Idx>, format: wgpu::TextureFormat) -> Self {
         let dimensions = value.size();
         let dimensions_u32 = dimensions.map_into(|v| v.to_u32());

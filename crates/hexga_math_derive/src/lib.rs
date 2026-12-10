@@ -303,6 +303,11 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                             <Self::WithType<R> as ::core::convert::From<[R; N]>>::from(output)
                         }
                     }
+                    // Too small to be worth many threads: the regular maps.
+                    impl<T, const N : usize> #crate_ident::ParMap for #current_name<T,N> {}
+                    impl<T, const N : usize> #crate_ident::ParMapInto for #current_name<T,N> {}
+                    impl<T, const N : usize> #crate_ident::ParMapZip for #current_name<T,N> {}
+                    impl<T, const N : usize> #crate_ident::ParMapZipInto for #current_name<T,N> {}
 
                     #crate_ident::map_on::map_on_operator_binary!(
                         (($trait_name: tt, $fn_name: tt)) =>
@@ -734,6 +739,11 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                             <Self::WithType<R> as ::core::convert::From<[R; #dim]>>::from(output)
                         }
                     }
+                    // Too small to be worth many threads: the regular maps.
+                    impl<T> #crate_ident::ParMap for #current_name<T> {}
+                    impl<T> #crate_ident::ParMapInto for #current_name<T> {}
+                    impl<T> #crate_ident::ParMapZip for #current_name<T> {}
+                    impl<T> #crate_ident::ParMapZipInto for #current_name<T> {}
                     #crate_ident::map_on::map_on_operator_binary!(
                         (($trait_name: tt, $fn_name: tt)) =>
                         {

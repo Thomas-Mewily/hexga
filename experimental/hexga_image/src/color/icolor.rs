@@ -239,7 +239,7 @@ where
     where
         R: Primitive + CastRangeFrom<P>,
     {
-        self.view().transform(ToColor::to_rgba_of)
+        self.view().map_into(ToColor::to_rgba_of)
     }
 
     type ToHsla<R>
@@ -250,7 +250,7 @@ where
     where
         R: Float + CastRangeFrom<P>,
     {
-        self.view().transform(ToColor::to_hsla_of)
+        self.view().map_into(ToColor::to_hsla_of)
     }
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for &GridOf<T, Idx, N, B, F, S, A>
@@ -297,7 +297,7 @@ where
     where
         R: Primitive + CastRangeFrom<P>,
     {
-        self.transform(ToColor::to_rgba_of)
+        MapInto::map_into(*self, ToColor::to_rgba_of)
     }
 
     type ToHsla<R>
@@ -308,7 +308,7 @@ where
     where
         R: Float + CastRangeFrom<P>,
     {
-        self.transform(ToColor::to_hsla_of)
+        MapInto::map_into(*self, ToColor::to_hsla_of)
     }
 }
 impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for GridViewMut<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
@@ -326,7 +326,7 @@ where
     where
         R: Primitive + CastRangeFrom<P>,
     {
-        self.transform(ToColor::to_rgba_of)
+        MapInto::map_into(self, ToColor::to_rgba_of)
     }
 
     type ToHsla<R>
@@ -337,7 +337,7 @@ where
     where
         R: Float + CastRangeFrom<P>,
     {
-        self.transform(ToColor::to_hsla_of)
+        MapInto::map_into(self, ToColor::to_hsla_of)
     }
 }
 
