@@ -7,7 +7,8 @@
 //! - Click or drag on the color wheel (top right): pick the color of the brush.
 //! - C: clear the canvas. R: reset the camera.
 //!
-//! The canvas is a [`GpuImage`]: each frame, only the rectangle the brush changed is uploaded to the gpu.
+//! The canvas is a [`GpuImage`], read with the nearest sampler to see its pixels: each frame, only the rectangle the brush
+//! changed is uploaded to the gpu.
 //!
 //! Run with `cargo run -p hexga_engine --example paint`.
 use hexga_engine::prelude::*;
@@ -144,7 +145,7 @@ fn stroke(from: Vec2i, to: Vec2i, mut f: impl FnMut(Vec2i)) {
 async fn main() {
     println!("Left: paint | Right or middle drag: move | Wheel: zoom | Ctrl + wheel: brush size | Wheel on the top right: color | C: clear | R: reset");
 
-    let mut canvas = GpuImage::new(Image::new_uniform(CANVAS_SIZE, WHITE));
+    let mut canvas = Sampled::new(GpuImage::new(Image::new_uniform(CANVAS_SIZE, WHITE)), Sampler::NEAREST);
     let mut view = View::new();
     let (mut hue, mut saturation) = (0., 1.);
     let mut brush: float = 4.;

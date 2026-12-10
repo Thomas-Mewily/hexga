@@ -30,8 +30,8 @@ use super::*;
 /// assert_eq!(world.query_point(vec2(10., 1.)).count(), 2);
 /// assert_eq!(world.remove(tree).map(|e| e.value), Some("tree"));
 /// ```
-pub type SpatialOf<T, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<T, P, N>, Gen>> =
-    SpatialEntitiesOf<T, P, N, A, Gen, Storage>;
+pub type SpatialOf<T, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<T, P, N>, Gen>, Edit = ()> =
+    SpatialEntitiesOf<T, P, N, A, Gen, Storage, Edit>;
 
 /// The id of an entity of a [`SpatialOf`]. It stays valid until the entity is removed, also after a serialization.
 pub type SpatialID<T, P, const N: usize, Gen = Generation> = GenIDOf<SpatialEntity<T, P, N>, Gen>;

@@ -241,8 +241,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ISpatialGetView<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ISpatialGetView<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -255,8 +256,9 @@ where
         GridView::new(self)
     }
 }
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ISpatialGetViewMut<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ISpatialGetViewMut<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {

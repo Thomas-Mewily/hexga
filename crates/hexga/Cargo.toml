@@ -15,12 +15,15 @@ categories = ["rust-patterns"]
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", 
+            "serde", "serde_rc", "rayon",
             #"hexga_io",
             "hexga_encoding_derive",
             "log_env",
             #"hexga_asset"
           ]
+
+# The parallel `Par*` maps (of `Vec`, of the grids...) run on the rayon thread pool. Without it they are still there, and are the regular maps.
+rayon = ["hexga_math/rayon", "hexga_spatial/rayon"]
 
 # Log to the terminal (native) or the console (web) by default (see `hexga_log`)
 log_env = ["hexga_log/log_env"]

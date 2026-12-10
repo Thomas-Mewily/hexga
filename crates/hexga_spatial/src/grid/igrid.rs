@@ -341,24 +341,26 @@ where
 }
 
 /// Into a plain grid, with the default markers. Free for a plain grid, and reuses the storage for an image.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToGrid<T, Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToGrid<T, Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N> + 'static,
 {
-    type Output = GridOf<T, Idx, N, BijectionVectorToUsize, FmtGrid, SerdeGrid, A>;
+    type Output = GridOf<T, Idx, N, BijectionVectorToUsize, FmtGrid, SerdeGrid, A, E>;
     fn to_grid(self) -> Self::Output {
         self.with_bijection::<BijectionVectorToUsize>().with_fmt::<FmtGrid>().with_serde::<SerdeGrid>()
     }
 }
 
-impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToGrid<T, Idx, N> for GridView<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
+/// A copy of the cells of the view, in a grid of the type of the one it looks at.
+impl<'a, G, T, Idx, const N: usize> ToGrid<T, Idx, N> for GridView<'a, G, T, Idx, N>
 where
+    G: IGrid<T, Idx, N>,
     Idx: Integer,
-    B: GridBijection<Idx, N>,
     T: Clone,
 {
-    type Output = GridOf<T, Idx, N, B, F, S, A>;
+    type Output = G;
     fn to_grid(self) -> Self::Output {
         let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
         let (grid, rect) = self.parts();
@@ -366,13 +368,14 @@ where
     }
 }
 
-impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToGrid<T, Idx, N> for GridViewMut<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
+/// A copy of the cells of the view, in a grid of the type of the one it looks at.
+impl<'a, G, T, Idx, const N: usize> ToGrid<T, Idx, N> for GridViewMut<'a, G, T, Idx, N>
 where
+    G: IGrid<T, Idx, N>,
     Idx: Integer,
-    B: GridBijection<Idx, N>,
     T: Clone,
 {
-    type Output = GridOf<T, Idx, N, B, F, S, A>;
+    type Output = G;
     fn to_grid(self) -> Self::Output {
         let allocator = unsafe { self.grid_unchecked() }.allocator().clone();
         let (grid, rect) = self.parts();

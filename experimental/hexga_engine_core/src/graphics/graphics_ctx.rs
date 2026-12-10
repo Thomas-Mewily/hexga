@@ -159,7 +159,7 @@ impl Graphics {
                     continue;
                 }
                 if let Some(target) = &target
-                    && dc.textures.iter().flatten().any(|texture| texture.gpu_texture() == target.texture().gpu_texture())
+                    && dc.textures.iter().flatten().any(|texture| texture.value == target.texture().value)
                 {
                     warn!("a render target can't be drawn on itself: draw call skipped");
                     continue;

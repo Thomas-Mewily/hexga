@@ -10,13 +10,14 @@ pub type GridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<I
 pub type GridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
 
 /// Every cell, with its position.
-impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> IntoIterator for &'a GridOf<T, Idx, N, B, F, S, A>
+impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for &'a GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
     type Item = GridEntryRef<'a, T, Idx, N>;
-    type IntoIter = std::iter::Map<GridViewIter<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>, fn((Vector<Idx, N>, &'a T)) -> Self::Item>;
+    type IntoIter = std::iter::Map<GridViewIter<'a, GridOf<T, Idx, N, B, F, S, A, E>, T, Idx, N>, fn((Vector<Idx, N>, &'a T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
         GridViewIter::new(self).map(cell_entry_ref as fn((Vector<Idx, N>, &'a T)) -> Self::Item)
@@ -24,13 +25,14 @@ where
 }
 
 /// Every cell, with its position.
-impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> IntoIterator for &'a mut GridOf<T, Idx, N, B, F, S, A>
+impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for &'a mut GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
     type Item = GridEntryMut<'a, T, Idx, N>;
-    type IntoIter = std::iter::Map<GridViewIterMut<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>, fn((Vector<Idx, N>, &'a mut T)) -> Self::Item>;
+    type IntoIter = std::iter::Map<GridViewIterMut<'a, GridOf<T, Idx, N, B, F, S, A, E>, T, Idx, N>, fn((Vector<Idx, N>, &'a mut T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
         GridViewIterMut::new(self).map(cell_entry_mut as fn((Vector<Idx, N>, &'a mut T)) -> Self::Item)
@@ -38,8 +40,9 @@ where
 }
 
 /// Every cell moved out, with its position, in the memory order.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> IntoIterator for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -55,8 +58,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {

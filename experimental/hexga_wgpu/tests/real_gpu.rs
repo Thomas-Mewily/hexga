@@ -60,7 +60,7 @@ const BLUE: RgbaU8 = RgbaU8::new(0, 0, 255, 255);
 const WHITE: RgbaU8 = RgbaU8::new(255, 255, 255, 255);
 
 /// What the gpu holds, read back.
-fn read(texture: &Texture) -> ImageOf<RgbaU8> {
+fn read(texture: &GpuTexture) -> ImageOf<RgbaU8> {
     ImageOf::<RgbaU8>::try_from(texture).expect("the texture can be read back")
 }
 
@@ -106,36 +106,36 @@ fn a_gpu_image_shows_every_change_on_a_real_gpu() {
     }
 
     let mut image = GpuImage::new(ImageOf::new_uniform(vec2i(6, 5), BLACK));
-    let texture = image.texture();
+    let texture = image.gpu_texture();
     assert_eq!(read(&texture), *image.image(), "created from the image");
 
     // A rectangle, partly outside.
     image.fill_rect(Rect2i::new(vec2i(4, 3), vec2i(5, 5)), RED);
     assert!(image.is_dirty());
-    assert_eq!(read(&image.texture()), *image.image());
+    assert_eq!(read(&image.gpu_texture()), *image.image());
     assert!(!image.is_dirty());
 
     // Two pixels far from each other: the rectangle around them is uploaded.
     image[vec2i(0, 0)] = GREEN;
     image.set(vec2i(5, 4), BLUE);
     assert_eq!(image.dirty_region(), DirtyRegion::Region(Rect2i::new(vec2i(0, 0), vec2i(6, 5))));
-    assert_eq!(read(&image.texture()), *image.image());
+    assert_eq!(read(&image.gpu_texture()), *image.image());
 
     // A view of a part.
     image.edit_rect(Rect2i::new(vec2i(1, 1), vec2i(3, 2)), |mut view| view.for_each_cells_mut(|(_, pixel)| *pixel = WHITE));
-    assert_eq!(read(&image.texture()), *image.image());
+    assert_eq!(read(&image.gpu_texture()), *image.image());
 
     // The texture stays the same while the size does.
-    assert_eq!(image.texture(), texture);
+    assert_eq!(image.gpu_texture(), texture);
     // Everything, when nothing tells what changed.
     let swapped = Map::map(image.image().clone(), |c| RgbaU8::new(c.b, c.r, c.g, 255));
     *image.deref_mut() = swapped;
-    assert_eq!(read(&image.texture()), *image.image());
-    assert_eq!(image.texture(), texture);
+    assert_eq!(read(&image.gpu_texture()), *image.image());
+    assert_eq!(image.gpu_texture(), texture);
 
     // Another size: another texture.
     *image.deref_mut() = ImageOf::new_uniform(vec2i(3, 3), GREEN);
-    let resized = image.texture();
+    let resized = image.gpu_texture();
     assert_ne!(resized, texture);
     assert_eq!(read(&resized), *image.image());
 }

@@ -183,7 +183,7 @@ impl GpuRender {
             resource: wgpu::BindingResource::TextureView(texture.lib_wgpu_view()),
         });
         // Kept alive until the bind group is created: the entries borrow them.
-        let gpu_samplers: [GpuSampler; MAX_TEXTURES] = std::array::from_fn(|i| GpuSampler::from(textures[i].sampler()));
+        let gpu_samplers: [GpuSampler; MAX_TEXTURES] = std::array::from_fn(|i| GpuSampler::from(textures[i].sampler));
         let samplers = gpu_samplers.iter().enumerate().map(|(i, sampler)| wgpu::BindGroupEntry {
             binding: (MAX_TEXTURES + i) as u32,
             resource: wgpu::BindingResource::Sampler(&sampler.lib_wgpu),

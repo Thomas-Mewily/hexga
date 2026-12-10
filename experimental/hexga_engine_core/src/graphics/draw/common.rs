@@ -53,7 +53,8 @@ where
 /// Draws the image on its own rectangle (one unit for each pixel, its bottom left pixel at the origin), after uploading to
 /// its texture what changed since the last draw: only that part, see [`GpuImage`].
 ///
-/// To place it elsewhere, draw its [`GpuImage::texture`] with a [`DrawQuad`].
+/// Read with the default sampler: see [`Sampled`] to choose it (ex: [`Sampler::NEAREST`] to see the pixels).
+/// To place it elsewhere, draw its [`GetGpuTexture::gpu_texture`] with a [`DrawQuad`].
 impl<C> Drawable for GpuImage<C>
 where
     C: GpuPixel,
@@ -63,7 +64,21 @@ where
         R: Drawer,
     {
         let rect = Rect2::new(self.pos().to_float(), self.size().to_float());
-        DrawQuad::new(rect, Color::WHITE).with_texture(self.texture()).draw_in(renderer);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(self.gpu_texture())).draw_in(renderer);
+    }
+}
+
+/// Draws what it holds (an image...) on its own rectangle, read with its sampler.
+impl<T> Drawable for Sampled<T>
+where
+    T: GetGpuTexture + GetRectangle<int, 2>,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let rect = Rect2::new(self.pos().to_float(), self.size().to_float());
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::new(self.value.gpu_texture(), self.sampler)).draw_in(renderer);
     }
 }
 

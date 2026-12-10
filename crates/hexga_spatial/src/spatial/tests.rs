@@ -779,6 +779,7 @@ fn adaptive_switches_and_still_finds_the_entities() {
 }
 
 test_every_acceleration! {
+    every_acceleration_queries_from_a_hitbox_that_is_not_inserted => hitbox_queries;
     every_acceleration_gives_the_nearest_first => nearest_first;
     every_acceleration_gives_the_nearest_first_in_3d => nearest_first_in_3d;
 }
@@ -827,6 +828,86 @@ where
     assert!(keys.windows(2).all(|pair| distance(&pair[0]) <= distance(&pair[1])), "not the nearest first");
     keys.sort_by(|a, b| distance(a).partial_cmp(&distance(b)).unwrap().then(a.index().cmp(&b.index())));
     keys
+}
+
+/// The nearest, the ones inside and the ones within a distance of a hitbox that is not inserted, by id, by ref, by mut, by
+/// move and by value: the same as checking everything (the ties in any order).
+fn hitbox_queries<A: SpatialAcceleration>() {
+    fn check<P: Number, A: SpatialAcceleration>(coord: impl Fn(i64) -> P) {
+        let name = format!("{} {}", std::any::type_name::<A>(), std::any::type_name::<P>());
+        let mut rng = Lcg(11);
+        let mut world = SpatialOf::<usize, P, 2, A>::new();
+        let random_rect = |rng: &mut Lcg| {
+            let (x, y, w, h) = (rng.range(30, 130), rng.range(30, 130), rng.range(0, 12), rng.range(0, 12));
+            RectOf::new(Vector2::new(coord(x), coord(y)), Vector2::new(coord(w), coord(h)))
+        };
+        for value in 0..150 {
+            world.insert(random_rect(&mut rng), value);
+        }
+
+        let mut inside_total = 0;
+        for _ in 0..20 {
+            let hitbox = random_rect(&mut rng);
+            let distances: HashMap<_, P> = (&world).into_iter().map(|entry| (entry.key, entry.bounding_box.distance_to(&hitbox))).collect();
+            let sorted = |keys: Vec<SpatialID<usize, P, 2>>| ties_by_slot(&distances, keys);
+            let mut expected: Vec<_> = distances.keys().copied().collect();
+            expected.sort_by(|a, b| distances[a].partial_cmp(&distances[b]).unwrap().then(a.index().cmp(&b.index())));
+            let inside: Vec<_> = expected.iter().copied().filter(|id| distances[id] == P::ZERO).collect();
+            inside_total += inside.len();
+            let by_slot = |mut keys: Vec<SpatialID<usize, P, 2>>| {
+                keys.sort_by_key(|id| id.index());
+                keys
+            };
+
+            // The nearest.
+            assert_eq!(sorted(world.iter_nearest_hitbox(&hitbox).map(|entry| entry.key).collect()), expected, "{name}");
+            assert_eq!(sorted(world.iter_nearest_id_hitbox(&hitbox).collect()), expected, "{name}");
+            assert_eq!(sorted(world.iter_nearest_mut_hitbox(&hitbox).map(|entry| entry.key).collect()), expected, "{name}");
+            assert_eq!(world.nearest_hitbox(&hitbox).map(|entry| distances[&entry.key]), distances.values().copied().min_by(|a, b| a.partial_cmp(b).unwrap()), "{name}");
+            let mut moved = Vec::new();
+            world.for_each_nearest_move_hitbox(&hitbox, |entry| {
+                moved.push(entry.key());
+                ControlFlow::Continue(())
+            });
+            assert_eq!(sorted(moved), expected, "{name}");
+
+            // Inside it: the exact shape, not only the rectangles around.
+            assert_eq!(by_slot(world.iter_in_hitbox(&hitbox).map(|entry| entry.key).collect()), inside, "{name}");
+            assert_eq!(by_slot(world.iter_id_in_hitbox(&hitbox).collect()), inside, "{name}");
+            assert_eq!(by_slot(world.iter_in_hitbox_mut(&hitbox).map(|entry| entry.key).collect()), inside, "{name}");
+            let mut moved = Vec::new();
+            world.for_each_in_hitbox_move(&hitbox, |entry| {
+                moved.push(entry.key());
+                ControlFlow::Continue(())
+            });
+            assert_eq!(by_slot(moved), inside, "{name}");
+
+            // Within a distance of a point: the nearest first, nothing farther.
+            let (point, max) = (hitbox.pos, coord(15));
+            let to_point = distances_to(&world, point);
+            let within: Vec<_> = by_distance(&world, point, None).into_iter().filter(|id| to_point[id] <= max).collect();
+            assert_eq!(ties_by_slot(&to_point, world.iter_within(point, max).map(|entry| entry.key).collect()), within, "{name}");
+            assert_eq!(ties_by_slot(&to_point, world.iter_id_within(point, max).collect()), within, "{name}");
+            assert_eq!(ties_by_slot(&to_point, world.iter_within_mut(point, max).map(|entry| entry.key).collect()), within, "{name}");
+            let mut moved = Vec::new();
+            world.for_each_within_move(point, max, |entry| {
+                moved.push(entry.key());
+                ControlFlow::Continue(())
+            });
+            assert_eq!(ties_by_slot(&to_point, moved), within, "{name}");
+
+            // By value, at the end: it takes the world.
+            let by_value = world.clone().into_iter_in_hitbox(&hitbox).map(|entry| entry.key).collect();
+            assert_eq!(by_slot(by_value), inside, "{name}");
+            assert_eq!(sorted(world.clone().into_iter_nearest_hitbox(&hitbox).map(|entry| entry.key).collect()), expected, "{name}");
+            assert_eq!(ties_by_slot(&to_point, world.clone().into_iter_within(point, max).map(|entry| entry.key).collect()), within, "{name}");
+        }
+        assert!(inside_total > 20, "{name}: the test finds nothing inside ({inside_total})");
+    }
+    check::<float, A>(|x| x as float);
+    check::<f64, A>(|x| x as f64);
+    check::<int, A>(|x| x as int);
+    check::<i64, A>(|x| x);
 }
 
 /// By ref, by mut, by move and by value: the same order as checking everything (the ties in any order), with and

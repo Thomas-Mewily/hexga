@@ -20,6 +20,10 @@
 //!
 //! The nearest entries to a shape ([`ISpatialIterNearest`]...) are found from their keys ([`ISpatialIterNearestId`]).
 //!
+//! The shape can be a hitbox that is not inserted: the nearest entries to it ([`ISpatialIterNearest::iter_nearest_hitbox`]),
+//! the ones inside it, touching or overlapping ([`ISpatialIterNearest::iter_in_hitbox`]), and the ones within a distance of a
+//! shape ([`ISpatialIterNearest::iter_within`], with [`SpatialNearest::with_max_distance`]).
+//!
 //! The rectangle of a view (and the one given to [`Crop`]) uses the coordinates of the view:
 //! relative to the view for a [`GridView`] (its position is zero), the ones of the space otherwise.
 //! The key of an entry is always the one of the spatial structure, also to get an entry by key ([`Get`], which gives the
@@ -28,6 +32,9 @@ use super::*;
 use hexga_math::distance::{DistanceDefault, ShapeWithDistance};
 use hexga_utils::dirty::{IsDirty, SetDirty};
 use std::ops::ControlFlow;
+
+mod edit_policy;
+pub use edit_policy::EditPolicy;
 
 mod nearest;
 pub use nearest::{
@@ -44,7 +51,7 @@ pub mod prelude {
 /// `IterMutExt`), which would be ambiguous with them. Import them for a generic view.
 pub mod traits {
     pub use super::{
-        ISpatial, ISpatialGetHitbox, ISpatialGetValue, ISpatialGetValueMut, ISpatialGetView, ISpatialGetViewMove, ISpatialGetViewMut, ISpatialIntoIterNearest,
+        EditPolicy, ISpatial, ISpatialGetHitbox, ISpatialGetValue, ISpatialGetValueMut, ISpatialGetView, ISpatialGetViewMove, ISpatialGetViewMut, ISpatialIntoIterNearest,
         ISpatialIterMove, ISpatialIterNearest, ISpatialIterNearestId, ISpatialIterNearestMove, ISpatialIterNearestMut, ISpatialMerge, ISpatialView,
         ISpatialViewMove, ISpatialViewMut, SpatialHitbox, SpatialIndex, SpatialIndexInsert, SpatialIndexMove, SpatialIndexQuery, SpatialIndexRemove, SpatialKey,
         SpatialNearestTarget,

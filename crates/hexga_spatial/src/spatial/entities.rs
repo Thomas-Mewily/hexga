@@ -33,7 +33,7 @@ pub use nearest::{SpatialEntitiesIntoNearest, SpatialEntitiesNearestMut, Spatial
 /// let id = world.insert(rect2(0., 0., 2., 2.), "entity");
 /// assert_eq!(world.query_point(vec2(1., 1.)).next().unwrap().key(), id);
 /// ```
-pub struct SpatialEntitiesOf<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
+pub struct SpatialEntitiesOf<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>, Edit = ()>
 where
     P: Number,
     A: SpatialAcceleration,
@@ -43,6 +43,24 @@ where
     entities: Storage,
     entity_type: PhantomData<(SpatialEntity<E, P, N>, Gen)>,
     index: A::Index<P, N>,
+    /// Told what changes, never serialized.
+    edit: Edit,
+}
+
+/// What a spatial structure of entities needs from its [`EditPolicy`]: told what changes in it, and built from nothing in a
+/// structure made from scratch.
+pub trait SpatialEntitiesPolicy<E, P, const N: usize, Gen>: EditPolicy<GenIDOf<SpatialEntity<E, P, N>, Gen>, RectOf<P, N>> + Default
+where
+    P: Number,
+    Gen: GenerationalIndex,
+{
+}
+impl<Edit, E, P, const N: usize, Gen> SpatialEntitiesPolicy<E, P, N, Gen> for Edit
+where
+    Edit: EditPolicy<GenIDOf<SpatialEntity<E, P, N>, Gen>, RectOf<P, N>> + Default,
+    P: Number,
+    Gen: GenerationalIndex,
+{
 }
 
 /// Moves the entity at `slot` in the index, if its rectangle changed from `old` to `rect`.
@@ -58,8 +76,9 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -87,6 +106,7 @@ where
             entities,
             entity_type: PhantomData,
             index,
+            edit: Edit::default(),
         };
         for (id, entity) in spatial.entities.iter_mut() {
             spatial.index.insert(id.index(), entity.rect());
@@ -95,6 +115,23 @@ where
     }
     pub fn into_entities(self) -> Storage {
         self.entities
+    }
+
+    /// The policy told what changes in the structure.
+    pub fn policy(&self) -> &Edit {
+        &self.edit
+    }
+    pub fn policy_mut(&mut self) -> &mut Edit {
+        &mut self.edit
+    }
+    /// The same entities, with another policy told what changes in them.
+    pub fn with_policy<Edit2>(self, policy: Edit2) -> SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit2> {
+        SpatialEntitiesOf {
+            entities: self.entities,
+            entity_type: PhantomData,
+            index: self.index,
+            edit: policy,
+        }
     }
 
     /// The acceleration index, read only.
@@ -119,11 +156,13 @@ where
         let rect = entity.rect();
         let id = self.entities.push(entity);
         self.index.insert(id.index(), rect);
+        self.edit.inserted(id, &rect);
         id
     }
     pub fn remove(&mut self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>) -> Option<SpatialEntity<E, P, N>> {
         let entity = self.entities.remove(id)?;
         self.index.remove(id.index(), entity.rect());
+        self.edit.removed(id, &entity.rect());
         Some(entity)
     }
 
@@ -141,6 +180,9 @@ where
         };
         let old = std::mem::replace(&mut entity.rect, rect);
         reindex(&mut self.index, id.index(), old, rect);
+        if old != rect {
+            self.edit.moved(id, &old, &rect);
+        }
         true
     }
     /// Moves the entity to `pos`, keeping its size. Returns `false` if there is no such entity.
@@ -197,7 +239,7 @@ where
     /// assert_eq!(odd, [1, 3, 5]);
     /// assert_eq!(world.len(), 3);
     /// ```
-    pub fn extract_if<F>(&mut self, filter: F) -> SpatialExtractIf<'_, E, P, N, A, Gen, Storage, F>
+    pub fn extract_if<F>(&mut self, filter: F) -> SpatialExtractIf<'_, E, P, N, A, Gen, Storage, Edit, F>
     where
         F: FnMut(&mut E) -> bool,
     {
@@ -279,8 +321,9 @@ where
 }
 
 /// Every entity with its id, in storage order.
-impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for &'a SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<'a, E, P, const N: usize, A, Gen, Storage, Edit> IntoIterator for &'a SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -294,8 +337,9 @@ where
     }
 }
 /// Every entity with its id, in storage order. Its rectangle is read only (see [`SpatialEntitiesOf::set_rect`]).
-impl<'a, E, P, const N: usize, A, Gen, Storage> IntoIterator for &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<'a, E, P, const N: usize, A, Gen, Storage, Edit> IntoIterator for &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -304,13 +348,16 @@ where
     type Item = SpatialEntryMut<'a, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>;
     type IntoIter = std::iter::Map<Storage::IterMut<'a>, fn((GenIDOf<SpatialEntity<E, P, N>, Gen>, &'a mut SpatialEntity<E, P, N>)) -> Self::Item>;
 
+    /// The policy is told everything changed: the values can be changed through the entries.
     fn into_iter(self) -> Self::IntoIter {
+        self.edit.changed_all();
         self.entities.iter_mut().map(entry_mut as fn((GenIDOf<SpatialEntity<E, P, N>, Gen>, &'a mut SpatialEntity<E, P, N>)) -> Self::Item)
     }
 }
 /// Every entity moved out, with its id and hitbox, in storage order.
-impl<E, P, const N: usize, A, Gen, Storage> IntoIterator for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> IntoIterator for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -324,8 +371,9 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> Default for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Default for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -336,12 +384,14 @@ where
             entities: Storage::default(),
             entity_type: PhantomData,
             index: Default::default(),
+            edit: Edit::default(),
         }
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> Clone for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Clone for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen> + Clone,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -352,13 +402,15 @@ where
             entities: self.entities.clone(),
             entity_type: PhantomData,
             index: self.index.clone(),
+            edit: self.edit.clone(),
         }
     }
 }
 
 /// Compares the entities and their id, not how they are accelerated.
-impl<E, P, const N: usize, A, Gen, Storage> PartialEq for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> PartialEq for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     SpatialEntity<E, P, N>: PartialEq,
     P: Number,
     A: SpatialAcceleration,
@@ -370,8 +422,9 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> fmt::Debug for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> fmt::Debug for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     SpatialEntity<E, P, N>: fmt::Debug,
     P: Number,
     A: SpatialAcceleration,
@@ -383,8 +436,9 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> FromIterator<(RectOf<P, N>, E)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> FromIterator<(RectOf<P, N>, E)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -396,8 +450,9 @@ where
         spatial
     }
 }
-impl<E, P, const N: usize, A, Gen, Storage> Extend<(RectOf<P, N>, E)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Extend<(RectOf<P, N>, E)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -410,8 +465,9 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> Length for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Length for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -421,8 +477,9 @@ where
         self.entities.len()
     }
 }
-impl<E, P, const N: usize, A, Gen, Storage> Clear for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Clear for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -431,11 +488,13 @@ where
     fn clear(&mut self) {
         self.entities.clear();
         self.index.clear();
+        self.edit.changed_all();
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> CollectionIndex<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> CollectionIndex<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -448,8 +507,9 @@ where
         Self: 'a,
         Self::Output: 'a;
 }
-impl<E, P, const N: usize, A, Gen, Storage> CollectionIndexMut<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> CollectionIndexMut<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -463,8 +523,9 @@ where
         Self::OutputMut: 'a;
 }
 /// The value of the entity: its rectangle changes with [`SpatialEntitiesOf::set_rect`].
-impl<E, P, const N: usize, A, Gen, Storage> Get<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Get<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -478,8 +539,9 @@ where
     }
 }
 /// The value of the entity: its rectangle changes with [`SpatialEntitiesOf::set_rect`].
-impl<E, P, const N: usize, A, Gen, Storage> GetMut<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> GetMut<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -489,11 +551,14 @@ where
     where
         Self::OutputMut: 'a,
     {
-        self.entities.get_value_mut(id).map(|entity| entity.value_mut())
+        let entity = self.entities.get_value_mut(id)?;
+        self.edit.edited(id, &entity.rect());
+        Some(entity.value_mut())
     }
 }
-impl<E, P, const N: usize, A, Gen, Storage> GetManyMut<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> GetManyMut<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -504,12 +569,18 @@ where
         Self::OutputMut: 'a,
     {
         let entities = self.entities.try_get_many_values_mut(ids)?;
-        Ok(entities.map(|entity| entity.value_mut()))
+        let edit = &mut self.edit;
+        let mut ids = ids.into_iter();
+        Ok(entities.map(|entity| {
+            edit.edited(ids.next().expect("as many ids as entities"), &entity.rect());
+            entity.value_mut()
+        }))
     }
 }
 /// Panics if there is no such entity.
-impl<E, P, const N: usize, A, Gen, Storage> Index<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Index<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -522,8 +593,9 @@ where
     }
 }
 /// Panics if there is no such entity.
-impl<E, P, const N: usize, A, Gen, Storage> IndexMut<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> IndexMut<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -534,8 +606,9 @@ where
         self.get_mut_or_panic(id)
     }
 }
-impl<E, P, const N: usize, A, Gen, Storage> Remove<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Remove<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -549,8 +622,9 @@ where
 
 /// Serializes the storage. The acceleration does not affect the format.
 #[cfg(feature = "serde")]
-impl<E, P, const N: usize, A, Gen, Storage> Serialize for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Serialize for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -565,8 +639,9 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, E, P, const N: usize, A, Gen, Storage> Deserialize<'de> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<'de, E, P, const N: usize, A, Gen, Storage, Edit> Deserialize<'de> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -582,8 +657,9 @@ where
 
 /// Merges the entries of another spatial structure ([`ISpatialMerge`]): each one inserted with its hitbox and its
 /// value, under a new id (its key is dropped).
-impl<K, E, P, const N: usize, A, Gen, Storage> Extend<SpatialEntry<K, E, RectOf<P, N>, P, N>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage>
+impl<K, E, P, const N: usize, A, Gen, Storage, Edit> Extend<SpatialEntry<K, E, RectOf<P, N>, P, N>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -595,21 +671,22 @@ where
 }
 
 /// The entities removed by [`SpatialEntitiesOf::extract_if`], with their id and rectangle.
-pub struct SpatialExtractIf<'a, E, P, const N: usize, A, Gen, Storage, F>
+pub struct SpatialExtractIf<'a, E, P, const N: usize, A, Gen, Storage, Edit, F>
 where
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+    spatial: &'a mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>,
     /// The entities not visited yet.
     ids: std::vec::IntoIter<GenIDOf<SpatialEntity<E, P, N>, Gen>>,
     filter: F,
 }
 
-impl<'a, E, P, const N: usize, A, Gen, Storage, F> Iterator for SpatialExtractIf<'a, E, P, N, A, Gen, Storage, F>
+impl<'a, E, P, const N: usize, A, Gen, Storage, F, Edit> Iterator for SpatialExtractIf<'a, E, P, N, A, Gen, Storage, Edit, F>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -623,6 +700,7 @@ where
             let Some(entity) = self.spatial.entities.get_value_mut(id) else {
                 continue;
             };
+            self.spatial.edit.edited(id, &entity.rect());
             if (self.filter)(entity.value_mut()) {
                 let entity = self.spatial.remove(id).expect("the entity is there");
                 return Some(entry_owned((id, entity)));

@@ -42,8 +42,9 @@ pub trait DeserializeAs<'de, G> {
 map_on_std_fmt!(
     ($trait_name :ident) =>
     {
-        impl<T, Idx, const N: usize, B, F, S, A: Allocator> fmt::$trait_name for GridOf<T, Idx, N, B, F, S, A>
+        impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> fmt::$trait_name for GridOf<T, Idx, N, B, F, S, A, E>
         where
+    E: GridPolicy<Idx, N>,
             Idx: Integer,
             for<'a> F: FmtPolicy<&'a Self>,
             for<'a> <F as FmtPolicy<&'a Self>>::View: fmt::$trait_name,
@@ -56,8 +57,9 @@ map_on_std_fmt!(
 );
 
 #[cfg(feature = "serde")]
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> Serialize for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Serialize for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     for<'a> S: SerializeAs<&'a Self>,
     for<'a> <S as SerializeAs<&'a Self>>::View: Serialize,
@@ -71,8 +73,9 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T, Idx, const N: usize, B, F, S, A: Allocator> Deserialize<'de> for GridOf<T, Idx, N, B, F, S, A>
+impl<'de, T, Idx, const N: usize, B, F, S, A: Allocator, E> Deserialize<'de> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     S: DeserializeAs<'de, Self>,
 {
@@ -84,8 +87,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> MediaType for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> MediaType for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     S: SaveAs<Self>,
 {
@@ -94,8 +98,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> Save for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Save for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     S: SaveAs<Self>,
     Self: CfgSerialize,
@@ -112,8 +117,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> Load for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Load for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     S: LoadAs<Self>,
     Self: for<'de> CfgDeserialize<'de>,
@@ -137,14 +143,15 @@ where
 #[doc(hidden)]
 pub struct FmtGrid;
 
-impl<'a, T, Idx, const N: usize, B, S, A> FmtPolicy<&'a GridOf<T, Idx, N, B, FmtGrid, S, A>> for FmtGrid
+impl<'a, T, Idx, const N: usize, B, S, A, E> FmtPolicy<&'a GridOf<T, Idx, N, B, FmtGrid, S, A, E>> for FmtGrid
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     A: Allocator + Clone,
 {
-    type View = GridView<'a, GridOf<T, Idx, N, B, FmtGrid, S, A>, T, Idx, N>;
-    fn view(grid: &'a GridOf<T, Idx, N, B, FmtGrid, S, A>) -> Self::View {
+    type View = GridView<'a, GridOf<T, Idx, N, B, FmtGrid, S, A, E>, T, Idx, N>;
+    fn view(grid: &'a GridOf<T, Idx, N, B, FmtGrid, S, A, E>) -> Self::View {
         GridView::new(grid)
     }
 }
@@ -172,20 +179,22 @@ impl<G, C> LoadAs<G> for SerdeGrid<C> {}
 #[doc(hidden)]
 pub struct GridSerializeView<'a, G>(pub &'a G);
 
-impl<'a, T, Idx, const N: usize, B, F, A, C> SerializeAs<&'a GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>> for SerdeGrid<C>
+impl<'a, T, Idx, const N: usize, B, F, A, C, E> SerializeAs<&'a GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>> for SerdeGrid<C>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     A: Allocator,
 {
-    type View = GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>>;
-    fn view(grid: &'a GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>) -> Self::View {
+    type View = GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>>;
+    fn view(grid: &'a GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>) -> Self::View {
         GridSerializeView(grid)
     }
 }
 
 #[cfg(feature = "serde")]
-impl<'a, T, Idx, const N: usize, B, F, A, C> Serialize for GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>>
+impl<'a, T, Idx, const N: usize, B, F, A, C, E> Serialize for GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer + Serialize,
     B: GridBijection<Idx, N>,
     A: Allocator + Clone,
@@ -198,8 +207,9 @@ where
         /// The values in the order of [`BijectionVectorToUsize`], compressed with `C`.
         struct CanonicalValues<'a, G>(&'a G);
 
-        impl<'a, T, Idx, const N: usize, B, F, A, C> Serialize for CanonicalValues<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>>
+        impl<'a, T, Idx, const N: usize, B, F, A, C, E> Serialize for CanonicalValues<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>>
         where
+            E: GridPolicy<Idx, N>,
             Idx: Integer,
             B: GridBijection<Idx, N>,
             A: Allocator + Clone,
@@ -229,14 +239,15 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T, Idx, const N: usize, B, F, A, C> DeserializeAs<'de, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>> for SerdeGrid<C>
+impl<'de, T, Idx, const N: usize, B, F, A, C, E> DeserializeAs<'de, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>> for SerdeGrid<C>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer + Deserialize<'de>,
     B: GridBijection<Idx, N> + 'static,
     A: Allocator + Clone + Default,
     C: CompressDeserialize<'de, T>,
 {
-    fn deserialize<De>(deserializer: De) -> Result<GridOf<T, Idx, N, B, F, SerdeGrid<C>, A>, De::Error>
+    fn deserialize<De>(deserializer: De) -> Result<GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>, De::Error>
     where
         De: Deserializer<'de>,
     {
@@ -257,7 +268,7 @@ where
         let values = values.into_values();
         let mut storage = Vec::with_capacity_in(values.len(), A::default());
         storage.extend(values);
-        let canonical = GridOf::<T, Idx, N, BijectionVectorToUsize, F, SerdeGrid<C>, A>::try_from_vec(size, storage).map_err(serde::de::Error::custom)?;
+        let canonical = GridOf::<T, Idx, N, BijectionVectorToUsize, F, SerdeGrid<C>, A, E>::try_from_vec(size, storage).map_err(serde::de::Error::custom)?;
         Ok(canonical.with_bijection::<B>())
     }
 }

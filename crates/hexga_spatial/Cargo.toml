@@ -19,7 +19,7 @@ default = [
     "rayon",
 ]
 
-rayon = ["dep:rayon"]
+rayon = ["dep:rayon", "hexga_math/rayon"]
 
 int_are_8_bits = ["hexga_math/int_are_8_bits"]
 int_are_16_bits = ["hexga_math/int_are_16_bits"]

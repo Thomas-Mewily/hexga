@@ -14,9 +14,12 @@ categories = ["mathematics", "data-structures", "algorithms", "rust-patterns"]
 
 [features]
 default = [
-    "serde", "serde_rc",
+    "serde", "serde_rc", "rayon",
     "int_are_32_bits", "float_are_32_bits"
 ]
+
+# The parallel `Par*` maps of the big containers run on the rayon thread pool. Without it they are still there, and are the regular maps.
+rayon = ["dep:rayon", "hexga_number/rayon"]
 
 
 int_are_8_bits = ["hexga_typedef/int_are_8_bits", "hexga_time/int_are_8_bits"]
@@ -38,14 +41,14 @@ serde_rc = ["serde/rc", "hexga_time/serde_rc"]
 
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
-hexga_number = { workspace = true, features = ["rayon"] }
+hexga_number.workspace = true
 hexga_time.workspace = true
 hexga_array.workspace = true
 hexga_typedef.workspace = true
 hexga_map_on.workspace = true
 hexga_math_derive.workspace = true
 
-rayon = "1.10.0"
+rayon = { version = "1.10.0", optional = true }
 
 # serialization
 serde = { version = "1.0.0", features = ["derive"], optional = true }

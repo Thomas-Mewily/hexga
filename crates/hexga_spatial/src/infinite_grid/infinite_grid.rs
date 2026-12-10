@@ -34,27 +34,44 @@ use super::*;
 /// let hash_map = world.clone().with_storage::<InfiniteStorageHashMap>();
 /// assert_eq!(world, hash_map);
 /// ```
-pub struct InfiniteGridOf<T, Idx, const N: usize, S = InfiniteStorageChunk>
+///
+/// `Edit` is stored: its [`EditPolicy`] is told what changes in the grid (`()` by default: nothing). It is not serialized, not
+/// compared, and it is its [`Default`] in a grid built from scratch.
+pub struct InfiniteGridOf<T, Idx, const N: usize, S = InfiniteStorageChunk, Edit = ()>
 where
     Idx: Integer,
     S: InfiniteStorage,
 {
     pub(super) store: S::Store<T, Idx, N>,
+    pub(super) edit: Edit,
 }
 
-pub type InfiniteGrid<T, const N: usize, S = InfiniteStorageChunk> = InfiniteGridOf<T, int, N, S>;
+pub type InfiniteGrid<T, const N: usize, S = InfiniteStorageChunk, Edit = ()> = InfiniteGridOf<T, int, N, S, Edit>;
 pub type InfiniteGrid1<T> = InfiniteGrid<T, 1>;
 pub type InfiniteGrid2<T> = InfiniteGrid<T, 2>;
 pub type InfiniteGrid3<T> = InfiniteGrid<T, 3>;
 pub type InfiniteGrid4<T> = InfiniteGrid<T, 4>;
 
-impl<T, Idx, const N: usize, S> InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
     pub fn new() -> Self {
-        Self { store: Default::default() }
+        Self { store: Default::default(), edit: Edit::default() }
+    }
+
+    /// The policy told what changes in the grid.
+    pub fn policy(&self) -> &Edit {
+        &self.edit
+    }
+    pub fn policy_mut(&mut self) -> &mut Edit {
+        &mut self.edit
+    }
+    /// The same values, with another policy told what changes in them.
+    pub fn with_policy<Edit2>(self, policy: Edit2) -> InfiniteGridOf<T, Idx, N, S, Edit2> {
+        InfiniteGridOf { store: self.store, edit: policy }
     }
 
     /// Inserts the value and returns the previous one.
@@ -64,18 +81,27 @@ where
     where
         P: Into<Vector<Idx, N>>,
     {
-        self.store.try_insert(pos.into(), value)
+        let pos = pos.into();
+        let result = self.store.try_insert(pos, value);
+        if result.is_ok() {
+            self.edit.inserted(pos, &RectOf::new(pos, Vector::ONE));
+        }
+        result
     }
 
     /// The same values in another storage.
     ///
     /// Panics when the storage can't hold a position (only [`InfiniteStorageSpanningFromOrigin`], far from the origin).
     #[track_caller]
-    pub fn with_storage<S2>(self) -> InfiniteGridOf<T, Idx, N, S2>
+    pub fn with_storage<S2>(self) -> InfiniteGridOf<T, Idx, N, S2, Edit>
     where
         S2: InfiniteStorage,
     {
-        self.store.into_iter().collect()
+        // The policy stays the one of this grid.
+        let edit = self.edit;
+        let mut grid: InfiniteGridOf<T, Idx, N, S2, Edit> = self.store.into_iter().collect();
+        grid.edit = edit;
+        grid
     }
 }
 
@@ -89,8 +115,9 @@ pub type InfiniteGridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, 
 type StoreOf<T, Idx, const N: usize, S> = <S as InfiniteStorage>::Store<T, Idx, N>;
 
 /// Every value with its position, in any order.
-impl<'a, T, Idx, const N: usize, S> IntoIterator for &'a InfiniteGridOf<T, Idx, N, S>
+impl<'a, T, Idx, const N: usize, S, Edit> IntoIterator for &'a InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -102,8 +129,9 @@ where
     }
 }
 /// Every value with its position, in any order.
-impl<'a, T, Idx, const N: usize, S> IntoIterator for &'a mut InfiniteGridOf<T, Idx, N, S>
+impl<'a, T, Idx, const N: usize, S, Edit> IntoIterator for &'a mut InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -111,12 +139,15 @@ where
     type IntoIter = std::iter::Map<<StoreOf<T, Idx, N, S> as InfiniteStoreMut<T, Idx, N>>::IterMut<'a>, fn((Vector<Idx, N>, &'a mut T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
+        // The values can be changed through the entries.
+        self.edit.changed_all();
         self.store.iter_mut().map(crate::ispatial::cell_entry_mut as fn((Vector<Idx, N>, &'a mut T)) -> Self::Item)
     }
 }
 /// Every value moved out, with its position, in any order.
-impl<T, Idx, const N: usize, S> IntoIterator for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> IntoIterator for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -128,8 +159,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, S> Default for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> Default for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -138,31 +170,35 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, S> Clone for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> Clone for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N> + Clone,
     Idx: Integer,
     S: InfiniteStorage,
     S::Store<T, Idx, N>: Clone,
 {
     fn clone(&self) -> Self {
-        Self { store: self.store.clone() }
+        Self { store: self.store.clone(), edit: self.edit.clone() }
     }
 }
 
 /// The same values at the same positions, whatever the storage.
-impl<T, Idx, const N: usize, S, S2> PartialEq<InfiniteGridOf<T, Idx, N, S2>> for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, S2, Edit, Edit2> PartialEq<InfiniteGridOf<T, Idx, N, S2, Edit2>> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
+    Edit2: GridPolicy<Idx, N>,
     T: PartialEq,
     Idx: Integer,
     S: InfiniteStorage,
     S2: InfiniteStorage,
 {
-    fn eq(&self, other: &InfiniteGridOf<T, Idx, N, S2>) -> bool {
+    fn eq(&self, other: &InfiniteGridOf<T, Idx, N, S2, Edit2>) -> bool {
         self.store.len() == other.store.len() && self.store.iter().all(|(pos, value)| other.get(pos) == Some(value))
     }
 }
-impl<T, Idx, const N: usize, S> Eq for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> Eq for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     T: Eq,
     Idx: Integer,
     S: InfiniteStorage,
@@ -170,8 +206,9 @@ where
 }
 
 /// The values by position, sorted by position.
-impl<T, Idx, const N: usize, S> fmt::Debug for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> fmt::Debug for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     T: fmt::Debug,
     Idx: Integer,
     S: InfiniteStorage,
@@ -184,8 +221,9 @@ where
 }
 
 /// Panics when the storage can't hold a position (see [`Insert::insert`]).
-impl<P, T, Idx, const N: usize, S> FromIterator<(P, T)> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> FromIterator<(P, T)> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -198,8 +236,9 @@ where
     }
 }
 /// Panics when the storage can't hold a position (see [`Insert::insert`]).
-impl<P, T, Idx, const N: usize, S> Extend<(P, T)> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> Extend<(P, T)> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -212,8 +251,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, S> Length for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> Length for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -221,18 +261,21 @@ where
         self.store.len()
     }
 }
-impl<T, Idx, const N: usize, S> Clear for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> Clear for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
     fn clear(&mut self) {
         self.store.clear();
+        self.edit.changed_all();
     }
 }
 
-impl<T, Idx, const N: usize, S> Collection<T> for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> Collection<T> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -242,8 +285,9 @@ where
         Self: 'a,
         T: 'a;
 }
-impl<T, Idx, const N: usize, S> CollectionMut<T> for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> CollectionMut<T> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -254,8 +298,9 @@ where
         T: 'a;
 }
 
-impl<P, T, Idx, const N: usize, S> CollectionIndex<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> CollectionIndex<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -267,8 +312,9 @@ where
         Self: 'a,
         Self::Output: 'a;
 }
-impl<P, T, Idx, const N: usize, S> CollectionIndexMut<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> CollectionIndexMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -282,8 +328,9 @@ where
 }
 
 /// `None` for an empty position.
-impl<P, T, Idx, const N: usize, S> Get<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> Get<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -295,8 +342,9 @@ where
         self.store.get(pos.into()).map(StoreOf::<T, Idx, N, S>::to_ref)
     }
 }
-impl<P, T, Idx, const N: usize, S> TryGet<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> TryGet<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -311,8 +359,9 @@ where
         self.get(pos).ok_or_else(|| MissingKey::new(pos))
     }
 }
-impl<P, T, Idx, const N: usize, S> GetMut<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> GetMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -321,11 +370,15 @@ where
     where
         Self::OutputMut: 'a,
     {
-        self.store.get_mut(pos.into()).map(StoreOf::<T, Idx, N, S>::to_mut)
+        let pos = pos.into();
+        let value = self.store.get_mut(pos)?;
+        self.edit.edited(pos, &RectOf::new(pos, Vector::ONE));
+        Some(StoreOf::<T, Idx, N, S>::to_mut(value))
     }
 }
-impl<P, T, Idx, const N: usize, S> TryGetMut<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> TryGetMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -339,8 +392,9 @@ where
     }
 }
 /// [`ManyMutError::IndexOutOfBounds`] for an empty position.
-impl<P, T, Idx, const N: usize, S> GetManyMut<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> GetManyMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -349,13 +403,19 @@ where
     where
         Self::OutputMut: 'a,
     {
-        self.store.try_get_many_mut(positions.map(Into::into)).map(|values| values.map(StoreOf::<T, Idx, N, S>::to_mut))
+        let positions = positions.map(Into::into);
+        let values = self.store.try_get_many_mut(positions)?;
+        for pos in positions {
+            self.edit.edited(pos, &RectOf::new(pos, Vector::ONE));
+        }
+        Ok(values.map(StoreOf::<T, Idx, N, S>::to_mut))
     }
 }
 
 /// Panics for an empty position.
-impl<P, T, Idx, const N: usize, S> Index<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> Index<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -368,8 +428,9 @@ where
     }
 }
 /// Panics for an empty position.
-impl<P, T, Idx, const N: usize, S> IndexMut<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> IndexMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -385,8 +446,9 @@ where
 ///
 /// Panics when the storage can't hold this position: only [`InfiniteStorageSpanningFromOrigin`], far from the origin
 /// (see [`InfiniteGridOf::try_insert`]).
-impl<P, T, Idx, const N: usize, S> Insert<P, T> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> Insert<P, T> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -394,26 +456,33 @@ where
     #[track_caller]
     fn insert(&mut self, pos: P, value: T) -> Option<T> {
         let pos = pos.into();
-        match self.store.try_insert(pos, value) {
+        match self.try_insert(pos, value) {
             Ok(previous) => previous,
             Err(_) => panic!("this storage can't hold the position {pos:?}"),
         }
     }
 }
-impl<P, T, Idx, const N: usize, S> Remove<P> for InfiniteGridOf<T, Idx, N, S>
+impl<P, T, Idx, const N: usize, S, Edit> Remove<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
 {
     type Output = T;
     fn remove(&mut self, pos: P) -> Option<T> {
-        self.store.remove(pos.into())
+        let pos = pos.into();
+        let removed = self.store.remove(pos);
+        if removed.is_some() {
+            self.edit.removed(pos, &RectOf::new(pos, Vector::ONE));
+        }
+        removed
     }
 }
 
-impl<T, Idx, const N: usize, S> InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -438,8 +507,9 @@ where
 
 /// A sequence of `(position, value)`, sorted by position: the same for every storage.
 #[cfg(feature = "serde")]
-impl<T, Idx, const N: usize, S> Serialize for InfiniteGridOf<T, Idx, N, S>
+impl<T, Idx, const N: usize, S, Edit> Serialize for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     T: Serialize,
     Idx: Integer + Serialize,
     S: InfiniteStorage,
@@ -455,8 +525,9 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T, Idx, const N: usize, S> Deserialize<'de> for InfiniteGridOf<T, Idx, N, S>
+impl<'de, T, Idx, const N: usize, S, Edit> Deserialize<'de> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     T: Deserialize<'de>,
     Idx: Integer + Deserialize<'de>,
     S: InfiniteStorage,
@@ -477,8 +548,9 @@ where
 
 /// Merges the entries of another spatial structure ([`ISpatialMerge`]): each value stored at its key, replacing the
 /// value already there. Panics when the storage can't hold a position (see [`Insert::insert`]).
-impl<H, T, Idx, const N: usize, S> Extend<SpatialEntry<Vector<Idx, N>, T, H, Idx, N>> for InfiniteGridOf<T, Idx, N, S>
+impl<H, T, Idx, const N: usize, S, Edit> Extend<SpatialEntry<Vector<Idx, N>, T, H, Idx, N>> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
+    Edit: GridPolicy<Idx, N>,
     Idx: Integer,
     S: InfiniteStorage,
 {

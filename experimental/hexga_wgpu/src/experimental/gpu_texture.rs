@@ -1,15 +1,26 @@
 use super::*;
 use hexga::image::ImageBaseOf;
 
-#[repr(transparent)]
+/// A texture on the gpu, and its view: to read it with a sampler, see [`Sampled`] and [`Texture`].
+///
+/// Cheap to clone: it only holds handles. Two are equal when they are the same gpu texture.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct GpuTexture {
     pub lib_wgpu: wgpu::Texture,
+    /// On the whole texture, created with it: used to bind it.
+    view: wgpu::TextureView,
 }
 impl CloneHandle for GpuTexture {}
+impl GpuTexture {
+    /// The view on the whole texture, to bind it with a sampler.
+    pub fn lib_wgpu_view(&self) -> &wgpu::TextureView {
+        &self.view
+    }
+}
 impl From<wgpu::Texture> for GpuTexture {
     fn from(wgpu: wgpu::Texture) -> Self {
-        Self { lib_wgpu: wgpu }
+        let view = wgpu.create_view(&wgpu::TextureViewDescriptor::default());
+        Self { lib_wgpu: wgpu, view }
     }
 }
 impl From<GpuTexture> for wgpu::Texture {
@@ -141,7 +152,7 @@ impl GpuTexture {
             },
             size,
         );
-        Self { lib_wgpu: texture }
+        Self::from(texture)
     }
 }
 

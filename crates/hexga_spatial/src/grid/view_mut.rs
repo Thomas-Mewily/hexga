@@ -387,15 +387,19 @@ where
     where
         Self::OutputMut: 'b,
     {
-        let positions = indices.map(Into::into);
+        let positions: [Vector<Idx, N>; N2] = indices.map(Into::into);
         let rect = self.rect;
-        let indices = positions.map(|pos| if pos.is_inside_rect(rect) { self.grid.position_to_index(pos) } else { None });
-        if indices.iter().any(Option::is_none) {
+        if positions.iter().any(|pos| !pos.is_inside_rect(rect)) {
             return Err(ManyMutError::IndexOutOfBounds);
         }
-        let values = self.grid.values_mut().get_disjoint_mut(indices.map(|index| index.expect("checked")))?;
-        let mut positions = positions.into_iter();
-        Ok(values.map(|value| crate::ispatial::cell_entry_mut((positions.next().expect("as many positions as values"), value))))
+        if (0..N2).any(|i| positions[..i].contains(&positions[i])) {
+            return Err(ManyMutError::OverlappingIndices);
+        }
+        // Each cell is reached by its own `IndexMut`, not by the slice of every value: a grid that remembers what changes
+        // (see `GpuImage`) knows which cells these are.
+        let grid: *mut G = &mut *self.grid;
+        // Safety: the positions are different, so the references are to different cells.
+        Ok(positions.map(|pos| crate::ispatial::cell_entry_mut((pos, unsafe { &mut *grid }.index_mut(pos)))))
     }
 }
 

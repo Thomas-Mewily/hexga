@@ -54,6 +54,7 @@
 
 use hexga_core::cfg::*;
 use hexga_core::prelude::*;
+#[cfg(feature = "rayon")]
 use rayon::prelude::*;
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};

@@ -224,15 +224,16 @@ where
         converted
     }
 }
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToColor<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: ToColor<P>,
     P: Primitive,
 {
     type ToRgba<R>
-        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A>
+        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A, E>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
@@ -243,7 +244,7 @@ where
     }
 
     type ToHsla<R>
-        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A>
+        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A, E>
     where
         R: Float;
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
@@ -253,15 +254,16 @@ where
         self.view().map_into(ToColor::to_hsla_of)
     }
 }
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for &GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToColor<P> for &GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: ToColor<P> + Copy,
     P: Primitive,
 {
     type ToRgba<R>
-        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A>
+        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A, E>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
@@ -272,7 +274,7 @@ where
     }
 
     type ToHsla<R>
-        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A>
+        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A, E>
     where
         R: Float;
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
@@ -282,15 +284,16 @@ where
         ToColor::to_hsla_of(*self)
     }
 }
-impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for GridView<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
+impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToColor<P> for GridView<'a, GridOf<T, Idx, N, B, F, S, A, E>, T, Idx, N>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: ToColor<P>,
     P: Primitive,
 {
     type ToRgba<R>
-        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A>
+        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A, E>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
@@ -301,7 +304,7 @@ where
     }
 
     type ToHsla<R>
-        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A>
+        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A, E>
     where
         R: Float;
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
@@ -311,15 +314,16 @@ where
         MapInto::map_into(*self, ToColor::to_hsla_of)
     }
 }
-impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ToColor<P> for GridViewMut<'a, GridOf<T, Idx, N, B, F, S, A>, T, Idx, N>
+impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToColor<P> for GridViewMut<'a, GridOf<T, Idx, N, B, F, S, A, E>, T, Idx, N>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: ToColor<P>,
     P: Primitive,
 {
     type ToRgba<R>
-        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A>
+        = GridOf<T::ToRgba<R>, Idx, N, B, F, S, A, E>
     where
         R: Primitive;
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
@@ -330,7 +334,7 @@ where
     }
 
     type ToHsla<R>
-        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A>
+        = GridOf<T::ToHsla<R>, Idx, N, B, F, S, A, E>
     where
         R: Float;
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>

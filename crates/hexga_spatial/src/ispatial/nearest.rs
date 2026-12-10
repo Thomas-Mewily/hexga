@@ -133,7 +133,7 @@ where
 }
 
 /// A search of the nearest entries of a spatial structure ([`ISpatialIterNearest::iter_nearest_with`]...): the entries
-/// nearest to the target first, at least `offset` away from it, without the skipped entry.
+/// nearest to the target first, at least `offset` away from it and at most `max_distance` away, without the skipped entry.
 ///
 /// ```ignore
 /// spatial.iter_nearest_with(SpatialNearest::new(vec2(0., 0.)).with_offset(2.).without(id))
@@ -143,6 +143,7 @@ pub struct SpatialNearest<K, Q, T, const N: usize> {
     target: Q,
     target_bounding_box: Option<RectOf<T, N>>,
     offset: T,
+    max_distance: Option<T>,
     skip: Option<K>,
 }
 
@@ -156,14 +157,22 @@ where
         Q: SpatialNearestTarget<T, N>,
     {
         let target_bounding_box = target.target_bounding_box();
-        Self { target, target_bounding_box, offset: T::ZERO, skip: None }
+        Self { target, target_bounding_box, offset: T::ZERO, max_distance: None, skip: None }
+    }
+    /// The entries nearest to a hitbox that is not inserted: no entry is skipped. Any hitbox works, not only the shapes of
+    /// [`SpatialNearestTarget`].
+    pub fn new_hitbox(hitbox: Q) -> Self
+    where
+        Q: SpatialHitbox<T, N>,
+    {
+        Self { target_bounding_box: Some(hitbox.bounding_box()), target: hitbox, offset: T::ZERO, max_distance: None, skip: None }
     }
     /// The other entries, the nearest to the hitbox of the entry `key`.
     pub fn from_hitbox(key: K, hitbox: Q) -> Self
     where
         Q: SpatialHitbox<T, N>,
     {
-        Self { target_bounding_box: Some(hitbox.bounding_box()), target: hitbox, offset: T::ZERO, skip: Some(key) }
+        Self { target_bounding_box: Some(hitbox.bounding_box()), target: hitbox, offset: T::ZERO, max_distance: None, skip: Some(key) }
     }
     /// The other entries, the nearest to the entry.
     pub fn from_entry<V>(entry: &SpatialEntryOf<'_, K, V, Q, T, N>) -> Self
@@ -178,13 +187,18 @@ where
     pub fn with_offset(self, offset: T) -> Self {
         Self { offset, ..self }
     }
+    /// Only the entries at most `max_distance` away from the target: `T::ZERO` for the ones touching or overlapping it.
+    /// The search stops as soon as the next entry is farther.
+    pub fn with_max_distance(self, max_distance: T) -> Self {
+        Self { max_distance: Some(max_distance), ..self }
+    }
     /// Without the entry `key`.
     pub fn without(self, key: K) -> Self {
         Self { skip: Some(key), ..self }
     }
     /// The same search, with another kind of key (the skipped entry converted by `f`).
     pub fn map_key<K2>(self, f: impl FnOnce(K) -> K2) -> SpatialNearest<K2, Q, T, N> {
-        SpatialNearest { target: self.target, target_bounding_box: self.target_bounding_box, offset: self.offset, skip: self.skip.map(f) }
+        SpatialNearest { target: self.target, target_bounding_box: self.target_bounding_box, offset: self.offset, max_distance: self.max_distance, skip: self.skip.map(f) }
     }
 
     /// The shape the distance is measured from.
@@ -201,6 +215,10 @@ where
     /// The entries closer to the target are skipped.
     pub fn offset(&self) -> T {
         self.offset
+    }
+    /// The entries farther from the target are skipped, `None` for no limit.
+    pub fn max_distance(&self) -> Option<T> {
+        self.max_distance
     }
     /// The entry skipped.
     pub fn skipped(&self) -> Option<K>
@@ -245,6 +263,8 @@ pub struct SpatialNearestSearch<K, T, const N: usize> {
     /// The bounding box of the target, `None` when it is infinite.
     target: Option<RectOf<T, N>>,
     offset: T,
+    /// Nothing farther is given, `None` for no limit.
+    max_distance: Option<T>,
     skip: Option<K>,
     /// Only the entries overlapping it (a cropped view), `None` for every entry.
     view: Option<RectOf<T, N>>,
@@ -272,6 +292,7 @@ where
         Self {
             target: None,
             offset: T::ZERO,
+            max_distance: None,
             skip: None,
             view: None,
             first_radius: T::ONE,
@@ -302,8 +323,14 @@ where
         let first_radius = first_radius.filter(|radius| *radius > T::ZERO && radius.is_finite()).unwrap_or(T::ONE);
         self.target = search.target_bounding_box;
         self.offset = search.offset;
+        self.max_distance = search.max_distance;
         self.skip = search.skip;
         self.view = None;
+        // Nothing farther than the max distance is given: no need to look farther around the target than it.
+        let first_radius = match search.max_distance {
+            Some(max) => Min::min(first_radius, Max::max(max, T::ZERO)),
+            None => first_radius,
+        };
         // Nothing closer than the offset is given.
         self.first_radius = Max::max(first_radius, search.offset);
         self.radius = None;
@@ -336,7 +363,14 @@ where
             match self.found.peek() {
                 // Inside the radius searched: nothing outside can be closer.
                 Some(nearest) if self.done || self.radius.is_some_and(|radius| nearest.distance < radius) => {
-                    return self.found.pop().map(|candidate| candidate.key);
+                    let candidate = self.found.pop()?;
+                    if self.max_distance.is_some_and(|max| candidate.distance > max) {
+                        // The next ones are not closer: the search is over.
+                        self.found.clear();
+                        self.done = true;
+                        return None;
+                    }
+                    return Some(candidate.key);
                 }
                 None if self.done => return None,
                 _ => self.search(&mut query, &mut entry),
@@ -385,8 +419,10 @@ where
             }
             found.push(Candidate { distance, key });
         }
+        // An entry at most `max_distance` away has its bounding box in the area of that radius: all of them were found.
+        let far_enough = self.max_distance.is_some_and(|max| self.radius.is_some_and(|radius| radius >= max));
         self.done = match area {
-            Some(area) => self.seen.len() >= self.len || self.view.is_some_and(|view| contains(&area, &view)),
+            Some(area) => far_enough || self.seen.len() >= self.len || self.view.is_some_and(|view| contains(&area, &view)),
             None => true,
         };
     }
@@ -701,6 +737,37 @@ where
         let hitbox = self.get_hitbox(key)?;
         self.nearest_id_with(SpatialNearest::from_hitbox(key, hitbox))
     }
+
+    /// The keys of the entries, the nearest to a hitbox that is not inserted first.
+    fn iter_nearest_id_hitbox<'b>(&'b self, hitbox: &H) -> Self::IterNearestId<'b, H, SpatialNearestSearch<K, T, N>>
+    where
+        H: 'b + Clone,
+    {
+        self.iter_nearest_id_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The key of the entry nearest to a hitbox that is not inserted.
+    fn nearest_id_hitbox<'b>(&'b self, hitbox: &H) -> Option<K>
+    where
+        H: 'b + Clone,
+    {
+        self.nearest_id_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The keys of the entries inside a hitbox that is not inserted: the ones touching or overlapping it, the smallest key
+    /// first.
+    fn iter_id_in_hitbox<'b>(&'b self, hitbox: &H) -> Self::IterNearestId<'b, H, SpatialNearestSearch<K, T, N>>
+    where
+        H: 'b + Clone,
+    {
+        self.iter_nearest_id_with(SpatialNearest::new_hitbox(hitbox.clone()).with_max_distance(T::ZERO))
+    }
+    /// The keys of the entries at most `max_distance` away from the shape (a point and a radius for a disc), the nearest first.
+    fn iter_id_within<'b, Q>(&'b self, target: Q, max_distance: T) -> Self::IterNearestId<'b, Q, SpatialNearestSearch<K, T, N>>
+    where
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b + SpatialNearestTarget<T, N>,
+    {
+        self.iter_nearest_id_with(SpatialNearest::new(target).with_max_distance(max_distance))
+    }
 }
 
 /// The entries of a read only view or spatial structure, the nearest to a target first: the keys of
@@ -832,6 +899,42 @@ where
     {
         self.nearest_with(SpatialNearest::from_entry(entry))
     }
+
+    /// The entries, the nearest to a hitbox that is not inserted first.
+    fn iter_nearest_hitbox<'b>(&'b self, hitbox: &H) -> Self::IterNearest<'b, H, SpatialNearestSearch<K, T, N>>
+    where
+        V: 'b,
+        H: 'b + Clone,
+    {
+        self.iter_nearest_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The entry nearest to a hitbox that is not inserted.
+    fn nearest_hitbox<'b>(&'b self, hitbox: &H) -> Option<SpatialEntryRef<'b, K, V, H, T, N>>
+    where
+        V: 'b,
+        H: 'b + Clone,
+    {
+        self.nearest_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The entries inside a hitbox that is not inserted: the ones touching or overlapping it, the smallest key first.
+    ///
+    /// The exact shape of the hitbox, not its bounding box (a circle...).
+    fn iter_in_hitbox<'b>(&'b self, hitbox: &H) -> Self::IterNearest<'b, H, SpatialNearestSearch<K, T, N>>
+    where
+        V: 'b,
+        H: 'b + Clone,
+    {
+        self.iter_nearest_with(SpatialNearest::new_hitbox(hitbox.clone()).with_max_distance(T::ZERO))
+    }
+    /// The entries at most `max_distance` away from the shape (a point and a radius for a disc), the nearest first.
+    fn iter_within<'b, Q>(&'b self, target: Q, max_distance: T) -> Self::IterNearest<'b, Q, SpatialNearestSearch<K, T, N>>
+    where
+        V: 'b,
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b + SpatialNearestTarget<T, N>,
+    {
+        self.iter_nearest_with(SpatialNearest::new(target).with_max_distance(max_distance))
+    }
 }
 
 /// The entries of a mutable view or spatial structure, the nearest to a target first: their value can change, not
@@ -954,6 +1057,40 @@ where
     {
         self.nearest_mut_with(SpatialNearest::from_entry(entry))
     }
+
+    /// The entries, the nearest to a hitbox that is not inserted first.
+    fn iter_nearest_mut_hitbox<'b>(&'b mut self, hitbox: &H) -> Self::IterNearestMut<'b, H, SpatialNearestSearch<K, T, N>>
+    where
+        V: 'b,
+        H: 'b + Clone,
+    {
+        self.iter_nearest_mut_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The entry nearest to a hitbox that is not inserted.
+    fn nearest_mut_hitbox<'b>(&'b mut self, hitbox: &H) -> Option<SpatialEntryMut<'b, K, V, H, T, N>>
+    where
+        V: 'b,
+        H: 'b + Clone,
+    {
+        self.nearest_mut_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The entries inside a hitbox that is not inserted: the ones touching or overlapping it, the smallest key first.
+    fn iter_in_hitbox_mut<'b>(&'b mut self, hitbox: &H) -> Self::IterNearestMut<'b, H, SpatialNearestSearch<K, T, N>>
+    where
+        V: 'b,
+        H: 'b + Clone,
+    {
+        self.iter_nearest_mut_with(SpatialNearest::new_hitbox(hitbox.clone()).with_max_distance(T::ZERO))
+    }
+    /// The entries at most `max_distance` away from the shape (a point and a radius for a disc), the nearest first.
+    fn iter_within_mut<'b, Q>(&'b mut self, target: Q, max_distance: T) -> Self::IterNearestMut<'b, Q, SpatialNearestSearch<K, T, N>>
+    where
+        V: 'b,
+        H: 'b + Distance<Q, Output = T>,
+        Q: 'b + SpatialNearestTarget<T, N>,
+    {
+        self.iter_nearest_mut_with(SpatialNearest::new(target).with_max_distance(max_distance))
+    }
 }
 
 /// The entries of a moving view or spatial structure, the nearest to a target first, given one at a time: their value
@@ -1044,6 +1181,39 @@ where
     {
         let hitbox = self.get_hitbox(key)?;
         self.nearest_move_with(SpatialNearest::from_hitbox(key, hitbox))
+    }
+
+    /// The entries, the nearest to a hitbox that is not inserted first.
+    fn for_each_nearest_move_hitbox<F>(&mut self, hitbox: &H, f: F)
+    where
+        H: Clone,
+        F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>) -> ControlFlow<()>,
+    {
+        self.for_each_nearest_move_with(SpatialNearest::new_hitbox(hitbox.clone()), f)
+    }
+    /// The entry nearest to a hitbox that is not inserted.
+    fn nearest_move_hitbox(&mut self, hitbox: &H) -> Option<SpatialEntryMove<'_, S, K, V, H, T, N>>
+    where
+        H: Clone,
+    {
+        self.nearest_move_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The entries inside a hitbox that is not inserted: the ones touching or overlapping it, the smallest key first.
+    fn for_each_in_hitbox_move<F>(&mut self, hitbox: &H, f: F)
+    where
+        H: Clone,
+        F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>) -> ControlFlow<()>,
+    {
+        self.for_each_nearest_move_with(SpatialNearest::new_hitbox(hitbox.clone()).with_max_distance(T::ZERO), f)
+    }
+    /// The entries at most `max_distance` away from the shape (a point and a radius for a disc), the nearest first.
+    fn for_each_within_move<Q, F>(&mut self, target: Q, max_distance: T, f: F)
+    where
+        H: Distance<Q, Output = T>,
+        Q: SpatialNearestTarget<T, N>,
+        F: FnMut(SpatialEntryMove<'_, S, K, V, H, T, N>) -> ControlFlow<()>,
+    {
+        self.for_each_nearest_move_with(SpatialNearest::new(target).with_max_distance(max_distance), f)
     }
 }
 
@@ -1146,6 +1316,36 @@ where
         H: Clone,
     {
         self.into_nearest_with(SpatialNearest::from_entry(entry))
+    }
+
+    /// The entries, the nearest to a hitbox that is not inserted first.
+    fn into_iter_nearest_hitbox(self, hitbox: &H) -> Self::IntoIterNearest<H, SpatialNearestSearch<K, T, N>>
+    where
+        H: Clone,
+    {
+        self.into_iter_nearest_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The entry nearest to a hitbox that is not inserted.
+    fn into_nearest_hitbox(self, hitbox: &H) -> Option<SpatialEntry<K, V, H, T, N>>
+    where
+        H: Clone,
+    {
+        self.into_nearest_with(SpatialNearest::new_hitbox(hitbox.clone()))
+    }
+    /// The entries inside a hitbox that is not inserted: the ones touching or overlapping it, the smallest key first.
+    fn into_iter_in_hitbox(self, hitbox: &H) -> Self::IntoIterNearest<H, SpatialNearestSearch<K, T, N>>
+    where
+        H: Clone,
+    {
+        self.into_iter_nearest_with(SpatialNearest::new_hitbox(hitbox.clone()).with_max_distance(T::ZERO))
+    }
+    /// The entries at most `max_distance` away from the shape (a point and a radius for a disc), the nearest first.
+    fn into_iter_within<Q>(self, target: Q, max_distance: T) -> Self::IntoIterNearest<Q, SpatialNearestSearch<K, T, N>>
+    where
+        H: Distance<Q, Output = T>,
+        Q: SpatialNearestTarget<T, N>,
+    {
+        self.into_iter_nearest_with(SpatialNearest::new(target).with_max_distance(max_distance))
     }
 }
 
@@ -1472,6 +1672,23 @@ mod tests {
         assert_eq!(by_mut, expected, "{target:?} {offset:?}");
         let by_value: Vec<T> = world.clone().into_iter_nearest_offset(target.clone(), offset).map(|entry| distance(&entry.hitbox)).collect();
         assert_eq!(by_value, expected, "{target:?} {offset:?}");
+
+        // At most a distance (the offset is also used as one): the same, cut where the next one is too far.
+        let mut every: Vec<T> = world.hitboxes.iter().flatten().map(distance).collect();
+        every.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let within: Vec<T> = every.iter().copied().filter(|d| *d <= offset).collect();
+        let by_id: Vec<T> = world.iter_id_within(target.clone(), offset).map(|key| distance(&world.get_hitbox(key).unwrap())).collect();
+        assert_eq!(by_id, within, "{target:?} within {offset:?}");
+        let by_ref: Vec<T> = world.iter_within(target.clone(), offset).map(|entry| distance(entry.hitbox())).collect();
+        assert_eq!(by_ref, within, "{target:?} within {offset:?}");
+        let by_mut: Vec<T> = world.clone().iter_within_mut(target.clone(), offset).map(|entry| distance(entry.hitbox())).collect();
+        assert_eq!(by_mut, within, "{target:?} within {offset:?}");
+        let by_value: Vec<T> = world.clone().into_iter_within(target.clone(), offset).map(|entry| distance(&entry.hitbox)).collect();
+        assert_eq!(by_value, within, "{target:?} within {offset:?}");
+        // Between the offset and a distance.
+        let between: Vec<T> = expected.iter().copied().filter(|d| *d <= offset + offset).collect();
+        let by_ref: Vec<T> = world.iter_nearest_with(SpatialNearest::new(target.clone()).with_offset(offset).with_max_distance(offset + offset)).map(|entry| distance(entry.hitbox())).collect();
+        assert_eq!(by_ref, between, "{target:?} from {offset:?} to twice");
     }
 
     /// Every shape, with the coordinates moved by `shift`.
@@ -1550,6 +1767,40 @@ mod tests {
         assert_eq!((first.key, first.value), (0, 100));
         assert!(world.clone().into_iter_nearest_key(100).is_err());
         assert_eq!(world.into_nearest_key(0).unwrap().key, 10);
+    }
+
+    /// A hitbox that is not inserted: the nearest entries, and the ones inside it (touching or overlapping).
+    #[test]
+    fn from_a_hitbox_that_is_not_inserted() {
+        let world = world(&|x| x, 0);
+        let hitbox = rectangle2(3, 3, 3, 2);
+        let distance = |entry: &RectOf<i32, 2>| entry.distance_to(&hitbox);
+        let mut expected: Vec<i32> = world.hitboxes.iter().flatten().map(distance).collect();
+        expected.sort();
+        let inside: Vec<usize> = (0..12).filter(|key| distance(&world.hitboxes[*key].unwrap()) == 0).collect();
+        // The test means something: some are inside, some are not.
+        assert!(inside.len() >= 2 && inside.len() < 12, "{inside:?}");
+
+        // The nearest.
+        let nearest: Vec<i32> = world.iter_nearest_hitbox(&hitbox).map(|entry| distance(entry.hitbox())).collect();
+        assert_eq!(nearest, expected);
+        assert_eq!(world.iter_nearest_id_hitbox(&hitbox).map(|key| distance(&world.get_hitbox(key).unwrap())).collect::<Vec<_>>(), expected);
+        assert_eq!(world.nearest_hitbox(&hitbox).map(|entry| distance(entry.hitbox())), Some(0));
+        assert_eq!(world.nearest_id_hitbox(&hitbox).map(|key| distance(&world.get_hitbox(key).unwrap())), Some(0));
+        assert_eq!(world.clone().iter_nearest_mut_hitbox(&hitbox).map(|entry| distance(entry.hitbox())).collect::<Vec<_>>(), expected);
+        assert_eq!(world.clone().nearest_mut_hitbox(&hitbox).map(|entry| distance(entry.hitbox())), Some(0));
+        assert_eq!(world.clone().into_iter_nearest_hitbox(&hitbox).map(|entry| distance(&entry.hitbox)).collect::<Vec<_>>(), expected);
+        assert_eq!(world.clone().into_nearest_hitbox(&hitbox).map(|entry| distance(&entry.hitbox)), Some(0));
+
+        // Inside: at distance zero, the smallest key first.
+        assert_eq!(world.iter_id_in_hitbox(&hitbox).collect::<Vec<_>>(), inside);
+        assert_eq!(world.iter_in_hitbox(&hitbox).map(|entry| entry.key()).collect::<Vec<_>>(), inside);
+        assert_eq!(world.clone().iter_in_hitbox_mut(&hitbox).map(|entry| entry.key()).collect::<Vec<_>>(), inside);
+        assert_eq!(world.clone().into_iter_in_hitbox(&hitbox).map(|entry| entry.key).collect::<Vec<_>>(), inside);
+
+        // An empty hitbox is a point: the entry containing it.
+        let point = rectangle2(5, 2, 0, 0);
+        assert_eq!(world.iter_id_in_hitbox(&point).collect::<Vec<_>>(), world.iter_id_within(vector2(5, 2), 0).collect::<Vec<_>>());
     }
 
     /// Far apart integers: the search doesn't overflow.

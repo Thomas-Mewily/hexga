@@ -41,31 +41,33 @@ where
 }
 
 /// The entities of a view or of a spatial, by ref: their keys are their ids.
-pub struct SpatialEntitiesNearestRef<'b, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
+pub struct SpatialEntitiesNearestRef<'b, E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>, Edit = ()>
 where
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    spatial: &'b SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+    spatial: &'b SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>,
     area: ViewArea<P, N>,
 }
 
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage, Edit> SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    pub(super) fn new(spatial: &'b SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>) -> Self {
+    pub(super) fn new(spatial: &'b SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, area: ViewArea<P, N>) -> Self {
         Self { spatial, area }
     }
 }
 
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage, Edit> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -93,8 +95,9 @@ where
 }
 
 /// By ref: every entry is given once, nothing is removed.
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage, Edit> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesNearestRef<'b, E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -151,7 +154,7 @@ where
 }
 
 /// The entities of a mutable view or of a spatial, by mut.
-pub struct SpatialEntitiesNearestMut<'b, E: 'b, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
+pub struct SpatialEntitiesNearestMut<'b, E: 'b, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>, Edit = ()>
 where
     P: Number,
     A: SpatialAcceleration,
@@ -164,17 +167,20 @@ where
     len: usize,
     slot_count: usize,
     first_radius: Option<P>,
+    /// The policy of the spatial it comes from.
+    edit: PhantomData<fn() -> Edit>,
 }
 
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage, Edit> SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     SpatialEntity<E, P, N>: 'b,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen> + 'b,
 {
-    pub(super) fn new(spatial: &'b mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, area: ViewArea<P, N>) -> Self {
+    pub(super) fn new(spatial: &'b mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, area: ViewArea<P, N>) -> Self {
         let (len, slot_count, first_radius) = (spatial.entities.len(), spatial.entities.slot_count(), first_radius(&spatial.entities));
         let SpatialEntitiesOf { entities, index, .. } = spatial;
         Self {
@@ -184,12 +190,14 @@ where
             len: if area.is_nothing() { 0 } else { len },
             slot_count,
             first_radius,
+            edit: PhantomData,
         }
     }
 }
 
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage, Edit> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     SpatialEntity<E, P, N>: 'b,
     P: Number,
     A: SpatialAcceleration,
@@ -219,8 +227,9 @@ where
         self.entities.get_from_index(id.index()).map(|entity| entity_distance(entity, target))
     }
 }
-impl<'b, E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage>
+impl<'b, E, P, const N: usize, A, Gen, Storage, Edit> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesNearestMut<'b, E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     SpatialEntity<E, P, N>: 'b,
     P: Number,
     A: SpatialAcceleration,
@@ -235,30 +244,32 @@ where
 }
 
 /// The entities of a spatial, moved out.
-pub struct SpatialEntitiesIntoNearest<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>>
+pub struct SpatialEntitiesIntoNearest<E, P, const N: usize, A = SpatialAccelerationDefault, Gen = Generation, Storage = GenVecOf<SpatialEntity<E, P, N>, Gen>, Edit = ()>
 where
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    spatial: SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+    spatial: SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>,
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    pub(super) fn new(spatial: SpatialEntitiesOf<E, P, N, A, Gen, Storage>) -> Self {
+    pub(super) fn new(spatial: SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>) -> Self {
         Self { spatial }
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> SpatialNearestSource<GenIDOf<SpatialEntity<E, P, N>, Gen>, Hitbox<P, N>, P, N> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -284,8 +295,9 @@ where
         self.spatial.entities.get_value(id).map(|entity| entity_distance(entity, target))
     }
 }
-impl<E, P, const N: usize, A, Gen, Storage> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> SpatialNearestTake<GenIDOf<SpatialEntity<E, P, N>, Gen>> for SpatialEntitiesIntoNearest<E, P, N, A, Gen, Storage, Edit>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,

@@ -39,8 +39,9 @@ pub enum SpatialPolicyError {
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
 pub struct SpatialPolicyDefault;
 
-impl<E, P, const N: usize, A, Gen, Storage> SpatialPolicy<SpatialEntitiesOf<E, P, N, A, Gen, Storage>> for SpatialPolicyDefault
+impl<E, P, const N: usize, A, Gen, Storage, Edit> SpatialPolicy<SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>> for SpatialPolicyDefault
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -51,13 +52,13 @@ where
     type Hitbox = RectOf<P, N>;
     type Error = SpatialPolicyError;
 
-    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: RectOf<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
+    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, hitbox: RectOf<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
         Ok(spatial.insert(hitbox, value))
     }
-    fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key, hitbox: RectOf<P, N>) -> Result<(), Self::Error> {
+    fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, key: Self::Key, hitbox: RectOf<P, N>) -> Result<(), Self::Error> {
         spatial.set_rect(key, hitbox).then_some(()).ok_or(SpatialPolicyError::NotFound)
     }
-    fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key) -> Result<E, Self::Error> {
+    fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, key: Self::Key) -> Result<E, Self::Error> {
         spatial.remove(key).map(SpatialEntity::into_value).ok_or(SpatialPolicyError::NotFound)
     }
 }
@@ -95,12 +96,13 @@ pub enum SpatialPolicyNoOverlapError<K> {
 }
 
 /// An entity other than `except` overlapping `rect` (touching is not overlapping).
-fn overlapping<E, P, const N: usize, A, Gen, Storage>(
-    spatial: &SpatialEntitiesOf<E, P, N, A, Gen, Storage>,
+fn overlapping<E, P, const N: usize, A, Gen, Storage, Edit>(
+    spatial: &SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>,
     rect: RectOf<P, N>,
     except: Option<GenIDOf<SpatialEntity<E, P, N>, Gen>>,
 ) -> Option<GenIDOf<SpatialEntity<E, P, N>, Gen>>
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -113,8 +115,9 @@ where
     }).map(|(key, _)| key)
 }
 
-impl<E, P, const N: usize, A, Gen, Storage> SpatialPolicy<SpatialEntitiesOf<E, P, N, A, Gen, Storage>> for SpatialPolicyNoOverlap
+impl<E, P, const N: usize, A, Gen, Storage, Edit> SpatialPolicy<SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>> for SpatialPolicyNoOverlap
 where
+    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
     A: SpatialAcceleration,
     Gen: GenerationalIndex,
@@ -125,13 +128,13 @@ where
     type Hitbox = RectOf<P, N>;
     type Error = SpatialPolicyNoOverlapError<GenIDOf<SpatialEntity<E, P, N>, Gen>>;
 
-    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, hitbox: RectOf<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
+    fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, hitbox: RectOf<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
         match overlapping(spatial, hitbox, None) {
             Some(other) => Err((SpatialPolicyNoOverlapError::Overlap(other), value)),
             None => Ok(spatial.insert(hitbox, value)),
         }
     }
-    fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key, hitbox: RectOf<P, N>) -> Result<(), Self::Error> {
+    fn move_to(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, key: Self::Key, hitbox: RectOf<P, N>) -> Result<(), Self::Error> {
         if spatial.entity(key).is_none() {
             return Err(SpatialPolicyNoOverlapError::NotFound);
         }
@@ -141,7 +144,7 @@ where
         spatial.set_rect(key, hitbox);
         Ok(())
     }
-    fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage>, key: Self::Key) -> Result<E, Self::Error> {
+    fn remove(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, key: Self::Key) -> Result<E, Self::Error> {
         spatial.remove(key).map(SpatialEntity::into_value).ok_or(SpatialPolicyNoOverlapError::NotFound)
     }
 }

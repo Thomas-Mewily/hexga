@@ -1,5 +1,9 @@
 use super::*;
 
+/// What a grid needs from its [`EditPolicy`]: told what changes in it, and built from nothing in a grid made from scratch.
+pub trait GridPolicy<Idx, const N: usize>: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default {}
+impl<E, Idx, const N: usize> GridPolicy<Idx, N> for E where E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default {}
+
 /// A N-dimensional grid.
 ///
 /// The zero-sized markers customize it without being stored:
@@ -9,17 +13,22 @@ use super::*;
 /// - `S`: how the grid is serialized, saved and loaded, see [`SerializeAs`], [`SaveAs`] and [`LoadAs`].
 ///
 /// Every trait impl only requires what it uses, so the markers don't need to implement anything by themselves.
-pub struct GridOf<T, Idx, const N: usize, B = BijectionVectorToUsize, F = FmtGrid, S = SerdeGrid, A: Allocator = AllocGlobal>
+///
+/// `E` is stored: its [`EditPolicy`] is told what changes in the grid (`()` by default: nothing). It is not serialized, not
+/// compared, and it is its [`Default`] in a grid built from scratch.
+pub struct GridOf<T, Idx, const N: usize, B = BijectionVectorToUsize, F = FmtGrid, S = SerdeGrid, A: Allocator = AllocGlobal, E = ()>
 where
     Idx: Integer,
 {
     pub(crate) size: Vector<Idx, N>,
     pub(crate) values: Vec<T, A>,
     pub(crate) marker: PhantomData<(B, F, S)>,
+    pub(crate) policy: E,
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> Clone for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Clone for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: Clone,
     Idx: Integer,
     T: Clone,
 {
@@ -28,28 +37,29 @@ where
             size: self.size,
             values: self.values.clone(),
             marker: PhantomData,
+            policy: self.policy.clone(),
         }
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator, A2: Allocator> PartialEq<GridOf<T, Idx, N, B, F, S, A2>> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, A2: Allocator, E> PartialEq<GridOf<T, Idx, N, B, F, S, A2, E>> for GridOf<T, Idx, N, B, F, S, A, E>
 where
     Idx: Integer,
     T: PartialEq,
 {
-    fn eq(&self, other: &GridOf<T, Idx, N, B, F, S, A2>) -> bool {
+    fn eq(&self, other: &GridOf<T, Idx, N, B, F, S, A2, E>) -> bool {
         self.size == other.size && self.values.as_slice() == other.values.as_slice()
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> Eq for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Eq for GridOf<T, Idx, N, B, F, S, A, E>
 where
     Idx: Integer,
     T: Eq,
 {
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> PartialOrd for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> PartialOrd for GridOf<T, Idx, N, B, F, S, A, E>
 where
     Idx: Integer,
     T: PartialOrd,
@@ -59,7 +69,7 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> Ord for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Ord for GridOf<T, Idx, N, B, F, S, A, E>
 where
     Idx: Integer,
     T: Ord,
@@ -69,7 +79,7 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> core::hash::Hash for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> core::hash::Hash for GridOf<T, Idx, N, B, F, S, A, E>
 where
     Idx: Integer,
     T: core::hash::Hash,
@@ -80,8 +90,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Default> Default for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Default, E> Default for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: Default,
     Idx: Integer,
 {
     fn default() -> Self {
@@ -89,6 +100,7 @@ where
             size: ___(),
             values: Vec::new_in(A::default()),
             marker: PhantomData,
+            policy: E::default(),
         }
     }
 }
@@ -158,8 +170,9 @@ map_on_std_fmt!(
     }
 );
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> Map for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Map for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     type Item = T;
@@ -168,15 +181,17 @@ where
         Func: FnMut(T) -> T,
     {
         self.values = self.values.map(f);
+        self.policy.changed_all();
         self
     }
 }
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> MapInto for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> MapInto for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     type Item = T;
-    type WithType<R> = GridOf<R, Idx, N, B, F, S, A>;
+    type WithType<R> = GridOf<R, Idx, N, B, F, S, A, E>;
     fn map_into<Func, R>(self, f: Func) -> Self::WithType<R>
     where
         Func: FnMut(T) -> R,
@@ -185,16 +200,22 @@ where
             size: self.size,
             values: self.values.map_into(f),
             marker: PhantomData,
+            policy: {
+                let mut policy = self.policy;
+                policy.changed_all();
+                policy
+            },
         }
     }
 }
 /// Maps a borrowed grid: the source is kept.
-impl<T: Copy, Idx, const N: usize, B, F, S, A: Allocator + Clone> MapInto for &GridOf<T, Idx, N, B, F, S, A>
+impl<T: Copy, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> MapInto for &GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     type Item = T;
-    type WithType<R> = GridOf<R, Idx, N, B, F, S, A>;
+    type WithType<R> = GridOf<R, Idx, N, B, F, S, A, E>;
     fn map_into<Func, R>(self, f: Func) -> Self::WithType<R>
     where
         Func: FnMut(T) -> R,
@@ -203,14 +224,16 @@ where
             size: self.size,
             values: MapInto::map_into(&self.values, f),
             marker: PhantomData,
+            policy: E::default(),
         }
     }
 }
 /// Zips over the intersection of the grids: the result size is the component-wise min of all the sizes.
 ///
 /// Zipping no grid (`M == 0`) doesn't compile: there is no allocator to give to an empty grid.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> MapZip for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> MapZip for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -224,8 +247,9 @@ where
 /// Zips over the intersection of the grids: the result size is the component-wise min of all the sizes.
 ///
 /// Zipping no grid (`M == 0`) doesn't compile: there is no allocator to give to an empty grid.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> MapZipInto for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> MapZipInto for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -246,6 +270,7 @@ where
                 size,
                 values,
                 marker: PhantomData,
+                policy: E::default(),
             };
         }
         Self::zip_different_sizes(this, size, sizes, f)
@@ -253,8 +278,9 @@ where
 }
 
 /// Like [`MapZip`], the storage of the grids is zipped on many threads when the grids have the same size.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMap for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMap for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     fn par_map<Func>(mut self, f: Func) -> Self
@@ -263,11 +289,13 @@ where
         T: Send,
     {
         self.values = self.values.par_map(f);
+        self.policy.changed_all();
         self
     }
 }
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMapInto for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMapInto for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     fn par_map_into<Func, R>(self, f: Func) -> Self::WithType<R>
@@ -280,11 +308,17 @@ where
             size: self.size,
             values: self.values.par_map_into(f),
             marker: PhantomData,
+            policy: {
+                let mut policy = self.policy;
+                policy.changed_all();
+                policy
+            },
         }
     }
 }
-impl<T: Copy + Sync, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMapInto for &GridOf<T, Idx, N, B, F, S, A>
+impl<T: Copy + Sync, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMapInto for &GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     fn par_map_into<Func, R>(self, f: Func) -> Self::WithType<R>
@@ -297,11 +331,13 @@ where
             size: self.size,
             values: (&self.values).par_map_into(f),
             marker: PhantomData,
+            policy: E::default(),
         }
     }
 }
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMapZip for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMapZip for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -313,8 +349,9 @@ where
         Self::par_map_zip_into(this, f)
     }
 }
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> ParMapZipInto for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMapZipInto for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -331,14 +368,16 @@ where
                 size,
                 values: par_map_zip_into_vec_in(this.map(|g| g.values), f, allocator),
                 marker: PhantomData,
+                policy: E::default(),
             };
         }
         // The bijection reads each source once, in the order of the result: not worth many threads.
         Self::zip_different_sizes(this, size, sizes, f)
     }
 }
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -351,7 +390,7 @@ where
     }
 
     /// The grids don't have the same layout: the value at each position of the intersection is moved from each grid.
-    fn zip_different_sizes<R, Func, const M: usize>(this: [Self; M], size: Vector<Idx, N>, sizes: [Vector<Idx, N>; M], mut f: Func) -> GridOf<R, Idx, N, B, F, S, A>
+    fn zip_different_sizes<R, Func, const M: usize>(this: [Self; M], size: Vector<Idx, N>, sizes: [Vector<Idx, N>; M], mut f: Func) -> GridOf<R, Idx, N, B, F, S, A, E>
     where
         Func: FnMut([T; M]) -> R,
     {
@@ -371,17 +410,18 @@ where
             size,
             values: result,
             marker: PhantomData,
+            policy: E::default(),
         }
     }
 }
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, F, S, A, E>
 where
     Idx: Integer,
 {
     impl_number_basic_trait!();
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, F, S, A, E>
 where
     Idx: Integer,
     B: GridBijection<Idx, N>,
@@ -389,7 +429,7 @@ where
     /// The same grid with another memory layout `B2`. The value at each position stays the same.
     ///
     /// Always reuses the storage: the values are permuted in place, following the cycles of the permutation `B -> B2`.
-    pub fn with_bijection<B2>(self) -> GridOf<T, Idx, N, B2, F, S, A>
+    pub fn with_bijection<B2>(self) -> GridOf<T, Idx, N, B2, F, S, A, E>
     where
         B2: GridBijection<Idx, N>,
     {
@@ -415,59 +455,79 @@ where
                 next = dest(next);
             }
         }
-        GridOf { size, values, marker: PhantomData }
+        GridOf { size, values, marker: PhantomData, policy: self.policy }
     }
 }
 
 /// A [`RowMajor`] grid into a [`RowMajorYDown`] one (like an image). Reuses the storage: the rows are reversed in place.
-impl<T, Idx, F, S, A: Allocator + Clone> From<GridOf<T, Idx, 2, RowMajor, FmtGrid, SerdeGrid, A>> for GridOf<T, Idx, 2, RowMajorYDown, F, S, A>
+impl<T, Idx, F, S, A: Allocator + Clone, E> From<GridOf<T, Idx, 2, RowMajor, FmtGrid, SerdeGrid, A, E>> for GridOf<T, Idx, 2, RowMajorYDown, F, S, A, E>
 where
     Idx: Integer,
 {
-    fn from(grid: GridOf<T, Idx, 2, RowMajor, FmtGrid, SerdeGrid, A>) -> Self {
+    fn from(grid: GridOf<T, Idx, 2, RowMajor, FmtGrid, SerdeGrid, A, E>) -> Self {
         grid.with_bijection::<RowMajorYDown>().with_fmt::<F>().with_serde::<S>()
     }
 }
 
 /// A [`RowMajorYDown`] grid (like an image) into a [`RowMajor`] one. Reuses the storage: the rows are reversed in place.
-impl<T, Idx, F, S, A: Allocator + Clone> From<GridOf<T, Idx, 2, RowMajorYDown, F, S, A>> for GridOf<T, Idx, 2, RowMajor, FmtGrid, SerdeGrid, A>
+impl<T, Idx, F, S, A: Allocator + Clone, E> From<GridOf<T, Idx, 2, RowMajorYDown, F, S, A, E>> for GridOf<T, Idx, 2, RowMajor, FmtGrid, SerdeGrid, A, E>
 where
     Idx: Integer,
 {
-    fn from(grid: GridOf<T, Idx, 2, RowMajorYDown, F, S, A>) -> Self {
+    fn from(grid: GridOf<T, Idx, 2, RowMajorYDown, F, S, A, E>) -> Self {
         grid.with_bijection::<RowMajor>().with_fmt::<FmtGrid>().with_serde::<SerdeGrid>()
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator> GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> GridOf<T, Idx, N, B, F, S, A, E>
 where
     Idx: Integer,
 {
-    /// The same grid with another formatting `F2`. Free: the markers are not stored.
-    pub fn with_fmt<F2>(self) -> GridOf<T, Idx, N, B, F2, S, A> {
+    /// The policy told what changes in the grid.
+    pub fn policy(&self) -> &E {
+        &self.policy
+    }
+    pub fn policy_mut(&mut self) -> &mut E {
+        &mut self.policy
+    }
+    /// The same grid, with another policy told what changes in it.
+    pub fn with_policy<E2>(self, policy: E2) -> GridOf<T, Idx, N, B, F, S, A, E2> {
         GridOf {
             size: self.size,
             values: self.values,
             marker: PhantomData,
+            policy,
+        }
+    }
+
+    /// The same grid with another formatting `F2`. Free: the markers are not stored.
+    pub fn with_fmt<F2>(self) -> GridOf<T, Idx, N, B, F2, S, A, E> {
+        GridOf {
+            size: self.size,
+            values: self.values,
+            marker: PhantomData,
+            policy: self.policy,
         }
     }
 
     /// The same grid with another encoding `S2`. Free: the markers are not stored.
-    pub fn with_serde<S2>(self) -> GridOf<T, Idx, N, B, F, S2, A> {
+    pub fn with_serde<S2>(self) -> GridOf<T, Idx, N, B, F, S2, A, E> {
         GridOf {
             size: self.size,
             values: self.values,
             marker: PhantomData,
+            policy: self.policy,
         }
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> IGrid<T, Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IGrid<T, Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
-    type WithType<U> = GridOf<U, Idx, N, B, F, S, A>;
+    type WithType<U> = GridOf<U, Idx, N, B, F, S, A, E>;
     type Allocator = A;
     type Bijection = B;
 
@@ -478,7 +538,9 @@ where
     fn values(&self) -> &[T] {
         &self.values
     }
+    /// The change can be anywhere: the policy is told everything changed.
     fn values_mut(&mut self) -> &mut [T] {
+        self.policy.changed_all();
         &mut self.values
     }
 
@@ -495,12 +557,14 @@ where
             size,
             values,
             marker: PhantomData,
+            policy: E::default(),
         }
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GetPosition<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GetPosition<Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     #[inline(always)]
@@ -508,8 +572,9 @@ where
         zero()
     }
 }
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GetSize<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GetSize<Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     #[inline(always)]
@@ -518,15 +583,21 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> CollectionBijective for GridOf<T, Idx, N, B, F, S, A> where Idx: Integer {}
-impl<T, Idx: Integer, const N: usize, B, F, S, A: Allocator + Clone> Collection<T> for GridOf<T, Idx, N, B, F, S, A> {
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> CollectionBijective for GridOf<T, Idx, N, B, F, S, A, E> where Idx: Integer {}
+impl<T, Idx: Integer, const N: usize, B, F, S, A: Allocator + Clone, E> Collection<T> for GridOf<T, Idx, N, B, F, S, A, E>
+where
+    E: GridPolicy<Idx, N>,
+{
     type Ref<'a>
         = &'a T
     where
         Self: 'a,
         T: 'a;
 }
-impl<T, Idx: Integer, const N: usize, B, F, S, A: Allocator + Clone> CollectionMut<T> for GridOf<T, Idx, N, B, F, S, A> {
+impl<T, Idx: Integer, const N: usize, B, F, S, A: Allocator + Clone, E> CollectionMut<T> for GridOf<T, Idx, N, B, F, S, A, E>
+where
+    E: GridPolicy<Idx, N>,
+{
     type RefMut<'a>
         = &'a mut T
     where
@@ -534,8 +605,9 @@ impl<T, Idx: Integer, const N: usize, B, F, S, A: Allocator + Clone> CollectionM
         T: 'a;
 }
 
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> CollectionIndex<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> CollectionIndex<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -547,8 +619,9 @@ where
         Self: 'a,
         Self::Output: 'a;
 }
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> Get<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Get<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -572,8 +645,9 @@ where
         }
     }
 }
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> TryGet<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> TryGet<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -589,8 +663,9 @@ where
     }
 }
 
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> TryGetMut<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> TryGetMut<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -604,8 +679,9 @@ where
         self.get_mut(i).ok_or_else(|| IndexOutOfBounds::new(i, size))
     }
 }
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> CollectionIndexMut<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> CollectionIndexMut<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -617,8 +693,9 @@ where
         Self: 'a,
         Self::OutputMut: 'a;
 }
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GetMut<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GetMut<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -628,7 +705,10 @@ where
     where
         Self::OutputMut: 'a,
     {
-        self.position_to_index(pos.into()).map(|i| unsafe { self.values_mut().get_unchecked_mut(i) })
+        let pos = pos.into();
+        let index = self.position_to_index(pos)?;
+        self.policy.edited(pos, &RectOf::new(pos, Vector::ONE));
+        Some(unsafe { self.values.get_unchecked_mut(index) })
     }
     #[track_caller]
     #[inline(always)]
@@ -637,14 +717,17 @@ where
         Self::OutputMut: 'a,
     {
         unsafe {
-            let idx = self.position_to_index_unchecked(pos.into());
-            self.values_mut().get_unchecked_mut(idx)
+            let pos = pos.into();
+            let idx = self.position_to_index_unchecked(pos);
+            self.policy.edited(pos, &RectOf::new(pos, Vector::ONE));
+            self.values.get_unchecked_mut(idx)
         }
     }
 }
 
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GetManyMut<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GetManyMut<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -655,11 +738,16 @@ where
         Self::OutputMut: 'a,
     {
         // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
-        let indices = indices.map(|pos| self.position_to_index(pos.into()));
+        let positions = indices.map(Into::into);
+        let indices = positions.map(|pos| self.position_to_index(pos));
         if indices.any(|x| x.is_none()) {
             Err(ManyMutError::IndexOutOfBounds)
         } else {
-            self.values_mut().try_get_many_mut(indices.map(|idx| idx.unwrap()))
+            let values = self.values.as_mut_slice().try_get_many_mut(indices.map(|idx| idx.unwrap()))?;
+            for pos in positions {
+                self.policy.edited(pos, &RectOf::new(pos, Vector::ONE));
+            }
+            Ok(values)
         }
     }
 
@@ -668,17 +756,23 @@ where
         Self::OutputMut: 'a,
     {
         // Use try_map https://doc.rust-lang.org/std/primitive.array.html#method.try_map when #stabilized
-        let indices = indices.map(|pos| self.position_to_index(pos.into()));
+        let positions = indices.map(Into::into);
+        let indices = positions.map(|pos| self.position_to_index(pos));
         if indices.any(|x| x.is_none()) {
             None
         } else {
-            self.values_mut().get_many_mut(indices.map(|idx| idx.unwrap()))
+            let values = self.values.as_mut_slice().get_many_mut(indices.map(|idx| idx.unwrap()))?;
+            for pos in positions {
+                self.policy.edited(pos, &RectOf::new(pos, Vector::ONE));
+            }
+            Some(values)
         }
     }
 }
 
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> Index<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Index<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -689,8 +783,9 @@ where
         self.get_or_panic(index)
     }
 }
-impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone> IndexMut<P> for GridOf<T, Idx, N, B, F, S, A>
+impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IndexMut<P> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -701,8 +796,9 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> Length for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Length for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
 {
     #[inline(always)]
@@ -711,27 +807,33 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,
 {
-    /// Only keeps the cells inside `rect`, moved so `rect` starts at zero.
+    /// Only keeps the cells inside `rect`, moved so `rect` starts at zero: the policy is told everything changed.
     ///
     /// # Safety
     /// `rect` must be inside the grid.
     unsafe fn keep_rect_unchecked(&mut self, rect: RectOf<Idx, N>) {
         if rect != self.rect() {
-            *self = unsafe { GridView::from_rect_unchecked(self, rect) }.to_grid();
+            let mut kept: Self = unsafe { GridView::from_rect_unchecked(self, rect) }.to_grid();
+            // The policy stays the one of this grid.
+            core::mem::swap(&mut kept.policy, &mut self.policy);
+            *self = kept;
+            self.policy.changed_all();
         }
     }
 }
 
 /// The grid always starts at zero: keeps the cells from `pos` to the end (they move to zero).
 /// Can only shrink the grid: returns `false` (and does nothing) if `pos` is outside the grid.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> SetPosition<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> SetPosition<Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,
@@ -742,8 +844,9 @@ where
 }
 /// Keeps the cells from zero to `size`.
 /// Can only shrink the grid: returns `false` (and does nothing) if `size` is bigger.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> SetSize<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> SetSize<Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,
@@ -754,8 +857,9 @@ where
 }
 /// Keeps the cells inside `rect`, moved so `rect` starts at zero.
 /// Can only shrink the grid: returns `false` (and does nothing) if `rect` goes outside the grid.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone> SetRectangle<Idx, N> for GridOf<T, Idx, N, B, F, S, A>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> SetRectangle<Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
 where
+    E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,
