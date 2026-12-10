@@ -5,11 +5,11 @@ use hexga_engine::prelude::*;
 async fn main() {
     let path = std::env::args().nth(1).expect("pass a .ttf or .otf font path");
     let font = Font::try_from_vec(std::fs::read(path).expect("read font")).expect("parse font");
-    let mut text = font.rasterize_text("Hello, hexga!\nRetained text rendering", 48.);
-    text.rect.size = text.rect.size * 0.0025;
-    text.rect.pos = vec2(-0.8, 0.);
+    let mut cache = TextCache::new(font);
+    let mut frame = 0;
     loop {
         AppLoop.next_frame().await;
-        text.draw();
+        frame += 1;
+        Draw.text(&mut cache, &format!("Hello, hexga!\nFrame: {}", frame / 60), 48., Rect2::new(vec2(-0.8, 0.), vec2(1.6, 0.3)), Color::WHITE);
     }
 }

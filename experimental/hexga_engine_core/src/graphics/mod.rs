@@ -14,7 +14,7 @@ mod gpu_render;
 pub(crate) use gpu_render::*;
 
 pub mod prelude {
-    pub use super::draw::{DrawCircle, DrawEllipse, DrawLine, DrawQuad, DrawText, Font, InvalidFont, RasterizeText};
+    pub use super::draw::{DrawCircle, DrawEllipse, DrawLine, DrawQuad, DrawText, Font, InvalidFont, RasterizeText, TextCache, DrawTextExt};
     pub use super::traits::*;
     pub use hexga_graphics::prelude::*;
 }

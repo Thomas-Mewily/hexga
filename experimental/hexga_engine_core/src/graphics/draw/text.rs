@@ -1,5 +1,6 @@
 use super::*;
 use ab_glyph::{Font as _, ScaleFont as _};
+use std::collections::{HashMap, VecDeque};
 
 pub use ab_glyph::{FontArc as Font, InvalidFont};
 
@@ -75,3 +76,52 @@ impl Drawable for DrawText {
         DrawQuad::new(self.rect, self.color).with_texture(Texture::from(self.image.gpu_texture())).draw_in(renderer);
     }
 }
+
+/// A bounded cache of rasterized strings for immediate text drawing.
+pub struct TextCache {
+    font: Font,
+    entries: HashMap<(String, u32), DrawText>,
+    insertion_order: VecDeque<(String, u32)>,
+    capacity: usize,
+}
+
+impl TextCache {
+    pub fn new(font: Font) -> Self {
+        Self { font, entries: HashMap::new(), insertion_order: VecDeque::new(), capacity: 128 }
+    }
+
+    pub fn with_capacity(mut self, capacity: usize) -> Self {
+        self.capacity = std::cmp::max(capacity, 1);
+        self
+    }
+
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.insertion_order.clear();
+    }
+
+    /// Gets a cached texture, rasterizing only when the text or size changes.
+    pub fn get(&mut self, text: &str, pixels: f32) -> &DrawText {
+        let key = (text.to_owned(), pixels.to_bits());
+        if !self.entries.contains_key(&key) {
+            if self.entries.len() >= self.capacity {
+                if let Some(oldest) = self.insertion_order.pop_front() {
+                    self.entries.remove(&oldest);
+                }
+            }
+            self.entries.insert(key.clone(), self.font.rasterize_text(text, pixels));
+            self.insertion_order.push_back(key.clone());
+        }
+        &self.entries[&key]
+    }
+}
+
+/// Draws cached text in the current renderer. `rect.pos` is the bottom left;
+/// `rect.size` sets the final drawn size independently of rasterization size.
+pub trait DrawTextExt: Drawer + Sized {
+    fn text(&mut self, cache: &mut TextCache, text: &str, pixels: f32, rect: Rect2, color: Color) {
+        let cached = cache.get(text, pixels);
+        DrawQuad::new(rect, color).with_texture(Texture::from(cached.image.gpu_texture())).draw_in(self);
+    }
+}
+impl<R: Drawer> DrawTextExt for R {}

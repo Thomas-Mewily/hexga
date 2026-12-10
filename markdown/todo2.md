@@ -16,3 +16,10 @@ iterator over surface usign IterStep.
 bezier cursve
 
 Make an example with visual shape with stuff that iterate/move over their surface
+
+
+
+impl Default for Font and provide a default ttf font.
+ImmediateRendering : allow changing font.
+
+should immediate rendering support font stack ? or just set font ?
