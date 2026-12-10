@@ -55,6 +55,7 @@ pub mod traits {
         GetRenderState,
         ImmediateRendering,
         ImmediateStackableRendering,
+        MeshRenderer,
 
         SetDrawParam,
         SetOptionalTexture,
@@ -579,6 +580,20 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     }
 }
 impl<T, F: Float, const N: usize> ImmediateRendering<F, N> for T where T: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {}
+
+/// Builds a reusable GPU mesh and draws it with the current draw parameters.
+pub trait MeshRenderer<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> {
+    /// Captures only the vertices and indices drawn inside `draw`.
+    /// Camera, texture, shader and other parameters are chosen when [`Self::draw_mesh`] is called.
+    fn capture_mesh(&mut self, draw: impl FnOnce(&mut ImmediateRenderBuilder<F, N>)) -> GMesh<N> {
+        let mut builder = ImmediateRenderBuilder::default();
+        draw(&mut builder);
+        GMesh::from(&builder.render.geometry)
+    }
+
+    /// Adds `mesh` to the current frame. Clone its handle to draw it again later.
+    fn draw_mesh(&mut self, mesh: GMesh<N>) -> &mut Self;
+}
 
 /// Immediate rendering with support for scoped draw parameter changes.
 pub trait ImmediateStackableRendering<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> + DrawStackExt<F> {}

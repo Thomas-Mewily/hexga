@@ -147,6 +147,8 @@ struct GpuImageState {
 /// A position is the one of the image: the pixel `(0, 0)` is its bottom left one. Drawn, it is on its own rectangle
 /// (see [`GetRectangle`]): one unit for each pixel. To read it with another sampler than the default one, use
 /// [`Sampled<GpuImage>`](Sampled): it dereferences to the image.
+///
+/// Serialization and saving use the image data; the GPU texture is recreated when the loaded image is first used.
 pub struct GpuImage<C = ColorU8> {
     image: ImageOf<C>,
     // Updated when drawing, so also with a shared reference.
@@ -309,6 +311,64 @@ impl<C> From<ImageOf<C>> for GpuImage<C> {
 impl<C> From<GpuImage<C>> for ImageOf<C> {
     fn from(image: GpuImage<C>) -> Self {
         image.image
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<C> Serialize for GpuImage<C>
+where
+    ImageOf<C>: Serialize,
+{
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.image.serialize(serializer)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de, C> Deserialize<'de> for GpuImage<C>
+where
+    ImageOf<C>: Deserialize<'de>,
+{
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        ImageOf::<C>::deserialize(deserializer).map(Self::new)
+    }
+}
+
+impl<C> Load for GpuImage<C>
+where
+    ImageOf<C>: Load,
+{
+    fn load_custom_extensions() -> impl Iterator<Item = &'static extension> {
+        ImageOf::<C>::load_custom_extensions()
+    }
+
+    fn load_from_reader_with_custom_extension<R>(reader: R, extension: Option<&extension>) -> EncodeResult<Self>
+    where
+        R: std::io::Read,
+    {
+        ImageOf::<C>::load_from_reader_with_custom_extension(reader, extension).map(Self::new)
+    }
+}
+
+impl<C> Save for GpuImage<C>
+where
+    ImageOf<C>: Save,
+{
+    fn save_custom_extensions() -> impl Iterator<Item = &'static extension> {
+        ImageOf::<C>::save_custom_extensions()
+    }
+
+    fn save_to_writer_with_custom_extension<'ext, W>(&self, writer: W, extension: Option<&'ext extension>) -> EncodeResult<hexga::encoding::DeducedExtension<'ext>>
+    where
+        W: std::io::Write,
+    {
+        self.image.save_to_writer_with_custom_extension(writer, extension)
     }
 }
 
@@ -796,6 +856,23 @@ mod tests {
         let clone = original.clone();
         assert_eq!(clone.dirty_region(), DirtyRegion::Clean);
         assert_eq!(clone[vec2i(0, 0)], RED);
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn saving_and_loading_keep_pixels_without_gpu_state() {
+        let mut original = image(vec2i(2, 2));
+        original.set(vec2i(1, 0), RED);
+        assert!(original.is_dirty());
+
+        for extension in ["png", "json"] {
+            let (bytes, _) = original.save_to_bytes_with_extension(Some(extension)).unwrap();
+            let loaded = GpuImage::<RgbaU8>::load_from_bytes_with_extension(&bytes, Some(extension)).unwrap();
+            assert_eq!(loaded.size(), original.size());
+            assert_eq!(loaded.image().values(), original.image().values());
+            assert_eq!(loaded.dirty_region(), DirtyRegion::Clean);
+            assert!(loaded.gpu.borrow().texture.is_none());
+        }
     }
 
     #[test]

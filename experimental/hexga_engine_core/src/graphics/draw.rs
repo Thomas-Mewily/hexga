@@ -4,10 +4,10 @@
 
 use super::*;
 
-/// An immediate renderer usable by a [`Drawable`].
-pub trait Drawer: ImmediateRendering {}
+/// A renderer usable by a [`Drawable`], including stored GPU meshes.
+pub trait Drawer: MeshRenderer {}
 
-impl<R: ImmediateRendering + ?Sized> Drawer for R {}
+impl<R: MeshRenderer + ?Sized> Drawer for R {}
 
 /// Something that draws itself with an immediate renderer.
 ///
