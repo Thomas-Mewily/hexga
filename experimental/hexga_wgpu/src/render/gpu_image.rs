@@ -1,7 +1,7 @@
 use super::*;
 use hexga::image::ImageOf;
 use hexga::spatial::{GridView, GridViewMut};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ops::{Index, IndexMut};
 
 /// A pixel a [`GpuImage`] can show: it is converted to 8 bits rgba to fill its texture.
@@ -15,98 +15,6 @@ where
 {
     fn to_gpu_pixel(&self) -> RgbaU8 {
         self.to_rgba_u8()
-    }
-}
-
-/// What changed in a [`GpuImage`] since its texture was updated for the last time.
-///
-/// Like a dirty flag, but it remembers where: only this part is uploaded to the gpu.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum DirtyRegion {
-    /// Nothing: the texture is up to date.
-    #[default]
-    Clean,
-    /// The smallest rectangle containing everything that changed.
-    Region(Rect2i),
-    /// Everything, or something that can't be located.
-    All,
-}
-
-impl DirtyRegion {
-    /// Something changed in `rect`: it is added to the region.
-    pub fn mark_rect(&mut self, rect: Rect2i) {
-        if rect.size.x <= 0 || rect.size.y <= 0 {
-            return;
-        }
-        *self = match *self {
-            Self::Clean => Self::Region(rect),
-            Self::Region(old) => {
-                let min = old.pos.min(rect.pos);
-                let max = (old.pos + old.size).max(rect.pos + rect.size);
-                Self::Region(Rect2i::new(min, max - min))
-            }
-            Self::All => Self::All,
-        };
-    }
-
-    /// Something changed, anywhere.
-    pub fn mark_all(&mut self) {
-        *self = Self::All;
-    }
-
-    /// The part to upload for an image of this `size`: `None` when clean.
-    pub fn region(&self, size: Vec2i) -> Option<Rect2i> {
-        match *self {
-            Self::Clean => None,
-            Self::Region(rect) => Some(rect),
-            Self::All => Some(Rect2i::new(Vec2i::ZERO, size)),
-        }
-    }
-
-    /// The change, and clean again.
-    fn take(&mut self) -> Self {
-        let change = *self;
-        *self = Self::Clean;
-        change
-    }
-}
-impl IsDirty for DirtyRegion {
-    fn is_dirty(&self) -> bool {
-        *self != Self::Clean
-    }
-}
-/// Dirty is everything, undirty is nothing.
-impl SetDirty for DirtyRegion {
-    fn set_dirty(&mut self, used: bool) -> &mut Self {
-        *self = if used { Self::All } else { Self::Clean };
-        self
-    }
-}
-
-/// The region of an image (or any 2d grid) that changed, told by the grid itself: the cells handed out to be changed, and
-/// everything when it can't be located (see [`EditPolicy`]).
-///
-/// ```ignore
-/// let mut image = ImageOf::<ColorU8>::new_uniform(vec2i(8, 8), color).with_policy(DirtyRegion::default());
-/// image[vec2i(1, 2)] = other;
-/// assert_eq!(*image.policy(), DirtyRegion::Region(Rect2i::new(vec2i(1, 2), Vec2i::ONE)));
-/// ```
-impl EditPolicy<Vec2i, Rect2i> for DirtyRegion {
-    fn inserted(&mut self, _: Vec2i, hitbox: &Rect2i) {
-        self.mark_rect(*hitbox);
-    }
-    fn removed(&mut self, _: Vec2i, hitbox: &Rect2i) {
-        self.mark_rect(*hitbox);
-    }
-    fn moved(&mut self, _: Vec2i, from: &Rect2i, to: &Rect2i) {
-        self.mark_rect(*from);
-        self.mark_rect(*to);
-    }
-    fn edited(&mut self, _: Vec2i, hitbox: &Rect2i) {
-        self.mark_rect(*hitbox);
-    }
-    fn changed_all(&mut self) {
-        self.mark_all();
     }
 }
 
@@ -127,99 +35,48 @@ impl<T: GetGpuTexture> GetGpuTexture for Sampled<T> {
     }
 }
 
-/// What lives on the gpu: filled when drawing.
-#[derive(Debug, Default)]
-struct GpuImageState {
-    change: DirtyRegion,
-    texture: Option<GpuTexture>,
-}
-
 /// An image shown by a texture: when the image changes, only the part that changed is uploaded to the gpu, before it is
 /// used (see [`GetGpuTexture::gpu_texture`]).
 ///
-/// It is a grid ([`IGrid`]), so its views ([`ISpatialGetViewMut::view_mut`], [`Crop::crop`] on a view...) are the ones of any
-/// grid. Every change of a cell goes through [`IndexMut`] or [`GetMut`]: they remember where, so a view only marks the
-/// cells it changes, not all the ones it can reach. [`Self::fill_rect`] marks its rectangle at once.
+/// The image is a grid whose [`EditPolicy`] is a [`DirtyRegion`]: every change of a cell goes through the grid
+/// ([`IndexMut`], [`GetMut`], a mutable view...), which tells the region. It is a grid itself ([`IGrid`]), so everything a grid
+/// can do, it does: [`GetMut::set`], a cropped view to fill a rectangle ([`GridViewMut::fill_uniform`]), [`Crop`]...
 ///
-/// What can't tell where it changes marks everything: [`DerefMut`], [`IGrid::values_mut`], and the ones that change the
-/// rectangle ([`SetRectangle`], [`Crop`]...). A change of size gives another texture, the next time it is read.
+/// What can't tell where it changes marks everything: [`DerefMut`] (which gives the grid, and can replace it),
+/// [`IGrid::values_mut`], and the ones that change the rectangle ([`SetRectangle`], [`Crop`]...). A change of size gives
+/// another texture, the next time it is read.
 ///
 /// A position is the one of the image: the pixel `(0, 0)` is its bottom left one. Drawn, it is on its own rectangle
 /// (see [`GetRectangle`]): one unit for each pixel. To read it with another sampler than the default one, use
 /// [`Sampled<GpuImage>`](Sampled): it dereferences to the image.
 pub struct GpuImage<C = ColorU8> {
-    image: ImageOf<C>,
-    // Updated when drawing, so also with a shared reference.
-    gpu: RefCell<GpuImageState>,
+    image: ImageOf<C, DirtyRegion>,
+    /// The grid was given by a mutable reference ([`DerefMut`]): it can have been replaced, with a policy that knows nothing.
+    replaced: Cell<bool>,
+    // Created and updated when drawing, so also with a shared reference.
+    texture: RefCell<Option<GpuTexture>>,
 }
 
 impl<C> GpuImage<C> {
     pub fn new(image: ImageOf<C>) -> Self {
-        Self {
-            image,
-            gpu: RefCell::new(GpuImageState::default()),
-        }
+        Self::from_grid(image.with_policy(DirtyRegion::default()))
+    }
+    fn from_grid(image: ImageOf<C, DirtyRegion>) -> Self {
+        Self { image, replaced: Cell::new(false), texture: RefCell::new(None) }
     }
 
-    pub fn image(&self) -> &ImageOf<C> {
+    /// The grid, with the region that changed as its policy.
+    pub fn image(&self) -> &ImageOf<C, DirtyRegion> {
         &self.image
     }
     pub fn into_image(self) -> ImageOf<C> {
-        self.image
+        self.image.with_policy(())
     }
 
-    /// The part of the image that is not in the texture yet.
-    pub fn dirty_region(&self) -> DirtyRegion {
-        self.gpu.borrow().change
-    }
-
-    /// The change of something in `rect` (the part outside of the image is ignored).
-    pub fn mark_rect(&mut self, rect: Rect2i) -> &mut Self {
-        let rect = rect.intersect_or_empty(self.rect_i());
-        self.gpu.get_mut().change.mark_rect(rect);
-        self
-    }
-    /// The change of something, anywhere.
-    pub fn mark_all(&mut self) -> &mut Self {
-        self.gpu.get_mut().change.mark_all();
-        self
-    }
-
-    /// The rectangle of the image.
-    fn rect_i(&self) -> Rect2i {
-        Rect2i::new(Vec2i::ZERO, self.image.size())
-    }
-
-    /// A mutable view of the part of the image inside `rect` (the part outside of the image is ignored): it marks the cells it
-    /// changes.
-    pub fn edit_rect<R>(&mut self, rect: Rect2i, f: impl FnOnce(GridViewMut<'_, Self, C, int, 2>) -> R) -> R {
-        f(GridViewMut::from_rect_intersect(self, rect))
-    }
-
-    /// Sets the pixel at `pos`. `false` when it is outside of the image.
-    pub fn set(&mut self, pos: Vec2i, color: C) -> bool {
-        match self.get_mut(pos) {
-            Some(pixel) => {
-                *pixel = color;
-                true
-            }
-            None => false,
-        }
-    }
-
-    /// Sets the pixels inside `rect` (the part outside of the image is ignored): only this part is uploaded.
-    pub fn fill_rect(&mut self, rect: Rect2i, color: C) -> &mut Self
-    where
-        C: Clone,
-    {
-        let rect = rect.intersect_or_empty(self.rect_i());
-        for y in rect.pos.y..rect.pos.y + rect.size.y {
-            for x in rect.pos.x..rect.pos.x + rect.size.x {
-                self.image[vec2i(x, y)] = color.clone();
-            }
-        }
-        self.gpu.get_mut().change.mark_rect(rect);
-        self
+    /// The part of the image that is not in the texture yet: `None` when the texture is up to date.
+    pub fn dirty_region(&self) -> Option<Rect2i> {
+        let size = self.image.size();
+        if self.replaced.get() { Some(Rect2i::new(Vec2i::ZERO, size)) } else { self.image.policy().region(size) }
     }
 }
 
@@ -230,25 +87,28 @@ where
     /// Uploads what changed to the texture, so the next draw doesn't have to. The texture is created the first time, and
     /// again if the size of the image changed: the gpu must be initialized.
     pub fn update(&self) {
-        let mut gpu = self.gpu.borrow_mut();
+        let mut texture = self.texture.borrow_mut();
         let size = self.image.size();
         // A texture can't be empty.
         let texture_size = vec2i(Max::max(size.x, 1), Max::max(size.y, 1));
+        let change = self.image.policy();
+        let replaced = self.replaced.replace(false);
 
-        let up_to_date_size = gpu.texture.as_ref().is_some_and(|texture| texture.size() == texture_size);
+        let up_to_date_size = texture.as_ref().is_some_and(|texture| texture.size() == texture_size);
         if !up_to_date_size {
             let pixels = match size.area_usize() {
                 0 => vec![RgbaU8::new(0, 0, 0, 0)],
                 _ => self.image.values().iter().map(GpuPixel::to_gpu_pixel).collect(),
             };
             let rgba = ImageOf::<RgbaU8>::from_vec(texture_size, pixels).expect("one pixel for each position");
-            gpu.texture = Some(GpuTexture::from(&rgba));
-            gpu.change = DirtyRegion::Clean;
+            *texture = Some(GpuTexture::from(&rgba));
+            change.take(size);
             return;
         }
 
-        let Some(region) = gpu.change.take().region(size) else { return };
-        let region = region.intersect_or_empty(self.rect_i());
+        let region = change.take(size);
+        let Some(region) = (if replaced { Some(self.rect()) } else { region }) else { return };
+        let region = region.intersect_or_empty(self.rect());
         if region.size.x <= 0 || region.size.y <= 0 {
             return;
         }
@@ -259,7 +119,7 @@ where
                 pixels.push(self.image[vec2i(x, y)].to_gpu_pixel());
             }
         }
-        let texture = gpu.texture.as_ref().expect("the texture exists with the right size");
+        let texture = texture.as_ref().expect("the texture exists with the right size");
         let written = texture.write_pixels(region, &pixels);
         debug_assert!(written, "the region is inside the texture");
     }
@@ -274,7 +134,7 @@ where
 {
     fn gpu_texture(&self) -> GpuTexture {
         self.update();
-        self.gpu.borrow().texture.clone_handle().expect("update creates the texture")
+        self.texture.borrow().clone_handle().expect("update creates the texture")
     }
 }
 
@@ -287,16 +147,15 @@ impl<C> Default for GpuImage<C> {
 /// A copy of the image, with its own texture: the changes of the clone don't show on the original.
 impl<C: Clone> Clone for GpuImage<C> {
     fn clone(&self) -> Self {
-        Self::new(self.image.clone())
+        Self::from_grid(self.image.clone())
     }
 }
 impl<C> std::fmt::Debug for GpuImage<C> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let gpu = self.gpu.borrow();
         f.debug_struct("GpuImage")
             .field("size", &self.image.size())
-            .field("change", &gpu.change)
-            .field("texture", &gpu.texture.is_some())
+            .field("change", self.image.policy())
+            .field("texture", &self.texture.borrow().is_some())
             .finish()
     }
 }
@@ -308,20 +167,21 @@ impl<C> From<ImageOf<C>> for GpuImage<C> {
 }
 impl<C> From<GpuImage<C>> for ImageOf<C> {
     fn from(image: GpuImage<C>) -> Self {
-        image.image
+        image.into_image()
     }
 }
 
 impl<C> Deref for GpuImage<C> {
-    type Target = ImageOf<C>;
+    type Target = ImageOf<C, DirtyRegion>;
     fn deref(&self) -> &Self::Target {
         &self.image
     }
 }
-/// The whole image is uploaded again: see [`GpuImage::fill_rect`] and the views to upload a part.
+/// The whole image is uploaded again: the grid can be replaced, and its policy can't tell. See [`GpuImage::image`] and the
+/// views to upload a part only.
 impl<C> DerefMut for GpuImage<C> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        self.gpu.get_mut().change.mark_all();
+        *self.replaced.get_mut() = true;
         &mut self.image
     }
 }
@@ -329,13 +189,14 @@ impl<C> DerefMut for GpuImage<C> {
 impl<C> IsDirty for GpuImage<C> {
     /// Something changed since the texture was updated.
     fn is_dirty(&self) -> bool {
-        self.gpu.borrow().change.is_dirty()
+        self.replaced.get() || self.image.policy().is_dirty()
     }
 }
 /// Dirty is everything, undirty is nothing: the texture is considered up to date.
 impl<C> SetDirty for GpuImage<C> {
     fn set_dirty(&mut self, used: bool) -> &mut Self {
-        self.gpu.get_mut().change.set_dirty(used);
+        *self.replaced.get_mut() = false;
+        self.image.policy_mut().set_dirty(used);
         self
     }
 }
@@ -350,37 +211,23 @@ impl<C> GetSize<int, 2> for GpuImage<C> {
         self.image.size()
     }
 }
-// Like the grid: keeps the cells inside the rectangle, they move so it starts at zero. Everything moves, or the size
-// changes: everything is uploaded again.
+// Like the grid: keeps the cells inside the rectangle, they move so it starts at zero. The grid tells its policy.
 impl<C: Clone> SetPosition<int, 2> for GpuImage<C> {
     fn set_pos(&mut self, pos: Vec2i) -> bool {
-        let changed = self.image.set_pos(pos);
-        if changed {
-            self.mark_all();
-        }
-        changed
+        self.image.set_pos(pos)
     }
 }
 impl<C: Clone> SetSize<int, 2> for GpuImage<C> {
     fn set_size(&mut self, size: Vec2i) -> bool {
-        let changed = self.image.set_size(size);
-        if changed {
-            self.mark_all();
-        }
-        changed
+        self.image.set_size(size)
     }
 }
 impl<C: Clone> SetRectangle<int, 2> for GpuImage<C> {
     fn set_rect(&mut self, rect: Rect2i) -> bool {
-        let changed = self.image.set_rect(rect);
-        if changed {
-            self.mark_all();
-        }
-        changed
+        self.image.set_rect(rect)
     }
     unsafe fn set_rect_unchecked(&mut self, rect: Rect2i) {
-        unsafe { self.image.set_rect_unchecked(rect) };
-        self.mark_all();
+        unsafe { self.image.set_rect_unchecked(rect) }
     }
 }
 impl<C> Length for GpuImage<C> {
@@ -389,11 +236,11 @@ impl<C> Length for GpuImage<C> {
     }
 }
 
-/// The image is a grid, with the layout of an image. Its cells are the ones of the image, a mutable access remembers where.
+/// The image is a grid, with the layout of an image: the grid it holds does everything, and tells its policy.
 impl<C> IGrid<C, int, 2> for GpuImage<C> {
     type WithType<U> = GpuImage<U>;
-    type Allocator = <ImageOf<C> as IGrid<C, int, 2>>::Allocator;
-    type Bijection = <ImageOf<C> as IGrid<C, int, 2>>::Bijection;
+    type Allocator = <ImageOf<C, DirtyRegion> as IGrid<C, int, 2>>::Allocator;
+    type Bijection = <ImageOf<C, DirtyRegion> as IGrid<C, int, 2>>::Bijection;
 
     fn allocator(&self) -> &Self::Allocator {
         self.image.allocator()
@@ -404,7 +251,6 @@ impl<C> IGrid<C, int, 2> for GpuImage<C> {
     }
     /// The change can be anywhere: everything is uploaded again.
     fn values_mut(&mut self) -> &mut [C] {
-        self.gpu.get_mut().change.mark_all();
         self.image.values_mut()
     }
 
@@ -419,7 +265,7 @@ impl<C> IGrid<C, int, 2> for GpuImage<C> {
     }
 }
 
-// The cells: the same as the ones of the image, and a mutable access remembers the pixel.
+// The cells: the ones of the grid, that tells its policy when a mutable access is given.
 impl<C> Collection<C> for GpuImage<C> {
     type Ref<'a>
         = &'a C
@@ -494,18 +340,13 @@ where
     where
         Self::OutputMut: 'a,
     {
-        let pos = pos.into();
-        let pixel = GetMut::get_mut(&mut self.image, pos)?;
-        self.gpu.get_mut().change.mark_rect(Rect2i::new(pos, Vec2i::ONE));
-        Some(pixel)
+        GetMut::get_mut(&mut self.image, pos.into())
     }
     unsafe fn get_unchecked_mut<'a>(&'a mut self, pos: P) -> Self::RefMut<'a>
     where
         Self::OutputMut: 'a,
     {
-        let pos = pos.into();
-        self.gpu.get_mut().change.mark_rect(Rect2i::new(pos, Vec2i::ONE));
-        unsafe { GetMut::get_unchecked_mut(&mut self.image, pos) }
+        unsafe { GetMut::get_unchecked_mut(&mut self.image, pos.into()) }
     }
 }
 impl<P, C> TryGetMut<P> for GpuImage<C>
@@ -516,10 +357,7 @@ where
     where
         Self::OutputMut: 'a,
     {
-        let pos = pos.into();
-        let pixel = TryGetMut::try_get_mut(&mut self.image, pos)?;
-        self.gpu.get_mut().change.mark_rect(Rect2i::new(pos, Vec2i::ONE));
-        Ok(pixel)
+        TryGetMut::try_get_mut(&mut self.image, pos.into())
     }
 }
 impl<P, C> GetManyMut<P> for GpuImage<C>
@@ -530,26 +368,14 @@ where
     where
         Self::OutputMut: 'a,
     {
-        let positions = positions.map(Into::into);
-        let pixels = GetManyMut::try_get_many_mut(&mut self.image, positions)?;
-        let change = &mut self.gpu.get_mut().change;
-        for pos in positions {
-            change.mark_rect(Rect2i::new(pos, Vec2i::ONE));
-        }
-        Ok(pixels)
+        GetManyMut::try_get_many_mut(&mut self.image, positions.map(Into::into))
     }
 
     fn get_many_mut<'a, const N2: usize>(&'a mut self, positions: [P; N2]) -> Option<[Self::RefMut<'a>; N2]>
     where
         Self::OutputMut: 'a,
     {
-        let positions = positions.map(Into::into);
-        let pixels = GetManyMut::get_many_mut(&mut self.image, positions)?;
-        let change = &mut self.gpu.get_mut().change;
-        for pos in positions {
-            change.mark_rect(Rect2i::new(pos, Vec2i::ONE));
-        }
-        Some(pixels)
+        GetManyMut::get_many_mut(&mut self.image, positions.map(Into::into))
     }
 }
 impl<P, C> Index<P> for GpuImage<C>
@@ -566,10 +392,7 @@ where
     P: Into<Vec2i>,
 {
     fn index_mut(&mut self, pos: P) -> &mut C {
-        let pos = pos.into();
-        let pixel = &mut self.image[pos];
-        self.gpu.get_mut().change.mark_rect(Rect2i::new(pos, Vec2i::ONE));
-        pixel
+        &mut self.image[pos.into()]
     }
 }
 
@@ -595,16 +418,15 @@ impl<C> ISpatialGetViewMut<Vec2i, C, Rect2i, int, 2> for GpuImage<C> {
     }
 }
 
-// Mapping the image: it is a new image, uploaded again.
+// Mapping the image: a new image. The grid tells its policy, and the texture is kept by the maps that give an image of the
+// same type.
 impl<C> Map for GpuImage<C> {
     type Item = C;
-    fn map<F>(mut self, f: F) -> Self
+    fn map<F>(self, f: F) -> Self
     where
         F: FnMut(C) -> C,
     {
-        self.image = Map::map(self.image, f);
-        self.mark_all();
-        self
+        Self { image: Map::map(self.image, f), replaced: self.replaced, texture: self.texture }
     }
 }
 impl<C> MapInto for GpuImage<C> {
@@ -614,7 +436,7 @@ impl<C> MapInto for GpuImage<C> {
     where
         F: FnMut(C) -> R,
     {
-        GpuImage::new(MapInto::map_into(self.image, f))
+        GpuImage::from_grid(MapInto::map_into(self.image, f))
     }
 }
 impl<C> MapZip for GpuImage<C> {
@@ -630,18 +452,16 @@ impl<C> MapZipInto for GpuImage<C> {
     where
         F: FnMut([C; M]) -> R,
     {
-        GpuImage::new(MapZipInto::map_zip_into(this.map(|image| image.image), f))
+        GpuImage::from_grid(MapZipInto::map_zip_into(this.map(|image| image.image), f))
     }
 }
 impl<C> ParMap for GpuImage<C> {
-    fn par_map<F>(mut self, f: F) -> Self
+    fn par_map<F>(self, f: F) -> Self
     where
         F: Fn(C) -> C + Sync,
         C: Send,
     {
-        self.image = ParMap::par_map(self.image, f);
-        self.mark_all();
-        self
+        Self { image: ParMap::par_map(self.image, f), replaced: self.replaced, texture: self.texture }
     }
 }
 impl<C> ParMapInto for GpuImage<C> {
@@ -651,7 +471,7 @@ impl<C> ParMapInto for GpuImage<C> {
         R: Send,
         C: Send,
     {
-        GpuImage::new(ParMapInto::par_map_into(self.image, f))
+        GpuImage::from_grid(ParMapInto::par_map_into(self.image, f))
     }
 }
 impl<C> ParMapZip for GpuImage<C> {
@@ -670,7 +490,7 @@ impl<C> ParMapZipInto for GpuImage<C> {
         R: Send,
         C: Send,
     {
-        GpuImage::new(ParMapZipInto::par_map_zip_into(this.map(|image| image.image), f))
+        GpuImage::from_grid(ParMapZipInto::par_map_zip_into(this.map(|image| image.image), f))
     }
 }
 
@@ -684,17 +504,23 @@ mod tests {
     fn image(size: Vec2i) -> GpuImage<RgbaU8> {
         GpuImage::new(ImageOf::new_uniform(size, BLACK))
     }
-    fn region(pos: Vec2i, size: Vec2i) -> DirtyRegion {
-        DirtyRegion::Region(Rect2i::new(pos, size))
+    fn region(pos: Vec2i, size: Vec2i) -> Option<Rect2i> {
+        Some(Rect2i::new(pos, size))
+    }
+    /// A rectangle of the image filled, through a cropped view.
+    fn fill(image: &mut GpuImage<RgbaU8>, rect: Rect2i, color: RgbaU8) {
+        let mut view = image.view_mut();
+        view.crop(rect);
+        view.fill_uniform(color);
     }
 
     #[test]
     fn a_new_image_is_not_marked_and_the_edits_remember_where() {
         let mut image = image(vec2i(8, 8));
-        assert_eq!(image.dirty_region(), DirtyRegion::Clean);
+        assert_eq!(image.dirty_region(), None);
         assert!(!image.is_dirty());
 
-        image.fill_rect(Rect2i::new(vec2i(6, 6), vec2i(5, 5)), RED);
+        fill(&mut image, Rect2i::new(vec2i(6, 6), vec2i(5, 5)), RED);
         // The part outside of the image is not part of the region.
         assert_eq!(image.dirty_region(), region(vec2i(6, 6), vec2i(2, 2)));
         assert_eq!(image[vec2i(7, 7)], RED);
@@ -712,7 +538,7 @@ mod tests {
         let mut image = image(vec2i(4, 4));
         let _ = image[vec2i(1, 1)];
         let _ = image.get(vec2i(2, 2));
-        assert_eq!(image.dirty_region(), DirtyRegion::Clean);
+        assert_eq!(image.dirty_region(), None);
 
         image[vec2i(3, 0)] = RED;
         assert_eq!(image.dirty_region(), region(vec2i(3, 0), Vec2i::ONE));
@@ -747,22 +573,20 @@ mod tests {
         assert!(view.get_many_mut([vec2i(0, 0), vec2i(1, 1)]).is_none(), "outside of the view");
         assert!(view.get_many_mut([vec2i(1, 1), vec2i(1, 1)]).is_none(), "the same cell twice");
         assert_eq!(image.dirty_region(), region(vec2i(1, 1), vec2i(6, 6)));
-
-        image.undirty();
-        image.edit_rect(Rect2i::new(vec2i(6, 0), vec2i(10, 2)), |mut view| view.for_each_cells_mut(|(_, pixel)| *pixel = RED));
-        assert_eq!(image.dirty_region(), region(vec2i(6, 0), vec2i(2, 2)), "the part outside of the image is ignored");
     }
 
     #[test]
     fn what_can_not_tell_where_it_changes_marks_everything() {
         let mut image = image(vec2i(4, 4));
+        let whole = region(Vec2i::ZERO, vec2i(4, 4));
         image.values_mut();
-        assert_eq!(image.dirty_region(), DirtyRegion::All);
+        assert_eq!(image.dirty_region(), whole);
 
         image.set_dirty(false);
         assert!(!image.is_dirty());
-        image.deref_mut();
-        assert_eq!(image.dirty_region(), DirtyRegion::All);
+        // The grid can be replaced: the texture can't know.
+        *image = ImageOf::<RgbaU8>::new_uniform(vec2i(4, 4), RED).with_policy(DirtyRegion::default());
+        assert_eq!(image.dirty_region(), whole);
     }
 
     #[test]
@@ -775,18 +599,18 @@ mod tests {
         assert!(image.set_pos(vec2i(1, 1)));
         assert_eq!(image.size(), vec2i(5, 3));
         assert_eq!(image[vec2i(2, 1)], RED);
-        assert_eq!(image.dirty_region(), DirtyRegion::All);
+        assert_eq!(image.dirty_region(), region(Vec2i::ZERO, vec2i(5, 3)));
 
         image.undirty();
         assert!(!image.set_size(vec2i(9, 9)), "an image can only shrink");
-        assert_eq!(image.dirty_region(), DirtyRegion::Clean, "nothing changed");
+        assert_eq!(image.dirty_region(), None, "nothing changed");
         assert!(image.resize(vec2i(2, 2)));
-        assert_eq!(image.dirty_region(), DirtyRegion::All);
+        assert_eq!(image.dirty_region(), region(Vec2i::ZERO, vec2i(2, 2)));
 
         image.undirty();
         image.crop(Rect2i::new(vec2i(1, 1), vec2i(5, 5)));
         assert_eq!(image.size(), vec2i(1, 1));
-        assert_eq!(image.dirty_region(), DirtyRegion::All);
+        assert_eq!(image.dirty_region(), region(Vec2i::ZERO, vec2i(1, 1)));
     }
 
     #[test]
@@ -794,7 +618,6 @@ mod tests {
         let mut original = image(vec2i(3, 3));
         original.set(vec2i(0, 0), RED);
         let clone = original.clone();
-        assert_eq!(clone.dirty_region(), DirtyRegion::Clean);
         assert_eq!(clone[vec2i(0, 0)], RED);
     }
 
@@ -810,7 +633,7 @@ mod tests {
         // Everything a grid can be built from.
         let built = GpuImage::<int>::from_fn(vec2i(3, 2), |p| p.x + 10 * p.y);
         assert_eq!(built[vec2i(2, 1)], 12);
-        assert_eq!(built.dirty_region(), DirtyRegion::Clean);
+        assert_eq!(built.dirty_region(), None);
         assert_eq!(built.view().subgrid(Rect2i::new(vec2i(1, 0), vec2i(2, 2))).size(), vec2i(2, 2));
     }
 
@@ -820,43 +643,30 @@ mod tests {
         image.set(vec2i(1, 1), RED);
         let mapped = image.clone().map_into(|c| c.r);
         assert_eq!(mapped[vec2i(1, 1)], 255);
-        assert_eq!(mapped.dirty_region(), DirtyRegion::Clean);
+        // A new image, everything changed in it.
+        assert_eq!(mapped.dirty_region(), region(Vec2i::ZERO, vec2i(2, 2)));
         let same = Map::map(image, |c| RgbaU8::new(c.g, c.g, c.g, 255));
         assert_eq!(same[vec2i(1, 1)], BLACK);
-        assert_eq!(same.dirty_region(), DirtyRegion::All);
+        assert_eq!(same.dirty_region(), region(Vec2i::ZERO, vec2i(2, 2)));
     }
 
     #[test]
     fn a_sampled_image_dereferences_to_the_image() {
         let mut sampled = Sampled::new(image(vec2i(3, 3)), Sampler::NEAREST);
-        sampled.fill_rect(Rect2i::new(vec2i(1, 1), Vec2i::ONE), RED);
+        sampled.set(vec2i(1, 1), RED);
         assert_eq!(sampled.dirty_region(), region(vec2i(1, 1), Vec2i::ONE));
         assert_eq!(sampled.size(), vec2i(3, 3));
         assert_eq!(sampled.rect().size, vec2i(3, 3));
         assert_eq!(sampled.sampler, Sampler::NEAREST);
     }
 
-    #[cfg(feature = "gpu_backend_noop")]
     #[test]
-    fn an_image_can_tell_the_region_that_changed_itself() {
+    fn a_plain_image_with_the_policy_tracks_the_same_way() {
         let mut image = ImageOf::<RgbaU8>::new_uniform(vec2i(8, 8), BLACK).with_policy(DirtyRegion::default());
-        assert_eq!(*image.policy(), DirtyRegion::Clean);
-        let _ = image[vec2i(0, 0)];
-        assert_eq!(*image.policy(), DirtyRegion::Clean);
-
+        assert_eq!(image.policy().region(image.size()), None);
         image[vec2i(1, 2)] = RED;
         image[vec2i(4, 3)] = RED;
-        assert_eq!(*image.policy(), region(vec2i(1, 2), vec2i(4, 2)));
-        // A cropped view marks the cells it changes.
-        *image.policy_mut() = DirtyRegion::Clean;
-        {
-            let mut view = image.view_mut();
-            view.crop(Rect2i::new(vec2i(5, 5), vec2i(2, 1)));
-            view.for_each_cells_mut(|(_, pixel)| *pixel = RED);
-        }
-        assert_eq!(*image.policy(), region(vec2i(5, 5), vec2i(2, 1)));
-        image.values_mut();
-        assert_eq!(*image.policy(), DirtyRegion::All);
+        assert_eq!(image.policy().region(image.size()), region(vec2i(1, 2), vec2i(4, 2)));
     }
 
     #[cfg(feature = "gpu_backend_noop")]
@@ -866,22 +676,22 @@ mod tests {
         let mut image = image(vec2i(4, 3));
         let texture = image.gpu_texture();
         assert_eq!(texture.size(), vec2i(4, 3));
-        assert_eq!(image.dirty_region(), DirtyRegion::Clean);
+        assert_eq!(image.dirty_region(), None);
 
-        image.fill_rect(Rect2i::new(vec2i(1, 1), vec2i(2, 1)), RED);
+        fill(&mut image, Rect2i::new(vec2i(1, 1), vec2i(2, 1)), RED);
         assert!(image.is_dirty());
         // Same texture, only updated.
         assert_eq!(image.gpu_texture(), texture);
-        assert_eq!(image.dirty_region(), DirtyRegion::Clean);
+        assert_eq!(image.dirty_region(), None);
 
         // Another size: another texture.
-        *image = ImageOf::new_uniform(vec2i(2, 2), BLACK);
+        *image = ImageOf::<RgbaU8>::new_uniform(vec2i(2, 2), BLACK).with_policy(DirtyRegion::default());
         let resized = image.gpu_texture();
         assert_eq!(resized.size(), vec2i(2, 2));
         assert_ne!(resized, texture);
 
         // An empty image still has a texture.
-        *image = ImageOf::default();
+        *image = ImageOf::<RgbaU8>::default().with_policy(DirtyRegion::default());
         assert_eq!(image.gpu_texture().size(), Vec2i::ONE);
 
         // Read with a sampler.

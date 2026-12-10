@@ -341,13 +341,13 @@ where
 }
 
 /// Into a plain grid, with the default markers. Free for a plain grid, and reuses the storage for an image.
-impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToGrid<T, Idx, N> for GridOf<T, Idx, N, B, F, S, A, E>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToGrid<T, Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N> + 'static,
 {
-    type Output = GridOf<T, Idx, N, BijectionVectorToUsize, FmtGrid, SerdeGrid, A, E>;
+    type Output = GridOf<T, Idx, N, BijectionVectorToUsize, E, FmtGrid, SerdeGrid, A>;
     fn to_grid(self) -> Self::Output {
         self.with_bijection::<BijectionVectorToUsize>().with_fmt::<FmtGrid>().with_serde::<SerdeGrid>()
     }

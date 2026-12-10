@@ -42,7 +42,7 @@ pub trait DeserializeAs<'de, G> {
 map_on_std_fmt!(
     ($trait_name :ident) =>
     {
-        impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> fmt::$trait_name for GridOf<T, Idx, N, B, F, S, A, E>
+        impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> fmt::$trait_name for GridOf<T, Idx, N, B, E, F, S, A>
         where
     E: GridPolicy<Idx, N>,
             Idx: Integer,
@@ -57,7 +57,7 @@ map_on_std_fmt!(
 );
 
 #[cfg(feature = "serde")]
-impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Serialize for GridOf<T, Idx, N, B, F, S, A, E>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Serialize for GridOf<T, Idx, N, B, E, F, S, A>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer,
@@ -73,7 +73,7 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T, Idx, const N: usize, B, F, S, A: Allocator, E> Deserialize<'de> for GridOf<T, Idx, N, B, F, S, A, E>
+impl<'de, T, Idx, const N: usize, B, F, S, A: Allocator, E> Deserialize<'de> for GridOf<T, Idx, N, B, E, F, S, A>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer,
@@ -87,7 +87,7 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> MediaType for GridOf<T, Idx, N, B, F, S, A, E>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> MediaType for GridOf<T, Idx, N, B, E, F, S, A>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer,
@@ -98,7 +98,7 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Save for GridOf<T, Idx, N, B, F, S, A, E>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Save for GridOf<T, Idx, N, B, E, F, S, A>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer,
@@ -117,7 +117,7 @@ where
     }
 }
 
-impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Load for GridOf<T, Idx, N, B, F, S, A, E>
+impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Load for GridOf<T, Idx, N, B, E, F, S, A>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer,
@@ -143,15 +143,15 @@ where
 #[doc(hidden)]
 pub struct FmtGrid;
 
-impl<'a, T, Idx, const N: usize, B, S, A, E> FmtPolicy<&'a GridOf<T, Idx, N, B, FmtGrid, S, A, E>> for FmtGrid
+impl<'a, T, Idx, const N: usize, B, S, A, E> FmtPolicy<&'a GridOf<T, Idx, N, B, E, FmtGrid, S, A>> for FmtGrid
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     A: Allocator + Clone,
 {
-    type View = GridView<'a, GridOf<T, Idx, N, B, FmtGrid, S, A, E>, T, Idx, N>;
-    fn view(grid: &'a GridOf<T, Idx, N, B, FmtGrid, S, A, E>) -> Self::View {
+    type View = GridView<'a, GridOf<T, Idx, N, B, E, FmtGrid, S, A>, T, Idx, N>;
+    fn view(grid: &'a GridOf<T, Idx, N, B, E, FmtGrid, S, A>) -> Self::View {
         GridView::new(grid)
     }
 }
@@ -179,20 +179,20 @@ impl<G, C> LoadAs<G> for SerdeGrid<C> {}
 #[doc(hidden)]
 pub struct GridSerializeView<'a, G>(pub &'a G);
 
-impl<'a, T, Idx, const N: usize, B, F, A, C, E> SerializeAs<&'a GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>> for SerdeGrid<C>
+impl<'a, T, Idx, const N: usize, B, F, A, C, E> SerializeAs<&'a GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>> for SerdeGrid<C>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer,
     A: Allocator,
 {
-    type View = GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>>;
-    fn view(grid: &'a GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>) -> Self::View {
+    type View = GridSerializeView<'a, GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>>;
+    fn view(grid: &'a GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>) -> Self::View {
         GridSerializeView(grid)
     }
 }
 
 #[cfg(feature = "serde")]
-impl<'a, T, Idx, const N: usize, B, F, A, C, E> Serialize for GridSerializeView<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>>
+impl<'a, T, Idx, const N: usize, B, F, A, C, E> Serialize for GridSerializeView<'a, GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer + Serialize,
@@ -207,7 +207,7 @@ where
         /// The values in the order of [`BijectionVectorToUsize`], compressed with `C`.
         struct CanonicalValues<'a, G>(&'a G);
 
-        impl<'a, T, Idx, const N: usize, B, F, A, C, E> Serialize for CanonicalValues<'a, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>>
+        impl<'a, T, Idx, const N: usize, B, F, A, C, E> Serialize for CanonicalValues<'a, GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>>
         where
             E: GridPolicy<Idx, N>,
             Idx: Integer,
@@ -239,7 +239,7 @@ where
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T, Idx, const N: usize, B, F, A, C, E> DeserializeAs<'de, GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>> for SerdeGrid<C>
+impl<'de, T, Idx, const N: usize, B, F, A, C, E> DeserializeAs<'de, GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>> for SerdeGrid<C>
 where
     E: GridPolicy<Idx, N>,
     Idx: Integer + Deserialize<'de>,
@@ -247,7 +247,7 @@ where
     A: Allocator + Clone + Default,
     C: CompressDeserialize<'de, T>,
 {
-    fn deserialize<De>(deserializer: De) -> Result<GridOf<T, Idx, N, B, F, SerdeGrid<C>, A, E>, De::Error>
+    fn deserialize<De>(deserializer: De) -> Result<GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>, De::Error>
     where
         De: Deserializer<'de>,
     {
@@ -268,7 +268,7 @@ where
         let values = values.into_values();
         let mut storage = Vec::with_capacity_in(values.len(), A::default());
         storage.extend(values);
-        let canonical = GridOf::<T, Idx, N, BijectionVectorToUsize, F, SerdeGrid<C>, A, E>::try_from_vec(size, storage).map_err(serde::de::Error::custom)?;
+        let canonical = GridOf::<T, Idx, N, BijectionVectorToUsize, E, F, SerdeGrid<C>, A>::try_from_vec(size, storage).map_err(serde::de::Error::custom)?;
         Ok(canonical.with_bijection::<B>())
     }
 }
@@ -323,7 +323,7 @@ mod tests {
         use hexga_compress::CompressIndexedHash;
         use hexga_encoding::markup::*;
 
-        type Compressed = GridOf<int, int, 2, BijectionVectorToUsize, FmtGrid, SerdeGrid<CompressIndexedHash>>;
+        type Compressed = GridOf<int, int, 2, BijectionVectorToUsize, (), FmtGrid, SerdeGrid<CompressIndexedHash>>;
 
         // The values in the order of `BijectionVectorToUsize`: 1 on the diagonal.
         let grid = Grid2::from_fn(vec2i(3, 2), |p| if p.x == p.y { 1 } else { 0 });

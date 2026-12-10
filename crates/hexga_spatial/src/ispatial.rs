@@ -34,7 +34,7 @@ use hexga_utils::dirty::{IsDirty, SetDirty};
 use std::ops::ControlFlow;
 
 mod edit_policy;
-pub use edit_policy::EditPolicy;
+pub use edit_policy::{DirtyRegion, EditPolicy};
 
 mod nearest;
 pub use nearest::{
@@ -44,7 +44,7 @@ pub use nearest::{
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{SpatialEntry, SpatialEntryMove, SpatialEntryMut, SpatialEntryOf, SpatialEntryRef, SpatialMoveResult, SpatialNearest};
+    pub use super::{DirtyRegion, SpatialEntry, SpatialEntryMove, SpatialEntryMut, SpatialEntryOf, SpatialEntryRef, SpatialMoveResult, SpatialNearest};
 }
 
 /// Without [`ISpatialIter`] and [`ISpatialIterMut`]: their `iter` and `iter_mut` are the ones of `hexga_core` (`IterExt`,
@@ -639,6 +639,19 @@ where
     }
 }
 
+/// What [`ISpatialIter::par_iter_non_determinist`] returns: a rayon `ParallelIterator` with the `rayon` feature,
+/// a regular [`Iterator`] without.
+#[cfg(feature = "rayon")]
+pub trait ParIterator: rayon::iter::ParallelIterator {}
+#[cfg(feature = "rayon")]
+impl<I: rayon::iter::ParallelIterator> ParIterator for I {}
+/// What [`ISpatialIter::par_iter_non_determinist`] returns: a rayon `ParallelIterator` with the `rayon` feature,
+/// a regular [`Iterator`] without.
+#[cfg(not(feature = "rayon"))]
+pub trait ParIterator: Iterator {}
+#[cfg(not(feature = "rayon"))]
+impl<I: Iterator> ParIterator for I {}
+
 /// Iterates the entries of a view or a spatial structure by ref: implemented for every type whose reference is
 /// [`IntoIterator`] over [`SpatialEntryRef`].
 pub trait ISpatialIter<K, V, H, T, const N: usize>
@@ -848,26 +861,21 @@ where
     /// Iterates the entries in parallel (unordered).
     ///
     /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIter::iter_non_determinist`]).
-    #[cfg(feature = "rayon")]
-    fn par_iter_non_determinist<'b>(&'b self) -> impl rayon::iter::ParallelIterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
+    fn par_iter_non_determinist<'b>(&'b self) -> impl ParIterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
     where
         V: 'b,
         H: 'b,
         Self::IterNonDeterminist<'b>: Send,
         SpatialEntryRef<'b, K, V, H, T, N>: Send,
     {
-        rayon::iter::ParallelBridge::par_bridge(self.iter_non_determinist())
-    }
-    /// Iterates the entries in parallel (unordered).
-    ///
-    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIter::iter_non_determinist`]).
-    #[cfg(not(feature = "rayon"))]
-    fn par_iter_non_determinist<'b>(&'b self) -> impl Iterator<Item = SpatialEntryRef<'b, K, V, H, T, N>>
-    where
-        V: 'b,
-        H: 'b,
-    {
-        self.iter_non_determinist()
+        #[cfg(feature = "rayon")]
+        {
+            rayon::iter::ParallelBridge::par_bridge(self.iter_non_determinist())
+        }
+        #[cfg(not(feature = "rayon"))]
+        {
+            self.iter_non_determinist()
+        }
     }
 }
 impl<Itself, K, V, H, T, const N: usize> ISpatialView<K, V, H, T, N> for Itself
@@ -907,26 +915,21 @@ where
     /// Iterates the entries in parallel (unordered): the values can change, not where they are.
     ///
     /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIterMut::iter_mut_non_determinist`]).
-    #[cfg(feature = "rayon")]
-    fn par_iter_mut_non_determinist<'b>(&'b mut self) -> impl rayon::iter::ParallelIterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
+    fn par_iter_mut_non_determinist<'b>(&'b mut self) -> impl ParIterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
     where
         V: 'b,
         H: 'b,
         Self::IterMutNonDeterminist<'b>: Send,
         SpatialEntryMut<'b, K, V, H, T, N>: Send,
     {
-        rayon::iter::ParallelBridge::par_bridge(self.iter_mut_non_determinist())
-    }
-    /// Iterates the entries in parallel (unordered): the values can change, not where they are.
-    ///
-    /// Without the `rayon` feature, iterates them regularly (see [`ISpatialIterMut::iter_mut_non_determinist`]).
-    #[cfg(not(feature = "rayon"))]
-    fn par_iter_mut_non_determinist<'b>(&'b mut self) -> impl Iterator<Item = SpatialEntryMut<'b, K, V, H, T, N>>
-    where
-        V: 'b,
-        H: 'b,
-    {
-        self.iter_mut_non_determinist()
+        #[cfg(feature = "rayon")]
+        {
+            rayon::iter::ParallelBridge::par_bridge(self.iter_mut_non_determinist())
+        }
+        #[cfg(not(feature = "rayon"))]
+        {
+            self.iter_mut_non_determinist()
+        }
     }
 }
 impl<Itself, K, V, H, T, const N: usize> ISpatialViewMut<K, V, H, T, N> for Itself

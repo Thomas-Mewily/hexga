@@ -21,7 +21,7 @@ pub type ImageOf<C = ColorU8, E = ()> = ImageBaseOf<C, int, AllocGlobal, E>;
 /// - The pixels are stored from the top row to the bottom one ([`RowMajorYDown`]), like most image formats:
 ///   saving an image doesn't reorder its pixels.
 /// - It can be saved with more extensions than a grid (png, gif...).
-pub type ImageBaseOf<C = ColorU8, Idx = int, A = AllocGlobal, E = ()> = GridOf<C, Idx, 2, RowMajorYDown, FmtImage, SerdeImage, A, E>;
+pub type ImageBaseOf<C = ColorU8, Idx = int, A = AllocGlobal, E = ()> = GridOf<C, Idx, 2, RowMajorYDown, E, FmtImage, SerdeImage, A>;
 
 pub type ImageError<Idx> = GridErrorOf<Idx, 2>;
 
@@ -39,18 +39,18 @@ pub struct SerdeImage;
 #[doc(hidden)]
 pub struct ImageFmtView<'a, G>(pub &'a G);
 
-impl<'a, C, Idx, B, S, A: Allocator, E> FmtPolicy<&'a GridOf<C, Idx, 2, B, FmtImage, S, A, E>> for FmtImage
+impl<'a, C, Idx, B, S, A: Allocator, E> FmtPolicy<&'a GridOf<C, Idx, 2, B, E, FmtImage, S, A>> for FmtImage
 where
     E: GridPolicy<Idx, 2>,
     Idx: Integer,
 {
-    type View = ImageFmtView<'a, GridOf<C, Idx, 2, B, FmtImage, S, A, E>>;
-    fn view(image: &'a GridOf<C, Idx, 2, B, FmtImage, S, A, E>) -> Self::View {
+    type View = ImageFmtView<'a, GridOf<C, Idx, 2, B, E, FmtImage, S, A>>;
+    fn view(image: &'a GridOf<C, Idx, 2, B, E, FmtImage, S, A>) -> Self::View {
         ImageFmtView(image)
     }
 }
 
-impl<'a, C, Idx, B, S, A: Allocator + Clone, E> Debug for ImageFmtView<'a, GridOf<C, Idx, 2, B, FmtImage, S, A, E>>
+impl<'a, C, Idx, B, S, A: Allocator + Clone, E> Debug for ImageFmtView<'a, GridOf<C, Idx, 2, B, E, FmtImage, S, A>>
 where
     E: GridPolicy<Idx, 2>,
     Idx: Integer,
@@ -107,7 +107,7 @@ pub trait ToImage {
 }
 
 /// Into an image. Reuses the storage: from a plain grid, the rows are reversed in place.
-impl<C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridOf<C, Idx, 2, B, F, S, A, E>
+impl<C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridOf<C, Idx, 2, B, E, F, S, A>
 where
     E: GridPolicy<Idx, 2>,
     Idx: Integer,
@@ -119,7 +119,7 @@ where
     }
 }
 
-impl<'a, C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridView<'a, GridOf<C, Idx, 2, B, F, S, A, E>, C, Idx, 2>
+impl<'a, C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridView<'a, GridOf<C, Idx, 2, B, E, F, S, A>, C, Idx, 2>
 where
     E: GridPolicy<Idx, 2>,
     Idx: Integer,
@@ -131,7 +131,7 @@ where
         self.map_into(C::clone).to_image()
     }
 }
-impl<'a, C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridViewMut<'a, GridOf<C, Idx, 2, B, F, S, A, E>, C, Idx, 2>
+impl<'a, C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridViewMut<'a, GridOf<C, Idx, 2, B, E, F, S, A>, C, Idx, 2>
 where
     E: GridPolicy<Idx, 2>,
     Idx: Integer,

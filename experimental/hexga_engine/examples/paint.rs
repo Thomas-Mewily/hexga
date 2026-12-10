@@ -128,6 +128,13 @@ impl ColorWheel {
     }
 }
 
+/// Fills a rectangle of the canvas (the part outside of it is ignored): a cropped view, that tells the canvas what it changes.
+fn fill(canvas: &mut GpuImage, rect: Rect2i, color: ColorU8) {
+    let mut view = canvas.view_mut();
+    view.crop(rect);
+    view.fill_uniform(color);
+}
+
 /// Calls `f` on each pixel from `from` to `to`, both included.
 fn stroke(from: Vec2i, to: Vec2i, mut f: impl FnMut(Vec2i)) {
     let d = to - from;
@@ -170,7 +177,7 @@ async fn main() {
         }
         if Input.is_pressed(KeyCode::C) {
             let all = canvas.rect();
-            canvas.fill_rect(Rect2i::new(all.pos, all.size), WHITE);
+            fill(&mut canvas, all, WHITE);
         }
 
         if scroll != 0. {
@@ -215,7 +222,7 @@ async fn main() {
         if painting {
             let cell = cell_of(mouse);
             stroke(last.unwrap_or(cell), cell, |cell| {
-                canvas.fill_rect(brush_rect(cell), ColorU8::new(to_u8(r), to_u8(g), to_u8(b), 255));
+                fill(&mut canvas, brush_rect(cell), ColorU8::new(to_u8(r), to_u8(g), to_u8(b), 255));
             });
             last = Some(cell);
         }
