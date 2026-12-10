@@ -243,7 +243,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ISpatialGetView<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -258,7 +258,7 @@ where
 }
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ISpatialGetViewMut<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {

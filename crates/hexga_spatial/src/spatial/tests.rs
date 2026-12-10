@@ -1316,7 +1316,7 @@ fn check_determinist_orders<A: SpatialAcceleration>() {
 
     let mut keys: Vec<_> = ids_in(&world, rect2(-10., -10., 100., 100.));
     keys.sort_unstable();
-    let sorted: Vec<_> = ISpatialIter::iter(&world.view()).map(|entry| entry.key).collect();
+    let sorted: Vec<_> = world.view().iter().map(|entry| entry.key).collect();
     assert_eq!(sorted, keys);
     let mut moved = Vec::new();
     world.for_each_move(|entry| moved.push(entry.key()));

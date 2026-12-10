@@ -1,9 +1,5 @@
 use super::*;
 
-/// What a grid needs from its [`EditPolicy`]: told what changes in it, and built from nothing in a grid made from scratch.
-pub trait GridPolicy<Idx, const N: usize>: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default {}
-impl<E, Idx, const N: usize> GridPolicy<Idx, N> for E where E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default {}
-
 /// A N-dimensional grid.
 ///
 /// The zero-sized markers customize it without being stored:
@@ -172,7 +168,7 @@ map_on_std_fmt!(
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Map for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     type Item = T;
@@ -187,7 +183,7 @@ where
 }
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> MapInto for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     type Item = T;
@@ -211,7 +207,7 @@ where
 /// Maps a borrowed grid: the source is kept.
 impl<T: Copy, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> MapInto for &GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     type Item = T;
@@ -233,7 +229,7 @@ where
 /// Zipping no grid (`M == 0`) doesn't compile: there is no allocator to give to an empty grid.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> MapZip for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -249,7 +245,7 @@ where
 /// Zipping no grid (`M == 0`) doesn't compile: there is no allocator to give to an empty grid.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> MapZipInto for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -280,7 +276,7 @@ where
 /// Like [`MapZip`], the storage of the grids is zipped on many threads when the grids have the same size.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMap for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     fn par_map<Func>(mut self, f: Func) -> Self
@@ -295,7 +291,7 @@ where
 }
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMapInto for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     fn par_map_into<Func, R>(self, f: Func) -> Self::WithType<R>
@@ -318,7 +314,7 @@ where
 }
 impl<T: Copy + Sync, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMapInto for &GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     fn par_map_into<Func, R>(self, f: Func) -> Self::WithType<R>
@@ -337,7 +333,7 @@ where
 }
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMapZip for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -351,7 +347,7 @@ where
 }
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ParMapZipInto for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -377,7 +373,7 @@ where
 }
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -523,7 +519,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IGrid<T, Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -564,7 +560,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GetPosition<Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     #[inline(always)]
@@ -574,7 +570,7 @@ where
 }
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GetSize<Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     #[inline(always)]
@@ -586,7 +582,7 @@ where
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> CollectionBijective for GridOf<T, Idx, N, B, E, F, S, A> where Idx: Integer {}
 impl<T, Idx: Integer, const N: usize, B, F, S, A: Allocator + Clone, E> Collection<T> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
 {
     type Ref<'a>
         = &'a T
@@ -596,7 +592,7 @@ where
 }
 impl<T, Idx: Integer, const N: usize, B, F, S, A: Allocator + Clone, E> CollectionMut<T> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
 {
     type RefMut<'a>
         = &'a mut T
@@ -607,7 +603,7 @@ where
 
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> CollectionIndex<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -621,7 +617,7 @@ where
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Get<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -647,7 +643,7 @@ where
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> TryGet<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -665,7 +661,7 @@ where
 
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> TryGetMut<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -681,7 +677,7 @@ where
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> CollectionIndexMut<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -695,7 +691,7 @@ where
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GetMut<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -727,7 +723,7 @@ where
 
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GetManyMut<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -772,7 +768,7 @@ where
 
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Index<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -785,7 +781,7 @@ where
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IndexMut<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     P: Into<Vector<Idx, N>>,
@@ -798,7 +794,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> Length for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
 {
     #[inline(always)]
@@ -809,7 +805,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,
@@ -833,7 +829,7 @@ where
 /// Can only shrink the grid: returns `false` (and does nothing) if `pos` is outside the grid.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> SetPosition<Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,
@@ -846,7 +842,7 @@ where
 /// Can only shrink the grid: returns `false` (and does nothing) if `size` is bigger.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> SetSize<Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,
@@ -859,7 +855,7 @@ where
 /// Can only shrink the grid: returns `false` (and does nothing) if `rect` goes outside the grid.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> SetRectangle<Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: Clone,

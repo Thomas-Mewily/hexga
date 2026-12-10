@@ -41,7 +41,7 @@ pub struct ImageFmtView<'a, G>(pub &'a G);
 
 impl<'a, C, Idx, B, S, A: Allocator, E> FmtPolicy<&'a GridOf<C, Idx, 2, B, E, FmtImage, S, A>> for FmtImage
 where
-    E: GridPolicy<Idx, 2>,
+    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
     Idx: Integer,
 {
     type View = ImageFmtView<'a, GridOf<C, Idx, 2, B, E, FmtImage, S, A>>;
@@ -52,7 +52,7 @@ where
 
 impl<'a, C, Idx, B, S, A: Allocator + Clone, E> Debug for ImageFmtView<'a, GridOf<C, Idx, 2, B, E, FmtImage, S, A>>
 where
-    E: GridPolicy<Idx, 2>,
+    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, 2>,
     C: Debug,
@@ -109,7 +109,7 @@ pub trait ToImage {
 /// Into an image. Reuses the storage: from a plain grid, the rows are reversed in place.
 impl<C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridOf<C, Idx, 2, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, 2>,
+    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, 2> + 'static,
 {
@@ -121,7 +121,7 @@ where
 
 impl<'a, C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridView<'a, GridOf<C, Idx, 2, B, E, F, S, A>, C, Idx, 2>
 where
-    E: GridPolicy<Idx, 2>,
+    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, 2> + 'static,
     C: Clone,
@@ -133,7 +133,7 @@ where
 }
 impl<'a, C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridViewMut<'a, GridOf<C, Idx, 2, B, E, F, S, A>, C, Idx, 2>
 where
-    E: GridPolicy<Idx, 2>,
+    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, 2> + 'static,
     C: Clone,
@@ -198,11 +198,12 @@ fn extension_2_image_enum(extension: &str) -> Option<ImageFormat> {
     })
 }
 
-fn save_to_writer<'ext, C, Idx, A, W>(image: &ImageBaseOf<C, Idx, A>, mut writer: W, extension: Option<&'ext extension>, color: ColorType) -> EncodeResult<DeducedExtension<'ext>>
+fn save_to_writer<'ext, C, Idx, A, E, W>(image: &ImageBaseOf<C, Idx, A, E>, mut writer: W, extension: Option<&'ext extension>, color: ColorType) -> EncodeResult<DeducedExtension<'ext>>
 where
     W: Write,
     Idx: Integer,
     A: Allocator + Clone,
+    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
     C: BitAllUsed + IColor<ToRgba<u8> = Rgba<u8>>,
     u8: CastRangeFrom<C::Component>,
 {
@@ -224,8 +225,8 @@ where
         ImageFormat::Gif => {
             if color != ColorType::Rgba8 {
                 // Gif only support RgbaU8, so cast range other color.
-                let rgba: ImageBaseOf<ColorU8, Idx, A> = image.to_rgba_u8();
-                return save_to_writer::<ColorU8, Idx, A, W>(&rgba, writer, extension, ColorType::Rgba8);
+                let rgba: ImageBaseOf<ColorU8, Idx, A, E> = image.to_rgba_u8();
+                return save_to_writer::<ColorU8, Idx, A, E, W>(&rgba, writer, extension, ColorType::Rgba8);
             }
             GifEncoder::new(&mut writer).write_image(data, w, h, color.into())
         }
@@ -286,8 +287,9 @@ where
 /// Saves an image of `$color`, with `$save: fn(&ImageBaseOf<$color>, writer, extension) -> EncodeResult<DeducedExtension>`.
 macro_rules! impl_save_policy {
     ($color:ty, |$image:ident, $writer:ident, $extension:ident| $save:expr) => {
-        impl<Idx, A: Allocator + Clone> hexga_encoding::SaveAs<ImageBaseOf<$color, Idx, A>> for SerdeImage
+        impl<Idx, A: Allocator + Clone, E> hexga_encoding::SaveAs<ImageBaseOf<$color, Idx, A, E>> for SerdeImage
         where
+            E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
             Idx: Integer + CfgSerialize,
         {
             fn media_type() -> &'static str {
@@ -296,7 +298,7 @@ macro_rules! impl_save_policy {
             fn save_custom_extensions() -> impl Iterator<Item = &'static extension> {
                 save_extensions()
             }
-            fn save_to_writer_with_custom_extension<'ext, W>($image: &ImageBaseOf<$color, Idx, A>, $writer: W, $extension: Option<&'ext extension>) -> EncodeResult<DeducedExtension<'ext>>
+            fn save_to_writer_with_custom_extension<'ext, W>($image: &ImageBaseOf<$color, Idx, A, E>, $writer: W, $extension: Option<&'ext extension>) -> EncodeResult<DeducedExtension<'ext>>
             where
                 W: Write,
             {
@@ -313,7 +315,7 @@ impl_save_policy!(ColorF64, |image, writer, extension| save_to_writer(&image.to_
 impl_save_policy!(HslaF32, |image, writer, extension| save_to_writer(&image.to_rgba_f32(), writer, extension, ColorType::Rgba32F));
 impl_save_policy!(HslaF64, |image, writer, extension| save_to_writer(&image.to_rgba_f32(), writer, extension, ColorType::Rgba32F));
 impl_save_policy!(Rgba<bool>, |image, writer, extension| {
-    let image: ImageBaseOf<ColorU8, Idx, A> = image.cast_range_into();
+    let image: ImageBaseOf<ColorU8, Idx, A, E> = image.cast_range_into();
     save_to_writer(&image, writer, extension, ColorType::Rgba8)
 });
 

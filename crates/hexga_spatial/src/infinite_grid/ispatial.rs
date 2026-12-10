@@ -43,7 +43,7 @@ where
 
 impl<'a, T, Idx, const N: usize, S, Edit> Clone for InfiniteGridView<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -53,7 +53,7 @@ where
 }
 impl<'a, T, Idx, const N: usize, S, Edit> Copy for InfiniteGridView<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -63,7 +63,7 @@ macro_rules! impl_view {
     ($view:ident) => {
         impl<'a, T, Idx, const N: usize, S, Edit> GetPosition<Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -73,7 +73,7 @@ macro_rules! impl_view {
         }
         impl<'a, T, Idx, const N: usize, S, Edit> GetSize<Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -84,7 +84,7 @@ macro_rules! impl_view {
         /// Moves the view: never refused.
         impl<'a, T, Idx, const N: usize, S, Edit> SetPosition<Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -95,7 +95,7 @@ macro_rules! impl_view {
         /// Resizes the view from its start: never refused.
         impl<'a, T, Idx, const N: usize, S, Edit> SetSize<Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -106,7 +106,7 @@ macro_rules! impl_view {
         /// Never refused: the grid has no bounds.
         impl<'a, T, Idx, const N: usize, S, Edit> SetRectangle<Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -132,7 +132,7 @@ impl_view!(InfiniteGridViewMut);
 
 impl<'a, T, Idx, const N: usize, S, Edit> InfiniteGridView<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -143,7 +143,7 @@ where
 }
 impl<'a, T, Idx, const N: usize, S, Edit> InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -162,7 +162,7 @@ where
 /// The values inside the view (its end excluded), in any order. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'a, T, Idx, const N: usize, S, Edit> IntoIterator for InfiniteGridView<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -180,7 +180,7 @@ where
 /// The values inside the view (its end excluded), in any order. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'a, T, Idx, const N: usize, S, Edit> IntoIterator for InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -198,7 +198,7 @@ where
 /// The values inside the view (its end excluded), in any order. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'b, 'a, T, Idx, const N: usize, S, Edit> IntoIterator for &'b InfiniteGridView<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -212,7 +212,7 @@ where
 /// The values inside the view (its end excluded), in any order. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'b, 'a, T, Idx, const N: usize, S, Edit> IntoIterator for &'b InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -226,7 +226,7 @@ where
 /// The values inside the view (its end excluded), in any order: they can change. Their hitbox is [`RectOf::SIZED_ONE`], their bounding box their cell.
 impl<'b, 'a, T, Idx, const N: usize, S, Edit> IntoIterator for &'b mut InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -260,7 +260,7 @@ where
 
 impl<'b, T, Idx, const N: usize, S, Edit> SpatialNearestSource<Vector<Idx, N>, Cell<Idx, N>, Idx, N> for InfiniteGridNearestCells<'b, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -332,7 +332,7 @@ macro_rules! impl_read {
         /// ([`SpatialEntryRef`]), which derefs to it.
         impl<'a, P, T, Idx, const N: usize, S, Edit> CollectionIndex<P> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             P: Into<Vector<Idx, N>>,
             Idx: Integer,
             S: InfiniteStorage,
@@ -346,7 +346,7 @@ macro_rules! impl_read {
         }
         impl<'a, P, T, Idx, const N: usize, S, Edit> Get<P> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             P: Into<Vector<Idx, N>>,
             Idx: Integer,
             S: InfiniteStorage,
@@ -364,7 +364,7 @@ macro_rules! impl_read {
         }
         impl<'a, P, T, Idx, const N: usize, S, Edit> TryGet<P> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             P: Into<Vector<Idx, N>>,
             Idx: Integer,
             S: InfiniteStorage,
@@ -382,7 +382,7 @@ macro_rules! impl_read {
         /// Only the values inside the view ([`Get`]).
         impl<'a, T, Idx, const N: usize, S, Edit> ISpatialGetValue<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -396,7 +396,7 @@ macro_rules! impl_read {
         /// The cell (a rectangle of size one at its position), for any value of the grid.
         impl<'a, T, Idx, const N: usize, S, Edit> ISpatialGetHitbox<Vector<Idx, N>, Cell<Idx, N>> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -406,7 +406,7 @@ macro_rules! impl_read {
         }
         impl<'a, T, Idx, const N: usize, S, Edit> ISpatialIterNearestId<Vector<Idx, N>, Cell<Idx, N>, Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -431,7 +431,7 @@ macro_rules! impl_read {
         /// By [`Get`]: the entries of the keys of [`ISpatialIterNearestId`].
         impl<'a, T, Idx, const N: usize, S, Edit> ISpatialIterNearest<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
         {
@@ -463,7 +463,7 @@ impl_read!(InfiniteGridViewMut, |view| view.as_view());
 /// which derefs to it.
 impl<'a, P, T, Idx, const N: usize, S, Edit> CollectionIndexMut<P> for InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -477,7 +477,7 @@ where
 }
 impl<'a, P, T, Idx, const N: usize, S, Edit> GetMut<P> for InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -495,7 +495,7 @@ where
 }
 impl<'a, P, T, Idx, const N: usize, S, Edit> TryGetMut<P> for InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -511,7 +511,7 @@ where
 /// [`ManyMutError::IndexOutOfBounds`] for an empty position, or a position outside of the view.
 impl<'a, P, T, Idx, const N: usize, S, Edit> GetManyMut<P> for InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -532,7 +532,7 @@ where
 /// Only the values inside the view ([`GetMut`], [`GetManyMut`]).
 impl<'a, T, Idx, const N: usize, S, Edit> ISpatialGetValueMut<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -546,7 +546,7 @@ where
 
 impl<'a, T, Idx, const N: usize, S, Edit> ISpatialIterNearestMut<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for InfiniteGridViewMut<'a, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -577,7 +577,7 @@ where
 
 impl<T, Idx, const N: usize, S, Edit> ISpatialGetView<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -592,7 +592,7 @@ where
 }
 impl<T, Idx, const N: usize, S, Edit> ISpatialGetViewMut<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -610,7 +610,7 @@ where
 
 impl<'s, T, Idx, const N: usize, S, Edit> ISpatialGetView<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for InfiniteGridView<'s, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -625,7 +625,7 @@ where
 }
 impl<'s, T, Idx, const N: usize, S, Edit> ISpatialGetView<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for InfiniteGridViewMut<'s, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -640,7 +640,7 @@ where
 }
 impl<'s, T, Idx, const N: usize, S, Edit> ISpatialGetViewMut<Vector<Idx, N>, T, Cell<Idx, N>, Idx, N> for InfiniteGridViewMut<'s, T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -663,7 +663,7 @@ macro_rules! impl_to_grid {
     ($view:ident) => {
         impl<'a, T, Idx, const N: usize, S, Edit> ToGrid<T, Idx, N> for $view<'a, T, Idx, N, S, Edit>
         where
-            Edit: GridPolicy<Idx, N>,
+            Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             S: InfiniteStorage,
             T: Clone + Default,

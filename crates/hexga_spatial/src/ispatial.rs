@@ -47,12 +47,10 @@ pub mod prelude {
     pub use super::{DirtyRegion, SpatialEntry, SpatialEntryMove, SpatialEntryMut, SpatialEntryOf, SpatialEntryRef, SpatialMoveResult, SpatialNearest};
 }
 
-/// Without [`ISpatialIter`] and [`ISpatialIterMut`]: their `iter` and `iter_mut` are the ones of `hexga_core` (`IterExt`,
-/// `IterMutExt`), which would be ambiguous with them. Import them for a generic view.
 pub mod traits {
     pub use super::{
         EditPolicy, ISpatial, ISpatialGetHitbox, ISpatialGetValue, ISpatialGetValueMut, ISpatialGetView, ISpatialGetViewMove, ISpatialGetViewMut, ISpatialIntoIterNearest,
-        ISpatialIterMove, ISpatialIterNearest, ISpatialIterNearestId, ISpatialIterNearestMove, ISpatialIterNearestMut, ISpatialMerge, ISpatialView,
+        ISpatialIter, ISpatialIterMove, ISpatialIterMut, ISpatialIterNearest, ISpatialIterNearestId, ISpatialIterNearestMove, ISpatialIterNearestMut, ISpatialMerge, ISpatialView,
         ISpatialViewMove, ISpatialViewMut, SpatialHitbox, SpatialIndex, SpatialIndexInsert, SpatialIndexMove, SpatialIndexQuery, SpatialIndexRemove, SpatialKey,
         SpatialNearestTarget,
     };
@@ -653,7 +651,7 @@ pub trait ParIterator: Iterator {}
 impl<I: Iterator> ParIterator for I {}
 
 /// Iterates the entries of a view or a spatial structure by ref: implemented for every type whose reference is
-/// [`IntoIterator`] over [`SpatialEntryRef`].
+/// [`IntoIterator`] over [`SpatialEntryRef`]. Use [`Self::iter`] for key order; `IntoIterator` follows storage order.
 pub trait ISpatialIter<K, V, H, T, const N: usize>
 where
     K: SpatialKey,
@@ -1224,7 +1222,7 @@ mod tests {
     {
         let mut view = spatial.view();
         view.crop(rect);
-        ISpatialIter::iter(&view).map(|entry| entry.key()).collect()
+        view.iter().map(|entry| entry.key()).collect()
     }
 
     /// The keys nearest to the target first, the ties sorted.

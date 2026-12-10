@@ -8,20 +8,22 @@ use hexga_encoding::{BytesVisitor, FromUrl, ToUrl, LoadAs, SaveAs};
 #[doc(hidden)]
 pub struct ImageSerializeView<'a, G>(pub &'a G);
 
-impl<'a, C, Idx, A: Allocator> SerializeAs<&'a ImageBaseOf<C, Idx, A>> for SerdeImage
+impl<'a, C, Idx, A: Allocator, E> SerializeAs<&'a ImageBaseOf<C, Idx, A, E>> for SerdeImage
 where
+    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
     Idx: Integer,
 {
-    type View = ImageSerializeView<'a, ImageBaseOf<C, Idx, A>>;
-    fn view(image: &'a ImageBaseOf<C, Idx, A>) -> Self::View {
+    type View = ImageSerializeView<'a, ImageBaseOf<C, Idx, A, E>>;
+    fn view(image: &'a ImageBaseOf<C, Idx, A, E>) -> Self::View {
         ImageSerializeView(image)
     }
 }
 
-impl<'a, C, Idx, A: Allocator> Serialize for ImageSerializeView<'a, ImageBaseOf<C, Idx, A>>
+impl<'a, C, Idx, A: Allocator, E> Serialize for ImageSerializeView<'a, ImageBaseOf<C, Idx, A, E>>
 where
+    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
     Idx: Integer,
-    SerdeImage: SaveAs<ImageBaseOf<C, Idx, A>>,
+    SerdeImage: SaveAs<ImageBaseOf<C, Idx, A, E>>,
 {
     fn serialize<Ser>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error>
     where
@@ -29,7 +31,7 @@ where
     {
         use serde::ser::Error;
 
-        let extension = <ImageBaseOf<C, Idx, A>>::save_prefered_extension();
+        let extension = <ImageBaseOf<C, Idx, A, E>>::save_prefered_extension();
         if serializer.is_human_readable() {
             serializer.serialize_str(&self.0.to_url(extension).map_err(Ser::Error::custom)?)
         } else {

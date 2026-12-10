@@ -44,7 +44,7 @@ map_on_std_fmt!(
     {
         impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> fmt::$trait_name for GridOf<T, Idx, N, B, E, F, S, A>
         where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             for<'a> F: FmtPolicy<&'a Self>,
             for<'a> <F as FmtPolicy<&'a Self>>::View: fmt::$trait_name,
@@ -59,7 +59,7 @@ map_on_std_fmt!(
 #[cfg(feature = "serde")]
 impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Serialize for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     for<'a> S: SerializeAs<&'a Self>,
     for<'a> <S as SerializeAs<&'a Self>>::View: Serialize,
@@ -75,7 +75,7 @@ where
 #[cfg(feature = "serde")]
 impl<'de, T, Idx, const N: usize, B, F, S, A: Allocator, E> Deserialize<'de> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: DeserializeAs<'de, Self>,
 {
@@ -89,7 +89,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> MediaType for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: SaveAs<Self>,
 {
@@ -100,7 +100,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Save for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: SaveAs<Self>,
     Self: CfgSerialize,
@@ -119,7 +119,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator, E> Load for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: LoadAs<Self>,
     Self: for<'de> CfgDeserialize<'de>,
@@ -145,7 +145,7 @@ pub struct FmtGrid;
 
 impl<'a, T, Idx, const N: usize, B, S, A, E> FmtPolicy<&'a GridOf<T, Idx, N, B, E, FmtGrid, S, A>> for FmtGrid
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     A: Allocator + Clone,
@@ -181,7 +181,7 @@ pub struct GridSerializeView<'a, G>(pub &'a G);
 
 impl<'a, T, Idx, const N: usize, B, F, A, C, E> SerializeAs<&'a GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>> for SerdeGrid<C>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     A: Allocator,
 {
@@ -194,7 +194,7 @@ where
 #[cfg(feature = "serde")]
 impl<'a, T, Idx, const N: usize, B, F, A, C, E> Serialize for GridSerializeView<'a, GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer + Serialize,
     B: GridBijection<Idx, N>,
     A: Allocator + Clone,
@@ -209,7 +209,7 @@ where
 
         impl<'a, T, Idx, const N: usize, B, F, A, C, E> Serialize for CanonicalValues<'a, GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>>
         where
-            E: GridPolicy<Idx, N>,
+            E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
             Idx: Integer,
             B: GridBijection<Idx, N>,
             A: Allocator + Clone,
@@ -241,7 +241,7 @@ where
 #[cfg(feature = "serde")]
 impl<'de, T, Idx, const N: usize, B, F, A, C, E> DeserializeAs<'de, GridOf<T, Idx, N, B, E, F, SerdeGrid<C>, A>> for SerdeGrid<C>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer + Deserialize<'de>,
     B: GridBijection<Idx, N> + 'static,
     A: Allocator + Clone + Default,

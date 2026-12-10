@@ -288,10 +288,6 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
         }
     }
 
-    pub fn retain(&mut self, mesh: GMesh<N>) -> &mut Self {
-        self.push_draw_call(DrawGeometry::Retain(mesh))
-    }
-
     fn push_draw_call(&mut self, geometry: DrawGeometry<N>) -> &mut Self {
         self.update_last_draw_call();
         self.pop_immediate_if_empty();
@@ -309,6 +305,12 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
         self.matrix_stack = NonEmptyStack::new(Matrix::IDENTITY);
         self.viewports_stack = NonEmptyStack::new(___());
         self.scissor_stack = NonEmptyStack::new(___());
+    }
+}
+
+impl<F: Float, const N: usize> MeshRenderer<F, N> for ImmediateRenderBuilder<F, N> {
+    fn draw_mesh(&mut self, mesh: GMesh<N>) -> &mut Self {
+        self.push_draw_call(DrawGeometry::Retain(mesh))
     }
 }
 

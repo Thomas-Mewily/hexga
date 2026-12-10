@@ -54,7 +54,7 @@ pub type InfiniteGrid4<T> = InfiniteGrid<T, 4>;
 
 impl<T, Idx, const N: usize, S, Edit> InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -117,7 +117,7 @@ type StoreOf<T, Idx, const N: usize, S> = <S as InfiniteStorage>::Store<T, Idx, 
 /// Every value with its position, in any order.
 impl<'a, T, Idx, const N: usize, S, Edit> IntoIterator for &'a InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -131,7 +131,7 @@ where
 /// Every value with its position, in any order.
 impl<'a, T, Idx, const N: usize, S, Edit> IntoIterator for &'a mut InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -147,7 +147,7 @@ where
 /// Every value moved out, with its position, in any order.
 impl<T, Idx, const N: usize, S, Edit> IntoIterator for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -161,7 +161,7 @@ where
 
 impl<T, Idx, const N: usize, S, Edit> Default for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -172,7 +172,7 @@ where
 
 impl<T, Idx, const N: usize, S, Edit> Clone for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N> + Clone,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default + Clone,
     Idx: Integer,
     S: InfiniteStorage,
     S::Store<T, Idx, N>: Clone,
@@ -185,8 +185,8 @@ where
 /// The same values at the same positions, whatever the storage.
 impl<T, Idx, const N: usize, S, S2, Edit, Edit2> PartialEq<InfiniteGridOf<T, Idx, N, S2, Edit2>> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
-    Edit2: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
+    Edit2: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     T: PartialEq,
     Idx: Integer,
     S: InfiniteStorage,
@@ -198,7 +198,7 @@ where
 }
 impl<T, Idx, const N: usize, S, Edit> Eq for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     T: Eq,
     Idx: Integer,
     S: InfiniteStorage,
@@ -208,7 +208,7 @@ where
 /// The values by position, sorted by position.
 impl<T, Idx, const N: usize, S, Edit> fmt::Debug for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     T: fmt::Debug,
     Idx: Integer,
     S: InfiniteStorage,
@@ -223,7 +223,7 @@ where
 /// Panics when the storage can't hold a position (see [`Insert::insert`]).
 impl<P, T, Idx, const N: usize, S, Edit> FromIterator<(P, T)> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -238,7 +238,7 @@ where
 /// Panics when the storage can't hold a position (see [`Insert::insert`]).
 impl<P, T, Idx, const N: usize, S, Edit> Extend<(P, T)> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -253,7 +253,7 @@ where
 
 impl<T, Idx, const N: usize, S, Edit> Length for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -263,7 +263,7 @@ where
 }
 impl<T, Idx, const N: usize, S, Edit> Clear for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -275,7 +275,7 @@ where
 
 impl<T, Idx, const N: usize, S, Edit> Collection<T> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -287,7 +287,7 @@ where
 }
 impl<T, Idx, const N: usize, S, Edit> CollectionMut<T> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -300,7 +300,7 @@ where
 
 impl<P, T, Idx, const N: usize, S, Edit> CollectionIndex<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -314,7 +314,7 @@ where
 }
 impl<P, T, Idx, const N: usize, S, Edit> CollectionIndexMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -330,7 +330,7 @@ where
 /// `None` for an empty position.
 impl<P, T, Idx, const N: usize, S, Edit> Get<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -344,7 +344,7 @@ where
 }
 impl<P, T, Idx, const N: usize, S, Edit> TryGet<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -361,7 +361,7 @@ where
 }
 impl<P, T, Idx, const N: usize, S, Edit> GetMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -378,7 +378,7 @@ where
 }
 impl<P, T, Idx, const N: usize, S, Edit> TryGetMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -394,7 +394,7 @@ where
 /// [`ManyMutError::IndexOutOfBounds`] for an empty position.
 impl<P, T, Idx, const N: usize, S, Edit> GetManyMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -415,7 +415,7 @@ where
 /// Panics for an empty position.
 impl<P, T, Idx, const N: usize, S, Edit> Index<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -430,7 +430,7 @@ where
 /// Panics for an empty position.
 impl<P, T, Idx, const N: usize, S, Edit> IndexMut<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -448,7 +448,7 @@ where
 /// (see [`InfiniteGridOf::try_insert`]).
 impl<P, T, Idx, const N: usize, S, Edit> Insert<P, T> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -464,7 +464,7 @@ where
 }
 impl<P, T, Idx, const N: usize, S, Edit> Remove<P> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     P: Into<Vector<Idx, N>>,
     Idx: Integer,
     S: InfiniteStorage,
@@ -482,7 +482,7 @@ where
 
 impl<T, Idx, const N: usize, S, Edit> InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {
@@ -509,7 +509,7 @@ where
 #[cfg(feature = "serde")]
 impl<T, Idx, const N: usize, S, Edit> Serialize for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     T: Serialize,
     Idx: Integer + Serialize,
     S: InfiniteStorage,
@@ -527,7 +527,7 @@ where
 #[cfg(feature = "serde")]
 impl<'de, T, Idx, const N: usize, S, Edit> Deserialize<'de> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     T: Deserialize<'de>,
     Idx: Integer + Deserialize<'de>,
     S: InfiniteStorage,
@@ -550,7 +550,7 @@ where
 /// value already there. Panics when the storage can't hold a position (see [`Insert::insert`]).
 impl<H, T, Idx, const N: usize, S, Edit> Extend<SpatialEntry<Vector<Idx, N>, T, H, Idx, N>> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
-    Edit: GridPolicy<Idx, N>,
+    Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     S: InfiniteStorage,
 {

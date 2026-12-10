@@ -12,7 +12,7 @@ pub type GridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<I
 /// Every cell, with its position.
 impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for &'a GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -27,7 +27,7 @@ where
 /// Every cell, with its position.
 impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for &'a mut GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -42,7 +42,7 @@ where
 /// Every cell moved out, with its position, in the memory order.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -60,7 +60,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {

@@ -225,6 +225,13 @@ impl MeshExtend for Graphics {
     }
 }
 
+impl MeshRenderer for Graphics {
+    fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
+        self.immediate.draw_mesh(mesh);
+        self
+    }
+}
+
 impl SetDrawParam for Graphics {}
 impl GetDrawParam for Graphics {}
 

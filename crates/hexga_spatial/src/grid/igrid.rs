@@ -97,7 +97,7 @@ pub trait IGrid<T, Idx, const N: usize> :
     fn try_from_vec<P>(size: P, values: Vec<T, Self::Allocator>) -> Result<Self, GridErrorOf<Idx,N>> where P: Into<Vector<Idx,N>>
     {
         let size = size.into();
-        if size.iter().any(|dimension| *dimension < Idx::ZERO)
+        if size.0.iter().any(|dimension| *dimension < Idx::ZERO)
         {
             return Err(GridErrorOf::NegativeSize(size));
         }
@@ -343,7 +343,7 @@ where
 /// Into a plain grid, with the default markers. Free for a plain grid, and reuses the storage for an image.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToGrid<T, Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N> + 'static,
 {

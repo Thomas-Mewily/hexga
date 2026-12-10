@@ -50,6 +50,16 @@ where
     }
 }
 
+/// Draws a stored GPU mesh with the current draw parameters.
+impl Drawable for GMesh {
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        renderer.draw_mesh(self.clone_handle());
+    }
+}
+
 /// Draws the image on its own rectangle (one unit for each pixel, its bottom left pixel at the origin), after uploading to
 /// its texture what changed since the last draw: only that part, see [`GpuImage`].
 ///
@@ -57,7 +67,8 @@ where
 /// To place it elsewhere, draw its [`GetGpuTexture::gpu_texture`] with a [`DrawQuad`].
 impl<C> Drawable for GpuImage<C>
 where
-    C: GpuPixel,
+    C: IColor<ToRgba<u8> = RgbaU8>,
+    u8: CastRangeFrom<C::Component>,
 {
     fn draw_in<R>(&self, renderer: &mut R)
     where

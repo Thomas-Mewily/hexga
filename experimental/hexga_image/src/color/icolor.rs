@@ -226,7 +226,7 @@ where
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToColor<P> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: ToColor<P>,
@@ -256,7 +256,7 @@ where
 }
 impl<P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToColor<P> for &GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: ToColor<P> + Copy,
@@ -286,7 +286,7 @@ where
 }
 impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToColor<P> for GridView<'a, GridOf<T, Idx, N, B, E, F, S, A>, T, Idx, N>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: ToColor<P>,
@@ -316,7 +316,7 @@ where
 }
 impl<'a, P, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToColor<P> for GridViewMut<'a, GridOf<T, Idx, N, B, E, F, S, A>, T, Idx, N>
 where
-    E: GridPolicy<Idx, N>,
+    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
     T: ToColor<P>,

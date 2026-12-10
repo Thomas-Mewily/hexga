@@ -4,19 +4,6 @@ use hexga::spatial::{GridView, GridViewMut};
 use std::cell::{Cell, RefCell};
 use std::ops::{Index, IndexMut};
 
-/// A pixel a [`GpuImage`] can show: it is converted to 8 bits rgba to fill its texture.
-pub trait GpuPixel {
-    fn to_gpu_pixel(&self) -> RgbaU8;
-}
-impl<C> GpuPixel for C
-where
-    C: IColor<ToRgba<u8> = RgbaU8>,
-    u8: CastRangeFrom<C::Component>,
-{
-    fn to_gpu_pixel(&self) -> RgbaU8 {
-        self.to_rgba_u8()
-    }
-}
 
 /// Something with a texture on the gpu to read: it is updated first if it needs to be (see [`GpuImage`]).
 ///
@@ -49,6 +36,8 @@ impl<T: GetGpuTexture> GetGpuTexture for Sampled<T> {
 /// A position is the one of the image: the pixel `(0, 0)` is its bottom left one. Drawn, it is on its own rectangle
 /// (see [`GetRectangle`]): one unit for each pixel. To read it with another sampler than the default one, use
 /// [`Sampled<GpuImage>`](Sampled): it dereferences to the image.
+///
+/// Serialization and saving use the image data; the GPU texture is recreated when the loaded image is first used.
 pub struct GpuImage<C = ColorU8> {
     image: ImageOf<C, DirtyRegion>,
     /// The grid was given by a mutable reference ([`DerefMut`]): it can have been replaced, with a policy that knows nothing.
@@ -82,7 +71,8 @@ impl<C> GpuImage<C> {
 
 impl<C> GpuImage<C>
 where
-    C: GpuPixel,
+    C: IColor<ToRgba<u8> = RgbaU8>,
+    u8: CastRangeFrom<C::Component>,
 {
     /// Uploads what changed to the texture, so the next draw doesn't have to. The texture is created the first time, and
     /// again if the size of the image changed: the gpu must be initialized.
@@ -98,7 +88,7 @@ where
         if !up_to_date_size {
             let pixels = match size.area_usize() {
                 0 => vec![RgbaU8::new(0, 0, 0, 0)],
-                _ => self.image.values().iter().map(GpuPixel::to_gpu_pixel).collect(),
+                _ => self.image.values().iter().map(|pixel| pixel.to_rgba_u8()).collect(),
             };
             let rgba = ImageOf::<RgbaU8>::from_vec(texture_size, pixels).expect("one pixel for each position");
             *texture = Some(GpuTexture::from(&rgba));
@@ -116,7 +106,7 @@ where
         let mut pixels = Vec::with_capacity(region.size.area_usize());
         for y in (region.pos.y..region.pos.y + region.size.y).rev() {
             for x in region.pos.x..region.pos.x + region.size.x {
-                pixels.push(self.image[vec2i(x, y)].to_gpu_pixel());
+                pixels.push(self.image[vec2i(x, y)].to_rgba_u8());
             }
         }
         let texture = texture.as_ref().expect("the texture exists with the right size");
@@ -130,7 +120,8 @@ where
 /// The same texture while the image keeps its size: drawing it doesn't create anything.
 impl<C> GetGpuTexture for GpuImage<C>
 where
-    C: GpuPixel,
+    C: IColor<ToRgba<u8> = RgbaU8>,
+    u8: CastRangeFrom<C::Component>,
 {
     fn gpu_texture(&self) -> GpuTexture {
         self.update();
@@ -168,6 +159,64 @@ impl<C> From<ImageOf<C>> for GpuImage<C> {
 impl<C> From<GpuImage<C>> for ImageOf<C> {
     fn from(image: GpuImage<C>) -> Self {
         image.into_image()
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<C> Serialize for GpuImage<C>
+where
+    ImageOf<C, DirtyRegion>: Serialize,
+{
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.image.serialize(serializer)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de, C> Deserialize<'de> for GpuImage<C>
+where
+    ImageOf<C>: Deserialize<'de>,
+{
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        ImageOf::<C>::deserialize(deserializer).map(Self::new)
+    }
+}
+
+impl<C> Load for GpuImage<C>
+where
+    ImageOf<C>: Load,
+{
+    fn load_custom_extensions() -> impl Iterator<Item = &'static extension> {
+        ImageOf::<C>::load_custom_extensions()
+    }
+
+    fn load_from_reader_with_custom_extension<R>(reader: R, extension: Option<&extension>) -> EncodeResult<Self>
+    where
+        R: std::io::Read,
+    {
+        ImageOf::<C>::load_from_reader_with_custom_extension(reader, extension).map(Self::new)
+    }
+}
+
+impl<C> Save for GpuImage<C>
+where
+    ImageOf<C, DirtyRegion>: Save,
+{
+    fn save_custom_extensions() -> impl Iterator<Item = &'static extension> {
+        ImageOf::<C, DirtyRegion>::save_custom_extensions()
+    }
+
+    fn save_to_writer_with_custom_extension<'ext, W>(&self, writer: W, extension: Option<&'ext extension>) -> EncodeResult<hexga::encoding::DeducedExtension<'ext>>
+    where
+        W: std::io::Write,
+    {
+        self.image.save_to_writer_with_custom_extension(writer, extension)
     }
 }
 
@@ -619,6 +668,23 @@ mod tests {
         original.set(vec2i(0, 0), RED);
         let clone = original.clone();
         assert_eq!(clone[vec2i(0, 0)], RED);
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn saving_and_loading_keep_pixels_without_gpu_state() {
+        let mut original = image(vec2i(2, 2));
+        original.set(vec2i(1, 0), RED);
+        assert!(original.is_dirty());
+
+        for extension in ["png", "json"] {
+            let (bytes, _) = original.save_to_bytes_with_extension(Some(extension)).unwrap();
+            let loaded = GpuImage::<RgbaU8>::load_from_bytes_with_extension(&bytes, Some(extension)).unwrap();
+            assert_eq!(loaded.size(), original.size());
+            assert_eq!(loaded.image().values(), original.image().values());
+            assert_eq!(loaded.dirty_region(), None);
+            assert!(loaded.texture.borrow().is_none());
+        }
     }
 
     #[test]
