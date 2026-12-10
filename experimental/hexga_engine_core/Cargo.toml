@@ -55,6 +55,7 @@ hot_reload = ["hexga_event_loop/hot_reload"]
 gamepad = ["hexga_event_loop/gamepad"]
 
 [dependencies]
+ab_glyph = "0.2.32"
 hexga.workspace = true
 hexga_event_loop.workspace = true
 hexga_graphics = { workspace = true }

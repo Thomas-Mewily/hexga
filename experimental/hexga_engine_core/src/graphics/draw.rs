@@ -23,3 +23,6 @@ pub trait Drawable {
 
 pub mod common;
 pub use common::*;
+
+mod text;
+pub use text::*;

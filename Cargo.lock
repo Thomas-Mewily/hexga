@@ -1444,6 +1444,7 @@ dependencies = [
 name = "hexga_engine_core"
 version = "0.0.12-beta.2"
 dependencies = [
+ "ab_glyph",
  "hexga",
  "hexga_event_loop",
  "hexga_graphics",

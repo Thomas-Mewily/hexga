@@ -13,7 +13,7 @@ pub use draw::*;
 
 pub mod prelude {
     pub(crate) use hexga_engine_core::graphics::Graphics;
-    pub use super::draw::{DrawCircle, DrawEllipse, DrawLine, DrawQuad};
+    pub use super::draw::{DrawCircle, DrawEllipse, DrawLine, DrawQuad, DrawText, Font, InvalidFont, RasterizeText};
     pub use super::pen::Draw;
     pub use super::traits::*;
     pub use hexga_graphics::prelude::*;
