@@ -6,6 +6,7 @@ use hexga::prelude::*;
 use gpu::experimental::prelude::*;
 use gpu::prelude::*;
 use hexga::range::Range;
+use std::sync::Arc;
 
 pub use hexga_wgpu as gpu;
 pub use hexga_wgpu::wgpu;
