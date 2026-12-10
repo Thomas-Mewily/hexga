@@ -23,6 +23,7 @@ pub mod traits {
     pub use super::{BitSetStorage, BitSetStorageMut, BitSetType};
 }
 
+
 trait_marker!(BitSetType : One + Zero + BitArithmetic + BitManip + PartialEq + Add<Output=Self> + Sub<Output=Self>);
 
 /// The index of a bit in a [`BitSet`].

@@ -123,6 +123,9 @@ pub trait BitManip: Sized /*
 + ShrAssign<Self>
 */
 {
+    /// Half the storage width in bits, useful as a default fixed-point offset.
+    const HALF_BIT: usize = size_of::<Self>() * 4;
+
     /// Returns the number of zeros in the binary representation of `self`.
     ///
     /// This is heavily dependent on the width of the type.

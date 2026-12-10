@@ -23,6 +23,7 @@ hexga_async            = { path = "./crates/hexga_async",                version
 hexga_event            = { path = "./crates/hexga_event",                version = "0.0.12-beta.2", default-features = false }
 
 hexga_number           = { path = "./crates/hexga_number",               version = "0.0.12-beta.2", default-features = false }
+hexga_fixed_float      = { path = "./crates/hexga_fixed_float",          version = "0.0.12-beta.2", default-features = false }
 hexga_array            = { path = "./crates/hexga_array",                version = "0.0.12-beta.2", default-features = false }
 
 hexga_guard            = { path = "./crates/hexga_guard",                version = "0.0.12-beta.2", default-features = false }

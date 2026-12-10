@@ -138,8 +138,8 @@ fn tapered_direction<L: LineBounds<T, N>, T: Float, const N: usize>(line: &Tickn
         } else {
             let u = point - from;
             let along = u.dot(dir) / length;
-            let perp = Float::sqrt(Max::max(u.length_squared() - along * along, T::ZERO));
-            Some(clamp_opt((along + slope * perp / Float::sqrt(T::ONE - slope * slope)) / length, lo, hi))
+            let perp = Floating::sqrt(Max::max(u.length_squared() - along * along, T::ZERO));
+            Some(clamp_opt((along + slope * perp / Floating::sqrt(T::ONE - slope * slope)) / length, lo, hi))
         }
     };
     let Some(t) = t else {
@@ -404,7 +404,7 @@ fn minimize_convex<T: Float>(f: impl Fn(T) -> T, lo: Option<T>, hi: Option<T>, s
 
     // Golden section search.
     let five = T::TWO + T::TWO + T::ONE;
-    let inv_phi = (Float::sqrt(five) - T::ONE) * T::HALF;
+    let inv_phi = (Floating::sqrt(five) - T::ONE) * T::HALF;
     let mut x1 = b - inv_phi * (b - a);
     let mut x2 = a + inv_phi * (b - a);
     let (mut f1, mut f2) = (f(x1), f(x2));

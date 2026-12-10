@@ -1254,6 +1254,7 @@ dependencies = [
  "hexga_core",
  "hexga_encoding",
  "hexga_event",
+ "hexga_fixed_float",
  "hexga_generational",
  "hexga_image",
  "hexga_io",
@@ -1490,6 +1491,13 @@ name = "hexga_event_loop_test"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga_event_loop",
+]
+
+[[package]]
+name = "hexga_fixed_float"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga_number",
 ]
 
 [[package]]

@@ -347,9 +347,9 @@ pub trait Trigo<T> {
 }
 /// Non official constants of the floats, used to implement generic code (angle, color, easing...).
 ///
-/// Not in the prelude. Reachable through a [`Float`] bound, since it is a super trait of [`Float`].
+/// Not in the prelude. Reachable through a [`Floating`] bound.
 #[doc(hidden)]
-pub trait FloatConst: Sized + One + MinusOne + Two + Half + MinusHalf + Infinity + MinusInfinity + NaNValue {
+pub trait FloatConst: Sized + One + MinusOne + Two + Half + MinusHalf {
     /// 3.
     #[doc(hidden)]
     const THREE: Self;
@@ -471,10 +471,10 @@ pub trait FloatConst: Sized + One + MinusOne + Two + Half + MinusHalf + Infinity
     const EASING_ELASTIC_IN_OUT_OFFSET: Self;
 }
 
-/// Generalized function and constant for floating point like `f32`, `f64`...
+/// Floating-point operations for types with or without special values.
 ///
 /// The func impl and documentation are copied from the Rust std because those are the same function, generalized in this trait
-pub trait Float: FloatConst + PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, Output = Self> + ClampUnit + Lerp<Self> + Trigo<Self> {
+pub trait Floating: FloatConst + PrimitiveSigned + CastPrimitive + Pow<Self, Output = Self> + ClampUnit + Lerp<Self> + Trigo<Self> {
     /// Archimedes' constant (π)
     const PI: Self;
 
@@ -486,7 +486,8 @@ pub trait Float: FloatConst + PrimitiveSigned + CastPrimitive + Half + NaNValue 
 
     /// Returns the square root of a number.
     ///
-    /// Returns NaN if `self` is a negative number other than `-0.0`.
+    /// Returns NaN for a negative input when the type supports NaN. A finite-only
+    /// implementation may reject that input instead.
     ///
     /// # Precision
     ///
@@ -528,9 +529,9 @@ pub trait Float: FloatConst + PrimitiveSigned + CastPrimitive + Half + NaNValue 
 
     /// Returns a number that represents the sign of `self`.
     ///
-    /// - `1.0` if the number is positive, `+0.0` or `INFINITY`
-    /// - `-1.0` if the number is negative, `-0.0` or `NEG_INFINITY`
-    /// - NaN if the number is NaN
+    /// - `1.0` if the number is positive, `+0.0` or positive infinity
+    /// - `-1.0` if the number is negative, `-0.0` or negative infinity
+    /// - NaN if the type supports NaN and the number is NaN
     ///
     /// # Examples
     ///
@@ -759,6 +760,16 @@ pub trait Float: FloatConst + PrimitiveSigned + CastPrimitive + Half + NaNValue 
         }
     }
 }
+
+/// Floating-point constants including NaN and signed infinities.
+pub trait FloatingConst: FloatConst + Infinity + MinusInfinity + NaNValue {}
+
+impl<T> FloatingConst for T where T: FloatConst + Infinity + MinusInfinity + NaNValue {}
+
+/// A [`Floating`] type with NaN and signed infinities.
+pub trait Float: Floating + FloatingConst {}
+
+impl<T> Float for T where T: Floating + FloatingConst {}
 
 macro_rules! impl_floating_number {
     ($primitive_name: ident) => {
@@ -1083,7 +1094,7 @@ macro_rules! impl_floating_number {
             const EASING_ELASTIC_IN_OUT_OFFSET: Self = 11.125;
         }
 
-        impl Float for $primitive_name {
+        impl Floating for $primitive_name {
             #[inline(always)]
             fn floor(self) -> Self {
                 Self::floor(self)
@@ -1146,6 +1157,7 @@ macro_rules! impl_floating_number {
                 self.total_cmp(other)
             }
         }
+
     };
 }
 map_on_float!(impl_floating_number);
