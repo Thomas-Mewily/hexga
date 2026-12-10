@@ -4,6 +4,7 @@
 #![recursion_limit = "256"]
 use hexga::prelude::*;
 use hexga_event_loop::prelude::*;
+use hexga_graphics::gpu::prelude::*;
 use hexga_graphics::gpu::wgpu;
 use std::fmt::Debug;
 

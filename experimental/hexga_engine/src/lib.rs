@@ -4,6 +4,7 @@
 #![recursion_limit = "256"]
 use hexga::prelude::*;
 use crate::event_loop::prelude::*;
+use hexga_graphics::gpu::prelude::*;
 use hexga_graphics::gpu::wgpu;
 pub(crate) use crate::event_loop::log::prelude::*;
 use std::any::Any;

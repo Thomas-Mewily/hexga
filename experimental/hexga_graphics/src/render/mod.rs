@@ -9,9 +9,6 @@ pub use immediate_render::*;
 mod immediate_render_builder;
 pub use immediate_render_builder::*;
 
-mod shader;
-pub use shader::*;
-
 /// The textures of a draw call. The default shader only uses the first one.
 pub type Textures = [Option<Texture>; MAX_TEXTURES];
 
@@ -24,6 +21,7 @@ pub enum DepthTest { Disabled, Less, #[default] LessEqual }
 /// Which triangle winding is discarded.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CullMode { None, Front, #[default] Back }
+
 /// Pipeline settings captured by each draw call.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct RenderState {
