@@ -28,15 +28,15 @@ rayon = ["hexga_math/rayon", "hexga_spatial/rayon"]
 # Log to the terminal (native) or the console (web) by default (see `hexga_log`)
 log_env = ["hexga_log/log_env"]
 
-int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_animation/int_are_8_bits", "hexga_asset/int_are_8_bits", "hexga_time/int_are_8_bits"]
-int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_animation/int_are_16_bits", "hexga_asset/int_are_16_bits", "hexga_time/int_are_16_bits"]
-int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_animation/int_are_32_bits", "hexga_asset/int_are_32_bits", "hexga_time/int_are_32_bits"]
-int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_animation/int_are_64_bits", "hexga_asset/int_are_64_bits", "hexga_time/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_animation/int_are_size_bits", "hexga_asset/int_are_size_bits", "hexga_time/int_are_size_bits"]
+int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_packing/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_animation/int_are_8_bits", "hexga_asset/int_are_8_bits", "hexga_time/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_packing/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_animation/int_are_16_bits", "hexga_asset/int_are_16_bits", "hexga_time/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_packing/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_animation/int_are_32_bits", "hexga_asset/int_are_32_bits", "hexga_time/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_packing/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_animation/int_are_64_bits", "hexga_asset/int_are_64_bits", "hexga_time/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_packing/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_animation/int_are_size_bits", "hexga_asset/int_are_size_bits", "hexga_time/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_animation/float_are_32_bits", "hexga_asset/float_are_32_bits", "hexga_time/float_are_32_bits"]
-float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_animation/float_are_64_bits", "hexga_asset/float_are_64_bits", "hexga_time/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_animation/float_are_size_bits", "hexga_asset/float_are_size_bits", "hexga_time/float_are_size_bits"]
+float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_packing/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_animation/float_are_32_bits", "hexga_asset/float_are_32_bits", "hexga_time/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_packing/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_animation/float_are_64_bits", "hexga_asset/float_are_64_bits", "hexga_time/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_packing/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_animation/float_are_size_bits", "hexga_asset/float_are_size_bits", "hexga_time/float_are_size_bits"]
 
 hexga_encoding_derive = ["hexga_encoding/derive"]
 #hexga_encoding_derive = ["hexga_save/hexga_encoding_derive"]
@@ -91,6 +91,7 @@ hexga_log.workspace = true
 hexga_arena.workspace = true
 hexga_math.workspace = true
 hexga_spatial.workspace = true
+hexga_packing.workspace = true
 hexga_compress.workspace = true
 hexga_generational.workspace = true
 hexga_bit_set.workspace = true

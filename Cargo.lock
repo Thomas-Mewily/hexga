@@ -1260,6 +1260,7 @@ dependencies = [
  "hexga_log",
  "hexga_map_on",
  "hexga_math",
+ "hexga_packing",
  "hexga_random",
  "hexga_spatial",
  "hexga_time",
@@ -1589,6 +1590,14 @@ dependencies = [
  "hexga_map_on",
  "rayon",
  "serde",
+]
+
+[[package]]
+name = "hexga_packing"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga_core",
+ "hexga_math",
 ]
 
 [[package]]

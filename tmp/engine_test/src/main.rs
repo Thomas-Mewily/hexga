@@ -47,7 +47,7 @@ impl MyApp {
     /// Called once the gpu is ready, so the textures can be created here.
     fn new() -> Self {
         println!("Space: split screen, P: pause the animations, Escape: exit");
-        let pixel_art = |image: &Image| Texture::from(image).with_sampler(Sampler::NEAREST);
+        let pixel_art = |image: &Image| TextureSampled::from(image).with_sampler(Sampler::NEAREST);
         let checkerboard_rect = Rect2::new(vec2(-0.3, 0.1), vec2(0.5, 0.8));
         let scanner_rect = Rect2::new(vec2(0.35, 0.1), vec2(0.55, 0.8));
         Self {
