@@ -11,7 +11,12 @@ pub trait PersistentValue<T> : Persistent + Into<T>
 }
 */
 
-trait_marker!(Persistent: Saveable + GetPath + SetPath + HotReload);
+trait_marker!(
+    /// A value stored in a file: it can be saved, and its path read and changed ([`File`], [`Asset`], [`AssetCow`]).
+    ///
+    /// It is not always [`HotReload`]: an [`AssetCow`] can't be.
+    Persistent: Saveable + GetPath + SetPath
+);
 
 pub trait Saveable {
     /// Attempts to save the value, but may skip the operation if no changes have been made.
