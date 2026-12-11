@@ -6,7 +6,7 @@ use super::*;
 /// Transparent black until something is drawn on it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RenderTarget {
-    texture: Texture,
+    texture: GpuTexture,
     depth: wgpu::TextureView,
 }
 impl CloneHandle for RenderTarget {}
@@ -21,13 +21,13 @@ impl RenderTarget {
         let size = size.max(one()).min(Vec2i::splat(max));
         let color = Self::create(size, Self::FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC);
         Self {
-            texture: GpuTexture::from(color).into(),
+            texture: GpuTexture::from(color),
             depth: Self::create_depth(size),
         }
     }
 
     /// What was drawn on the target. It can't be drawn on the target itself.
-    pub fn texture(&self) -> &Texture {
+    pub fn texture(&self) -> &GpuTexture {
         &self.texture
     }
     pub fn lib_wgpu_depth_view(&self) -> &wgpu::TextureView {
@@ -56,11 +56,5 @@ impl RenderTarget {
 impl GetSize<int, 2> for RenderTarget {
     fn size(&self) -> Vec2i {
         self.texture.size()
-    }
-}
-
-impl From<RenderTarget> for Texture {
-    fn from(target: RenderTarget) -> Self {
-        target.texture
     }
 }

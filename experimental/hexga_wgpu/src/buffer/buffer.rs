@@ -186,7 +186,8 @@ pub(crate) mod tests {
             let Poll::Ready(Ok(adapter)) = pin!(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).poll(context) else {
                 panic!("Could not initialize the noop adapter");
             };
-            let Poll::Ready(Ok((device, queue))) = pin!(adapter.request_device(&wgpu::DeviceDescriptor::default())).poll(context) else {
+            let descriptor = wgpu::DeviceDescriptor { required_features: TextureFormat::optional_features(&adapter), ..Default::default() };
+            let Poll::Ready(Ok((device, queue))) = pin!(adapter.request_device(&descriptor)).poll(context) else {
                 panic!("Could not initialize the noop device");
             };
 

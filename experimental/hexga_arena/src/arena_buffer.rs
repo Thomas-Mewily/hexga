@@ -84,6 +84,7 @@ impl ManagedBox for BufferArena {
 }
 unsafe impl AllocFromLayout for BufferArena {
     type Output = AllocOutput;
+    type Error = AllocError;
 
     fn alloc_layout(&mut self, layout: AllocLayout) -> AllocResult<Self::Output> {
         assert_ne!(layout.align, 0);

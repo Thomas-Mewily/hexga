@@ -1,7 +1,7 @@
 use super::*;
 use hexga::image::ImageBaseOf;
 
-/// A texture on the gpu, and its view: to read it with a sampler, see [`Sampled`] and [`Texture`].
+/// A texture on the gpu, and its view: to read it with a sampler, see [`Sampled`].
 ///
 /// Cheap to clone: it only holds handles. Two are equal when they are the same gpu texture.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -60,7 +60,7 @@ where
     Idx: Integer,
 {
     fn from(value: &ImageBaseOf<RgbaU8, Idx>) -> Self {
-        Self::from_image_with_format(value, wgpu::TextureFormat::Rgba8UnormSrgb)
+        Self::from_image_with_format(value, TextureFormat::RgbaU8Srgb)
     }
 }
 /// Size in pixels.
@@ -74,19 +74,30 @@ impl GpuTexture {
     /// Overwrites the pixels of `rect`, the other ones are kept: updating a part of a texture costs the size of this part.
     ///
     /// Like the position of an image, the y of `rect` goes up. `pixels` are the ones of the rectangle, its top row first:
-    /// the order of an image in memory. The texture must be [`wgpu::TextureFormat::Rgba8UnormSrgb`] (or `Rgba8Unorm`) with
-    /// [`wgpu::TextureUsages::COPY_DST`], like the ones created from an image.
+    /// the order of an image in memory. They are converted to texels first when they are not ones (see [`GpuPixel`]), then
+    /// written by [`Self::write_texels`], which tells what the texture needs and when nothing is written.
+    pub fn write_pixels<C: GpuPixel>(&self, rect: Rect2i, pixels: &[C]) -> bool {
+        self.write_texels(rect, &C::to_texels(pixels))
+    }
+
+    /// Overwrites the texels of `rect`, the other ones are kept: [`Self::write_pixels`] without a conversion.
     ///
-    /// Nothing is written and `false` is returned when `rect` is not inside the texture, or when `pixels` doesn't have
-    /// exactly one pixel for each position of `rect`.
-    pub fn write_pixels(&self, rect: Rect2i, pixels: &[RgbaU8]) -> bool {
+    /// The texture must have the format of the texel (see [`GpuTexel`]), or one with the same size for a texel (ex: `Rgba8Unorm`
+    /// for [`RgbaU8`]), and [`wgpu::TextureUsages::COPY_DST`]: like the ones created from an image.
+    ///
+    /// Nothing is written and `false` is returned when `rect` is not inside the texture, or when `texels` doesn't have
+    /// exactly one texel for each position of `rect`, or when the texel is not the size of a texel of the texture, or when the
+    /// texture can't be written (it has no [`wgpu::TextureUsages::COPY_DST`], like the one of a [`RenderTarget`]).
+    pub fn write_texels<T: GpuTexel>(&self, rect: Rect2i, texels: &[T]) -> bool {
         let size = self.size();
         let end = rect.pos + rect.size;
         let inside = rect.pos.x >= 0 && rect.pos.y >= 0 && rect.size.x >= 0 && rect.size.y >= 0 && end.x <= size.x && end.y <= size.y;
-        if !inside || pixels.len() != rect.size.area_usize() {
+        let texel = self.lib_wgpu.format().block_copy_size(None);
+        let writable = self.lib_wgpu.usage().contains(wgpu::TextureUsages::COPY_DST);
+        if !inside || !writable || texels.len() != rect.size.area_usize() || texel != Some(core::mem::size_of::<T>() as u32) {
             return false;
         }
-        if pixels.is_empty() {
+        if texels.is_empty() {
             return true;
         }
         let (width, height) = (rect.size.x as u32, rect.size.y as u32);
@@ -102,10 +113,10 @@ impl GpuTexture {
                     z: 0,
                 },
             },
-            bit::transmute_slice(pixels),
+            bit::transmute_slice(texels),
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(4 * width),
+                bytes_per_row: Some(core::mem::size_of::<T>() as u32 * width),
                 rows_per_image: Some(height),
             },
             wgpu::Extent3d {
@@ -117,7 +128,28 @@ impl GpuTexture {
         true
     }
 
-    fn from_image_with_format<Idx: Integer>(value: &ImageBaseOf<RgbaU8, Idx>, format: wgpu::TextureFormat) -> Self {
+    /// A transparent texture of `size` pixels, that can be sampled, read, written and copied from. `size` is clamped between one
+    /// and the largest size of the gpu.
+    ///
+    /// # Panics
+    /// When the gpu device can't create a texture of `format`: see [`TextureFormat::assert_supported`].
+    pub fn new(size: Vec2i, format: TextureFormat) -> Self {
+        format.assert_supported();
+        let max = Gpu.device().limits().max_texture_dimension_2d as int;
+        let size = size.max(one()).min(Vec2i::splat(max));
+        Self::from(Gpu.device().create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: size.x as u32, height: size.y as u32, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: format.into(),
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        }))
+    }
+
+    fn from_image_with_format<Idx: Integer>(value: &ImageBaseOf<RgbaU8, Idx>, format: TextureFormat) -> Self {
         let dimensions = value.size();
         let dimensions_u32 = dimensions.map_into(|v| v.to_u32());
 
@@ -126,16 +158,7 @@ impl GpuTexture {
             height: dimensions_u32.y,
             depth_or_array_layers: 1,
         };
-        let texture = Gpu.device().create_texture(&wgpu::TextureDescriptor {
-            label: None,
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
+        let texture = Self::new(dimensions.map_into(|v| v.to_u32() as int), format).lib_wgpu;
 
         Gpu.queue().write_texture(
             wgpu::TexelCopyTextureInfo {

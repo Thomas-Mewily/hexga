@@ -42,11 +42,16 @@ impl Graphics {
             desired_maximum_frame_latency: 2,
         };
 
+        Self::with_format(config.format)
+    }
+
+    /// Draws on a window of this format.
+    fn with_format(surface_format: wgpu::TextureFormat) -> Self {
         Graphics {
             background_color: Color::WHITE,
             immediate: ___(),
             immediate_mesh: None,
-            render: GpuRender::new(config.format),
+            render: GpuRender::new(surface_format),
             depth: None,
         }
     }
@@ -86,20 +91,17 @@ impl Graphics {
         }
         let surface_depth = self.depth.as_ref().unwrap().1.clone();
 
+        self.render_frame(&Window { color: &surface_view, depth: &surface_depth, size: surface.size(), origin: surface.frame_origin() });
+        surface_texture.present();
+    }
+
+    /// Draws the draw calls of the frame: on the window, and on the targets that they ask for.
+    fn render_frame(&mut self, window: &Window<'_>) {
         if !self.immediate.render.geometry.is_empty() {
             self.immediate.render.geometry.build_in_option(&mut self.immediate_mesh);
         }
 
-        // A distinct uniform per draw preserves each camera when several views share a frame.
-        let uniforms: Vec<_> = self.immediate.render.draw_call.iter().map(|dc| {
-            let params = GMat4::from_col(dc.shader_params.into());
-            let buffer = GBuffer::<GMat4>::new(&[dc.camera.matrix, params], GBufferUsageFlags::Uniform);
-            Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("draw uniform"),
-                layout: &self.render.draw_layout,
-                entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.lib_wgpu_buffer_ref().as_entire_binding() }],
-            })
-        }).collect();
+        let uniforms: Vec<_> = self.immediate.render.draw_call.iter().map(|dc| self.render.draw_uniform(dc)).collect();
 
         let mut encoder = Gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
         self.render.begin_frame();
@@ -113,7 +115,7 @@ impl Graphics {
         loop {
             let (color, depth, size, origin, format) = match &target {
                 Some(target) => (target.texture().lib_wgpu_view(), target.lib_wgpu_depth_view(), target.size(), zero(), RenderTarget::FORMAT),
-                None => (&surface_view, &surface_depth, surface.size(), surface.frame_origin(), self.render.surface_format()),
+                None => (window.color, window.depth, window.size, window.origin, self.render.surface_format()),
             };
             let first_pass = drawn.insert(target.clone());
             let max_scissor = size.to_rect();
@@ -159,7 +161,7 @@ impl Graphics {
                     continue;
                 }
                 if let Some(target) = &target
-                    && dc.textures.iter().flatten().any(|texture| texture.value == target.texture().value)
+                    && dc.textures.iter().flatten().any(|texture| texture.raw() == target.texture())
                 {
                     warn!("a render target can't be drawn on itself: draw call skipped");
                     continue;
@@ -212,8 +214,18 @@ impl Graphics {
 
         self.render.end_frame();
         Gpu.queue().submit(std::iter::once(encoder.finish()));
-        surface_texture.present();
     }
+}
+
+#[cfg(test)]
+mod tests;
+
+/// Where the window is drawn: the color and the depth of the frame, and the part of them that is the window.
+struct Window<'a> {
+    color: &'a wgpu::TextureView,
+    depth: &'a wgpu::TextureView,
+    size: Vec2i,
+    origin: Vec2i,
 }
 
 impl MeshExtend for Graphics {
@@ -236,17 +248,17 @@ impl SetDrawParam for Graphics {}
 impl GetDrawParam for Graphics {}
 
 impl SetOptionalTexture for Graphics {
-    fn set_textures(&mut self, textures: Textures) -> &mut Self {
+    fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
         self.immediate.set_textures(textures);
         self
     }
-    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self {
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
         self.immediate.set_texture_at(index, texture);
         self
     }
 }
 impl GetOptionalTexture for Graphics {
-    fn textures(&self) -> Textures {
+    fn textures(&self) -> SampledTextures {
         self.immediate.textures()
     }
 }

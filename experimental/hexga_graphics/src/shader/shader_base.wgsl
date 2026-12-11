@@ -3,6 +3,12 @@
 struct DrawUniform {
     camera: mat4x4<f32>,
     params: mat4x4<f32>,
+    // The part of its gpu texture that each texture is (it can share it with other ones: an atlas), as the column `i`:
+    // `(x, y, width, height)` from 0 to 1, from the top left corner.
+    uv_rects: mat4x4<f32>,
+    // How each texture is read outside of its uv from 0 to 1, in the first column: 0 clamp to the edge, 1 repeat, 2 mirror.
+    // It is done here and not by the sampler (that clamps), because the texture is a part of the gpu texture.
+    uv_addresses: mat4x4<f32>,
 };
 @group(1) @binding(0)
 var<uniform> draw_uniform: DrawUniform;
@@ -17,10 +23,19 @@ var<uniform> draw_uniform: DrawUniform;
 @group(0) @binding(6) var sampler_2: sampler;
 @group(0) @binding(7) var sampler_3: sampler;
 
-fn sample_0(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_0, sampler_0, uv); }
-fn sample_1(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_1, sampler_1, uv); }
-fn sample_2(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_2, sampler_2, uv); }
-fn sample_3(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_3, sampler_3, uv); }
+// The uv of a texture (0, 0 is its top left pixel, 1, 1 the bottom right one) in its gpu texture.
+fn texture_uv(rect: vec4<f32>, address: f32, uv: vec2<f32>) -> vec2<f32> {
+    let clamped = clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0));
+    let repeated = fract(uv);
+    let mirrored = 1.0 - abs(1.0 - fract(uv * 0.5) * 2.0);
+    let inside = select(select(clamped, repeated, address == 1.0), mirrored, address == 2.0);
+    return rect.xy + inside * rect.zw;
+}
+
+fn sample_0(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_0, sampler_0, texture_uv(draw_uniform.uv_rects[0], draw_uniform.uv_addresses[0][0], uv)); }
+fn sample_1(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_1, sampler_1, texture_uv(draw_uniform.uv_rects[1], draw_uniform.uv_addresses[0][1], uv)); }
+fn sample_2(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_2, sampler_2, texture_uv(draw_uniform.uv_rects[2], draw_uniform.uv_addresses[0][2], uv)); }
+fn sample_3(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_3, sampler_3, texture_uv(draw_uniform.uv_rects[3], draw_uniform.uv_addresses[0][3], uv)); }
 
 // The parameter `index` of the draw call, from 0 to 3.
 fn param(index: u32) -> vec4<f32> { return draw_uniform.params[index]; }

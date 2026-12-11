@@ -8,7 +8,9 @@ pub type ShaderParams = [GVec4; MAX_SHADER_PARAMS];
 ///
 /// The source is in WGSL, and defines `fragment`. It can use:
 /// - `in.color`, and the uv of each texture: `in.uv0`, `in.uv1`, `in.uv2`, `in.uv3`.
-/// - `sample_0(uv)`, `sample_1(uv)`, `sample_2(uv)`, `sample_3(uv)`: the textures. A missing one is white.
+/// - `sample_0(uv)`, `sample_1(uv)`, `sample_2(uv)`, `sample_3(uv)`: the textures. A missing one is white. The uv is the one of
+///   the texture (`0, 0` is its top left pixel, `1, 1` the bottom right one), whatever its place in its gpu texture, and what is
+///   outside of it follows the address of its sampler (repeat, mirror...): use them, not a direct read of `texture_0`...
 /// - `param(0)` to `param(3)`: the [`ShaderParams`].
 ///
 /// ```ignore

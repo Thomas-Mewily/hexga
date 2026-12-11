@@ -29,18 +29,23 @@ pub type AllocOutput = NonNullUnaliased<[u8]>;
 // Can also be used for grid/texture atlas for ex.
 pub unsafe trait AllocFromLayout<Layout = AllocLayout> {
     type Output;
-    fn alloc_layout(&mut self, layout: Layout) -> AllocResult<Self::Output>;
+    /// What makes an allocation fail. The deallocation ([`DeallocFromLayout`]) fails with the same one.
+    type Error;
+    fn alloc_layout(&mut self, layout: Layout) -> Result<Self::Output, Self::Error>;
 
-    fn alloc_layout_or_panic(&mut self, layout: Layout) -> Self::Output {
+    fn alloc_layout_or_panic(&mut self, layout: Layout) -> Self::Output
+    where
+        Self::Error: core::fmt::Debug,
+    {
         self.alloc_layout(layout).expect("bad alloc")
     }
 }
 
 pub trait AllocFromLayoutRaw: AllocFromLayout<Output = AllocOutput> {
-    fn alloc_type<T>(&mut self) -> AllocResult<AllocOutput> {
+    fn alloc_type<T>(&mut self) -> Result<AllocOutput, Self::Error> {
         self.alloc_layout(AllocLayout::of_type::<T>())
     }
-    fn alloc_type_zeroed<T>(&mut self) -> AllocResult<AllocOutput> {
+    fn alloc_type_zeroed<T>(&mut self) -> Result<AllocOutput, Self::Error> {
         let p = self.alloc_type::<T>()?;
         unsafe {
             let raw: *mut [u8] = p.as_ptr();
@@ -49,13 +54,13 @@ pub trait AllocFromLayoutRaw: AllocFromLayout<Output = AllocOutput> {
         }
         Ok(p)
     }
-    fn alloc_value<T>(&mut self, value: T) -> AllocResult<AllocOutput> {
+    fn alloc_value<T>(&mut self, value: T) -> Result<AllocOutput, Self::Error> {
         let ptr = self.alloc_type::<T>()?;
         let dst = ptr.as_ptr() as *mut T;
         unsafe { core::ptr::write(dst, value) };
         Ok(ptr)
     }
-    fn alloc_zeroed<T>(&mut self, layout: AllocLayout) -> AllocResult<AllocOutput> {
+    fn alloc_zeroed<T>(&mut self, layout: AllocLayout) -> Result<AllocOutput, Self::Error> {
         let p = self.alloc_layout(layout)?;
         unsafe {
             let raw: *mut [u8] = p.as_ptr();
@@ -73,13 +78,17 @@ pub trait ManagedBox {
 }
 
 pub trait Alloc<T>: ManagedBox {
+    type Error;
     // Can't add an extra lifetime to indicate the lifetime of the box, because the borrow checker
     // will also think we will borrow the self reference (allocator), which is not the case !!!.
     // So if we add the referece, we can only allocate 1 object, because on the second one the borrow checker will complain about already borrowed lifetime.
     //
     // fn alloc<'a>(&'a mut self, value: T) -> AllocResult<Self::Box<'a, T>>;
-    fn alloc(&mut self, value: T) -> AllocResult<Self::Box<T>>;
-    fn alloc_or_panic(&mut self, value: T) -> Self::Box<T> {
+    fn alloc(&mut self, value: T) -> Result<Self::Box<T>, Self::Error>;
+    fn alloc_or_panic(&mut self, value: T) -> Self::Box<T>
+    where
+        Self::Error: core::fmt::Debug,
+    {
         self.alloc(value).expect("bad alloc")
     }
 }
@@ -87,8 +96,9 @@ impl<T, S> Alloc<T> for S
 where
     S: ManagedBox + AllocFromLayout<Output = AllocOutput>,
 {
-    fn alloc(&mut self, value: T) -> AllocResult<Self::Box<T>> {
-        let slice = self.alloc_type::<T>().ok_or(AllocError)?;
+    type Error = <S as AllocFromLayout>::Error;
+    fn alloc(&mut self, value: T) -> Result<Self::Box<T>, Self::Error> {
+        let slice = self.alloc_type::<T>()?;
         unsafe { ptr::write::<T>(slice.as_ptr() as *mut T, value) };
         Ok(unsafe { Self::Box::from_non_null(NonNull::new_unchecked(slice.as_ptr() as *mut u8)) })
     }
@@ -96,16 +106,19 @@ where
 // Todo allocate_slice ?
 
 pub unsafe trait DeallocFromLayout<Layout = AllocLayout, Ptr = NonNullUnaliased<u8>>: AllocFromLayout<Layout> {
-    fn dealloc_layout(&mut self, ptr: Ptr, layout: Layout);
+    fn dealloc_layout(&mut self, ptr: Ptr, layout: Layout) -> Result<(), Self::Error>;
 
-    fn realloc_layout(&mut self, ptr: Ptr, old_layout: Layout, new_layout: Layout) -> AllocResult<Self::Output>;
-    fn realloc_layout_or_panic(&mut self, ptr: Ptr, old_layout: Layout, new_layout: Layout) -> Self::Output {
+    fn realloc_layout(&mut self, ptr: Ptr, old_layout: Layout, new_layout: Layout) -> Result<Self::Output, Self::Error>;
+    fn realloc_layout_or_panic(&mut self, ptr: Ptr, old_layout: Layout, new_layout: Layout) -> Self::Output
+    where
+        Self::Error: core::fmt::Debug,
+    {
         self.realloc_layout(ptr, old_layout, new_layout).expect("bad realloc")
     }
 }
 
 pub unsafe trait DeallocFromLayoutRaw: DeallocFromLayout {
-    fn dealloc_type<T>(&mut self, ptr: NonNullUnaliased<u8>) {
+    fn dealloc_type<T>(&mut self, ptr: NonNullUnaliased<u8>) -> Result<(), Self::Error> {
         self.dealloc_layout(ptr, AllocLayout::of_type::<T>())
     }
     //fn realloc_type<T>(&mut self, ptr: Box<[T]>, new_layout: Layout) -> AllocResult<Ptr>;
@@ -121,8 +134,9 @@ impl ManagedBox for Memory {
 
 unsafe impl AllocFromLayout for Memory {
     type Output = AllocOutput;
+    type Error = AllocError;
     fn alloc_layout(&mut self, layout: AllocLayout) -> AllocResult<NonNull<[u8]>> {
-        let layout = core::alloc::Layout::try_from(layout).ok_or(AllocError)?;
+        let layout = core::alloc::Layout::try_from(layout)?;
         let ptr = unsafe { alloc(layout) };
         if ptr.is_null() {
             Err(AllocError)
@@ -135,14 +149,15 @@ unsafe impl AllocFromLayout for Memory {
     }
 }
 unsafe impl DeallocFromLayout for Memory {
-    fn dealloc_layout(&mut self, ptr: NonNullUnaliased<u8>, layout: AllocLayout) {
-        let layout = core::alloc::Layout::try_from(layout).expect("invalid layout");
+    fn dealloc_layout(&mut self, ptr: NonNullUnaliased<u8>, layout: AllocLayout) -> AllocResult {
+        let layout = core::alloc::Layout::try_from(layout)?;
         unsafe { dealloc(ptr.as_ptr() as *mut u8, layout) };
+        Ok(())
     }
 
     fn realloc_layout(&mut self, ptr: NonNullUnaliased<u8>, old_layout: AllocLayout, new_layout: AllocLayout) -> AllocResult<AllocOutput> {
-        let old_layout = core::alloc::Layout::try_from(old_layout).ok_or(AllocError)?;
-        let new_layout = core::alloc::Layout::try_from(new_layout).ok_or(AllocError)?;
+        let old_layout = core::alloc::Layout::try_from(old_layout)?;
+        let new_layout = core::alloc::Layout::try_from(new_layout)?;
         if new_layout.align() != old_layout.align() {
             return Err(AllocError);
         }

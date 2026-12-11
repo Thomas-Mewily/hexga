@@ -192,16 +192,16 @@ impl SetScissor for Draw {
     }
 }
 impl GetOptionalTexture for Draw {
-    fn textures(&self) -> Textures {
+    fn textures(&self) -> SampledTextures {
         GRAPHICS.get_mut().textures()
     }
 }
 impl SetOptionalTexture for Draw {
-    fn set_textures(&mut self, textures: Textures) -> &mut Self {
+    fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
         GRAPHICS.get_mut().set_textures(textures);
         self
     }
-    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self {
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
         GRAPHICS.get_mut().set_texture_at(index, texture);
         self
     }

@@ -101,7 +101,8 @@ where
             unsafe { ptr::drop_in_place(v as *mut T) };
         }
         */
-        Memory.dealloc_layout(self.ptr.cast(), self.layout);
+        let freed = Memory.dealloc_layout(self.ptr.cast(), self.layout);
+        debug_assert!(freed.is_ok(), "the layout was valid when the block was allocated");
     }
 }
 impl<T> Deref for AllocBlock<T>

@@ -39,8 +39,8 @@ impl Scene {
     fn draw(&self, size: Vec2, light: Vec2) {
         // Each texture has its own uv: the rock is 800 pixels wide, the bumps 500, and the last one covers the scene once.
         let quad = DrawQuad::new(Rect2::NDC, Color::WHITE)
-            .with_texture_at(0, self.rock.clone_handle())
-            .with_texture_at(1, self.normal_map.clone_handle())
+            .with_texture_at(0, &self.rock)
+            .with_texture_at(1, &self.normal_map)
             .with_uv_at(0, Rect2::new(Vec2::ZERO, size / 800.))
             .with_uv_at(1, Rect2::new(Vec2::ZERO, size / 500.));
 
@@ -76,7 +76,7 @@ async fn main() {
         let frame = Rect2::new(corner.pos - pixel * 3., corner.size + pixel * 6.);
         Draw.quad(DrawQuad::new(frame, Color::BLACK));
         Draw.with_sampler(Sampler::NEAREST, |pen| {
-            pen.quad(DrawQuad::new(corner, Color::WHITE).with_texture(minimap.texture().clone()));
+            pen.quad(DrawQuad::new(corner, Color::WHITE).with_texture(Texture::from(&minimap)));
         });
     }
 }

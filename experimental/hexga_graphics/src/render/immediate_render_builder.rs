@@ -176,16 +176,16 @@ impl<F: Float, const N: usize> SetOptionalSampler for ImmediateRenderBuilder<F, 
 }
 
 impl<F: Float, const N: usize> GetOptionalTexture for ImmediateRenderBuilder<F, N> {
-    fn textures(&self) -> Textures {
+    fn textures(&self) -> SampledTextures {
         self.params.textures.clone()
     }
 }
 impl<F: Float, const N: usize> SetOptionalTexture for ImmediateRenderBuilder<F, N> {
-    fn set_textures(&mut self, textures: Textures) -> &mut Self {
+    fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
         self.map_draw_param(|p| p.textures = textures);
         self
     }
-    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self {
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
         self.map_draw_param(|p| p.textures[index] = texture.into());
         self
     }

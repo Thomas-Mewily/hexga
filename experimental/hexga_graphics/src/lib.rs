@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![allow(dead_code)]
 #![allow(unused)]
+#![recursion_limit = "256"]
 use hexga::prelude::*;
 
 use gpu::experimental::prelude::*;
@@ -40,6 +41,7 @@ pub mod viewport;
 pub(crate) use viewport::*;
 
 pub mod texture;
+pub(crate) use texture::TextureSampled;
 
 pub mod font;
 pub(crate) use font::*;

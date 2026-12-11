@@ -47,7 +47,8 @@ fn init_gpu_once() -> bool {
         return false;
     };
     println!("adapter: {:?}", adapter.get_info());
-    let Some(Ok((device, queue))) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())) else {
+    let descriptor = wgpu::DeviceDescriptor { required_features: TextureFormat::optional_features(&adapter), ..Default::default() };
+    let Some(Ok((device, queue))) = block_on(adapter.request_device(&descriptor)) else {
         return false;
     };
     GPU.init(GpuContext::from_wgpu(instance, adapter, device, queue)).is_ok()

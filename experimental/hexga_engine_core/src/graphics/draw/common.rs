@@ -64,7 +64,7 @@ impl Drawable for GMesh {
 /// its texture what changed since the last draw: only that part, see [`GpuImage`].
 ///
 /// Read with the default sampler: see [`Sampled`] to choose it (ex: [`Sampler::NEAREST`] to see the pixels).
-/// To place it elsewhere, draw its [`GetGpuTexture::gpu_texture`] with a [`DrawQuad`].
+/// To place it elsewhere, draw its [`GetGpuTexture::gpu_texture`] (as a [`Texture`]) with a [`DrawQuad`].
 impl<C> Drawable for GpuImage<C>
 where
     C: IColor<ToRgba<u8> = RgbaU8>,
@@ -79,17 +79,51 @@ where
     }
 }
 
-/// Draws what it holds (an image...) on its own rectangle, read with its sampler.
-impl<T> Drawable for Sampled<T>
+/// Draws the image on its own rectangle, read with its sampler.
+impl<C> Drawable for Sampled<GpuImage<C>>
 where
-    T: GetGpuTexture + GetRectangle<int, 2>,
+    C: IColor<ToRgba<u8> = RgbaU8>,
+    u8: CastRangeFrom<C::Component>,
 {
     fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
         let rect = Rect2::new(self.pos().to_float(), self.size().to_float());
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::new(self.value.gpu_texture(), self.sampler)).draw_in(renderer);
+        DrawQuad::new(rect, Color::WHITE).with_texture(TextureSampled::new(Texture::from(self.value.gpu_texture()), self.sampler)).draw_in(renderer);
+    }
+}
+
+/// Draws the gpu texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin, read with its sampler.
+impl Drawable for Sampled<GpuTexture> {
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let rect = Rect2::new(Vec2::ZERO, self.size().to_float());
+        DrawQuad::new(rect, Color::WHITE).with_texture(TextureSampled::new(Texture::from(self.value.clone_handle()), self.sampler)).draw_in(renderer);
+    }
+}
+
+/// Draws the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin, read with its sampler.
+impl Drawable for TextureSampled {
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let rect = Rect2::new(Vec2::ZERO, self.size().to_float());
+        DrawQuad::new(rect, Color::WHITE).with_texture(self.clone_handle()).draw_in(renderer);
+    }
+}
+
+/// Draws the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin, read with the default
+/// sampler: see [`Sampled`] to choose it. To place it elsewhere, draw it with a [`DrawQuad`].
+impl Drawable for Texture {
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        TextureSampled::from(self).draw_in(renderer);
     }
 }
 
@@ -137,7 +171,7 @@ where
 /// A texture of a [`DrawQuad`], and the part of it drawn on the rectangle.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawQuadTexture {
-    pub texture: Option<Texture>,
+    pub texture: Option<TextureSampled>,
     /// The part of the texture drawn on the rectangle, from its top left corner. `0` to `1` is the whole texture.
     /// Outside of it, it depends on the sampler (ex: a repeating [`SamplerAddress`]).
     pub uv: UVRect,
@@ -145,7 +179,7 @@ pub struct DrawQuadTexture {
 
 
 impl DrawQuadTexture {
-    pub fn new(texture: impl Into<Option<Texture>>) -> Self {
+    pub fn new(texture: impl Into<Option<TextureSampled>>) -> Self {
         Self { texture: texture.into(), uv: UVRect::SIZED_ONE }
     }
     pub fn with_uv(self, uv: Rect2) -> Self {
@@ -174,11 +208,11 @@ impl DrawQuad {
         Self { rect, color, textures: Default::default() }
     }
     /// Sets the first texture.
-    pub fn with_texture(self, texture: impl Into<Option<Texture>>) -> Self {
+    pub fn with_texture(self, texture: impl Into<Option<TextureSampled>>) -> Self {
         self.with_texture_at(0, texture)
     }
     /// Sets one texture, see [`SetOptionalTexture::set_texture_at`].
-    pub fn with_texture_at(mut self, index: usize, texture: impl Into<Option<Texture>>) -> Self {
+    pub fn with_texture_at(mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> Self {
         self.textures[index].texture = texture.into();
         self
     }

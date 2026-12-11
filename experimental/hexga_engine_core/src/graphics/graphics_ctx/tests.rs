@@ -1,0 +1,272 @@
+//! Draws on a real gpu, and reads back what is on the window: the textures of an atlas are drawn with their own pixels.
+//!
+//! The gpu is a singleton, and these tests are the only ones of the crate. Skipped (and say so) when there is no adapter.
+use super::*;
+use hexga::image::ImageOf;
+use hexga_graphics::gpu::experimental::GPU;
+use std::future::Future;
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+use std::time::{Duration, Instant};
+
+struct ThreadWaker(std::thread::Thread);
+impl Wake for ThreadWaker {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+/// Runs a future on this thread, for at most 20 seconds.
+fn block_on<T>(future: impl Future<Output = T>) -> Option<T> {
+    let mut future = pin!(future);
+    let waker = Waker::from(Arc::new(ThreadWaker(std::thread::current())));
+    let mut context = Context::from_waker(&waker);
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(20) {
+        if let Poll::Ready(value) = future.as_mut().poll(&mut context) {
+            return Some(value);
+        }
+        std::thread::park_timeout(Duration::from_millis(10));
+    }
+    None
+}
+
+/// The first adapter that works, initialized once for every test. `false` when there is none, which says so.
+fn init_gpu() -> bool {
+    static READY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let ready = *READY.get_or_init(init_gpu_once);
+    if !ready {
+        println!("skipped: no gpu adapter");
+    }
+    ready
+}
+
+fn init_gpu_once() -> bool {
+    // Small pages, so the textures of the tests share a small gpu texture: before the gpu exists, and before any texture.
+    TexturePacker.set_page_size(|max_texture_dimension_2d| Ord::min(max_texture_dimension_2d, 64)).expect("no texture yet");
+
+    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+    let Some(Ok(adapter)) = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())) else {
+        return false;
+    };
+    println!("adapter: {:?}", adapter.get_info());
+    let descriptor = wgpu::DeviceDescriptor { required_features: TextureFormat::optional_features(&adapter), ..Default::default() };
+    let Some(Ok((device, queue))) = block_on(adapter.request_device(&descriptor)) else {
+        return false;
+    };
+    GPU.init(GpuContext::from_wgpu(instance, adapter, device, queue)).is_ok()
+}
+
+const SIZE: Vec2i = vec2i(4, 4);
+const BLACK: RgbaU8 = RgbaU8::new(0, 0, 0, 255);
+const RED: RgbaU8 = RgbaU8::new(255, 0, 0, 255);
+const GREEN: RgbaU8 = RgbaU8::new(0, 255, 0, 255);
+const BLUE: RgbaU8 = RgbaU8::new(0, 0, 255, 255);
+const YELLOW: RgbaU8 = RgbaU8::new(255, 255, 0, 255);
+const PURPLE: RgbaU8 = RgbaU8::new(128, 0, 128, 255);
+const TEAL: RgbaU8 = RgbaU8::new(0, 128, 128, 255);
+const OLIVE: RgbaU8 = RgbaU8::new(128, 128, 0, 255);
+const ORANGE: RgbaU8 = RgbaU8::new(255, 128, 0, 255);
+
+/// 2x2 pixels, the position of an image goes up: the bottom left one is red.
+fn first() -> Image {
+    Image::from_fn(vec2i(2, 2), |p| match (p.x, p.y) {
+        (0, 0) => RED,
+        (1, 0) => GREEN,
+        (0, 1) => BLUE,
+        _ => YELLOW,
+    })
+}
+/// 2x2 other pixels.
+fn second() -> Image {
+    Image::from_fn(vec2i(2, 2), |p| match (p.x, p.y) {
+        (0, 0) => PURPLE,
+        (1, 0) => TEAL,
+        (0, 1) => OLIVE,
+        _ => ORANGE,
+    })
+}
+
+fn quad() -> DrawQuad {
+    DrawQuad::new(Rect2::NDC, Color::WHITE)
+}
+
+/// What the gpu holds, the top row first.
+fn read(texture: &wgpu::Texture) -> Vec<RgbaU8> {
+    let (width, height) = (texture.width(), texture.height());
+    let row_bytes = 4 * width;
+    // A row of the copy must be aligned.
+    let padded_row_bytes = row_bytes.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let buffer = Gpu.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("read back"),
+        size: padded_row_bytes as u64 * height as u64,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let mut encoder = Gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("read back") });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        wgpu::TexelCopyBufferInfo { buffer: &buffer, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded_row_bytes), rows_per_image: Some(height) } },
+        wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+    );
+    Gpu.queue().submit(Some(encoder.finish()));
+    let (sender, receiver) = std::sync::mpsc::channel();
+    buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+        let _ = sender.send(result);
+    });
+    Gpu.wait();
+    receiver.recv().unwrap().expect("the buffer is mapped");
+
+    let mapped = buffer.slice(..).get_mapped_range();
+    let mut pixels = Vec::new();
+    for row in mapped.chunks_exact(padded_row_bytes as usize) {
+        pixels.extend(row[..row_bytes as usize].chunks_exact(4).map(|p| RgbaU8::new(p[0], p[1], p[2], p[3])));
+    }
+    drop(mapped);
+    buffer.unmap();
+    pixels
+}
+
+/// Draws the frame that `draw` asks for, on a window of 4x4 pixels (black before), and gives what the gpu holds, the top row first.
+/// `None` when there is no gpu.
+fn render(draw: impl FnOnce(&mut Graphics)) -> Option<Vec<RgbaU8>> {
+    if !init_gpu() {
+        return None;
+    }
+    let mut graphics = Graphics::with_format(wgpu::TextureFormat::Rgba8UnormSrgb);
+    graphics.background_color = Color::BLACK;
+    let color = Gpu.device().create_texture(&wgpu::TextureDescriptor {
+        label: Some("window"),
+        size: wgpu::Extent3d { width: SIZE.x as u32, height: SIZE.y as u32, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = color.create_view(&Default::default());
+    let depth = RenderTarget::create_depth(SIZE);
+
+    graphics.immediate.clear();
+    graphics.immediate.window_size = SIZE;
+    graphics.immediate.set_viewport(Viewport { area: SIZE.to_rect().to_float(), ..Default::default() });
+    graphics.immediate.set_scissor(SIZE.to_rect());
+    draw(&mut graphics);
+    graphics.render_frame(&Window { color: &view, depth: &depth, size: SIZE, origin: Vec2i::ZERO });
+    Some(read(&color))
+}
+
+/// The color of the pixels of the window, the top row first, within what a filter and the srgb conversions can change.
+fn assert_window(pixels: &[RgbaU8], expected: [[RgbaU8; 4]; 4]) {
+    let expected: Vec<RgbaU8> = expected.into_iter().flatten().collect();
+    let near = |a: RgbaU8, b: RgbaU8| [(a.r, b.r), (a.g, b.g), (a.b, b.b), (a.a, b.a)].iter().all(|(a, b)| a.abs_diff(*b) <= 2);
+    for (i, (got, want)) in pixels.iter().zip(&expected).enumerate() {
+        assert!(near(*got, *want), "pixel {}, {} (from the top left): {got:?} instead of {want:?}\nthe window: {pixels:?}", i % 4, i / 4);
+    }
+    assert_eq!(pixels.len(), expected.len());
+}
+
+#[test]
+fn a_texture_of_the_atlas_is_drawn_with_its_own_pixels() {
+    if !init_gpu() {
+        return;
+    }
+    // Both in the same gpu texture, next to each other.
+    let (a, b) = (Texture::from(&first()), Texture::from(&second()));
+    assert!(a.is_atlased() && b.is_atlased());
+    assert_eq!(a.raw(), b.raw());
+
+    let sharp = |texture: &Texture| TextureSampled::new(texture.clone_handle(), Sampler::NEAREST);
+    let Some(pixels) = render(|g| quad().with_texture(sharp(&a)).draw_in(g)) else { return };
+    assert_window(&pixels, [[BLUE, BLUE, YELLOW, YELLOW], [BLUE, BLUE, YELLOW, YELLOW], [RED, RED, GREEN, GREEN], [RED, RED, GREEN, GREEN]]);
+
+    let Some(pixels) = render(|g| quad().with_texture(sharp(&b)).draw_in(g)) else { return };
+    assert_window(&pixels, [[OLIVE, OLIVE, ORANGE, ORANGE], [OLIVE, OLIVE, ORANGE, ORANGE], [PURPLE, PURPLE, TEAL, TEAL], [PURPLE, PURPLE, TEAL, TEAL]]);
+
+    // Several in the same frame, with the same gpu texture: the left half of the window and its right half.
+    let left = Rect2::new(vec2(-1., -1.), vec2(1., 2.));
+    let right = Rect2::new(vec2(0., -1.), vec2(1., 2.));
+    let Some(pixels) = render(|g| {
+        DrawQuad::new(left, Color::WHITE).with_texture(sharp(&a)).draw_in(g);
+        DrawQuad::new(right, Color::WHITE).with_texture(sharp(&b)).draw_in(g);
+    }) else {
+        return;
+    };
+    assert_window(&pixels, [[BLUE, YELLOW, OLIVE, ORANGE], [BLUE, YELLOW, OLIVE, ORANGE], [RED, GREEN, PURPLE, TEAL], [RED, GREEN, PURPLE, TEAL]]);
+}
+
+#[test]
+fn the_address_of_the_sampler_is_the_one_of_the_texture_and_not_of_the_gpu_texture() {
+    if !init_gpu() {
+        return;
+    }
+    let (a, _b) = (Texture::from(&first()), Texture::from(&second()));
+    assert!(a.is_atlased());
+    // Twice the texture on the window.
+    let twice = |sampler: Sampler| render(|g| quad().with_texture(TextureSampled::new(a.clone_handle(), sampler)).with_uv(Rect2::new(Vec2::ZERO, vec2(2., 2.))).draw_in(g));
+
+    if let Some(pixels) = twice(Sampler::NEAREST.with_address(SamplerAddress::Repeat)) {
+        assert_window(&pixels, [[BLUE, YELLOW, BLUE, YELLOW], [RED, GREEN, RED, GREEN], [BLUE, YELLOW, BLUE, YELLOW], [RED, GREEN, RED, GREEN]]);
+    }
+    if let Some(pixels) = twice(Sampler::NEAREST.with_address(SamplerAddress::MirrorRepeat)) {
+        assert_window(&pixels, [[BLUE, YELLOW, YELLOW, BLUE], [RED, GREEN, GREEN, RED], [RED, GREEN, GREEN, RED], [BLUE, YELLOW, YELLOW, BLUE]]);
+    }
+    // The border is repeated, not what is next to the texture in the gpu texture: also when the pixels are blended.
+    for sampler in [Sampler::NEAREST, Sampler::LINEAR] {
+        if let Some(pixels) = twice(sampler) {
+            assert_window(&pixels, [[BLUE, YELLOW, YELLOW, YELLOW], [RED, GREEN, GREEN, GREEN], [RED, GREEN, GREEN, GREEN], [RED, GREEN, GREEN, GREEN]]);
+        }
+    }
+}
+
+#[test]
+fn each_texture_of_a_draw_call_is_read_in_its_own_place() {
+    if !init_gpu() {
+        return;
+    }
+    // Two flat colors, in the same gpu texture: the shader reads the red of the first, and the green of the second.
+    let flat = |color: RgbaU8| Texture::from(&Image::from_fn(vec2i(2, 2), |_| color));
+    let (first, second) = (flat(RgbaU8::new(200, 10, 10, 255)), flat(RgbaU8::new(30, 100, 30, 255)));
+    assert_eq!(first.raw(), second.raw());
+    let Ok(shader) = Shader::new("fn fragment(in: Fragment) -> vec4<f32> { return vec4<f32>(sample_0(in.uv0).r, sample_1(in.uv1).g, 0.0, 1.0); }") else {
+        panic!("the shader is valid");
+    };
+
+    for (slot_0, slot_1, expected) in [(&first, &second, RgbaU8::new(200, 100, 0, 255)), (&second, &first, RgbaU8::new(30, 10, 0, 255))] {
+        let Some(pixels) = render(|g| {
+            g.with_shader(shader.clone(), [GVec4::ZERO; MAX_SHADER_PARAMS], |g| quad().with_texture_at(0, slot_0).with_texture_at(1, slot_1).draw_in(g));
+        }) else {
+            return;
+        };
+        assert_window(&pixels, [[expected; 4]; 4]);
+    }
+}
+
+#[test]
+fn a_whole_gpu_texture_and_a_render_target_are_drawn_as_a_texture() {
+    if !init_gpu() {
+        return;
+    }
+    // Not in the atlas: the whole gpu texture is the texture.
+    let alone = Texture::from(GpuTexture::from(&first()));
+    assert!(!alone.is_atlased());
+    let Some(pixels) = render(|g| quad().with_texture(TextureSampled::new(alone.clone_handle(), Sampler::NEAREST)).draw_in(g)) else { return };
+    assert_window(&pixels, [[BLUE, BLUE, YELLOW, YELLOW], [BLUE, BLUE, YELLOW, YELLOW], [RED, RED, GREEN, GREEN], [RED, RED, GREEN, GREEN]]);
+
+    // An image on its own rectangle: from the origin, one unit for each pixel. Only its bottom left pixel is on the window.
+    let image = Sampled::new(GpuImage::new(first()), Sampler::NEAREST);
+    let Some(pixels) = render(|g| image.draw_in(g)) else { return };
+    assert_window(&pixels, [[BLACK, BLACK, RED, RED], [BLACK, BLACK, RED, RED], [BLACK; 4], [BLACK; 4]]);
+
+    // Drawn on a target, then the target on the window.
+    let target = RenderTarget::new(vec2i(2, 2));
+    let Some(pixels) = render(|g| {
+        g.with_render_target(target.clone(), |g| DrawQuad::new(Rect2::NDC, Color::RED).draw_in(g));
+        quad().with_texture(TextureSampled::new(Texture::from(&target), Sampler::NEAREST)).draw_in(g);
+    }) else {
+        return;
+    };
+    assert_window(&pixels, [[RED; 4]; 4]);
+}

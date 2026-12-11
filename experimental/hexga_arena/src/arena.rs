@@ -194,6 +194,7 @@ where
     for<'a> &'a mut C: IntoIterator<Item = &'a mut A>,
 {
     type Output = AllocOutput;
+    type Error = AllocError;
 
     fn alloc_layout(&mut self, layout: AllocLayout) -> AllocResult<Self::Output> {
         let mut empty = true;

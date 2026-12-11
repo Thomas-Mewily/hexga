@@ -78,7 +78,8 @@ pub(crate) async fn async_init_gpu(instance: GpuInstance, param: GpuParam, surfa
     let (device, queue) = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: None,
-            required_features: wgpu::Features::empty(),
+            // What the texture formats need (16 bits...), when the adapter has it: a format the adapter can't handle is refused when used.
+            required_features: TextureFormat::optional_features(&adapter),
             // WebGL doesn't support all of wgpu's features, so if
             // we're building for the web we'll have to disable some.
             required_limits: if cfg!(target_arch = "wasm32") {

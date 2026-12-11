@@ -7,6 +7,6 @@ async fn main() {
     loop {
         AppLoop.next_frame().await;
         Draw.set_sampler(Sampler::NEAREST);
-        Draw.quad(DrawQuad::new(Rect2::NDC, Color::WHITE).with_texture(texture.clone()));
+        Draw.quad(DrawQuad::new(Rect2::NDC, Color::WHITE).with_texture(&texture));
     }
 }

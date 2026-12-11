@@ -10,7 +10,7 @@ mod immediate_render_builder;
 pub use immediate_render_builder::*;
 
 /// The textures of a draw call. The default shader only uses the first one.
-pub type Textures = [Option<Texture>; MAX_TEXTURES];
+pub type SampledTextures = [Option<TextureSampled>; MAX_TEXTURES];
 
 /// How fragment colors combine with the target.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -33,7 +33,7 @@ pub struct RenderState {
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, Textures,
+        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, SampledTextures,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
         shader::{MAX_SHADER_PARAMS, Shader, ShaderError, ShaderParams, ShaderResult},
@@ -99,7 +99,7 @@ pub struct DrawParam<F: Float = float> {
     pub camera: Camera<F>,
     pub viewport: Viewport<F>,
     pub scissor: Scissor,
-    pub textures: Textures,
+    pub textures: SampledTextures,
     /// Overrides the texture sampler. `None` uses the texture's own sampler.
     pub sampler: Option<Sampler>,
     pub render_state: RenderState,
@@ -202,16 +202,16 @@ impl<F: Float> SetScissor for DrawParam<F> {
     }
 }
 impl<F: Float> GetOptionalTexture for DrawParam<F> {
-    fn textures(&self) -> Textures {
+    fn textures(&self) -> SampledTextures {
         self.textures.clone()
     }
 }
 impl<F: Float> SetOptionalTexture for DrawParam<F> {
-    fn set_textures(&mut self, textures: Textures) -> &mut Self {
+    fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
         self.textures = textures;
         self
     }
-    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self {
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
         self.textures[index] = texture.into();
         self
     }
@@ -238,21 +238,21 @@ impl<F: Float> SetOptionalSampler for DrawParam<F> {
 }
 
 pub trait GetOptionalTexture {
-    fn textures(&self) -> Textures;
+    fn textures(&self) -> SampledTextures;
     /// The first texture.
-    fn texture(&self) -> Option<Texture> {
+    fn texture(&self) -> Option<TextureSampled> {
         let [texture, ..] = self.textures();
         texture
     }
 }
 pub trait SetOptionalTexture {
-    fn set_textures(&mut self, textures: Textures) -> &mut Self;
+    fn set_textures(&mut self, textures: SampledTextures) -> &mut Self;
     /// Sets one texture, drawn with the uv of the same index. Panics if `index` isn't less than [`MAX_TEXTURES`].
     ///
     /// The default shader only uses the first one: use the other ones with a [`Shader`].
-    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<Texture>>) -> &mut Self;
+    fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self;
     /// Sets the first texture.
-    fn set_texture(&mut self, texture: impl Into<Option<Texture>>) -> &mut Self {
+    fn set_texture(&mut self, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
         self.set_texture_at(0, texture)
     }
 }
@@ -522,7 +522,7 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     /// ```ignore
     /// Draw.with_texture(texture.clone(), |pen| pen.geometry_indexed(&quad, &[0, 1, 2, 0, 2, 3]));
     /// ```
-    fn with_texture<O>(&mut self, texture: impl Into<Option<Texture>>, f: impl FnOnce(&mut Self) -> O) -> O {
+    fn with_texture<O>(&mut self, texture: impl Into<Option<TextureSampled>>, f: impl FnOnce(&mut Self) -> O) -> O {
         let previous = self.texture();
         self.set_texture(texture);
         let output = f(self);
@@ -533,8 +533,8 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     /// Draws with several textures inside `f`, then restores the previous ones. The missing ones are removed.
     ///
     /// Panics with more than [`MAX_TEXTURES`] textures. Use them with [`Self::with_shader`].
-    fn with_textures<O>(&mut self, textures: impl IntoIterator<Item = Texture>, f: impl FnOnce(&mut Self) -> O) -> O {
-        let mut all = Textures::default();
+    fn with_textures<O>(&mut self, textures: impl IntoIterator<Item = TextureSampled>, f: impl FnOnce(&mut Self) -> O) -> O {
+        let mut all = SampledTextures::default();
         for (i, texture) in textures.into_iter().enumerate() {
             all[i] = Some(texture);
         }
@@ -565,7 +565,7 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     ///     pen.clear_target(Color::BLACK);
     ///     pen.circle(DrawCircle::new(vec2(0., 0.), 0.5, Color::RED));
     /// });
-    /// Draw.quad(DrawQuad::new(Rect2::NDC, Color::WHITE).with_texture(target.texture().clone()));
+    /// Draw.quad(DrawQuad::new(Rect2::NDC, Color::WHITE).with_texture(Texture::from(&target)));
     /// ```
     fn with_render_target<O>(&mut self, target: impl Into<Option<RenderTarget>>, f: impl FnOnce(&mut Self) -> O) -> O {
         let (previous, viewport, scissor) = (self.render_target(), self.viewport(), self.scissor());

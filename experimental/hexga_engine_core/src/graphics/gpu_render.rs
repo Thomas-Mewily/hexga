@@ -3,7 +3,12 @@ use hexga_graphics::gpu::{GpuSampler, experimental::WgpuSliceable};
 use super::*;
 
 /// The textures of a draw call, with the ones it doesn't have replaced by a white pixel, each with the sampler used to read it.
-type BoundTextures = [Texture; MAX_TEXTURES];
+type BoundTextures = [TextureSampled; MAX_TEXTURES];
+
+/// What is bound for the textures of a draw call: the gpu texture of each one (that can have several textures, see [`Texture`]), and
+/// how it is filtered. The part of the gpu texture, and the address, are in the uniform: so two draw calls that read other
+/// textures of the same gpu textures share the bind group.
+type BoundGpuTextures = [(GpuTexture, SamplerFilter); MAX_TEXTURES];
 
 /// The gpu state used to render the draw calls: the pipeline, its bind groups and their layouts.
 #[derive(Debug)]
@@ -20,12 +25,13 @@ pub(crate) struct GpuRender {
     /// Layout of the texture bind group (group 0): the textures, then their samplers.
     pub(crate) texture_bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group of the textures of each draw call of the current frame.
-    texture_bind_groups: HashMap<BoundTextures, wgpu::BindGroup>,
+    texture_bind_groups: HashMap<BoundGpuTextures, wgpu::BindGroup>,
     /// Bind group of the textures of each draw call of the last frame, moved to [`Self::texture_bind_groups`] when drawn again.
-    last_texture_bind_groups: HashMap<BoundTextures, wgpu::BindGroup>,
+    last_texture_bind_groups: HashMap<BoundGpuTextures, wgpu::BindGroup>,
 
-    /// Used by the draw calls without texture: sampling it gives the vertex color.
-    pub(crate) white_pixel: Texture,
+    /// Used by the draw calls without texture: sampling it gives the vertex color. It has its own gpu texture, not a place in the
+    /// atlas: the size of the pages of the atlas can still change.
+    pub(crate) white_pixel: TextureSampled,
 }
 
 impl GpuRender {
@@ -73,7 +79,7 @@ impl GpuRender {
             texture_bind_group_layout,
             texture_bind_groups: ___(),
             last_texture_bind_groups: ___(),
-            white_pixel: Texture::from(Image::sized_one(ColorU8::WHITE)),
+            white_pixel: TextureSampled::from(Texture::from(GpuTexture::from(&Image::sized_one(ColorU8::WHITE)))),
         }
     }
 
@@ -155,35 +161,68 @@ impl GpuRender {
         self.last_texture_bind_groups.clear();
     }
 
-    /// The bind group of the textures, with [`Self::white_pixel`] for the missing ones.
-    ///
-    /// Reuses the bind group of the last frame when the textures are drawn again.
-    /// The cache key includes the sampler override, when present.
-    pub(crate) fn texture_bind_group(&mut self, textures: &Textures, sampler: Option<Sampler>) -> &wgpu::BindGroup {
-        let texture: BoundTextures = std::array::from_fn(|i| {
+    /// The textures of a draw call, with [`Self::white_pixel`] for the missing ones, and the sampler override on all of them when
+    /// present.
+    fn bound_textures(&self, textures: &SampledTextures, sampler: Option<Sampler>) -> BoundTextures {
+        std::array::from_fn(|i| {
             let texture = textures[i].as_ref().unwrap_or(&self.white_pixel).clone();
             match sampler {
                 Some(sampler) => texture.with_sampler(sampler),
                 None => texture,
             }
-        });
-        if !self.texture_bind_groups.contains_key(&texture) {
-            let bind_group = self
-                .last_texture_bind_groups
-                .remove(&texture)
-                .unwrap_or_else(|| Self::create_texture_bind_group(&self.texture_bind_group_layout, &texture));
-            self.texture_bind_groups.insert(texture.clone(), bind_group);
-        }
-        &self.texture_bind_groups[&texture]
+        })
     }
 
-    fn create_texture_bind_group(layout: &wgpu::BindGroupLayout, textures: &BoundTextures) -> wgpu::BindGroup {
-        let views = textures.iter().enumerate().map(|(i, texture)| wgpu::BindGroupEntry {
+    /// The bind group of the textures, with [`Self::white_pixel`] for the missing ones.
+    ///
+    /// Reuses the bind group of the last frame when the textures are drawn again.
+    /// The cache key includes the sampler override, when present.
+    pub(crate) fn texture_bind_group(&mut self, textures: &SampledTextures, sampler: Option<Sampler>) -> &wgpu::BindGroup {
+        let bound = self.bound_textures(textures, sampler);
+        let key: BoundGpuTextures = std::array::from_fn(|i| (bound[i].raw().clone_handle(), bound[i].sampler.filter));
+        if !self.texture_bind_groups.contains_key(&key) {
+            let bind_group = self
+                .last_texture_bind_groups
+                .remove(&key)
+                .unwrap_or_else(|| Self::create_texture_bind_group(&self.texture_bind_group_layout, &key));
+            self.texture_bind_groups.insert(key.clone(), bind_group);
+        }
+        &self.texture_bind_groups[&key]
+    }
+
+    /// The uniform of a draw call (group 1): its camera, the parameters of its shader, then where each texture is in its gpu
+    /// texture, and how it is read outside of it (the shader does it, see `shader_base.wgsl`).
+    pub(crate) fn draw_uniform(&self, dc: &DrawCall) -> wgpu::BindGroup {
+        let bound = self.bound_textures(&dc.textures, dc.sampler);
+        let rects: [GVec4; MAX_TEXTURES] = std::array::from_fn(|i| {
+            let rect = bound[i].uv_rect();
+            gvec4(rect.pos.x, rect.pos.y, rect.size.x, rect.size.y)
+        });
+        let addresses: [Gfloat; MAX_TEXTURES] = std::array::from_fn(|i| match bound[i].sampler.address {
+            SamplerAddress::ClampToEdge => 0.,
+            SamplerAddress::Repeat => 1.,
+            SamplerAddress::MirrorRepeat => 2.,
+        });
+        let params = GMat4::from_col(dc.shader_params.into());
+        let uv_rects = GMat4::from_col(rects.into());
+        let uv_addresses = GMat4::from_col([gvec4(addresses[0], addresses[1], addresses[2], addresses[3]), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO].into());
+        // A distinct uniform per draw preserves each camera when several views share a frame.
+        let buffer = GBuffer::<GMat4>::new(&[dc.camera.matrix, params, uv_rects, uv_addresses], GBufferUsageFlags::Uniform);
+        Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("draw uniform"),
+            layout: &self.draw_layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.lib_wgpu_buffer_ref().as_entire_binding() }],
+        })
+    }
+
+    fn create_texture_bind_group(layout: &wgpu::BindGroupLayout, textures: &BoundGpuTextures) -> wgpu::BindGroup {
+        let views = textures.iter().enumerate().map(|(i, (texture, _))| wgpu::BindGroupEntry {
             binding: i as u32,
             resource: wgpu::BindingResource::TextureView(texture.lib_wgpu_view()),
         });
-        // Kept alive until the bind group is created: the entries borrow them.
-        let gpu_samplers: [GpuSampler; MAX_TEXTURES] = std::array::from_fn(|i| GpuSampler::from(textures[i].sampler));
+        // Kept alive until the bind group is created: the entries borrow them. The address is the one of the shader: the gpu
+        // texture can have other textures, so the sampler clamps.
+        let gpu_samplers: [GpuSampler; MAX_TEXTURES] = std::array::from_fn(|i| GpuSampler::from(Sampler::new(textures[i].1, SamplerAddress::ClampToEdge)));
         let samplers = gpu_samplers.iter().enumerate().map(|(i, sampler)| wgpu::BindGroupEntry {
             binding: (MAX_TEXTURES + i) as u32,
             resource: wgpu::BindingResource::Sampler(&sampler.lib_wgpu),
