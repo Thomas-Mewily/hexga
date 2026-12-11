@@ -75,3 +75,5 @@ utils
 video
 vm
 widget
+profiler
+telemetry
