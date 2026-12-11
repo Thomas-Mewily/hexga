@@ -1,3 +1,15 @@
+/*
+Todo: semantic of AssetCow ?
+- still interned by the asset manager ?
+Immuable (can't be edit) / COW, but when edited there will be multiple asset with different value
+entry with the same path. or copy are pathless ?
+
+Current impl is just Arc<File>, so useless ?
+
+*/
+
+/* AssetCow is disabled because it is currently unused.
+
 use super::*;
 use std::sync::Arc;
 
@@ -444,3 +456,4 @@ pub trait ToAssetCow: Load + Save + Clone {
     }
 }
 impl<T> ToAssetCow for T where T: Load + Save + Clone {}
+*/

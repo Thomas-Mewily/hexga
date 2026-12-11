@@ -44,8 +44,9 @@ pub use manager::*;
 mod asset;
 pub use asset::*;
 
-mod asset_cow;
-pub use asset_cow::*;
+// AssetCow is disabled because it is currently unused.
+// mod asset_cow;
+// pub use asset_cow::*;
 
 mod asset_value;
 pub use asset_value::*;
@@ -54,12 +55,12 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{File, 
         AssetLifetime,
-        Asset, AssetCow, AssetsOfType, Assets 
+        Asset, /* AssetCow, */ AssetsOfType, Assets
     };
 }
 
 pub mod traits {
     pub use hexga_core::ptr::PtrEq;
-    pub use super::{AutoSave, FileSystemLoadSave, FileSystemSave, GetAutoResolve, HotReload, Persistent, SaveIfUnchanged, Saveable, SetAutoResolve, SetFileSystem, SetFsCwd, ToAsset, ToAssetCow, ToFile};
+    pub use super::{AutoSave, FileSystemLoadSave, FileSystemSave, GetAutoResolve, HotReload, Persistent, SaveIfUnchanged, Saveable, SetAutoResolve, SetFileSystem, SetFsCwd, ToAsset, /* ToAssetCow, */ ToFile};
     pub use hexga_io::{GetFileSystem, GetFsCwd};
 }

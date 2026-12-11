@@ -135,11 +135,10 @@ where
     }
 
     fn save_forced(&mut self) -> FileResult {
-        // A value without path stays dirty: it is nowhere to be saved.
-        if self.path.is_none() {
+        let Some(path) = &self.path else {
             return Ok(());
-        }
-        self.write()?;
+        };
+        save_value(self.value(), &self.cursor, path)?;
         /*
         if let Some(resolved) = self.value().save_to_fs_resolved(&FsCwd::provide_fs(), path)?
         {
@@ -189,6 +188,7 @@ impl<T> File<T>
 where
     T: Load + Save,
 {
+    /* AssetCow-specific write helper, disabled with AssetCow.
     /// Write the value to its file, even if it is not dirty: the dirty flag is not changed (see [`Saveable::save_forced`]).
     pub(crate) fn write(&self) -> FileResult {
         match &self.path {
@@ -196,6 +196,7 @@ where
             None => Ok(()),
         }
     }
+    */
 
     /// `path` must already be an asset path (see [`asset_path`]) in this file system.
     fn new(path: Option<PathBuf>, value: DirtyTime<T>, fs: CurrentWorkingDirectory) -> Self {

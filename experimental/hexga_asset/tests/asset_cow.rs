@@ -1,3 +1,5 @@
+/* AssetCow tests are disabled because AssetCow is currently unused.
+
 //! `AssetCow`: a file shared like an `Arc`, copied when edited.
 //!
 //! In its own test binary: it checks that nothing of it is stored in the (global) manager of the assets.
@@ -253,3 +255,4 @@ fn formatting_and_writing() {
     assert!(format!("{a}").starts_with("AssetCow ab"));
     assert!(format!("{b:?}").starts_with("AssetCow"));
 }
+*/
