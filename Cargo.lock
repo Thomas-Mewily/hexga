@@ -1636,6 +1636,7 @@ name = "hexga_telemetry"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga_core",
+ "hexga_time",
 ]
 
 [[package]]

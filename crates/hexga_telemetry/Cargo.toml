@@ -1,0 +1,29 @@
+[package]
+name = "hexga_telemetry"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+description = "Telemetry primitives for the HexGa ecosystem"
+keywords = ["telemetry", "metrics", "diagnostics"]
+categories = ["development-tools::debugging"]
+
+[features]
+default = ["int_are_32_bits", "float_are_32_bits"]
+
+int_are_8_bits    = ["hexga_time/int_are_8_bits"]
+int_are_16_bits   = ["hexga_time/int_are_16_bits"]
+int_are_32_bits   = ["hexga_time/int_are_32_bits"]
+int_are_64_bits   = ["hexga_time/int_are_64_bits"]
+int_are_size_bits = ["hexga_time/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_time/float_are_32_bits"]
+float_are_64_bits   = ["hexga_time/float_are_64_bits"]
+float_are_size_bits = ["hexga_time/float_are_size_bits"]
+
+[dependencies]
+hexga_core.workspace = true
+hexga_time.workspace = true
