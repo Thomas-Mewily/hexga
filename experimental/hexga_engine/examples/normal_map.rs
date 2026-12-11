@@ -6,7 +6,7 @@
 //! Run with `cargo run -p hexga_engine --example normal_map`.
 use hexga_engine::prelude::*;
 
-const LIGHTING: &str = "
+const LIGHTING_WGSL: &str = "
 fn fragment(in: Fragment) -> vec4<f32> {
     let light = param(0).xyz; // in pixels, z is the height above the rock
     let size = param(1).xy;   // of the scene, in pixels
@@ -57,7 +57,7 @@ async fn main() {
         rock: Texture::load("experimental/hexga_engine/asset/rock").expect("failed to read the rock"),
         // A normal map holds directions, not colors: no sRGB conversion.
         normal_map: Texture::load("experimental/hexga_engine/asset/normal_map").expect("failed to read the normal map"),
-        shader: Shader::new(LIGHTING).unwrap_or_else(|err| panic!("{err}")),
+        shader: Shader::wgsl(LIGHTING_WGSL).unwrap_or_else(|err| panic!("{err}")),
     };
     let minimap = RenderTarget::new(vec2i(128, 128));
 

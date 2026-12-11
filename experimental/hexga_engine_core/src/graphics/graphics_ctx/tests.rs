@@ -230,9 +230,11 @@ fn each_texture_of_a_draw_call_is_read_in_its_own_place() {
     let flat = |color: RgbaU8| Texture::from(&Image::from_fn(vec2i(2, 2), |_| color));
     let (first, second) = (flat(RgbaU8::new(200, 10, 10, 255)), flat(RgbaU8::new(30, 100, 30, 255)));
     assert_eq!(first.raw(), second.raw());
-    let Ok(shader) = Shader::new("fn fragment(in: Fragment) -> vec4<f32> { return vec4<f32>(sample_0(in.uv0).r, sample_1(in.uv1).g, 0.0, 1.0); }") else {
+    let Ok(shader) = Shader::wgsl("fn fragment(in: Fragment) -> vec4<f32> { return vec4<f32>(sample_0(in.uv0).r, sample_1(in.uv1).g, 0.0, 1.0); }") else {
         panic!("the shader is valid");
     };
+    assert!(shader.is_wgsl());
+    assert_eq!(shader.shader_language(), ShaderLanguage::Wgsl);
 
     for (slot_0, slot_1, expected) in [(&first, &second, RgbaU8::new(200, 100, 0, 255)), (&second, &first, RgbaU8::new(30, 10, 0, 255))] {
         let Some(pixels) = render(|g| {

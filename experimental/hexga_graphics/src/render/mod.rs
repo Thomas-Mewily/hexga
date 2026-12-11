@@ -36,7 +36,7 @@ pub mod prelude {
         BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, SampledTextures,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
-        shader::{MAX_SHADER_PARAMS, Shader, ShaderError, ShaderParams, ShaderResult},
+        shader::{MAX_SHADER_PARAMS, Shader, ShaderError, ShaderLanguage, ShaderParams, ShaderResult},
     };
 }
 
@@ -60,7 +60,7 @@ pub mod traits {
         SetOptionalSampler,
         SetRenderState,
 
-        shader::{ClearRenderTarget, GetOptionalShader, GetRenderTarget, SetOptionalShader, SetRenderTarget},
+        shader::{ClearRenderTarget, GetOptionalShader, GetRenderTarget, SetOptionalShader, SetRenderTarget, ShaderLanguageExt},
     };
 }
 

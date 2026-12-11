@@ -4,9 +4,34 @@ use super::*;
 pub const MAX_SHADER_PARAMS: usize = 4;
 pub type ShaderParams = [GVec4; MAX_SHADER_PARAMS];
 
+/// The language a [`Shader`] is written in.
+///
+/// Only [`Self::Wgsl`] is supported at the moment: it is the default one.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
+pub enum ShaderLanguage {
+    /// [WGSL](https://www.w3.org/TR/WGSL/): the shading language of WebGPU, the one of wgpu.
+    #[default]
+    Wgsl,
+}
+
+/// Questions on what has a [`ShaderLanguage`]: the language itself, a [`Shader`]...
+pub trait ShaderLanguageExt: Has<ShaderLanguage> {
+    fn shader_language(&self) -> ShaderLanguage {
+        self.retrieve()
+    }
+    /// Written in WGSL.
+    fn is_wgsl(&self) -> bool {
+        self.shader_language() == ShaderLanguage::Wgsl
+    }
+}
+impl<T: Has<ShaderLanguage> + ?Sized> ShaderLanguageExt for T {}
+
 /// Computes the color of each pixel of a draw call, from its textures, its vertices and its parameters.
 ///
-/// The source is in WGSL, and defines `fragment`. It can use:
+/// The source is written in a [`ShaderLanguage`]: [`ShaderLanguage::Wgsl`], which is the default one, and the only one for now
+/// (see [`Self::wgsl`], and [`Self::from_source`] to tell it). It defines `fragment`, and can use:
 /// - `in.color`, and the uv of each texture: `in.uv0`, `in.uv1`, `in.uv2`, `in.uv3`.
 /// - `sample_0(uv)`, `sample_1(uv)`, `sample_2(uv)`, `sample_3(uv)`: the textures. A missing one is white. The uv is the one of
 ///   the texture (`0, 0` is its top left pixel, `1, 1` the bottom right one), whatever its place in its gpu texture, and what is
@@ -15,19 +40,21 @@ pub type ShaderParams = [GVec4; MAX_SHADER_PARAMS];
 ///
 /// ```ignore
 /// // Mixes two textures.
-/// let mix = Shader::new("
+/// let mix = Shader::wgsl("
 ///     fn fragment(in: Fragment) -> vec4<f32> {
 ///         return mix(sample_0(in.uv0), sample_1(in.uv1), param(0).x) * in.color;
 ///     }
 /// ")?;
 /// ```
 ///
-/// Serialized as its source. Deserializing compiles it: it fails if the source is wrong, or before the gpu is ready.
+/// Serialized as its source: it is compiled in the default language (WGSL) when deserialized, so it fails if the source is wrong, or
+/// before the gpu is ready.
 ///
 /// Cheap to clone: it only holds handles. Create it once: two shaders are equal only when one is a clone of the other.
 #[derive(Debug, Clone)]
 pub struct Shader {
     pub lib_wgpu: wgpu::ShaderModule,
+    language: ShaderLanguage,
     source: Arc<str>,
 }
 impl PartialEq for Shader {
@@ -44,30 +71,47 @@ impl std::hash::Hash for Shader {
 impl CloneHandle for Shader {}
 
 impl Shader {
-    const DEFAULT_SOURCE: &str = "fn fragment(in: Fragment) -> vec4<f32> { return sample_0(in.uv0) * in.color; }";
+    /// The shader of the draw calls without one, in WGSL.
+    const DEFAULT_WGSL: &str = "fn fragment(in: Fragment) -> vec4<f32> { return sample_0(in.uv0) * in.color; }";
 
+    /// A shader written in the default language: [`ShaderLanguage::Wgsl`]. See [`Self::wgsl`].
     pub fn new(source: impl Into<Arc<str>>) -> ShaderResult<Self> {
+        Self::from_source(ShaderLanguage::default(), source)
+    }
+
+    /// A shader written in WGSL ([`ShaderLanguage::Wgsl`]).
+    pub fn wgsl(source: impl Into<Arc<str>>) -> ShaderResult<Self> {
+        Self::from_source(ShaderLanguage::Wgsl, source)
+    }
+
+    /// A shader written in this language.
+    pub fn from_source(language: ShaderLanguage, source: impl Into<Arc<str>>) -> ShaderResult<Self> {
         let source = source.into();
-        let wgsl = Self::compile(&source)?;
+        let module = Self::compile(language, &source)?;
         if Gpu::is_not_init() {
             return Err(ShaderError::GpuNotInit);
         }
         Ok(Self {
-            lib_wgpu: Gpu.device().create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("shader"),
-                source: wgpu::ShaderSource::Wgsl(wgsl.into()),
-            }),
+            lib_wgpu: Gpu.device().create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("shader"), source: module }),
+            language,
             source,
         })
     }
 
-    /// The source given to [`Self::new`].
+    /// The source given to [`Self::from_source`], in its [language](ShaderLanguageExt::shader_language).
     pub fn source(&self) -> &str {
         &self.source
     }
 
-    /// The whole WGSL of the shader. Checked here, because wgpu panics on an invalid one.
-    fn compile(source: &str) -> ShaderResult<String> {
+    /// What the gpu is given for the whole shader: the source, then the code that is common to all the shaders, in the same
+    /// language. Checked here, because wgpu panics on an invalid one.
+    fn compile(language: ShaderLanguage, source: &str) -> ShaderResult<wgpu::ShaderSource<'static>> {
+        match language {
+            ShaderLanguage::Wgsl => Self::compile_wgsl(source).map(|wgsl| wgpu::ShaderSource::Wgsl(wgsl.into())),
+        }
+    }
+
+    fn compile_wgsl(source: &str) -> ShaderResult<String> {
         use wgpu::naga::{front::wgsl, valid};
 
         // The source is first: the lines of the errors are its own.
@@ -77,6 +121,13 @@ impl Shader {
             .validate(&module)
             .map_err(|err| ShaderError::Compile(err.emit_to_string(&wgsl)))?;
         Ok(wgsl)
+    }
+}
+
+/// The language it was written in: [`ShaderLanguage::Wgsl`].
+impl Has<ShaderLanguage> for Shader {
+    fn retrieve(&self) -> ShaderLanguage {
+        self.language
     }
 }
 
@@ -116,7 +167,7 @@ impl<'de> serde::Deserialize<'de> for Shader {
 /// The shader of the draw calls without one: the first texture, multiplied by the color.
 impl Default for Shader {
     fn default() -> Self {
-        Self::new(Self::DEFAULT_SOURCE).expect("the default shader is invalid")
+        Self::wgsl(Self::DEFAULT_WGSL).expect("the default shader is invalid")
     }
 }
 
@@ -181,8 +232,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_language_is_wgsl_by_default() {
+        assert_eq!(ShaderLanguage::default(), ShaderLanguage::Wgsl);
+        assert!(ShaderLanguage::Wgsl.is_wgsl());
+        // What the gpu is given is WGSL, the source of the shader first.
+        let Ok(wgpu::ShaderSource::Wgsl(wgsl)) = Shader::compile(ShaderLanguage::default(), Shader::DEFAULT_WGSL) else {
+            panic!("the default shader is in WGSL");
+        };
+        assert!(wgsl.starts_with(Shader::DEFAULT_WGSL));
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn the_language_is_serialized_in_snake_case() {
+        use hexga::encoding::prelude::*;
+        assert_eq!(ShaderLanguage::Wgsl.to_ron().unwrap(), "wgsl");
+        assert_eq!(ShaderLanguage::from_ron("wgsl").unwrap(), ShaderLanguage::Wgsl);
+    }
+
+    #[test]
     fn a_wrong_source_is_an_error_at_its_own_line() {
-        assert!(Shader::compile(Shader::DEFAULT_SOURCE).is_ok());
+        assert!(Shader::compile(ShaderLanguage::Wgsl, Shader::DEFAULT_WGSL).is_ok());
 
         for (source, expected) in [
             ("", "fragment"),
@@ -190,12 +260,15 @@ mod tests {
             // Parsed, but the types don't match.
             ("fn fragment(in: Fragment) -> vec4<f32> {\n    return in.uv0;\n}", "wgsl:"),
         ] {
-            let Err(ShaderError::Compile(message)) = Shader::compile(source) else {
+            let Err(ShaderError::Compile(message)) = Shader::compile(ShaderLanguage::Wgsl, source) else {
                 panic!("compiled: {source}");
             };
             assert!(message.find(expected).is_some(), "{message}");
         }
-        // Not a panic without gpu either.
-        assert_eq!(Shader::new(Shader::DEFAULT_SOURCE).unwrap_err(), ShaderError::GpuNotInit);
+        // Not a panic without gpu either (the gpu can be initialized by another test of the process).
+        match Shader::wgsl(Shader::DEFAULT_WGSL) {
+            Err(error) => assert_eq!(error, ShaderError::GpuNotInit),
+            Ok(shader) => assert_eq!(shader.shader_language(), ShaderLanguage::Wgsl),
+        }
     }
 }
