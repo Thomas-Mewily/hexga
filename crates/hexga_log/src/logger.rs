@@ -2,7 +2,10 @@ use crate::{DEFAULT_LEVEL, Enable, Level, LogFragment, LogLevel, LoggableDyn, Lo
 use std::{
     collections::HashMap,
     fmt,
+    fs::{File, OpenOptions},
+    io::Write,
     ops::DerefMut,
+    path::PathBuf,
     sync::{LazyLock, OnceLock},
 };
 use hexga_singleton::{
@@ -18,6 +21,7 @@ pub struct LogConfig
     enabled: bool,
     level: LogLevel,
     targets: HashMap<String, LogLevel>,
+    file_path: Option<PathBuf>,
 }
 
 impl Default for LogConfig
@@ -28,12 +32,20 @@ impl Default for LogConfig
             enabled: true,
             level: DEFAULT_LEVEL,
             targets: HashMap::new(),
+            file_path: None,
         }
     }
 }
 
 impl LogConfig
 {
+    /// Also append log messages to this file, creating its parent directories.
+    pub fn file_path(mut self, path: impl Into<PathBuf>) -> Self
+    {
+        self.file_path = Some(path.into());
+        self
+    }
+
     /// Overrides the build's default threshold.
     pub fn filter_level(mut self, level: impl Into<LogLevel>) -> Self
     {
@@ -157,6 +169,12 @@ impl Active
                 enabled: config.enabled,
                 level: config.level,
                 output: LazyLock::new(output::Output::new),
+                file: config.file_path.and_then(|path| {
+                    if let Some(parent) = path.parent() {
+                        std::fs::create_dir_all(parent).ok()?;
+                    }
+                    OpenOptions::new().create(true).append(true).open(path).ok()
+                }),
             }),
             targets: config.targets,
         }
@@ -322,6 +340,7 @@ struct DefaultLogger
     enabled: bool,
     level: LogLevel,
     output: LazyLock<output::Output>,
+    file: Option<File>,
 }
 
 impl LoggableDyn for DefaultLogger
@@ -331,6 +350,9 @@ impl LoggableDyn for DefaultLogger
         if lvl != LogLevel::None
         {
             self.output.write(msg.as_ref(), lvl);
+            if let Some(file) = &mut self.file {
+                let _ = writeln!(file, "[{lvl:?}] {msg}");
+            }
         }
     }
 }
@@ -476,6 +498,20 @@ mod tests
         {
             panic!("a filtered log formatted its message");
         }
+    }
+
+    #[test]
+    fn configured_file_receives_messages()
+    {
+        let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let directory = std::env::temp_dir().join(format!("hexga-log-{}-{timestamp}", std::process::id()));
+        let path = directory.join("logs/app.log");
+        let mut logger = Active::configured(LogConfig::default().file_path(&path));
+        logger.logger.log_fragment(LogLevel::Error, "diagnostic marker".into());
+        drop(logger);
+
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "[Error] diagnostic marker\n");
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

@@ -1,6 +1,71 @@
 //use crate::window::WindowInitGpu;
 use super::*;
+use hexga_profiler::{traits::ScopeWith, Profiler, ZoneName};
 use std::sync::atomic::{AtomicBool, Ordering};
+
+fn event_action_zone(action: &AppEventAction) -> (&'static str, Option<&'static str>) {
+    match action {
+        AppEventAction::Key(key) => ("key", Some(if key.is_down() { "down" } else { "up" })),
+        AppEventAction::KeyModifiers(_) => ("key_modifiers", None),
+        AppEventAction::Mouse(mouse) => ("mouse", Some(match mouse {
+            MouseEvent::Move(_) => "move",
+            MouseEvent::Focus(_) => "focus",
+            MouseEvent::Wheel(_) => "wheel",
+            MouseEvent::Click(_) => "click",
+        })),
+        AppEventAction::Touch(touch) => ("touch", Some(match touch.phase {
+            TouchPhase::Begin => "begin",
+            TouchPhase::Move => "move",
+            TouchPhase::End => "end",
+            TouchPhase::Cancel => "cancel",
+        })),
+        #[cfg(feature = "gamepad")]
+        AppEventAction::Gamepad(gamepad) => ("gamepad", Some(match gamepad.kind {
+            GamepadEventKind::Connected => "connected",
+            GamepadEventKind::Disconnected => "disconnected",
+            GamepadEventKind::Button(_) => "button",
+            GamepadEventKind::Axis(_) => "axis",
+        })),
+        AppEventAction::Theme(theme) => ("theme", Some(match theme {
+            AppTheme::Light => "light",
+            AppTheme::Dark => "dark",
+            _ => "other",
+        })),
+        AppEventAction::Action(action) => ("action", Some(match action {
+            ActionEvent::Undo => "undo",
+            ActionEvent::Redo => "redo",
+            ActionEvent::Print => "print",
+            ActionEvent::New => "new",
+            ActionEvent::Open => "open",
+            ActionEvent::Save => "save",
+            ActionEvent::SaveAs => "save_as",
+            ActionEvent::Search => "search",
+            ActionEvent::Reload => "reload",
+            ActionEvent::HotReload => "hot_reload",
+            ActionEvent::ExportProfiler => "export_profiler",
+        })),
+        AppEventAction::Clipboard(clipboard) => ("clipboard", Some(match clipboard {
+            ClipboardEvent::Cut => "cut",
+            ClipboardEvent::Paste(_) => "paste",
+            ClipboardEvent::Copy => "copy",
+        })),
+        AppEventAction::File(file) => ("file", Some(match file {
+            FileEvent::Drop(_) => "drop",
+            FileEvent::Hover(_) => "hover",
+            FileEvent::HoveredCancel => "hovered_cancel",
+        })),
+        AppEventAction::Window(window) => ("window", Some(match window {
+            WindowEvent::Resize(_) => "resize",
+            WindowEvent::Move(_) => "move",
+            WindowEvent::Open => "open",
+            WindowEvent::Close => "close",
+            WindowEvent::Destroy => "destroy",
+            WindowEvent::ToggleFullScreen => "toggle_full_screen",
+            WindowEvent::Focus(_) => "focus",
+        })),
+        _ => ("other", None),
+    }
+}
 
 //pub type AppResult = AppResult;
 //pub type AppError = AppError;
@@ -81,7 +146,32 @@ where
         let Some(app) = &mut self.app else {
             return Ok(None);
         };
-        app.handle_event(message).map_err(|err| {
+
+        let (event_type, event_name, event_detail) = match &message {
+            AppEvent::Flow(AppFlow::Update(_)) => ("AppFlow", "update", None),
+            AppEvent::Flow(AppFlow::Draw(_)) => ("AppFlow", "draw", None),
+            AppEvent::Flow(AppFlow::Resume(_)) => ("AppFlow", "resume", None),
+            AppEvent::Flow(AppFlow::Pause(_)) => ("AppFlow", "pause", None),
+            AppEvent::Flow(AppFlow::Exit(_)) => ("AppFlow", "exit", None),
+            AppEvent::Event(action) => {
+                let (category, detail) = event_action_zone(action);
+                ("AppEventAction", category, detail)
+            }
+        };
+
+        let result = Profiler.scope_with(ZoneName::from("event"), |_| {
+            Profiler.scope_with(ZoneName::from(event_type), |_| {
+                Profiler.scope_with(ZoneName::from(event_name), |_| {
+                    if let Some(detail) = event_detail {
+                        Profiler.scope_with(ZoneName::from(detail), |_| app.handle_event(message))
+                    } else {
+                        app.handle_event(message)
+                    }
+                })
+            })
+        });
+
+        result.map_err(|err| {
             error!("app failed: {err:?}");
         })
     }
@@ -159,6 +249,7 @@ where
     }
 
     fn event(&mut self, ev: AppEventAction) -> AppResult<Option<AppEventAction>> {
+        let export_profiler_requested = matches!(ev, AppEventAction::Action(ActionEvent::ExportProfiler));
         if matches!(ev, AppEventAction::Window(WindowEvent::Resize(_)))
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
@@ -179,7 +270,17 @@ where
         }
         // Before the app, so `Input` already sees the event when the app receives it.
         let _ = INPUT.get_mut().handle_event(&ev);
-        match self.send(AppEvent::Event(ev))? {
+        let returned = self.send(AppEvent::Event(ev));
+        if export_profiler_requested {
+            match super::diagnostics::export_profiler() {
+                Ok(path) => {
+                    info!("profiler exported to {}", path.display());
+                    println!("Profiler exported to {}", path.display());
+                }
+                Err(error) => error!("failed to export profiler: {error}"),
+            }
+        }
+        match returned? {
             Some(AppEvent::Event(event)) => Ok(Some(event)),
             _ => Ok(None),
         }

@@ -23,15 +23,15 @@ default = [
 
 
 
-int_are_8_bits    = ["hexga_engine_core/int_are_8_bits", "hexga/int_are_8_bits", "hexga_graphics/int_are_8_bits"]
-int_are_16_bits   = ["hexga_engine_core/int_are_16_bits", "hexga/int_are_16_bits", "hexga_graphics/int_are_16_bits"]
-int_are_32_bits   = ["hexga_engine_core/int_are_32_bits", "hexga/int_are_32_bits", "hexga_graphics/int_are_32_bits"]
-int_are_64_bits   = ["hexga_engine_core/int_are_64_bits", "hexga/int_are_64_bits", "hexga_graphics/int_are_64_bits"]
-int_are_size_bits = ["hexga_engine_core/int_are_size_bits", "hexga/int_are_size_bits", "hexga_graphics/int_are_size_bits"]
+int_are_8_bits    = ["hexga_engine_core/int_are_8_bits", "hexga/int_are_8_bits", "hexga_graphics/int_are_8_bits", "hexga_profiler/int_are_8_bits"]
+int_are_16_bits   = ["hexga_engine_core/int_are_16_bits", "hexga/int_are_16_bits", "hexga_graphics/int_are_16_bits", "hexga_profiler/int_are_16_bits"]
+int_are_32_bits   = ["hexga_engine_core/int_are_32_bits", "hexga/int_are_32_bits", "hexga_graphics/int_are_32_bits", "hexga_profiler/int_are_32_bits"]
+int_are_64_bits   = ["hexga_engine_core/int_are_64_bits", "hexga/int_are_64_bits", "hexga_graphics/int_are_64_bits", "hexga_profiler/int_are_64_bits"]
+int_are_size_bits = ["hexga_engine_core/int_are_size_bits", "hexga/int_are_size_bits", "hexga_graphics/int_are_size_bits", "hexga_profiler/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_engine_core/float_are_32_bits", "hexga/float_are_32_bits", "hexga_graphics/float_are_32_bits"]
-float_are_64_bits   = ["hexga_engine_core/float_are_64_bits", "hexga/float_are_64_bits", "hexga_graphics/float_are_64_bits"]
-float_are_size_bits = ["hexga_engine_core/float_are_size_bits", "hexga/float_are_size_bits", "hexga_graphics/float_are_size_bits"]
+float_are_32_bits   = ["hexga_engine_core/float_are_32_bits", "hexga/float_are_32_bits", "hexga_graphics/float_are_32_bits", "hexga_profiler/float_are_32_bits"]
+float_are_64_bits   = ["hexga_engine_core/float_are_64_bits", "hexga/float_are_64_bits", "hexga_graphics/float_are_64_bits", "hexga_profiler/float_are_64_bits"]
+float_are_size_bits = ["hexga_engine_core/float_are_size_bits", "hexga/float_are_size_bits", "hexga_graphics/float_are_size_bits", "hexga_profiler/float_are_size_bits"]
 
 serde = ["dep:serde", "hexga_engine_core/serde", "hexga/serde", "hexga_graphics/serde"]
 serde_rc = ["serde/rc", "hexga_engine_core/serde_rc", "hexga/serde_rc", "hexga_graphics/serde_rc"]
@@ -59,6 +59,7 @@ gpu_wgsl = ["hexga_engine_core/gpu_wgsl", "hexga_graphics/gpu_wgsl"]
 hexga.workspace = true
 hexga_engine_core.workspace = true
 hexga_engine_macro.workspace = true
+hexga_profiler.workspace = true
 hexga_graphics = { workspace = true }
 hexga_image = { workspace = true }
 serde = { version = "1.0.0", features = ["derive"], optional = true }

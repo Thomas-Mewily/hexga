@@ -63,6 +63,28 @@ pub trait ToTimeComposite {
     fn days(self) -> Self::Output;
 }
 
+/// Blocks the current thread for a time value.
+pub trait ThreadTimeSleep {
+    /// Sleeps the current thread for this duration.
+    ///
+    /// Zero, negative, non-finite, or unrepresentably large durations do not sleep.
+    fn sleep(&self);
+}
+
+impl<T> ThreadTimeSleep for TimeOf<T>
+where
+    T: Float + CastInto<f64>,
+{
+    fn sleep(&self) {
+        let seconds: f64 = self.secs().cast_into();
+        if seconds > 0.0 {
+            if let Ok(duration) = std::time::Duration::try_from_secs_f64(seconds) {
+                std::thread::sleep(duration);
+            }
+        }
+    }
+}
+
 map_on_number!(
     ($name:ident) =>
     {

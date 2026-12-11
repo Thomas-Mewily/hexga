@@ -418,6 +418,8 @@ pub trait KeyConstants {
 
     /// `Control + Y`
     const REDO: Self;
+    /// `Control + Shift + F12`
+    const EXPORT_PROFILER: Self;
 }
 impl KeyConstants for KeyShortcut {
     const EXIT: Self = KeyModifiersFlags::Alt.shortcut(KeyCode::F4);
@@ -435,4 +437,5 @@ impl KeyConstants for KeyShortcut {
     const SEARCH: Self = KeyModifiersFlags::Control.shortcut(KeyCode::F);
     const UNDO: Self = KeyModifiersFlags::Control.shortcut(KeyCode::Z);
     const REDO: Self = KeyModifiersFlags::Control.shortcut(KeyCode::Y);
+    const EXPORT_PROFILER: Self = KeyModifiersFlags::Control.union(KeyModifiersFlags::Shift).shortcut(KeyCode::F12);
 }

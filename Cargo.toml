@@ -59,6 +59,7 @@ hexga_packing          = { path = "./crates/hexga_packing",              version
 hexga_compress         = { path = "./crates/hexga_compress",             version = "0.0.12-beta.2", default-features = false }
 hexga_random           = { path = "./crates/hexga_random",               version = "0.0.12-beta.2", default-features = false }
 hexga_time             = { path = "./crates/hexga_time",                 version = "0.0.12-beta.2", default-features = false }
+hexga_profiler         = { path = "./crates/hexga_profiler",             version = "0.0.12-beta.2", default-features = false }
 
 hexga_utils            = { path = "./crates/hexga_utils",                version = "0.0.12-beta.2", default-features = false }
 hexga_image            = { path = "./experimental/hexga_image",          version = "0.0.12-beta.2", default-features = false }

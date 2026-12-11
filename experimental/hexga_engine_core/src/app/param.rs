@@ -22,6 +22,15 @@ impl WithAppParam for AppParam {
 }
 
 impl WithAppShortcut for AppParam {
+    fn export_profiler_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.export_profiler_shortcut()
+    }
+
+    fn with_export_profiler_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_export_profiler_shortcut(shortcut);
+        self
+    }
+
     fn exit_shortcut(&self) -> Option<KeyShortcut> {
         self.event_loop.exit_shortcut()
     }

@@ -46,6 +46,8 @@ pub enum ActionEvent {
     Reload,
     /// Hot reload the assets
     HotReload,
+    /// Export the current profiler histories to the app's diagnostics directory.
+    ExportProfiler,
 
     // Todo: SaveAs(Path) ??? should take a path ?
     // GetPath : Get the current item path ? Absolute ? Relative ?

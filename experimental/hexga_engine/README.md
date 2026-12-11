@@ -20,6 +20,15 @@ sudo apt-get install libudev-dev
 
 If you do not need gamepad input, disable the `gamepad` feature.
 
+## Diagnostics
+
+`Control + Shift + F12` sends `ActionEvent::ExportProfiler` and writes the current
+profiler histories as TSV under `diagnostics/profiler` in the app's working
+directory. The shortcut can be changed through `WithAppShortcut`.
+
+The default native logger appends messages to `diagnostics/logs/app.log` in the
+same directory. Its usual level and target filters still apply.
+
 ## Main Hexga crate
 
 Check `hexga` : <https://crates.io/crates/hexga> if you are interested in a quick start, it regroup multiple hexga crates.

@@ -16,6 +16,15 @@ pub trait WithAppParam: WithAppShortcut {
 }
 
 impl WithAppShortcut for EventLoopParam {
+    fn export_profiler_shortcut(&self) -> Option<KeyShortcut> {
+        self.shortcut.export_profiler_shortcut()
+    }
+
+    fn with_export_profiler_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.shortcut = self.shortcut.with_export_profiler_shortcut(shortcut);
+        self
+    }
+
     fn exit_shortcut(&self) -> Option<KeyShortcut> {
         self.shortcut.exit_shortcut()
     }
@@ -178,6 +187,8 @@ impl HasMut<AppShortcut> for EventLoopParam {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AppShortcut {
+    /// Default: `Control + Shift + F12`
+    pub export_profiler: Option<KeyShortcut>,
     /// Default: `Alt + F4`
     pub exit: Option<KeyShortcut>,
     /// Default: `F5`
@@ -211,6 +222,15 @@ pub struct AppShortcut {
 }
 
 impl WithAppShortcut for AppShortcut {
+    fn export_profiler_shortcut(&self) -> Option<KeyShortcut> {
+        self.export_profiler
+    }
+
+    fn with_export_profiler_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.export_profiler = shortcut;
+        self
+    }
+
     fn exit_shortcut(&self) -> Option<KeyShortcut> {
         self.exit
     }
@@ -348,6 +368,9 @@ impl WithAppShortcut for AppShortcut {
 }
 
 pub trait WithAppShortcut {
+    fn export_profiler_shortcut(&self) -> Option<KeyShortcut>;
+    fn with_export_profiler_shortcut(self, shortcut: Option<KeyShortcut>) -> Self;
+
     fn exit_shortcut(&self) -> Option<KeyShortcut>;
     fn with_exit_shortcut(self, exit: Option<KeyShortcut>) -> Self;
 
@@ -397,6 +420,7 @@ pub trait WithAppShortcut {
 impl Default for AppShortcut {
     fn default() -> Self {
         Self {
+            export_profiler: Some(KeyShortcut::EXPORT_PROFILER),
             exit: Some(KeyShortcut::EXIT),
             reload: Some(KeyShortcut::RELOAD),
             hot_reload: Some(KeyShortcut::HOT_RELOAD),
@@ -611,6 +635,9 @@ where
                         }
                         if self.param.shortcut.fullscreen.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Window(WindowEvent::ToggleFullScreen));
+                        }
+                        if self.param.shortcut.export_profiler.is_requested_in(&k) {
+                            let _ = self.send_event(AppEventAction::Action(ActionEvent::ExportProfiler));
                         }
                         if self.param.shortcut.open.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Open));

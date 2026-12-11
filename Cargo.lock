@@ -1438,6 +1438,7 @@ dependencies = [
  "hexga_engine_macro",
  "hexga_graphics",
  "hexga_image",
+ "hexga_profiler",
  "serde",
 ]
 
