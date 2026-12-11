@@ -1601,6 +1601,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hexga_profiler"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga_core",
+ "hexga_time",
+]
+
+[[package]]
 name = "hexga_random"
 version = "0.0.12-beta.2"
 dependencies = [
@@ -1629,14 +1637,6 @@ dependencies = [
  "hexga_utils",
  "rayon",
  "serde",
-]
-
-[[package]]
-name = "hexga_telemetry"
-version = "0.0.12-beta.2"
-dependencies = [
- "hexga_core",
- "hexga_time",
 ]
 
 [[package]]

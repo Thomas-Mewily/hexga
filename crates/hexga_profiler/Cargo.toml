@@ -1,5 +1,5 @@
 [package]
-name = "hexga_telemetry"
+name = "hexga_profiler"
 version.workspace = true
 authors.workspace = true
 license.workspace = true
@@ -7,8 +7,8 @@ repository.workspace = true
 edition.workspace = true
 readme = "README.md"
 
-description = "Telemetry primitives for the HexGa ecosystem"
-keywords = ["telemetry", "metrics", "diagnostics"]
+description = "Profiling primitives for the HexGa ecosystem"
+keywords = ["profiling", "telemetry", "diagnostics"]
 categories = ["development-tools::debugging"]
 
 [features]
