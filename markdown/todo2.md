@@ -39,3 +39,21 @@ A Font is either
 
 is should be possible to measure a text using a Font (make some trait for it), return a custom struct with the measurement( use hexga_math stuff like Vector, Rectangle if needed.)
 Try to keep the code generic over the float precision using the Float trait.
+
+
+ISpatialStack (stack layer)
+
+
+Word<Integer, Float> :
++ integer grid + float grid ?
+    
+    grid can move independantly and are also entity ?
+
+
+
+CursorIcon : Should be able to set a custom Image/Gif for the cursor.
+Later call to Cursor/set_icon(CursorIcon) should use that gif/image/animation ?
+Can ask what is the current mouse icon
+
+
+struct Animation/AnimationModel. Can be image, gif, animation inside texture rectangle, can be reset, litterally anythings
