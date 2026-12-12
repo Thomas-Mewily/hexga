@@ -1,7 +1,8 @@
 //! Draws moving bunnies, each tinted with a random color, and reports the sprite count and FPS in the window title.
 //!
-//! Left click or press Space to add 250 bunnies at the cursor, up to 50,000.
+//! Left click or press Space to add bunnies at the cursor
 //! Right click to keep just one bunny.
+//! 
 //! Press Control + Shift + F12 to export the profiler to `diagnostics/profiler`.
 //! Run with `cargo run -p hexga_engine --example bunny_mark --release`.
 use hexga_engine::random::RngDummy64;
@@ -59,14 +60,7 @@ fn add_bunnies(bunnies: &mut Vec<Bunny>, count: usize, position: Vec2, rng: &mut
     }
 }
 
-fn app_param() -> AppParam {
-    let mut param = AppParam::default();
-    // Off, so that the `Batched` toggle compares drawing with and without a batch.
-    param.gpu.batch_draw = false;
-    param
-}
-
-#[hexga_engine::main(app_param)]
+#[hexga_engine::main]
 async fn main() {
     let bunny = Texture::load("experimental/hexga_engine/asset/bunny_from_notan_repo_tmp.png")
         .expect("failed to load the bunny mark texture");
@@ -76,8 +70,6 @@ async fn main() {
     let mut bunnies = Vec::new();
     let mut rng = RngDummy64::from_seed(0xB00B_1E5);
     add_bunnies(&mut bunnies, BUNNIES_PER_BATCH, vec2(0.0, 0.0), &mut rng);
-
-    let mut batched = true;
 
     loop {
         let frame = AppLoop.next_frame().await;
@@ -90,36 +82,23 @@ async fn main() {
             let position = vec2(2.0 * mouse.x / window.x.max(1.0) - 1.0, 1.0 - 2.0 * mouse.y / window.y.max(1.0));
             add_bunnies(&mut bunnies, BUNNIES_PER_BATCH, position, &mut rng);
         }
-        if Input.is_pressed(KeyCode::Enter)
-        {
-            batched ^= true;
-        }
 
         // The stats of the last second: the title only changes when they (or the bunny count) do.
-        CurrentWindow.set_title(format!("BunnyMark : {} bunnies : {} | LMB/Space add, RMB keep one, Batched: {} (Enter to toggle)", bunnies.len(), Diagnostics.frame_stats(), batched));
+        let stats = Diagnostics.frame_stats();
+        // One draw per bunny, over the average draw time of a frame (zero until a first second has passed).
+        let draws_per_ms = if stats.draw.millis() > 0.0 { bunnies.len() as float / stats.draw.millis() } else { 0.0 };
+        CurrentWindow.set_title(format!("BunnyMark : {} bunnies : {:.0} draws/ms : {} | LMB/Space add, RMB keep one", bunnies.len(), draws_per_ms, stats));
 
         let sprite_size = vec2(2.0 * bunny_pixels.x / window.x.max(1.0), 2.0 * bunny_pixels.y / window.y.max(1.0));
         let half_size = sprite_size / 2.0;
-        let dt = frame.dt.secs().min(0.05);
+        let dt = frame.dt.secs();
 
         Draw.set_sampler(Sampler::NEAREST);
 
-        if batched
-        {
-            // The graphics are locked once for every bunny.
-            Draw.batch(|draw| {
-                for bunny_state in &mut bunnies {
-                    bunny_state.step(dt, half_size);
-                    let bounds = Rect2::new(bunny_state.position - half_size, sprite_size);
-                    draw.quad(DrawQuad::new(bounds, bunny_state.color).with_texture(&bunny));
-                }
-            });
-        }else {
-            for bunny_state in &mut bunnies {
-                bunny_state.step(dt, half_size);
-                let bounds = Rect2::new(bunny_state.position - half_size, sprite_size);
-                Draw.quad(DrawQuad::new(bounds, bunny_state.color).with_texture(&bunny));
-            }           
+        for bunny_state in &mut bunnies {
+            bunny_state.step(dt, half_size);
+            let bounds = Rect2::new(bunny_state.position - half_size, sprite_size);
+            Draw.quad(DrawQuad::new(bounds, bunny_state.color).with_texture(&bunny));
         }
     }
 }
