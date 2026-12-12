@@ -17,7 +17,7 @@ default = [
             "int_are_32_bits", "float_are_32_bits",
             "serde", "serde_rc", "hexga_encoding_derive", "gamepad",
 
-            "gpu_backend_gles", "gpu_backend_noop",
+            "gpu_backend_vulkan", "gpu_backend_dx12", "gpu_backend_metal", "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl"
           ]
 

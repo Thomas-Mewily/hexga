@@ -77,7 +77,7 @@ async fn main() {
         let window = CurrentWindow.size().to_float();
         if Input.is_pressed(MouseButton::Right) {
             bunnies.truncate(1);
-        } else if Input.is_pressed(MouseButton::Left) || Input.is_pressed(KeyCode::Space) {
+        } else if Input.is_down(MouseButton::Left | KeyCode::Space) {
             let mouse = Input.mouse_pos();
             let position = vec2(2.0 * mouse.x / window.x.max(1.0) - 1.0, 1.0 - 2.0 * mouse.y / window.y.max(1.0));
             let count = std::cmp::min(BUNNIES_PER_BATCH, MAX_BUNNIES.saturating_sub(bunnies.len()));
@@ -92,10 +92,13 @@ async fn main() {
         let dt = frame.dt.secs().min(0.05);
 
         Draw.set_sampler(Sampler::NEAREST);
-        for bunny_state in &mut bunnies {
-            bunny_state.step(dt, half_size);
-            let bounds = Rect2::new(bunny_state.position - half_size, sprite_size);
-            Draw.quad(DrawQuad::new(bounds, bunny_state.color).with_texture(&bunny));
-        }
+        // The graphics are locked once for every bunny.
+        Draw.batch(|draw| {
+            for bunny_state in &mut bunnies {
+                bunny_state.step(dt, half_size);
+                let bounds = Rect2::new(bunny_state.position - half_size, sprite_size);
+                draw.quad(DrawQuad::new(bounds, bunny_state.color).with_texture(&bunny));
+            }
+        });
     }
 }

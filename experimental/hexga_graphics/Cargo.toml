@@ -18,7 +18,7 @@ default = [
             "serde", "serde_rc", "hexga_encoding_derive",
 
             #"gpu",
-            "gpu_backend_gles", "gpu_backend_noop", 
+            "gpu_backend_vulkan", "gpu_backend_dx12", "gpu_backend_metal", "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl"
           ]
 

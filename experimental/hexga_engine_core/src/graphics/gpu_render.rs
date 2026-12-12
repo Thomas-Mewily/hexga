@@ -2,6 +2,9 @@ use hexga_graphics::gpu::{GpuSampler, experimental::WgpuSliceable};
 
 use super::*;
 
+/// The size of the uniform of a draw call, in bytes: 4 matrices (see [`GpuRender::draw_uniform_matrices`]).
+const DRAW_UNIFORM_SIZE: u64 = 4 * size_of::<GMat4>() as u64;
+
 /// The textures of a draw call, with the ones it doesn't have replaced by a white pixel, each with the sampler used to read it.
 type BoundTextures = [TextureSampled; MAX_TEXTURES];
 
@@ -19,8 +22,18 @@ pub(crate) struct GpuRender {
     pipeline_layout: wgpu::PipelineLayout,
     surface_format: wgpu::TextureFormat,
 
-    /// Layout of the uniform of a draw call (group 1): its camera, then the parameters of its shader.
+    /// Layout of the uniform of a draw call (group 1): its camera, then the parameters of its shader. Bound at the offset of
+    /// the draw call in [`Self::draw_uniforms`].
     pub(crate) draw_layout: wgpu::BindGroupLayout,
+    /// The uniform of each draw call of the frame, one after the other ([`Self::draw_uniform_stride`] matrices each): one
+    /// buffer for every frame, that only grows.
+    draw_uniforms: GVec<GMat4>,
+    /// The uniforms of the frame, before they are written in [`Self::draw_uniforms`]: kept to not allocate them each frame.
+    draw_uniforms_data: Vec<GMat4>,
+    /// The bind group of [`Self::draw_uniforms`], and the buffer it binds: made again when the buffer grows.
+    draw_uniforms_bind_group: Option<(wgpu::Buffer, wgpu::BindGroup)>,
+    /// The matrices from a uniform to the next one: the gpu needs aligned offsets.
+    draw_uniform_stride: usize,
 
     /// Layout of the texture bind group (group 0): the textures, then their samplers.
     pub(crate) texture_bind_group_layout: wgpu::BindGroupLayout,
@@ -56,8 +69,8 @@ impl GpuRender {
                 visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+                    has_dynamic_offset: true,
+                    min_binding_size: wgpu::BufferSize::new(DRAW_UNIFORM_SIZE),
                 },
                 count: None,
             }],
@@ -70,12 +83,20 @@ impl GpuRender {
             push_constant_ranges: &[],
         });
 
+        // The offsets of the uniforms are aligned: at most 256 bytes, the size of a uniform.
+        let alignment = Gpu.device().limits().min_uniform_buffer_offset_alignment as u64;
+        let draw_uniform_stride = (DRAW_UNIFORM_SIZE.next_multiple_of(alignment) / size_of::<GMat4>() as u64) as usize;
+
         Self {
             pipelines: HashMap::new(),
             default_shader: Shader::default(),
             pipeline_layout: render_pipeline_layout,
             surface_format,
             draw_layout,
+            draw_uniforms: GVec::with_capacity_and_param(draw_uniform_stride * 64, GBufferUsageFlags::Uniform | GBufferUsageFlags::CopyDest),
+            draw_uniforms_data: Vec::new(),
+            draw_uniforms_bind_group: None,
+            draw_uniform_stride,
             texture_bind_group_layout,
             texture_bind_groups: ___(),
             last_texture_bind_groups: ___(),
@@ -190,9 +211,41 @@ impl GpuRender {
         &self.texture_bind_groups[&key]
     }
 
+    /// Writes the uniform of each draw call in one buffer, kept between the frames: see [`Self::draw_uniform`].
+    pub(crate) fn write_draw_uniforms(&mut self, draw_calls: &[DrawCall]) {
+        let mut data = std::mem::take(&mut self.draw_uniforms_data);
+        data.clear();
+        for dc in draw_calls {
+            data.extend(self.draw_uniform_matrices(dc));
+            data.resize(data.len().next_multiple_of(self.draw_uniform_stride), GMat4::ZERO);
+        }
+        self.draw_uniforms.reset(&data);
+        self.draw_uniforms_data = data;
+
+        let buffer = self.draw_uniforms.lib_wgpu_buffer_ref();
+        if self.draw_uniforms_bind_group.as_ref().is_none_or(|(bound, _)| bound != buffer) {
+            let bind_group = Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("draw uniforms"),
+                layout: &self.draw_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer, offset: 0, size: wgpu::BufferSize::new(DRAW_UNIFORM_SIZE) }),
+                }],
+            });
+            self.draw_uniforms_bind_group = Some((buffer.clone(), bind_group));
+        }
+    }
+
+    /// The bind group of the uniforms (group 1), and the offset of the one of the draw call `index`, written by
+    /// [`Self::write_draw_uniforms`].
+    pub(crate) fn draw_uniform(&self, index: usize) -> (&wgpu::BindGroup, u32) {
+        let (_, bind_group) = self.draw_uniforms_bind_group.as_ref().expect("the uniforms of the frame are written first");
+        (bind_group, (index * self.draw_uniform_stride * size_of::<GMat4>()) as u32)
+    }
+
     /// The uniform of a draw call (group 1): its camera, the parameters of its shader, then where each texture is in its gpu
     /// texture, and how it is read outside of it (the shader does it, see `shader_base.wgsl`).
-    pub(crate) fn draw_uniform(&self, dc: &DrawCall) -> wgpu::BindGroup {
+    fn draw_uniform_matrices(&self, dc: &DrawCall) -> [GMat4; 4] {
         let bound = self.bound_textures(&dc.textures, dc.sampler);
         let rects: [GVec4; MAX_TEXTURES] = std::array::from_fn(|i| {
             let rect = bound[i].uv_rect();
@@ -207,12 +260,7 @@ impl GpuRender {
         let uv_rects = GMat4::from_col(rects.into());
         let uv_addresses = GMat4::from_col([gvec4(addresses[0], addresses[1], addresses[2], addresses[3]), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO].into());
         // A distinct uniform per draw preserves each camera when several views share a frame.
-        let buffer = GBuffer::<GMat4>::new(&[dc.camera.matrix, params, uv_rects, uv_addresses], GBufferUsageFlags::Uniform);
-        Gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("draw uniform"),
-            layout: &self.draw_layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.lib_wgpu_buffer_ref().as_entire_binding() }],
-        })
+        [dc.camera.matrix, params, uv_rects, uv_addresses]
     }
 
     fn create_texture_bind_group(layout: &wgpu::BindGroupLayout, textures: &BoundGpuTextures) -> wgpu::BindGroup {

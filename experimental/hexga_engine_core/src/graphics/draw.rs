@@ -4,10 +4,10 @@
 
 use super::*;
 
-/// A renderer usable by a [`Drawable`], including stored GPU meshes.
-pub trait Drawer: MeshRenderer {}
+/// A renderer usable by a [`Drawable`], including stored GPU meshes, and geometry with its own textures.
+pub trait Drawer: MeshRenderer + MeshExtendTextured {}
 
-impl<R: MeshRenderer + ?Sized> Drawer for R {}
+impl<R: MeshRenderer + MeshExtendTextured + ?Sized> Drawer for R {}
 
 /// Something that draws itself with an immediate renderer.
 ///

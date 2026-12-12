@@ -233,31 +233,37 @@ impl DrawQuad {
     }
 }
 
+impl DrawQuad {
+    /// The two triangles of [`Self::vertices`], counterclockwise.
+    const INDICES: [VertexIndex; 6] = [0, 1, 2, 0, 2, 3];
+
+    /// The corners, counterclockwise from the bottom left, with the uv of each texture.
+    ///
+    /// Not generic, with plain arithmetic: compiled once, in this crate, and fast even without optimizations.
+    fn vertices(&self) -> [Vertex; 4] {
+        let (x0, y0) = (self.rect.pos.x as Gfloat, self.rect.pos.y as Gfloat);
+        let (x1, y1) = (x0 + self.rect.size.x as Gfloat, y0 + self.rect.size.y as Gfloat);
+        let [t0, t1, t2, t3] = &self.textures;
+        // The uv (0, 0) is the top left pixel of the texture.
+        let uv = |texture: &DrawQuadTexture, u: Gfloat, v: Gfloat| UV::new(texture.uv.pos.x + texture.uv.size.x * u, texture.uv.pos.y + texture.uv.size.y * v);
+        let vertex = |x: Gfloat, y: Gfloat, u: Gfloat, v: Gfloat| Vertex {
+            pos: GVec3::new(x, y, 0.),
+            color: self.color,
+            uv: [uv(t0, u, v), uv(t1, u, v), uv(t2, u, v), uv(t3, u, v)],
+        };
+        [vertex(x0, y0, 0., 1.), vertex(x1, y0, 1., 1.), vertex(x1, y1, 1., 0.), vertex(x0, y1, 0., 0.)]
+    }
+}
+
+/// One call to the renderer: the quad joins the last draw call while its textures (and the other parameters) don't change.
 impl Drawable for DrawQuad {
     fn draw_in<R>(&self, renderer: &mut R)
     where
         R: Drawer,
     {
-        let min = self.rect.pos;
-        let max = self.rect.pos + self.rect.size;
-        // The uv (0, 0) is the top left pixel of the texture.
-        let vertex = |x: float, y: float, u: float, v: float| {
-            let mut vertex = Vertex::new().with_position(vec3(x, y, 0.)).with_color(self.color);
-            for (i, texture) in self.textures.iter().enumerate() {
-                vertex.uv[i] = texture.uv.pos + texture.uv.size * vec2(u, v);
-            }
-            vertex
-        };
-        let vertices = [
-            vertex(min.x, min.y, 0., 1.),
-            vertex(max.x, min.y, 1., 1.),
-            vertex(max.x, max.y, 1., 0.),
-            vertex(min.x, max.y, 0., 0.),
-        ];
-        let previous = renderer.textures();
-        renderer.set_textures(std::array::from_fn(|i| self.textures[i].texture.clone_handle()));
-        renderer.geometry_indexed(&vertices, &[0, 1, 2, 0, 2, 3]);
-        renderer.set_textures(previous);
+        let [t0, t1, t2, t3] = &self.textures;
+        let textures = [t0.texture.as_ref(), t1.texture.as_ref(), t2.texture.as_ref(), t3.texture.as_ref()];
+        renderer.geometry_indexed_with_textures(textures, &self.vertices(), &Self::INDICES);
     }
 }
 
@@ -314,7 +320,7 @@ impl Drawable for DrawEllipse {
         for i in 0..segments {
             indices.extend([0, (i + 1) as VertexIndex, ((i + 1) % segments + 1) as VertexIndex]);
         }
-        renderer.with_texture(None, |r| r.geometry_indexed(&vertices, &indices));
+        renderer.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &indices);
     }
 }
 
@@ -414,7 +420,7 @@ impl Drawable for DrawLine {
             vertex(self.segment.to + normal),
             vertex(self.segment.from + normal),
         ];
-        renderer.with_texture(None, |r| r.geometry_indexed(&vertices, &[0, 1, 2, 0, 2, 3]));
+        renderer.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &[0, 1, 2, 0, 2, 3]);
     }
 }
 

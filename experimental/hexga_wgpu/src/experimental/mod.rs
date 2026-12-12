@@ -12,6 +12,11 @@ pub use buffer::*;
 mod gpu_texture;
 pub use gpu_texture::*;
 
+#[cfg(feature = "gpu_backend_noop")]
+mod noop;
+#[cfg(feature = "gpu_backend_noop")]
+pub use noop::*;
+
 pub mod prelude {
     pub use super::traits::*;
 }

@@ -1,103 +1,112 @@
-# Why the bunny mark is slow, and how to make the engine faster
+# Draw performance: why the bunny mark was slow, and what changed
 
-Measured on 2026-12-12 with a copy of `examples/bunny_mark.rs` and a fixed number of bunnies. The times come from `Diagnostics::frame_stats`, the profiler export, and `Instant` around the bunny loop. Machine: NVIDIA Quadro P2000, wgpu on its GL backend (the only real backend enabled by default: `gpu_backend_gles`).
+Measured on 2026-12-12 on an NVIDIA Quadro P2000 (Windows), with a bunny mark: one textured `Draw.quad` per bunny, a fixed number of bunnies, measured for 5 s after 2 s of warmup.
 
-## Measurements
+- **Per quad**: the time to record the frame (the `Draw.quad` loop), divided by the number of bunnies.
+- **Submit**: `graphics/end_frame` in the profiler: the geometry is uploaded, the draw calls are encoded, and the frame is presented.
 
-Each frame has two parts:
+## Before and after
 
-- **Recording**: the app code, mostly the `Draw.quad` loop, profiled as `event/AppFlow/draw`.
-- **Submit**: the geometry is uploaded, the draw calls are encoded, and the frame is presented, profiled as `graphics/end_frame`.
+| Build | Bunnies | FPS | Per quad | Submit |
+| --- | ---: | ---: | ---: | ---: |
+| debug | 1 500 | 20 → 784 | 27 µs → 0.32 µs | 8.2 ms → 0.57 ms |
+| release | 6 000 | 119 → 601 | 544 ns → 128 ns | 4.9 ms → 0.65 ms |
+| release | 24 000 | 52 → 219 | 542 ns → 118 ns | 5.8 ms → 1.35 ms |
 
-| Build | Bunnies | FPS | Per `Draw.quad` | Recording | Submit (`end_frame`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| debug (`-O0` everywhere) | 1 500 | 14 | 39 µs | 58.6 ms | 46.6 ms |
-| debug, dependencies at `opt-level = 2` | 1 500 | 24 | 23.6 µs | 35.4 ms | 9.2 ms |
-| debug, dependencies at `2` + hexga crates at `opt-level = 1` | 1 500 | 192 | 0.9 µs | 1.4 ms | 4.2 ms |
-| release | 6 000 | 132 | 0.5 µs | 3.0 ms | 4.7 ms |
-| release | 24 000 | 59 | 0.5 µs | 12.0 ms | 6.1 ms |
+- **Before**: the GL backend (the only real one enabled), and `-O0` everywhere in debug.
+- **After**: the default backend (Vulkan on this machine), the new build profiles, and the quads drawn in a `Draw.batch`. Without the batch, recording is 10 to 20% slower (one lock per quad): 724, 552 and 207 FPS.
+- **After** is measured with vsync off. On this machine Vulkan presents with vsync by default, and the FPS is then capped by the screen (60 here), see [Vsync](#vsync).
 
-Moving the bunnies costs 0.65 ms in debug for 1 500 bunnies, and 0.09 ms in release for 24 000. The profiler records about 30 zones per frame at roughly 0.25 µs each in release (about 1 µs in debug), so it is negligible here.
+### Debug, step by step (1 500 bunnies)
 
-A lean sprite batcher spends roughly 10 to 30 ns per quad in release. Hexga spends 500 ns.
+| Debug build | FPS | Per quad | Submit |
+| --- | ---: | ---: | ---: |
+| before | 20 | 27 µs | 8.2 ms |
+| the code changes, hexga still at `-O0` (dependencies at `opt-level = 2`), without `Draw.batch` | 128 | 2.5 µs | 3.1 ms |
+| + hexga at `opt-level = 1` | 724 to 784 | 0.36 to 0.32 µs | 0.6 ms |
 
-## Why it is slow
+### Backends (release, 24 000 bunnies)
 
-### 1. `Draw.quad` does far too much per quad (debug and release)
+| Backend | FPS | Submit |
+| --- | ---: | ---: |
+| Vulkan | 219 | 1.35 ms |
+| DX12 | 199 | 1.9 ms |
+| GL | 120 | 5.0 ms |
 
-`DrawQuad::draw_in` (`hexga_engine_core/src/graphics/draw/common.rs`) calls the renderer 4 times:
+### Where the time of a quad goes now (release)
 
-1. **`textures()`** saves the current textures. It clones `SampledTextures`: 4 `Option<TextureSampled>`, with reference-count increments.
-2. **`set_textures(...)`** binds the quad's textures. In `ImmediateRenderBuilder`, every setter goes through `map_draw_param`, which:
-   - clones the whole `DrawParam` (camera matrix, viewport, scissor, the 4 textures, the shader `Arc`, the render target `Arc`, the shader params);
-   - changes one field;
-   - compares the whole `DrawParam` with `==`;
-   - drops the old copy.
-3. **`geometry_indexed(...)`** adds the vertices. `ensure_immediate_draw_call` clones the `DrawParam` again, only to compare it with the parameters of the last draw call.
-4. **`set_textures(previous)`** restores the textures, with another full clone and comparison.
+- About 4 ns: the `Rect2` of the bunny.
+- About 43 ns: building and dropping the `DrawQuad`. `with_texture(&bunny)` clones the texture handle (an `Arc`), and the drop releases it: 2 atomic operations.
+- About 80 ns: drawing it. Its textures are compared with the ones of the last draw call, then its 4 vertices of 60 bytes (4 uv slots) and 6 indices are added.
+- 10 to 25 ns more without `Draw.batch`: the lock of `GRAPHICS`.
 
-On top of that, each of these calls goes through the `Draw` singleton, which locks the `GRAPHICS` mutex: 4 lock/unlock per quad.
+In debug, the same quad costs about 300 ns, most of it (about 260 ns) in the drawing.
 
-Per quad, that adds up to:
+## What changed
 
-- about 3 full `DrawParam` clones;
-- about 4 deep comparisons;
-- about 20 to 30 atomic reference-count operations;
-- 4 mutex locks;
-- 4 vertices of 60 bytes, each with 4 uv slots that are computed even though the bunny uses one texture.
+Numbered like the original plan. The API is used the same way: `Draw.quad(...)` works like before, and `Draw.batch` is new.
 
-None of it is needed when nothing changes, which is the case for every bunny after the first.
+1. **Build profiles** (workspace `Cargo.toml`):
+   - The dependencies are at `opt-level = 2` (`[profile.dev.package."*"]`): wgpu and naga validate and encode every frame.
+   - The workspace crates are at `opt-level = 1` (`[profile.dev]`). Debug assertions and overflow checks stay on. The dev profile already kept only line tables (no variables). Stepping through optimized code is less precise.
+   - Switching costs one rebuild of everything (the hexga crates alone took about 1 minute here), and builds from scratch are slower. Incremental builds are not: after a real edit in `hexga_engine_core`, the bunny mark rebuilds in about 6 s at both `opt-level = 0` and `1`.
+   - `wasm-dev` inherits both. Uncomment its `opt-level = 0` to debug the web build without optimizations.
+   - These profiles only apply inside this workspace. A game in its own workspace gets the same speed with:
+     ```toml
+     [profile.dev]
+     opt-level = 1
 
-### 2. The hexga code is very slow without optimizations (debug)
+     [profile.dev.package."*"]
+     opt-level = 2
+     ```
+2. **Setters that don't clone** (`ImmediateRenderBuilder`): a setter compares the one field it changes, and changes it in place when it differs. Setting a parameter to its current value, or restoring it, keeps the current draw call.
+3. **A dirty flag**: the setters mark the parameters as changed. While nothing changed, new geometry joins the last draw call without comparing or cloning the `DrawParam`, which is cloned once per draw call.
+4. **One lock per draw**: `Draw.draw(&drawable)` locks `GRAPHICS` once, and `Draw.batch` locks it once for a whole loop:
+   ```rust
+   Draw.batch(|draw| {
+       for bunny in &bunnies {
+           draw.quad(DrawQuad::new(bunny.rect, bunny.color).with_texture(&texture));
+       }
+   });
+   ```
+   Every `Draw` call inside the closure uses the same lock, nested batches included. `examples/bunny_mark.rs` uses it.
+5. **A quad path without save and restore**: `MeshExtendTextured::geometry_indexed_with_textures(textures, vertices, indices)` adds geometry drawn with its own textures. They are compared by reference with the textures of the last draw call (`Texture` equality checks the pointer first).
+   - A `DrawQuad` is one call, and its vertices come from plain, non-generic code (`DrawQuad::vertices`): fast even without optimizations.
+   - Ellipses and lines use it too, without texture.
+6. **A compact vertex**: not done, to keep the 4 textures.
+7. **Reused GPU memory**:
+   - The uniforms of the draw calls are in one buffer, read with dynamic offsets through one bind group. They are written once per frame, and the bind group is recreated only when the buffer grows. Before, each draw call created a buffer and a bind group every frame.
+   - `GVec::reset` (the upload of the vertices and indices) no longer copies the old content when it grows.
+   - `BitPattern::ALWAYS_VALID` (`hexga_bit`): viewing the vertices as bytes no longer checks each byte. In debug, that check cost about 5 ms per frame at 6 000 bunnies.
+8. **Faster backends**:
+   - `gpu_backend_vulkan`, `gpu_backend_dx12` and `gpu_backend_metal` are enabled by default, next to `gpu_backend_gles`.
+   - `GpuBackendFlags::default()` is `Primary | Secondary` in every build: Vulkan, DX12, Metal or WebGPU first, then GL as the fallback.
+   - The surface uses an sRGB format on every backend, like the pipelines.
+9. **Instanced sprites**: not done, because it is a new API. See [What could be next](#what-could-be-next).
 
-The math types are generic and built on traits and closures: `Vector` operations go through `Map`, array closures and conversion traits. At `-O0` nothing is inlined, so one `a + b * c` becomes dozens of function calls. The rendering code also leans on iterator chains and small trait methods.
+## Vsync
 
-Going from `-O0` to `opt-level = 1` makes `Draw.quad` 26 times faster (23.6 µs → 0.9 µs), and debug assertions and overflow checks stay on.
+On this machine, Vulkan presents with vsync by default (DX12 and GL didn't):
 
-Engines like macroquad stay usable in debug partly because their hot path is plain, non-generic code (push 4 vertices into a `Vec`). Hexga's hot path pays for its abstractions at every call.
+- the FPS can't go above the refresh rate of the screen: the bunny mark shows 60 FPS on a 60 Hz screen;
+- `graphics/end_frame` includes the wait for the screen;
+- the title of the bunny mark still shows the time to draw.
 
-### 3. The dependencies are compiled without optimizations (debug)
+The old numbers could go above 60 FPS because GL wasn't capped. The present mode can't be chosen yet.
 
-`[profile.dev.package."*"]` has `opt-level` commented out, so wgpu, naga and wgpu-hal run unoptimized, validation included. Turning them on alone takes the submit from 46.6 ms to 9.2 ms.
+## What could be next
 
-### 4. The submit work grows with the quads (debug and release)
+- **Instanced sprites** (step 9 of the plan): a `Draw.sprites(&[Sprite])` path, with one instance of about 32 bytes per sprite drawn on a shared quad. It is the biggest remaining gain for many similar sprites, as a new, optional API next to `Draw.quad`.
+- **A compact vertex** (step 6): about 24 bytes instead of 60 for the draws with one texture, if the 4 texture slots can become optional.
+- **Borrowed textures** in `DrawQuad` would remove the reference counting of each quad (part of the 43 ns of building it), at the cost of a lifetime in the type.
+- **A vsync setting**: choosing the present mode.
 
-- **Upload:** all the geometry is uploaded every frame. That is 240 bytes per quad (60-byte vertices, because of 4 uv slots), about 5.8 MB per frame for 24 000 bunnies.
-- **Uniforms:** each draw call creates a new uniform buffer and bind group every frame. This doesn't matter for the bunny mark (1 draw call), but it adds up with many state changes.
-- **Backend:** GL through wgpu is the slowest path on Windows. DX12 and Vulkan are not enabled by default.
+## Why it was slow
 
-## Plan: faster without changing how the API is used
-
-Ordered by gain for the effort. Steps 1 to 4 change no public API.
-
-1. **Build profile (no code).**
-   - In the workspace `Cargo.toml`, uncomment `opt-level = 2` under `[profile.dev.package."*"]`.
-   - Optionally add `opt-level = 1` to `[profile.dev]`.
-
-   Measured above: debug goes from 14 to 192 FPS at 1 500 bunnies, with assertions kept. The costs are a slower first build of the dependencies, and a debugger that steps less precisely through optimized code.
-2. **Setters that don't clone (`ImmediateRenderBuilder`).**
-   - Replace `map_draw_param` (clone, change, compare, replace) with "compare the one field, and if it differs, close the current draw call and change it in place".
-   - Example: `set_textures` compares `params.last().textures` with the new value by reference. Nothing is cloned when it's equal.
-3. **A "dirty" flag instead of comparing on each draw.**
-   - The setters mark the parameters as changed.
-   - `ensure_immediate_draw_call` appends to the last draw call while nothing changed: no clone, no comparison.
-   - The `DrawParam` is cloned once per draw call, not per quad.
-4. **One lock per draw instead of one per call.**
-   - `Draw.draw(&drawable)` (and `Draw.quad`) locks `GRAPHICS` once and runs `draw_in` on the locked `Graphics`, instead of each inner call locking again.
-   - Add a scope for loops: `Draw.batch(|draw| for b in &bunnies { draw.quad(...) })`.
-   - Alternative: drawing is single-threaded, so `GRAPHICS` could be a thread-local `RefCell`. Borrowing a `RefCell` costs about 1 ns, against about 20 ns for a mutex lock.
-5. **A quad path without save and restore.** `DrawQuad::draw_in` could call a renderer method that adds geometry with its textures (for example `geometry_with_textures(&textures, &vertices, &indices)`). The renderer then only switches the draw call when the textures differ. This removes the 2 extra `set_textures` per quad.
-6. **A compact vertex for single-texture draws.** For example: position, color as `u8x4`, and one uv, about 24 bytes instead of 60. That is 2.5 times less to write and upload, and the uv loop over 4 slots disappears.
-7. **Reused GPU memory.**
-   - Keep the vertex, index and uniform buffers between frames and grow them only when needed (`queue.write_buffer`).
-   - Pool the per-draw-call uniform bind groups.
-8. **Faster backends.** Enable `gpu_backend_dx12` (Windows) and `gpu_backend_vulkan` by default, keeping GL as the fallback.
-9. **Instanced sprites (new, optional API).**
-   - Add a `Draw.sprites(&[Sprite])` or `SpriteBatch` path. Each sprite is one instance of about 32 bytes (rect, uv rect, color), drawn on a shared unit quad.
-   - The CPU only copies the slice: 24 000 sprites are 768 KB per frame, and 100 000+ sprites become reachable.
-   - `Draw.quad` stays as the simple immediate-mode API, and this becomes the fast path for many similar sprites.
-
-Expected result after steps 2 to 5: `Draw.quad` should go from about 500 ns to tens of ns in release, so 24 000 bunnies would take a few ms of recording instead of 12 ms. Debug improves by the same factor. Step 1 is the biggest debug gain, and it is available now.
+- `Draw.quad` saved, changed and restored the textures around each quad. Per quad, even when nothing changed, that was about 3 clones of the whole `DrawParam`, 4 deep comparisons, 20 to 30 reference-count operations and 4 mutex locks.
+- The generic hexga code is very slow without optimizations: the math types are built on traits and closures, so at `-O0` one `a + b * c` on vectors is dozens of function calls.
+- The dependencies (wgpu, naga) were not optimized in debug, validation included.
+- The submit created a uniform buffer and a bind group per draw call every frame, checked each byte of the vertices in debug, and ran on GL, the slowest backend on Windows.
 
 ## How to measure
 
@@ -106,3 +115,4 @@ Expected result after steps 2 to 5: `Draw.quad` should go from about 500 ns to t
   - `timeline.html`: open it in a browser; zoom with the wheel, drag to move, and a summary of each zone;
   - `samples.tsv`: the raw samples.
 - The engine profiles each event, plus `graphics/begin_frame` and `graphics/end_frame`. App code can add its own zones with `Profiler.scope_with(ZoneName::Borrowed("game/physics"), |_| ...)`.
+- `WGPU_BACKEND=dx12` (or `vulkan`, `metal`, `gl`) chooses the backend without changing the code, to compare them.

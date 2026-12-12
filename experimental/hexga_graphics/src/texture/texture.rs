@@ -341,7 +341,7 @@ mod tests {
     use super::*;
     use hexga::image::ImageOf;
     use hexga::packing::PackError;
-    use crate::test_gpu::init_noop_gpu as init_gpu;
+    use hexga_wgpu::experimental::init_noop_gpu as init_gpu;
 
     fn overlap(a: Rect2i, b: Rect2i) -> bool {
         a.pos.x < b.pos.x + b.size.x && b.pos.x < a.pos.x + a.size.x && a.pos.y < b.pos.y + b.size.y && b.pos.y < a.pos.y + a.size.y

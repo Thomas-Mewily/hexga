@@ -743,7 +743,7 @@ mod tests {
     #[cfg(feature = "gpu_backend_noop")]
     #[test]
     fn textured_geometry_joins_the_last_draw_call_while_its_textures_are_the_same() {
-        crate::test_gpu::init_noop_gpu();
+        hexga_wgpu::experimental::init_noop_gpu();
         let a = TextureSampled::from(crate::texture::Texture::<RgbaU8>::new(vec2i(2, 2)));
         let b = TextureSampled::from(crate::texture::Texture::<RgbaU8>::new(vec2i(3, 3)));
         let mut builder = <ImmediateRenderBuilder>::default();

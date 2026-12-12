@@ -7,7 +7,7 @@ pub use hexga_engine_core::graphics::draw::*;
 pub trait DrawableExt: Drawable {
     /// Draws with [`Draw`].
     fn draw(&self) {
-        self.draw_in(&mut Draw)
+        Draw.draw(self)
     }
 }
 impl<T: Drawable + ?Sized> DrawableExt for T {}

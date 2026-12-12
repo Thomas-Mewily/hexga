@@ -1,93 +1,160 @@
 use super::*;
+use crate::guard::GuardedMut;
+use std::cell::RefCell;
 
 singleton_zst!(
     /// Draws in the current frame, in immediate mode: meshes, with a camera, matrix, viewport, scissor, texture...
+    ///
+    /// Each call locks the graphics: draw many things in a [`Draw::batch`] to lock them once.
     pub struct Draw;
 );
 
+/// The graphics, locked.
+type GraphicsGuard = <SingletonOptionMutex<Graphics> as GuardedMut<Graphics>>::GuardMut<'static>;
+
+thread_local! {
+    /// The graphics locked by the [`Draw::batch`] running on this thread: the [`Draw`] calls of this thread use them.
+    static BATCH: RefCell<Option<GraphicsGuard>> = const { RefCell::new(None) };
+}
+
 impl Draw {
-    /// Draws a value using the current immediate renderer.
+    /// Draws a value using the current immediate renderer, in a [`Self::batch`]: the graphics are locked once.
     pub fn draw<D: Drawable + ?Sized>(&mut self, drawable: &D) {
-        drawable.draw_in(self);
+        self.batch(|draw| drawable.draw_in(draw));
+    }
+
+    /// Draws with the graphics locked once for the whole closure, instead of once for each call: for many draws.
+    ///
+    /// Inside, `draw` and [`Draw`] are the same: both draw in the batch.
+    ///
+    /// ```ignore
+    /// Draw.batch(|draw| {
+    ///     for bunny in &bunnies {
+    ///         draw.quad(DrawQuad::new(bunny.rect, bunny.color).with_texture(&texture));
+    ///     }
+    /// });
+    /// ```
+    ///
+    /// The other threads that draw wait for the end of the batch.
+    pub fn batch<O>(&mut self, f: impl FnOnce(&mut Draw) -> O) -> O {
+        if BATCH.with_borrow(Option::is_some) {
+            // Already in a batch.
+            return f(self);
+        }
+        /// Unlocks the graphics at the end of the batch, even if it panics.
+        struct EndBatch;
+        impl Drop for EndBatch {
+            fn drop(&mut self) {
+                drop(BATCH.take());
+            }
+        }
+        BATCH.set(Some(GRAPHICS.get_mut()));
+        let _end = EndBatch;
+        f(self)
+    }
+
+    /// Runs `f` with the graphics: the ones of the running [`Self::batch`], else locked for the call.
+    fn with<O>(f: impl FnOnce(&mut Graphics) -> O) -> O {
+        BATCH.with_borrow_mut(|batch| match batch {
+            Some(graphics) => f(graphics),
+            None => f(&mut GRAPHICS.get_mut()),
+        })
     }
 }
 
 impl SingletonEmptyStruct for Draw {
     fn is_init() -> bool {
-        GRAPHICS.try_get_mut().is_ok()
+        // Locked by this thread when it is in a batch.
+        BATCH.with_borrow(Option::is_some) || GRAPHICS.try_get_mut().is_ok()
     }
 }
 
 impl MeshExtend for Draw {
     fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
-        GRAPHICS.get_mut().extend_indexed(vertex, index)
+        Self::with(|g| g.extend_indexed(vertex, index))
     }
     fn geometry_indexed(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) {
-        GRAPHICS.get_mut().geometry_indexed(vertex, index);
+        Self::with(|g| g.geometry_indexed(vertex, index))
+    }
+}
+
+impl MeshExtendTextured for Draw {
+    fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
+        Self::with(|g| g.geometry_indexed_with_textures(textures, vertex, index))
     }
 }
 
 impl MeshRenderer for Draw {
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
-        GRAPHICS.get_mut().draw_mesh(mesh);
+        Self::with(|g| {
+            g.draw_mesh(mesh);
+        });
         self
     }
 }
 
 impl SetDrawParam for Draw {
     fn set_draw_param(&mut self, param: DrawParam) -> &mut Self {
-        GRAPHICS.get_mut().set_draw_param(param);
+        Self::with(|g| {
+            g.set_draw_param(param);
+        });
         self
     }
 }
 impl GetDrawParam for Draw {
     fn draw_param(&self) -> DrawParam {
-        GRAPHICS.get_mut().draw_param()
+        Self::with(|g| g.draw_param())
     }
 }
 
 impl GetMatrix<float, 4, 4> for Draw {
     fn matrix(&self) -> Matrix<float, 4, 4> {
-        GRAPHICS.get_mut().matrix()
+        Self::with(|g| g.matrix())
     }
 }
 impl SetMatrix<float, 4, 4> for Draw {
     fn set_matrix(&mut self, matrix: Matrix<float, 4, 4>) -> &mut Self {
-        GRAPHICS.get_mut().set_matrix(matrix);
+        Self::with(|g| {
+            g.set_matrix(matrix);
+        });
         self
     }
 }
 
 impl GetCamera for Draw {
     fn have_depth(&self) -> bool {
-        GRAPHICS.get_mut().have_depth()
+        Self::with(|g| g.have_depth())
     }
 }
 impl SetCamera for Draw {
     fn set_camera(&mut self, camera: Camera) -> &mut Self {
-        GRAPHICS.get_mut().set_camera(camera);
+        Self::with(|g| {
+            g.set_camera(camera);
+        });
         self
     }
 }
 
 impl GetPosition for Draw {
     fn pos(&self) -> Vec3 {
-        GRAPHICS.get_mut().pos()
+        Self::with(|g| g.pos())
     }
 }
 impl SetPosition for Draw {
     fn set_pos(&mut self, pos: Vec3) -> bool {
-        GRAPHICS.get_mut().set_pos(pos)
+        Self::with(|g| g.set_pos(pos))
     }
 }
 impl GetScale for Draw {
     fn scale(&self) -> Vec3 {
-        GRAPHICS.get_mut().scale()
+        Self::with(|g| g.scale())
     }
 }
 impl SetScale for Draw {
     fn set_scale(&mut self, scale: Vec3) -> &mut Self {
-        GRAPHICS.get_mut().set_scale(scale);
+        Self::with(|g| {
+            g.set_scale(scale);
+        });
         self
     }
 }
@@ -98,7 +165,7 @@ where
 {
     type Output = <Graphics as Push<T>>::Output;
     fn push(&mut self, value: T) -> Self::Output {
-        GRAPHICS.get_mut().push(value)
+        Self::with(|g| g.push(value))
     }
 }
 impl<Output: ?Sized> Collection<Output> for Draw
@@ -125,19 +192,19 @@ where
 }
 impl Dup<Matrix<float, 4, 4>> for Draw {
     fn dup(&mut self) -> bool {
-        Dup::<Matrix<float, 4, 4>>::dup(&mut *GRAPHICS.get_mut())
+        Self::with(|g| Dup::<Matrix<float, 4, 4>>::dup(g))
     }
 }
 
 impl Dup<Scissor> for Draw {
     fn dup(&mut self) -> bool {
-        Dup::<Scissor>::dup(&mut *GRAPHICS.get_mut())
+        Self::with(|g| Dup::<Scissor>::dup(g))
     }
 }
 
 impl Dup<Viewport> for Draw {
     fn dup(&mut self) -> bool {
-        Dup::<Viewport>::dup(&mut *GRAPHICS.get_mut())
+        Self::with(|g| Dup::<Viewport>::dup(g))
     }
 }
 
@@ -146,63 +213,77 @@ where
     Graphics: Pop<T>,
 {
     fn pop(&mut self) -> Option<T> {
-        GRAPHICS.get_mut().pop()
+        Self::with(|g| g.pop())
     }
 }
 
 impl RotateX for Draw {
     fn rotate_x(&mut self, angle: Angle) -> &mut Self {
-        GRAPHICS.get_mut().rotate_x(angle);
+        Self::with(|g| {
+            g.rotate_x(angle);
+        });
         self
     }
 }
 impl RotateY for Draw {
     fn rotate_y(&mut self, angle: Angle) -> &mut Self {
-        GRAPHICS.get_mut().rotate_y(angle);
+        Self::with(|g| {
+            g.rotate_y(angle);
+        });
         self
     }
 }
 impl RotateZ for Draw {
     fn rotate_z(&mut self, angle: Angle) -> &mut Self {
-        GRAPHICS.get_mut().rotate_z(angle);
+        Self::with(|g| {
+            g.rotate_z(angle);
+        });
         self
     }
 }
 
 impl GetViewport for Draw {
     fn viewport(&self) -> Viewport {
-        GRAPHICS.get_mut().viewport()
+        Self::with(|g| g.viewport())
     }
 }
 impl SetViewport for Draw {
     fn set_viewport(&mut self, viewport: Viewport) -> &mut Self {
-        GRAPHICS.get_mut().set_viewport(viewport);
+        Self::with(|g| {
+            g.set_viewport(viewport);
+        });
         self
     }
 }
 impl GetScissor for Draw {
     fn scissor(&self) -> Scissor {
-        GRAPHICS.get_mut().scissor()
+        Self::with(|g| g.scissor())
     }
 }
 impl SetScissor for Draw {
     fn set_scissor(&mut self, scissor: Scissor) -> &mut Self {
-        GRAPHICS.get_mut().set_scissor(scissor);
+        Self::with(|g| {
+            g.set_scissor(scissor);
+        });
         self
     }
 }
 impl GetOptionalTexture for Draw {
     fn textures(&self) -> SampledTextures {
-        GRAPHICS.get_mut().textures()
+        Self::with(|g| g.textures())
     }
 }
 impl SetOptionalTexture for Draw {
     fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
-        GRAPHICS.get_mut().set_textures(textures);
+        Self::with(|g| {
+            g.set_textures(textures);
+        });
         self
     }
     fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
-        GRAPHICS.get_mut().set_texture_at(index, texture);
+        Self::with(|g| {
+            g.set_texture_at(index, texture);
+        });
         self
     }
 }
@@ -220,59 +301,91 @@ impl SetBackgroundColor for Draw
 
 impl GetOptionalSampler for Draw {
     fn sampler(&self) -> Option<Sampler> {
-        GRAPHICS.get_mut().sampler()
+        Self::with(|g| g.sampler())
     }
 }
 impl SetOptionalSampler for Draw {
     fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
-        GRAPHICS.get_mut().set_sampler(sampler);
+        Self::with(|g| {
+            g.set_sampler(sampler);
+        });
         self
     }
 }
 
 impl GetOptionalShader for Draw {
     fn shader(&self) -> Option<Shader> {
-        GRAPHICS.get_mut().shader()
+        Self::with(|g| g.shader())
     }
     fn shader_params(&self) -> ShaderParams {
-        GRAPHICS.get_mut().shader_params()
+        Self::with(|g| g.shader_params())
     }
 }
 impl SetOptionalShader for Draw {
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
-        GRAPHICS.get_mut().set_shader(shader);
+        Self::with(|g| {
+            g.set_shader(shader);
+        });
         self
     }
     fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
-        GRAPHICS.get_mut().set_shader_params(params);
+        Self::with(|g| {
+            g.set_shader_params(params);
+        });
         self
     }
 }
 
 impl GetRenderTarget for Draw {
     fn render_target(&self) -> Option<RenderTarget> {
-        GRAPHICS.get_mut().render_target()
+        Self::with(|g| g.render_target())
     }
 }
 impl SetRenderTarget for Draw {
     fn set_render_target(&mut self, target: impl Into<Option<RenderTarget>>) -> &mut Self {
-        GRAPHICS.get_mut().set_render_target(target);
+        Self::with(|g| {
+            g.set_render_target(target);
+        });
         self
     }
 }
 impl ClearRenderTarget for Draw {
     fn clear_target(&mut self, color: Color) -> &mut Self {
-        GRAPHICS.get_mut().clear_target(color);
+        Self::with(|g| {
+            g.clear_target(color);
+        });
         self
     }
 }
 
 impl GetRenderState for Draw {
-    fn render_state(&self) -> RenderState { GRAPHICS.get_mut().render_state() }
+    fn render_state(&self) -> RenderState {
+        Self::with(|g| g.render_state())
+    }
 }
 impl SetRenderState for Draw {
-    fn set_render_state(&mut self, state: RenderState) -> &mut Self { GRAPHICS.get_mut().set_render_state(state); self }
-    fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self { GRAPHICS.get_mut().set_blend_mode(mode); self }
-    fn set_depth_test(&mut self, test: DepthTest) -> &mut Self { GRAPHICS.get_mut().set_depth_test(test); self }
-    fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { GRAPHICS.get_mut().set_cull_mode(mode); self }
+    fn set_render_state(&mut self, state: RenderState) -> &mut Self {
+        Self::with(|g| {
+            g.set_render_state(state);
+        });
+        self
+    }
+    fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self {
+        Self::with(|g| {
+            g.set_blend_mode(mode);
+        });
+        self
+    }
+    fn set_depth_test(&mut self, test: DepthTest) -> &mut Self {
+        Self::with(|g| {
+            g.set_depth_test(test);
+        });
+        self
+    }
+    fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self {
+        Self::with(|g| {
+            g.set_cull_mode(mode);
+        });
+        self
+    }
 }

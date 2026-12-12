@@ -101,7 +101,7 @@ impl Graphics {
             self.immediate.render.geometry.build_in_option(&mut self.immediate_mesh);
         }
 
-        let uniforms: Vec<_> = self.immediate.render.draw_call.iter().map(|dc| self.render.draw_uniform(dc)).collect();
+        self.render.write_draw_uniforms(&self.immediate.render.draw_call);
 
         let mut encoder = Gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
         self.render.begin_frame();
@@ -152,7 +152,7 @@ impl Graphics {
                 if dc.target != target || matches!(dc.geometry, DrawGeometry::Clear(_)) {
                     break;
                 }
-                let uniform = &uniforms[next];
+                let uniform = next;
                 next += 1;
 
                 let viewport = max_viewport.intersect_or_empty(dc.viewport.area);
@@ -169,7 +169,8 @@ impl Graphics {
 
                 rpass.set_pipeline(&self.render.pipeline(dc.render_state, dc.shader.as_ref(), format));
                 rpass.set_bind_group(0, self.render.texture_bind_group(&dc.textures, dc.sampler), &[]);
-                rpass.set_bind_group(1, uniform, &[]);
+                let (uniforms, offset) = self.render.draw_uniform(uniform);
+                rpass.set_bind_group(1, uniforms, &[offset]);
                 rpass.set_viewport(
                     viewport.pos.x as f32 + origin.x as f32,
                     viewport.pos.y as f32 + origin.y as f32,
@@ -234,6 +235,12 @@ impl MeshExtend for Graphics {
     }
     fn geometry_indexed(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) {
         self.immediate.geometry_indexed(vertex, index);
+    }
+}
+
+impl MeshExtendTextured for Graphics {
+    fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
+        self.immediate.geometry_indexed_with_textures(textures, vertex, index);
     }
 }
 
