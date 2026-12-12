@@ -4,6 +4,8 @@ Theses crates are currently in **beta** and **experimental**.
 They are subject to **breaking changes** in future releases.
 Use them at your own risk, and keep in mind that the API may change in future versions.
 
+Licensed under MIT OR Apache-2.0.
+
 ## Rust toolchain
 
 Allocator trait implementations require stable Rust 1.100 or later. 

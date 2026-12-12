@@ -30,6 +30,20 @@ TL;DR: Mostly handwritten with selective AI help for boilerplate and complex mac
 
 Update 26/11/2026:
 
-I started using AI a bit. Recently I had some massive but dummy/straightforward refactoring to do (mainly after modifying the collection trait, which introduced over 900 errors in multiple crates). I tried to refactor it manually for an hour and a half, got bored because it was trivial, and asked AI to do it.
+I started using AI a bit lattely. Recently I had some massive but dummy/straightforward refactoring to do (mainly after modifying the collection trait, which introduced over 900 errors in multiple crates). I tried to refactor it manually for an hour and a half, got bored because it was trivial, and asked AI to do it.
 
 I still review piece of code it produces and edit it again as many time as needed, because I care about architecture, how different pieces of code fit/glue and interact together, and how the code will be used by user.
+
+I have started to use AI to impl some of my idea quicker. Generally at most I'm still making every traits and design how the global api should be used, and then I ask AI to impl some details about it.
+
+Example, I designed the spatial API (maybe 2-3 time from scratch) that work for spatial acceleration structure (like grid, quad tree/octree...) in an uniform way. Those struct have a lot of common and sometime different behavior:
+- Query element inside a rectangle, either by 
+    - reference (trait `ISpatialView`), 
+    - reference mut (trait `ISpatialViewMut`, but only mutate the data, not the position/hitbox)
+    - reference move (trait `ISpatialViewMove`, data + the position/hitbox.)
+- Iterate for the nearest (still by reference, reference mut, reference mot)...
+- The structure used for spatial acceleration is an impl details (should support, query, inserting entity, removing/moving them...)
+
+I also made the hexga_math (aldo designed 3 or 4 time from the ground up) that expose N dimensions generic vector, rectangle, grid...
+
+I know I want to support quadtree/octree (named TreeBi, because this name is N dimension friendly, each axis is splitted in 2) and other well know acceleration structure, so I asked AI to impl those, while also iterating manually on the AI design (like to impose a policy for grid for ex.)
