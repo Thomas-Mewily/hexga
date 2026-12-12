@@ -469,12 +469,12 @@ impl InputState {
     }
 }
 
-// gilrs: native platforms only (no wasm backend).
+// gilrs: on the web, it reads the Gamepad API of the browser.
 
-#[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+#[cfg(feature = "gamepad")]
 pub(crate) struct InternalGamepads(gilrs::Gilrs);
 
-#[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+#[cfg(feature = "gamepad")]
 impl InternalGamepads {
     /// `None` if gilrs can't start: the app runs without gamepads.
     pub(crate) fn new() -> Option<Self> {
@@ -495,7 +495,7 @@ impl InternalGamepads {
     }
 }
 
-#[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+#[cfg(feature = "gamepad")]
 impl GamepadEvent {
     fn from_gilrs(event: gilrs::Event) -> Option<Self> {
         let id = GamepadID::from(event.id);
@@ -522,14 +522,14 @@ impl GamepadEvent {
     }
 }
 
-#[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+#[cfg(feature = "gamepad")]
 impl From<gilrs::GamepadId> for GamepadID {
     fn from(id: gilrs::GamepadId) -> Self {
         Self(usize::from(id))
     }
 }
 
-#[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+#[cfg(feature = "gamepad")]
 impl From<gilrs::Button> for GamepadButton {
     fn from(button: gilrs::Button) -> Self {
         use gilrs::Button as B;
@@ -558,7 +558,7 @@ impl From<gilrs::Button> for GamepadButton {
     }
 }
 
-#[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+#[cfg(feature = "gamepad")]
 impl From<gilrs::Axis> for GamepadAxis {
     fn from(axis: gilrs::Axis) -> Self {
         use gilrs::Axis as A;

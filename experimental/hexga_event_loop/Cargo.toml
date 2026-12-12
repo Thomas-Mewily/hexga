@@ -59,13 +59,10 @@ winit = "0.30.11"
 copypasta = "0.10.2"
 subsecond = { version = "0.7.0-alpha.3", optional = true }
 dioxus-devtools = { version = "0.7.0-alpha.1", optional = true }
+# Gamepads, through `gamepad`.
+gilrs = { version = "0.11.2", optional = true }
 
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2"
-
-
-# Gamepads, through `gamepad`. gilrs has no wasm backend.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-gilrs = { version = "0.11.2", optional = true }

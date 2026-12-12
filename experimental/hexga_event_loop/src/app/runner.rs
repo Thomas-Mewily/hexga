@@ -496,9 +496,9 @@ where
             },
             proxy,
             param,
-            #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+            #[cfg(feature = "gamepad")]
             gamepads: crate::input::InternalGamepads::new(),
-            #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+            #[cfg(feature = "gamepad")]
             gamepad_events: Vec::new(),
         };
 
@@ -534,10 +534,10 @@ where
     proxy: AppProxy<CustomEvent>,
     param: EventLoopParam,
     /// `None` when gilrs can't start.
-    #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+    #[cfg(feature = "gamepad")]
     gamepads: Option<crate::input::InternalGamepads>,
     /// Empty between two polls, kept to reuse its allocation.
-    #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+    #[cfg(feature = "gamepad")]
     gamepad_events: Vec<crate::input::GamepadEvent>,
 }
 
@@ -711,7 +711,7 @@ where
     CustomEvent: AsyncEvent,
 {
     /// Sends the gamepad events received since the last poll, before the update.
-    #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+    #[cfg(feature = "gamepad")]
     fn poll_gamepads(&mut self, active: &WinitEventLoopActive) {
         let Some(gamepads) = &mut self.gamepads else {
             return;
@@ -745,7 +745,7 @@ where
     }
 
     fn about_to_wait(&mut self, active: &WinitEventLoopActive) {
-        #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
+        #[cfg(feature = "gamepad")]
         self.poll_gamepads(active);
 
         let time = Time::since_launch();
