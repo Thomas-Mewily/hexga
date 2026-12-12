@@ -100,4 +100,27 @@ mod tests {
         assert_eq!(serde_json::to_string(&Kebab::DPadUp).unwrap(), r#""d-pad-up""#);
         assert_eq!(serde_json::to_string(&KebabFlags::DPadUp).unwrap(), r#"{"d-pad-up":true}"#);
     }
+
+    #[bit_index([u16; 3])]
+    enum Wide {
+        Super,
+        Fn = 16,
+        Match = 40,
+    }
+
+    #[test]
+    fn flags_of_several_words() {
+        let flags = Wide::Super | Wide::Match;
+        // Names that are keywords in lowercase.
+        let json = serde_json::to_string(&flags).unwrap();
+        assert_eq!(json, r#"{"super":true,"fn":false,"match":true}"#);
+        assert_eq!(serde_json::from_str::<WideFlags>(&json).unwrap(), flags);
+
+        // The same bytes as the array.
+        let binary = postcard::to_stdvec(&flags).unwrap();
+        assert_eq!(binary, postcard::to_stdvec(&flags.bits()).unwrap());
+        assert_eq!(postcard::from_bytes::<WideFlags>(&binary).unwrap(), flags);
+        let unknown_bit = postcard::to_stdvec(&[0u16, 2, 0]).unwrap();
+        assert!(postcard::from_bytes::<WideFlags>(&unknown_bit).is_err());
+    }
 }

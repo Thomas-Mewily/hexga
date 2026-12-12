@@ -1358,9 +1358,11 @@ name = "hexga_bit_flags"
 version = "0.0.12-beta.2"
 dependencies = [
  "heck",
+ "hexga_bit_set",
  "hexga_map_on",
  "hexga_number",
  "postcard",
+ "proc-macro-crate",
  "proc-macro2",
  "quote",
  "serde",

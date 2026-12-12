@@ -26,7 +26,24 @@ The `#[bit_index]` macro interprets each enum variant as defining the position o
 - **Iteration:** iterate over the enabled bits or retrieve enum variants from a flag set.
 - **Serde Support:** Optional serialization/deserialization via the `serde` feature.
 - **Simple API:** Includes methods for insertion, remove, toggling bits...
+- **Big Enums:** The flags are a `BitSet` of [`hexga_bit_set`](https://crates.io/crates/hexga_bit_set), with as many words as needed.
 
+
+## Storage and `repr`
+
+The crate using the macro depends on `hexga_bit_set` (or on `hexga`): the flags are a `BitSet` of one unsigned integer
+(`u8`, `u16`, `u32`, `u64`), or of an array of them.
+
+| Written | Flags | `repr` of the enum |
+|---|---|---|
+| `#[bit_index(u32)]` | `BitSet<u32>` | `u32` |
+| `#[bit_index([u32; 4])]` | `BitSet<[u32; 4]>`, 128 bits | `u32` |
+| `#[bit_index]` with `#[repr(u16)]` | `u16`, or `[u16; N]` with as many words as needed | `u16` |
+| `#[bit_index]` | the smallest integer, or `[u64; N]` beyond 64 bits | the smallest one for the discriminants |
+
+A `#[repr]` written on the enum is kept, ex: `#[bit_index([u64; 5])]` with `#[repr(u16)]`.
+An explicit storage too small for the variants is a compile error, which gives the type to use.
+`bits()` is the integer with a single one, and the array with several.
 
 ## Example
 

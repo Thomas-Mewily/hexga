@@ -19,6 +19,8 @@
 //!
 //! - **Custom Discriminant Value:** Supports enums with explicit discriminants and non-contiguous values.
 //!
+//! - **Big Enums:** The flags are a `BitSet` of [`hexga_bit_set`](https://crates.io/crates/hexga_bit_set), with as many words as needed.
+//!
 //! - **Type Safe Flags:** The `Flags` structure contains only valid bit. Unused `enum` bit index will always be zero, when when calling not `!flags`.
 //!
 //!
@@ -64,6 +66,23 @@
 //! }
 //! ```
 //!
+//! ## Storage and `repr`
+//!
+//! The crate using the macro depends on `hexga_bit_set` (or on `hexga`): the flags are a `BitSet` of one unsigned integer
+//! (`u8`, `u16`, `u32`, `u64`), or of an array of them.
+//!
+//! | Written | Flags | `repr` of the enum |
+//! |---|---|---|
+//! | `#[bit_index(u32)]` | `BitSet<u32>` | `u32` |
+//! | `#[bit_index([u32; 4])]` | `BitSet<[u32; 4]>`, 128 bits | `u32` |
+//! | `#[bit_index]` with `#[repr(u16)]` | `u16`, or `[u16; N]` with as many words as needed | `u16` |
+//! | `#[bit_index]` | the smallest integer, or `[u64; N]` beyond 64 bits | the smallest one for the discriminants |
+//!
+//! A `#[repr]` written on the enum is kept, ex: `#[bit_index([u64; 5])]` with `#[repr(u16)]`.
+//! An explicit storage too small for the variants is a compile error, which gives the type to use.
+//!
+//! `bits()` is the integer with a single one, and the array with several.
+//!
 //! The generated code behind `#[bit_index]` will look like:
 //!
 //! ```ignore
@@ -81,28 +100,21 @@
 //! pub struct ColorFlags
 //! {
 //!     #[doc(hidden)]
-//!     _bits_do_not_use_it: u8,
+//!     _bits_do_not_use_it: hexga_bit_set::BitSet<u8>,
 //! }
 //!
 //! impl ColorFlags
 //! {
-//!     pub const Red   : Self = Self {
-//!         _bits_do_not_use_it: 1 << (Color::Red as u8),
-//!     };
-//!
+//!     pub const Red   : Self = ...; // bit 0
 //!     pub const Green : Self = ...;
 //!     pub const Blue  : Self = ...;
 //!     pub const Yellow: Self = ...;
 //!
-//!     pub const RedAndBlue: Self = Self {
-//!         _bits_do_not_use_it: (Color::Red.bits() | Self::Blue.bits()),
-//!     };
+//!     pub const RedAndBlue: Self = ...; // Color::Red.bits() | Self::Blue.bits()
 //!
 //!     pub const Purple: Self = ...;
 //!
-//!     pub const GreenAndYellowAndPurple: Self = Self {
-//!         _bits_do_not_use_it: ((Color::Yellow.bits() | Self::Purple.bits()) | Self::Green.bits()),
-//!     };
+//!     pub const GreenAndYellowAndPurple: Self = ...;
 //! }
 //! ```
 //!
@@ -135,7 +147,9 @@ extern crate proc_macro;
 
 use heck::ToSnakeCase;
 use proc_macro::TokenStream;
-use quote::{ToTokens, format_ident, quote};
+use proc_macro_crate::{FoundCrate, crate_name};
+use proc_macro2::{Literal, TokenStream as TokenStream2};
+use quote::{format_ident, quote};
 use syn::{Attribute, Ident, ItemEnum, LitStr, parse_macro_input};
 
 /// The derives the macro already adds to the enum.
@@ -183,7 +197,7 @@ fn rename(variant: &str, rule: &str) -> Option<String> {
 }
 
 /// The attributes of the enum to keep: all but `repr` and `serde` (emitted apart), without the derives the macro adds.
-fn kept_enum_attrs(attrs: &[Attribute]) -> syn::Result<Vec<proc_macro2::TokenStream>> {
+fn kept_enum_attrs(attrs: &[Attribute]) -> syn::Result<Vec<TokenStream2>> {
     let mut kept = Vec::new();
     for attr in attrs {
         if attr.path().is_ident("repr") || attr.path().is_ident("serde") {
@@ -202,99 +216,357 @@ fn kept_enum_attrs(attrs: &[Attribute]) -> syn::Result<Vec<proc_macro2::TokenStr
     Ok(kept)
 }
 
+/// The unsigned integers for the `repr` of the enum and the words of the flags, with their number of bits.
+const WORDS: [(&str, usize); 4] = [("u8", 8), ("u16", 16), ("u32", 32), ("u64", 64)];
+const EXPECTED_STORAGE: &str = "bit_index expects an unsigned integer or an array of them: `u8`, `u16`, `u32`, `u64` or `[u64; 4]`";
+
+fn word_bits(word: &Ident) -> Option<usize> {
+    WORDS.iter().find(|(name, _)| word == name).map(|&(_, bits)| bits)
+}
+
+/// The smallest unsigned integer with at least `bits` bits, or `u64`.
+fn smallest_word(bits: usize) -> Ident {
+    let name = WORDS.iter().find(|(_, word_bits)| bits <= *word_bits).map_or("u64", |&(name, _)| name);
+    format_ident!("{name}")
+}
+
+/// Whether `value` fits in an unsigned integer of `bits` bits.
+fn fits(value: usize, bits: usize) -> bool {
+    bits >= usize::BITS as usize || value >> bits == 0
+}
+
+/// What the flags are stored in, inside a `BitSet`: one integer, or an array of them.
+struct Storage {
+    /// An unsigned integer.
+    word: Ident,
+    /// `None` for a single `word`, else `[word; len]`.
+    len: Option<usize>,
+}
+
+impl Storage {
+    /// Words of `word`, as many as needed for `bits` bits.
+    fn of(word: Ident, bits: usize) -> Self {
+        let words = bits.div_ceil(word_bits(&word).expect("an unsigned integer"));
+        Self { word, len: (words > 1).then_some(words) }
+    }
+
+    /// The smallest integer with `bits` bits, or `u64` words.
+    fn default_for(bits: usize) -> Self {
+        Self::of(smallest_word(bits), bits)
+    }
+
+    /// The argument of the macro: `#[bit_index(u32)]` or `#[bit_index([u32; 4])]`.
+    fn parse(attr: TokenStream) -> syn::Result<Option<Self>> {
+        if attr.is_empty() {
+            return Ok(None);
+        }
+        let ty: syn::Type = syn::parse(attr)?;
+        let error = || syn::Error::new_spanned(&ty, EXPECTED_STORAGE);
+        let word = |ty: &syn::Type| match ty {
+            syn::Type::Path(path) => path.path.get_ident().filter(|ident| word_bits(ident).is_some()).cloned(),
+            _ => None,
+        };
+        match &ty {
+            syn::Type::Array(array) => {
+                let syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(len), .. }) = &array.len else {
+                    return Err(syn::Error::new_spanned(&array.len, "bit_index needs a literal array length"));
+                };
+                let len = len.base10_parse::<usize>()?;
+                let word = word(&array.elem).filter(|_| len > 0).ok_or_else(error)?;
+                Ok(Some(Self { word, len: Some(len) }))
+            }
+            _ => Ok(Some(Self { word: word(&ty).ok_or_else(error)?, len: None })),
+        }
+    }
+
+    /// The number of bits it holds.
+    fn bits(&self) -> usize {
+        self.len.unwrap_or(1).saturating_mul(word_bits(&self.word).expect("an unsigned integer"))
+    }
+
+    /// As written in Rust, ex: `[u64; 4]`.
+    fn name(&self) -> String {
+        match self.len {
+            None => self.word.to_string(),
+            Some(len) => format!("[{}; {len}]", self.word),
+        }
+    }
+
+    fn ty(&self) -> TokenStream2 {
+        let word = &self.word;
+        match self.len {
+            None => quote!(#word),
+            Some(len) => {
+                let len = Literal::usize_unsuffixed(len);
+                quote!([#word; #len])
+            }
+        }
+    }
+
+    /// The value with the bits `set` set to 1.
+    fn value(&self, set: impl IntoIterator<Item = usize>) -> TokenStream2 {
+        let word_bits = word_bits(&self.word).expect("an unsigned integer");
+        let mut words = vec![0u64; self.len.unwrap_or(1)];
+        for bit in set {
+            words[bit / word_bits] |= 1 << (bit % word_bits);
+        }
+        let words = words.into_iter().map(Literal::u64_unsuffixed);
+        match self.len {
+            None => quote!(#(#words)*),
+            Some(_) => quote!([#(#words),*]),
+        }
+    }
+
+    /// The private `const` operations on the storage: every other method is written with them.
+    fn operations(&self) -> TokenStream2 {
+        let ty = self.ty();
+        let word = &self.word;
+        let Some(len) = self.len else {
+            return quote! {
+                const fn __or(a: #ty, b: #ty) -> #ty { a | b }
+                const fn __and(a: #ty, b: #ty) -> #ty { a & b }
+                const fn __xor(a: #ty, b: #ty) -> #ty { a ^ b }
+                const fn __and_not(a: #ty, b: #ty) -> #ty { a & !b }
+                const fn __is_zero(a: #ty) -> bool { a == 0 }
+                const fn __count(a: #ty) -> usize { a.count_ones() as usize }
+                const fn __bit(index: usize) -> #ty { (1 as #word) << index }
+                /// The index of the lowest bit set to 1.
+                const fn __first(a: #ty) -> Option<usize> { if a == 0 { None } else { Some(a.trailing_zeros() as usize) } }
+            };
+        };
+        let len = Literal::usize_unsuffixed(len);
+        let zip = |name: &str, operation: TokenStream2| {
+            let name = format_ident!("{name}");
+            quote! {
+                const fn #name(mut a: #ty, b: #ty) -> #ty {
+                    let mut i = 0;
+                    while i < #len {
+                        a[i] = #operation;
+                        i += 1;
+                    }
+                    a
+                }
+            }
+        };
+        let or = zip("__or", quote!(a[i] | b[i]));
+        let and = zip("__and", quote!(a[i] & b[i]));
+        let xor = zip("__xor", quote!(a[i] ^ b[i]));
+        let and_not = zip("__and_not", quote!(a[i] & !b[i]));
+        quote! {
+            #or
+            #and
+            #xor
+            #and_not
+            const fn __is_zero(a: #ty) -> bool { Self::__first(a).is_none() }
+            const fn __count(a: #ty) -> usize {
+                let (mut i, mut count) = (0, 0);
+                while i < #len {
+                    count += a[i].count_ones() as usize;
+                    i += 1;
+                }
+                count
+            }
+            const fn __bit(index: usize) -> #ty {
+                let mut a: #ty = [0; #len];
+                a[index / <#word>::BITS as usize] = (1 as #word) << (index % <#word>::BITS as usize);
+                a
+            }
+            /// The index of the lowest bit set to 1.
+            const fn __first(a: #ty) -> Option<usize> {
+                let mut i = 0;
+                while i < #len {
+                    if a[i] != 0 {
+                        return Some(i * <#word>::BITS as usize + a[i].trailing_zeros() as usize);
+                    }
+                    i += 1;
+                }
+                None
+            }
+        }
+    }
+
+    /// The formatting of the bits, like an integer.
+    fn formats(&self, struct_name: &Ident) -> TokenStream2 {
+        let word = &self.word;
+        if self.len.is_none() {
+            let formats = ["Binary", "LowerHex", "UpperHex", "LowerExp", "UpperExp", "Octal"].map(|name| format_ident!("{name}"));
+            return quote! {
+                #(
+                    impl ::core::fmt::#formats for #struct_name {
+                        fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                            ::core::fmt::#formats::fmt(&self.bits(), f)
+                        }
+                    }
+                )*
+            };
+        }
+        // Several words: the highest one first, the others with all their digits.
+        let formats = [("Binary", "0b", "b", 1usize), ("LowerHex", "0x", "x", 4), ("UpperHex", "0x", "X", 4)].map(|(name, prefix, spec, digit_bits)| {
+            let name = format_ident!("{name}");
+            let first = format!("{{:{spec}}}");
+            let next = format!("{{:0width${spec}}}");
+            quote! {
+                impl ::core::fmt::#name for #struct_name {
+                    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                        let words = self.bits();
+                        let top = words.iter().rposition(|&word| word != 0).unwrap_or(0);
+                        let mut digits = ::std::format!(#first, words[top]);
+                        for word in words[..top].iter().rev() {
+                            digits += &::std::format!(#next, word, width = <#word>::BITS as usize / #digit_bits);
+                        }
+                        f.pad_integral(true, #prefix, &digits)
+                    }
+                }
+            }
+        });
+        quote! { #(#formats)* }
+    }
+}
+
+/// The `repr` written on the enum, if any.
+fn find_repr(attrs: &[Attribute]) -> syn::Result<Option<Ident>> {
+    let Some(attr) = attrs.iter().find(|attr| attr.path().is_ident("repr")) else {
+        return Ok(None);
+    };
+    let reprs = attr.parse_args_with(syn::punctuated::Punctuated::<Ident, syn::Token![,]>::parse_terminated);
+    match reprs.ok().filter(|reprs| reprs.len() == 1).and_then(|reprs| reprs.into_iter().next()) {
+        Some(repr) if word_bits(&repr).is_some() => Ok(Some(repr)),
+        _ => Err(syn::Error::new_spanned(attr, "bit_index needs an unsigned `repr`: `u8`, `u16`, `u32` or `u64`")),
+    }
+}
+
+/// The path of `hexga_bit_set` from the crate using the macro: directly, or through the `hexga` crate.
+fn bit_set_path() -> TokenStream2 {
+    let found = |name: &str, own: &str| match crate_name(name) {
+        Ok(FoundCrate::Name(name)) => Some(format_ident!("{name}")),
+        // The tests and the examples of the crate itself.
+        Ok(FoundCrate::Itself) => Some(format_ident!("{own}")),
+        Err(_) => None,
+    };
+    if let Some(name) = found("hexga_bit_set", "hexga_bit_set") {
+        quote!(::#name)
+    } else if let Some(name) = found("hexga", "hexga") {
+        quote!(::#name::bit_set)
+    } else {
+        quote!(::hexga_bit_set)
+    }
+}
+
+/// The value of a composite variant, ex: `Self::Red | Self::Blue`, as a value of the storage.
+fn composite_value(expr: &syn::Expr, flags: &Ident) -> TokenStream2 {
+    match expr {
+        syn::Expr::Path(path) => quote!(#path.bits()),
+        syn::Expr::Paren(paren) => composite_value(&paren.expr, flags),
+        syn::Expr::Group(group) => composite_value(&group.expr, flags),
+        syn::Expr::Unary(syn::ExprUnary { op: syn::UnOp::Not(_), expr, .. }) => {
+            let value = composite_value(expr, flags);
+            quote!(#flags::__and_not(#flags::ALL.bits(), #value))
+        }
+        syn::Expr::Binary(binary) => {
+            let left = composite_value(&binary.left, flags);
+            let right = composite_value(&binary.right, flags);
+            match binary.op {
+                syn::BinOp::BitOr(_) => quote!(#flags::__or(#left, #right)),
+                syn::BinOp::BitAnd(_) => quote!(#flags::__and(#left, #right)),
+                syn::BinOp::BitXor(_) => quote!(#flags::__xor(#left, #right)),
+                op => quote!((#left #op #right)),
+            }
+        }
+        _ => quote!(#expr),
+    }
+}
+
+/// The serde attributes of the enum, and the serde implementations of its flags.
 #[allow(unexpected_cfgs)]
 #[cfg(feature = "serde")]
-fn emit_serde_code(
-    repr_type: &Ident, struct_name: &Ident, enum_variants_name: &[Ident], rename_all: &str, serde_names: &[String],
-) -> (proc_macro2::TokenStream, proc_macro2::TokenStream, proc_macro2::TokenStream) {
-    let helper_struct_name = format_ident!("{}SerdeHelper", struct_name);
+fn emit_serde_code(storage: &Storage, struct_name: &Ident, variants: &[Ident], rename_all: &str, serde_names: &[String]) -> (TokenStream2, TokenStream2) {
+    let helper = format_ident!("{}SerdeHelper", struct_name);
+    // Not the names of the variants: some are keywords once in lowercase (ex: `Super`).
+    let fields: Vec<_> = (0..variants.len()).map(|i| format_ident!("bit_{i}")).collect();
 
-    // Generate boolean fields for the helper struct
-    let helper_fields: Vec<_> = enum_variants_name
-        .iter()
-        .zip(serde_names)
-        .map(|(variant, name)| {
-            let field_name = format_ident!("{}", variant.to_string().to_lowercase());
-            quote! { #[serde(rename = #name)] #field_name: bool }
-        })
-        .collect();
-
-    // Generate field initialization from bits
-    let helper_from_bits: Vec<_> = enum_variants_name
-        .iter()
-        .map(|variant| {
-            let field_name = format_ident!("{}", variant.to_string().to_lowercase());
-            quote! { #field_name: (bits & #struct_name::#variant.bits()) != 0 }
-        })
-        .collect();
-
-    // Generate bits from helper struct
-    let bits_from_helper: Vec<_> = enum_variants_name
-        .iter()
-        .map(|variant| {
-            let field_name = format_ident!("{}", variant.to_string().to_lowercase());
-            quote! { if helper.#field_name { #struct_name::#variant.bits() } else { 0 } }
-        })
-        .collect();
+    let (serialize_bits, deserialize_bits) = match storage.len {
+        None => {
+            let ty = storage.ty();
+            (
+                quote! { ::serde::Serialize::serialize(&self.bits(), serializer) },
+                quote! {
+                    let bits = <#ty as ::serde::Deserialize>::deserialize(deserializer)?;
+                    Self::try_from_bits(bits).map_err(|invalid_bits| {
+                        <D::Error as ::serde::de::Error>::invalid_value(::serde::de::Unexpected::Unsigned(invalid_bits as u64), &"a valid bitflag value")
+                    })
+                },
+            )
+        }
+        // Like an array for serde, but of any length.
+        Some(len) => {
+            let ty = storage.ty();
+            let len = Literal::usize_unsuffixed(len);
+            (
+                quote! {
+                    use ::serde::ser::SerializeTuple;
+                    let mut tuple = serializer.serialize_tuple(#len)?;
+                    for word in self.bits() {
+                        tuple.serialize_element(&word)?;
+                    }
+                    tuple.end()
+                },
+                quote! {
+                    struct Words;
+                    impl<'de> ::serde::de::Visitor<'de> for Words {
+                        type Value = #ty;
+                        fn expecting(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                            ::core::write!(f, "{} words of flags", #len)
+                        }
+                        fn visit_seq<A: ::serde::de::SeqAccess<'de>>(self, mut seq: A) -> ::core::result::Result<Self::Value, A::Error> {
+                            let mut words: #ty = [0; #len];
+                            for (i, word) in words.iter_mut().enumerate() {
+                                *word = seq.next_element()?.ok_or_else(|| <A::Error as ::serde::de::Error>::invalid_length(i, &self))?;
+                            }
+                            Ok(words)
+                        }
+                    }
+                    let bits = deserializer.deserialize_tuple(#len, Words)?;
+                    Self::try_from_bits(bits).map_err(|_| <D::Error as ::serde::de::Error>::custom("invalid bits in the flags"))
+                },
+            )
+        }
+    };
 
     (
         quote! {
             #[allow(unexpected_cfgs)]
             #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize), serde(rename_all = #rename_all))]
         },
+        // A text is a struct of one `bool` for each variant, a binary is the bits.
         quote! {
             #[allow(unexpected_cfgs)]
             #[cfg(feature = "serde")]
             impl ::serde::Serialize for #struct_name {
-                fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-                where
-                    S: ::serde::Serializer,
-                {
-                    use serde::ser::Serialize;
-
+                fn serialize<S: ::serde::Serializer>(&self, serializer: S) -> ::core::result::Result<S::Ok, S::Error> {
                     if serializer.is_human_readable() {
-                        // Text serialization: use helper struct with boolean fields
-                        let bits = self.bits();
-                        let helper = #helper_struct_name {
-                            #(#helper_from_bits,)*
+                        let helper = #helper {
+                            #(#fields: self.contains(#struct_name::#variants),)*
                         };
-                        helper.serialize(serializer)
+                        ::serde::Serialize::serialize(&helper, serializer)
                     } else {
-                        // Binary serialization: serialize raw bits
-                        self.bits().serialize(serializer)
+                        #serialize_bits
                     }
                 }
             }
-        },
-        quote! {
+
             #[allow(unexpected_cfgs)]
             #[cfg(feature = "serde")]
             impl<'de> ::serde::Deserialize<'de> for #struct_name {
-                fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-                where
-                    D: ::serde::Deserializer<'de>,
-                {
-                    use serde::de::Deserialize;
-
+                fn deserialize<D: ::serde::Deserializer<'de>>(deserializer: D) -> ::core::result::Result<Self, D::Error> {
                     if deserializer.is_human_readable() {
-                        // Text deserialization: deserialize helper struct with boolean fields
-                        let helper = #helper_struct_name::deserialize(deserializer)?;
-                        let bits = #( #bits_from_helper |)* 0;
-                        Self::try_from_bits(bits).map_err(|invalid_bits| {
-                            <D::Error as ::serde::de::Error>::invalid_value(
-                                ::serde::de::Unexpected::Unsigned(invalid_bits as u64),
-                                &"a valid bitflag value",
-                            )
-                        })
+                        let helper = <#helper as ::serde::Deserialize>::deserialize(deserializer)?;
+                        let mut flags = Self::EMPTY;
+                        #(if helper.#fields {
+                            flags |= Self::#variants;
+                        })*
+                        Ok(flags)
                     } else {
-                        // Binary deserialization: deserialize raw bits
-                        let bits = <#repr_type as serde::Deserialize>::deserialize(deserializer)?;
-                        Self::try_from_bits(bits).map_err(|invalid_bits| {
-                            <D::Error as ::serde::de::Error>::invalid_value(
-                                ::serde::de::Unexpected::Unsigned(invalid_bits as u64),
-                                &"a valid bitflag value",
-                            )
-                        })
+                        #deserialize_bits
                     }
                 }
             }
@@ -302,13 +574,12 @@ fn emit_serde_code(
             // TODO: Make a generic BitFlags<T> in the futur.
             // Can't be done right now, because a lot of fn are const,
             // and const fn are not supported in trait
-
             #[allow(unexpected_cfgs)]
             #[cfg(feature = "serde")]
             #[derive(::serde::Serialize, ::serde::Deserialize)]
             #[doc(hidden)]
-            struct #helper_struct_name {
-                #(#helper_fields,)*
+            struct #helper {
+                #(#[serde(rename = #serde_names)] #fields: bool,)*
             }
         },
     )
@@ -316,124 +587,146 @@ fn emit_serde_code(
 
 #[allow(unexpected_cfgs)]
 #[cfg(not(feature = "serde"))]
-fn emit_serde_code(_: &Ident, _: &Ident, _: &[Ident], _: &str, _: &[String]) -> (proc_macro2::TokenStream, proc_macro2::TokenStream, proc_macro2::TokenStream) {
-    (quote! {}, quote! {}, quote! {})
+fn emit_serde_code(_: &Storage, _: &Ident, _: &[Ident], _: &str, _: &[String]) -> (TokenStream2, TokenStream2) {
+    (quote! {}, quote! {})
 }
 
 #[proc_macro_attribute]
-pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
+pub fn bit_index(attr: TokenStream, item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as ItemEnum);
-    let repr_type = find_repr_type(&input.attrs).unwrap_or_else(|| syn::parse_quote!(u8));
+    expand(attr, &input).unwrap_or_else(|error| error.to_compile_error()).into()
+}
 
-    let mut enum_variants = Vec::new();
-    let mut enum_variants_name = Vec::new();
-    let mut composite_variants_name = Vec::new();
-    let mut struct_non_composite_const = Vec::new();
-    let mut struct_composite_const = Vec::new();
-    let mut index: usize = 0;
+fn expand(attr: TokenStream, input: &ItemEnum) -> syn::Result<TokenStream2> {
     let visibility = &input.vis;
-
     let enum_name = &input.ident;
     let struct_name = format_ident!("{enum_name}Flags");
 
-    let enum_attrs = match kept_enum_attrs(&input.attrs) {
-        Ok(attrs) => attrs,
-        Err(error) => return error.to_compile_error().into(),
-    };
-    let rename_all = match serde_value(&input.attrs, "rename_all") {
-        Ok(value) => value,
-        Err(error) => return error.to_compile_error().into(),
-    };
+    let enum_attrs = kept_enum_attrs(&input.attrs)?;
+    let rename_all = serde_value(&input.attrs, "rename_all")?;
     let rename_all_rule = rename_all.as_ref().map_or_else(|| "snake_case".to_string(), LitStr::value);
     if rename("A", &rename_all_rule).is_none() {
-        return syn::Error::new_spanned(&rename_all, "unknown rename_all format").to_compile_error().into();
+        return Err(syn::Error::new_spanned(&rename_all, "unknown rename_all format"));
     }
-    let mut serde_names = Vec::new();
 
-    let max_bits = match repr_type.to_string().as_str() {
-        "u8" => 8,
-        "u16" => 16,
-        "u32" => 32,
-        "u64" => 64,
-        _ => panic!("Unsupported repr type: {}", repr_type),
+    // The variants with their own bit, and the composite ones: a combination of the others.
+    let mut flags = Vec::new();
+    let mut composites = Vec::new();
+    let mut index: usize = 0;
+    for variant in &input.variants {
+        match &variant.discriminant {
+            // Can probably be abused `Self::Red | 0b01`
+            Some((_, syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(lit), .. }))) => index = lit.base10_parse()?,
+            Some((_, expr)) => {
+                composites.push((variant, expr));
+                continue;
+            }
+            None => {}
+        }
+        flags.push((variant, index));
+        index += 1;
+    }
+
+    // The storage of the flags, and the `repr` of the enum.
+    let needed = flags.iter().map(|&(_, index)| index + 1).max().unwrap_or(0);
+    let last = needed.saturating_sub(1);
+    let repr = find_repr(&input.attrs)?;
+    let argument = Storage::parse(attr)?;
+    let enum_repr = match (&repr, &argument) {
+        (Some(repr), _) => {
+            if !fits(last, word_bits(repr).expect("an unsigned integer")) {
+                let message = format!("the discriminant {last} of `{enum_name}` doesn't fit in `{repr}`: use `#[repr({})]`", smallest_word(usize::BITS as usize - last.leading_zeros() as usize));
+                return Err(syn::Error::new_spanned(repr, message));
+            }
+            repr.clone()
+        }
+        (None, Some(storage)) if fits(last, word_bits(&storage.word).expect("an unsigned integer")) => storage.word.clone(),
+        _ => smallest_word(usize::BITS as usize - last.leading_zeros() as usize),
+    };
+    let storage = match argument {
+        Some(storage) => {
+            if let Some((variant, _)) = flags.iter().find(|&&(_, index)| index >= storage.bits()) {
+                // The same word, unless a single bigger integer is enough.
+                let word = if needed <= 64 { smallest_word(needed) } else { storage.word.clone() };
+                let message = format!(
+                    "`{enum_name}` needs {needed} bits, `{}` holds {}: use `#[bit_index({})]`, or `#[bit_index]` to choose it",
+                    storage.name(),
+                    storage.bits(),
+                    Storage::of(word, needed).name()
+                );
+                return Err(syn::Error::new_spanned(&variant.ident, message));
+            }
+            storage
+        }
+        None => match &repr {
+            Some(repr) => Storage::of(repr.clone(), needed),
+            None => Storage::default_for(needed),
+        },
+    };
+    let ty = storage.ty();
+    let bit_set = bit_set_path();
+
+    let mut enum_variants = Vec::new();
+    let mut enum_variants_name = Vec::new();
+    let mut struct_non_composite_const = Vec::new();
+    let mut serde_names = Vec::new();
+    // The flag constants only get the attributes that make sense on a constant.
+    let const_attrs = |variant: &syn::Variant| {
+        let attrs = variant.attrs.iter().filter(|attr| ["doc", "allow", "deprecated"].iter().any(|name| attr.path().is_ident(name)));
+        quote! { #(#attrs)* }
     };
 
-    for variant in &input.variants {
-        let var_ident = &variant.ident;
-        let flag_ident = var_ident.clone();
+    for &(variant, index) in &flags {
+        let flag_ident = variant.ident.clone();
+        let const_attrs = const_attrs(variant);
+        struct_non_composite_const.push(quote! { #const_attrs pub const #flag_ident: #struct_name = #struct_name::__new(#struct_name::__bit(#index)); });
 
-        // The flag constants only get the attributes that make sense on a constant.
-        let const_attrs: Vec<_> = variant.attrs.iter().filter(|attr| ["doc", "allow", "deprecated"].iter().any(|name| attr.path().is_ident(name))).collect();
-
-        // Check if the variant has a custom discriminant
-        // Can probably be abused `Self::Red | 0b01`
-        if let Some((_, expr)) = &variant.discriminant {
-            index = match syn::Expr::clone(expr) {
-                syn::Expr::Lit(syn::ExprLit {
-                    lit: syn::Lit::Int(ref lit_int),
-                    ..
-                }) => lit_int.base10_parse().unwrap(),
-                _ => {
-                    let tt = add_bits_field(expr);
-                    struct_composite_const.push(quote! {
-                        #(#const_attrs)*
-                        #[allow(non_upper_case_globals)]
-                        pub const #flag_ident: #struct_name = #struct_name { _bits_do_not_use_it: #tt };
-                    });
-                    composite_variants_name.push(flag_ident.clone());
-                    continue;
-                }
-            };
-        }
-
-        struct_non_composite_const
-            .push(quote! { #(#const_attrs)* pub const #flag_ident: #struct_name = #struct_name { _bits_do_not_use_it: 1 << (#enum_name::#flag_ident as #repr_type) }; });
-        enum_variants_name.push(flag_ident.clone());
-        let value = quote! {
-            #index as #repr_type
-        };
-
-        if index >= max_bits {
-            return syn::Error::new_spanned(
-                var_ident,
-                format!(
-                    "Too many enum variants for {}: {} exceeds max bits ({}) for repr type {}",
-                    enum_name, index, max_bits, repr_type
-                ),
-            )
-            .to_compile_error()
-            .into();
-        }
-
-        let serde_name = match serde_value(&variant.attrs, "rename") {
-            Ok(value) => value,
-            Err(error) => return error.to_compile_error().into(),
-        };
+        let serde_name = serde_value(&variant.attrs, "rename")?;
         serde_names.push(serde_name.as_ref().map_or_else(|| rename(&flag_ident.to_string(), &rename_all_rule).unwrap_or_default(), LitStr::value));
         let serde_attr = serde_name.filter(|_| cfg!(feature = "serde")).map(|name| quote! { #[cfg_attr(feature = "serde", serde(rename = #name))] });
         let variant_attrs = variant.attrs.iter().filter(|attr| !attr.path().is_ident("serde"));
+        let value = Literal::usize_unsuffixed(index);
 
         enum_variants.push(quote! {
             #(#variant_attrs)*
             #serde_attr
             #flag_ident = #value,
         });
+        enum_variants_name.push(flag_ident);
+    }
 
-        index += 1;
+    let mut composite_variants_name = Vec::new();
+    let mut struct_composite_const = Vec::new();
+    for &(variant, expr) in &composites {
+        let flag_ident = variant.ident.clone();
+        let const_attrs = const_attrs(variant);
+        let value = composite_value(expr, &struct_name);
+        struct_composite_const.push(quote! {
+            #const_attrs
+            #[allow(non_upper_case_globals)]
+            pub const #flag_ident: #struct_name = #struct_name::__new(#value);
+        });
+        composite_variants_name.push(flag_ident);
     }
 
     let nb_variant = enum_variants.len();
+    let indices: Vec<_> = flags.iter().map(|&(_, index)| index).collect();
+    let all = storage.value(indices.iter().copied());
+    let empty = storage.value([]);
 
     // Combine regular and composite field names
     let all_field_names: Vec<_> = enum_variants_name.iter().chain(composite_variants_name.iter()).collect();
 
-    // Generate method names for enum and flags
+    // Generate method names for enum and flags.
+    // `#[inline]`: one method for each variant is a lot of code for a big enum, only compiled where it is used.
     let enum_is_methods: Vec<_> = enum_variants_name
         .iter()
         .map(|variant| {
             let method_name = format_ident!("is_{}", variant.to_string().to_lowercase());
+            let doc = format!("Returns true if this enum variant is `{variant}`.");
             quote! {
-                /// Returns true if this enum variant matches #variant
+                #[doc = #doc]
+                #[inline]
                 pub const fn #method_name(&self) -> bool { matches!(self, Self::#variant) }
             }
         })
@@ -443,9 +736,11 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         .iter()
         .map(|variant| {
             let method_name = format_ident!("is_{}", variant.to_string().to_snake_case());
+            let doc = format!("Returns true if the `{variant}` flag is set.");
             quote! {
-                /// Returns true if #variant flag is set
-                pub const fn #method_name(&self) -> bool { (self.bits() & #struct_name::#variant.bits()) != 0 }
+                #[doc = #doc]
+                #[inline]
+                pub const fn #method_name(&self) -> bool { !Self::__is_zero(Self::__and(self.bits(), #struct_name::#variant.bits())) }
             }
         })
         .collect();
@@ -454,8 +749,10 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         .iter()
         .map(|variant| {
             let method_name = format_ident!("set_{}", variant.to_string().to_snake_case());
+            let doc = format!("Conditionally set or unset the `{variant}` flag.");
             quote! {
-                /// Conditionally set or unset #variant flag
+                #[doc = #doc]
+                #[inline]
                 pub fn #method_name(&mut self, insert: bool) -> &mut Self {
                     *self = self.with(#struct_name::#variant, insert);
                     self
@@ -468,8 +765,10 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         .iter()
         .map(|variant| {
             let method_name = format_ident!("with_{}", variant.to_string().to_snake_case());
+            let doc = format!("Returns a new flags with `{variant}` conditionally set or unset.");
             quote! {
-                /// Returns a new flags with #variant conditionally set or unset
+                #[doc = #doc]
+                #[inline]
                 pub fn #method_name(self, insert: bool) -> Self {
                     self.with(#struct_name::#variant, insert)
                 }
@@ -481,10 +780,12 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         .iter()
         .map(|variant| {
             let method_name = format_ident!("toggle_{}", variant.to_string().to_snake_case());
+            let doc = format!("Toggles the `{variant}` flag.");
             quote! {
-                /// Toggles #variant flag
+                #[doc = #doc]
+                #[inline]
                 pub const fn #method_name(&mut self) -> &mut Self {
-                    self._bits_do_not_use_it ^= (#struct_name::#variant)._bits_do_not_use_it;
+                    *self = Self::__new(Self::__xor(self.bits(), #struct_name::#variant.bits()));
                     self
                 }
             }
@@ -495,10 +796,12 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         .iter()
         .map(|variant| {
             let method_name = format_ident!("toggled_{}", variant.to_string().to_snake_case());
+            let doc = format!("Returns a new flags with the `{variant}` flag toggled.");
             quote! {
-                /// Returns a new flags with #variant flag toggled
+                #[doc = #doc]
+                #[inline]
                 pub const fn #method_name(self) -> Self {
-                    Self { _bits_do_not_use_it: self._bits_do_not_use_it ^ (#struct_name::#variant)._bits_do_not_use_it }
+                    Self::__new(Self::__xor(self.bits(), #struct_name::#variant.bits()))
                 }
             }
         })
@@ -509,9 +812,11 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         .iter()
         .map(|variant| {
             let method_name = format_ident!("is_all_{}", variant.to_string().to_snake_case());
+            let doc = format!("Returns true if all the flags of `{variant}` are set.");
             quote! {
-                /// Returns true if all flags in #variant are set
-                pub const fn #method_name(&self) -> bool { (self.bits() & #struct_name::#variant.bits()) == #struct_name::#variant.bits() }
+                #[doc = #doc]
+                #[inline]
+                pub const fn #method_name(&self) -> bool { Self::__is_zero(Self::__and_not(#struct_name::#variant.bits(), self.bits())) }
             }
         })
         .collect();
@@ -520,21 +825,39 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         .iter()
         .map(|variant| {
             let method_name = format_ident!("is_any_{}", variant.to_string().to_snake_case());
+            let doc = format!("Returns true if any flag of `{variant}` is set.");
             quote! {
-                /// Returns true if any flag in #variant is set
-                pub const fn #method_name(&self) -> bool { (self.bits() & #struct_name::#variant.bits()) != 0 }
+                #[doc = #doc]
+                #[inline]
+                pub const fn #method_name(&self) -> bool { !Self::__is_zero(Self::__and(self.bits(), #struct_name::#variant.bits())) }
             }
         })
         .collect();
 
-    let (serde_serialize_deserialize, serde_serialize_flags, serde_deserialiaze_flags) = emit_serde_code(&repr_type, &struct_name, &enum_variants_name, &rename_all_rule, &serde_names);
+    let (serde_enum_attrs, serde_flags) = emit_serde_code(&storage, &struct_name, &enum_variants_name, &rename_all_rule, &serde_names);
+    let operations = storage.operations();
+    let formats = storage.formats(&struct_name);
     let flags_doc = format!("A set of [`{enum_name}`] flags.");
+    let words = match storage.len {
+        None => quote!(::core::slice::from_ref(&self._bits_do_not_use_it.0)),
+        Some(_) => quote!(&self._bits_do_not_use_it.0),
+    };
+    let word = &storage.word;
+    // The bits of a single word are short enough to be shown.
+    let debug_bits = storage.len.is_none().then(|| {
+        quote! {
+            write!(f, "{:#b}", self.bits())?;
+            if self.is_not_empty() {
+                write!(f, ", ")?;
+            }
+        }
+    });
 
-    let output = quote! {
+    Ok(quote! {
 
         #(#enum_attrs)*
-        #serde_serialize_deserialize
-        #[repr(#repr_type)]
+        #serde_enum_attrs
+        #[repr(#enum_repr)]
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
         #visibility enum #enum_name
         {
@@ -552,35 +875,31 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
             /// Can't be indexed with `Self::X as usize` because all the used bit flags are not necessary contiguous
             pub const BITS: [#struct_name; #nb_variant] = [
-                #(#struct_name { _bits_do_not_use_it: 1 << Self::#enum_variants_name as #repr_type },
-                )*
+                #(#struct_name::#enum_variants_name,)*
             ];
 
             #(#struct_composite_const)*
 
             /// The bit index
-            pub const fn index(self) -> usize { self as #repr_type as usize }
-            pub const fn flags(self) -> #struct_name { #struct_name { _bits_do_not_use_it: self.bits() } }
-            pub const fn bits(self) -> #repr_type
-            {
-                match self
-                {
-                    #(Self::#enum_variants_name => (1 << Self::#enum_variants_name as #repr_type) as #repr_type,)*
-                }
-            }
+            pub const fn index(self) -> usize { self as usize }
+            pub const fn flags(self) -> #struct_name { #struct_name::__new(self.bits()) }
+            pub const fn bits(self) -> #ty { #struct_name::__bit(self as usize) }
 
-            pub fn from_index(index: #repr_type) -> Option<Self>
+            const fn __from_index(index: usize) -> Option<Self>
             {
                 match index {
-                    #(
-                        x if x == Self::#enum_variants_name as #repr_type => Some(Self::#enum_variants_name),
-                    )*
+                    #(#indices => Some(Self::#enum_variants_name),)*
                     _ => None,
                 }
             }
-            pub unsafe fn from_index_unchecked(index: #repr_type) -> Option<Self>
+
+            pub fn from_index(index: #enum_repr) -> Option<Self>
             {
-                unsafe { ::core::mem::transmute_copy(&index) }
+                Self::__from_index(index as usize)
+            }
+            pub unsafe fn from_index_unchecked(index: #enum_repr) -> Option<Self>
+            {
+                Self::from_index(index)
             }
 
             pub fn from_flags(flags: #struct_name) -> Option<Self>
@@ -592,20 +911,21 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 unsafe { Self::from_bits_unchecked(flags.bits()) }
             }
 
-            pub fn from_bits(bits: #repr_type) -> Option<Self>
+            /// The variant of these bits, if exactly one is set and it is the one of a variant.
+            pub fn from_bits(bits: #ty) -> Option<Self>
             {
-                match bits
+                match #struct_name::__first(bits)
                 {
-                    #( x if x == Self::#enum_variants_name.bits() => Some(Self::#enum_variants_name), )*
+                    Some(index) if #struct_name::__count(bits) == 1 => Self::__from_index(index),
                     _ => None,
                 }
             }
-            pub unsafe fn from_bits_unchecked(bits: #repr_type) -> Self
+            pub unsafe fn from_bits_unchecked(bits: #ty) -> Self
             {
-                match bits
+                match Self::from_bits(bits)
                 {
-                    #( x if x == Self::#enum_variants_name.bits() => Self::#enum_variants_name, )*
-                    _ => unreachable!(),
+                    Some(value) => value,
+                    None => unreachable!(),
                 }
             }
 
@@ -645,82 +965,63 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
             fn from(value: #enum_name) -> Self { value.flags() }
         }
 
-        #serde_serialize_flags
         #[doc = #flags_doc]
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
         #visibility struct #struct_name
         {
             #[doc(hidden)]
-            _bits_do_not_use_it: #repr_type
+            _bits_do_not_use_it: #bit_set::BitSet<#ty>
         }
 
-        #serde_deserialiaze_flags
+        #serde_flags
 
         impl ::core::cmp::PartialEq<#enum_name> for #struct_name { fn eq(&self, other: &#enum_name) -> bool { *self == other.flags() }}
-
 
         impl ::core::fmt::Debug for #struct_name
         {
             fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result
             {
                 f.write_str(stringify!(#struct_name))?;
-                write!(f, "({:#b}", self._bits_do_not_use_it)?;
+                f.write_str("(")?;
+                #debug_bits
 
-                if self.is_not_empty()
+                let mut it = self.iter().peekable();
+                while let Some(v) = it.next()
                 {
-                    write!(f, ", ")?;
-                    let mut it = self.iter().peekable();
-                    while let Some(v) = it.next()
+                    write!(f, "{:?}", v)?;
+                    if it.peek().is_some()
                     {
-                        write!(f, "{:?}", v)?;
-                        if it.peek().is_some()
-                        {
-                            write!(f, " | ")?;
-                        }
+                        write!(f, " | ")?;
                     }
                 }
                 write!(f, ")")
             }
         }
-        impl ::core::fmt::Binary for #struct_name
+
+        #formats
+
+        /// The bits, borrowed as a bit set.
+        impl ::core::convert::AsRef<#bit_set::BitSet<[#word]>> for #struct_name
         {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::Binary::fmt(&self._bits_do_not_use_it, f)
-            }
-        }
-        impl ::core::fmt::LowerHex for #struct_name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::LowerHex::fmt(&self._bits_do_not_use_it, f)
-            }
-        }
-        impl ::core::fmt::UpperHex for #struct_name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::UpperHex::fmt(&self._bits_do_not_use_it, f)
-            }
-        }
-        impl ::core::fmt::LowerExp for #struct_name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::LowerExp::fmt(&self._bits_do_not_use_it, f)
-            }
-        }
-        impl ::core::fmt::UpperExp for #struct_name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::UpperExp::fmt(&self._bits_do_not_use_it, f)
-            }
-        }
-        impl ::core::fmt::Octal for #struct_name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::Octal::fmt(&self._bits_do_not_use_it, f)
+            fn as_ref(&self) -> &#bit_set::BitSet<[#word]>
+            {
+                #bit_set::BitSet::from_words(#words)
             }
         }
 
-        impl TryFrom<#repr_type> for #struct_name
+        impl TryFrom<#ty> for #struct_name
         {
-            type Error = #repr_type;
-            fn try_from(bits: #repr_type) -> Result<Self, Self::Error>
+            type Error = #ty;
+            fn try_from(bits: #ty) -> Result<Self, Self::Error>
             {
                 Self::try_from_bits(bits)
             }
+        }
+
+        #[allow(dead_code)]
+        impl #struct_name
+        {
+            #operations
         }
 
         #[allow(non_upper_case_globals)]
@@ -731,40 +1032,37 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
 
             /// A constant with all the valid bit set to `1` (non used bit are still `0`)
-            pub const ALL: Self = Self { _bits_do_not_use_it: #( #enum_name::#enum_variants_name.bits() |)* 0 };
+            pub const ALL: Self = Self::__new(#all);
 
-            pub const EMPTY: Self = Self { _bits_do_not_use_it: 0 };
+            pub const EMPTY: Self = Self::__new(#empty);
             pub const ZERO : Self = Self::EMPTY;
         }
 
         impl #struct_name
         {
-            #[inline(always)]
-            pub const fn bits(self) -> #repr_type { self._bits_do_not_use_it }
+            const fn __new(bits: #ty) -> Self { Self { _bits_do_not_use_it: #bit_set::BitSet(bits) } }
 
-            pub const unsafe fn from_bits_unchecked(bits: #repr_type) -> Self { Self { _bits_do_not_use_it: bits} }
+            #[inline(always)]
+            pub const fn bits(self) -> #ty { self._bits_do_not_use_it.0 }
+
+            pub const unsafe fn from_bits_unchecked(bits: #ty) -> Self { Self::__new(bits) }
             /// Clear the illegal bit with the mask Self::ALL
-            pub const fn from_bits(bits: #repr_type) -> Self { unsafe { Self::from_bits_unchecked(bits & Self::ALL._bits_do_not_use_it) } }
+            pub const fn from_bits(bits: #ty) -> Self { Self::__new(Self::__and(bits, Self::ALL.bits())) }
 
             /// Try to create the flags from the bits, or return the illegal bit
-            pub fn try_from_bits(bits: #repr_type) -> Result<Self, #repr_type>
+            pub fn try_from_bits(bits: #ty) -> Result<Self, #ty>
             {
-                if bits == (bits & Self::ALL.bits())
-                {
-                    Ok(unsafe { Self::from_bits_unchecked(bits) })
-                }else
-                {
-                    Err(bits & (!Self::ALL.bits()))
-                }
+                let illegal = Self::__and_not(bits, Self::ALL.bits());
+                if Self::__is_zero(illegal) { Ok(Self::__new(bits)) } else { Err(illegal) }
             }
 
 
             #[inline(always)]
-            pub const fn is_empty(self) -> bool { self.bits() == 0 }
+            pub const fn is_empty(self) -> bool { Self::__is_zero(self.bits()) }
             #[inline(always)]
-            pub const fn is_not_empty(self) -> bool { self.bits() != 0 }
+            pub const fn is_not_empty(self) -> bool { !self.is_empty() }
             #[inline(always)]
-            pub const fn len(self) -> usize { self.bits().count_ones() as usize }
+            pub const fn len(self) -> usize { Self::__count(self.bits()) }
 
             pub fn iter(self) -> Self { self }
 
@@ -785,13 +1083,13 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
             #[must_use]
             #[inline(always)]
-            pub const fn union(self, other: Self) -> Self { #struct_name { _bits_do_not_use_it: self.bits() | (other.bits()) } }
+            pub const fn union(self, other: Self) -> Self { Self::__new(Self::__or(self.bits(), other.bits())) }
             #[must_use]
             #[inline(always)]
-            pub const fn intersection(self, other: Self) -> Self { #struct_name { _bits_do_not_use_it: self.bits() & (other.bits()) } }
+            pub const fn intersection(self, other: Self) -> Self { Self::__new(Self::__and(self.bits(), other.bits())) }
             #[must_use]
             #[inline(always)]
-            pub const fn complement(self) -> Self { #struct_name { _bits_do_not_use_it: !self.bits() & Self::ALL.bits() } } // Each 1 bit correspond to a variant that can be used, no illegal 1 bit
+            pub const fn complement(self) -> Self { Self::__new(Self::__and_not(Self::ALL.bits(), self.bits())) } // Each 1 bit correspond to a variant that can be used, no illegal 1 bit
 
             /// Returns true if at least one flag is shared.
             #[inline(always)]
@@ -831,11 +1129,11 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
             /// Removes the matching flags
             #[must_use]
             #[inline(always)]
-            pub fn removed<T>(self, other: T) -> Self where T: Into<Self> { self & other }
+            pub fn removed<T>(self, other: T) -> Self where T: Into<Self> { Self::__new(Self::__and_not(self.bits(), other.into().bits())) }
 
             /// Removes the matching flags
             #[inline(always)]
-            pub fn remove<T>(&mut self, other: T) -> &mut Self where T: Into<Self> { *self &= !other.into(); self }
+            pub fn remove<T>(&mut self, other: T) -> &mut Self where T: Into<Self> { *self = self.removed(other); self }
 
 
             /// Conditionnaly insert or remove some flags
@@ -866,7 +1164,7 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
         impl<T> std::ops::BitOr<T> for #struct_name where T: Into<Self>
         {
-            type Output = Self; fn bitor(self, other: T) -> Self::Output { #struct_name { _bits_do_not_use_it: self.bits().bitor(other.into().bits()) } }
+            type Output = Self; fn bitor(self, other: T) -> Self::Output { self.union(other.into()) }
         }
 
         impl<T> std::ops::BitOrAssign<T> for #struct_name where T: Into<Self>
@@ -876,7 +1174,7 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
         impl<T> std::ops::BitXor<T> for #struct_name where T: Into<Self>
         {
-            type Output = Self; fn bitxor(self, other: T) -> Self::Output { #struct_name { _bits_do_not_use_it: self.bits().bitxor(other.into().bits()) } }
+            type Output = Self; fn bitxor(self, other: T) -> Self::Output { Self::__new(Self::__xor(self.bits(), other.into().bits())) }
         }
 
         impl<T> std::ops::BitXorAssign<T> for #struct_name where T: Into<Self>
@@ -886,7 +1184,7 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
         impl<T> std::ops::BitAnd<T> for #struct_name where T: Into<Self>
         {
-            type Output = Self; fn bitand(self, other: T) -> Self::Output { #struct_name { _bits_do_not_use_it: self.bits().bitand(other.into().bits()) } }
+            type Output = Self; fn bitand(self, other: T) -> Self::Output { self.intersection(other.into()) }
         }
 
         impl<T> std::ops::BitAndAssign<T> for #struct_name where T: Into<Self>
@@ -897,14 +1195,7 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
         impl std::ops::Not for #struct_name
         {
             type Output = Self;
-            fn not(self) -> Self::Output
-            {
-                Self
-                {
-                    _bits_do_not_use_it:
-                        self.bits().not() & Self::ALL.bits() // Each 1 bit correspond to a variant that can be used, no illegal 1 bit
-                }
-            }
+            fn not(self) -> Self::Output { self.complement() }
         }
 
 
@@ -914,51 +1205,21 @@ pub fn bit_index(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
             fn next(&mut self) -> Option<Self::Item>
             {
-                if self.is_not_empty()
+                let index = Self::__first(self.bits())?;
+                *self = Self::__new(Self::__and_not(self.bits(), Self::__bit(index)));
+                match #enum_name::__from_index(index)
                 {
-                    let bits = self.bits();
-                    let lsb = bits & bits.wrapping_neg(); // isolate least significant 1 bit
-                    let rest = bits & !lsb; // the rest of the bits
-                    self._bits_do_not_use_it = rest;
-                    Some(unsafe{#enum_name::from_bits_unchecked(lsb)})
-                }
-                else
-                {
-                    None
+                    Some(value) => Some(value),
+                    // Only with `from_bits_unchecked` and the bit of no variant.
+                    None => unreachable!(),
                 }
             }
-        }
-    };
 
-    output.into()
-}
-
-fn add_bits_field(expr: &syn::Expr) -> proc_macro2::TokenStream {
-    match expr {
-        syn::Expr::Path(path) => quote! { #path.bits() },
-        syn::Expr::Binary(bin) => {
-            let left = add_bits_field(&bin.left);
-            let right = add_bits_field(&bin.right);
-            let op = bin.op.to_token_stream();
-            quote! { (#left #op #right) }
-        }
-        syn::Expr::Paren(paren) => {
-            let inner = add_bits_field(&paren.expr);
-            quote! { (#inner) }
-        }
-        syn::Expr::Unary(unary) => quote! { (#unary.expr).bits() },
-        _ => quote! { #expr },
-    }
-}
-
-fn find_repr_type(attrs: &[syn::Attribute]) -> Option<syn::Ident> {
-    for attr in attrs {
-        if attr.path().is_ident("repr") {
-            let parser = syn::punctuated::Punctuated::<syn::Ident, syn::Token![,]>::parse_terminated;
-            if let Ok(idents) = attr.parse_args_with(parser) {
-                return idents.first().cloned();
+            fn size_hint(&self) -> (usize, Option<usize>)
+            {
+                let len = Self::__count(self.bits());
+                (len, Some(len))
             }
         }
-    }
-    None
+    })
 }

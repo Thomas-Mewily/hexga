@@ -7,8 +7,7 @@
 use hexga_engine::random::RngDummy64;
 use hexga_engine::prelude::*;
 
-const BUNNIES_PER_BATCH: usize = 250;
-const MAX_BUNNIES: usize = 50_000;
+const BUNNIES_PER_BATCH: usize = 100;
 /// The speed of a bunny on each axis is random in `-MAX_SPEED..MAX_SPEED`: the window is 2 units wide and 2 units high.
 const MAX_SPEED: float = 0.8;
 
@@ -80,8 +79,7 @@ async fn main() {
         } else if Input.is_down(MouseButton::Left | KeyCode::Space) {
             let mouse = Input.mouse_pos();
             let position = vec2(2.0 * mouse.x / window.x.max(1.0) - 1.0, 1.0 - 2.0 * mouse.y / window.y.max(1.0));
-            let count = std::cmp::min(BUNNIES_PER_BATCH, MAX_BUNNIES.saturating_sub(bunnies.len()));
-            add_bunnies(&mut bunnies, count, position, &mut rng);
+            add_bunnies(&mut bunnies, BUNNIES_PER_BATCH, position, &mut rng);
         }
 
         // The stats of the last second: the title only changes when they (or the bunny count) do.
