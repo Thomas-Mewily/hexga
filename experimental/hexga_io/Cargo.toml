@@ -12,7 +12,17 @@ description = "io file traits abstraction to allow read/write bytes from a file,
 categories = ["filesystem", "encoding"]
 
 [features]
-default = ["serde", "serde_rc"]
+default = ["serde", "serde_rc", "int_are_32_bits", "float_are_32_bits"]
+
+int_are_8_bits    = ["hexga_time/int_are_8_bits"]
+int_are_16_bits   = ["hexga_time/int_are_16_bits"]
+int_are_32_bits   = ["hexga_time/int_are_32_bits"]
+int_are_64_bits   = ["hexga_time/int_are_64_bits"]
+int_are_size_bits = ["hexga_time/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_time/float_are_32_bits"]
+float_are_64_bits   = ["hexga_time/float_are_64_bits"]
+float_are_size_bits = ["hexga_time/float_are_size_bits"]
 
 serde = ["dep:serde", "hexga_core/serde"] #, "hexga_encoding/serde"]
 serde_rc = ["serde/rc",  "hexga_core/serde_rc"] #, "hexga_encoding/serde_rc"]
@@ -21,4 +31,5 @@ serde_rc = ["serde/rc",  "hexga_core/serde_rc"] #, "hexga_encoding/serde_rc"]
 [dependencies]
 serde = { version = "1.0.0", optional = true }
 hexga_core = { workspace = true, features = ["std"] }
+hexga_time.workspace = true
 #hexga_encoding.workspace = true

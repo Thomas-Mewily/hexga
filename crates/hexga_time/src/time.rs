@@ -63,6 +63,27 @@ pub trait ToTimeComposite {
     fn days(self) -> Self::Output;
 }
 
+/// Blocks the current thread for a time value.
+pub trait ThreadTimeSleep {
+    /// Sleeps the current thread for this duration.
+    ///
+    /// Zero, negative, non-finite, or unrepresentably large durations do not sleep.
+    fn sleep(&self);
+}
+
+impl<T> ThreadTimeSleep for TimeOf<T>
+where
+    T: Float + CastInto<f64>,
+{
+    fn sleep(&self) {
+        let seconds: f64 = self.secs().cast_into();
+        if let Ok(duration) = std::time::Duration::try_from_secs_f64(seconds) {
+            // TODO: what about wasm ?
+            std::thread::sleep(duration);
+        }
+    }
+}
+
 map_on_number!(
     ($name:ident) =>
     {
@@ -491,33 +512,9 @@ impl<F> SinceLaunch for TimeOf<F>
 where
     F: Float + CastFrom<f64>,
 {
+    /// Since the launch: the first time a time was measured, the same as [`SinceUnixEpoch::launch_since_unix_epoch`].
     fn since_launch() -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            use std::{sync::Once, time::Instant};
-            static mut START_TIME: Option<Instant> = None;
-            static INIT: Once = Once::new();
-
-            INIT.call_once(|| unsafe {
-                START_TIME = Some(Instant::now());
-            });
-            let elapsed = unsafe { Instant::now() - START_TIME.unwrap() };
-            TimeOf::from_secs(F::cast_from(elapsed.as_secs_f64()))
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            use std::sync::Once;
-
-            static mut START_TIME: Option<::web_time::Instant> = None;
-            static INIT: Once = Once::new();
-
-            INIT.call_once(|| unsafe {
-                START_TIME = Some(::web_time::Instant::now());
-            });
-
-            let elapsed = unsafe { ::web_time::Instant::now() - START_TIME.unwrap() };
-            TimeOf::from_secs(F::cast_from(elapsed.as_secs_f64()))
-        }
+        TimeOf::from_secs(F::cast_from(date::launch().0.elapsed().as_secs_f64()))
     }
 }
 

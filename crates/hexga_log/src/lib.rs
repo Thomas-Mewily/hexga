@@ -29,7 +29,7 @@ pub mod traits
 #[cfg(feature = "std")]
 mod logger;
 #[cfg(feature = "std")]
-pub use logger::{LogConfig, InitError, Log, init_if_needed, init_if_needed_with, set_enabled, set_level, set_logger};
+pub use logger::{LogConfig, InitError, Log, set_enabled, set_level, set_logger};
 
 #[cfg(feature = "std")]
 mod prefix;

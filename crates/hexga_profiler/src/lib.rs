@@ -1,104 +1,893 @@
 #![doc = include_str!("../README.md")]
 
-use std::{borrow::Cow, collections::{HashMap, HashSet, VecDeque}};
+use std::{
+    borrow::Cow,
+    cell::{Ref, RefCell},
+    collections::{HashMap, VecDeque},
+    fmt,
+    ops::Deref,
+    thread::ThreadId,
+};
 
-use hexga_core::{self as _, collections::Push, log::ScopeWith, utils::singleton_zst};
-use hexga_time::{self as _, Time};
+use hexga_core::{
+    collections::{Clear, CollectionIndex, First, Get, Last, Length, PopFront, Push},
+    log::ScopeWith,
+    utils::singleton_zst,
+};
+use hexga_time::{SinceLaunch, TimeOf};
 
+pub mod experimental;
+use experimental::PROFILER;
 
-pub mod prelude { pub use super::traits::*; }
-pub mod traits {}
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::{Profiler, ProfilerGlobalGuard, ProfilerGuard, ProfilerZones, Zone, ZoneHistory, ZoneName, ZonePath, ZoneTime, ZoneTraversal};
+}
 
+pub mod traits {
+    pub use hexga_core::{
+        collections::{Clear, First, Get, Last, Length, Push},
+        log::ScopeWith,
+    };
+}
+
+/// The name of one zone. A zone begun with `a/b/c` is 3 nested zones (see [`ZonePath`]).
 pub type ZoneName = Cow<'static, str>;
 
-pub struct ProfilerZones
-{
-    zones: HashMap<Vec<ZoneName>, Zone>,
-    // begin() push a new zone name, end() pop it.
-    current: Vec<ZoneName>,
+/// The time of the profiler: seconds since the launch, in `f64` so that a microsecond stays measurable after hours
+/// (`Time` can be `f32`).
+pub type ZoneTime = TimeOf<f64>;
+
+/// `0` is `1`: every recorded zone stays queryable.
+fn at_least_one(max_history: usize) -> usize {
+    max_history.max(1)
 }
 
-pub struct ProfilerGuard<'a>
-{
-    profiler: &'a mut ProfilerZones,
+/// The id of the current thread, without cloning its handle each time.
+fn current_thread() -> ThreadId {
+    thread_local!(static ID: ThreadId = std::thread::current().id());
+    ID.with(|id| *id)
 }
-impl<'a> ProfilerGuard<'a>
-{
-    fn new(profiler: &'a mut ProfilerZones, name: ZoneName) -> Self
-    {
-        profiler.current.push(name);
-        Self { profiler }
+
+/// The names of nested zones, from the outermost one: `frame/draw` is the zone `draw` inside the zone `frame`.
+///
+/// Converted from a `/`-separated text, whose empty names are skipped (`frame//draw/` is `frame/draw`),
+/// and displayed the same way.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ZonePath {
+    names: Vec<ZoneName>,
+}
+
+impl ZonePath {
+    /// Between the names of a path in a text.
+    pub const SEPARATOR: char = '/';
+}
+
+impl Deref for ZonePath {
+    type Target = [ZoneName];
+
+    fn deref(&self) -> &Self::Target {
+        &self.names
     }
 }
-impl<'a> Drop for ProfilerGuard<'a>
-{
-    fn drop(&mut self) {
-        self.profiler.current.pop();
-    }
-}
-impl ScopeWith<ZoneName> for ProfilerZones
-{
-    type Guard<'a> = ProfilerGuard<'a>
-    where
-        Self: 'a;
 
-    fn scope_guard_with(&mut self, value: &ZoneName) -> Self::Guard<'_> {
-        ProfilerGuard::new(self, value)
+impl fmt::Display for ZonePath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, name) in self.names.iter().enumerate() {
+            if index != 0 {
+                write!(f, "{}", Self::SEPARATOR)?;
+            }
+            f.write_str(name)?;
+        }
+        Ok(())
     }
 }
 
-singleton_zst!(pub struct Profiler;);
-
-impl ScopeWith<ZoneName> for Profiler
-{
-    // topdo
+/// Split at each [`ZonePath::SEPARATOR`]. A borrowed name gives borrowed names (no allocation for the names).
+impl From<ZoneName> for ZonePath {
+    fn from(text: ZoneName) -> Self {
+        match text {
+            Cow::Borrowed(text) => text.split(Self::SEPARATOR).filter(|name| !name.is_empty()).map(Cow::Borrowed).collect(),
+            Cow::Owned(text) => Self::from(text.as_str()),
+        }
+    }
+}
+/// Split at each [`ZonePath::SEPARATOR`].
+impl From<&str> for ZonePath {
+    fn from(text: &str) -> Self {
+        text.split(Self::SEPARATOR).filter(|name| !name.is_empty()).map(|name| Cow::Owned(name.to_owned())).collect()
+    }
+}
+/// Split at each [`ZonePath::SEPARATOR`].
+impl From<String> for ZonePath {
+    fn from(text: String) -> Self {
+        Self::from(text.as_str())
+    }
+}
+/// Split at each [`ZonePath::SEPARATOR`].
+impl From<&String> for ZonePath {
+    fn from(text: &String) -> Self {
+        Self::from(text.as_str())
+    }
+}
+impl From<&ZonePath> for ZonePath {
+    fn from(path: &ZonePath) -> Self {
+        path.clone()
+    }
+}
+/// The names are used as they are (not split).
+impl From<Vec<ZoneName>> for ZonePath {
+    fn from(names: Vec<ZoneName>) -> Self {
+        Self { names }
+    }
+}
+/// The names are used as they are (not split).
+impl FromIterator<ZoneName> for ZonePath {
+    fn from_iter<I: IntoIterator<Item = ZoneName>>(names: I) -> Self {
+        Self { names: names.into_iter().collect() }
+    }
 }
 
-
-pub struct Zone
-{
-    //pub name : ZoneName,
-    pub begin: Time,
-    pub end: Time,
-    pub child : HashSet<ZoneName>,
+/// One completed invocation of a profiling zone.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Zone {
+    /// The instant at which the zone started.
+    pub begin: ZoneTime,
+    /// The instant at which the zone ended.
+    pub end: ZoneTime,
+    /// The names of the direct child zones recorded during this invocation, in the order they began, without duplicates.
+    pub children: Vec<ZoneName>,
 }
 
-pub struct ZoneHistory
-{
+impl Zone {
+    /// The elapsed time of this invocation.
+    pub fn duration(&self) -> ZoneTime {
+        self.end - self.begin
+    }
+}
+
+/// Chronological samples of one zone path, from the oldest to the newest: [`First`] is the oldest, [`Last`] the newest,
+/// and [`Get`] indexes them from the oldest.
+#[derive(Clone, Debug)]
+pub struct ZoneHistory {
     max_history: usize,
-    zones : VecDeque<Zone>,
+    max_age: Option<ZoneTime>,
+    /// From the oldest to the newest (sorted by end).
+    zones: VecDeque<Zone>,
 }
-impl Default for ZoneHistory
-{
+
+impl ZoneHistory {
+    /// The default number of samples retained for a zone.
+    pub const DEFAULT_MAX_HISTORY: usize = 1;
+
+    /// An empty history retaining at most `max_history` samples (`0` is `1`, so every recorded zone stays queryable).
+    pub fn new(max_history: usize) -> Self {
+        Self { max_history: at_least_one(max_history), max_age: None, zones: VecDeque::new() }
+    }
+
+    /// The maximum number of samples retained.
+    pub fn max_history(&self) -> usize {
+        self.max_history
+    }
+
+    /// Changes the maximum number of samples, and removes the oldest ones over it now.
+    ///
+    /// Returns the removed samples, from the oldest to the newest: they are removed even if the iterator is not used.
+    pub fn set_max_history(&mut self, max_history: usize) -> impl Iterator<Item = Zone> + use<> {
+        self.max_history = at_least_one(max_history);
+        let excess = self.zones.len().saturating_sub(self.max_history);
+        self.zones.drain(..excess).collect::<Vec<_>>().into_iter()
+    }
+
+    /// The maximum age of the retained samples, from their end to the newest end. `None`: no limit.
+    pub fn max_age(&self) -> Option<ZoneTime> {
+        self.max_age
+    }
+
+    /// Changes the maximum age of the samples, and removes the expired ones now (see [`Self::purge_expired`]).
+    pub fn set_max_age(&mut self, max_age: Option<ZoneTime>) -> impl Iterator<Item = Zone> + use<> {
+        self.max_age = max_age;
+        self.purge_expired()
+    }
+
+    /// Removes the samples older than [`Self::max_age`], from their end to now. Also done when a sample is recorded
+    /// (from the end of the newest sample).
+    ///
+    /// Returns the removed samples, from the oldest to the newest: they are removed even if the iterator is not used.
+    pub fn purge_expired(&mut self) -> impl Iterator<Item = Zone> + use<> {
+        let mut purged = Vec::new();
+        if let Some(max_age) = self.max_age {
+            let now = ZoneTime::since_launch();
+            while self.zones.front().is_some_and(|zone| now - zone.end > max_age) {
+                purged.extend(PopFront::pop_front(&mut self.zones));
+            }
+        }
+        purged.into_iter()
+    }
+
+    /// Iterates from the oldest sample to the newest one.
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = &Zone> {
+        self.zones.iter()
+    }
+
+    /// The sum of the durations of the retained samples.
+    pub fn total_duration(&self) -> ZoneTime {
+        self.zones.iter().fold(ZoneTime::from_secs(0.0), |total, zone| total + zone.duration())
+    }
+
+    /// The average duration of the retained samples. `None` without samples.
+    pub fn average_duration(&self) -> Option<ZoneTime> {
+        self.is_not_empty().then(|| ZoneTime::from_secs(self.total_duration().secs() / self.len() as f64))
+    }
+}
+
+impl Default for ZoneHistory {
     fn default() -> Self {
-        Self { max_history: 1, zones: VecDeque::new() }
+        Self::new(Self::DEFAULT_MAX_HISTORY)
     }
 }
-impl Push<Zone> for ZoneHistory
-{
-    type Output=Option<Zone>;
 
-    fn push(&mut self, value: Zone) -> Self::Output {
-        self.zones.push_back(value);
-        if self.zones.len() > self.max_history
+impl Length for ZoneHistory {
+    fn len(&self) -> usize {
+        self.zones.len()
+    }
+}
+
+impl Clear for ZoneHistory {
+    fn clear(&mut self) {
+        self.zones.clear();
+    }
+}
+
+impl CollectionIndex<usize> for ZoneHistory {
+    type Output = Zone;
+    type Ref<'a>
+        = &'a Zone
+    where
+        Self: 'a;
+}
+
+/// `0` is the oldest sample.
+impl Get<usize> for ZoneHistory {
+    fn get<'a>(&'a self, index: usize) -> Option<Self::Ref<'a>>
+    where
+        Self::Output: 'a,
+    {
+        self.zones.get(index)
+    }
+}
+
+/// The oldest sample.
+impl First<usize> for ZoneHistory {
+    fn first<'a>(&'a self) -> Option<Self::Ref<'a>>
+    where
+        Self::Output: 'a,
+    {
+        self.zones.front()
+    }
+}
+
+/// The newest sample.
+impl Last<usize> for ZoneHistory {
+    fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
+    where
+        Self::Output: 'a,
+    {
+        self.zones.back()
+    }
+}
+
+/// Adds a completed sample (at its place: sorted by end), and returns one removed sample, if any.
+///
+/// Cheap: the samples usually come in order, so the place is found from the newest one.
+impl Push<Zone> for ZoneHistory {
+    type Output = Option<Zone>;
+
+    fn push(&mut self, zone: Zone) -> Self::Output {
+        let index = self.zones.iter().rposition(|existing| existing.end <= zone.end).map_or(0, |before| before + 1);
+        self.zones.insert(index, zone);
+
+        let mut removed = None;
+        if self.zones.len() > self.max_history {
+            removed = PopFront::pop_front(&mut self.zones);
+        }
+        if let Some(max_age) = self.max_age
+            && let Some(newest) = self.zones.back().map(|zone| zone.end)
         {
-            self.zones.pop_front()
-        }else { None }
+            while self.zones.front().is_some_and(|zone| newest - zone.end > max_age) {
+                let expired = PopFront::pop_front(&mut self.zones);
+                if removed.is_none() {
+                    removed = expired;
+                }
+            }
+        }
+        removed
     }
 }
 
+impl<'a> IntoIterator for &'a ZoneHistory {
+    type Item = &'a Zone;
+    type IntoIter = std::collections::vec_deque::Iter<'a, Zone>;
 
-/*
-pub struct ProfilerGuard
+    fn into_iter(self) -> Self::IntoIter {
+        self.zones.iter()
+    }
+}
 
-impl ScopeWith<ProfilerName> for Profiler
-{
+/// A zone path: a node of the tree of the zones.
+#[derive(Clone, Debug)]
+struct Node {
+    name: ZoneName,
+    path: ZonePath,
+    /// Indexes of [`ProfilerState::nodes`].
+    children: Vec<usize>,
+    history: ZoneHistory,
+}
+
+/// A zone begun and not ended yet.
+#[derive(Clone, Debug)]
+struct ActiveZone {
+    node: usize,
+    begin: ZoneTime,
+    /// The names of the direct children begun during it, without duplicates: moved into the [`Zone`] (no copy).
+    children: Vec<ZoneName>,
+}
+
+#[derive(Clone, Debug)]
+struct ProfilerState {
+    /// The tree of the zones: a zone is found by name among its siblings, without building its path.
+    nodes: Vec<Node>,
+    /// The outermost nodes.
+    roots: Vec<usize>,
+    /// The node of each path, for the queries.
+    paths: HashMap<ZonePath, usize>,
+    /// The zones begun and not ended yet of each thread, from the outermost one. Few threads: a `Vec` is faster to search
+    /// than a `HashMap`. Kept when empty, to reuse its allocation.
+    active: Vec<(ThreadId, Vec<ActiveZone>)>,
+    max_history: usize,
+    max_age: Option<ZoneTime>,
+}
+
+impl ProfilerState {
+    /// The child of `parent` (or the outermost node) named `name`, created with `new_name` if it doesn't exist.
+    fn child(&mut self, parent: Option<usize>, name: &str, new_name: impl FnOnce() -> ZoneName) -> usize {
+        let siblings = match parent {
+            Some(parent) => &self.nodes[parent].children,
+            None => &self.roots,
+        };
+        if let Some(&found) = siblings.iter().find(|&&sibling| *self.nodes[sibling].name == *name) {
+            return found;
+        }
+
+        let name = new_name();
+        let mut path = parent.map(|parent| self.nodes[parent].path.clone()).unwrap_or_default();
+        path.names.push(name.clone());
+        let mut history = ZoneHistory::new(self.max_history);
+        history.max_age = self.max_age;
+        let index = self.nodes.len();
+        self.paths.insert(path.clone(), index);
+        self.nodes.push(Node { name, path, children: Vec::new(), history });
+        match parent {
+            Some(parent) => self.nodes[parent].children.push(index),
+            None => self.roots.push(index),
+        }
+        index
+    }
+
+    /// The node of the path, created with its missing parents. `None` for the empty path.
+    fn node(&mut self, path: &ZonePath) -> Option<usize> {
+        if let Some(&node) = self.paths.get(path) {
+            return Some(node);
+        }
+        path.iter().fold(None, |parent, name| Some(self.child(parent, name, || name.clone())))
+    }
+
+    /// The children of the node (or the outermost nodes), sorted by name.
+    fn sorted_children(&self, parent: Option<usize>) -> Vec<usize> {
+        let mut children = match parent {
+            Some(parent) => self.nodes[parent].children.clone(),
+            None => self.roots.clone(),
+        };
+        children.sort_by(|&left, &right| self.nodes[left].name.cmp(&self.nodes[right].name));
+        children
+    }
+}
+
+/// A profiler: the history of each zone path.
+///
+/// [`Length`] is the number of recorded paths, and [`Get`] the history of a path (anything convertible into a [`ZonePath`],
+/// like `"frame/draw"`). A zone is recorded with [`ScopeWith`]: `a/b/c` begins 3 nested zones.
+#[derive(Clone, Debug)]
+pub struct ProfilerZones {
+    state: RefCell<ProfilerState>,
+}
+
+impl ProfilerZones {
+    /// The default number of samples retained for every zone.
+    pub const DEFAULT_MAX_HISTORY: usize = ZoneHistory::DEFAULT_MAX_HISTORY;
+
+    /// An empty profiler retaining at most `max_history` samples per path (`0` is `1`).
+    pub fn with_max_history(max_history: usize) -> Self {
+        Self {
+            state: RefCell::new(ProfilerState {
+                nodes: Vec::new(),
+                roots: Vec::new(),
+                paths: HashMap::new(),
+                active: Vec::new(),
+                max_history: at_least_one(max_history),
+                max_age: None,
+            }),
+        }
+    }
+
+    /// The maximum number of samples of the paths recorded from now (see [`Self::configure_history`] for one path).
+    pub fn max_history(&self) -> usize {
+        self.state.borrow().max_history
+    }
+
+    /// Changes the maximum number of samples of every path, existing and future.
+    pub fn set_max_history(&mut self, max_history: usize) {
+        let state = self.state.get_mut();
+        state.max_history = at_least_one(max_history);
+        for node in &mut state.nodes {
+            let _ = node.history.set_max_history(max_history);
+        }
+    }
+
+    /// The maximum age of the samples of the paths recorded from now. `None`: no limit (the default).
+    pub fn max_age(&self) -> Option<ZoneTime> {
+        self.state.borrow().max_age
+    }
+
+    /// Changes the maximum age of the samples of every path, existing and future.
+    pub fn set_max_age(&mut self, max_age: Option<ZoneTime>) {
+        let state = self.state.get_mut();
+        state.max_age = max_age;
+        for node in &mut state.nodes {
+            let _ = node.history.set_max_age(max_age);
+        }
+    }
+
+    /// The number of retained samples, of all the paths.
+    pub fn sample_count(&self) -> usize {
+        self.state.borrow().nodes.iter().map(|node| node.history.len()).sum()
+    }
+
+    /// Creates or changes the retention of one path (its missing parents are created with the default retention).
+    pub fn configure_history(&self, path: impl Into<ZonePath>, max_history: usize, max_age: Option<ZoneTime>) {
+        let mut state = self.state.borrow_mut();
+        let Some(node) = state.node(&path.into()) else {
+            return;
+        };
+        let history = &mut state.nodes[node].history;
+        let _ = history.set_max_history(max_history);
+        let _ = history.set_max_age(max_age);
+    }
+
+    /// Iterates over a copy of every recorded path, in no particular order (see [`Self::traverse`] for a tree order).
+    pub fn iter(&self) -> impl Iterator<Item = (ZonePath, ZoneHistory)> + use<> {
+        let state = self.state.borrow();
+        state.nodes.iter().map(|node| (node.path.clone(), node.history.clone())).collect::<Vec<_>>().into_iter()
+    }
+
+    /// A copy of the direct recorded children of `path`, sorted by name. The empty path gives the outermost zones.
+    pub fn children(&self, path: impl Into<ZonePath>) -> Vec<(ZonePath, ZoneHistory)> {
+        let path = path.into();
+        let state = self.state.borrow();
+        let parent = match path.is_empty() {
+            true => None,
+            false => match state.paths.get(&path) {
+                Some(&node) => Some(node),
+                None => return Vec::new(),
+            },
+        };
+        state
+            .sorted_children(parent)
+            .into_iter()
+            .map(|child| (state.nodes[child].path.clone(), state.nodes[child].history.clone()))
+            .collect()
+    }
+
+    /// Traverses a copy of all recorded paths depth-first, with siblings sorted by name.
+    pub fn traverse(&self) -> ZoneTraversal {
+        ZoneTraversal::new(self)
+    }
+
+    /// Begins one zone per name of the `/`-separated `name`, nested. Returns the thread and the number of begun zones.
+    fn begin(&self, name: &ZoneName) -> (ThreadId, usize) {
+        match name {
+            Cow::Borrowed(text) => self.begin_names(text.split(ZonePath::SEPARATOR), |name| Cow::Borrowed(name)),
+            Cow::Owned(text) => self.begin_names(text.split(ZonePath::SEPARATOR), |name| Cow::Owned(name.to_owned())),
+        }
+    }
+
+    /// `new_name` makes the name of a zone seen for the first time: the names are only copied then.
+    fn begin_names<'n>(&self, names: impl Iterator<Item = &'n str>, new_name: impl Fn(&'n str) -> ZoneName) -> (ThreadId, usize) {
+        let thread = current_thread();
+        let begin = ZoneTime::since_launch();
+        let mut state = self.state.borrow_mut();
+        let slot = match state.active.iter().position(|(active_thread, _)| *active_thread == thread) {
+            Some(slot) => slot,
+            None => {
+                state.active.push((thread, Vec::new()));
+                state.active.len() - 1
+            }
+        };
+        let mut active = std::mem::take(&mut state.active[slot].1);
+        let mut depth = 0;
+        for name in names.filter(|name| !name.is_empty()) {
+            let parent = active.last().map(|zone| zone.node);
+            let node = state.child(parent, name, || new_name(name));
+            if let Some(parent) = active.last_mut()
+                && !parent.children.iter().any(|child| **child == *name)
+            {
+                parent.children.push(state.nodes[node].name.clone());
+            }
+            active.push(ActiveZone { node, begin, children: Vec::new() });
+            depth += 1;
+        }
+        state.active[slot].1 = active;
+        (thread, depth)
+    }
+
+    /// Ends the `depth` innermost zones of the thread, and records them.
+    fn end(&self, thread: ThreadId, depth: usize) {
+        if depth == 0 {
+            return;
+        }
+        let end = ZoneTime::since_launch();
+        let mut state = self.state.borrow_mut();
+        let state = &mut *state;
+        let Some((_, active)) = state.active.iter_mut().find(|(active_thread, _)| *active_thread == thread) else {
+            return;
+        };
+        for _ in 0..depth {
+            // Nothing: the profiler was cleared since the zone began.
+            let Some(zone) = active.pop() else {
+                break;
+            };
+            let _ = state.nodes[zone.node].history.push(Zone { begin: zone.begin, end, children: zone.children });
+        }
+    }
+}
+
+impl Default for ProfilerZones {
+    fn default() -> Self {
+        Self::with_max_history(Self::DEFAULT_MAX_HISTORY)
+    }
+}
+
+/// The number of recorded paths.
+impl Length for ProfilerZones {
+    fn len(&self) -> usize {
+        self.state.borrow().nodes.len()
+    }
+}
+
+/// Removes all the recorded paths. The zones begun before and not ended yet are not recorded.
+impl Clear for ProfilerZones {
+    fn clear(&mut self) {
+        let state = self.state.get_mut();
+        state.nodes.clear();
+        state.roots.clear();
+        state.paths.clear();
+        for (_, active) in &mut state.active {
+            active.clear();
+        }
+    }
+}
+
+impl<P: Into<ZonePath>> CollectionIndex<P> for ProfilerZones {
+    type Output = ZoneHistory;
+    type Ref<'a>
+        = Ref<'a, ZoneHistory>
+    where
+        Self: 'a;
+}
+
+/// The history of a path (ex: `"frame/draw"`).
+impl<P: Into<ZonePath>> Get<P> for ProfilerZones {
+    fn get<'a>(&'a self, path: P) -> Option<Self::Ref<'a>>
+    where
+        Self::Output: 'a,
+    {
+        let path = path.into();
+        Ref::filter_map(self.state.borrow(), |state| state.paths.get(&path).map(|&node| &state.nodes[node].history)).ok()
+    }
+}
+
+/// Records the zones of a [`ProfilerZones`] when dropped: one per name of the path it was begun with.
+pub struct ProfilerGuard<'a> {
+    profiler: &'a ProfilerZones,
+    thread: ThreadId,
+    depth: usize,
+}
+
+impl Drop for ProfilerGuard<'_> {
+    fn drop(&mut self) {
+        self.profiler.end(self.thread, self.depth);
+    }
+}
+
+/// `a/b/c` begins 3 nested zones, ended together by the guard.
+impl ScopeWith<ZoneName> for ProfilerZones {
     type Guard<'a>
+        = ProfilerGuard<'a>
     where
         Self: 'a;
 
-    fn scope_guard_with(&mut self, value: &ProfilerName) -> Self::Guard<'_> {
-        todo!()
+    fn scope_guard_with(&mut self, name: &ZoneName) -> Self::Guard<'_> {
+        let mut profiler = &*self;
+        profiler.scope_guard_with(name)
     }
 }
-*/
+
+/// `a/b/c` begins 3 nested zones, ended together by the guard.
+impl<'profiler> ScopeWith<ZoneName> for &'profiler ProfilerZones {
+    type Guard<'a>
+        = ProfilerGuard<'profiler>
+    where
+        Self: 'a;
+
+    fn scope_guard_with(&mut self, name: &ZoneName) -> Self::Guard<'_> {
+        let (thread, depth) = self.begin(name);
+        ProfilerGuard { profiler: *self, thread, depth }
+    }
+}
+
+/// A depth-first traversal over a copy of the paths recorded by a profiler.
+pub struct ZoneTraversal {
+    /// Taken when the traversal begins: the profiler can record while it is traversed.
+    state: ProfilerState,
+    pending: Vec<usize>,
+}
+
+impl ZoneTraversal {
+    fn new(profiler: &ProfilerZones) -> Self {
+        let state = profiler.state.borrow().clone();
+        let mut pending = state.sorted_children(None);
+        pending.reverse();
+        Self { state, pending }
+    }
+}
+
+impl Iterator for ZoneTraversal {
+    type Item = (ZonePath, ZoneHistory);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let node = self.pending.pop()?;
+        self.pending.extend(self.state.sorted_children(Some(node)).into_iter().rev());
+        let node = &mut self.state.nodes[node];
+        Some((node.path.clone(), std::mem::take(&mut node.history)))
+    }
+}
+
+singleton_zst!(
+    /// The profiler of the whole program, shared by all the threads: it records in
+    /// [`PROFILER`](experimental::PROFILER), locked only when a zone begins or ends.
+    ///
+    /// Like [`ProfilerZones`]: [`Length`], [`Get`] (a copy of the history), [`Clear`] and [`ScopeWith`].
+    pub struct Profiler;
+);
+
+impl Profiler {
+    /// A copy of everything recorded, to read it without locking the profiler.
+    pub fn snapshot(self) -> ProfilerZones {
+        PROFILER.get_mut().clone()
+    }
+
+    /// Creates or changes the retention of one path (see [`ProfilerZones::configure_history`]).
+    pub fn configure_history(self, path: impl Into<ZonePath>, max_history: usize, max_age: Option<ZoneTime>) {
+        PROFILER.get_mut().configure_history(path, max_history, max_age);
+    }
+
+    /// Changes the maximum number of samples of every path, existing and future.
+    pub fn set_max_history(self, max_history: usize) {
+        PROFILER.get_mut().set_max_history(max_history);
+    }
+
+    /// Changes the maximum age of the samples of every path, existing and future.
+    pub fn set_max_age(self, max_age: Option<ZoneTime>) {
+        PROFILER.get_mut().set_max_age(max_age);
+    }
+}
+
+impl Length for Profiler {
+    fn len(&self) -> usize {
+        PROFILER.get_mut().len()
+    }
+}
+
+impl Clear for Profiler {
+    fn clear(&mut self) {
+        PROFILER.get_mut().clear();
+    }
+}
+
+impl<P: Into<ZonePath>> CollectionIndex<P> for Profiler {
+    type Output = ZoneHistory;
+    type Ref<'a>
+        = Box<ZoneHistory>
+    where
+        Self: 'a;
+}
+
+/// A copy of the history of a path (ex: `"frame/draw"`).
+impl<P: Into<ZonePath>> Get<P> for Profiler {
+    fn get<'a>(&'a self, path: P) -> Option<Self::Ref<'a>>
+    where
+        Self::Output: 'a,
+    {
+        PROFILER.get_mut().get(path).map(|history| Box::new(history.clone()))
+    }
+}
+
+/// Records the zones of the [`Profiler`] singleton when dropped: one per name of the path it was begun with.
+pub struct ProfilerGlobalGuard {
+    thread: ThreadId,
+    depth: usize,
+}
+
+impl Drop for ProfilerGlobalGuard {
+    fn drop(&mut self) {
+        // Never panic in a drop (it can run while unwinding): a poisoned profiler records nothing more.
+        if self.depth != 0
+            && let Ok(profiler) = PROFILER.try_get_mut()
+        {
+            profiler.end(self.thread, self.depth);
+        }
+    }
+}
+
+/// `a/b/c` begins 3 nested zones, ended together by the guard.
+impl ScopeWith<ZoneName> for Profiler {
+    type Guard<'a>
+        = ProfilerGlobalGuard
+    where
+        Self: 'a;
+
+    fn scope_guard_with(&mut self, name: &ZoneName) -> Self::Guard<'_> {
+        let (thread, depth) = match PROFILER.try_get_mut() {
+            Ok(profiler) => profiler.begin(name),
+            // A poisoned profiler records nothing more.
+            Err(_) => (current_thread(), 0),
+        };
+        ProfilerGlobalGuard { thread, depth }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn paths(profiler: &ProfilerZones) -> Vec<String> {
+        profiler.traverse().map(|(path, _)| path.to_string()).collect()
+    }
+
+    #[test]
+    fn records_nested_zones_and_traverses_the_tree() {
+        let profiler = ProfilerZones::with_max_history(4);
+        let mut scopes = &profiler;
+        {
+            let _frame = scopes.scope_guard_with(&ZoneName::from("frame"));
+            scopes.scope_with(ZoneName::from("update"), |_| {});
+            scopes.scope_with(ZoneName::from("render"), |_| {});
+            scopes.scope_with(ZoneName::from("update"), |_| {});
+        }
+
+        let frame = profiler.get("frame").unwrap();
+        assert_eq!(frame.last().unwrap().children, ["update", "render"]);
+        assert_eq!(paths(&profiler), ["frame", "frame/render", "frame/update"]);
+        assert_eq!(profiler.get("frame/update").unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_path_begins_one_zone_per_name() {
+        let profiler = ProfilerZones::default();
+        let mut scopes = &profiler;
+        scopes.scope_with(ZoneName::from("foo/bar/buzz"), |_| {
+            let mut scopes = &profiler;
+            scopes.scope_with(ZoneName::from("inner"), |_| {});
+        });
+        // Empty names are skipped: `foo/bar` again.
+        scopes.scope_with(ZoneName::from(String::from("/foo//bar/")), |_| {});
+
+        assert_eq!(paths(&profiler), ["foo", "foo/bar", "foo/bar/buzz", "foo/bar/buzz/inner"]);
+        assert_eq!(profiler.get("foo").unwrap().last().unwrap().children, ["bar"]);
+        assert_eq!(profiler.get("foo/bar").unwrap().len(), 1);
+        assert_eq!(profiler.get("foo/bar/buzz").unwrap().last().unwrap().children, ["inner"]);
+        // All ended together: nothing left active.
+        assert!(profiler.state.borrow().active.iter().all(|(_, active)| active.is_empty()));
+        // An empty path begins nothing.
+        scopes.scope_with(ZoneName::from(""), |_| {});
+        assert_eq!(profiler.len(), 4);
+    }
+
+    #[test]
+    fn zone_path_text() {
+        let path = ZonePath::from("frame//draw/");
+        assert_eq!(path.len(), 2);
+        assert_eq!(path.to_string(), "frame/draw");
+        assert_eq!(ZonePath::from(ZoneName::Borrowed("frame/draw")), path);
+        assert!(matches!(ZonePath::from(ZoneName::Borrowed("frame/draw"))[1], Cow::Borrowed("draw")));
+        assert_eq!(ZonePath::default().to_string(), "");
+    }
+
+    #[test]
+    fn retains_the_newest_history() {
+        let profiler = ProfilerZones::with_max_history(2);
+        let mut scopes = &profiler;
+        for _ in 0..3 {
+            scopes.scope_with(ZoneName::from("repeated"), |_| {});
+        }
+
+        let history = profiler.get("repeated").unwrap();
+        assert_eq!(history.len(), 2);
+        assert_eq!(profiler.sample_count(), 2);
+        assert!(history.first().unwrap().end <= history.last().unwrap().end);
+        assert!(history.get(1usize).is_some() && history.get(2usize).is_none());
+        assert!(history.total_duration().secs() >= 0.0);
+        assert!(history.average_duration().is_some());
+    }
+
+    #[test]
+    fn samples_stay_sorted_by_end() {
+        let mut history = ZoneHistory::new(10);
+        let zone = |end: f64| Zone { begin: ZoneTime::from_secs(0.0), end: ZoneTime::from_secs(end), children: Vec::new() };
+        for end in [1.0, 3.0, 2.0, 0.5, 4.0] {
+            let _ = history.push(zone(end));
+        }
+        assert_eq!(history.iter().map(|zone| zone.end.secs()).collect::<Vec<_>>(), [0.5, 1.0, 2.0, 3.0, 4.0]);
+
+        let _ = history.set_max_age(Some(ZoneTime::from_secs(10.0)));
+        history.max_age = Some(ZoneTime::from_secs(1.5));
+        assert_eq!(history.push(zone(4.5)), Some(zone(0.5)));
+        assert_eq!(history.iter().map(|zone| zone.end.secs()).collect::<Vec<_>>(), [3.0, 4.0, 4.5]);
+    }
+
+    #[test]
+    fn configured_history_keeps_its_retention() {
+        let mut profiler = ProfilerZones::with_max_history(1);
+        profiler.configure_history("game/update", 3, None);
+        // The parent exists, so the traversal reaches it.
+        assert_eq!(paths(&profiler), ["game", "game/update"]);
+        let mut scopes = &profiler;
+        for _ in 0..5 {
+            scopes.scope_with(ZoneName::from("game/update"), |_| {});
+        }
+        assert_eq!(profiler.get("game/update").unwrap().len(), 3);
+        assert_eq!(profiler.get("game").unwrap().len(), 1);
+
+        profiler.set_max_history(2);
+        assert_eq!(profiler.get("game/update").unwrap().len(), 2);
+        Clear::clear(&mut profiler);
+        assert!(profiler.is_empty());
+    }
+
+    #[test]
+    fn clearing_inside_a_zone_is_safe() {
+        let profiler = RefCell::new(ProfilerZones::default());
+        let guard = {
+            let zones = profiler.borrow();
+            let (thread, depth) = zones.begin(&ZoneName::from("outer/inner"));
+            (thread, depth)
+        };
+        Clear::clear(&mut *profiler.borrow_mut());
+        profiler.borrow().end(guard.0, guard.1);
+        assert!(profiler.borrow().is_empty());
+    }
+
+    #[test]
+    fn global_profiler_can_be_queried_after_a_scope() {
+        Clear::clear(&mut Profiler);
+        Profiler.set_max_history(2);
+        Profiler.scope_with(ZoneName::from("global/nested"), |_| {});
+
+        assert!(Profiler.snapshot().get("global/nested").is_some());
+        let history = Profiler.get("global").unwrap();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history.last().unwrap().children, ["nested"]);
+        Clear::clear(&mut Profiler);
+        assert!(Profiler.get("global").is_none());
+    }
+}

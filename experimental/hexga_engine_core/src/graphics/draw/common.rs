@@ -420,6 +420,7 @@ impl Drawable for DrawLine {
 
 /// Draws a [`DrawQuad`] with any [`Drawer`]: `Draw.quad(DrawQuad::new(...))`.
 pub trait DrawQuadExt: Drawer + Sized {
+    #[inline(always)]
     fn quad(&mut self, quad: DrawQuad) {
         let mut quad = quad;
         quad.draw_in(self);

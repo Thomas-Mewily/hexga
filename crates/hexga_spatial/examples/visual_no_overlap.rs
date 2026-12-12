@@ -8,7 +8,7 @@
 //! The window title shows the squares and the moves refused per frame (counted by the policy).
 //!
 //! `cargo run -p hexga_spatial --example visual_no_overlap --release`
-use hexga_engine::prelude::*;
+use hexga_engine::{prelude::*, random::RngDummy64};
 use hexga_spatial::{SpatialPolicy, SpatialPolicyNoOverlap, SpatialPolicyNoOverlapError, SpatialWorld};
 
 const WIDTH: float = 64.;
@@ -99,7 +99,7 @@ fn drag_to(world: &mut World, id: SquareID, target: Vec2) -> bool {
 type World = SpatialWorld<Squares, RoomPolicy>;
 
 /// Adds a square at a free random place (refused by the policy where it would overlap: tried again).
-fn add_square(world: &mut World, rng: &mut DummyRng64) {
+fn add_square(world: &mut World, rng: &mut RngDummy64) {
     for _ in 0..100 {
         let pos = vec2(rng.random_inside(&(0. ..WIDTH - SQUARE)), rng.random_inside(&(0. ..HEIGHT - SQUARE)));
         let angle = rng.random_inside(&(0. ..std::f32::consts::TAU as float));
@@ -173,7 +173,7 @@ impl View {
 #[hexga_engine::main]
 async fn main() {
     let mut world = World::new(Squares::new(), RoomPolicy::default());
-    let mut rng = DummyRng64::from_seed(0);
+    let mut rng = RngDummy64::from_seed(0);
     for _ in 0..DEFAULT_SQUARES {
         add_square(&mut world, &mut rng);
     }

@@ -20,6 +20,7 @@
 //!
 //! `cargo run -p hexga_spatial --example visual_spatial --release`
 use hexga_engine::prelude::*;
+use hexga_engine::random::RngDummy64;
 use hexga_spatial::{AdaptiveChoice, SpatialHashGridPolicy, HashGridIndex, SpatialHashGridPolicyRuntime, SpatialHashGridPolicyRuntimeOf, SpatialAdaptive, SpatialHashGridAdaptive, SpatialHashGridRuntime, SpatialLinear, SpatialTreeBi, SpatialTreeR, SpatialTreeKD, TreeKDIndex, SpatialTreeKDPolicy, TreeBiIndex, SpatialTreeBiPolicy, TreeRIndex, SpatialTreeRPolicy};
 
 const DEFAULT_MOVERS: usize = 1000;
@@ -437,7 +438,7 @@ fn resize_room<A: SpatialAcceleration>(world: &mut World<A>, movers: usize, curs
         slots.rotate_left(added);
     }
     let mut slots = slots.into_iter();
-    let mut rng = DummyRng64::from_seed(movers as u64);
+    let mut rng = RngDummy64::from_seed(movers as u64);
     for index in 0..movers {
         let pos = slots.next().expect("room dimensions provide a free slot for every mover");
         if let Some(&id) = mover_ids.get(index) {

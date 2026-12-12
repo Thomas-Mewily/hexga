@@ -434,9 +434,12 @@ impl<Surface> WindowAttribute for Window<Surface> {
         self.param.title()
     }
 
+    /// Cheap to call each frame with the same title: the platform is only told when it changes.
     fn set_title(&mut self, title: String) -> &mut Self {
-        self.window.set_title(&title);
-        self.param.set_title(title);
+        if self.param.title != title {
+            self.window.set_title(&title);
+            self.param.set_title(title);
+        }
         self
     }
 

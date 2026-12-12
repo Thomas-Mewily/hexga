@@ -1,13 +1,20 @@
 pub use hexga_core::log::*;
 
-/// Installs the event loop's default target filters unless logging is already configured.
-pub fn init_if_needed()
+/// The settings of the logger of an app (used by [`Log::init_if_needed_with`] unless logging is already configured):
+/// quiet gpu crates, and a log file named after the launch on native (see [`hexga_diagnostics::Diagnostics::log_path`]).
+pub fn app_log_config() -> LogConfig
 {
-    init_if_needed_with(|| {
-        LogConfig::default()
-            .filter_module("wgpu_core", LogLevel::Error)
-            .filter_module("wgpu_hal", LogLevel::Error)
-            .filter_module("naga", LogLevel::Error)
-            .parse_env()
-    });
+    let config = LogConfig::default()
+        .filter_module("wgpu_core", LogLevel::Error)
+        .filter_module("wgpu_hal", LogLevel::Error)
+        .filter_module("naga", LogLevel::Error)
+        .parse_env();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        config.file_path(hexga_diagnostics::Diagnostics.log_path())
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        config
+    }
 }

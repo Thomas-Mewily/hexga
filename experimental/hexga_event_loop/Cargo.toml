@@ -20,15 +20,15 @@ default = [
 
 
 
-int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits"]
-int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits"]
-int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits"]
-int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits"]
+int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_diagnostics/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_diagnostics/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_diagnostics/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_diagnostics/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_diagnostics/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits"]
-float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits"]
+float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_diagnostics/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_diagnostics/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_diagnostics/float_are_size_bits"]
 
 serde = ["dep:serde", "hexga_core/serde", "hexga_utils/serde", "hexga_math/serde", "hexga_image/serde", "hexga_bit_flags/serde", "winit/serde"]
 serde_rc = ["serde/rc", "hexga_core/serde_rc", "hexga_utils/serde_rc", "hexga_math/serde_rc"]
@@ -52,6 +52,7 @@ hexga_utils.workspace = true
 hexga_event.workspace = true
 hexga_async.workspace = true
 hexga_image.workspace = true
+hexga_diagnostics.workspace = true
 
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 winit = "0.30.11"

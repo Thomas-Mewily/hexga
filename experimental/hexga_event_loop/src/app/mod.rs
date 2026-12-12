@@ -52,6 +52,10 @@ pub type AppResult<T = ()> = Result<T, AppError>;
 pub type AppError = ();
 
 pub fn init_if_needed() {
-    crash::init_if_needed();
-    log::init_if_needed();
+    use crate::{crash::Crash, log::Log};
+    use hexga_diagnostics::Diagnostics;
+
+    Crash.init_if_needed();
+    Log.init_if_needed_with(log::app_log_config);
+    Diagnostics.init_if_needed();
 }

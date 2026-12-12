@@ -540,6 +540,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn free_path_never_replaces_a_file() {
+        let memory = FsMemory::default();
+        assert_eq!(memory.free_path_incremented_at("dir/export.tsv").unwrap(), Path::new("dir/export.tsv"));
+        memory.write_bytes_at("dir/export.tsv", b"0").unwrap();
+        assert_eq!(memory.free_path_incremented_at("dir/export.tsv").unwrap(), Path::new("dir/export_1.tsv"));
+        memory.write_bytes_at("dir/export_1.tsv", b"1").unwrap();
+        assert_eq!(memory.free_path_incremented_at("dir/export.tsv").unwrap(), Path::new("dir/export_2.tsv"));
+        memory.write_bytes_at("dir/notes", b"").unwrap();
+        assert_eq!(memory.free_path_incremented_at("dir/notes").unwrap(), Path::new("dir/notes_1"));
+
+        // Named after the launch, then incremented.
+        let launch = hexga_time::DateTime::launch().to_path_name();
+        let log = memory.free_path_launch_time_at("logs", "log").unwrap();
+        assert_eq!(log, Path::new("logs").join(format!("{launch}.log")));
+        memory.write_bytes_at(&log, b"").unwrap();
+        assert_eq!(memory.free_path_launch_time_at("logs", "log").unwrap(), Path::new("logs").join(format!("{launch}_1.log")));
+        // No extension: a directory.
+        assert_eq!(memory.free_path_launch_time_at("exports", "").unwrap(), Path::new("exports").join(&launch));
+        assert_eq!(memory.free_path_now_at("shots", "png").unwrap().extension().unwrap(), "png");
+    }
+
+    #[test]
     fn read_and_write_in_memory() {
         let memory = FsMemory::default();
         memory.write_bytes_at("dir/a.txt", b"hello").unwrap();

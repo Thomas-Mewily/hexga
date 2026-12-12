@@ -2,7 +2,10 @@ use crate::{DEFAULT_LEVEL, Enable, Level, LogFragment, LogLevel, LoggableDyn, Lo
 use std::{
     collections::HashMap,
     fmt,
+    fs::{File, OpenOptions},
+    io::Write,
     ops::DerefMut,
+    path::PathBuf,
     sync::{LazyLock, OnceLock},
 };
 use hexga_singleton::{
@@ -18,6 +21,7 @@ pub struct LogConfig
     enabled: bool,
     level: LogLevel,
     targets: HashMap<String, LogLevel>,
+    file_path: Option<PathBuf>,
 }
 
 impl Default for LogConfig
@@ -28,12 +32,20 @@ impl Default for LogConfig
             enabled: true,
             level: DEFAULT_LEVEL,
             targets: HashMap::new(),
+            file_path: None,
         }
     }
 }
 
 impl LogConfig
 {
+    /// Also append log messages to this file, creating its parent directories.
+    pub fn file_path(mut self, path: impl Into<PathBuf>) -> Self
+    {
+        self.file_path = Some(path.into());
+        self
+    }
+
     /// Overrides the build's default threshold.
     pub fn filter_level(mut self, level: impl Into<LogLevel>) -> Self
     {
@@ -136,7 +148,7 @@ impl std::error::Error for InitError {}
 
 /// The logger in use: `None` until its first use (or [`LogConfig::try_init`], [`set_logger`]).
 static ACTIVE: SingletonOptionMutex<Active> = SingletonOptionMutex::uninit();
-/// The settings of the logger created on its first use ([`init_if_needed_with`]).
+/// The settings of the logger created on its first use ([`Log::init_if_needed_with`]).
 static FALLBACK: SingletonOnceRw<LogConfig> = SingletonOnceRw::uninit();
 
 /// The logger is created ([`ACTIVE`] is initialized).
@@ -146,19 +158,31 @@ struct Active
 {
     logger: Box<dyn Logger + Send>,
     targets: HashMap<String, LogLevel>,
+    /// The file the logger also writes to: only if it could be opened.
+    file_path: Option<PathBuf>,
 }
 
 impl Active
 {
     fn configured(config: LogConfig) -> Self
     {
+        let file = config.file_path.and_then(|path| {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).ok()?;
+            }
+            let file = OpenOptions::new().create(true).append(true).open(&path).ok()?;
+            Some((file, path))
+        });
+        let (file, file_path) = file.unzip();
         Self {
             logger: Box::new(DefaultLogger {
                 enabled: config.enabled,
                 level: config.level,
                 output: LazyLock::new(output::Output::new),
+                file,
             }),
             targets: config.targets,
+            file_path,
         }
     }
 
@@ -203,6 +227,28 @@ fn active() -> impl DerefMut<Target = Active>
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Log;
 
+impl Log
+{
+    /// Registers the logging facade. The default logger is created on demand.
+    pub fn init_if_needed(self) { register_facade(); }
+
+    /// Supplies the settings of the logger for its first use: ignored if it is already created.
+    pub fn init_if_needed_with(self, configure: impl FnOnce() -> LogConfig)
+    {
+        // Not locked while `configure` runs: it can log.
+        if !is_created()
+        {
+            let _ = FALLBACK.init_from_fn(configure);
+        }
+        register_facade();
+    }
+
+    /// The file the logger also writes to (see [`LogConfig::file_path`]).
+    ///
+    /// `None` if there is none, if it couldn't be opened, or if the logger was replaced (see [`set_logger`]).
+    pub fn file_path(self) -> Option<PathBuf> { active().file_path.clone() }
+}
+
 impl LoggableDyn for Log
 {
     fn log_fragment(&mut self, lvl: LogLevel, msg: LogFragment<'_>)
@@ -234,26 +280,13 @@ impl Logger for Log
     fn should_log(&self, lvl: LogLevel) -> bool { lvl != LogLevel::None && active().logger.should_log(lvl) }
 }
 
-/// Registers the logging facade. The default logger is created on demand.
-pub fn init_if_needed() { register_facade(); }
-
-/// Supplies fallback settings for the first use of the logger.
-pub fn init_if_needed_with(configure: impl FnOnce() -> LogConfig)
-{
-    // Not locked while `configure` runs: it can log.
-    if !is_created()
-    {
-        let _ = FALLBACK.init_from_fn(configure);
-    }
-    register_facade();
-}
-
 /// Replaces the active logger with an application-provided sink.
 pub fn set_logger(logger: impl Logger + Send + 'static)
 {
     let replacement = Active {
         logger: Box::new(logger),
         targets: HashMap::new(),
+        file_path: None,
     };
     let old = ACTIVE.replace(Some(replacement)).ok().flatten();
     // Dropped unlocked: its drop can log.
@@ -322,6 +355,7 @@ struct DefaultLogger
     enabled: bool,
     level: LogLevel,
     output: LazyLock<output::Output>,
+    file: Option<File>,
 }
 
 impl LoggableDyn for DefaultLogger
@@ -331,6 +365,9 @@ impl LoggableDyn for DefaultLogger
         if lvl != LogLevel::None
         {
             self.output.write(msg.as_ref(), lvl);
+            if let Some(file) = &mut self.file {
+                let _ = writeln!(file, "[{lvl:?}] {msg}");
+            }
         }
     }
 }
@@ -479,6 +516,21 @@ mod tests
     }
 
     #[test]
+    fn configured_file_receives_messages()
+    {
+        let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let directory = std::env::temp_dir().join(format!("hexga-log-{}-{timestamp}", std::process::id()));
+        let path = directory.join("logs/app.log");
+        let mut logger = Active::configured(LogConfig::default().file_path(&path));
+        assert_eq!(logger.file_path.as_deref(), Some(path.as_path()));
+        logger.logger.log_fragment(LogLevel::Error, "diagnostic marker".into());
+        drop(logger);
+
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "[Error] diagnostic marker\n");
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
     fn default_level_matches_the_build()
     {
         let expected = if cfg!(debug_assertions)
@@ -522,7 +574,7 @@ mod tests
     #[test]
     fn initializes_on_first_use_and_checks_custom_logger_before_formatting()
     {
-        init_if_needed_with(|| LogConfig::default().filter_level(LogLevel::Warn));
+        Log.init_if_needed_with(|| LogConfig::default().filter_level(LogLevel::Warn));
         assert!(!is_created());
         crate::trace!("{}", should_not_format());
         assert!(is_created());

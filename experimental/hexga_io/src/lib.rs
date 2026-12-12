@@ -57,6 +57,9 @@ pub use file_system::*;
 mod fs;
 pub use fs::*;
 
+mod free_path;
+pub use free_path::*;
+
 mod path_extension;
 pub use path_extension::*;
 
@@ -76,6 +79,6 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, SetPath, ToPortablePath};
+    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, SetPath, ToPortablePath};
     pub use hexga_core::utils::{Scope, ScopeGuard};
 }
