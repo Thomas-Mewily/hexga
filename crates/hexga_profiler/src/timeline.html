@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hexga profiler</title>
+<style>
+  body { margin: 0; font: 13px system-ui, sans-serif; background: #16181d; color: #d8dce4; }
+  header { padding: 10px 16px; border-bottom: 1px solid #2b2f38; }
+  header h1 { font-size: 16px; margin: 0 0 4px; }
+  header p { margin: 0; color: #8b93a3; }
+  #view { position: relative; }
+  canvas { display: block; width: 100%; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  #tip { position: absolute; pointer-events: none; background: #0d0e11ee; border: 1px solid #3a3f4b; padding: 6px 8px;
+         border-radius: 4px; white-space: pre; display: none; font: 12px ui-monospace, monospace; }
+  table { border-collapse: collapse; margin: 12px 16px 24px; }
+  th, td { padding: 3px 12px; text-align: right; border-bottom: 1px solid #2b2f38; font-variant-numeric: tabular-nums; }
+  th { color: #8b93a3; font-weight: 600; cursor: pointer; user-select: none; }
+  th:first-child, td:first-child { text-align: left; }
+  td:first-child span { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hexga profiler</h1>
+  <p id="info"></p>
+  <p>Wheel: zoom. Drag: move. Double click: see everything. Each row is a nesting depth of the zones.</p>
+</header>
+<div id="view"><canvas id="timeline"></canvas><div id="tip"></div></div>
+<table id="summary"></table>
+<script>
+const data = /*PROFILER_DATA*/;
+const ROW = 20, AXIS = 22;
+const canvas = document.getElementById("timeline"), ctx = canvas.getContext("2d"), tip = document.getElementById("tip");
+const zones = data.zones.map(([path, begin, end]) => ({ path, begin, end }));
+// Loops, not `Math.min(...array)`: it fails with too many samples.
+const depth = data.paths.reduce((max, p) => Math.max(max, p.depth), 0) + 1;
+const start = zones.reduce((min, z) => Math.min(min, z.begin), Infinity), stop = zones.reduce((max, z) => Math.max(max, z.end), -Infinity);
+const span = zones.length ? Math.max(stop - start, 1e-6) : 1;
+let view = { begin: zones.length ? start : 0, end: zones.length ? start + span : 1 };
+
+function color(path) {
+  let hash = 0;
+  for (const c of data.paths[path].name.split("/").pop()) hash = (hash * 31 + c.charCodeAt(0)) | 0;
+  return `hsl(${((hash % 360) + 360) % 360}, 55%, 52%)`;
+}
+function ms(seconds) { return (seconds * 1000).toFixed(3) + " ms (" + seconds.toFixed(6) + " s)"; }
+function niceStep(range, count) {
+  const raw = range / count, power = Math.pow(10, Math.floor(Math.log10(raw)));
+  return [1, 2, 5, 10].map(m => m * power).find(step => step >= raw);
+}
+
+function resize() {
+  canvas.width = canvas.clientWidth * devicePixelRatio;
+  canvas.style.height = (AXIS + depth * ROW + 4) + "px";
+  canvas.height = (AXIS + depth * ROW + 4) * devicePixelRatio;
+  draw();
+}
+function x(time) { return (time - view.begin) / (view.end - view.begin) * canvas.clientWidth; }
+
+function draw() {
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  const width = canvas.clientWidth;
+  ctx.clearRect(0, 0, width, canvas.clientHeight);
+  // Time axis, in milliseconds and seconds since the first sample.
+  const step = niceStep(view.end - view.begin, Math.max(2, width / 160));
+  ctx.fillStyle = "#8b93a3"; ctx.strokeStyle = "#2b2f38"; ctx.font = "11px system-ui";
+  for (let t = Math.ceil((view.begin - start) / step) * step; start + t <= view.end; t += step) {
+    const px = x(start + t);
+    ctx.beginPath(); ctx.moveTo(px, AXIS - 6); ctx.lineTo(px, canvas.clientHeight); ctx.stroke();
+    const decimals = step < 1e-3 ? 3 : step < 1e-2 ? 1 : 0;
+    ctx.fillText(`${(t * 1000).toFixed(decimals)} ms (${t.toFixed(decimals + 3)} s)`, px + 3, 12);
+  }
+  // The zones: one row per depth.
+  ctx.font = "11px system-ui";
+  for (const zone of zones) {
+    if (zone.end < view.begin || zone.begin > view.end) continue;
+    const left = x(zone.begin), w = Math.max(1, x(zone.end) - left), top = AXIS + data.paths[zone.path].depth * ROW;
+    ctx.fillStyle = color(zone.path);
+    ctx.fillRect(left, top, w, ROW - 2);
+    if (w > 30) {
+      ctx.save(); ctx.beginPath(); ctx.rect(left, top, w, ROW - 2); ctx.clip();
+      ctx.fillStyle = "#0d0e11";
+      ctx.fillText(data.paths[zone.path].name.split("/").pop() + " " + ms(zone.end - zone.begin), left + 3, top + 13);
+      ctx.restore();
+    }
+  }
+}
+
+function zoneAt(px, py) {
+  const row = Math.floor((py - AXIS) / ROW), time = view.begin + px / canvas.clientWidth * (view.end - view.begin);
+  const pixel = (view.end - view.begin) / canvas.clientWidth;
+  let best = null;
+  for (const zone of zones) {
+    if (data.paths[zone.path].depth === row && zone.begin - pixel <= time && time <= zone.end + pixel) {
+      if (!best || zone.end - zone.begin < best.end - best.begin) best = zone;
+    }
+  }
+  return best;
+}
+
+let drag = null;
+canvas.addEventListener("wheel", event => {
+  event.preventDefault();
+  const at = view.begin + event.offsetX / canvas.clientWidth * (view.end - view.begin);
+  const scale = Math.exp(event.deltaY * 0.0015);
+  const range = Math.min(span * 1.5, Math.max(1e-7, (view.end - view.begin) * scale));
+  const ratio = (at - view.begin) / (view.end - view.begin);
+  view = { begin: at - ratio * range, end: at - ratio * range + range };
+  draw();
+}, { passive: false });
+canvas.addEventListener("mousedown", event => { drag = { x: event.offsetX, view: { ...view } }; canvas.classList.add("dragging"); });
+window.addEventListener("mouseup", () => { drag = null; canvas.classList.remove("dragging"); });
+canvas.addEventListener("dblclick", () => { view = { begin: start, end: start + span }; draw(); });
+canvas.addEventListener("mousemove", event => {
+  if (drag) {
+    const shift = (event.offsetX - drag.x) / canvas.clientWidth * (drag.view.end - drag.view.begin);
+    view = { begin: drag.view.begin - shift, end: drag.view.end - shift };
+    draw();
+  }
+  const zone = zoneAt(event.offsetX, event.offsetY);
+  if (!zone) { tip.style.display = "none"; return; }
+  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${ms(zone.begin - start)}`;
+  tip.style.display = "block";
+  tip.style.left = Math.min(event.offsetX + 14, canvas.clientWidth - tip.offsetWidth - 4) + "px";
+  tip.style.top = (event.offsetY + 14) + "px";
+});
+canvas.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+window.addEventListener("resize", resize);
+
+// Summary: one row per zone path.
+const stats = data.paths.map((p, path) => ({ path, name: p.name, count: 0, total: 0, min: Infinity, max: 0, first: Infinity }));
+for (const zone of zones) {
+  const s = stats[zone.path], d = zone.end - zone.begin;
+  s.count++; s.total += d; s.min = Math.min(s.min, d); s.max = Math.max(s.max, d); s.first = Math.min(s.first, zone.begin);
+}
+// The zones don't keep their samples for the same time: each share is over the time its own samples cover.
+for (const s of stats) {
+  const { since, maxAge } = data.paths[s.path];
+  const from = since ?? (maxAge === null ? start : Math.max(start, Math.min(s.first, stop - maxAge)));
+  s.share = s.count ? s.total / Math.max(stop - from, 1e-9) : 0;
+}
+const columns = [
+  ["Zone", s => s.name, s => `<span style="background:${color(s.path)}"></span>${s.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`],
+  ["Samples", s => s.count, s => s.count],
+  ["Total", s => s.total, s => ms(s.total)],
+  ["Average", s => s.count ? s.total / s.count : 0, s => s.count ? ms(s.total / s.count) : ""],
+  ["Min", s => s.count ? s.min : 0, s => s.count ? ms(s.min) : ""],
+  ["Max", s => s.max, s => s.count ? ms(s.max) : ""],
+  ["Time share", s => s.share, s => s.count ? (s.share * 100).toFixed(1) + " %" : ""],
+];
+let order = { column: 2, descending: true };
+function summary() {
+  const [, key] = columns[order.column];
+  const rows = [...stats].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) * (order.descending ? -1 : 1));
+  const table = document.getElementById("summary");
+  table.innerHTML = "<tr>" + columns.map(([title], i) => `<th data-i="${i}">${title}${i === order.column ? (order.descending ? " ▼" : " ▲") : ""}</th>`).join("") + "</tr>"
+    + rows.map(s => "<tr>" + columns.map(([, , cell]) => `<td>${cell(s)}</td>`).join("") + "</tr>").join("");
+  table.querySelectorAll("th").forEach(th => th.onclick = () => {
+    const i = Number(th.dataset.i);
+    order = { column: i, descending: order.column === i ? !order.descending : i !== 0 };
+    summary();
+  });
+}
+document.getElementById("info").textContent =
+  `${zones.length} samples of ${data.paths.length} zones, over ${ms(zones.length ? span : 0)} (the last moments kept by the profiler). Time share: over the time covered by the samples of each zone.`;
+summary();
+resize();
+</script>
+</body>
+</html>

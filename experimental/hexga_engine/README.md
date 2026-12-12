@@ -22,6 +22,9 @@ If you do not need gamepad input, disable the `gamepad` feature.
 
 ## Diagnostics
 
+`Profiler.frame_stats()` gives the FPS, the UPS and the average time to draw and update over the
+last second, displayed like `60 FPS (draw 1.20 ms) | 60 UPS (update 0.30 ms)`.
+
 `Control + Shift + F12` sends `ActionEvent::ExportProfiler` and writes the current
 profiler histories under `diagnostics/profiler/<launch>/` in the app's working
 directory: `timeline.html` (open it in a browser) and the raw `samples.tsv`.
@@ -29,7 +32,7 @@ directory: `timeline.html` (open it in a browser) and the raw `samples.tsv`.
 The shortcut can be changed through `WithAppShortcut`.
 
 The default native logger writes messages to `diagnostics/logs/<launch>.log` in the
-same directory (`Diagnostics.log_path()`, see the `hexga_diagnostics` crate).
+same directory (`Path::log_path()`, see `PathDiagnostics` in `hexga_io`).
 Its usual level and target filters still apply.
 
 ## Main Hexga crate

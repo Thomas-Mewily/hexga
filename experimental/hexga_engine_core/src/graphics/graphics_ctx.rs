@@ -70,7 +70,10 @@ impl Graphics {
     }
 
     /// Ends the frame drawn on `surface`, and presents it.
-    pub fn end_draw(&mut self, surface: &GpuSurfaceConfigured<'_>) {
+    ///
+    /// Returns the time spent waiting for the texture of the screen.
+    pub fn end_draw(&mut self, surface: &GpuSurfaceConfigured<'_>) -> Time {
+        let wait_begin = Time::since_launch();
         let get_texture = || surface.surface().lib_wgpu.get_current_texture();
         let surface_texture = match get_texture() {
             Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
@@ -79,8 +82,9 @@ impl Graphics {
             }
             result => result,
         };
+        let wait = Time::since_launch() - wait_begin;
         let Ok(surface_texture) = surface_texture else {
-            return;
+            return wait;
         };
         let surface_view = surface_texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -93,6 +97,7 @@ impl Graphics {
 
         self.render_frame(&Window { color: &surface_view, depth: &surface_depth, size: surface.size(), origin: surface.frame_origin() });
         surface_texture.present();
+        wait
     }
 
     /// Draws the draw calls of the frame: on the window, and on the targets that they ask for.

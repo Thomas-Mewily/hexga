@@ -1,7 +1,7 @@
 pub use hexga_core::log::*;
 
 /// The settings of the logger of an app (used by [`Log::init_if_needed_with`] unless logging is already configured):
-/// quiet gpu crates, and a log file named after the launch on native (see [`hexga_diagnostics::Diagnostics::log_path`]).
+/// quiet gpu crates, and a log file named after the launch on native (see [`hexga_io::PathDiagnostics::log_path`]).
 pub fn app_log_config() -> LogConfig
 {
     let config = LogConfig::default()
@@ -11,7 +11,8 @@ pub fn app_log_config() -> LogConfig
         .parse_env();
     #[cfg(not(target_arch = "wasm32"))]
     {
-        config.file_path(hexga_diagnostics::Diagnostics.log_path())
+        use hexga_io::{Path, PathDiagnostics};
+        config.file_path(Path::log_path())
     }
     #[cfg(target_arch = "wasm32")]
     {

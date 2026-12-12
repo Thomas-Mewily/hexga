@@ -1,11 +1,12 @@
 use super::*;
 
-pub use hexga_engine_core::app::{AppFrame, AppMainOutput, AppParam, IntoAppParam};
+pub use hexga_engine_core::app::{AppFrame, AppMainOutput, AppParam, FrameStats, IntoAppParam};
 
 mod runner;
 pub use runner::*;
 
-pub use hexga_diagnostics::*;
+mod diagnostics;
+pub use diagnostics::*;
 
 mod event;
 pub use event::*;
@@ -19,14 +20,15 @@ pub use crate::event_loop::app::{AppControlFlow, AppError, AppEvent, AppEventAct
 pub mod prelude {
     pub(crate) use super::event::{AppCustomEvent, AppInternalEventLoop, AppInternalEventLoopMessage, AppInternalMessage, AppInternalProxy};
     pub use super::main_loop::{AppEventHandle, AppLoop};
-    pub use hexga_diagnostics::{Diagnostics, FrameKind, FrameStats};
-    pub use super::{AppFrame, AppParam};
+    pub use hexga_profiler::Profiler;
+    pub use super::{AppFrame, AppParam, FrameStats};
     pub use hexga::time::{Tick,Dt};
     pub use super::{AppControlFlow, AppError, AppEvent, AppEventAction, AppFlow, AppEventCustom, AppResult, AppShortcut, EventLoop, EventResult};
     pub use super::traits::*;
 }
 
 pub mod traits {
+    pub use super::diagnostics::ProfilerEngineExtension;
     pub use super::runner::AppRun;
     pub use crate::event_loop::app::traits::*;
 }

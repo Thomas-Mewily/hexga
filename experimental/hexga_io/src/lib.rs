@@ -79,6 +79,6 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, SetPath, ToPortablePath};
+    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, PathDiagnostics, SetPath, ToPortablePath};
     pub use hexga_core::utils::{Scope, ScopeGuard};
 }

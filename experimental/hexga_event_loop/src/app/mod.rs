@@ -53,9 +53,7 @@ pub type AppError = ();
 
 pub fn init_if_needed() {
     use crate::{crash::Crash, log::Log};
-    use hexga_diagnostics::Diagnostics;
 
     Crash.init_if_needed();
     Log.init_if_needed_with(log::app_log_config);
-    Diagnostics.init_if_needed();
 }

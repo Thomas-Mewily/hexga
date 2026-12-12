@@ -1,0 +1,151 @@
+//! The text formats of what a profiler recorded.
+use super::*;
+use std::fmt::Write;
+
+/// The page of [`ProfilerExport::to_timeline_html`]: `/*PROFILER_DATA*/` is replaced by the samples.
+const TIMELINE_HTML: &str = include_str!("timeline.html");
+
+/// What a profiler recorded, as text. Implemented for [`ProfilerZones`] and the [`Profiler`] singleton.
+///
+/// Each export of the singleton reads its own copy of the samples: export a [`Profiler::snapshot`] to get several formats
+/// of the same ones.
+pub trait ProfilerExport {
+    /// Traverses a copy of all recorded paths depth-first, with siblings sorted by name: what is exported.
+    fn traverse(&self) -> ZoneTraversal;
+
+    /// The raw samples as tab-separated values: one row per sample, from the oldest to the newest for each zone.
+    /// Times in seconds since the app started.
+    ///
+    /// The `\`, the tabs and the line breaks of a zone name are escaped with a `\`.
+    fn to_tsv(&self) -> String {
+        table(self.traverse(), '\t', |name| name.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r"))
+    }
+
+    /// The rows of [`Self::to_tsv`] as comma-separated values. A zone name is quoted if needed (see RFC 4180).
+    fn to_csv(&self) -> String {
+        table(self.traverse(), ',', |name| match name.chars().any(|c| matches!(c, ',' | '"' | '\n' | '\r')) {
+            true => format!("\"{}\"", name.replace('"', "\"\"")),
+            false => name,
+        })
+    }
+
+    /// A page showing the samples on a timeline, with a summary of each zone, to open in a browser.
+    /// The data is embedded: it works offline.
+    fn to_timeline_html(&self) -> String {
+        let zones = self.traverse().collect::<Vec<_>>();
+        // `{"paths":[{"name":"event/draw","depth":1,"since":null,"maxAge":10}],"zones":[[path, begin, end]]}`, in seconds.
+        // `since`: only set when the history is full, its older samples were then dropped.
+        let mut data = String::from("{\"paths\":[");
+        for (index, (path, history)) in zones.iter().enumerate() {
+            if index != 0 {
+                data.push(',');
+            }
+            data.push_str("{\"name\":");
+            json_string(&mut data, &path.to_string());
+            let seconds = |time: Option<Duration>| time.map_or_else(|| String::from("null"), |time| time.secs().to_string());
+            let since = history.iter().next().filter(|_| history.len() >= history.max_history()).map(|zone| zone.begin);
+            let _ = write!(data, ",\"depth\":{},\"since\":{},\"maxAge\":{}}}", path.len().saturating_sub(1), seconds(since), seconds(history.max_age()));
+        }
+        data.push_str("],\"zones\":[");
+        let mut first = true;
+        for (index, (_, history)) in zones.iter().enumerate() {
+            for zone in history {
+                if !first {
+                    data.push(',');
+                }
+                first = false;
+                let _ = write!(data, "[{index},{},{}]", zone.begin.secs(), zone.end.secs());
+            }
+        }
+        data.push_str("]}");
+        TIMELINE_HTML.replace("/*PROFILER_DATA*/", &data)
+    }
+}
+
+impl ProfilerExport for ProfilerZones {
+    fn traverse(&self) -> ZoneTraversal {
+        ZoneTraversal::new(self)
+    }
+}
+
+impl ProfilerExport for Profiler {
+    fn traverse(&self) -> ZoneTraversal {
+        // Locked only to copy the samples, not while they are formatted.
+        PROFILER.get_mut().traverse()
+    }
+}
+
+/// One row per sample, after a header. `field` makes the name of a zone fit in one field.
+fn table(zones: ZoneTraversal, separator: char, field: impl Fn(String) -> String) -> String {
+    let s = separator;
+    let mut output = format!("zone{s}max_history{s}max_age_s{s}sample{s}begin_s{s}end_s{s}duration_s\n");
+    for (path, history) in zones {
+        let name = field(path.to_string());
+        let max_history = history.max_history();
+        let max_age = history.max_age().map(|age| age.secs().to_string()).unwrap_or_default();
+        if history.is_empty() {
+            let _ = writeln!(output, "{name}{s}{max_history}{s}{max_age}{s}{s}{s}{s}");
+        }
+        for (index, zone) in history.iter().enumerate() {
+            let (begin, end, duration) = (zone.begin.secs(), zone.end.secs(), zone.duration().secs());
+            let _ = writeln!(output, "{name}{s}{max_history}{s}{max_age}{s}{index}{s}{begin}{s}{end}{s}{duration}");
+        }
+    }
+    output
+}
+
+/// A JSON string, also safe inside a `<script>` (no `<`).
+fn json_string(output: &mut String, text: &str) {
+    output.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => output.push_str("\\\""),
+            '\\' => output.push_str("\\\\"),
+            '<' => output.push_str("\\u003c"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(output, "\\u{:04x}", c as u32);
+            }
+            c => output.push(c),
+        }
+    }
+    output.push('"');
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csv_quotes_the_names_which_need_it() {
+        let profiler = ProfilerZones::default();
+        let mut scopes = &profiler;
+        scopes.scope_with(ZoneName::Borrowed(r#"a,"b""#), |_| {});
+
+        assert!(str::contains(&profiler.to_csv(), "\n\"a,\"\"b\"\"\",1,,0,"));
+        assert!(str::contains(&profiler.to_tsv(), "\na,\"b\"\t1\t\t0\t"));
+    }
+
+    #[test]
+    fn exports_a_timeline_and_the_raw_samples() {
+        let profiler = ProfilerZones::with_max_history(2);
+        let mut scopes = &profiler;
+        for _ in 0..2 {
+            scopes.scope_with(ZoneName::Borrowed("frame/draw<script>"), |_| {});
+        }
+
+        let samples = profiler.to_tsv();
+        assert!(samples.starts_with("zone\tmax_history\tmax_age_s\tsample\tbegin_s\tend_s\tduration_s\n"));
+        let draws = samples.lines().filter(|line| line.starts_with("frame/draw<script>\t2\t\t")).collect::<Vec<_>>();
+        assert_eq!(draws.len(), 2);
+        assert!(draws[0].starts_with("frame/draw<script>\t2\t\t0\t") && draws[1].starts_with("frame/draw<script>\t2\t\t1\t"));
+
+        let csv = profiler.to_csv();
+        assert_eq!(csv, samples.replace('\t', ","));
+
+        let html = profiler.to_timeline_html();
+        assert!(!str::contains(&html, "/*PROFILER_DATA*/"));
+        // The name can't end the script early.
+        assert!(str::contains(&html, r#"{"name":"frame/draw\u003cscript>","depth":1,"since":"#));
+        assert_eq!(html.matches("<script>").count(), 1);
+    }
+}

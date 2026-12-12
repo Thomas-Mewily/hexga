@@ -90,6 +90,7 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
     where
         F: AppInit<Self>,
     {
+        diagnostics::init_profiler_if_needed();
         let p = param.event_loop.clone();
         AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner { init, app: None, param, proxy, last_resize: None }, p)
     }
@@ -217,6 +218,7 @@ where
     }
 
     fn custom(&mut self, custom: AppCustomEvent) -> AppResult {
+        let _engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
         match custom {
             AppCustomEvent::SurfaceReady(surface) => {
                 let Ok(mut window) = WINDOW.try_get_mut() else {
@@ -242,13 +244,23 @@ where
         match flow {
             AppFlow::Update(dt) => self.update(dt),
             AppFlow::Draw(dt) => self.draw(dt),
-            AppFlow::Resume(dt) => self.resume(dt, event_loop),
-            AppFlow::Pause(dt) => self.pause(dt),
-            AppFlow::Exit(dt) => self.on_exit(dt),
+            AppFlow::Resume(dt) => {
+                let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);
+                self.resume(dt, event_loop)
+            }
+            AppFlow::Pause(dt) => {
+                let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);
+                self.pause(dt)
+            }
+            AppFlow::Exit(dt) => {
+                let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);
+                self.on_exit(dt)
+            }
         }
     }
 
     fn event(&mut self, ev: AppEventAction) -> AppResult<Option<AppEventAction>> {
+        let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
         let export_profiler_requested = matches!(ev, AppEventAction::Action(ActionEvent::ExportProfiler));
         if matches!(ev, AppEventAction::Window(WindowEvent::Resize(_)))
             && let Ok(mut window) = WINDOW.try_get_mut()
@@ -272,7 +284,7 @@ where
         let _ = INPUT.get_mut().handle_event(&ev);
         // Before the app: done even if the app fails.
         if export_profiler_requested {
-            match Diagnostics.export_profiler() {
+            match Profiler.export_files() {
                 Ok(path) => {
                     info!("profiler exported to {}", path.display());
                     println!("Profiler exported to {}", path.display());
@@ -280,6 +292,8 @@ where
                 Err(error) => error!("failed to export profiler: {error}"),
             }
         }
+        drop(engine);
+        let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);
         let returned = self.send(AppEvent::Event(ev));
         match returned? {
             Some(AppEvent::Event(event)) => Ok(Some(event)),
@@ -288,7 +302,8 @@ where
     }
 
     fn update(&mut self, dt: Duration) -> AppResult {
-        Diagnostics.scope_with(FrameKind::Update, |_| self.send(AppEvent::Flow(AppFlow::Update(dt))))?;
+        let _frame = diagnostics::FrameGuard::new(diagnostics::UPDATE);
+        self.send(AppEvent::Flow(AppFlow::Update(dt)))?;
         Ok(())
     }
 
@@ -296,6 +311,7 @@ where
         if self.app.is_none() {
             return Ok(());
         }
+        let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
         self.fit_surface();
         if self.last_resize.is_some()
             && let Ok(mut window) = WINDOW.try_get_mut()
@@ -306,17 +322,21 @@ where
         if !Profiler.scope_with(ZoneName::Borrowed("graphics/begin_frame"), |_| Self::begin_graphics_frame()) {
             return Ok(());
         }
+        drop(engine);
         let batch_draw = self.param.gpu.batch_draw;
-        let result = Diagnostics.scope_with(FrameKind::Draw, |_| {
+        let result = {
+            let _frame = diagnostics::FrameGuard::new(diagnostics::DRAW);
             let event = AppEvent::Flow(AppFlow::Draw(dt));
             if batch_draw {
                 Draw.batch(|_| self.send(event))
             } else {
                 self.send(event)
             }
-        });
+        };
         // The draw calls are sent to the gpu, and the frame is presented (it can wait for the screen).
-        Profiler.scope_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
+        let end_begin = Time::since_launch();
+        let screen_wait = Profiler.scope_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
+        diagnostics::record_frame_time(diagnostics::ENGINE, Time::since_launch() - end_begin - screen_wait);
         // The frame is over: the presses and releases of `Input` are reset.
         INPUT.get_mut().end_frame();
         result?;
@@ -339,15 +359,17 @@ where
     }
 
     /// Ends the frame of [`GRAPHICS`] on the surface of [`WINDOW`], and presents it.
-    fn end_graphics_frame() {
+    /// Returns the time spent waiting for the screen.
+    fn end_graphics_frame() -> Time {
         let Ok(mut window) = WINDOW.try_get_mut() else {
-            return;
+            return Time::default();
         };
         let Some(surface) = window.surface() else {
-            return;
+            return Time::default();
         };
-        if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
-            graphics.end_draw(surface);
+        match GRAPHICS.try_get_mut() {
+            Ok(mut graphics) => graphics.end_draw(surface),
+            Err(_) => Time::default(),
         }
     }
 

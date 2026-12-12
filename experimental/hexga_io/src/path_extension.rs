@@ -1,5 +1,6 @@
 use std::ffi::{OsStr, OsString};
 use std::path::Component;
+use std::sync::OnceLock;
 
 use super::*;
 
@@ -41,6 +42,52 @@ impl PathCommon for PathBuf {
     /// Empty if it can't be found: the relative paths are then relative to the current directory, wherever it is.
     fn current() -> Self {
         std::env::current_dir().unwrap_or_default()
+    }
+}
+
+/// The folder of [`PathDiagnostics::diagnostics_dir`]: a macro and not a `const`, so that `concat!` accepts it.
+macro_rules! diagnostics {
+    () => {
+        "diagnostics"
+    };
+}
+
+/// Where the diagnostics of the app are written (its logs, the exports of its profiler), in the current directory.
+///
+/// Implemented for [`Path`]: `Path::log_path()`.
+pub trait PathDiagnostics {
+    /// `diagnostics`: contains all the diagnostics.
+    fn diagnostics_dir() -> &'static Path;
+
+    /// `diagnostics/logs`
+    fn log_dir() -> &'static Path;
+
+    /// The file of the logs of this run: `diagnostics/logs/<launch>.log`
+    /// (see [`FileSystemFreePath::free_path_launch_time_at`]).
+    ///
+    /// The same during the whole run: computed the first time, with an increment if the file already exists.
+    fn log_path() -> &'static Path;
+
+    /// `diagnostics/profiler`
+    fn profiler_dir() -> &'static Path;
+}
+
+impl PathDiagnostics for Path {
+    fn diagnostics_dir() -> &'static Path {
+        Path::new(diagnostics!())
+    }
+
+    fn log_dir() -> &'static Path {
+        Path::new(concat!(diagnostics!(), "/logs"))
+    }
+
+    fn log_path() -> &'static Path {
+        static PATH: OnceLock<PathBuf> = OnceLock::new();
+        PATH.get_or_init(|| Fs.free_path_launch_time_at(Self::log_dir(), "log").unwrap_or_else(|_| Self::log_dir().join("app.log")))
+    }
+
+    fn profiler_dir() -> &'static Path {
+        Path::new(concat!(diagnostics!(), "/profiler"))
     }
 }
 
@@ -305,3 +352,15 @@ impl PathExtension for Path
 pub trait FsPath : AsRef<Path> //+ Into<PathBuf> {}
 impl<P> FsPath for P where P: AsRef<Path> //+ Into<PathBuf> {}
 */
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_log_path_stays_the_same() {
+        let log = Path::log_path();
+        assert_eq!(log, Path::log_path());
+        assert!(log.starts_with(Path::log_dir()) && log.extension().unwrap() == "log");
+    }
+}

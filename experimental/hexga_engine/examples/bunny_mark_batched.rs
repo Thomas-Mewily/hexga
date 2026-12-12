@@ -95,7 +95,7 @@ async fn main() {
         }
 
         // The stats of the last second: the title only changes when they (or the bunny count) do.
-        let stats = Diagnostics.frame_stats();
+        let stats = Profiler.frame_stats();
         // One draw per bunny, over the average draw time of a frame (zero until a first second has passed).
         let draws_per_ms = if stats.draw.millis() > 0.0 { bunnies.len() as float / stats.draw.millis() } else { 0.0 };
         CurrentWindow.set_title(format!("BunnyMark : {} bunnies : {:.0} draws/ms : {} | LMB/Space add, RMB keep one, Batched: {} (Enter to toggle)", bunnies.len(), draws_per_ms, stats, batched));

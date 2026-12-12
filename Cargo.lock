@@ -1408,16 +1408,6 @@ name = "hexga_core_utils"
 version = "0.0.12-beta.2"
 
 [[package]]
-name = "hexga_diagnostics"
-version = "0.0.12-beta.2"
-dependencies = [
- "hexga_core",
- "hexga_io",
- "hexga_profiler",
- "hexga_time",
-]
-
-[[package]]
 name = "hexga_encoding"
 version = "0.0.12-beta.2"
 dependencies = [
@@ -1446,7 +1436,6 @@ name = "hexga_engine"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga",
- "hexga_diagnostics",
  "hexga_engine_core",
  "hexga_engine_macro",
  "hexga_graphics",
@@ -1490,9 +1479,9 @@ dependencies = [
  "hexga_bit_flags",
  "hexga_bit_set",
  "hexga_core",
- "hexga_diagnostics",
  "hexga_event",
  "hexga_image",
+ "hexga_io",
  "hexga_math",
  "hexga_utils",
  "serde",

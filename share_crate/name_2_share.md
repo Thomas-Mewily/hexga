@@ -10,6 +10,8 @@ async
 audio
 base
 behavior
+diagnostic
+diagnostics
 compress
 compression
 cpu

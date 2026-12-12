@@ -39,7 +39,7 @@ fn main() {
     println!("one_shot: {}", Profiler.get("one_shot").expect("one-shot measurement").last().expect("one sample").duration());
 
     Profiler.configure_history("game/update", 10, None);
-    Profiler.configure_history("game/draw", 10_000, Some(ZoneTime::from_secs(0.5)));
+    Profiler.configure_history("game/draw", 10_000, Some(Duration::from_secs(0.5)));
 
     for _ in 0..60 {
         frame();
