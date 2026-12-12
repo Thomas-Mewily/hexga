@@ -425,7 +425,7 @@ mod tests {
     use super::*;
     use hexga_io::{FileSystemRead, FsMemory};
     use hexga_profiler::ZoneName;
-    use hexga_time::DateTime;
+    use hexga_time::UtcDateTime;
 
     #[test]
     fn exports_a_timeline_and_the_raw_samples() {
@@ -436,7 +436,7 @@ mod tests {
         }
 
         let fs = FsMemory::default();
-        let launch = DateTime::launch().to_path_name();
+        let launch = UtcDateTime::launch().to_path_name();
         let timeline = write_profiler(&fs, Path::new("diagnostics"), &profiler).expect("export profiler");
         let export = Path::new("diagnostics").join(&launch);
         assert_eq!(timeline, export.join("timeline.html"));

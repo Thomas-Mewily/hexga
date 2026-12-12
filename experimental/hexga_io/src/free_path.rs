@@ -1,5 +1,5 @@
 use super::*;
-use hexga_time::DateTime;
+use hexga_time::UtcDateTime;
 use std::ffi::OsStr;
 
 /// Paths where nothing exist yet, to write a new file without replacing an older one (ex: a log, an export, a screenshot).
@@ -30,22 +30,22 @@ pub trait FileSystemFreePath: FileSystemRead {
             .ok_or_else(|| IoError::new_with_path(IoErrorKind::AlreadyExists, "No free path", path))
     }
 
-    /// In `directory`, named after the launch of the app (in UTC, see [`DateTime::launch`]), with an increment if it exists
+    /// In `directory`, named after the launch of the app (in UTC, see [`UtcDateTime::launch`]), with an increment if it exists
     /// (see [`Self::free_path_incremented_at`]). An empty `extension` gives no extension (ex: for a directory).
     ///
     /// Ex: `free_path_launch_time_at("logs", "log")` is `logs/2026-12-12_14-03-22.log`, then `logs/2026-12-12_14-03-22_1.log`...
     #[must_use]
     fn free_path_launch_time_at<P: AsRef<Path>, E: AsRef<OsStr>>(&self, directory: P, extension: E) -> IoResult<PathBuf> {
-        self.free_path_incremented_at(directory.as_ref().join(DateTime::launch().to_path_name()).with_extension(extension))
+        self.free_path_incremented_at(directory.as_ref().join(UtcDateTime::launch().to_path_name()).with_extension(extension))
     }
 
-    /// In `directory`, named after now (in UTC, see [`DateTime::now`]), with an increment if it exists
+    /// In `directory`, named after now (in UTC, see [`UtcDateTime::now`]), with an increment if it exists
     /// (see [`Self::free_path_incremented_at`]). An empty `extension` gives no extension (ex: for a directory).
     ///
     /// Ex: `free_path_now_at("screenshots", "png")` is `screenshots/2026-12-12_14-03-22.png`.
     #[must_use]
     fn free_path_now_at<P: AsRef<Path>, E: AsRef<OsStr>>(&self, directory: P, extension: E) -> IoResult<PathBuf> {
-        self.free_path_incremented_at(directory.as_ref().join(DateTime::now().to_path_name()).with_extension(extension))
+        self.free_path_incremented_at(directory.as_ref().join(UtcDateTime::now().to_path_name()).with_extension(extension))
     }
 }
 impl<T> FileSystemFreePath for T where T: FileSystemRead + ?Sized {}

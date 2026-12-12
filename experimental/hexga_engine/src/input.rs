@@ -1,6 +1,10 @@
 //! [`Input`]: the keyboard and the mouse of the current frame, like [`Draw`] is for drawing.
 use super::*;
 
+/// Every item of the input of the event loop. Its `prelude` and `traits` are shadowed by the ones below, which extend them.
+pub use crate::event_loop::input::*;
+
+
 
 singleton_zst!(
     /// The keyboard and the mouse during the current frame (a frame ends after each draw).

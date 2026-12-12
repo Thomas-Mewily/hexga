@@ -551,7 +551,7 @@ mod tests {
         assert_eq!(memory.free_path_incremented_at("dir/notes").unwrap(), Path::new("dir/notes_1"));
 
         // Named after the launch, then incremented.
-        let launch = hexga_time::DateTime::launch().to_path_name();
+        let launch = hexga_time::UtcDateTime::launch().to_path_name();
         let log = memory.free_path_launch_time_at("logs", "log").unwrap();
         assert_eq!(log, Path::new("logs").join(format!("{launch}.log")));
         memory.write_bytes_at(&log, b"").unwrap();
