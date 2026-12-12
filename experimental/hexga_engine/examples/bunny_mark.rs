@@ -70,6 +70,8 @@ async fn main() {
     let mut rng = RngDummy64::from_seed(0xB00B_1E5);
     add_bunnies(&mut bunnies, BUNNIES_PER_BATCH, vec2(0.0, 0.0), &mut rng);
 
+    let mut batched = true;
+
     loop {
         let frame = AppLoop.next_frame().await;
 
@@ -81,22 +83,36 @@ async fn main() {
             let position = vec2(2.0 * mouse.x / window.x.max(1.0) - 1.0, 1.0 - 2.0 * mouse.y / window.y.max(1.0));
             add_bunnies(&mut bunnies, BUNNIES_PER_BATCH, position, &mut rng);
         }
+        if Input.is_pressed(KeyCode::Enter)
+        {
+            batched ^= true;
+        }
 
         // The stats of the last second: the title only changes when they (or the bunny count) do.
-        CurrentWindow.set_title(format!("BunnyMark : {} bunnies : {} | LMB/Space add, RMB keep one", bunnies.len(), Diagnostics.frame_stats()));
+        CurrentWindow.set_title(format!("BunnyMark : {} bunnies : {} | LMB/Space add, RMB keep one, Batched: {} (Enter to toggle)", bunnies.len(), Diagnostics.frame_stats(), batched));
 
         let sprite_size = vec2(2.0 * bunny_pixels.x / window.x.max(1.0), 2.0 * bunny_pixels.y / window.y.max(1.0));
         let half_size = sprite_size / 2.0;
         let dt = frame.dt.secs().min(0.05);
 
         Draw.set_sampler(Sampler::NEAREST);
-        // The graphics are locked once for every bunny.
-        Draw.batch(|draw| {
+
+        if batched
+        {
+            // The graphics are locked once for every bunny.
+            Draw.batch(|draw| {
+                for bunny_state in &mut bunnies {
+                    bunny_state.step(dt, half_size);
+                    let bounds = Rect2::new(bunny_state.position - half_size, sprite_size);
+                    draw.quad(DrawQuad::new(bounds, bunny_state.color).with_texture(&bunny));
+                }
+            });
+        }else {
             for bunny_state in &mut bunnies {
                 bunny_state.step(dt, half_size);
                 let bounds = Rect2::new(bunny_state.position - half_size, sprite_size);
-                draw.quad(DrawQuad::new(bounds, bunny_state.color).with_texture(&bunny));
-            }
-        });
+                Draw.quad(DrawQuad::new(bounds, bunny_state.color).with_texture(&bunny));
+            }           
+        }
     }
 }
