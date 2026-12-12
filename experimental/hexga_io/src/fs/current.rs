@@ -1,9 +1,8 @@
 use super::*;
-use hexga_core::intern::InternedPath;
+use hexga_core::{intern::InternedPath, singleton::SingletonOnceLazyRw};
 use std::{
     cell::RefCell,
     marker::PhantomData,
-    sync::LazyLock,
     time::SystemTime,
 };
 
@@ -13,7 +12,9 @@ thread_local! {
 }
 
 /// The disk, at the current directory of the process when it is first used.
-static GLOBAL: LazyLock<CurrentWorkingDirectory> = LazyLock::new(|| CurrentWorkingDirectory::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current()));
+static GLOBAL: SingletonOnceLazyRw<CurrentWorkingDirectory> = SingletonOnceLazyRw::new(|| {
+    CurrentWorkingDirectory::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current())
+});
 
 singleton_zst!(
     /// The swappable file system of the current thread. It can be sandboxed.

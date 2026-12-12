@@ -186,7 +186,7 @@ static FRAME_COUNTER: SingletonMutex<FrameCounter> = SingletonMutex::new(FrameCo
 /// Writes the export of [`Diagnostics::export_profiler`] in a new directory of `directory`, named after the launch.
 /// Returns the path of the timeline.
 fn write_profiler(fs: &impl FileSystemWrite, directory: &Path, profiler: &ProfilerZones) -> IoResult<PathBuf> {
-    let export = fs.free_path_launch_time_at(directory, "")?;
+    let export = fs.free_path_now_at(directory, "")?;
     let zones = profiler.traverse().collect::<Vec<_>>();
     fs.write_bytes_at(export.join("samples.tsv"), samples_tsv(&zones).as_bytes())?;
     let timeline = export.join("timeline.html");
@@ -229,15 +229,18 @@ fn json_string(output: &mut String, text: &str) {
 
 /// A page showing the samples on a timeline, with a summary of each zone. The data is embedded: it works offline.
 fn timeline_html(zones: &[(ZonePath, ZoneHistory)]) -> String {
-    // `{"paths":[{"name":"event/draw","depth":1}],"zones":[[path, begin, end]]}`, in seconds.
+    // `{"paths":[{"name":"event/draw","depth":1,"since":null,"maxAge":10}],"zones":[[path, begin, end]]}`, in seconds.
+    // `since`: only set when the history is full, its older samples were then dropped.
     let mut data = String::from("{\"paths\":[");
-    for (index, (path, _)) in zones.iter().enumerate() {
+    for (index, (path, history)) in zones.iter().enumerate() {
         if index != 0 {
             data.push(',');
         }
         data.push_str("{\"name\":");
         json_string(&mut data, &path.to_string());
-        let _ = write!(data, ",\"depth\":{}}}", path.len().saturating_sub(1));
+        let seconds = |time: Option<ZoneTime>| time.map_or_else(|| String::from("null"), |time| time.secs().to_string());
+        let since = history.iter().next().filter(|_| history.len() >= history.max_history()).map(|zone| zone.begin);
+        let _ = write!(data, ",\"depth\":{},\"since\":{},\"maxAge\":{}}}", path.len().saturating_sub(1), seconds(since), seconds(history.max_age()));
     }
     data.push_str("],\"zones\":[");
     let mut first = true;
@@ -300,7 +303,7 @@ function color(path) {
   for (const c of data.paths[path].name.split("/").pop()) hash = (hash * 31 + c.charCodeAt(0)) | 0;
   return `hsl(${((hash % 360) + 360) % 360}, 55%, 52%)`;
 }
-function ms(seconds) { return (seconds * 1000).toFixed(3) + " ms"; }
+function ms(seconds) { return (seconds * 1000).toFixed(3) + " ms (" + seconds.toFixed(6) + " s)"; }
 function niceStep(range, count) {
   const raw = range / count, power = Math.pow(10, Math.floor(Math.log10(raw)));
   return [1, 2, 5, 10].map(m => m * power).find(step => step >= raw);
@@ -318,13 +321,14 @@ function draw() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   const width = canvas.clientWidth;
   ctx.clearRect(0, 0, width, canvas.clientHeight);
-  // Time axis, in milliseconds since the first sample.
-  const step = niceStep(view.end - view.begin, Math.max(2, width / 110));
+  // Time axis, in milliseconds and seconds since the first sample.
+  const step = niceStep(view.end - view.begin, Math.max(2, width / 160));
   ctx.fillStyle = "#8b93a3"; ctx.strokeStyle = "#2b2f38"; ctx.font = "11px system-ui";
   for (let t = Math.ceil((view.begin - start) / step) * step; start + t <= view.end; t += step) {
     const px = x(start + t);
     ctx.beginPath(); ctx.moveTo(px, AXIS - 6); ctx.lineTo(px, canvas.clientHeight); ctx.stroke();
-    ctx.fillText((t * 1000).toFixed(step < 1e-3 ? 3 : step < 1e-2 ? 1 : 0) + " ms", px + 3, 12);
+    const decimals = step < 1e-3 ? 3 : step < 1e-2 ? 1 : 0;
+    ctx.fillText(`${(t * 1000).toFixed(decimals)} ms (${t.toFixed(decimals + 3)} s)`, px + 3, 12);
   }
   // The zones: one row per depth.
   ctx.font = "11px system-ui";
@@ -384,10 +388,16 @@ canvas.addEventListener("mouseleave", () => { tip.style.display = "none"; });
 window.addEventListener("resize", resize);
 
 // Summary: one row per zone path.
-const stats = data.paths.map((p, path) => ({ path, name: p.name, count: 0, total: 0, min: Infinity, max: 0 }));
+const stats = data.paths.map((p, path) => ({ path, name: p.name, count: 0, total: 0, min: Infinity, max: 0, first: Infinity }));
 for (const zone of zones) {
   const s = stats[zone.path], d = zone.end - zone.begin;
-  s.count++; s.total += d; s.min = Math.min(s.min, d); s.max = Math.max(s.max, d);
+  s.count++; s.total += d; s.min = Math.min(s.min, d); s.max = Math.max(s.max, d); s.first = Math.min(s.first, zone.begin);
+}
+// The zones don't keep their samples for the same time: each share is over the time its own samples cover.
+for (const s of stats) {
+  const { since, maxAge } = data.paths[s.path];
+  const from = since ?? (maxAge === null ? start : Math.max(start, Math.min(s.first, stop - maxAge)));
+  s.share = s.count ? s.total / Math.max(stop - from, 1e-9) : 0;
 }
 const columns = [
   ["Zone", s => s.name, s => `<span style="background:${color(s.path)}"></span>${s.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`],
@@ -396,7 +406,7 @@ const columns = [
   ["Average", s => s.count ? s.total / s.count : 0, s => s.count ? ms(s.total / s.count) : ""],
   ["Min", s => s.count ? s.min : 0, s => s.count ? ms(s.min) : ""],
   ["Max", s => s.max, s => s.count ? ms(s.max) : ""],
-  ["Time share", s => s.total, s => (s.total / span * 100).toFixed(1) + " %"],
+  ["Time share", s => s.share, s => s.count ? (s.share * 100).toFixed(1) + " %" : ""],
 ];
 let order = { column: 2, descending: true };
 function summary() {
@@ -412,7 +422,7 @@ function summary() {
   });
 }
 document.getElementById("info").textContent =
-  `${zones.length} samples of ${data.paths.length} zones, over ${ms(zones.length ? span : 0)} (the last moments kept by the profiler).`;
+  `${zones.length} samples of ${data.paths.length} zones, over ${ms(zones.length ? span : 0)} (the last moments kept by the profiler). Time share: over the time covered by the samples of each zone.`;
 summary();
 resize();
 </script>
@@ -453,7 +463,7 @@ mod tests {
         let html = String::from_utf8(fs.read_bytes_at(&timeline).unwrap().into_owned()).unwrap();
         assert!(!str::contains(&html, "/*PROFILER_DATA*/"));
         // The name can't end the script early.
-        assert!(str::contains(&html, r#"{"name":"frame/draw\u003cscript>","depth":1}"#));
+        assert!(str::contains(&html, r#"{"name":"frame/draw\u003cscript>","depth":1,"since":"#));
         assert_eq!(html.matches("<script>").count(), 1);
     }
 

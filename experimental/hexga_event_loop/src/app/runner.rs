@@ -479,7 +479,7 @@ where
         crate::app::init_if_needed();
 
         // Hot reload: connects to `dx serve --hotpatch` (see `how_to_hot_reload_code.md` in hexga_engine).
-        #[cfg(feature = "hot_reload")]
+        #[cfg(all(feature = "hot_reload", not(target_arch = "wasm32")))]
         dioxus_devtools::connect_subsecond();
 
         let event_loop = WinitEventLoop::with_user_event().build().ok_or_void()?;

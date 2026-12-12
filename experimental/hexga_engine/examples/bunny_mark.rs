@@ -62,7 +62,8 @@ fn add_bunnies(bunnies: &mut Vec<Bunny>, count: usize, position: Vec2, rng: &mut
 
 #[hexga_engine::main]
 async fn main() {
-    let bunny = Texture::load("experimental/hexga_engine/asset/bunny_from_notan_repo_tmp.png")
+    // Embedded in the binary: the web has no disk to load it from.
+    let bunny = Texture::load_from_bytes(include_bytes!("../asset/bunny_from_notan_repo_tmp.png"))
         .expect("failed to load the bunny mark texture");
     let bunny_pixels = bunny.size().to_float();
     CurrentWindow.set_title("BunnyMark : LMB/Space add, RMB keep one".to_owned());
