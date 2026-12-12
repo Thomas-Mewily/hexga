@@ -306,7 +306,15 @@ where
         if !Profiler.scope_with(ZoneName::Borrowed("graphics/begin_frame"), |_| Self::begin_graphics_frame()) {
             return Ok(());
         }
-        let result = Diagnostics.scope_with(FrameKind::Draw, |_| self.send(AppEvent::Flow(AppFlow::Draw(dt))));
+        let batch_draw = self.param.gpu.batch_draw;
+        let result = Diagnostics.scope_with(FrameKind::Draw, |_| {
+            let event = AppEvent::Flow(AppFlow::Draw(dt));
+            if batch_draw {
+                Draw.batch(|_| self.send(event))
+            } else {
+                self.send(event)
+            }
+        });
         // The draw calls are sent to the gpu, and the frame is presented (it can wait for the screen).
         Profiler.scope_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
         // The frame is over: the presses and releases of `Input` are reset.

@@ -112,18 +112,33 @@ impl Default for GpuBackendFlags {
     }
 }
 
-#[derive(Default, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct GpuParam {
     pub instance: GpuInstanceDescriptor,
     pub lib_wgpu_instance: WgpuInstanceDescriptor,
     pub power_preference: GpuPowerPreference,
     //pub compatible_surface: Option<wgpu::SurfaceTarget<'static>>,
+    /// Locks the graphics once for the whole draw of a frame, instead of once for each draw call. `true` by default.
+    ///
+    /// The other threads that draw then wait for the end of the frame: turn it off if the draw of the app waits for them.
+    pub batch_draw: bool,
+}
+impl Default for GpuParam {
+    fn default() -> Self {
+        Self {
+            instance: Default::default(),
+            lib_wgpu_instance: Default::default(),
+            power_preference: Default::default(),
+            batch_draw: true,
+        }
+    }
 }
 impl Debug for GpuParam {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GpuParam")
             .field("instance", &self.instance)
             .field("power_preference", &self.power_preference)
+            .field("batch_draw", &self.batch_draw)
             .finish()
     }
 }

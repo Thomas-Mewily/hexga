@@ -59,7 +59,14 @@ fn add_bunnies(bunnies: &mut Vec<Bunny>, count: usize, position: Vec2, rng: &mut
     }
 }
 
-#[hexga_engine::main]
+fn app_param() -> AppParam {
+    let mut param = AppParam::default();
+    // Off, so that the `Batched` toggle compares drawing with and without a batch.
+    param.gpu.batch_draw = false;
+    param
+}
+
+#[hexga_engine::main(app_param)]
 async fn main() {
     let bunny = Texture::load("experimental/hexga_engine/asset/bunny_from_notan_repo_tmp.png")
         .expect("failed to load the bunny mark texture");

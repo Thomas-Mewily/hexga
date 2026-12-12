@@ -5,22 +5,22 @@ pub use hexga_graphics::*;
 use hexga_graphics::gpu::experimental::prelude::*;
 use hexga_graphics::{vertex::WgpuVertexDesc, wgpu::RenderPipeline};
 
-mod pen;
-pub use pen::*;
-
 mod draw;
 pub use draw::*;
 
+mod draw_ext;
+pub use draw_ext::*;
+
 pub mod prelude {
     pub(crate) use hexga_engine_core::graphics::Graphics;
-    pub use super::draw::{DrawCircle, DrawEllipse, DrawLine, DrawQuad};
-    pub use super::pen::Draw;
+    pub use super::draw_ext::{DrawCircle, DrawEllipse, DrawLine, DrawQuad};
+    pub use super::draw::Draw;
     pub use super::traits::*;
     pub use hexga_graphics::prelude::*;
 }
 
 pub mod traits {
-    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, DrawableExt, Drawer, UpdateAndDraw};
+    pub use super::draw_ext::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, DrawableExt, Drawer, UpdateAndDraw};
     pub use hexga_graphics::traits::*;
 }
 pub(crate) use prelude::*;
