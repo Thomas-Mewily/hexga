@@ -4,6 +4,10 @@ use super::*;
 pub trait BitPattern: Copy {
     type Bits: BitAnyPattern;
 
+    /// Every bit pattern is valid: a slice is not checked element by element (see [`try_transmute_slice`]), which is slow
+    /// without optimizations.
+    const ALWAYS_VALID: bool = false;
+
     fn from_bits(bits: Self::Bits) -> Option<Self> {
         if Self::is_bit_pattern_valid(&bits) {
             Some(unsafe { *(&bits as *const Self::Bits as *const Self) })
@@ -16,6 +20,7 @@ pub trait BitPattern: Copy {
 
 impl<T: BitAnyPattern> BitPattern for T {
     type Bits = T;
+    const ALWAYS_VALID: bool = true;
 
     #[inline(always)]
     fn from_bits(bits: Self::Bits) -> Option<Self> {
@@ -257,7 +262,7 @@ pub unsafe fn try_transmute_slice_unchecked<Src: Copy, Dst: Copy>(src: &[Src]) -
 pub fn try_transmute_slice<Src: BitAllUsed, Dst: BitPattern>(a: &[Src]) -> BitResult<&[Dst]> {
     let pod = unsafe { crate::try_transmute_slice_unchecked(a) }?;
 
-    if pod.iter().all(|pod| <Dst as BitPattern>::is_bit_pattern_valid(pod)) {
+    if Dst::ALWAYS_VALID || pod.iter().all(|pod| <Dst as BitPattern>::is_bit_pattern_valid(pod)) {
         Ok(unsafe { core::slice::from_raw_parts(pod.as_ptr() as *const Dst, pod.len()) })
     } else {
         Err(BitError::InvalidBitPattern)
@@ -293,7 +298,7 @@ pub fn transmute_slice_mut<A: BitAllUsed + BitAnyPattern, B: BitAllUsed + BitPat
 pub fn try_transmute_slice_mut<Src: BitAllUsed + BitAnyPattern, Dst: BitPattern + BitAllUsed>(a: &mut [Src]) -> BitResult<&mut [Dst]> {
     let pod = unsafe { crate::try_transmute_slice_mut_unchecked(a) }?;
 
-    if pod.iter().all(|pod| <Dst as BitPattern>::is_bit_pattern_valid(pod)) {
+    if Dst::ALWAYS_VALID || pod.iter().all(|pod| <Dst as BitPattern>::is_bit_pattern_valid(pod)) {
         Ok(unsafe { core::slice::from_raw_parts_mut(pod.as_mut_ptr() as *mut Dst, pod.len()) })
     } else {
         Err(BitError::InvalidBitPattern)

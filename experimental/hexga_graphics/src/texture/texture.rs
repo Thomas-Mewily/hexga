@@ -182,7 +182,8 @@ impl<C: GpuPixel> GetSize<int, 2> for Texture<C> {
 
 impl<C: GpuPixel> PartialEq for Texture<C> {
     fn eq(&self, other: &Self) -> bool {
-        self.inner.raw == other.inner.raw && self.inner.rect == other.inner.rect
+        // The same handle: the common case when the same texture is drawn many times.
+        Arc::ptr_eq(&self.inner, &other.inner) || (self.inner.raw == other.inner.raw && self.inner.rect == other.inner.rect)
     }
 }
 impl<C: GpuPixel> Eq for Texture<C> {}
@@ -340,34 +341,7 @@ mod tests {
     use super::*;
     use hexga::image::ImageOf;
     use hexga::packing::PackError;
-    use hexga_wgpu::experimental::GPU;
-
-    /// A gpu that does nothing: the pixels can't be read back, only the places are tested.
-    fn init_gpu() {
-        use std::future::Future;
-        use std::pin::pin;
-        use std::sync::Once;
-        use std::task::{Context, Poll, Waker};
-
-        static INIT: Once = Once::new();
-        INIT.call_once(|| {
-            let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-                backends: wgpu::Backends::NOOP,
-                backend_options: wgpu::BackendOptions { noop: wgpu::NoopBackendOptions { enable: true }, ..Default::default() },
-                ..Default::default()
-            });
-            // The noop backend resolves both requests immediately.
-            let context = &mut Context::from_waker(Waker::noop());
-            let Poll::Ready(Ok(adapter)) = pin!(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).poll(context) else {
-                panic!("Could not initialize the noop adapter");
-            };
-            let descriptor = wgpu::DeviceDescriptor { required_features: TextureFormat::optional_features(&adapter), ..Default::default() };
-            let Poll::Ready(Ok((device, queue))) = pin!(adapter.request_device(&descriptor)).poll(context) else {
-                panic!("Could not initialize the noop device");
-            };
-            assert!(GPU.init(GpuContext::from_wgpu(instance, adapter, device, queue)).is_ok());
-        });
-    }
+    use crate::test_gpu::init_noop_gpu as init_gpu;
 
     fn overlap(a: Rect2i, b: Rect2i) -> bool {
         a.pos.x < b.pos.x + b.size.x && b.pos.x < a.pos.x + a.size.x && a.pos.y < b.pos.y + b.size.y && b.pos.y < a.pos.y + a.size.y

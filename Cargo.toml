@@ -81,12 +81,13 @@ debug = "line-tables-only"   # Only keep the debug info needed for backtraces
 codegen-units = 256          # Keep high parallelism (default value, can be omitted)
 incremental = true           # Keep incremental compilation
 lto = false                  # Disable LTO
+opt-level = 1                # Hexga is generic: drawing is ~7x faster than at 0, with the same incremental rebuild time
 
 # No debuginfo for third-party deps: smaller .pdb, faster link.
 # Workspace crates keep "line-tables-only" (backtraces still have line numbers).
 [profile.dev.package."*"]
 debug = false
-#opt-level = 2
+opt-level = 2                # wgpu and naga validate and encode every frame: several ms slower at 0
 
 [profile.wasm-dev]
 inherits = "dev"

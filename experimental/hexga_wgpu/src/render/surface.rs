@@ -26,7 +26,11 @@ pub struct GpuSurfaceConfigured<'a> {
 impl<'a> GpuSurfaceConfigured<'a> {
     pub fn from_surface(surface: GpuSurface<'a>, size: Vec2i) -> Self {
         let size = size.max(one());
-        let configuration = surface.lib_wgpu.get_default_config(&Gpu.adapter(), size.x as _, size.y as _).unwrap();
+        let mut configuration = surface.lib_wgpu.get_default_config(&Gpu.adapter(), size.x as _, size.y as _).unwrap();
+        // The frames are drawn in sRGB, like the pipelines expect it: the first format of a backend isn't always sRGB.
+        if let Some(srgb) = surface.lib_wgpu.get_capabilities(&Gpu.adapter()).formats.into_iter().find(|format| format.is_srgb()) {
+            configuration.format = srgb;
+        }
         surface.lib_wgpu.configure(&Gpu.device(), &configuration);
         Self { surface, configuration, size }
     }

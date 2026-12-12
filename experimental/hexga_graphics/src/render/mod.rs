@@ -11,6 +11,8 @@ pub use immediate_render_builder::*;
 
 /// The textures of a draw call. The default shader only uses the first one.
 pub type SampledTextures = [Option<TextureSampled>; MAX_TEXTURES];
+/// The textures of some geometry, borrowed: see [`MeshExtendTextured`].
+pub type SampledTexturesRef<'a> = [Option<&'a TextureSampled>; MAX_TEXTURES];
 
 /// How fragment colors combine with the target.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -33,7 +35,7 @@ pub struct RenderState {
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, SampledTextures,
+        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, SampledTextures, SampledTexturesRef,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
         shader::{MAX_SHADER_PARAMS, Shader, ShaderError, ShaderLanguage, ShaderParams, ShaderResult},
@@ -53,6 +55,7 @@ pub mod traits {
         GetRenderState,
         ImmediateRendering,
         ImmediateStackableRendering,
+        MeshExtendTextured,
         MeshRenderer,
 
         SetDrawParam,
@@ -579,6 +582,19 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
 }
 impl<T, F: Float, const N: usize> ImmediateRendering<F, N> for T where T: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {}
 
+/// Adds geometry drawn with its own textures, without changing the textures of the next draws.
+///
+/// The same as [`ImmediateRendering::with_textures`] around [`MeshExtend::geometry_indexed`], in one call: a sprite drawn
+/// for each frame (ex: a quad of `hexga_engine`) joins the last draw call while the textures and the other parameters don't change.
+///
+/// ```ignore
+/// Draw.geometry_indexed_with_textures([Some(&texture), None, None, None], &quad, &[0, 1, 2, 0, 2, 3]);
+/// ```
+pub trait MeshExtendTextured<const N: usize = 3>: MeshExtend<N> {
+    /// `None` for a texture that isn't used (the default shader only uses the first one).
+    fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[VertexOf<N>], index: &[VertexIndex]);
+}
+
 /// Builds a reusable GPU mesh and draws it with the current draw parameters.
 pub trait MeshRenderer<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> {
     /// Captures only the vertices and indices drawn inside `draw`.
@@ -628,7 +644,7 @@ mod tests {
         builder.set_viewport(viewport);
         builder.set_scissor(scissor);
         builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
-        builder.set_camera(Camera::CAMERA_2D);
+        builder.set_camera(Camera::CAMERA_3D);
         builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
 
         assert_eq!(builder.viewport(), viewport);
@@ -638,7 +654,7 @@ mod tests {
         assert_eq!(calls[0].viewport, viewport);
         assert_eq!(calls[1].viewport, viewport);
         assert_eq!(calls[1].scissor, scissor);
-        assert_eq!(calls[1].camera, Camera::CAMERA_2D);
+        assert_eq!(calls[1].camera, Camera::CAMERA_3D);
         let DrawGeometry::Immediate(geometry) = calls[1].geometry else {
             panic!("Expected immediate geometry");
         };
@@ -697,5 +713,65 @@ mod tests {
             assert_eq!(builder.pop_viewport(), Some(viewport));
             assert_eq!(builder.pop_scissor(), Some(scissor));
         }
+    }
+
+    #[test]
+    fn a_parameter_set_to_its_value_or_restored_keeps_the_draw_call() {
+        let mut builder = <ImmediateRenderBuilder>::default();
+        let triangle = |builder: &mut ImmediateRenderBuilder| builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
+        triangle(&mut builder);
+        builder.set_blend_mode(BlendMode::Alpha);
+        triangle(&mut builder);
+        builder.set_blend_mode(BlendMode::Additive).set_blend_mode(BlendMode::Alpha);
+        triangle(&mut builder);
+        assert_eq!(builder.render.draw_call.len(), 1);
+
+        builder.set_blend_mode(BlendMode::Additive);
+        triangle(&mut builder);
+        builder.rotate_z(AngleOf::from_degree(90.));
+        triangle(&mut builder);
+        let calls = &builder.render.draw_call;
+        assert_eq!(calls.len(), 3);
+        assert_eq!(calls[1].render_state.blend_mode, BlendMode::Additive);
+        assert_eq!(calls[2].camera, builder.camera());
+        let DrawGeometry::Immediate(geometry) = calls[0].geometry else {
+            panic!("Expected immediate geometry");
+        };
+        assert_eq!((geometry.vertices.start, geometry.vertices.end), (0, 9));
+    }
+
+    #[cfg(feature = "gpu_backend_noop")]
+    #[test]
+    fn textured_geometry_joins_the_last_draw_call_while_its_textures_are_the_same() {
+        crate::test_gpu::init_noop_gpu();
+        let a = TextureSampled::from(crate::texture::Texture::<RgbaU8>::new(vec2i(2, 2)));
+        let b = TextureSampled::from(crate::texture::Texture::<RgbaU8>::new(vec2i(3, 3)));
+        let mut builder = <ImmediateRenderBuilder>::default();
+        let quad = [Vertex::new(); 4];
+        let index = [0, 1, 2, 0, 2, 3];
+        for texture in [&a, &a, &b, &b, &a] {
+            builder.geometry_indexed_with_textures([Some(texture), None, None, None], &quad, &index);
+        }
+
+        // a a | b b | a, and the textures of the next draws didn't change.
+        let calls = &builder.render.draw_call;
+        assert_eq!(calls.len(), 3);
+        assert_eq!(calls[0].textures[0].as_ref(), Some(&a));
+        assert_eq!(calls[1].textures[0].as_ref(), Some(&b));
+        assert_eq!(calls[2].textures[0].as_ref(), Some(&a));
+        let DrawGeometry::Immediate(geometry) = calls[0].geometry else {
+            panic!("Expected immediate geometry");
+        };
+        assert_eq!((geometry.vertices.start, geometry.vertices.end), (0, 8));
+        assert_eq!((geometry.indices.start, geometry.indices.end), (0, 12));
+        assert_eq!(builder.textures(), SampledTextures::default());
+
+        // The same textures as the last draw call: geometry drawn with the textures of the next draws joins it too.
+        builder.set_texture(a.clone());
+        builder.geometry_indexed(&quad, &index);
+        assert_eq!(builder.render.draw_call.len(), 3);
+        builder.set_texture(b.clone());
+        builder.geometry_indexed(&quad, &index);
+        assert_eq!(builder.render.draw_call.len(), 4);
     }
 }

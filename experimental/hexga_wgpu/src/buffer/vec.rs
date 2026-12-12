@@ -282,7 +282,10 @@ where
         Ok(())
     }
 
+    /// Replaces the elements with `data`. The allocation is kept when `data` fits in it.
     pub fn reset(&mut self, data: &[T]) {
+        // The old elements are replaced: a bigger allocation doesn't copy them (and doesn't wait for the gpu).
+        self.len = 0;
         self.update_part(0, data);
         self.len = data.len();
     }

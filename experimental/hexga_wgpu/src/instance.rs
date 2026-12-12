@@ -18,7 +18,9 @@ impl GpuInstance {
     pub fn new(desc: &GpuInstanceDescriptor) -> Self {
         Self {
             lib_wgpu: wgpu::Instance::new(&wgpu::InstanceDescriptor {
-                backends: desc.backends.into(),
+                // `WGPU_BACKEND` (ex: `vulkan`, `dx12`, `metal`, `gl`) replaces them without changing the code, like in the wgpu
+                // examples: to compare the backends.
+                backends: wgpu::Backends::from_env().unwrap_or(desc.backends.into()),
                 flags: desc.lib_wgpu.flags,
                 backend_options: desc.lib_wgpu.backend_options.clone(),
             }),
@@ -101,12 +103,12 @@ impl From<GpuBackendFlags> for wgpu::Backends {
 }
 
 impl Default for GpuBackendFlags {
+    /// The native backends (Vulkan, Metal, DirectX 12, WebGPU), and OpenGL / WebGL when none of them can be used.
+    ///
+    /// The same in debug: OpenGL is much slower, about 4 ms more for each frame on Windows. Use [`GpuBackendFlags::Debug`]
+    /// (OpenGL) to choose it.
     fn default() -> Self {
-        if cfg!(debug_assertions) {
-            GpuBackendFlags::Debug
-        } else {
-            GpuBackendFlags::Primary | GpuBackendFlags::Secondary
-        }
+        GpuBackendFlags::Primary | GpuBackendFlags::Secondary
     }
 }
 
