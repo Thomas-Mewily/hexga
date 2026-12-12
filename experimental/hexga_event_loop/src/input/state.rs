@@ -164,6 +164,31 @@ mod tests {
     }
 
     #[test]
+    fn a_set_of_buttons_is_down_when_one_of_them_is() {
+        let mut input = InputState::default();
+        let shoot = MouseButton::Left | KeyCode::Space | KeyCode::Enter | KeyCode::Space;
+        assert_eq!(shoot.len(), 3);
+        assert!(input.is_up(&shoot) && !input.is_pressed(&shoot));
+
+        input.handle_event(&down(KeyCode::Enter));
+        assert!(input.is_down(&shoot) && input.is_pressed(&shoot) && input.was_up(&shoot));
+
+        input.end_frame();
+        input.handle_event(&up(KeyCode::Enter));
+        assert!(input.is_released(&shoot) && input.is_up(&shoot) && input.was_down(shoot));
+    }
+
+    #[cfg(feature = "gamepad")]
+    #[test]
+    fn gamepad_buttons_mix_with_the_other_buttons() {
+        let input = InputState::default();
+        assert!(input.is_up(GamepadButton::South | GamepadButton::East));
+        assert_eq!((GamepadButton::South | GamepadButton::East | KeyCode::Space).len(), 3);
+        assert_eq!((KeyCode::Space | GamepadButton::South | MouseButton::Left).len(), 3);
+        assert_eq!((GamepadButton::South | MouseButton::Left | GamepadButton::East).len(), 3);
+    }
+
+    #[test]
     fn a_tap_inside_a_frame_is_still_pressed_and_released() {
         let mut input = InputState::default();
         input.handle_event(&down(KeyCode::Escape));

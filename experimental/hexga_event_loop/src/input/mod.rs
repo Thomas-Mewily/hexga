@@ -44,6 +44,7 @@ pub mod prelude {
         clipboard::prelude::*, event::prelude::*, input_trait::prelude::*, key::prelude::*, keyboard::prelude::*, keycode::prelude::*, mouse::prelude::*, state::prelude::*,
         touch::prelude::*, action::prelude::*,
     };
+    pub use super::buttons::{AnyButton, Buttons};
     #[cfg(feature = "gamepad")]
     pub use super::gamepad::{GamepadAxis, GamepadAxisEvent, GamepadButton, GamepadButtonEvent, GamepadEvent, GamepadEventKind, GamepadID};
 }
