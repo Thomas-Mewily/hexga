@@ -11,7 +11,7 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum FrameDuration {
     Secs(float),
-    /// `(frames, fps)`
+    /// Fraction `(frames, fps)`
     Fract(float, float),
 }
 
@@ -123,7 +123,7 @@ pub struct SpriteGrid {
     /// The size of a frame, in pixels.
     pub size: Vec2i,
     /// The duration of each frame.
-    pub duration: FrameDuration,
+    pub duration: FrameDuration, // Todo: impossibe to control the duration PER frame.
     /// How many frames. `None`: every cell.
     #[cfg_attr(feature = "serde", serde(default, deserialize_with = "implicit_some"))]
     pub count: Option<int>,
