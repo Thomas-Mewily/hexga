@@ -50,6 +50,9 @@ pub use capacity::*;
 mod clear;
 pub use clear::*;
 
+mod merge;
+pub use merge::*;
+
 mod remove;
 pub use remove::*;
 
@@ -109,6 +112,6 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
-        capacity::*, clear::*, collection::*, dup::*, get::*, index_id::*, insert::*, length::*, peek::*, pop::*, push::*, remove::*, retain::*,
+        capacity::*, clear::*, collection::*, dup::*, get::*, index_id::*, insert::*, length::*, merge::*, peek::*, pop::*, push::*, remove::*, retain::*,
     };
 }

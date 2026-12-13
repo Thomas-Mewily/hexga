@@ -655,8 +655,38 @@ where
     }
 }
 
-/// Merges the entries of another spatial structure ([`ISpatialMerge`]): each one inserted with its hitbox and its
-/// value, under a new id (its key is dropped).
+// Todo: maybe should return the updated ID ?
+
+/// [`Merge`]s the entries of another spatial structure: each one inserted with its hitbox and its value, under a new id
+/// (its key is dropped).
+///
+/// ```rust
+/// use hexga_core::prelude::*;
+/// use hexga_spatial::prelude::*;
+/// use hexga_math::prelude::*;
+///
+/// let mut a: SpatialInt<&str, 2> = [(rect2i(0, 0, 1, 1), "a")].into_iter().collect();
+/// let b: SpatialInt<&str, 2> = [(rect2i(5, 5, 1, 1), "b")].into_iter().collect();
+/// a.merge(b);
+/// assert_eq!(a.len(), 2);
+/// ```
+impl<O, K, E, P, const N: usize, A, Gen, Storage, Edit> Merge<O> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
+where
+    O: IntoIterator<Item = SpatialEntry<K, E, RectOf<P, N>, P, N>>,
+    Self: Extend<SpatialEntry<K, E, RectOf<P, N>, P, N>>,
+    // The bounds of the struct.
+    P: Number,
+    A: SpatialAcceleration,
+    Gen: GenerationalIndex,
+    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
+{
+    type Output = ();
+    fn merge(&mut self, other: O) {
+        self.extend(other);
+    }
+}
+
+/// Each entry is inserted with its hitbox and its value, under a new id (its key is dropped).
 impl<K, E, P, const N: usize, A, Gen, Storage, Edit> Extend<SpatialEntry<K, E, RectOf<P, N>, P, N>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
     Edit: SpatialEntitiesPolicy<E, P, N, Gen>,

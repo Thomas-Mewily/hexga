@@ -30,6 +30,9 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{app::prelude::*, graphics::prelude::*, input::prelude::*, window::prelude::*};
     pub use hexga::prelude::*;
+    // The animations of textures: `SpriteAnimation`, `TextureAnimation`...
+    pub use hexga_engine_core::animation::prelude::*;
+    pub use hexga_engine_core::cursor::prelude::*;
 }
 
 pub mod traits {

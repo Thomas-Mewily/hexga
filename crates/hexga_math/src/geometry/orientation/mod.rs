@@ -22,7 +22,7 @@ pub use prelude::*;
 pub mod prelude {
     pub use super::{
         quaternion::Quaternion,
-        rotor::{BiVector2, BiVector3, Rotor, Rotor2, Rotor3, RotorDimension},
+        rotor::{BiVector2, BiVector3, Rotor, Rotor2, Rotor3},
     };
 }
 

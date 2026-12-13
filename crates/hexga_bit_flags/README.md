@@ -45,6 +45,19 @@ A `#[repr]` written on the enum is kept, ex: `#[bit_index([u64; 5])]` with `#[re
 An explicit storage too small for the variants is a compile error, which gives the type to use.
 `bits()` is the integer with a single one, and the array with several.
 
+## Default
+
+The flags implement `Default`, with the same value as the constant `XFlags::DEFAULT`. It is chosen with the `default`
+argument, alone or with the storage, ex: `#[bit_index(u64, default = one)]`.
+
+| Written | `XFlags::DEFAULT` |
+|---|---|
+| `#[bit_index]` or `#[bit_index(default = zero)]` | no flag |
+| `#[bit_index(default = one)]` | every flag |
+| `#[bit_index(default = Self::Red \| Self::Blue)]` | those flags, combined like a composite variant |
+
+It is independent of the `Default` of the enum (`#[derive(Default)]` with `#[default]`).
+
 ## Example
 
 ```rust

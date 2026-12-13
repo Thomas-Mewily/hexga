@@ -110,7 +110,7 @@ hexga_easing.workspace = true
 hexga_calendar.workspace = true
 hexga_event.workspace = true
 hexga_time.workspace = true
-hexga_random.workspace = true
+hexga_random = { workspace = true, features = ["std"] }
 
 #hexga_save.workspace = true
 hexga_encoding.workspace = true

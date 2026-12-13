@@ -2096,18 +2096,20 @@ where
 {
 }
 
-impl<T, Gen, C> GenSeq<T, Gen, C>
+/// Moves all the elements of `other` into `self`, leaving `other` empty by clearing it (don't invalidate all previous [GenID]).
+///
+/// The elements get new ids: the returned map gives the new one of each old one (it is a [`GenIDUpdater`]), and the ids
+/// held by the moved elements are already updated.
+impl<T, Gen, C, C2> Merge<&mut GenSeq<T, Gen, C2>> for GenSeq<T, Gen, C>
 where
-    C: AsRef<[Entry<T, Gen>]>,
+    T: GenIDUpdate<T, Gen> + 'static,
+    C: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]> + Push<Entry<T, Gen>>,
+    C2: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]> + Clear,
     Gen: GenerationalIndex,
 {
-    /// Moves all the elements of `other` into `self`, leaving `other` empty by clearing it (don't invalidate all previous [GenID]).
-    pub fn append<C2>(&mut self, other: &mut GenSeq<T, Gen, C2>) -> impl GenIDUpdater<T, Gen> + 'static
-    where
-        T: GenIDUpdate<T, Gen> + 'static,
-        C: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]> + Push<Entry<T, Gen>>,
-        C2: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]> + Clear,
-    {
+    type Output = HashMap<GenIDOf<T, Gen>, GenIDOf<T, Gen>>;
+
+    fn merge(&mut self, other: &mut GenSeq<T, Gen, C2>) -> Self::Output {
         let capacity = other.len();
         let mut h = HashMap::with_capacity(capacity);
 
@@ -2462,7 +2464,7 @@ mod tests {
     }
 
     #[test]
-    fn append_complexe_struct() {
+    fn merge_complexe_struct() {
         let mut src = GenVec::new();
         let first = src.insert(Cell { next: GenID::NULL, value: 1 });
         src.insert(Cell { next: first, value: 2 });
@@ -2471,7 +2473,7 @@ mod tests {
         let mut first = dest.insert(Cell { next: GenID::NULL, value: 3 });
         let mut second = dest.insert(Cell { next: first, value: 4 });
 
-        let updater = src.append(&mut dest);
+        let updater = src.merge(&mut dest);
 
         assert_eq!(dest.len(), 0);
 

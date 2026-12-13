@@ -1,0 +1,6 @@
+// The cursors made of the other ones.
+(
+    animations: {
+        "progress": "wait",
+    },
+)

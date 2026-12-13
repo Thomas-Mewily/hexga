@@ -1,8 +1,11 @@
 use super::*;
-use std::{cell::UnsafeCell, collections::HashSet};
+use std::{
+    cell::UnsafeCell,
+    collections::{HashMap, HashSet},
+};
 use crate::{
     gen_id::{GenIDOf, Generation, UntypedGenIDOf},
-    gen_seq::{GenSeqError, GenSeqWrongGeneration, GenVecOf},
+    gen_seq::{GenIDUpdate, GenIDUpdater, GenSeqError, GenSeqWrongGeneration, GenVecOf},
     storage::{GenDisjointMut, GenStorage},
 };
 
@@ -123,6 +126,32 @@ impl<T, Gen: GenerationalIndex> FromIterator<T> for GenSeqDense<T, Gen> {
         let mut dense = Self::new();
         dense.extend(iter);
         dense
+    }
+}
+
+/// Moves all the values of `other` into `self`, after the ones already there, leaving `other` empty (its IDs are
+/// invalid).
+///
+/// The values get new IDs: the returned map gives the new one of each old one (it is a [`GenIDUpdater`]), and the IDs
+/// held by the moved values are already updated.
+impl<T, Gen> Merge<&mut GenSeqDense<T, Gen>> for GenSeqDense<T, Gen>
+where
+    T: GenIDUpdate<T, Gen> + 'static,
+    Gen: GenerationalIndex,
+{
+    type Output = HashMap<GenIDOf<T, Gen>, GenIDOf<T, Gen>>;
+
+    fn merge(&mut self, other: &mut GenSeqDense<T, Gen>) -> Self::Output {
+        let first_moved = self.values.len();
+        let mut new_ids = HashMap::with_capacity(other.len());
+        for (old_id, value) in other.ids.drain(..).zip(other.values.drain(..)) {
+            other.slots.remove(old_id.typed());
+            new_ids.insert(old_id, self.push(value));
+        }
+        for value in &mut self.values[first_moved..] {
+            value.update_id(&new_ids);
+        }
+        new_ids
     }
 }
 
@@ -456,5 +485,40 @@ mod tests {
         let next = dense.push(50);
         assert!([first, removed, last, replacement].into_iter().all(|id| dense.get(id).is_none()));
         assert_eq!(dense.get(next), Some(&50));
+    }
+
+    /// A value that refers to another one.
+    struct Node {
+        value: u32,
+        next: GenIDOf<Node>,
+    }
+    impl GenIDUpdate<Node, Generation> for Node {
+        fn update_id<U: GenIDUpdater<Node, Generation>>(&mut self, updater: &U) {
+            self.next.update_id(updater);
+        }
+    }
+
+    #[test]
+    fn merge_moves_the_values_and_updates_the_ids_they_hold() {
+        let mut nodes = GenSeqDense::<Node>::new();
+        let first = nodes.push(Node { value: 1, next: GenIDOf::NULL });
+        let mut other = GenSeqDense::<Node>::new();
+        let a = other.push(Node { value: 2, next: GenIDOf::NULL });
+        let b = other.push(Node { value: 3, next: a });
+
+        let new_ids = nodes.merge(&mut other);
+
+        assert_eq!(nodes.values().iter().map(|node| node.value).collect::<Vec<_>>(), [1, 2, 3]);
+        let (mut new_a, mut new_b) = (a, b);
+        new_a.update_id(&new_ids);
+        new_b.update_id(&new_ids);
+        assert_eq!(nodes[first].value, 1);
+        assert_eq!((nodes[new_a].value, nodes[new_b].value), (2, 3));
+        assert_eq!(nodes[new_b].next, new_a);
+
+        // The other one is empty, its old IDs stay invalid once it is used again.
+        assert_eq!(other.len(), 0);
+        other.push(Node { value: 4, next: GenIDOf::NULL });
+        assert!(other.get(a).is_none() && other.get(b).is_none());
     }
 }

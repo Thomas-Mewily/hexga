@@ -12,8 +12,16 @@ pub trait DrawableExt: Drawable {
 }
 impl<T: Drawable + ?Sized> DrawableExt for T {}
 
-/// Updates (see [`Updatable`]) then draws (see [`DrawableExt`]).
-pub trait UpdateAndDraw<P = Duration>: Updatable<P> + DrawableExt {
+/// Draws with [`Draw`], on a rectangle. Implemented for every [`DrawableInRect`].
+pub trait DrawableInRectExt: DrawableInRect {
+    fn draw_in_rect(&self, rect: Rect2) {
+        self.draw_in_rect_in(rect, &mut Draw);
+    }
+}
+impl<T: DrawableInRect + ?Sized> DrawableInRectExt for T {}
+
+/// Updates (see [`Update`]) then draws (see [`DrawableExt`]).
+pub trait UpdateAndDraw<P = Duration>: Update<P> + DrawableExt {
     fn update_and_draw(&mut self, dt: P) {
         self.update_and_draw_in(dt, &mut Draw);
     }
@@ -22,8 +30,8 @@ pub trait UpdateAndDraw<P = Duration>: Updatable<P> + DrawableExt {
         where
         R: Drawer
     {
-        Updatable::<P>::update(self, dt);
+        Update::<P>::update(self, dt);
         self.draw_in(drawer);
     }
 }
-impl<S, P> UpdateAndDraw<P> for S where S: Updatable<P> + DrawableExt + ?Sized {}
+impl<S, P> UpdateAndDraw<P> for S where S: Update<P> + DrawableExt + ?Sized {}

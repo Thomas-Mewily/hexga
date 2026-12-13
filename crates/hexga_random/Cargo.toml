@@ -11,5 +11,10 @@ keywords = ["random", "rng"]
 description = "Random generators implementing the random traits of hexga_core"
 categories = ["algorithms"]
 
+[features]
+default = ["std"]
+# `Rng`, the generator of the current thread.
+std = ["hexga_core/std"]
+
 [dependencies]
 hexga_core.workspace = true

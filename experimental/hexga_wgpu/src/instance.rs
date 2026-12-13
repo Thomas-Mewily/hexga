@@ -51,7 +51,9 @@ pub struct WgpuInstanceDescriptor {
     pub backend_options: wgpu::BackendOptions,
 }
 
-#[bit_index]
+/// By default, the flags are the native backends (Vulkan, Metal, DirectX 12, WebGPU), and OpenGL / WebGL when none of
+/// them can be used.
+#[bit_index(default = Self::Primary | Self::Secondary)]
 #[repr(u8)]
 pub enum GpuBackend {
     // No operation
@@ -102,16 +104,6 @@ impl From<GpuBackendFlags> for wgpu::Backends {
     }
 }
 
-impl Default for GpuBackendFlags {
-    /// The native backends (Vulkan, Metal, DirectX 12, WebGPU), and OpenGL / WebGL when none of them can be used.
-    ///
-    /// The same in debug: OpenGL is much slower, about 4 ms more for each frame on Windows. Use [`GpuBackendFlags::Debug`]
-    /// (OpenGL) to choose it.
-    fn default() -> Self {
-        GpuBackendFlags::Primary | GpuBackendFlags::Secondary
-    }
-}
-
 #[derive(Clone, PartialEq)]
 pub struct GpuParam {
     pub instance: GpuInstanceDescriptor,
@@ -120,7 +112,7 @@ pub struct GpuParam {
     //pub compatible_surface: Option<wgpu::SurfaceTarget<'static>>,
     /// Locks the graphics once for the whole draw of a frame, instead of once for each draw call. `true` by default.
     ///
-    /// The other threads that draw then wait for the end of the frame: turn it off if the draw of the app waits for them.
+    /// The other threads that need to draw then need to wait for the end of the frame.
     pub batch_draw: bool,
 }
 impl Default for GpuParam {

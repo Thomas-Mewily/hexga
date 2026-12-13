@@ -105,7 +105,7 @@ where
 {
     #[inline(always)]
     fn set_size(&mut self, size: Vector<T, N>) -> bool {
-        self.size = size.min(zero());
+        self.size = size.max(zero());
         true
     }
 }
@@ -115,7 +115,8 @@ where
     T: Number,
 {
     #[inline(always)]
-    fn set_rect(&mut self, rect: RectOf<T, N>) -> bool {
+    fn set_rect(&mut self, mut rect: RectOf<T, N>) -> bool {
+        rect.size = rect.size.max(zero());
         *self = rect;
         true
     }

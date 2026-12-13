@@ -2,6 +2,7 @@
 //! random method ([`RandomExt::random`], [`RandomExt::random_inside`]...) works with them.
 //!
 //! - [`RngDummy64`]: tiny and fast, but a poor quality. For tests, examples and visual noise only.
+//! - `Rng` (with the `std` feature, on by default): a [`RngDummy64`] for each thread, used without keeping it.
 //!
 //! ```rust
 //! use hexga_core::prelude::*;
@@ -20,6 +21,13 @@ pub use hexga_core::random::{Random, RandomExt, RandomInside, RandomSeed, Random
 
 mod rng_dummy64;
 pub use rng_dummy64::RngDummy64;
+
+#[cfg(feature = "std")]
+extern crate std;
+#[cfg(feature = "std")]
+mod rng;
+#[cfg(feature = "std")]
+pub use rng::{Rng, experimental};
 
 /// Without the generators: import them explicitly.
 pub mod prelude {

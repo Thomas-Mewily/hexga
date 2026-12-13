@@ -132,17 +132,18 @@ impl<T: Number, const N: usize> GetSize<T, N> for MinMax<T, N> {
     }
 }
 
+/// A negative size is clamped to zero: the corners stay ordered.
 impl<T: Number, const N: usize> SetSize<T, N> for MinMax<T, N> {
-    fn set_size(&mut self, mut size: Vector<T, N>) -> bool {
-        size = size.min(zero());
-        self.max = self.min + size;
+    fn set_size(&mut self, size: Vector<T, N>) -> bool {
+        self.max = self.min + size.max(zero());
         true
     }
 }
 
+/// A rectangle with a negative size is refused: the corners stay ordered.
 impl<T: Number, const N: usize> SetRectangle<T, N> for MinMax<T, N> {
     fn set_rect(&mut self, rect: RectOf<T, N>) -> bool {
-        *self = Self::new(rect.pos, rect.pos + rect.size);
+        *self = Self::new(rect.pos, rect.pos + rect.size.max(zero()));
         true
     }
 }
@@ -169,12 +170,22 @@ mod tests {
         assert!(bounds.is_inside(rect2i(4, 6, 2, 2)));
         assert!(bounds.set_pos(vec2i(2, 3)));
         assert_eq!(bounds.max, vec2i(6, 9));
-        assert!(!bounds.set_size(vec2i(-1, 2)));
-        assert!(!bounds.set_rect(rect2i(0, 0, 1, -2)));
-        assert_eq!(bounds.rect(), rect2i(2, 3, 4, 6));
+        assert!(bounds.set_rect(rect2i(0, 0, 1, -2)));
+        assert_eq!(bounds.rect(), rect2i(0, 0, 1, 0));
+        assert!(bounds.set_size(vec2i(-1, 2)));
+        assert_eq!(bounds.rect(), rect2i(0, 0, 0, 2));
         assert!(bounds.set_size(vec2i(3, 3)));
-        bounds.crop(rect2i(3, 4, 4, 2));
-        assert_eq!(bounds.rect(), rect2i(3, 4, 2, 2));
+        bounds.crop(rect2i(0, 0, 2, 2));
+        assert_eq!(bounds.rect(), rect2i(0, 0, 2, 2));
+    }
+
+    #[test]
+    fn rect_clamps_a_negative_size() {
+        let mut rect = rect2i(3, 5, 4, 6);
+        assert!(rect.set_size(vec2i(7, 8)));
+        assert_eq!(rect, rect2i(3, 5, 7, 8));
+        assert!(rect.set_size(vec2i(-1, 2)));
+        assert_eq!(rect, rect2i(3, 5, 0, 2));
     }
 
     #[test]

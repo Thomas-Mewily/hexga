@@ -15,7 +15,7 @@ categories = ["game-engines", "game-development", "graphics", "games"]
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "log_env", "hot_reload", "hexga_encoding_derive", "gamepad",
+            "serde", "serde_rc", "log_env", "hot_reload", "hexga_encoding_derive", "gamepad", "aseprite",
 
             "gpu_backend_vulkan", "gpu_backend_dx12", "gpu_backend_metal", "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl"
@@ -44,6 +44,9 @@ log_env = ["hexga_engine_core/log_env"]
 hot_reload = ["hexga_engine_core/hot_reload"]
 
 gamepad = ["hexga_engine_core/gamepad"]
+
+# Load the Aseprite files (`.aseprite`, `.ase`) as animations of textures.
+aseprite = ["hexga_engine_core/aseprite"]
 
 gpu_backend_webgpu = ["hexga_engine_core/gpu_backend_webgpu", "hexga_graphics/gpu_backend_webgpu"]
 gpu_backend_gles = ["hexga_engine_core/gpu_backend_gles", "hexga_graphics/gpu_backend_gles"]

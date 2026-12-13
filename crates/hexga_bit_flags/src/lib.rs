@@ -83,6 +83,19 @@
 //!
 //! `bits()` is the integer with a single one, and the array with several.
 //!
+//! ## Default
+//!
+//! The flags implement `Default`, with the same value as the constant `XFlags::DEFAULT`. It is chosen with the `default`
+//! argument, alone or with the storage, ex: `#[bit_index(u64, default = one)]`.
+//!
+//! | Written | `XFlags::DEFAULT` |
+//! |---|---|
+//! | `#[bit_index]` or `#[bit_index(default = zero)]` | no flag |
+//! | `#[bit_index(default = one)]` | every flag |
+//! | `#[bit_index(default = Self::Red \| Self::Blue)]` | those flags, combined like a composite variant |
+//!
+//! It is independent of the `Default` of the enum (`#[derive(Default)]` with `#[default]`).
+//!
 //! The generated code behind `#[bit_index]` will look like:
 //!
 //! ```ignore
@@ -219,6 +232,7 @@ fn kept_enum_attrs(attrs: &[Attribute]) -> syn::Result<Vec<TokenStream2>> {
 /// The unsigned integers for the `repr` of the enum and the words of the flags, with their number of bits.
 const WORDS: [(&str, usize); 4] = [("u8", 8), ("u16", 16), ("u32", 32), ("u64", 64)];
 const EXPECTED_STORAGE: &str = "bit_index expects an unsigned integer or an array of them: `u8`, `u16`, `u32`, `u64` or `[u64; 4]`";
+const EXPECTED_DEFAULT: &str = "bit_index expects `default = zero`, `default = one`, or flags such as `default = Self::A | Self::B`";
 
 fn word_bits(word: &Ident) -> Option<usize> {
     WORDS.iter().find(|(name, _)| word == name).map(|&(_, bits)| bits)
@@ -255,27 +269,23 @@ impl Storage {
         Self::of(smallest_word(bits), bits)
     }
 
-    /// The argument of the macro: `#[bit_index(u32)]` or `#[bit_index([u32; 4])]`.
-    fn parse(attr: TokenStream) -> syn::Result<Option<Self>> {
-        if attr.is_empty() {
-            return Ok(None);
-        }
-        let ty: syn::Type = syn::parse(attr)?;
-        let error = || syn::Error::new_spanned(&ty, EXPECTED_STORAGE);
+    /// The storage written in the macro: `u32` or `[u32; 4]`.
+    fn from_type(ty: &syn::Type) -> syn::Result<Self> {
+        let error = || syn::Error::new_spanned(ty, EXPECTED_STORAGE);
         let word = |ty: &syn::Type| match ty {
             syn::Type::Path(path) => path.path.get_ident().filter(|ident| word_bits(ident).is_some()).cloned(),
             _ => None,
         };
-        match &ty {
+        match ty {
             syn::Type::Array(array) => {
                 let syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(len), .. }) = &array.len else {
                     return Err(syn::Error::new_spanned(&array.len, "bit_index needs a literal array length"));
                 };
                 let len = len.base10_parse::<usize>()?;
                 let word = word(&array.elem).filter(|_| len > 0).ok_or_else(error)?;
-                Ok(Some(Self { word, len: Some(len) }))
+                Ok(Self { word, len: Some(len) })
             }
-            _ => Ok(Some(Self { word: word(&ty).ok_or_else(error)?, len: None })),
+            _ => Ok(Self { word: word(ty).ok_or_else(error)?, len: None }),
         }
     }
 
@@ -591,6 +601,57 @@ fn emit_serde_code(_: &Storage, _: &Ident, _: &[Ident], _: &str, _: &[String]) -
     (quote! {}, quote! {})
 }
 
+/// The arguments of the macro, ex: `#[bit_index(u64, default = one)]`. All of them are optional.
+struct Arguments {
+    storage: Option<Storage>,
+    /// The flags of `Default`, as written: `zero`, `one`, or flags such as `Self::A | Self::B`.
+    default: Option<syn::Expr>,
+}
+
+impl syn::parse::Parse for Arguments {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let mut arguments = Self { storage: None, default: None };
+        while !input.is_empty() {
+            if input.peek(syn::Token![default]) {
+                let keyword = input.parse::<syn::Token![default]>()?;
+                input.parse::<syn::Token![=]>()?;
+                let value = input.parse::<syn::Expr>()?;
+                if let syn::Expr::Lit(_) = value {
+                    return Err(syn::Error::new_spanned(value, EXPECTED_DEFAULT));
+                }
+                if arguments.default.replace(value).is_some() {
+                    return Err(syn::Error::new_spanned(keyword, "bit_index has a single `default`"));
+                }
+            } else {
+                let ty = input.parse::<syn::Type>()?;
+                if arguments.storage.replace(Storage::from_type(&ty)?).is_some() {
+                    return Err(syn::Error::new_spanned(ty, "bit_index has a single storage"));
+                }
+            }
+            if !input.is_empty() {
+                input.parse::<syn::Token![,]>()?;
+            }
+        }
+        Ok(arguments)
+    }
+}
+
+/// The value of the flags of `Default`, as a value of the storage. No flag without the argument.
+fn default_value(default: Option<&syn::Expr>, flags: &Ident) -> TokenStream2 {
+    let Some(expr) = default else {
+        return quote!(#flags::EMPTY.bits());
+    };
+    let name = match expr {
+        syn::Expr::Path(path) => path.path.get_ident(),
+        _ => None,
+    };
+    match name {
+        Some(name) if name == "zero" => quote!(#flags::EMPTY.bits()),
+        Some(name) if name == "one" => quote!(#flags::ALL.bits()),
+        _ => composite_value(expr, flags),
+    }
+}
+
 #[proc_macro_attribute]
 pub fn bit_index(attr: TokenStream, item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as ItemEnum);
@@ -631,7 +692,7 @@ fn expand(attr: TokenStream, input: &ItemEnum) -> syn::Result<TokenStream2> {
     let needed = flags.iter().map(|&(_, index)| index + 1).max().unwrap_or(0);
     let last = needed.saturating_sub(1);
     let repr = find_repr(&input.attrs)?;
-    let argument = Storage::parse(attr)?;
+    let Arguments { storage: argument, default } = syn::parse(attr)?;
     let enum_repr = match (&repr, &argument) {
         (Some(repr), _) => {
             if !fits(last, word_bits(repr).expect("an unsigned integer")) {
@@ -713,6 +774,7 @@ fn expand(attr: TokenStream, input: &ItemEnum) -> syn::Result<TokenStream2> {
     let indices: Vec<_> = flags.iter().map(|&(_, index)| index).collect();
     let all = storage.value(indices.iter().copied());
     let empty = storage.value([]);
+    let default = default_value(default.as_ref(), &struct_name);
 
     // Combine regular and composite field names
     let all_field_names: Vec<_> = enum_variants_name.iter().chain(composite_variants_name.iter()).collect();
@@ -1036,6 +1098,14 @@ fn expand(attr: TokenStream, input: &ItemEnum) -> syn::Result<TokenStream2> {
 
             pub const EMPTY: Self = Self::__new(#empty);
             pub const ZERO : Self = Self::EMPTY;
+
+            /// The flags of [`Default`]: [`Self::EMPTY`], unless chosen with `#[bit_index(default = ...)]`.
+            pub const DEFAULT: Self = Self::__new(#default);
+        }
+
+        impl ::core::default::Default for #struct_name
+        {
+            fn default() -> Self { Self::DEFAULT }
         }
 
         impl #struct_name

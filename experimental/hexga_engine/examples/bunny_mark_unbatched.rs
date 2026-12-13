@@ -67,13 +67,13 @@ fn app_param() -> AppParam {
 
 #[hexga_engine::main(app_param)]
 async fn main() {
-    let bunny = Texture::load("experimental/hexga_engine/asset/bunny_from_notan_repo_tmp.png")
+    let bunny = Texture::load("experimental/hexga_engine/asset/bunny.png")
         .expect("failed to load the bunny mark texture");
     let bunny_pixels = bunny.size().to_float();
     CurrentWindow.set_title("BunnyMark : LMB/Space add, RMB keep one".to_owned());
 
     let mut bunnies = Vec::new();
-    let mut rng = RngDummy64::from_seed(0xB00B_1E5);
+    let mut rng = RngDummy64::default();
     add_bunnies(&mut bunnies, BUNNIES_PER_BATCH, vec2(0.0, 0.0), &mut rng);
 
     let mut batched = true;
@@ -94,9 +94,7 @@ async fn main() {
             batched ^= true;
         }
 
-        // The stats of the last second: the title only changes when they (or the bunny count) do.
         let stats = Profiler.frame_stats();
-        // One draw per bunny, over the average draw time of a frame (zero until a first second has passed).
         let draws_per_ms = if stats.draw.millis() > 0.0 { bunnies.len() as float / stats.draw.millis() } else { 0.0 };
         CurrentWindow.set_title(format!("BunnyMark : {} bunnies : {:.0} draws/ms : {} | LMB/Space add, RMB keep one, Batched: {} (Enter to toggle)", bunnies.len(), draws_per_ms, stats, batched));
 
@@ -108,7 +106,7 @@ async fn main() {
 
         if batched
         {
-            // The graphics are locked once for every bunny.
+            // The graphics singleton is locked once for every bunny. Other thread can't use Draw during that time.
             Draw.batch(|draw| {
                 for bunny_state in &mut bunnies {
                     bunny_state.step(dt, half_size);

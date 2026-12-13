@@ -20,7 +20,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::draw_ext::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, DrawableExt, Drawer, UpdateAndDraw};
+    pub use super::draw_ext::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, DrawableExt, DrawableInRect, DrawableInRectExt, Drawer, UpdateAndDraw};
     pub use hexga_graphics::traits::*;
 }
 pub(crate) use prelude::*;

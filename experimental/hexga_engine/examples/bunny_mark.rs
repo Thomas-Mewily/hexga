@@ -9,13 +9,11 @@ use hexga_engine::random::RngDummy64;
 use hexga_engine::prelude::*;
 
 const BUNNIES_PER_BATCH: usize = 100;
-/// The speed of a bunny on each axis is random in `-MAX_SPEED..MAX_SPEED`: the window is 2 units wide and 2 units high.
 const MAX_SPEED: float = 0.8;
 
 struct Bunny {
     position: Vec2,
     velocity: Vec2,
-    /// Multiplied by the texture.
     color: Color,
 }
 
@@ -46,7 +44,6 @@ impl Bunny {
     }
 }
 
-/// A bright color with a random hue: any hue, but never dark, so the bunny stays readable.
 fn random_color(rng: &mut RngDummy64) -> Color {
     let hue: float = rng.random();
     hsl(hue, 1.0, 0.6).to_color()
@@ -63,19 +60,20 @@ fn add_bunnies(bunnies: &mut Vec<Bunny>, count: usize, position: Vec2, rng: &mut
 #[hexga_engine::main]
 async fn main() {
     // Embedded in the binary: the web has no disk to load it from.
-    let bunny = Texture::load_from_bytes(include_bytes!("../asset/bunny_from_notan_repo_tmp.png"))
+    let bunny = Texture::load_from_bytes(include_bytes!("../asset/bunny.png"))
         .expect("failed to load the bunny mark texture");
     let bunny_pixels = bunny.size().to_float();
     CurrentWindow.set_title("BunnyMark : LMB/Space add, RMB keep one".to_owned());
 
     let mut bunnies = Vec::new();
-    let mut rng = RngDummy64::from_seed(0xB00B_1E5);
+    let mut rng = RngDummy64::default();
     add_bunnies(&mut bunnies, BUNNIES_PER_BATCH, vec2(0.0, 0.0), &mut rng);
 
     loop {
         let frame = AppLoop.next_frame().await;
 
         let window = CurrentWindow.size().to_float();
+
         if Input.is_pressed(MouseButton::Right) {
             bunnies.truncate(1);
         } else if Input.is_down(MouseButton::Left | KeyCode::Space) {
@@ -84,9 +82,7 @@ async fn main() {
             add_bunnies(&mut bunnies, BUNNIES_PER_BATCH, position, &mut rng);
         }
 
-        // The stats of the last second: the title only changes when they (or the bunny count) do.
         let stats = Profiler.frame_stats();
-        // One draw per bunny, over the average draw time of a frame (zero until a first second has passed).
         let draws_per_ms = if stats.draw.millis() > 0.0 { bunnies.len() as float / stats.draw.millis() } else { 0.0 };
         CurrentWindow.set_title(format!("BunnyMark : {} bunnies : {:.0} draws/ms : {} | LMB/Space add, RMB keep one", bunnies.len(), draws_per_ms, stats));
 

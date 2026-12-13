@@ -15,11 +15,11 @@ pub use matrix::*;
 mod transform;
 pub use transform::*;
 
-mod transform_or_matrix;
-pub use transform_or_matrix::*;
+mod transform_kind;
+pub use transform_kind::*;
 
 pub mod prelude {
-    pub use super::{transform::Transform, transform_or_matrix::TransformKind};
+    pub use super::{transform::Transform, transform_kind::TransformKind};
 }
 
 pub mod traits {
@@ -28,6 +28,6 @@ pub mod traits {
         position::{GetPosition, SetPosition},
         rotation::{RotateX, RotateY, RotateZ},
         scale::{GetScale, SetScale},
-        transform_or_matrix::TransformPoint,
+        transform_kind::TransformPoint,
     };
 }

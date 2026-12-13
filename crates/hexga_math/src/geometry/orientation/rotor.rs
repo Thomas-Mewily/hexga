@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "serde")]
+use serde::{de::SeqAccess, ser::SerializeTuple};
 
 /// A two-dimensional rotor with a scalar and one bivector coefficient.
 pub type Rotor2<T = float> = Rotor<T, 2>;
@@ -100,6 +102,54 @@ where
     RotorDimension<N>: RotorLayout<T>,
 {
     coef: <RotorDimension<N> as RotorLayout<T>>::Coefficients,
+}
+
+/// As the tuple of its coefficients, however many there are (`serde` stops at arrays of 32).
+#[cfg(feature = "serde")]
+impl<T: Float + Serialize, const N: usize> Serialize for Rotor<T, N>
+where
+    RotorDimension<N>: RotorLayout<T>,
+{
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let coefficients = self.coefficients();
+        let mut tuple = serializer.serialize_tuple(coefficients.len())?;
+        for coefficient in coefficients {
+            tuple.serialize_element(coefficient)?;
+        }
+        tuple.end()
+    }
+}
+/// The coefficients are not checked: they are the ones of a unit rotor.
+#[cfg(feature = "serde")]
+impl<'de, T: Float + Deserialize<'de>, const N: usize> Deserialize<'de> for Rotor<T, N>
+where
+    RotorDimension<N>: RotorLayout<T>,
+{
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_tuple(Self::IDENTITY.coefficients().len(), RotorVisitor(PhantomData))
+    }
+}
+
+#[cfg(feature = "serde")]
+struct RotorVisitor<T, const N: usize>(PhantomData<T>);
+
+#[cfg(feature = "serde")]
+impl<'de, T: Float + Deserialize<'de>, const N: usize> Visitor<'de> for RotorVisitor<T, N>
+where
+    RotorDimension<N>: RotorLayout<T>,
+{
+    type Value = Rotor<T, N>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(formatter, "the {} coefficients of a rotor", Rotor::<T, N>::IDENTITY.coefficients().len())
+    }
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut rotor = Rotor::<T, N>::IDENTITY;
+        for (index, coefficient) in rotor.coef.as_mut().iter_mut().enumerate() {
+            *coefficient = seq.next_element()?.ok_or_else(|| serde::de::Error::invalid_length(index, &self))?;
+        }
+        Ok(rotor)
+    }
 }
 
 impl<T: Float, const N: usize> Rotor<T, N>

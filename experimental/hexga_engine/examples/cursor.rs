@@ -1,63 +1,47 @@
 //! All the mouse cursors: a grid with one cell per [`CursorIcon`].
 //!
-//! Hover a cell to get its cursor: its name is in the window title.
+//! Hover a cell to get its cursor: its name is in the window title. The cells in blue are the `Pan*` ones, shown by web
+//! browsers while scrolling with the middle button: hold the middle button anywhere and move the mouse to see them in
+//! action.
+//!
 //! Some cursors look the same, or fall back to the default one, depending on the platform.
+//!
+//! **Up / Down** change the size of the cursors, **R** goes back to the size of the system. On Windows every cursor
+//! changes, elsewhere only the bundled ones (of Chromium): the system draws its own at its size.
+//!
+//! The controls are also in the window title.
 //!
 //! Run with `cargo run -p hexga_engine --example cursor`
 use hexga_engine::event_loop::window::{CursorIcon, Windowable};
 use hexga_engine::prelude::*;
 
-const COLUMNS: usize = 6;
+const COLUMNS: usize = 8;
+/// In pixels: closer than this to where the scroll started, it doesn't scroll.
+const DEAD_ZONE: float = 16.0;
+/// How much the size changes each time.
+const SIZE_STEP: float = 0.25;
+const CONTROLS: &str = "Hover: cursor | Middle drag: pan | Up/Down: size | R: system size";
 
-/// Row by row, from the top left.
-const CURSORS: [CursorIcon; 36] = [
-    CursorIcon::Default,
-    CursorIcon::ContextMenu,
-    CursorIcon::Help,
-    CursorIcon::Pointer,
-    CursorIcon::Progress,
-    CursorIcon::Wait,
-    CursorIcon::Cell,
-    CursorIcon::Crosshair,
-    CursorIcon::Text,
-    CursorIcon::VerticalText,
-    CursorIcon::Alias,
-    CursorIcon::Copy,
-    CursorIcon::Move,
-    CursorIcon::NoDrop,
-    CursorIcon::NotAllowed,
-    CursorIcon::Grab,
-    CursorIcon::Grabbing,
-    CursorIcon::AllScroll,
-    CursorIcon::EResize,
-    CursorIcon::NResize,
-    CursorIcon::NeResize,
-    CursorIcon::NwResize,
-    CursorIcon::SResize,
-    CursorIcon::SeResize,
-    CursorIcon::SwResize,
-    CursorIcon::WResize,
-    CursorIcon::EwResize,
-    CursorIcon::NsResize,
-    CursorIcon::NeswResize,
-    CursorIcon::NwseResize,
-    CursorIcon::ColResize,
-    CursorIcon::RowResize,
-    CursorIcon::ZoomIn,
-    CursorIcon::ZoomOut,
-    CursorIcon::DndAsk,
-    CursorIcon::AllResize,
-];
+/// The cursor while scrolling with the middle button, the mouse being `offset` pixels away from where it started (y goes
+/// down).
+fn pan_cursor(offset: Vec2) -> CursorIcon {
+    if offset.length() < DEAD_ZONE {
+        return CursorIcon::PanMiddle;
+    }
+    CursorIcon::pan_towards(offset)
+}
 
 #[hexga_engine::main]
 async fn main() {
-    CurrentWindow.set_title("Cursors : hover a cell".to_owned());
+    let mut title = String::new();
 
-    let rows = CURSORS.len().div_ceil(COLUMNS);
+    let rows = CursorIcon::ALL.len().div_ceil(COLUMNS);
     // The window is 2 units wide and 2 units high.
     let cell_size = vec2(2.0 / COLUMNS as float, 2.0 / rows as float);
     let margin = vec2(0.01, 0.01);
-    let mut hovered = None;
+    let mut cursor = CursorIcon::Default;
+    // Where the scroll with the middle button started, in pixels.
+    let mut scroll_start = None;
 
     loop {
         AppLoop.next_frame().await;
@@ -67,20 +51,60 @@ async fn main() {
         // From the top left, like the grid.
         let column = (mouse.x / window.x.max(1.0) * COLUMNS as float) as usize;
         let row = (mouse.y / window.y.max(1.0) * rows as float) as usize;
-        let index = Some(row * COLUMNS + column).filter(|&index| column < COLUMNS && index < CURSORS.len());
+        let index = Some(row * COLUMNS + column).filter(|&index| column < COLUMNS && index < CursorIcon::ALL.len());
 
-        if index != hovered {
-            hovered = index;
-            let icon = index.map_or(CursorIcon::Default, |index| CURSORS[index]);
+        if Input.is_pressed(MouseButton::Middle) {
+            scroll_start = Some(mouse);
+        }
+        if !Input.is_down(MouseButton::Middle) {
+            scroll_start = None;
+        }
+        // While scrolling, the cells are not hovered.
+        let hovered = index.filter(|_| scroll_start.is_none());
+        let icon = match scroll_start {
+            Some(start) => pan_cursor(mouse - start),
+            None => hovered.map_or(CursorIcon::Default, |index| CursorIcon::ALL[index]),
+        };
+
+        if icon != cursor {
+            cursor = icon;
             CurrentWindow.set_cursor(icon);
-            CurrentWindow.set_title(format!("Cursors : {}", icon.name()));
         }
 
-        for i in 0..CURSORS.len() {
+        if Input.is_pressed(KeyCode::Up) {
+            CurrentCursor.set_scale(CurrentCursor.scale() + SIZE_STEP);
+        }
+        if Input.is_pressed(KeyCode::Down) {
+            CurrentCursor.set_scale(CurrentCursor.scale() - SIZE_STEP);
+        }
+        if Input.is_pressed(KeyCode::R) {
+            CurrentCursor.reset_scale();
+        }
+
+        let new_title = format!("{} x{:.2} (system x{:.2}) | {CONTROLS}", cursor.name(), CurrentCursor.scale(), CurrentCursor.system_scale());
+        if new_title != title {
+            title = new_title;
+            CurrentWindow.set_title(title.clone());
+        }
+
+        for (i, icon) in CursorIcon::ALL.into_iter().enumerate() {
             let top_left = vec2(-1.0 + (i % COLUMNS) as float * cell_size.x, 1.0 - (i / COLUMNS) as float * cell_size.y);
             let bottom_left = top_left - vec2(0.0, cell_size.y);
-            let color = if hovered == Some(i) { Color::ORANGE } else { Color::rgb(0.2, 0.2, 0.2) };
+            let color = if hovered == Some(i) {
+                Color::ORANGE
+            } else if icon.name().starts_with("pan-") {
+                Color::rgb(0.15, 0.22, 0.4)
+            } else {
+                Color::rgb(0.2, 0.2, 0.2)
+            };
             Draw.quad(DrawQuad::new(Rect2::new(bottom_left + margin, cell_size - margin * 2.0), color));
+        }
+
+        // A dot where the scroll started.
+        if let Some(start) = scroll_start {
+            let center = vec2(start.x / window.x.max(1.0) * 2.0 - 1.0, 1.0 - start.y / window.y.max(1.0) * 2.0);
+            let radius = vec2(10.0 / window.x.max(1.0), 10.0 / window.y.max(1.0));
+            Draw.ellipse(DrawEllipse::new(center, radius, Color::WHITE));
         }
     }
 }

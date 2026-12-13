@@ -514,7 +514,7 @@ where
 {
     /// Since the launch: the first time a time was measured, the same as [`SinceUnixEpoch::launch_since_unix_epoch`].
     fn since_launch() -> Self {
-        TimeOf::from_secs(F::cast_from(date::launch().0.elapsed().as_secs_f64()))
+        TimeOf::from_secs(F::cast_from(clock::launch().0.elapsed().as_secs_f64()))
     }
 }
 

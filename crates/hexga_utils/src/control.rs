@@ -13,7 +13,7 @@ pub mod prelude {
     pub use super::{ButtonActions, Dpad, AxisBinding};
 }
 pub mod traits {
-    pub use super::Requestable;
+    pub use super::{KeyDpadPreset, KeyDpadPresets, Requestable};
 }
 
 /// Something requested or not according to a context, ex: the keyboard state.
@@ -128,12 +128,76 @@ impl<T: Requestable<Ctx>, Ctx: ?Sized> Requestable<Ctx> for ButtonActions<T> {
 
 /// 4 directions.
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash, Default)]
-pub struct Dpad<T> {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+pub struct Dpad<T=bool> {
     pub up: T,
     pub down: T,
     pub left: T,
     pub right: T,
+}
+
+map_on_number_and_bool_and_char!(
+    ($($primitive:ty),*) => {
+        $(
+            /// The [`Default`] of a [`Dpad`] of primitives: zero in every direction (`false` for `bool`).
+            ///
+            /// Not derived: a [`Dpad`] of buttons has its own default, see [`KeyDpadPreset`] and [`KeyDpadPresets`].
+            impl Default for Dpad<$primitive> {
+                fn default() -> Self {
+                    Self { up: Default::default(), down: Default::default(), left: Default::default(), right: Default::default() }
+                }
+            }
+        )*
+    };
+);
+
+/// One button `B` for each direction. Implemented for the keys in the crate that has them.
+///
+/// Gives the [`Default`] of a [`Dpad`] of [`ButtonAction`]s: [`Self::wasd`].
+pub trait KeyDpadPreset<B>: Sized {
+    /// The arrow keys.
+    fn arrows() -> Self;
+    /// `WASD`.
+    fn wasd() -> Self;
+}
+
+/// A primary and a secondary button `B` for each direction.
+///
+/// Gives the [`Default`] of a [`Dpad`] of [`ButtonActions`]: [`Self::arrows_wasd`].
+pub trait KeyDpadPresets<B>: KeyDpadPreset<B> {
+    /// The arrow keys (primary) or `WASD` (secondary).
+    fn arrows_wasd() -> Self;
+}
+
+/// The single button presets, as primary buttons without secondary ones.
+impl<B> KeyDpadPreset<B> for Dpad<ButtonActions<ButtonAction<B>>>
+where Dpad<ButtonAction<B>>: KeyDpadPreset<B>
+{
+    fn arrows() -> Self {
+        primary_only(KeyDpadPreset::arrows())
+    }
+    fn wasd() -> Self {
+        primary_only(KeyDpadPreset::wasd())
+    }
+}
+fn primary_only<T>(dpad: Dpad<T>) -> Dpad<ButtonActions<T>> {
+    let primary = |button| ButtonActions { primary: Some(button), secondary: None };
+    Dpad { up: primary(dpad.up), down: primary(dpad.down), left: primary(dpad.left), right: primary(dpad.right) }
+}
+
+impl<B> Default for Dpad<ButtonAction<B>>
+where Self: KeyDpadPreset<B>
+{
+    fn default() -> Self {
+        Self::wasd()
+    }
+}
+impl<B> Default for Dpad<ButtonActions<ButtonAction<B>>>
+where Self: KeyDpadPresets<B>
+{
+    fn default() -> Self {
+        Self::arrows_wasd()
+    }
 }
 
 /*

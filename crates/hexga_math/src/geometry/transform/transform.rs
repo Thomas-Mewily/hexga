@@ -15,7 +15,8 @@ use crate::geometry::orientation::rotor::{Rotor, RotorDimension, RotorLayout};
 /// assert!((point - (Vec4::Y * 2. + Vec4::W)).length() < 1e-6);
 /// assert!((transform.transform_vector(Vec4::X) - Vec4::Y * 2.).length() < 1e-6);
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Transform<T: Float = float, const N: usize = 3>
 where
     RotorDimension<N>: RotorLayout<T>,
@@ -35,11 +36,16 @@ where
 
     pub const IDENTITY: Self = <Self as IdentityValue>::IDENTITY;
 
-    pub fn transform_point(&self, point: Vector<T, N>) -> Vector<T, N> {
+}
+
+impl<T: Float, const N: usize> TransformPoint<T, N> for Transform<T, N>
+where
+    RotorDimension<N>: RotorLayout<T>,
+{
+    fn transform_point(&self, point: Vector<T, N>) -> Vector<T, N> {
         self.transform_vector(point) + self.pos
     }
-
-    pub fn transform_vector(&self, vector: Vector<T, N>) -> Vector<T, N> {
+    fn transform_vector(&self, vector: Vector<T, N>) -> Vector<T, N> {
         self.rotation.rotate_vector(vector * self.scale)
     }
 }

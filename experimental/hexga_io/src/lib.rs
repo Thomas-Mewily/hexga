@@ -37,6 +37,8 @@
 #![allow(unused_imports)]
 use std::borrow::Cow;
 pub use std::path::{Path, PathBuf};
+
+use hexga_time::prelude::*;
 pub use std::io;
 /// An opened file, as a `dyn` value (see [`FileSystemDynRead::dyn_read_file_at`] and [`FileSystemDynWrite::dyn_create_file_at`]).
 pub use hexga_core::io::{SeekAndRead, SeekAndWrite};

@@ -14,17 +14,17 @@ pub use time::*;
 mod change;
 pub use change::*;
 
-mod date;
-pub use date::{SinceUnixEpoch, ToUtcDateTime, UtcDateTime, UtcDateTimeMillis};
+mod clock;
+pub use clock::*;
 
 mod update;
 pub use update::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{Duration, DurationOf, Time, TimeOf, UtcDateTime, UtcDateTimeMillis};
+    pub use super::{Duration, DurationOf, Time, TimeOf};
 }
 
 pub mod traits {
-    pub use super::{SinceLaunch, SinceUnixEpoch, ToUtcDateTime, AdvanceTick, ThreadTimeSleep, ToTime, ToTimeComposite, TimeLastChange, Updatable};
+    pub use super::{SinceLaunch, SinceUnixEpoch, ToUtcName, AdvanceTick, ThreadTimeSleep, ToTime, ToTimeComposite, TimeLastChange, Update, UpdateDt, Finishable};
 }

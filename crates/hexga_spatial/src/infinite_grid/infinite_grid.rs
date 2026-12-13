@@ -546,8 +546,36 @@ where
     }
 }
 
-/// Merges the entries of another spatial structure ([`ISpatialMerge`]): each value stored at its key, replacing the
-/// value already there. Panics when the storage can't hold a position (see [`Insert::insert`]).
+/// [`Merge`]s the entries of another spatial structure: each value stored at its key, replacing the value already there.
+/// Panics when the storage can't hold a position (see [`Insert::insert`]).
+///
+/// ```rust
+/// use hexga_core::prelude::*;
+/// use hexga_spatial::prelude::*;
+/// use hexga_math::prelude::*;
+///
+/// let world: InfiniteGrid2<char> = [(vec2i(0, 0), '@')].into_iter().collect();
+/// let other: InfiniteGrid2<char> = [(vec2i(0, 0), 'o'), (vec2i(3, 0), '=')].into_iter().collect();
+/// let world = world.merged(other);
+/// assert_eq!(world.get(vec2i(0, 0)), Some(&'o'));
+/// assert_eq!(world.len(), 2);
+/// ```
+impl<O, H, T, Idx, const N: usize, S, Edit> Merge<O> for InfiniteGridOf<T, Idx, N, S, Edit>
+where
+    O: IntoIterator<Item = SpatialEntry<Vector<Idx, N>, T, H, Idx, N>>,
+    Self: Extend<SpatialEntry<Vector<Idx, N>, T, H, Idx, N>>,
+    // The bounds of the struct.
+    Idx: Integer,
+    S: InfiniteStorage,
+{
+    type Output = ();
+    fn merge(&mut self, other: O) {
+        self.extend(other);
+    }
+}
+
+/// Each value is stored at its key, replacing the value already there. Panics when the storage can't hold a position (see
+/// [`Insert::insert`]).
 impl<H, T, Idx, const N: usize, S, Edit> Extend<SpatialEntry<Vector<Idx, N>, T, H, Idx, N>> for InfiniteGridOf<T, Idx, N, S, Edit>
 where
     Edit: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
