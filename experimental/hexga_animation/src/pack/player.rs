@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The named animations of a pack being played ([`Animations`] played by an [`AnimationsPlayer`]): changed by name with
 /// [`PlayAnimation`]. Made with [`From`], or loaded ([`Animation::load`], the path can be a folder).
-pub type AnimationPack<A> = Animation<A, AnimationsPlayer>;
+pub type AnimationPack<M> = Animation<M, AnimationsPlayer>;
 
 /// Changes the animation played, by its name in the pack (see [`Animations`]).
 pub trait PlayAnimation {

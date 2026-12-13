@@ -22,11 +22,11 @@ pub enum AnimationNode<M> {
     /// The animation of this name, in the pack.
     Name(String),
     /// One after the other.
-    Sequence(Vec<AnimationNode<M>>),
+    Sequence(Vec<Self>),
     /// One of them, picked at random depending on its weight.
-    Random(Vec<Weighted<AnimationNode<M>>>),
+    Random(Vec<Weighted<Self>>),
     /// The first one whose period is now (see [`Calendar`]).
-    Calendar(Vec<Dated<AnimationNode<M>>>),
+    Calendar(Vec<Dated<Self>>),
 }
 
 impl<M> AnimationNode<M> {

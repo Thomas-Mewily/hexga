@@ -287,7 +287,7 @@ where
             match Profiler.export_files() {
                 Ok(path) => {
                     info!("profiler exported to {}", path.display());
-                    println!("Profiler exported to {}", path.display());
+                    //println!("Profiler exported to {}", path.display());
                 }
                 Err(error) => error!("failed to export profiler: {error}"),
             }

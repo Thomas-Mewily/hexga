@@ -42,7 +42,7 @@ pub struct AnimationModel<T, I = Step> {
     ends: Vec<Duration>,
     repeat: bool,
     ping_pong: bool,
-    interpolation: I, // Todo: interpolation stored per AnimationFrame
+    interpolation: I, // Todo: interpolation stored per AnimationFrame ?
 }
 
 /// The constructors make a model without interpolation ([`Step`]): see [`AnimationModel::with_interpolation`] for the
