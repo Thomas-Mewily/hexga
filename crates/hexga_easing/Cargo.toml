@@ -1,0 +1,37 @@
+[package]
+name = "hexga_easing"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+#homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+keywords = ["easing", "tween", "interpolation", "animation"]
+description = "Easing functions (quad, cubic, elastic, bounce...), generic over the float, and an Easing enum to store them"
+categories = ["mathematics", "game-development"]
+
+[features]
+default = [
+    "serde",
+    "int_are_32_bits", "float_are_32_bits"
+]
+
+int_are_8_bits    = ["hexga_typedef/int_are_8_bits"]
+int_are_16_bits   = ["hexga_typedef/int_are_16_bits"]
+int_are_32_bits   = ["hexga_typedef/int_are_32_bits"]
+int_are_64_bits   = ["hexga_typedef/int_are_64_bits"]
+int_are_size_bits = ["hexga_typedef/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_typedef/float_are_32_bits"]
+float_are_64_bits   = ["hexga_typedef/float_are_64_bits"]
+float_are_size_bits = ["hexga_typedef/float_are_size_bits"]
+
+serde = ["dep:serde"]
+
+[dependencies]
+hexga_number.workspace = true
+hexga_typedef.workspace = true
+
+serde = { version = "1.0.0", features = ["derive"], optional = true }

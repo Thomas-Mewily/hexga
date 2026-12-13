@@ -14,6 +14,8 @@ pub use hexga_array_vec as array_vec;
 pub use hexga_generational as generational;
 pub use hexga_image::{color, image};
 pub use hexga_animation as animation;
+pub use hexga_easing as easing;
+pub use hexga_calendar as calendar;
 pub use hexga_log as log;
 pub use hexga_map_on as map_on;
 pub use hexga_math as math;
@@ -74,6 +76,8 @@ pub mod hexga_prelude {
     pub use crate::color::prelude::*;
     pub use crate::random::prelude::*;
     pub use crate::animation::prelude::*;
+    pub use crate::easing::prelude::*;
+    pub use crate::calendar::prelude::*;
 
     //pub use crate::random::*;
     // #[allow(unused_imports)]
@@ -105,6 +109,8 @@ pub mod hexga_traits {
     pub use crate::image::traits::*;
     pub use crate::color::traits::*;
     pub use crate::animation::traits::*;
+    pub use crate::easing::traits::*;
+    pub use crate::calendar::traits::*;
 
     pub use crate::asset::traits::*;
     pub use crate::encoding::traits::*;
