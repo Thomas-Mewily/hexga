@@ -1,26 +1,24 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>BunnyMark</title>
-    <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; }
-      canvas { display: block; width: 100%; height: 100%; }
-      #title { position: fixed; top: 0; left: 0; padding: 4px 8px; background: #000; color: #fff; font: 13px monospace; }
-    </style>
-  </head>
-  <body>
-    <div id="title">Loading...</div>
-    <script type="module">
-      // `bunny_mark.js` and `bunny_mark_bg.wasm` are built here, see `how_to_compile_for_web.md`.
-      import init from "./bunny_mark.js";
-      init(); // Loads the .wasm and runs `main`.
+<style>
+  body { margin: 0 }
+  canvas { display: block; width: 100vw; height: 100vh }
+  #title { position: fixed; top: 0; left: 0; padding: 4px 8px; font: 14px monospace; color: white; background: #000a; pointer-events: none }
+</style>
+<body>
+  <div id="title"></div>
+  <script type="module">
+    import init from "./crab_mark.js";
 
-      // A web page has no window title bar: the engine keeps the title in the canvas `alt` attribute.
-      setInterval(() => {
-        const title = document.querySelector("canvas")?.getAttribute("alt");
-        if (title) document.getElementById("title").textContent = title;
-      }, 500);
-    </script>
-  </body>
-</html>
+    // On the web, the window title is stored in the canvas `alt` attribute.
+    const overlay = document.getElementById("title");
+    new MutationObserver(() => {
+      const title = document.querySelector("canvas")?.getAttribute("alt");
+      // Only write on change: writing to the overlay triggers this observer again.
+      if (title && title !== overlay.textContent) {
+        document.title = overlay.textContent = title;
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributeFilter: ["alt"] });
+
+    init(); // Loads crab_mark_bg.wasm and runs `main`.
+  </script>
+</body>

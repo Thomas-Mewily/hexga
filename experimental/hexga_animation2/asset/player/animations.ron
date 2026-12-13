@@ -1,0 +1,16 @@
+// Larry, by Thomas / Mewily (CC BY-SA 4.0): the big one. The animations cut here from `larry.png`, whose frames are
+// 32x32 pixels. The other ones are the files of this folder, made of it by the `player_assets` example. The small Larry
+// is in `small/`.
+//
+// `origin` is the top left corner of the first frame, in pixels from the top left of the image.
+(
+    default: "base",
+    animations: {
+        "revert": (texture: "../larry.png", grid: (size: (32, 32), origin: (0, 64), count: 1, layout: (1, 1), duration: 0.1)),
+        "squat": (texture: "../larry.png", grid: (size: (32, 32), origin: (0, 96), count: 1, layout: (1, 1), duration: 0.1)),
+        "squat_hold": (texture: "../larry.png", grid: (size: (32, 32), origin: (32, 96), count: 1, layout: (1, 1), duration: 0.1)),
+        "jump_hold": (texture: "../larry.png", grid: (size: (32, 32), origin: (0, 224), count: 1, layout: (1, 1), duration: 0.1)),
+        "fall_hold": (texture: "../larry.png", grid: (size: (32, 32), origin: (32, 224), count: 1, layout: (1, 1), duration: 0.1)),
+        "climb_2": (texture: "../larry.png", grid: (size: (32, 32), origin: (0, 288), count: 2, layout: (2, 1), duration: 0.2)),
+    },
+)

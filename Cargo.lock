@@ -1326,6 +1326,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "hexga_animation2"
+version = "0.0.12-beta.2"
+dependencies = [
+ "asefile",
+ "gif",
+ "hexga_asset",
+ "hexga_calendar",
+ "hexga_core",
+ "hexga_easing",
+ "hexga_encoding",
+ "hexga_engine",
+ "hexga_image",
+ "hexga_io",
+ "hexga_math",
+ "hexga_random",
+ "hexga_spatial",
+ "hexga_utils",
+ "image 0.25.10",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "hexga_animation_core"
 version = "0.0.12-beta.2"
 dependencies = [
