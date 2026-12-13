@@ -156,7 +156,7 @@ a dependency visible, and it avoids cycles.
 | `hexga_bit` (+derive) | Byte casting traits (`Pod`, `BitZero`...). Its README calls it a poor wrapper around `bytemuck`, and says to use `bytemuck` instead. |
 | `hexga_array` | Traits for "fixed size array like" types (`Array`, `ArrayWithSize`, `ArrayWithType`). |
 | `hexga_number` | Number trait hierarchy, constants (`Zero`, `One`, `Half`...), casts, and the `Map*` traits. |
-| `hexga_time` | `Time` (an instant or a duration), `90.secs()`, the `Updatable` trait. |
+| `hexga_time` | `Time` (an instant or a duration), `90.secs()`, the `Update` trait. |
 | `hexga_core` | std facade, collection traits, allocation, wrappers, interning, preludes. |
 | `hexga_math` (+derive) | `Vector`, `Rectangle`, `Matrix`, `Angle`, easing, time integration, bijections. |
 | `hexga_generational` | `GenVec` / `GenID`: a generational arena, with maps and sets. |
@@ -561,7 +561,7 @@ Write the scalar logic once, and every shape gets it, including user types that 
 **What.** Behaviour traits are also implemented for `[T]`, `Option<T>` (where `None` means "disabled") and for groups:
 
 ```rust
-impl<T: Updatable<P>, P: Clone> Updatable<P> for [T] {
+impl<T: Update<P>, P: Clone> Update<P> for [T] {
     fn update(&mut self, dt: P) { for value in self.iter_mut() { value.update(dt.clone()); } }
 }
 impl<T: Drawable> Drawable for Option<T> { /* draws only if Some */ }
@@ -828,7 +828,7 @@ assert!(entities.get(enemy).is_none());    // the old ID is dead, even if the sl
 - The generation policy is a type: `u32` saturates (a worn-out slot is retired forever, an old ID can never come back to life),
   `Wrapping<u8>` wraps (slots are reused forever, with a small risk that a very old ID becomes valid again).
 - A null ID is saved as `None`. IDs stay valid after a save and a load.
-  `Extend<(GenID<T>, T)>` re-maps the IDs stored inside the values (`GenIDUpdatable`).
+  `Extend<(GenID<T>, T)>` re-maps the IDs stored inside the values (`GenIDUpdate`).
 
 **Why.** In games and multi-agent systems, entities die at any time and point at each other.
 A plain index silently points at a new entity after a removal, and `Rc` cycles leak.

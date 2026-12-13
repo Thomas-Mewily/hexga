@@ -120,7 +120,7 @@ fn main() -> FileResult {
 
     strip(&cut(&sheet, 96, 352, 3)).save_to_fs(folder.join("lose2.png"))?;
     let rects = (0..3).map(|i| Rect2i::new(vec2i(i * SIDE as int, 0), size));
-    let frames = rects.map(|rect| SpriteFrame { texture: None, rect: Some(rect), duration: FrameDuration::Seconds(0.25) }).collect();
+    let frames = rects.map(|rect| SpriteFrame { texture: None, rect: Some(rect), duration: FrameDuration::Secs(0.25) }).collect();
     data(SpriteFrames::List(frames)).save_to_fs(folder.join("lose2.json"))?;
 
     println!("The files are in {FOLDER}");

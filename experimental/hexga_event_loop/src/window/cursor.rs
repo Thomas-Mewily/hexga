@@ -102,6 +102,7 @@ impl From<CursorIcon> for Cursor {
 /// let cursor_icon = CursorIcon::Default;
 /// ```
 #[non_exhaustive]
+#[bit_index(u64, default = one)]
 #[derive(Debug, Default, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum CursorIcon {
@@ -243,8 +244,82 @@ pub enum CursorIcon {
     /// This is a non-standard extension of the w3c standard used in freedesktop
     /// cursor icon themes.
     AllResize,
+
+    // The `Pan*` ones are not in the W3C specification: the cursors Chromium shows while scrolling with the middle
+    // button. No system has them: they are the bundled images (see `EventLoopParam::custom_cursor`).
+
+    /// Scrolling to the east.
+    PanEast,
+
+    /// Scrolling to the north.
+    PanNorth,
+
+    /// Scrolling to the north-east.
+    PanNorthEast,
+
+    /// Scrolling to the north-west.
+    PanNorthWest,
+
+    /// Scrolling to the south.
+    PanSouth,
+
+    /// Scrolling to the south-east.
+    PanSouthEast,
+
+    /// Scrolling to the south-west.
+    PanSouthWest,
+
+    /// Scrolling to the west.
+    PanWest,
+
+    /// About to scroll in any direction: the middle button was just pressed.
+    PanMiddle,
+
+    /// About to scroll to the east or to the west only.
+    PanMiddleHorizontal,
+
+    /// About to scroll to the north or to the south only.
+    PanMiddleVertical,
 }
 impl CursorIcon {
+    /// The `Pan*` cursors of the 8 directions, clockwise from the east: one every 45 degrees.
+    pub const PAN_DIRECTIONS: [Self; 8] = [
+        Self::PanEast,
+        Self::PanSouthEast,
+        Self::PanSouth,
+        Self::PanSouthWest,
+        Self::PanWest,
+        Self::PanNorthWest,
+        Self::PanNorth,
+        Self::PanNorthEast,
+    ];
+
+    /// The one of [`Self::PAN_DIRECTIONS`] the closest to this direction, or [`Self::PanMiddle`] when there is none (a
+    /// zero vector, or `NaN`).
+    ///
+    /// In window coordinates, like the position of the mouse: x goes right, and y goes **down**.
+    ///
+    /// ```
+    /// use hexga_event_loop::window::CursorIcon;
+    /// use hexga_math::prelude::*;
+    ///
+    /// assert_eq!(CursorIcon::pan_towards(vec2(10., 0.)), CursorIcon::PanEast);
+    /// assert_eq!(CursorIcon::pan_towards(vec2i(3, -3)), CursorIcon::PanNorthEast);
+    /// assert_eq!(CursorIcon::pan_towards(vec2i(0, 0)), CursorIcon::PanMiddle);
+    /// ```
+    pub fn pan_towards<T>(direction: Vector2<T>) -> Self
+    where
+        T: CastInto<f64> + Copy,
+    {
+        // In `f64`, whatever the precision of the vector.
+        let (x, y): (f64, f64) = (direction.x.cast_into(), direction.y.cast_into());
+        if (x == 0. && y == 0.) || x.is_nan() || y.is_nan() {
+            return Self::PanMiddle;
+        }
+        let eighths = (y.atan2(x) / std::f64::consts::FRAC_PI_4).round() as i32;
+        Self::PAN_DIRECTIONS[eighths.rem_euclid(8) as usize]
+    }
+
     /// The name of the cursor icon as defined in the w3c standard.
     /// Non-standard cursors such as "DndAsk" and "AllResize" are translated as
     /// "dnd-ask" and "all-resize" respectively.
@@ -315,6 +390,17 @@ impl CursorIcon {
             CursorIcon::ZoomOut => "zoom-out",
             CursorIcon::DndAsk => "dnd-ask",
             CursorIcon::AllResize => "all-resize",
+            CursorIcon::PanEast => "pan-east",
+            CursorIcon::PanNorth => "pan-north",
+            CursorIcon::PanNorthEast => "pan-north-east",
+            CursorIcon::PanNorthWest => "pan-north-west",
+            CursorIcon::PanSouth => "pan-south",
+            CursorIcon::PanSouthEast => "pan-south-east",
+            CursorIcon::PanSouthWest => "pan-south-west",
+            CursorIcon::PanWest => "pan-west",
+            CursorIcon::PanMiddle => "pan-middle",
+            CursorIcon::PanMiddleHorizontal => "pan-middle-horizontal",
+            CursorIcon::PanMiddleVertical => "pan-middle-vertical",
         }
     }
 
@@ -361,6 +447,17 @@ impl CursorIcon {
             CursorIcon::ZoomOut => &[],
             CursorIcon::DndAsk => &["copy"],
             CursorIcon::AllResize => &["move"],
+            CursorIcon::PanEast => &[],
+            CursorIcon::PanNorth => &[],
+            CursorIcon::PanNorthEast => &[],
+            CursorIcon::PanNorthWest => &[],
+            CursorIcon::PanSouth => &[],
+            CursorIcon::PanSouthEast => &[],
+            CursorIcon::PanSouthWest => &[],
+            CursorIcon::PanWest => &[],
+            CursorIcon::PanMiddle => &[],
+            CursorIcon::PanMiddleHorizontal => &[],
+            CursorIcon::PanMiddleVertical => &[],
         }
     }
 }
@@ -415,6 +512,19 @@ impl core::str::FromStr for CursorIcon {
             "all-scroll" => Ok(CursorIcon::AllScroll),
             "zoom-in" => Ok(CursorIcon::ZoomIn),
             "zoom-out" => Ok(CursorIcon::ZoomOut),
+            "dnd-ask" => Ok(CursorIcon::DndAsk),
+            "all-resize" => Ok(CursorIcon::AllResize),
+            "pan-east" => Ok(CursorIcon::PanEast),
+            "pan-north" => Ok(CursorIcon::PanNorth),
+            "pan-north-east" => Ok(CursorIcon::PanNorthEast),
+            "pan-north-west" => Ok(CursorIcon::PanNorthWest),
+            "pan-south" => Ok(CursorIcon::PanSouth),
+            "pan-south-east" => Ok(CursorIcon::PanSouthEast),
+            "pan-south-west" => Ok(CursorIcon::PanSouthWest),
+            "pan-west" => Ok(CursorIcon::PanWest),
+            "pan-middle" => Ok(CursorIcon::PanMiddle),
+            "pan-middle-horizontal" => Ok(CursorIcon::PanMiddleHorizontal),
+            "pan-middle-vertical" => Ok(CursorIcon::PanMiddleVertical),
             _ => Err(CursorError),
         }
     }
@@ -548,6 +658,51 @@ impl From<CursorIcon> for winit::window::CursorIcon {
             CursorIcon::ZoomOut => winit::window::CursorIcon::ZoomOut,
             CursorIcon::DndAsk => winit::window::CursorIcon::DndAsk,
             CursorIcon::AllResize => winit::window::CursorIcon::AllResize,
+            CursorIcon::PanEast => winit::window::CursorIcon::EResize,
+            CursorIcon::PanNorth => winit::window::CursorIcon::NResize,
+            CursorIcon::PanNorthEast => winit::window::CursorIcon::NeResize,
+            CursorIcon::PanNorthWest => winit::window::CursorIcon::NwResize,
+            CursorIcon::PanSouth => winit::window::CursorIcon::SResize,
+            CursorIcon::PanSouthEast => winit::window::CursorIcon::SeResize,
+            CursorIcon::PanSouthWest => winit::window::CursorIcon::SwResize,
+            CursorIcon::PanWest => winit::window::CursorIcon::WResize,
+            CursorIcon::PanMiddle => winit::window::CursorIcon::AllScroll,
+            CursorIcon::PanMiddleHorizontal => winit::window::CursorIcon::EwResize,
+            CursorIcon::PanMiddleVertical => winit::window::CursorIcon::NsResize,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_direction_gives_the_closest_pan_cursor() {
+        // Every degree, from the angle of the cursor: it covers 22 degrees on each side.
+        for (i, icon) in CursorIcon::PAN_DIRECTIONS.into_iter().enumerate() {
+            for offset in -22..=22 {
+                let angle = ((i as i32 * 45 + offset) as f64).to_radians();
+                let (x, y) = (angle.cos() * 100., angle.sin() * 100.);
+                assert_eq!(CursorIcon::pan_towards(Vector2::new(x, y)), icon, "{x} {y}");
+                assert_eq!(CursorIcon::pan_towards(Vector2::new(x as f32, y as f32)), icon, "{x} {y}");
+                assert_eq!(CursorIcon::pan_towards(Vector2::new(x.round() as i64 * 1000, y.round() as i64 * 1000)), icon, "{x} {y}");
+            }
+        }
+        // Tiny, huge, unsigned and infinite vectors.
+        assert_eq!(CursorIcon::pan_towards(Vector2::new(0., 1e-300)), CursorIcon::PanSouth);
+        assert_eq!(CursorIcon::pan_towards(Vector2::new(-1e300, 0.)), CursorIcon::PanWest);
+        assert_eq!(CursorIcon::pan_towards(Vector2::new(5u8, 5u8)), CursorIcon::PanSouthEast);
+        assert_eq!(CursorIcon::pan_towards(Vector2::new(i8::MIN, 0)), CursorIcon::PanWest);
+        assert_eq!(CursorIcon::pan_towards(Vector2::new(f32::INFINITY, f32::NEG_INFINITY)), CursorIcon::PanNorthEast);
+        assert_eq!(CursorIcon::pan_towards(Vector2::new(f64::NAN, 1.)), CursorIcon::PanMiddle);
+        assert_eq!(CursorIcon::pan_towards(Vector2::new(-0.0, 0.0)), CursorIcon::PanMiddle);
+    }
+
+    #[test]
+    fn every_name_is_parsed_back() {
+        for icon in CursorIcon::ALL {
+            assert_eq!(icon.name().parse::<CursorIcon>().ok(), Some(icon), "{}", icon.name());
         }
     }
 }

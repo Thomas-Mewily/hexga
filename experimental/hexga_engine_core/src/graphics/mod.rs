@@ -8,6 +8,8 @@ pub mod draw;
 pub use draw::*;
 
 mod graphics_ctx;
+#[cfg(test)]
+pub(crate) use graphics_ctx::tests::init_gpu;
 pub use graphics_ctx::*;
 
 mod gpu_render;
@@ -20,6 +22,6 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, Drawer};
+    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawQuadExt, Drawable, DrawableInRect, Drawer};
     pub use hexga_graphics::traits::*;
 }

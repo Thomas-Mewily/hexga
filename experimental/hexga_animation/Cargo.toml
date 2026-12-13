@@ -6,49 +6,74 @@ license.workspace = true
 #homepage.workspace = true
 repository.workspace = true
 edition.workspace = true
+readme = "README.md"
 
-keywords = ["graphics", "animation"]
-description = "Animations: a sequence of frames (images, textures...), each one shown during its duration, and their playback"
-categories = ["graphics"]
+keywords = ["graphics", "animation", "keyframe", "sprite"]
+description = "Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder"
+categories = ["graphics", "game-development"]
 
 [features]
 default = [
-    "serde", "serde_rc",
+    "serde", "serde_rc", "aseprite",
     "int_are_32_bits", "float_are_32_bits"
 ]
 
-int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_image/int_are_8_bits"]
-int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_image/int_are_16_bits"]
-int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_image/int_are_32_bits"]
-int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_image/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_image/int_are_size_bits"]
+# Load `.aseprite` / `.ase` files (with the `asefile` crate).
+aseprite = ["dep:asefile"]
 
-float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_image/float_are_32_bits"]
-float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_image/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_image/float_are_size_bits"]
+int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_easing/int_are_8_bits", "hexga_animation_core/int_are_8_bits", "hexga_calendar/int_are_8_bits", "hexga_asset/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_easing/int_are_16_bits", "hexga_animation_core/int_are_16_bits", "hexga_calendar/int_are_16_bits", "hexga_asset/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_easing/int_are_32_bits", "hexga_animation_core/int_are_32_bits", "hexga_calendar/int_are_32_bits", "hexga_asset/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_easing/int_are_64_bits", "hexga_animation_core/int_are_64_bits", "hexga_calendar/int_are_64_bits", "hexga_asset/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_easing/int_are_size_bits", "hexga_animation_core/int_are_size_bits", "hexga_calendar/int_are_size_bits", "hexga_asset/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_easing/float_are_32_bits", "hexga_animation_core/float_are_32_bits", "hexga_calendar/float_are_32_bits", "hexga_asset/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_easing/float_are_64_bits", "hexga_animation_core/float_are_64_bits", "hexga_calendar/float_are_64_bits", "hexga_asset/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_easing/float_are_size_bits", "hexga_animation_core/float_are_size_bits", "hexga_calendar/float_are_size_bits", "hexga_asset/float_are_size_bits"]
 
 serde = ["dep:serde",
+    "hexga_animation_core/serde",
     "hexga_core/serde",
     "hexga_math/serde",
     "hexga_spatial/serde",
     "hexga_encoding/serde",
     "hexga_image/serde",
+    "hexga_easing/serde",
+    "hexga_calendar/serde",
+    "hexga_asset/serde",
 ]
 
 serde_rc = ["serde/rc",
+    "hexga_animation_core/serde_rc",
     "hexga_core/serde_rc",
     "hexga_math/serde_rc",
     "hexga_spatial/serde_rc",
     "hexga_encoding/serde_rc",
     "hexga_image/serde_rc",
+    "hexga_asset/serde_rc",
 ]
 
 [dependencies]
+hexga_animation_core.workspace = true
 hexga_core.workspace = true
 hexga_math.workspace = true
 hexga_spatial.workspace = true
 hexga_encoding.workspace = true
+hexga_io.workspace = true
+hexga_asset.workspace = true
 hexga_image.workspace = true
+hexga_easing.workspace = true
+hexga_calendar.workspace = true
+hexga_utils.workspace = true
+hexga_random.workspace = true
 
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 image = { version = "0.25.4", default-features = false, features = ["gif"] }
+# Reads if a gif repeats (`image` reads a gif without loop as a gif that loops).
+gif = { version = "0.14.2", default-features = false, features = ["std"] }
+asefile = { version = "0.3.8", optional = true }
+
+[dev-dependencies]
+postcard = { version = "1.1.3", features = ["use-std"] }
+# The examples draw the animations with the engine.
+hexga_engine = { workspace = true, features = ["default"] }

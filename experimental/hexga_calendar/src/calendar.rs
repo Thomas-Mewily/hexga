@@ -2,6 +2,8 @@
 use super::*;
 use hexga_core::singleton::SingletonLazyMutex;
 
+// Todo I'm not sure about the design
+
 /// Named periods (`"xmas"`, `"night"`...), so that a [`Period`] can refer to them by name.
 ///
 /// [`Load`] and [`Save`] as a map from the names to the periods (as text):

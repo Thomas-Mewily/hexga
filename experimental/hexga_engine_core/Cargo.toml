@@ -15,7 +15,7 @@ categories = ["game-engines", "graphics"]
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "hexga_encoding_derive", "gamepad",
+            "serde", "serde_rc", "hexga_encoding_derive", "gamepad", "aseprite",
 
             "gpu_backend_vulkan", "gpu_backend_dx12", "gpu_backend_metal", "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl"
@@ -31,8 +31,8 @@ float_are_32_bits   = ["hexga/float_are_32_bits", "hexga_graphics/float_are_32_b
 float_are_64_bits   = ["hexga/float_are_64_bits", "hexga_graphics/float_are_64_bits", "hexga_event_loop/float_are_64_bits"]
 float_are_size_bits = ["hexga/float_are_size_bits", "hexga_graphics/float_are_size_bits", "hexga_event_loop/float_are_size_bits"]
 
-serde = ["hexga/serde", "hexga_graphics/serde", "hexga_event_loop/serde"]
-serde_rc = ["hexga/serde_rc", "hexga_graphics/serde_rc", "hexga_event_loop/serde_rc"]
+serde = ["dep:serde", "hexga/serde", "hexga_graphics/serde", "hexga_event_loop/serde"]
+serde_rc = ["serde/rc", "hexga/serde_rc", "hexga_graphics/serde_rc", "hexga_event_loop/serde_rc"]
 
 hexga_encoding_derive = ["hexga/hexga_encoding_derive", "hexga_graphics/hexga_encoding_derive"]
 
@@ -54,7 +54,14 @@ hot_reload = ["hexga_event_loop/hot_reload"]
 # Gamepads: forwarded to `hexga_event_loop`, which reads them with gilrs.
 gamepad = ["hexga_event_loop/gamepad"]
 
+# Load the Aseprite files (`.aseprite`, `.ase`) as animations of textures.
+aseprite = ["hexga/aseprite"]
+
 [dependencies]
 hexga.workspace = true
 hexga_event_loop.workspace = true
 hexga_graphics = { workspace = true }
+serde = { version = "1.0.0", features = ["derive"], optional = true }
+
+[dev-dependencies]
+postcard = { version = "1.1.3", features = ["use-std"] }

@@ -14,6 +14,9 @@ pub use packer::*;
 mod texture;
 pub use texture::*;
 
+mod region;
+pub use region::*;
+
 /// A [`Texture`] ready to be drawn: with the [`Sampler`] that reads it.
 ///
 /// What takes a `TextureSampled` takes a [`Texture`] too, read with the default sampler ([`Sampler::default`]): prefer it, and
@@ -37,10 +40,10 @@ impl From<&Texture> for Option<TextureSampled> {
 }
 
 pub mod prelude {
-    pub use super::{GpuImage, GpuTexture, Texture, RenderTarget, Sampled, Sampler, SamplerAddress, SamplerFilter, TextureFormat, TextureSampled, TexturePacker};
+    pub use super::{GpuImage, GpuTexture, Texture, TextureRegion, RenderTarget, Sampled, Sampler, SamplerAddress, SamplerFilter, TextureFormat, TextureSampled, TexturePacker};
 }
 
 pub mod traits {
-    pub use super::{GetGpuTexture, GpuPixel, GpuTexel, SamplerAddressExt, SamplerFilterExt, TexturePackerExt};
+    pub use super::{GetGpuTexture, GpuPixel, GpuTexel, ITexture, ITextureRect, SamplerAddressExt, SamplerFilterExt, TexturePackerExt};
     pub use hexga::packing::Pages;
 }

@@ -96,6 +96,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "175571dd1d178ced59193a6fc02dde1b972eb0bc56c892cde9beeceac5bf0f6b"
 
 [[package]]
+name = "asefile"
+version = "0.3.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "556cab74f613f2bcf3ab5dc5bbd2220fe2e1a4e7380fbaff96c5333a117066b4"
+dependencies = [
+ "bitflags 2.13.0",
+ "byteorder",
+ "flate2",
+ "image 0.24.9",
+ "log",
+ "nohash",
+]
+
+[[package]]
 name = "ash"
 version = "0.38.0+1.3.281"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -444,6 +458,19 @@ name = "cfg_aliases"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "613afe47fcd5fac7ccf1db93babcb082c5994d996f20b8b159f2ad1658eb5724"
+
+[[package]]
+name = "chrono"
+version = "0.4.45"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
+dependencies = [
+ "iana-time-zone",
+ "js-sys",
+ "num-traits",
+ "wasm-bindgen",
+ "windows-link",
+]
 
 [[package]]
 name = "clipboard-win"
@@ -1250,8 +1277,10 @@ dependencies = [
  "hexga_asset",
  "hexga_bit_flags",
  "hexga_bit_set",
+ "hexga_calendar",
  "hexga_compress",
  "hexga_core",
+ "hexga_easing",
  "hexga_encoding",
  "hexga_event",
  "hexga_generational",
@@ -1276,12 +1305,40 @@ version = "0.0.12-beta.2"
 name = "hexga_animation"
 version = "0.0.12-beta.2"
 dependencies = [
+ "asefile",
+ "gif",
+ "hexga_animation_core",
+ "hexga_asset",
+ "hexga_calendar",
  "hexga_core",
+ "hexga_easing",
  "hexga_encoding",
+ "hexga_engine",
  "hexga_image",
+ "hexga_io",
  "hexga_math",
+ "hexga_random",
  "hexga_spatial",
- "image",
+ "hexga_utils",
+ "image 0.25.10",
+ "postcard",
+ "serde",
+]
+
+[[package]]
+name = "hexga_animation_core"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga_asset",
+ "hexga_core",
+ "hexga_easing",
+ "hexga_encoding",
+ "hexga_io",
+ "hexga_math",
+ "hexga_number",
+ "hexga_time",
+ "hexga_typedef",
+ "hexga_utils",
  "serde",
 ]
 
@@ -1380,6 +1437,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "hexga_calendar"
+version = "0.0.12-beta.2"
+dependencies = [
+ "chrono",
+ "hexga_bit_flags",
+ "hexga_bit_set",
+ "hexga_core",
+ "hexga_encoding",
+ "hexga_io",
+ "hexga_number",
+ "hexga_time",
+ "serde",
+]
+
+[[package]]
 name = "hexga_compress"
 version = "0.0.12-beta.2"
 dependencies = [
@@ -1406,6 +1478,18 @@ dependencies = [
 [[package]]
 name = "hexga_core_utils"
 version = "0.0.12-beta.2"
+
+[[package]]
+name = "hexga_easing"
+version = "0.0.12-beta.2"
+dependencies = [
+ "hexga_core",
+ "hexga_number",
+ "hexga_time",
+ "hexga_typedef",
+ "hexga_utils",
+ "serde",
+]
 
 [[package]]
 name = "hexga_encoding"
@@ -1451,6 +1535,8 @@ dependencies = [
  "hexga",
  "hexga_event_loop",
  "hexga_graphics",
+ "postcard",
+ "serde",
 ]
 
 [[package]]
@@ -1479,15 +1565,18 @@ dependencies = [
  "hexga_bit_flags",
  "hexga_bit_set",
  "hexga_core",
+ "hexga_encoding",
  "hexga_event",
  "hexga_image",
  "hexga_io",
  "hexga_math",
+ "hexga_spatial",
  "hexga_utils",
  "serde",
  "subsecond",
  "wasm-bindgen",
  "winit",
+ "winreg",
 ]
 
 [[package]]
@@ -1531,7 +1620,7 @@ dependencies = [
  "hexga_encoding",
  "hexga_math",
  "hexga_spatial",
- "image",
+ "image 0.25.10",
  "serde",
 ]
 
@@ -1572,6 +1661,7 @@ dependencies = [
  "hexga_time",
  "hexga_typedef",
  "rayon",
+ "ron",
  "serde",
 ]
 
@@ -1692,6 +1782,42 @@ name = "httparse"
 version = "1.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
+
+[[package]]
+name = "iana-time-zone"
+version = "0.1.65"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
+dependencies = [
+ "android_system_properties",
+ "core-foundation-sys",
+ "iana-time-zone-haiku",
+ "js-sys",
+ "log",
+ "wasm-bindgen",
+ "windows-core",
+]
+
+[[package]]
+name = "iana-time-zone-haiku"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "image"
+version = "0.24.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5690139d2f55868e080017335e4b94cb7414274c74f1669c84fb5feba2c9f69d"
+dependencies = [
+ "bytemuck",
+ "byteorder",
+ "color_quant",
+ "num-traits",
+]
 
 [[package]]
 name = "image"
@@ -2118,6 +2244,12 @@ dependencies = [
  "cfg_aliases",
  "libc",
 ]
+
+[[package]]
+name = "nohash"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0f889fb66f7acdf83442c35775764b51fed3c606ab9cee51500dbde2cf528ca"
 
 [[package]]
 name = "num-traits"
@@ -4021,6 +4153,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0592e1c9d151f854e6fd382574c3a0855250e1d9b2f99d9281c6e6391af352f1"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "winreg"
+version = "0.56.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
+dependencies = [
+ "cfg-if",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

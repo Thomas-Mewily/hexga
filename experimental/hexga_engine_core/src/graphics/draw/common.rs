@@ -127,6 +127,66 @@ impl Drawable for Texture {
     }
 }
 
+/// Draws the part of the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin. To place
+/// it elsewhere, draw it with [`DrawQuad::with_texture_region`].
+impl<T, Q> Drawable for TextureRegion<T, Q>
+where
+    T: ITexture,
+    Q: ITextureRect,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let rect = Rect2::new(Vec2::ZERO, self.rect.to_pixel_rect().size);
+        DrawQuad::new(rect, Color::WHITE).with_texture_region(self).draw_in(renderer);
+    }
+}
+
+/// Drawn stretched on a rectangle: a texture, a part of one, or an animation of them (ex: `SpriteAnimation`).
+pub trait DrawableInRect {
+    fn draw_in_rect_in<R>(&self, rect: Rect2, renderer: &mut R)
+    where
+        R: Drawer;
+}
+
+impl DrawableInRect for Texture {
+    fn draw_in_rect_in<R>(&self, rect: Rect2, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        DrawQuad::new(rect, Color::WHITE).with_texture_region(self).draw_in(renderer);
+    }
+}
+impl<T, Q> DrawableInRect for TextureRegion<T, Q>
+where
+    T: ITexture,
+    Q: ITextureRect,
+{
+    fn draw_in_rect_in<R>(&self, rect: Rect2, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        DrawQuad::new(rect, Color::WHITE).with_texture_region(self).draw_in(renderer);
+    }
+}
+/// The current frame. A magenta rectangle when there is none (an empty animation, an unknown name in a pack).
+impl<M, P> DrawableInRect for Animation<M, P>
+where
+    P: IAnimationPlayer<M>,
+    P::Value: DrawableInRect,
+{
+    fn draw_in_rect_in<R>(&self, rect: Rect2, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        match self.value() {
+            Some(frame) => frame.draw_in_rect_in(rect, renderer),
+            None => DrawQuad::new(rect, Color::MAGENTA).draw_in(renderer),
+        }
+    }
+}
+
 /// Draws the value of the file.
 impl<T> Drawable for File<T>
 where
@@ -153,10 +213,11 @@ where
     }
 }
 
-/// Draws the current frame.
-impl<T, S> Drawable for AnimatedOf<T, S>
+/// Draws the current value (see [`IAnimation::value`]).
+impl<M, P> Drawable for Animation<M, P>
 where
-    T: Drawable,
+    P: IAnimationPlayer<M>,
+    P::Value: Drawable,
 {
     fn draw_in<R>(&self, renderer: &mut R)
     where
@@ -230,6 +291,19 @@ impl DrawQuad {
     }
     pub fn with_color(self, color: Color) -> Self {
         Self { color, ..self }
+    }
+    /// Sets the first texture and the part of it drawn: a [`Texture`], a [`TextureRegion`] (a frame of a sprite sheet,
+    /// the value of a [`TextureAnimation`]...), any [`ITexture`].
+    pub fn with_texture_region(mut self, texture: &impl ITexture) -> Self {
+        self.textures[0] = DrawQuadTexture { texture: Some(texture.texture_sampled()), uv: texture.texture_uv() };
+        self
+    }
+    /// The sampler of the first texture (ex: [`Sampler::NEAREST`] to see the pixels of pixel art).
+    pub fn with_sampler(mut self, sampler: Sampler) -> Self {
+        if let Some(texture) = &mut self.textures[0].texture {
+            texture.sampler = sampler;
+        }
+        self
     }
 }
 

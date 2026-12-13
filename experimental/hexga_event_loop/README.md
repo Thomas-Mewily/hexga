@@ -19,6 +19,12 @@ sudo apt-get install libudev-dev
 
 If you do not need gamepad input, disable the `gamepad` feature.
 
+## Third-party assets
+
+The cursors the system doesn't have are the ones of Chromium: the `Pan*` ones everywhere, and on Windows also grab, zoom,
+copy... Copyright 2015 The Chromium Authors, BSD 3-Clause license. See [`assets/cursors`](assets/cursors/README.md). A program distributed with them has to
+reproduce this notice and [the license](assets/cursors/LICENSE).
+
 ## Main Hexga crate
 
 Check `hexga` : <https://crates.io/crates/hexga> if you are interested in a quick start, it regroup multiple hexga crates.

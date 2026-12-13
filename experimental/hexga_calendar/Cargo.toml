@@ -1,0 +1,46 @@
+[package]
+name = "hexga_calendar"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+#homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+keywords = ["calendar", "date", "period", "holiday", "time"]
+description = "A Calendar singleton: the local date and time, and named periods (xmas, night, weekend...) to check them"
+categories = ["date-and-time", "game-development"]
+
+[features]
+default = ["serde", "int_are_32_bits", "float_are_32_bits"]
+
+int_are_8_bits    = ["hexga_io/int_are_8_bits"]
+int_are_16_bits   = ["hexga_io/int_are_16_bits"]
+int_are_32_bits   = ["hexga_io/int_are_32_bits"]
+int_are_64_bits   = ["hexga_io/int_are_64_bits"]
+int_are_size_bits = ["hexga_io/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_io/float_are_32_bits"]
+float_are_64_bits   = ["hexga_io/float_are_64_bits"]
+float_are_size_bits = ["hexga_io/float_are_size_bits"]
+
+serde = ["dep:serde", "hexga_core/serde", "hexga_encoding/serde", "hexga_time/serde", "hexga_bit_flags/serde"]
+
+[dependencies]
+hexga_core = { workspace = true, features = ["std"] }
+hexga_encoding.workspace = true
+hexga_io.workspace = true
+hexga_time.workspace = true
+hexga_number.workspace = true
+hexga_bit_flags.workspace = true
+hexga_bit_set.workspace = true
+
+serde = { version = "1.0.0", features = ["derive"], optional = true }
+
+# The local time zone of the system.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock", "wasmbind"] }
