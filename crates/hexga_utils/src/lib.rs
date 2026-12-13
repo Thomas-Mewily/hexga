@@ -9,6 +9,11 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeSeq}
 
 pub mod non_empty_stack;
 pub mod non_empty_vec;
+pub mod non_empty_vec_deque;
+mod non_empty_update;
+pub mod non_empty_policy;
+mod restart;
+pub use restart::Restart;
 // pub mod asset;
 pub mod control;
 pub mod button;
@@ -30,6 +35,7 @@ use prelude::*;
 pub mod prelude {
     pub use super::non_empty_stack::prelude::*;
     pub use super::non_empty_vec::prelude::*;
+    pub use super::non_empty_vec_deque::prelude::*;
     // pub use super::asset::*;
     pub use super::control::prelude::*;
     pub use super::button::prelude::*;
@@ -41,6 +47,7 @@ pub mod prelude {
 }
 
 pub mod traits {
+    pub use super::Restart;
     pub use super::control::traits::*;
     pub use super::button::traits::*;
     pub use super::dirty::traits::*;

@@ -9,9 +9,8 @@ use matrix::*;
 pub mod circle;
 pub mod line;
 
-// Todo need to be review
-//mod orientation;
-//pub use orientation::*;
+pub mod orientation;
+use orientation::*;
 
 pub mod collision;
 use collision::*;
@@ -52,7 +51,7 @@ pub(crate) mod _prelude {
         distance::prelude::*,
         line::prelude::*,
         matrix::prelude::*,
-        //orientation::prelude::*,
+        orientation::prelude::*,
         rectangle::prelude::*,
         polygon::prelude::*,
         transform::prelude::*,
@@ -72,7 +71,7 @@ pub(crate) mod _traits {
         distance::traits::*,
         line::traits::*,
         matrix::traits::*,
-        //orientation::traits::*,
+        orientation::traits::*,
         rectangle::traits::*,
         polygon::traits::*,
         transform::traits::*,

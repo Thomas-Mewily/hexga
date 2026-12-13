@@ -1,6 +1,6 @@
 //! Draws on a real gpu, and reads back what is on the window: the textures of an atlas are drawn with their own pixels.
 //!
-//! The gpu is a singleton, and these tests are the only ones of the crate. Skipped (and say so) when there is no adapter.
+//! The gpu is a singleton: the other tests of the crate that need it use [`init_gpu`] too. Skipped (and say so) when there is no adapter.
 use super::*;
 use hexga::image::ImageOf;
 use hexga_graphics::gpu::experimental::GPU;
@@ -33,7 +33,7 @@ fn block_on<T>(future: impl Future<Output = T>) -> Option<T> {
 }
 
 /// The first adapter that works, initialized once for every test. `false` when there is none, which says so.
-fn init_gpu() -> bool {
+pub(crate) fn init_gpu() -> bool {
     static READY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let ready = *READY.get_or_init(init_gpu_once);
     if !ready {

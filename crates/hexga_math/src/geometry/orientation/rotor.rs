@@ -425,7 +425,7 @@ fn blade_product<T: Float>(left: usize, right: usize, coefficient: T) -> T {
 
 fn scale_vector<T: Float + IsFinite, const N: usize>(value: Vector<T, N>) -> Option<Vector<T, N>> {
     let mut largest = T::ZERO;
-    for component in value.iter().copied() {
+    for component in value.into_iter() {
         if !component.is_finite() {
             return None;
         }

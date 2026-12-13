@@ -92,3 +92,26 @@ You can edit hexga_engine api for a better way to display texture.
 
 Try to use as much as existing hexga trait (especially Load and Save)
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+struct Transformed<T,V>
+{
+    transform: T,
+    value: v,
+}
+
+Can be used for the animation with transform2D. Especially centering animation/scaling/rotating...
+
+should also be possible to use percentage for centering.
+(ie I want an exmaple with mouse cursor where the sprite is centered at the middle)

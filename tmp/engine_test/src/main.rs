@@ -14,20 +14,20 @@ fn checkerboard() -> Image {
 }
 
 /// 8 frames of a bar scanning from left to right, like a gif.
-fn scanner() -> ImageAnimation {
+fn scanner() -> AnimationModel<Image> {
     let frames = (0..8).map(|i: int| {
         Image::from_fn([8, 8], move |p: [int; 2]| {
             let [x, y] = p;
             if x == i { rgb(1.0, y as float / 7.0, 0.2).to_rgba_u8() } else { ColorU8::BLACK }
         })
     });
-    ImageAnimation::from_values(frames, Duration::from_millis(100.0))
+    AnimationModel::from_values(frames, Duration::from_millis(100.0))
 }
 
 /// An animation of points: the current frame is where the path is at.
-fn path() -> Animation<Vec2> {
+fn path() -> AnimationModel<Vec2> {
     let points = [vec2(-0.9, -0.8), vec2(-0.5, -0.2), vec2(-0.1, -0.7), vec2(0.3, -0.25), vec2(0.6, -0.8), vec2(0.9, -0.3)];
-    Animation::from_values(points, Duration::from_millis(600.0))
+    AnimationModel::from_values(points, Duration::from_millis(600.0))
 }
 
 /// A round dot: an ellipse that compensates the stretching of the viewport (`aspect` is its width / height).
@@ -38,8 +38,8 @@ fn dot(center: Vec2, radius: float, aspect: float, color: Color) -> DrawEllipse 
 pub struct MyApp {
     checkerboard: DrawQuad,
     /// Each frame is a textured quad: drawing the animation draws its current frame.
-    scanner: Animated<DrawQuad>,
-    path: Animated<Vec2>,
+    scanner: Animation<AnimationModel<DrawQuad>>,
+    path: Animation<AnimationModel<Vec2>>,
     split_screen: bool,
 }
 
@@ -52,8 +52,8 @@ impl MyApp {
         let scanner_rect = Rect2::new(vec2(0.35, 0.1), vec2(0.55, 0.8));
         Self {
             checkerboard: DrawQuad::new(checkerboard_rect, Color::WHITE).with_texture(pixel_art(&checkerboard())),
-            scanner: Animated::new(scanner().map_ref(|image| DrawQuad::new(scanner_rect, Color::WHITE).with_texture(pixel_art(image))).with_serde()),
-            path: Animated::new(path()),
+            scanner: Animation::new(scanner().map_ref(|image| DrawQuad::new(scanner_rect, Color::WHITE).with_texture(pixel_art(image)))),
+            path: Animation::new(path()),
             split_screen: false,
         }
     }
@@ -100,14 +100,14 @@ impl MyApp {
         self.scanner.draw();
 
         // The path: a line between each point of the animation, and the point it is at now.
-        let points: Vec<Vec2> = self.path.animation.values().copied().collect();
+        let points: Vec<Vec2> = self.path.model.values().copied().collect();
         for pair in points.windows(2) {
             DrawLine::new(pair[0], pair[1], Color::WHITE).draw();
         }
         for &point in &points {
             dot(point, 0.015, aspect, rgb(0.6, 0.6, 0.6)).draw();
         }
-        if let Some(&current) = self.path.value() {
+        if let Some(current) = self.path.value() {
             dot(current, 0.04, aspect, Color::RED).draw();
         }
     }

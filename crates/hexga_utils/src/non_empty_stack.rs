@@ -1,85 +1,166 @@
 use super::*;
+use crate::non_empty_policy::{Contiguous, Isolate};
+use storage::{ApartStack, StackStorage};
 
 pub mod prelude {
-    pub use super::NonEmptyStack;
+    pub use super::{NonEmptyStack, NonEmptyStackOf};
 }
 
-/// A stack that ALWAYS have at least one element.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct NonEmptyStack<T, A: Allocator = AllocGlobal> {
-    /// will be readed frequently
-    last: T,
-    stack: Vec<T, A>,
+/// How a [`NonEmptyStackOf`] stores its elements: [`Isolate`] or [`Contiguous`].
+pub trait NonEmptyStackPolicy {
+    /// What the stack is made of.
+    type Storage<T, A: Allocator>: StackStorage<T, A>;
+}
+impl NonEmptyStackPolicy for Isolate {
+    type Storage<T, A: Allocator> = ApartStack<T, A>;
+}
+impl NonEmptyStackPolicy for Contiguous {
+    type Storage<T, A: Allocator> = Vec<T, A>;
 }
 
-impl<T: Default, A: Allocator + Default> Default for NonEmptyStack<T, A> {
+/// A stack that ALWAYS have at least one element, with its top stored apart ([`Isolate`]): see [`NonEmptyStackOf`].
+pub type NonEmptyStack<T, A = AllocGlobal> = NonEmptyStackOf<T, Isolate, A>;
+
+/// A stack that ALWAYS have at least one element, stored the way of the policy `S`:
+///
+/// - [`Isolate`] (the default, see [`NonEmptyStack`]): the top apart, and a `Vec` of the ones below.
+/// - [`Contiguous`]: everything in a `Vec`, so it is a slice (bottom first) through [`AsRef`], and it always allocates.
+///
+/// [`Deref`] gives the top. [`Pop`] never removes the last element: it returns `None` instead.
+///
+/// ```
+/// use hexga_utils::prelude::*;
+/// use hexga_utils::non_empty_policy::Contiguous;
+///
+/// let mut stack = NonEmptyStackOf::<i32, Contiguous>::from(1);
+/// stack.push(2);
+/// assert_eq!(*stack, 2);
+/// assert_eq!(stack.as_ref(), [1, 2]);
+/// assert_eq!(stack.pop(), Some(2));
+/// assert_eq!(stack.pop(), None);
+/// ```
+pub struct NonEmptyStackOf<T, S: NonEmptyStackPolicy = Isolate, A: Allocator = AllocGlobal> {
+    storage: S::Storage<T, A>,
+}
+
+impl<T: Default, S: NonEmptyStackPolicy, A: Allocator + Default> Default for NonEmptyStackOf<T, S, A> {
     fn default() -> Self {
         Self::new_in(T::default(), A::default())
     }
 }
+impl<T: Clone, S: NonEmptyStackPolicy, A: Allocator + Clone> Clone for NonEmptyStackOf<T, S, A> {
+    fn clone(&self) -> Self {
+        Self { storage: self.storage.clone_storage() }
+    }
+}
+/// Listed from the bottom to the top.
+impl<T: std::fmt::Debug, S: NonEmptyStackPolicy, A: Allocator> std::fmt::Debug for NonEmptyStackOf<T, S, A> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
+    }
+}
+/// The same values, whatever the policies.
+impl<T: PartialEq, S: NonEmptyStackPolicy, A: Allocator, S2: NonEmptyStackPolicy, A2: Allocator> PartialEq<NonEmptyStackOf<T, S2, A2>> for NonEmptyStackOf<T, S, A> {
+    fn eq(&self, other: &NonEmptyStackOf<T, S2, A2>) -> bool {
+        self.len() == other.len() && self.iter().eq(other.iter())
+    }
+}
+impl<T: Eq, S: NonEmptyStackPolicy, A: Allocator> Eq for NonEmptyStackOf<T, S, A> {}
+/// Compared from the bottom to the top, like a `Vec`.
+impl<T: PartialOrd, S: NonEmptyStackPolicy, A: Allocator> PartialOrd for NonEmptyStackOf<T, S, A> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        self.iter().partial_cmp(other.iter())
+    }
+}
+impl<T: Ord, S: NonEmptyStackPolicy, A: Allocator> Ord for NonEmptyStackOf<T, S, A> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.iter().cmp(other.iter())
+    }
+}
+impl<T: std::hash::Hash, S: NonEmptyStackPolicy, A: Allocator> std::hash::Hash for NonEmptyStackOf<T, S, A> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.len().hash(state);
+        self.iter().for_each(|value| value.hash(state));
+    }
+}
 
-impl<T, A: Allocator> Deref for NonEmptyStack<T, A> {
+/// The top.
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Deref for NonEmptyStackOf<T, S, A> {
     type Target = T;
     fn deref(&self) -> &Self::Target {
-        &self.last
+        self.storage.parts().1
     }
 }
-impl<T, A: Allocator> DerefMut for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> DerefMut for NonEmptyStackOf<T, S, A> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.last
+        self.storage.parts_mut().1
     }
 }
 
-impl<T, A: Allocator> TryFrom<Vec<T, A>> for NonEmptyStack<T, A> {
+/// From the bottom to the top.
+impl<T, A: Allocator> AsRef<[T]> for NonEmptyStackOf<T, Contiguous, A> {
+    fn as_ref(&self) -> &[T] {
+        &self.storage
+    }
+}
+/// From the bottom to the top.
+impl<T, A: Allocator> AsMut<[T]> for NonEmptyStackOf<T, Contiguous, A> {
+    fn as_mut(&mut self) -> &mut [T] {
+        &mut self.storage
+    }
+}
+
+impl<T, S: NonEmptyStackPolicy, A: Allocator> TryFrom<Vec<T, A>> for NonEmptyStackOf<T, S, A> {
     type Error = ();
     fn try_from(value: Vec<T, A>) -> std::result::Result<Self, Self::Error> {
         Self::from_vec(value).ok_or(())
     }
 }
-
-/// A stack that always have at least one element,
-/// where the last element can be frequently accessed
-#[allow(clippy::len_without_is_empty)]
-impl<T> NonEmptyStack<T> {
-    pub const fn new(value: T) -> Self {
-        Self {
-            last: value,
-            stack: Vec::new(),
-        }
+impl<T, S: NonEmptyStackPolicy> From<T> for NonEmptyStackOf<T, S> {
+    fn from(value: T) -> Self {
+        Self::new_in(value, AllocGlobal::default())
     }
+}
+
+impl<T> NonEmptyStackOf<T, Isolate> {
+    /// With [`Contiguous`], use [`From`].
+    pub const fn new(value: T) -> Self {
+        Self { storage: ApartStack::new(value) }
+    }
+}
+impl<T, S: NonEmptyStackPolicy> NonEmptyStackOf<T, S> {
+    /// `capacity` counts the first value.
     pub fn with_capacity(value: T, capacity: usize) -> Self {
         Self::with_capacity_in(value, capacity, AllocGlobal::default())
     }
 }
 
-impl<T, A: Allocator> NonEmptyStack<T, A> {
+#[allow(clippy::len_without_is_empty)]
+impl<T, S: NonEmptyStackPolicy, A: Allocator> NonEmptyStackOf<T, S, A> {
     pub fn new_in(value: T, allocator: A) -> Self {
-        Self {
-            last: value,
-            stack: Vec::new_in(allocator),
-        }
+        Self::with_capacity_in(value, 1, allocator)
     }
 
     pub fn with_capacity_in(value: T, capacity: usize, allocator: A) -> Self {
-        Self {
-            last: value,
-            stack: Vec::with_capacity_in(capacity.saturating_sub(1), allocator),
-        }
+        Self { storage: <S::Storage<T, A> as StackStorage<T, A>>::new_in(value, capacity, allocator) }
     }
 
-    pub fn from_vec(mut stack: Vec<T, A>) -> Option<Self> {
-        stack.pop().map(|last| Self { last, stack })
+    /// The top is the last value. `None` if it is empty.
+    pub fn from_vec(values: Vec<T, A>) -> Option<Self> {
+        <S::Storage<T, A> as StackStorage<T, A>>::from_vec(values).map(|storage| Self { storage })
     }
 
     pub fn len(&self) -> usize {
-        self.stack.len() + 1
+        self.storage.parts().0.len() + 1
     }
 
-    pub const fn last(&self) -> &T {
-        &self.last
+    /// The top.
+    pub fn last(&self) -> &T {
+        self
     }
-    pub const fn last_mut(&mut self) -> &mut T {
-        &mut self.last
+    /// The top.
+    pub fn last_mut(&mut self) -> &mut T {
+        self
     }
 
     /// Clear the stack and keep the last element
@@ -92,7 +173,7 @@ impl<T, A: Allocator> NonEmptyStack<T, A> {
     /// assert_eq!(stack.last(), &4);
     /// ```
     pub fn clear_and_keep_last(&mut self) {
-        self.stack.clear()
+        self.storage.keep_top();
     }
 
     /// Clear the stack and keep the first element
@@ -105,17 +186,15 @@ impl<T, A: Allocator> NonEmptyStack<T, A> {
     /// assert_eq!(stack.last(), &1);
     /// ```
     pub fn clear_and_keep_first(&mut self) {
-        if self.stack.is_empty() {
-            return;
+        if self.len() > 1 {
+            self.storage.truncate(1);
         }
-        std::mem::swap(&mut self.last, &mut self.stack[0]);
-        self.stack.clear();
     }
 
     /// Clear the stack and keep passed value
     pub fn clear_and_keep(&mut self, value: T) {
-        self.last = value;
-        self.stack.clear();
+        **self = value;
+        self.storage.keep_top();
     }
 
     /// Clear the stack and keep defaut value
@@ -127,13 +206,11 @@ impl<T, A: Allocator> NonEmptyStack<T, A> {
     }
 
     /// Replace the last value
-    pub fn replace(&mut self, mut value: T) -> T {
-        std::mem::swap(&mut self.last, &mut value);
-        value
+    pub fn replace(&mut self, value: T) -> T {
+        std::mem::replace(&mut **self, value)
     }
-    pub fn push(&mut self, mut value: T) {
-        std::mem::swap(&mut self.last, &mut value);
-        self.stack.push(value);
+    pub fn push(&mut self, value: T) {
+        self.storage.push(value);
     }
 
     /// Clone the last element and push it
@@ -141,38 +218,36 @@ impl<T, A: Allocator> NonEmptyStack<T, A> {
     where
         T: Clone,
     {
-        self.stack.push(self.last.clone());
+        let top = (**self).clone();
+        self.push(top);
         self
     }
+    /// Removes the top. `None` when only one element is left: it is kept.
     pub fn pop(&mut self) -> Option<T> {
-        self.stack.pop().map(|mut v| {
-            std::mem::swap(&mut v, &mut self.last);
-            v
-        })
+        self.storage.pop()
     }
 
+    /// From the bottom to the top.
     pub fn iter(&self) -> NonEmptyStackIter<'_, T> {
-        NonEmptyStackIter {
-            stack: self.stack.iter(),
-            last: Some(&self.last),
-        }
+        let (below, top) = self.storage.parts();
+        NonEmptyStackIter { stack: below.iter(), last: Some(top) }
     }
+    /// From the bottom to the top.
     pub fn iter_mut(&mut self) -> NonEmptyStackIterMut<'_, T> {
-        NonEmptyStackIterMut {
-            stack: self.stack.iter_mut(),
-            last: Some(&mut self.last),
-        }
+        let (below, top) = self.storage.parts_mut();
+        NonEmptyStackIterMut { stack: below.iter_mut(), last: Some(top) }
     }
 
-    pub fn into_values(mut self) -> Vec<T, A> {
-        self.stack.push(self.last);
-        self.stack
+    /// From the bottom to the top.
+    pub fn into_values(self) -> Vec<T, A> {
+        self.storage.into_vec()
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct NonEmptyStackIntoIter<T, A: Allocator = AllocGlobal> {
     stack: <Vec<T, A> as IntoIterator>::IntoIter,
+    /// After the ones of `stack`.
     last: Option<T>,
 }
 
@@ -190,11 +265,7 @@ impl<T, A: Allocator> Iterator for NonEmptyStackIntoIter<T, A> {
 }
 impl<T, A: Allocator> DoubleEndedIterator for NonEmptyStackIntoIter<T, A> {
     fn next_back(&mut self) -> Option<Self::Item> {
-        if self.last.is_some() && self.stack.len() == 0 {
-            self.last.take()
-        } else {
-            self.stack.next_back()
-        }
+        self.last.take().or_else(|| self.stack.next_back())
     }
 }
 impl<T, A: Allocator> std::iter::FusedIterator for NonEmptyStackIntoIter<T, A> {}
@@ -204,21 +275,20 @@ impl<T, A: Allocator> std::iter::ExactSizeIterator for NonEmptyStackIntoIter<T, 
     }
 }
 
-impl<T, A: Allocator> IntoIterator for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> IntoIterator for NonEmptyStackOf<T, S, A> {
     type Item = T;
     type IntoIter = NonEmptyStackIntoIter<T, A>;
 
     fn into_iter(self) -> Self::IntoIter {
-        NonEmptyStackIntoIter {
-            stack: self.stack.into_iter(),
-            last: Some(self.last),
-        }
+        let (values, last) = self.storage.into_parts();
+        NonEmptyStackIntoIter { stack: values.into_iter(), last }
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct NonEmptyStackIter<'a, T> {
     stack: std::slice::Iter<'a, T>,
+    /// After the ones of `stack`.
     last: Option<&'a T>,
 }
 
@@ -236,11 +306,7 @@ impl<'a, T> Iterator for NonEmptyStackIter<'a, T> {
 }
 impl<'a, T> DoubleEndedIterator for NonEmptyStackIter<'a, T> {
     fn next_back(&mut self) -> Option<Self::Item> {
-        if self.last.is_some() && self.stack.len() == 0 {
-            self.last.take()
-        } else {
-            self.stack.next_back()
-        }
+        self.last.take().or_else(|| self.stack.next_back())
     }
 }
 impl<'a, T> std::iter::FusedIterator for NonEmptyStackIter<'a, T> {}
@@ -250,21 +316,19 @@ impl<'a, T> std::iter::ExactSizeIterator for NonEmptyStackIter<'a, T> {
     }
 }
 
-impl<'a, T, A: Allocator> IntoIterator for &'a NonEmptyStack<T, A> {
+impl<'a, T, S: NonEmptyStackPolicy, A: Allocator> IntoIterator for &'a NonEmptyStackOf<T, S, A> {
     type Item = &'a T;
     type IntoIter = NonEmptyStackIter<'a, T>;
 
     fn into_iter(self) -> Self::IntoIter {
-        NonEmptyStackIter {
-            stack: self.stack.iter(),
-            last: Some(&self.last),
-        }
+        self.iter()
     }
 }
 
 #[derive(Debug)]
 pub struct NonEmptyStackIterMut<'a, T> {
     stack: std::slice::IterMut<'a, T>,
+    /// After the ones of `stack`.
     last: Option<&'a mut T>,
 }
 
@@ -282,11 +346,7 @@ impl<'a, T> Iterator for NonEmptyStackIterMut<'a, T> {
 }
 impl<'a, T> DoubleEndedIterator for NonEmptyStackIterMut<'a, T> {
     fn next_back(&mut self) -> Option<Self::Item> {
-        if self.last.is_some() && self.stack.len() == 0 {
-            self.last.take()
-        } else {
-            self.stack.next_back()
-        }
+        self.last.take().or_else(|| self.stack.next_back())
     }
 }
 impl<'a, T> std::iter::FusedIterator for NonEmptyStackIterMut<'a, T> {}
@@ -296,63 +356,60 @@ impl<'a, T> std::iter::ExactSizeIterator for NonEmptyStackIterMut<'a, T> {
     }
 }
 
-impl<'a, T, A: Allocator> IntoIterator for &'a mut NonEmptyStack<T, A> {
+impl<'a, T, S: NonEmptyStackPolicy, A: Allocator> IntoIterator for &'a mut NonEmptyStackOf<T, S, A> {
     type Item = &'a mut T;
     type IntoIter = NonEmptyStackIterMut<'a, T>;
 
     fn into_iter(self) -> Self::IntoIter {
-        NonEmptyStackIterMut {
-            stack: self.stack.iter_mut(),
-            last: Some(&mut self.last),
-        }
+        self.iter_mut()
     }
 }
 
-impl<T, A: Allocator> CollectionBijective for NonEmptyStack<T, A> {}
-impl<T, A: Allocator> Last<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> CollectionBijective for NonEmptyStackOf<T, S, A> {}
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Last<usize> for NonEmptyStackOf<T, S, A> {
     fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
     where
         Self::Output: 'a,
     {
-        Some(self.last())
+        Some(self)
     }
 }
-impl<T, A: Allocator> Push<T> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Push<T> for NonEmptyStackOf<T, S, A> {
     type Output = ();
     fn push(&mut self, value: T) {
-        NonEmptyStack::push(self, value);
+        NonEmptyStackOf::push(self, value);
     }
 }
-impl<T, A: Allocator> Pop<T> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Pop<T> for NonEmptyStackOf<T, S, A> {
     fn pop(&mut self) -> Option<T> {
-        NonEmptyStack::pop(self)
+        NonEmptyStackOf::pop(self)
     }
 }
-impl<T, A: Allocator> First<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> First<usize> for NonEmptyStackOf<T, S, A> {
     fn first<'a>(&'a self) -> Option<Self::Ref<'a>>
     where
         Self::Output: 'a,
     {
-        Some(self.deref())
+        Some(self)
     }
 }
-impl<T, A: Allocator> FirstMut<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> FirstMut<usize> for NonEmptyStackOf<T, S, A> {
     fn first_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
         Self::OutputMut: 'a,
     {
-        Some(self.deref_mut())
+        Some(self)
     }
 }
 
-impl<T, A: Allocator> Collection<T> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Collection<T> for NonEmptyStackOf<T, S, A> {
     type Ref<'a>
         = &'a T
     where
         Self: 'a,
         T: 'a;
 }
-impl<T, A: Allocator> CollectionMut<T> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> CollectionMut<T> for NonEmptyStackOf<T, S, A> {
     type RefMut<'a>
         = &'a mut T
     where
@@ -360,7 +417,7 @@ impl<T, A: Allocator> CollectionMut<T> for NonEmptyStack<T, A> {
         T: 'a;
 }
 
-impl<T, A: Allocator> CollectionIndex<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> CollectionIndex<usize> for NonEmptyStackOf<T, S, A> {
     type Output = T;
     type Ref<'a>
         = &'a T
@@ -368,31 +425,26 @@ impl<T, A: Allocator> CollectionIndex<usize> for NonEmptyStack<T, A> {
         Self: 'a,
         Self::Output: 'a;
 }
-impl<T, A: Allocator> Get<usize> for NonEmptyStack<T, A> {
+/// `0` is the bottom.
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Get<usize> for NonEmptyStackOf<T, S, A> {
     #[inline(always)]
     fn get<'a>(&'a self, index: usize) -> Option<Self::Ref<'a>>
     where
         Self::Output: 'a,
     {
-        if index == self.len() - 1 {
-            Some(&self.last)
-        } else {
-            self.stack.get(index)
-        }
+        let (below, top) = self.storage.parts();
+        if index == below.len() { Some(top) } else { below.get(index) }
     }
     #[inline(always)]
     unsafe fn get_unchecked<'a>(&'a self, index: usize) -> Self::Ref<'a>
     where
         Self::Output: 'a,
     {
-        if index == self.len() - 1 {
-            &self.last
-        } else {
-            unsafe { self.stack.get_unchecked(index) }
-        }
+        let (below, top) = self.storage.parts();
+        if index == below.len() { top } else { unsafe { below.get_unchecked(index) } }
     }
 }
-impl<T, A: Allocator> Index<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Index<usize> for NonEmptyStackOf<T, S, A> {
     type Output = T;
 
     #[inline(always)]
@@ -401,7 +453,7 @@ impl<T, A: Allocator> Index<usize> for NonEmptyStack<T, A> {
         self.get(index).unwrap()
     }
 }
-impl<T, A: Allocator> CollectionIndexMut<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> CollectionIndexMut<usize> for NonEmptyStackOf<T, S, A> {
     type OutputMut = Self::Output;
     type RefMut<'a>
         = &'a mut T
@@ -409,38 +461,32 @@ impl<T, A: Allocator> CollectionIndexMut<usize> for NonEmptyStack<T, A> {
         Self: 'a,
         Self::OutputMut: 'a;
 }
-impl<T, A: Allocator> GetMut<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> GetMut<usize> for NonEmptyStackOf<T, S, A> {
     #[inline(always)]
     fn get_mut<'a>(&'a mut self, index: usize) -> Option<Self::RefMut<'a>>
     where
         Self::OutputMut: 'a,
     {
-        if index == self.len() - 1 {
-            Some(&mut self.last)
-        } else {
-            self.stack.get_mut(index)
-        }
+        let (below, top) = self.storage.parts_mut();
+        if index == below.len() { Some(top) } else { below.get_mut(index) }
     }
     #[inline(always)]
     unsafe fn get_unchecked_mut<'a>(&'a mut self, index: usize) -> Self::RefMut<'a>
     where
         Self::OutputMut: 'a,
     {
-        if index == self.len() - 1 {
-            &mut self.last
-        } else {
-            unsafe { self.stack.get_unchecked_mut(index) }
-        }
+        let (below, top) = self.storage.parts_mut();
+        if index == below.len() { top } else { unsafe { below.get_unchecked_mut(index) } }
     }
 }
-impl<T, A: Allocator> IndexMut<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> IndexMut<usize> for NonEmptyStackOf<T, S, A> {
     #[inline(always)]
     #[track_caller]
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
         self.get_mut(index).unwrap()
     }
 }
-impl<T, A: Allocator> GetManyMut<usize> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> GetManyMut<usize> for NonEmptyStackOf<T, S, A> {
     fn try_get_many_mut<'a, const N: usize>(&'a mut self, indices: [usize; N]) -> Result<[Self::RefMut<'a>; N], ManyMutError>
     where
         Self::OutputMut: 'a,
@@ -458,21 +504,15 @@ impl<T, A: Allocator> GetManyMut<usize> for NonEmptyStack<T, A> {
             }
         }
 
-        let mut ptrs: [*mut T; N] = std::array::from_fn(|_| std::ptr::null_mut());
-        for (k, &i) in indices.iter().enumerate() {
-            ptrs[k] = if i == len - 1 {
-                &mut self.last as *mut T
-            } else {
-                self.stack.as_mut_ptr().wrapping_add(i)
-            };
-        }
-
-        // SAFETY: indices are in-bounds and unique
-        Ok(ptrs.map(|p| unsafe { &mut *p }))
+        let (below, top) = self.storage.parts_mut();
+        let (below_len, below) = (below.len(), below.as_mut_ptr());
+        let top: *mut T = top;
+        // SAFETY: the indices are in bounds and unique, and the top is not one of the values below it.
+        Ok(indices.map(|i| unsafe { &mut *if i == below_len { top } else { below.add(i) } }))
     }
 }
 
-impl<T, A: Allocator> Length for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Length for NonEmptyStackOf<T, S, A> {
     fn len(&self) -> usize {
         self.len()
     }
@@ -483,99 +523,231 @@ impl<T, A: Allocator> Length for NonEmptyStack<T, A> {
         true
     }
 }
-impl<T, A: Allocator> Capacity<T> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Capacity<T> for NonEmptyStackOf<T, S, A> {
     fn capacity(&self) -> usize {
-        self.stack.capacity() + 1
+        let (values, apart) = self.storage.vec();
+        values.capacity() + apart
     }
 }
-impl<T> WithCapacity for NonEmptyStack<T> {
+impl<T, S: NonEmptyStackPolicy> WithCapacity for NonEmptyStackOf<T, S> {
     type Param = T;
     fn with_capacity_and_param(capacity: usize, value: Self::Param) -> Self {
         Self::with_capacity(value, capacity)
     }
 }
-impl<T, A: Allocator> Reserve<T> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Reserve<T> for NonEmptyStackOf<T, S, A> {
     type Error = std::collections::TryReserveError;
 
     fn reserve(&mut self, additional: usize) {
-        self.stack.reserve(additional.saturating_sub(1));
+        self.storage.vec_mut().0.reserve(additional);
     }
     fn reserve_exact(&mut self, additional: usize) {
-        self.stack.reserve_exact(additional.saturating_sub(1));
+        self.storage.vec_mut().0.reserve_exact(additional);
     }
 
     fn try_reserve(&mut self, additional: usize) -> Result<(), std::collections::TryReserveError> {
-        self.stack.try_reserve(additional.saturating_sub(1))
+        self.storage.vec_mut().0.try_reserve(additional)
     }
     fn try_reserve_exact(&mut self, additional: usize) -> Result<(), std::collections::TryReserveError> {
-        self.stack.try_reserve_exact(additional.saturating_sub(1))
+        self.storage.vec_mut().0.try_reserve_exact(additional)
     }
 }
 
-impl<T, A: Allocator> Truncate<T> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Truncate<T> for NonEmptyStackOf<T, S, A> {
     fn truncate(&mut self, len: usize) {
-        if len >= self.len() {
-            return;
+        if len < self.len() {
+            self.storage.truncate(Ord::max(len, 1));
         }
-        if len <= 1 {
-            self.clear_and_keep_first();
-            return;
-        }
-
-        self.stack.truncate(len);
-        self.last = self.stack.pop().expect("should not by empty");
     }
 }
 
-impl<T, A: Allocator> Shrink<T> for NonEmptyStack<T, A> {
+impl<T, S: NonEmptyStackPolicy, A: Allocator> Shrink<T> for NonEmptyStackOf<T, S, A> {
     fn shrink_to_fit(&mut self) {
-        self.stack.shrink_to_fit();
+        self.storage.vec_mut().0.shrink_to_fit();
     }
 
     fn shrink_to(&mut self, min_capacity: usize) {
-        self.stack.shrink_to(min_capacity.saturating_sub(1));
+        let (values, apart) = self.storage.vec_mut();
+        values.shrink_to(min_capacity.saturating_sub(apart));
     }
 }
 
+/// From the bottom to the top.
 #[cfg(feature = "serde")]
-impl<T: Serialize, A: Allocator> Serialize for NonEmptyStack<T, A> {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+impl<T: Serialize, S: NonEmptyStackPolicy, A: Allocator> Serialize for NonEmptyStackOf<T, S, A> {
+    fn serialize<Se>(&self, serializer: Se) -> Result<Se::Ok, Se::Error>
     where
-        S: Serializer,
+        Se: Serializer,
     {
-        // Total length = elements in stack + last
         let mut seq = serializer.serialize_seq(Some(self.len()))?;
-
-        for item in &self.stack {
+        for item in self.iter() {
             seq.serialize_element(item)?;
         }
-        seq.serialize_element(&self.last)?;
         seq.end()
     }
 }
 
 #[cfg(feature = "serde")]
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for NonEmptyStack<T> {
+impl<'de, T: Deserialize<'de>, S: NonEmptyStackPolicy> Deserialize<'de> for NonEmptyStackOf<T, S> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let mut vec = Vec::<T>::deserialize(deserializer)?;
-        if vec.is_empty() {
-            return Err(serde::de::Error::custom("NonEmptyStack cannot be empty"));
+        let values = Vec::<T>::deserialize(deserializer)?;
+        Self::from_vec(values).ok_or_else(|| serde::de::Error::custom("NonEmptyStack cannot be empty"))
+    }
+}
+
+/// Not reachable from outside: the policies are only [`Isolate`] and [`Contiguous`].
+mod storage {
+    use super::*;
+
+    /// What a stack is made of. It is never empty.
+    pub trait StackStorage<T, A: Allocator>: Sized {
+        fn clone_storage(&self) -> Self
+        where
+            T: Clone,
+            A: Clone;
+        fn new_in(value: T, capacity: usize, allocator: A) -> Self;
+        fn from_vec(values: Vec<T, A>) -> Option<Self>;
+        fn into_vec(self) -> Vec<T, A>;
+        /// The values from the bottom: the ones of a vector, then maybe one more.
+        fn into_parts(self) -> (Vec<T, A>, Option<T>);
+        /// What is below the top, and the top.
+        fn parts(&self) -> (&[T], &T);
+        fn parts_mut(&mut self) -> (&mut [T], &mut T);
+        fn push(&mut self, value: T);
+        /// `None` when only one element is left: it is kept.
+        fn pop(&mut self) -> Option<T>;
+        /// `len` is at least 1, and less than the length.
+        fn truncate(&mut self, len: usize);
+        /// Removes everything but the top.
+        fn keep_top(&mut self);
+        /// The vector, and how many elements are not in it.
+        fn vec(&self) -> (&Vec<T, A>, usize);
+        /// Only to reserve and to shrink.
+        fn vec_mut(&mut self) -> (&mut Vec<T, A>, usize);
+    }
+
+    /// The top apart from the ones below.
+    pub struct ApartStack<T, A: Allocator> {
+        top: T,
+        below: Vec<T, A>,
+    }
+    impl<T> ApartStack<T, AllocGlobal> {
+        pub const fn new(top: T) -> Self {
+            Self { top, below: Vec::new() }
         }
-        let last = vec.pop().unwrap();
-        Ok(NonEmptyStack { stack: vec, last })
+    }
+    impl<T, A: Allocator> StackStorage<T, A> for ApartStack<T, A> {
+        fn clone_storage(&self) -> Self
+        where
+            T: Clone,
+            A: Clone,
+        {
+            Self { top: self.top.clone(), below: self.below.clone() }
+        }
+        fn new_in(top: T, capacity: usize, allocator: A) -> Self {
+            Self { top, below: Vec::with_capacity_in(capacity.saturating_sub(1), allocator) }
+        }
+        fn from_vec(mut below: Vec<T, A>) -> Option<Self> {
+            below.pop().map(|top| Self { top, below })
+        }
+        fn into_vec(mut self) -> Vec<T, A> {
+            self.below.push(self.top);
+            self.below
+        }
+        fn into_parts(self) -> (Vec<T, A>, Option<T>) {
+            (self.below, Some(self.top))
+        }
+        fn parts(&self) -> (&[T], &T) {
+            (&self.below, &self.top)
+        }
+        fn parts_mut(&mut self) -> (&mut [T], &mut T) {
+            (&mut self.below, &mut self.top)
+        }
+        fn push(&mut self, value: T) {
+            self.below.push(std::mem::replace(&mut self.top, value));
+        }
+        fn pop(&mut self) -> Option<T> {
+            self.below.pop().map(|below| std::mem::replace(&mut self.top, below))
+        }
+        fn truncate(&mut self, len: usize) {
+            self.below.truncate(len);
+            self.top = self.below.pop().expect("len is at least 1");
+        }
+        fn keep_top(&mut self) {
+            self.below.clear();
+        }
+        fn vec(&self) -> (&Vec<T, A>, usize) {
+            (&self.below, 1)
+        }
+        fn vec_mut(&mut self) -> (&mut Vec<T, A>, usize) {
+            (&mut self.below, 1)
+        }
+    }
+
+    /// Everything in the vector, the top at its end.
+    impl<T, A: Allocator> StackStorage<T, A> for Vec<T, A> {
+        fn clone_storage(&self) -> Self
+        where
+            T: Clone,
+            A: Clone,
+        {
+            self.clone()
+        }
+        fn new_in(value: T, capacity: usize, allocator: A) -> Self {
+            let mut values = Vec::with_capacity_in(Ord::max(capacity, 1), allocator);
+            values.push(value);
+            values
+        }
+        fn from_vec(values: Vec<T, A>) -> Option<Self> {
+            (!values.is_empty()).then_some(values)
+        }
+        fn into_vec(self) -> Vec<T, A> {
+            self
+        }
+        fn into_parts(self) -> (Vec<T, A>, Option<T>) {
+            (self, None)
+        }
+        fn parts(&self) -> (&[T], &T) {
+            let (top, below) = self.split_last().expect("never empty");
+            (below, top)
+        }
+        fn parts_mut(&mut self) -> (&mut [T], &mut T) {
+            let (top, below) = self.split_last_mut().expect("never empty");
+            (below, top)
+        }
+        fn push(&mut self, value: T) {
+            Vec::push(self, value);
+        }
+        fn pop(&mut self) -> Option<T> {
+            if Vec::len(self) > 1 { Vec::pop(self) } else { None }
+        }
+        fn truncate(&mut self, len: usize) {
+            Vec::truncate(self, len);
+        }
+        fn keep_top(&mut self) {
+            let top = Vec::len(self) - 1;
+            self.swap(0, top);
+            Vec::truncate(self, 1);
+        }
+        fn vec(&self) -> (&Vec<T, A>, usize) {
+            (self, 0)
+        }
+        fn vec_mut(&mut self) -> (&mut Vec<T, A>, usize) {
+            (self, 0)
+        }
     }
 }
 
 #[cfg(test)]
 mod non_empty_stack_test {
     use super::*;
+    use crate::non_empty_policy::Contiguous;
 
-    #[test]
-    fn push() {
-        let mut s = NonEmptyStack::new(42);
+    fn push_and_pop<S: NonEmptyStackPolicy>() {
+        let mut s = NonEmptyStackOf::<i32, S>::from(42);
         assert_eq!(s.len(), 1);
         assert_eq!(s.last(), &42);
 
@@ -595,5 +767,71 @@ mod non_empty_stack_test {
 
         assert_eq!(s.pop(), None);
         assert_eq!(s.len(), 1);
+    }
+
+    fn reads_from_the_bottom_to_the_top<S: NonEmptyStackPolicy>() {
+        let mut s = NonEmptyStackOf::<i32, S>::from_vec(vec![1, 2, 3, 4]).unwrap();
+        assert_eq!(*s, 4);
+        assert_eq!(s.iter().copied().collect::<Vec<_>>(), [1, 2, 3, 4]);
+        assert_eq!(s.iter().rev().copied().collect::<Vec<_>>(), [4, 3, 2, 1]);
+        assert_eq!(s.iter_mut().rev().map(|v| *v).collect::<Vec<_>>(), [4, 3, 2, 1]);
+        assert_eq!(s.clone().into_iter().rev().collect::<Vec<_>>(), [4, 3, 2, 1]);
+        assert_eq!((s.get(0), s.get(3), s.get(4)), (Some(&1), Some(&4), None));
+        assert_eq!(format!("{s:?}"), "[1, 2, 3, 4]");
+
+        let [bottom, top] = s.try_get_many_mut([0, 3]).unwrap();
+        std::mem::swap(bottom, top);
+        assert!(s.try_get_many_mut([3, 3]).is_err());
+        assert_eq!(s.into_values(), [4, 2, 3, 1]);
+    }
+
+    fn removes_but_keeps_one<S: NonEmptyStackPolicy>() {
+        let new = || NonEmptyStackOf::<i32, S>::from_vec(vec![1, 2, 3, 4]).unwrap();
+
+        let mut s = new();
+        Truncate::truncate(&mut s, 2);
+        assert_eq!((s.len(), *s), (2, 2));
+        Truncate::truncate(&mut s, 0);
+        assert_eq!((s.len(), *s), (1, 1));
+
+        let mut s = new();
+        s.clear_and_keep_last();
+        assert_eq!((s.len(), *s), (1, 4));
+
+        let mut s = new();
+        s.clear_and_keep(9);
+        assert_eq!((s.len(), *s), (1, 9));
+        assert_eq!(s.replace(8), 9);
+
+        assert!(NonEmptyStackOf::<i32, S>::from_vec(Vec::new()).is_none());
+        let mut s = NonEmptyStackOf::<i32, S>::with_capacity(0, 8);
+        assert!(s.capacity() >= 8);
+        s.reserve(20);
+        assert!(s.capacity() >= s.len() + 20);
+    }
+
+    #[test]
+    fn isolate() {
+        push_and_pop::<Isolate>();
+        reads_from_the_bottom_to_the_top::<Isolate>();
+        removes_but_keeps_one::<Isolate>();
+    }
+
+    #[test]
+    fn contiguous() {
+        push_and_pop::<Contiguous>();
+        reads_from_the_bottom_to_the_top::<Contiguous>();
+        removes_but_keeps_one::<Contiguous>();
+    }
+
+    #[test]
+    fn equal_whatever_the_policy() {
+        let mut apart = NonEmptyStack::new(1);
+        let mut together = NonEmptyStackOf::<i32, Contiguous>::from(1);
+        assert_eq!(apart, together);
+        apart.push(2);
+        assert_ne!(apart, together);
+        together.push(2);
+        assert_eq!(apart, together);
     }
 }

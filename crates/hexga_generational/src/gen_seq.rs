@@ -6,7 +6,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{CollectToGenVec, GenIDUpdatable, GenIDUpdater, GenSeqEntryIntoValue};
+    pub use super::{CollectToGenVec, GenIDUpdate, GenIDUpdater, GenSeqEntryIntoValue};
 }
 
 pub type GenVec<T, A = AllocGlobal> = GenVecOf<T, Generation, A>;
@@ -2104,7 +2104,7 @@ where
     /// Moves all the elements of `other` into `self`, leaving `other` empty by clearing it (don't invalidate all previous [GenID]).
     pub fn append<C2>(&mut self, other: &mut GenSeq<T, Gen, C2>) -> impl GenIDUpdater<T, Gen> + 'static
     where
-        T: GenIDUpdatable<T, Gen> + 'static,
+        T: GenIDUpdate<T, Gen> + 'static,
         C: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]> + Push<Entry<T, Gen>>,
         C2: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]> + Clear,
     {
@@ -2167,10 +2167,10 @@ where
     }
 }*/
 
-pub trait GenIDUpdatable<T, Gen: GenerationalIndex = Generation>: Sized {
+pub trait GenIDUpdate<T, Gen: GenerationalIndex = Generation>: Sized {
     fn update_id<U: GenIDUpdater<T, Gen>>(&mut self, updater: &U);
 }
-impl<T, Gen> GenIDUpdatable<T, Gen> for GenIDOf<T, Gen>
+impl<T, Gen> GenIDUpdate<T, Gen> for GenIDOf<T, Gen>
 where
     Gen: GenerationalIndex,
 {
@@ -2184,7 +2184,7 @@ where
     C: AsRef<[Entry<T, Gen>]> + AsMut<[Entry<T, Gen>]>,
     Gen: GenerationalIndex,
     C: Push<Entry<T, Gen>>,
-    T: GenIDUpdatable<T, Gen>,
+    T: GenIDUpdate<T, Gen>,
 {
     fn extend<I: IntoIterator<Item = (GenIDOf<T, Gen>, T)>>(&mut self, iter: I) {
         /*
@@ -2378,7 +2378,7 @@ mod tests {
         value: i32,
     }
 
-    impl GenIDUpdatable<Cell> for Cell {
+    impl GenIDUpdate<Cell> for Cell {
         fn update_id<U: GenIDUpdater<Cell, u32>>(&mut self, updater: &U) {
             self.next.update_id(updater);
         }
