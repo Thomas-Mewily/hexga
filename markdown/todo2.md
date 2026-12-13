@@ -57,3 +57,6 @@ Can ask what is the current mouse icon
 
 
 struct Animation/AnimationModel. Can be image, gif, animation inside texture rectangle, can be reset, litterally anythings
+
+
+9 slice/tileset
