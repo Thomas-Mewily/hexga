@@ -1440,12 +1440,6 @@ impl KeyModifiersExtension for KeyModifiers {
     }
 }
 
-impl Default for KeyModifiersFlags {
-    fn default() -> Self {
-        Self::EMPTY
-    }
-}
-
 impl Requestable<KeyModifiersFlags> for KeyModifiersFlags {
     type Item = Self;
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::window::CursorIconFlags;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -8,11 +9,19 @@ pub struct EventLoopParam {
     pub control_flow: AppControlFlow,
     /// Translated unhandled KeyEvent into KeyboardEvent during event processing
     pub shortcut: AppShortcut,
+    /// The cursors replaced by the bundled ones of Chromium (see `assets/cursors`), among the ones the system doesn't
+    /// have: the `Pan*` ones everywhere, and on Windows also the grab, zoom, copy... ones. The other ones, and the ones
+    /// without a Chromium image, are the ones of the system. All of them by default.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub custom_cursor: CursorIconFlags,
 }
 
 pub trait WithAppParam: WithAppShortcut {
     fn control_flow(&self) -> AppControlFlow;
     fn with_control_flow(self, control_flow: AppControlFlow) -> Self;
+    /// See [`EventLoopParam::custom_cursor`].
+    fn custom_cursor(&self) -> CursorIconFlags;
+    fn with_custom_cursor(self, custom_cursor: CursorIconFlags) -> Self;
 }
 
 impl WithAppShortcut for EventLoopParam {
@@ -164,6 +173,15 @@ impl WithAppShortcut for EventLoopParam {
 impl WithAppParam for EventLoopParam {
     fn control_flow(&self) -> AppControlFlow {
         self.control_flow
+    }
+
+    fn custom_cursor(&self) -> CursorIconFlags {
+        self.custom_cursor
+    }
+
+    fn with_custom_cursor(mut self, custom_cursor: CursorIconFlags) -> Self {
+        self.custom_cursor = custom_cursor;
+        self
     }
 
     fn with_control_flow(mut self, control_flow: AppControlFlow) -> Self {
@@ -732,6 +750,12 @@ where
     H: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
     CustomEvent: AsyncEvent,
 {
+    fn new_events(&mut self, active: &WinitEventLoopActive, cause: winit::event::StartCause) {
+        if cause == winit::event::StartCause::Init {
+            CurrentCursor.set_bundled(self.param.custom_cursor);
+        }
+    }
+
     fn resumed(&mut self, active: &WinitEventLoopActive) {
         self.dispatch(active, AppEventCustom::Flow(AppFlow::Resume(zero())));
     }
@@ -753,6 +777,17 @@ where
         self.state.time = time;
 
         self.dispatch(active, AppEventCustom::Flow(AppFlow::Update(dt)));
+
+        // After the update, so that a cursor set by the app is shown right away.
+        let animated_cursor = CurrentCursor.update(active, dt);
+        if self.param.control_flow == AppControlFlow::Wait {
+            // An animated cursor changes without any event.
+            let control_flow = match animated_cursor {
+                true => winit::event_loop::ControlFlow::wait_duration(std::time::Duration::from_millis(16)),
+                false => winit::event_loop::ControlFlow::Wait,
+            };
+            active.set_control_flow(control_flow);
+        }
     }
 
     fn user_event(&mut self, active: &WinitEventLoopActive, event: AppEventCustom<CustomEvent>) {
@@ -810,6 +845,9 @@ where
                 self.event(active, AppEventAction::File(FileEvent::HoveredCancel));
             }
             WinitWindowEvent::Focused(focus) => {
+                if focus {
+                    CurrentCursor.refresh();
+                }
                 self.event(active, AppEventAction::Window(WindowEvent::Focus(focus)));
             }
             //WinitWindowEvent::ModifiersChanged(modifiers) => { self.event(active, AppEvent::KeyModifiers(modifiers.into())); },

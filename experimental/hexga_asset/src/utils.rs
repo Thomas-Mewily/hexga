@@ -63,7 +63,9 @@ where
         // The only file with the same name, otherwise the prefered extension.
         true => {
             let mut path = fs.resolve_path(path).or_else(|e| absolute(fs, path).map_err(|_| e))?;
-            if path.extension().is_none() {
+            // A directory is not a file missing its extension (ex: a value loaded from a whole folder)
+            let is_dir = matches!(fs.file_type_at(&path), Ok(Some(hexga_io::FileKind::Dir)));
+            if path.extension().is_none() && !is_dir {
                 path.set_extension(T::prefered_extension());
             }
             path

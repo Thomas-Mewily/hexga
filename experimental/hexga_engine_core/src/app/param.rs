@@ -15,6 +15,15 @@ impl WithAppParam for AppParam {
         self.event_loop.control_flow()
     }
 
+    fn custom_cursor(&self) -> hexga_event_loop::window::CursorIconFlags {
+        self.event_loop.custom_cursor()
+    }
+
+    fn with_custom_cursor(mut self, custom_cursor: hexga_event_loop::window::CursorIconFlags) -> Self {
+        self.event_loop = self.event_loop.with_custom_cursor(custom_cursor);
+        self
+    }
+
     fn with_control_flow(mut self, control_flow: hexga_event_loop::app::AppControlFlow) -> Self {
         self.event_loop = self.event_loop.with_control_flow(control_flow);
         self

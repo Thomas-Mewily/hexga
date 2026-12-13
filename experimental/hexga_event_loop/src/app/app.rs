@@ -32,9 +32,11 @@ where
             Ok(window) => {
                 let size = window.inner_size().convert();
                 let pos = window.inner_position().map(|w| w.convert()).unwrap_or_default();
+                let window = Arc::new(window);
+                crate::window::CurrentCursor.attach(&window);
                 Ok(Window {
                     param,
-                    window: Arc::new(window),
+                    window,
                     surface: None,
                     size,
                     pos,

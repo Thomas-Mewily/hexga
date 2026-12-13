@@ -335,8 +335,7 @@ impl<Surface> Windowable for Window<Surface> {
     }
 
     fn set_cursor(&mut self, cursor: impl Into<Cursor>) -> &mut Self {
-        let cursor: Cursor = cursor.into();
-        self.window.set_cursor(cursor);
+        CurrentCursor.show(&self.window, cursor.into());
         self
     }
 
@@ -960,18 +959,13 @@ impl From<UserAttentionType> for winit::window::UserAttentionType {
     }
 }
 
-#[bit_index]
+#[bit_index(default = one)]
 #[repr(u8)]
 pub enum WindowButton {
     Close = 0,
     Minimize = 1,
     Maximize = 2,
     All = Self::Close | Self::Minimize | Self::Maximize,
-}
-impl Default for WindowButtonFlags {
-    fn default() -> Self {
-        Self::ALL
-    }
 }
 impl From<WindowButton> for winit::window::WindowButtons {
     fn from(value: WindowButton) -> Self {

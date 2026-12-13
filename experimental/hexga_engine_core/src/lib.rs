@@ -11,12 +11,21 @@ use std::fmt::Debug;
 
 pub use hexga_event_loop as event_loop;
 
+pub mod animation;
 pub mod app;
+pub mod cursor;
 pub mod graphics;
 pub mod window;
 
 use prelude::*;
 pub mod prelude {
-    pub use super::{app::*, graphics::prelude::*, window::*};
+    pub use super::traits::*;
+    pub use super::{animation::prelude::*, app::*, cursor::prelude::*, graphics::prelude::*, window::*};
     pub use hexga::prelude::*;
+}
+
+pub mod traits {
+    pub use super::app::{AppMainOutput, IntoAppParam, WithAppParam, WithAppShortcut};
+    pub use super::graphics::traits::*;
+    pub use hexga::traits::*;
 }

@@ -224,7 +224,7 @@ impl Graphics {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// Where the window is drawn: the color and the depth of the frame, and the part of them that is the window.
 struct Window<'a> {

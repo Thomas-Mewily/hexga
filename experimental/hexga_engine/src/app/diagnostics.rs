@@ -147,7 +147,7 @@ fn write_profiler(fs: &impl FileSystemWrite, directory: &Path, profiler: &Profil
 mod tests {
     use super::*;
     use hexga::io::{FileSystemRead, FsMemory};
-    use hexga::time::UtcDateTime;
+    use hexga::time::prelude::*;
     use hexga_profiler::ZoneName;
 
     #[test]
@@ -157,7 +157,7 @@ mod tests {
         scopes.scope_with(ZoneName::Borrowed("frame/draw"), |_| {});
 
         let fs = FsMemory::default();
-        let launch = UtcDateTime::launch().to_path_name();
+        let launch = TimeOf::<f64>::launch_since_unix_epoch().to_utc_path_name();
         let timeline = write_profiler(&fs, Path::new("diagnostics"), &profiler).expect("export profiler");
         let export = Path::new("diagnostics").join(&launch);
         assert_eq!(timeline, export.join("timeline.html"));
