@@ -55,14 +55,14 @@ impl Args {
 
 fn main() -> Result {
     let args = Args::parse()?;
-    let workspace = Workspace::load(config::CRATES)?;
+    let workspace = Workspace::load()?;
     let out = workspace.root.join(&args.out);
     std::fs::create_dir_all(&out)?;
 
     if args.run {
         let mut to_run = Vec::new();
         for name in &args.crates {
-            to_run.push(workspace.get(name).ok_or_else(|| format!("the crate `{name}` is not in `config::CRATES`"))?);
+            to_run.push(workspace.get(name).ok_or_else(|| format!("the crate `{name}` is not shown on the website (see `config::CRATE_PREFIX`)"))?);
         }
         if to_run.is_empty() {
             to_run = workspace.crates.iter().collect();

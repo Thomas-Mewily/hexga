@@ -31,7 +31,7 @@ Without it, the visual examples only show their screenshot.
 
 ## Configure
 
-Everything is in [`src/config.rs`](src/config.rs): the crates shown (and their order), the size of the screenshots (960 x 540), the delay before the screenshot, the output folder...
+Everything is in [`src/config.rs`](src/config.rs): the crates shown (`hexga` and `hexga_...`, without `publish = false` and `tmp/`), the size of the screenshots (960 x 540), the delay before the screenshot, the output folder...
 
 ## Publish with GitHub Pages
 

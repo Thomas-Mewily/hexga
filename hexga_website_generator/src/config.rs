@@ -1,57 +1,14 @@
 //! What the website shows. Edit this file to change it.
 use std::time::Duration;
 
-/// The crates shown on the website, in this order. Comment a line to hide a crate.
+/// The crates shown on the website: the ones of the workspace named `hexga` or `hexga_...`.
 ///
-/// They are grouped by the folder they are in (`crates`, `experimental`...), in the order of their first crate.
-pub const CRATES: &[&str] = &[
-    // crates/
-    "hexga",
-    "hexga_ansi_color",
-    "hexga_array",
-    "hexga_array_vec",
-    "hexga_async",
-    "hexga_bit",
-    "hexga_bit_derive",
-    "hexga_bit_flags",
-    "hexga_bit_set",
-    "hexga_compress",
-    "hexga_core",
-    "hexga_core_utils",
-    "hexga_easing",
-    "hexga_event",
-    "hexga_generational",
-    "hexga_guard",
-    "hexga_log",
-    "hexga_map_on",
-    "hexga_math",
-    "hexga_math_derive",
-    "hexga_number",
-    "hexga_packing",
-    "hexga_profiler",
-    "hexga_random",
-    "hexga_singleton",
-    "hexga_spatial",
-    "hexga_time",
-    "hexga_typedef",
-    "hexga_utils",
-    // experimental/
-    "hexga_engine",
-    "hexga_engine_core",
-    "hexga_engine_macro",
-    "hexga_event_loop",
-    "hexga_graphics",
-    "hexga_wgpu",
-    "hexga_image",
-    "hexga_animation",
-    "hexga_animation_core",
-    "hexga_arena",
-    "hexga_asset",
-    "hexga_io",
-    "hexga_calendar",
-    "hexga_encoding",
-    "hexga_encoding_derive",
-];
+/// The crates with `publish = false` are not shown (like this one). They are grouped by the folder they are in
+/// (`crates`, `experimental`...).
+pub const CRATE_PREFIX: &str = "hexga";
+
+/// The folders of the workspace whose crates are not shown.
+pub const IGNORED_FOLDERS: &[&str] = &["tmp"];
 
 /// Where the website is written, from the root of the workspace.
 ///

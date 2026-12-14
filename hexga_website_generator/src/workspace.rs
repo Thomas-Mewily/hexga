@@ -20,6 +20,8 @@ struct Package {
     targets: Vec<Target>,
     #[serde(default)]
     keywords: Vec<String>,
+    /// `Some([])` for `publish = false`.
+    publish: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -107,8 +109,8 @@ pub struct Example {
 }
 
 impl Workspace {
-    /// The crates named, in this order. A missing crate is reported, and skipped.
-    pub fn load(names: &[&str]) -> Result<Self> {
+    /// The crates shown on the website (see [`config::CRATE_PREFIX`](crate::config::CRATE_PREFIX)), sorted by folder, then by name.
+    pub fn load() -> Result<Self> {
         let output = Command::new(cargo()).args(["metadata", "--format-version", "1", "--no-deps"]).output()?;
         if !output.status.success() {
             return Err(format!("cargo metadata failed:\n{}", String::from_utf8_lossy(&output.stderr)).into());
@@ -126,13 +128,10 @@ impl Workspace {
             .to_owned();
 
         let mut crates = Vec::new();
-        for &name in names {
-            let Some(package) = metadata.packages.iter().find(|package| package.name == name) else {
-                eprintln!("warning: the crate `{name}` of `config::CRATES` is not in the workspace");
-                continue;
-            };
+        for package in metadata.packages.iter().filter(|package| is_shown(package, &root)) {
             crates.push(Crate::new(package, &root)?);
         }
+        crates.sort_by(|a, b| a.rel_dir.cmp(&b.rel_dir));
         Ok(Self { root, repository, crates })
     }
 
@@ -152,6 +151,17 @@ impl Workspace {
             None => format!("{}?raw=true", self.source_url(rel_path)),
         }
     }
+}
+
+/// A crate of [`config::CRATE_PREFIX`](crate::config::CRATE_PREFIX), that can be published, and outside of
+/// [`config::IGNORED_FOLDERS`](crate::config::IGNORED_FOLDERS).
+fn is_shown(package: &Package, root: &Path) -> bool {
+    use crate::config::{CRATE_PREFIX, IGNORED_FOLDERS};
+    let prefixed = package.name == CRATE_PREFIX || package.name.starts_with(&format!("{CRATE_PREFIX}_"));
+    let publishable = package.publish.as_ref().is_none_or(|registries| !registries.is_empty());
+    let folder = package.manifest_path.strip_prefix(root).ok().and_then(|path| path.components().next()).map(|folder| folder.as_os_str().to_string_lossy().into_owned());
+    let ignored = folder.is_some_and(|folder| IGNORED_FOLDERS.contains(&folder.as_str()));
+    prefixed && publishable && !ignored
 }
 
 impl Crate {
