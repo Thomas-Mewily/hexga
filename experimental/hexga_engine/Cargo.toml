@@ -67,6 +67,11 @@ hexga_graphics = { workspace = true }
 hexga_image = { workspace = true }
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# To give the profiler to the page of the app, see `diagnostics.rs`.
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+
 [[example]]
 name = "gamepad"
 required-features = ["gamepad"]

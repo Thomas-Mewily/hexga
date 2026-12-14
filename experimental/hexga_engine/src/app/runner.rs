@@ -92,7 +92,8 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
     {
         diagnostics::init_profiler_if_needed();
         let p = param.event_loop.clone();
-        AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner { init, app: None, param, proxy, last_resize: None }, p)
+        let screenshot = Screenshot::from_env();
+        AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner { init, app: None, param, proxy, last_resize: None, screenshot }, p)
     }
 }
 impl<S> AppRun for S where S: EventHandler<AppEvent, Error: Debug> + Sized + 'static {}
@@ -110,6 +111,8 @@ where
     proxy: AppInternalProxy,
     /// When the window was last resized, until it keeps its size for [`WINDOW_SETTLE_DELAY`].
     last_resize: Option<Time>,
+    /// Captures a frame then exits, when asked by the environment variables (see [`Screenshot`]).
+    screenshot: Option<Screenshot>,
 }
 
 /// The window is considered resized once it kept its size for this long: the surface then gets its exact size.
@@ -225,7 +228,11 @@ where
                     return Ok(());
                 };
                 let size = window.size();
-                window.replace_surface(Some(GpuSurfaceConfigured::from_surface(surface, size)));
+                let mut surface = GpuSurfaceConfigured::from_surface(surface, size);
+                if self.screenshot.is_some() && !surface.set_readable(true) {
+                    warn!("can't take a screenshot: the surface can't be read back");
+                }
+                window.replace_surface(Some(surface));
                 window.resize_surface();
                 window.request_draw();
                 drop(window);
@@ -313,14 +320,18 @@ where
         }
         let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
         self.fit_surface();
-        if self.last_resize.is_some()
+        if (self.last_resize.is_some() || self.screenshot.is_some())
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
-            // Keep drawing until the window is settled, even if the event loop only wakes up on events.
+            // Keep drawing until the window is settled (or the screenshot is taken), even if the event loop only wakes up on events.
             window.request_draw();
         }
         if !Profiler.scope_with(ZoneName::Borrowed("graphics/begin_frame"), |_| Self::begin_graphics_frame()) {
             return Ok(());
+        }
+        let capture = self.screenshot.as_mut().is_some_and(Screenshot::next_frame_is_captured);
+        if capture && let Ok(mut graphics) = GRAPHICS.try_get_mut() {
+            graphics.capture_next_frame();
         }
         drop(engine);
         let batch_draw = self.param.gpu.batch_draw;
@@ -337,6 +348,11 @@ where
         let end_begin = Time::since_launch();
         let screen_wait = Profiler.scope_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
         diagnostics::record_frame_time(diagnostics::ENGINE, Time::since_launch() - end_begin - screen_wait);
+        if capture && let Some(screenshot) = self.screenshot.take() {
+            let frame = GRAPHICS.try_get_mut().ok().and_then(|mut graphics| graphics.take_captured_frame());
+            screenshot.save(frame.unwrap_or_else(|| Err(EncodeError::custom("the frame was not presented"))));
+            request_exit();
+        }
         // The frame is over: the presses and releases of `Input` are reset.
         INPUT.get_mut().end_frame();
         result?;
@@ -383,6 +399,9 @@ where
             .ok_or_void()
             .expect("can't init the main window");
 
+        if created && let Some(size) = self.screenshot.as_ref().and_then(Screenshot::window_size) {
+            window.set_size(size);
+        }
         if created || window.surface().is_none() {
             window.initialize_surface(&self.param.gpu, event_loop).expect("failed to init the surface");
         }

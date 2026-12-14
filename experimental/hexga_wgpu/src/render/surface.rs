@@ -79,6 +79,19 @@ impl<'a> GpuSurfaceConfigured<'a> {
         true
     }
 
+    /// Makes the frames readable from the gpu ([`wgpu::TextureUsages::COPY_SRC`]), e.g. for a screenshot. Reconfigures the surface.
+    ///
+    /// Returns `false` (and does nothing) if the surface doesn't support it.
+    pub fn set_readable(&mut self, readable: bool) -> bool {
+        let supported = self.surface.lib_wgpu.get_capabilities(&Gpu.adapter()).usages.contains(wgpu::TextureUsages::COPY_SRC);
+        if readable && !supported {
+            return false;
+        }
+        self.configuration.usage.set(wgpu::TextureUsages::COPY_SRC, readable);
+        self.reconfigure();
+        true
+    }
+
     /// Applies again the current configuration, e.g. when the surface is outdated or lost.
     pub fn reconfigure(&self) {
         self.surface.lib_wgpu.configure(&Gpu.device(), &self.configuration);

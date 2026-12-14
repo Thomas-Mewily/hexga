@@ -19,7 +19,20 @@ pub(super) fn init_profiler_if_needed() {
     INIT.call_once(|| {
         Profiler.set_max_history(PROFILER_MAX_SAMPLES);
         Profiler.set_max_age(Some(PROFILER_RETENTION_SECS));
+        #[cfg(target_arch = "wasm32")]
+        expose_profiler_to_javascript();
     });
+}
+
+/// On the web, there is no file system to export the profiler to: `window.hexga_profiler_html()` returns the timeline
+/// instead (the `timeline.html` of [`ProfilerEngineExtension::export_files`]), for the page of the app to show it.
+#[cfg(target_arch = "wasm32")]
+fn expose_profiler_to_javascript() {
+    use wasm_bindgen::{closure::Closure, JsValue};
+    let timeline = Closure::<dyn Fn() -> String>::new(|| Profiler.snapshot().to_timeline_html());
+    let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_profiler_html"), timeline.as_ref());
+    // Kept for the whole app.
+    timeline.forget();
 }
 
 /// What the engine adds to the [`Profiler`] singleton.
