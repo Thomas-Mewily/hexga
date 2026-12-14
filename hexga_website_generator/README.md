@@ -29,7 +29,7 @@ It builds and runs every example: a visual one opens its window, is captured aft
 | `--no-run` | Runs nothing: only writes the pages again (after changing a readme or the style). |
 | `--no-wasm` | Doesn't build the visual examples for the browser (faster). |
 | `--out DIR` | Writes the website elsewhere than `docs/`. |
-| `--publish` | Then pushes it to the branch `website` of GitHub, replacing it (see below). |
+| `--publish` | Then pushes it to the branch `gh-pages` of GitHub, replacing it (see below). |
 | `--force` | With `--publish`: replaces the branch even if it is not a website published by the generator. |
 
 Building for the browser needs the setup of [`how_to_compile_for_web_wasm.md`](../experimental/hexga_engine/how_to_compile_for_web_wasm.md) (`wasm32-unknown-unknown` and `wasm-bindgen-cli`). The examples are built with `--release`.
@@ -49,14 +49,15 @@ cargo run -p hexga_website_generator -- --publish            # generates everyth
 cargo run -p hexga_website_generator -- --no-run --publish   # publishes the pages again, with what was captured before
 ```
 
-- The branch `website` of `origin` is replaced each time by a single commit without parent, holding only the website: its
+- The branch `gh-pages` of `origin` is replaced each time by a single commit without parent, holding only the website: its
   old versions are not kept, so the repository doesn't grow. Your working tree, index and local branches are not touched
   (the commit is made with a temporary index).
 - The branch is only replaced if it doesn't exist yet or holds a website published like this: if it has other commits
-  (like the code of a branch also named `website`), `--publish` stops instead of losing them. `--force` replaces it anyway.
+  (like code pushed to it by mistake), `--publish` stops instead of losing them. `--force` replaces it anyway.
 - The links to the source code still point to the branch `main` (`BRANCH` in `src/config.rs`), even if a file is not there yet.
-- Once, on GitHub: Settings > Pages > Build and deployment > Deploy from a branch > `website`, `/ (root)`. The website is then
+- Once, on GitHub: Settings > Pages > Build and deployment > Deploy from a branch > `gh-pages`, `/ (root)`. The website is then
   at https://thomas-mewily.github.io/hexga/ (`SITE_URL` in `src/config.rs` if it moves: the link previews need it).
+- The branch gets a `README.md` with the url of the website, from [`gh-pages-README.md`](gh-pages-README.md) (`{title}`, `{url}`, `{repository}` and `{generator}` are replaced).
 - The branch and the remote are `PUBLISH_BRANCH` and `PUBLISH_REMOTE` in `src/config.rs`.
 
 ## Screenshots of the engine

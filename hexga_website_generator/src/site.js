@@ -409,7 +409,8 @@ if (document.body.classList.contains("example-page")) {
     const setPaused = (value) => {
       paused = value;
       run.contentWindow?.hexgaSetPaused?.(paused);
-      pause.textContent = paused ? "Resume" : "Pause";
+      pause.querySelector(".label").textContent = paused ? "Resume" : "Pause";
+      pause.setAttribute("aria-label", paused ? "Resume" : "Pause");
       pause.classList.toggle("active", paused);
     };
     const setLogCount = (count) => {

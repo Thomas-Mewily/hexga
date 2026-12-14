@@ -25,7 +25,7 @@ pub const SITE_URL: Option<&str> = None;
 /// `--publish` replaces this branch of [`PUBLISH_REMOTE`] with the website, as a single commit without history.
 ///
 /// GitHub Pages serves it with Settings > Pages > Deploy from a branch > this branch, `/ (root)`.
-pub const PUBLISH_BRANCH: &str = "website";
+pub const PUBLISH_BRANCH: &str = "gh-pages";
 
 /// The git remote that `--publish` pushes to.
 pub const PUBLISH_REMOTE: &str = "origin";

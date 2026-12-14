@@ -7,7 +7,7 @@
 //! --no-run    Runs no example: only writes the pages again, with what was captured before.
 //! --no-wasm   Doesn't build the visual examples for the browser (faster).
 //! --out DIR   Where to write the website, from the root of the workspace (default: `docs`).
-//! --publish   Then pushes it to the branch `website` of GitHub, replacing it (see [`publish`]).
+//! --publish   Then pushes it to the branch `gh-pages` of GitHub, replacing it (see [`publish`]).
 //! --force     With --publish: replaces the branch even if it is not a website published by this generator.
 //! ```
 mod build_info;
@@ -104,6 +104,13 @@ fn write_site(workspace: &Workspace, out: &Path) -> Result {
 
     // GitHub Pages: serve the files as they are (Jekyll would hide the ones starting with `_`).
     std::fs::write(out.join(".nojekyll"), "")?;
+    // The readme of the branch of the website (see `gh-pages-README.md`, next to the `Cargo.toml` of the generator)
+    let readme = include_str!("../gh-pages-README.md")
+        .replace("{title}", config::SITE_TITLE)
+        .replace("{url}", &workspace.pages_url())
+        .replace("{repository}", &workspace.repository)
+        .replace("{generator}", &workspace.source_url("hexga_website_generator"));
+    std::fs::write(out.join("README.md"), readme)?;
     let (style, script, search_index) = (include_str!("style.css"), include_str!("site.js"), html::search_index(workspace));
     html::set_site(html::Site::new(workspace, &[style, script, &search_index]));
     std::fs::write(out.join("favicon.svg"), html::FAVICON)?;

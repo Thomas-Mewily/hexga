@@ -4,6 +4,9 @@
 //! browsers while scrolling with the middle button: hold the middle button anywhere and move the mouse to see them in
 //! action.
 //!
+//! Each cell also shows the image of its cursor, when the engine bundles one (the ones of Chromium, see
+//! [`CursorImage::chromium`]): the other cursors are drawn by the system, their image is not known.
+//!
 //! Some cursors look the same, or fall back to the default one, depending on the platform.
 //!
 //! **Up / Down** change the size of the cursors, **R** goes back to the size of the system. On Windows every cursor
@@ -12,7 +15,7 @@
 //! The controls are also in the window title.
 //!
 //! Run with `cargo run -p hexga_engine --example cursor`
-use hexga_engine::event_loop::window::{CursorIcon, Windowable};
+use hexga_engine::event_loop::window::{CursorIcon, CursorImage, Windowable};
 use hexga_engine::prelude::*;
 
 const COLUMNS: usize = 8;
@@ -42,6 +45,8 @@ async fn main() {
     let mut cursor = CursorIcon::Default;
     // Where the scroll with the middle button started, in pixels.
     let mut scroll_start = None;
+    // The image of each cursor, if bundled
+    let sprites: Vec<Option<Texture>> = CursorIcon::ALL.into_iter().map(|icon| CursorImage::chromium(icon).map(|cursor| Texture::from(&cursor.image))).collect();
 
     loop {
         AppLoop.next_frame().await;
@@ -87,6 +92,7 @@ async fn main() {
             CurrentWindow.set_title(title.clone());
         }
 
+        Draw.set_sampler(Sampler::NEAREST);
         for (i, icon) in CursorIcon::ALL.into_iter().enumerate() {
             let top_left = vec2(-1.0 + (i % COLUMNS) as float * cell_size.x, 1.0 - (i / COLUMNS) as float * cell_size.y);
             let bottom_left = top_left - vec2(0.0, cell_size.y);
@@ -98,6 +104,13 @@ async fn main() {
                 Color::rgb(0.2, 0.2, 0.2)
             };
             Draw.quad(DrawQuad::new(Rect2::new(bottom_left + margin, cell_size - margin * 2.0), color));
+
+            // Its image, centered, at the size of the cursors (in pixels, like the system draws them)
+            if let Some(sprite) = &sprites[i] {
+                let size = sprite.size().to_float() * CurrentCursor.scale() * 2.0 / window.max(Vec2::ONE);
+                let center = bottom_left + cell_size / 2.0;
+                Draw.quad(DrawQuad::new(Rect2::new(center - size / 2.0, size), Color::WHITE).with_texture(sprite));
+            }
         }
 
         // A dot where the scroll started.

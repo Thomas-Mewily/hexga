@@ -74,6 +74,15 @@ code, pre { font-family: var(--mono); font-size: 13px }
 .button.small { height: 26px; padding: 0 10px; font-size: 12px }
 .button.icon { width: 32px; padding: 0 }
 .button.small.icon { width: 26px }
+/* An icon, and its label in a tooltip when hovered (the layout doesn't move) */
+.button.reveal { position: relative; width: 32px; padding: 0 }
+.button.reveal svg { flex: none }
+.button.reveal .label { position: absolute; top: calc(100% + 6px); left: 50%; z-index: 300; transform: translateX(-50%); padding: 4px 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--text-strong); font-size: 12px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s ease .15s }
+.button.reveal:hover .label, .button.reveal:focus-visible .label { opacity: 1 }
+.button.reveal .when-running, .button.reveal .when-paused { display: inline-flex }
+.button.reveal .when-paused, .button.reveal.active .when-running { display: none }
+.button.reveal.active .when-paused { display: inline-flex }
+.button.primary.active { background: var(--accent-strong); color: #fff }
 .separator { width: 1px; height: 22px; margin: 0 4px; background: var(--border-strong) }
 
 .command { display: flex; align-items: center; gap: 10px; margin: 16px 0; padding: 6px 6px 6px 14px; border: 1px solid var(--border); background: var(--code-bg) }
@@ -182,6 +191,8 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .crumbs span { color: var(--text-soft) }
 .crumbs select { height: 30px; padding: 0 8px; border: 1px solid var(--border-strong); background: var(--bg-soft); color: var(--text-strong); font: 600 13px var(--mono) }
 .topbar .actions { flex-wrap: nowrap }
+/* Log and profiler: on the left of the free space */
+.topbar .tools { margin-right: auto }
 #close-example { display: none }
 .embedded #close-example { display: inline-flex }
 .split { --left: 42%; flex: 1; display: grid; grid-template-columns: var(--left) 5px minmax(0, 1fr); min-height: 0 }

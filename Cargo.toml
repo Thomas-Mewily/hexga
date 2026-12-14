@@ -12,7 +12,7 @@ members = [
 version = "0.0.12-beta.2"
 authors = ["Mewily <thomas.mewily@gmail.com>"]
 license = "MIT OR Apache-2.0"
-#homepage = "https://github.com/Thomas-Mewily/hexga"
+homepage = "https://thomas-mewily.github.io/hexga/"
 repository = "https://github.com/Thomas-Mewily/hexga"
 edition = "2024"
 

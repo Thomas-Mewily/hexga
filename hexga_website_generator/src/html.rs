@@ -14,7 +14,7 @@ use crate::config;
 use crate::graph;
 use crate::markdown::{escape, to_html, Links};
 use crate::run::{Capture, RunStatus, COVER, WASM_BG, WASM_JS};
-use crate::workspace::{format_count, Crate, Dependency, Example, Workspace};
+use crate::workspace::{format_count, source_without_module_doc, Crate, Dependency, Example, Workspace};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -533,15 +533,16 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         options += &format!(r#"<option value="{0}"{selected}>{0}</option>"#, escape(&other.example.name));
     }
     let run_actions = if example_view.runs_in_browser {
-        r#"<button class="button" id="pause">Pause</button><button class="button" id="restart">Restart</button><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button primary" id="fullscreen">Fullscreen</button><span class="separator"></span>"#
+        (r#"<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button></div>"#, r##"<button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span>"##)
     } else {
-        ""
+        ("", "")
     };
+    let (tools, run_actions) = run_actions;
     let mut body = format!(
         r##"<header class="topbar">
 <nav class="crumbs"><a href="../../../" target="_top">{site}</a><span>/</span><a href="../../" target="_top">{krate}</a><span>/</span><select id="example-select" aria-label="Example">{options}</select></nav>
 {search}
-<div class="actions">{run_actions}<a class="button" href="{source}" target="_blank" rel="noopener">Source on GitHub</a>{theme}<button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+{tools}<div class="actions">{run_actions}<a class="button" href="{source}" target="_blank" rel="noopener">Source on GitHub</a>{theme}<button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
 </header>
 <main class="split" id="split"><section class="pane code-pane">"##,
         site = escape(config::SITE_TITLE),
@@ -558,7 +559,7 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         body += &format!(r#"<div class="markdown doc">{}</div>"#, to_html(&example.doc, &links));
     }
     body += &copy_command(&example.cargo_run(krate));
-    body += &format!(r#"<pre class="source"><code class="language-rust">{}</code></pre>"#, escape(&example.source));
+    body += &format!(r#"<pre class="source"><code class="language-rust">{}</code></pre>"#, escape(&source_without_module_doc(&example.source)));
     body += r#"</section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane">"#;
 
     let capture = &example_view.capture;

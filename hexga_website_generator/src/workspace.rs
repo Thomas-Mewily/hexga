@@ -321,6 +321,30 @@ fn module_doc(source: &str) -> String {
     doc
 }
 
+/// The source without its `//!` comment at the top (see [`module_doc`]), and the blank lines after it: the website
+/// already shows it as markdown. The `#![...]` attributes are kept.
+pub fn source_without_module_doc(source: &str) -> String {
+    let mut kept = Vec::new();
+    let mut in_doc = true;
+    for line in source.lines() {
+        let trimmed = line.trim_start();
+        if in_doc {
+            if trimmed.starts_with("//!") || trimmed.is_empty() {
+                continue;
+            }
+            if !trimmed.starts_with("#![") {
+                in_doc = false;
+            }
+        }
+        kept.push(line);
+    }
+    let mut result = kept.join("\n");
+    if source.ends_with('\n') {
+        result.push('\n');
+    }
+    result
+}
+
 /// Markdown as plain text: without the code marks and the links (`[text](url)` and `[`Item`]` keep their text).
 fn plain_text(markdown: &str) -> String {
     let mut text = String::new();

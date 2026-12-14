@@ -43,6 +43,22 @@ pub(super) fn bundled_file(icon: CursorIcon) -> Option<&'static [u8]> {
     windows.iter().chain(&PAN).find(|(bundled, _)| *bundled == icon).map(|&(_, file)| file)
 }
 
+impl CursorImage {
+    /// The image of Chromium of this cursor, bundled with the engine, on every platform. `None` for the cursors that
+    /// every system draws itself (ex: `Default`, `Pointer`, `Text`): their image is the one of the system.
+    ///
+    /// ```
+    /// use hexga_event_loop::window::{CursorIcon, CursorImage};
+    ///
+    /// assert!(CursorImage::chromium(CursorIcon::PanEast).is_some());
+    /// assert!(CursorImage::chromium(CursorIcon::Default).is_none());
+    /// ```
+    pub fn chromium(icon: CursorIcon) -> Option<Self> {
+        let (_, file) = WINDOWS.iter().chain(&PAN).find(|(bundled, _)| *bundled == icon)?;
+        Some(<Self as hexga_encoding::prelude::LoadExtension>::load_from_bytes(file).expect("the bundled cursors are valid"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
