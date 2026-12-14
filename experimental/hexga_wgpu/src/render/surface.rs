@@ -21,18 +21,85 @@ pub struct GpuSurfaceConfigured<'a> {
     pub(crate) configuration: wgpu::SurfaceConfiguration,
     /// The size of the frames: the window size. The surface can be bigger, see [`Self::fit`].
     pub(crate) size: Vec2i,
+    /// The format the frames are drawn in: the one of the surface, or its sRGB / linear twin (see [`Self::formats`]).
+    pub(crate) view_format: wgpu::TextureFormat,
 }
 
 impl<'a> GpuSurfaceConfigured<'a> {
     pub fn from_surface(surface: GpuSurface<'a>, size: Vec2i) -> Self {
         let size = size.max(one());
-        let mut configuration = surface.lib_wgpu.get_default_config(&Gpu.adapter(), size.x as _, size.y as _).unwrap();
-        // The frames are drawn in sRGB, like the pipelines expect it: the first format of a backend isn't always sRGB.
-        if let Some(srgb) = surface.lib_wgpu.get_capabilities(&Gpu.adapter()).formats.into_iter().find(|format| format.is_srgb()) {
-            configuration.format = srgb;
+        let configuration = surface.lib_wgpu.get_default_config(&Gpu.adapter(), size.x as _, size.y as _).unwrap();
+        let view_format = configuration.format;
+        let mut configured = Self { surface, configuration, size, view_format };
+        // Drawn in sRGB by default, like the pipelines expect it. Some surfaces have no sRGB format (the canvas of WebGPU):
+        // the frames are then drawn in the sRGB twin of their format, so the colors are the same everywhere.
+        if let Some(srgb) = configured.formats().into_iter().find(|format| format.is_srgb()) {
+            configured.use_format(srgb.into());
         }
-        surface.lib_wgpu.configure(&Gpu.device(), &configuration);
-        Self { surface, configuration, size }
+        configured.reconfigure();
+        configured
+    }
+
+    /// The formats the frames can be drawn in, on this surface: its own ones, and their sRGB / linear twin when the gpu can
+    /// view the frames in another format ([`wgpu::DownlevelFlags::SURFACE_VIEW_FORMATS`]: not WebGL, nor Vulkan on Android).
+    ///
+    /// Most surfaces have the 8 bits ones. [`TextureFormat::RgbaF16`] is there for HDR screens (and on the web). The
+    /// formats hexga doesn't know are not listed.
+    pub fn formats(&self) -> Vec<TextureFormat> {
+        let capabilities = self.surface.lib_wgpu.get_capabilities(&Gpu.adapter());
+        let twins = Gpu.adapter().get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::SURFACE_VIEW_FORMATS);
+        let mut formats = Vec::new();
+        for format in capabilities.formats {
+            let candidates = if twins { vec![format, format.add_srgb_suffix(), format.remove_srgb_suffix()] } else { vec![format] };
+            for candidate in candidates {
+                if let Ok(known) = TextureFormat::try_from(candidate)
+                    && !formats.iter().any(|&format| format == known)
+                {
+                    formats.push(known);
+                }
+            }
+        }
+        formats
+    }
+
+    /// The format the frames are drawn in. `None` if hexga doesn't know it (see [`Self::lib_wgpu_format`]).
+    pub fn format(&self) -> Option<TextureFormat> {
+        TextureFormat::try_from(self.view_format).ok()
+    }
+
+    /// The format the frames are drawn in, in the gpu library: the one of the views of [`Self::create_frame_view`].
+    pub fn lib_wgpu_format(&self) -> wgpu::TextureFormat {
+        self.view_format
+    }
+
+    /// Draws the frames in this format, one of [`Self::formats`]. Reconfigures the surface.
+    ///
+    /// Returns `false` (and does nothing) if the surface can't.
+    pub fn set_format(&mut self, format: TextureFormat) -> bool {
+        if !self.formats().iter().any(|&known| known == format) {
+            return false;
+        }
+        self.use_format(format.into());
+        self.reconfigure();
+        true
+    }
+
+    /// The surface is stored in `view`, or in its twin, viewed as `view`. Doesn't reconfigure.
+    fn use_format(&mut self, view: wgpu::TextureFormat) {
+        let capabilities = self.surface.lib_wgpu.get_capabilities(&Gpu.adapter());
+        let stored = if capabilities.formats.iter().any(|&format| format == view) {
+            view
+        } else {
+            capabilities.formats.into_iter().find(|format| format.remove_srgb_suffix() == view.remove_srgb_suffix()).unwrap_or(view)
+        };
+        self.configuration.format = stored;
+        self.configuration.view_formats = if stored == view { Vec::new() } else { vec![view] };
+        self.view_format = view;
+    }
+
+    /// The view of a frame of the surface (`get_current_texture`) to draw on: in [`Self::lib_wgpu_format`].
+    pub fn create_frame_view(&self, frame: &wgpu::Texture) -> wgpu::TextureView {
+        frame.create_view(&wgpu::TextureViewDescriptor { format: Some(self.view_format), ..Default::default() })
     }
 
     pub fn surface(&self) -> &GpuSurface<'a> {

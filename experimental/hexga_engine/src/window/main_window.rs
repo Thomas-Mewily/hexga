@@ -100,6 +100,46 @@ impl Windowable for CurrentWindow {
     }
 }
 
+/// The format chosen with [`CurrentWindow::set_surface_format`]: applied again when the surface is recreated.
+pub(crate) static SURFACE_FORMAT: std::sync::Mutex<Option<TextureFormat>> = std::sync::Mutex::new(None);
+
+/// The format of the frames of the window (see [`GpuSurfaceConfigured::formats`]).
+///
+/// By default an sRGB one, on every platform (also on the web, where the canvas has none: its frames are drawn in the
+/// sRGB twin of its format), so the colors are the same everywhere.
+impl CurrentWindow {
+    /// The formats the frames of the window can be drawn in. Empty until the window has its surface (after the first frame).
+    ///
+    /// Most windows have the 8 bits ones ([`TextureFormat::RgbaU8Srgb`], [`TextureFormat::BgraU8Srgb`] and their linear
+    /// twins), and [`TextureFormat::RgbaF16`] for HDR screens and on the web. A screen never takes [`TextureFormat::RgbaU16`]
+    /// nor [`TextureFormat::RgbaF32`]: draw them in a [`RenderTarget`] instead.
+    pub fn surface_formats(&self) -> Vec<TextureFormat> {
+        WINDOW.get_mut().surface().map(GpuSurfaceConfigured::formats).unwrap_or_default()
+    }
+
+    /// The format the frames of the window are drawn in. `None` until the window has its surface.
+    pub fn surface_format(&self) -> Option<TextureFormat> {
+        WINDOW.get_mut().surface().and_then(GpuSurfaceConfigured::format)
+    }
+
+    /// Draws the frames of the window in this format, one of [`Self::surface_formats`]. Kept when the surface is recreated.
+    ///
+    /// Returns `false` (and does nothing) if the window can't, or has no surface yet.
+    pub fn set_surface_format(&mut self, format: TextureFormat) -> bool {
+        let mut window = WINDOW.get_mut();
+        let Some(mut surface) = window.replace_surface(None) else {
+            return false;
+        };
+        let done = surface.set_format(format);
+        window.replace_surface(Some(surface));
+        if done {
+            *SURFACE_FORMAT.lock().unwrap() = Some(format);
+            window.request_draw();
+        }
+        done
+    }
+}
+
 impl GetPosition<int, 2> for CurrentWindow {
     fn pos(&self) -> Vector<int, 2> {
         WINDOW.get_mut().pos()

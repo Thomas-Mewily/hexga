@@ -37,33 +37,13 @@ pub trait IGraphics
 }*/
 
 impl Graphics {
-    pub fn new(surface: &GpuSurface, size: Vec2i) -> Self {
-        let surface_caps = surface.lib_wgpu.get_capabilities(&Gpu.adapter());
-        // Shader code in this tutorial assumes an Srgb surface texture. Using a different
-        // one will result all the colors comming out darker. If you want to support non
-        // Srgb surfaces, you'll need to account for that when drawing to the frame.
-        let surface_format = surface_caps.formats.iter().copied().find(|f| f.is_srgb()).unwrap_or(surface_caps.formats[0]);
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format: surface_format,
-            width: size.x as _,
-            height: size.y as _,
-            present_mode: surface_caps.present_modes[0],
-            alpha_mode: surface_caps.alpha_modes[0],
-            view_formats: vec![],
-            desired_maximum_frame_latency: 2,
-        };
-
-        Self::with_format(config.format)
-    }
-
-    /// Draws on a window of this format.
-    fn with_format(surface_format: wgpu::TextureFormat) -> Self {
+    /// Draws on any window: each frame in the format of its surface (see [`GpuSurfaceConfigured::formats`]).
+    pub fn new() -> Self {
         Graphics {
             background_color: Color::WHITE,
             immediate: ___(),
             immediate_mesh: None,
-            render: GpuRender::new(surface_format),
+            render: GpuRender::new(),
             depth: None,
             capture: FrameCapture::None,
         }
@@ -130,7 +110,8 @@ impl Graphics {
         let Ok(surface_texture) = surface_texture else {
             return wait;
         };
-        let surface_view = surface_texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        // In the format of the surface, or its sRGB twin (see `GpuSurfaceConfigured::formats`).
+        let surface_view = surface.create_frame_view(&surface_texture.texture);
 
         // The depth needs the size of the surface, which can be bigger than the window.
         let surface_size = surface.surface_size();
@@ -139,7 +120,7 @@ impl Graphics {
         }
         let surface_depth = self.depth.as_ref().unwrap().1.clone();
 
-        self.render_frame(&Window { color: &surface_view, depth: &surface_depth, size: surface.size(), origin: surface.frame_origin() });
+        self.render_frame(&Window { color: &surface_view, format: surface.lib_wgpu_format(), depth: &surface_depth, size: surface.size(), origin: surface.frame_origin() });
         if matches!(self.capture, FrameCapture::Requested) {
             self.capture = FrameCapture::Done(Self::read_back_frame(surface, &surface_texture.texture));
         }
@@ -167,7 +148,7 @@ impl Graphics {
         loop {
             let (color, depth, size, origin, format) = match &target {
                 Some(target) => (target.texture().lib_wgpu_view(), target.lib_wgpu_depth_view(), target.size(), zero(), RenderTarget::FORMAT),
-                None => (window.color, window.depth, window.size, window.origin, self.render.surface_format()),
+                None => (window.color, window.depth, window.size, window.origin, window.format),
             };
             let first_pass = drawn.insert(target.clone());
             let max_scissor = size.to_rect();
@@ -276,6 +257,8 @@ pub(crate) mod tests;
 /// Where the window is drawn: the color and the depth of the frame, and the part of them that is the window.
 struct Window<'a> {
     color: &'a wgpu::TextureView,
+    /// The format of [`Self::color`].
+    format: wgpu::TextureFormat,
     depth: &'a wgpu::TextureView,
     size: Vec2i,
     origin: Vec2i,

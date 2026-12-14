@@ -20,7 +20,6 @@ pub(crate) struct GpuRender {
     /// Used by the draw calls without shader.
     default_shader: Shader,
     pipeline_layout: wgpu::PipelineLayout,
-    surface_format: wgpu::TextureFormat,
 
     /// Layout of the uniform of a draw call (group 1): its camera, then the parameters of its shader. Bound at the offset of
     /// the draw call in [`Self::draw_uniforms`].
@@ -48,7 +47,7 @@ pub(crate) struct GpuRender {
 }
 
 impl GpuRender {
-    pub(crate) fn new(surface_format: wgpu::TextureFormat) -> Self {
+    pub(crate) fn new() -> Self {
         let entry = |binding: usize, ty| wgpu::BindGroupLayoutEntry { binding: binding as u32, visibility: wgpu::ShaderStages::FRAGMENT, ty, count: None };
         let textures = (0..MAX_TEXTURES).map(|i| {
             entry(i, wgpu::BindingType::Texture {
@@ -91,7 +90,6 @@ impl GpuRender {
             pipelines: HashMap::new(),
             default_shader: Shader::default(),
             pipeline_layout: render_pipeline_layout,
-            surface_format,
             draw_layout,
             draw_uniforms: GVec::with_capacity_and_param(draw_uniform_stride * 64, GBufferUsageFlags::Uniform | GBufferUsageFlags::CopyDest),
             draw_uniforms_data: Vec::new(),
@@ -104,10 +102,6 @@ impl GpuRender {
         }
     }
 
-    /// The format the frames are drawn with.
-    pub(crate) fn surface_format(&self) -> wgpu::TextureFormat {
-        self.surface_format
-    }
 
     /// Creates a pipeline only when a draw uses a new combination of states.
     pub(crate) fn pipeline(&mut self, state: RenderState, shader: Option<&Shader>, format: wgpu::TextureFormat) -> RenderPipeline {

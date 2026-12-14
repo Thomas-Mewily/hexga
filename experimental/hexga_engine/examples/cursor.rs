@@ -4,8 +4,9 @@
 //! browsers while scrolling with the middle button: hold the middle button anywhere and move the mouse to see them in
 //! action.
 //!
-//! Each cell also shows the image of its cursor, when the engine bundles one (the ones of Chromium, see
-//! [`CursorImage::chromium`]): the other cursors are drawn by the system, their image is not known.
+//! Each cell also shows the image of its cursor, bundled with the engine (the ones of Chromium, see
+//! [`CursorImage::chromium`]): for the cursors the system draws itself, it is what they look like, not exactly what the
+//! system draws.
 //!
 //! Some cursors look the same, or fall back to the default one, depending on the platform.
 //!
@@ -45,7 +46,7 @@ async fn main() {
     let mut cursor = CursorIcon::Default;
     // Where the scroll with the middle button started, in pixels.
     let mut scroll_start = None;
-    // The image of each cursor, if bundled
+    // The image of each cursor (all of them are bundled)
     let sprites: Vec<Option<Texture>> = CursorIcon::ALL.into_iter().map(|icon| CursorImage::chromium(icon).map(|cursor| Texture::from(&cursor.image))).collect();
 
     loop {

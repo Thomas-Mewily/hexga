@@ -62,7 +62,6 @@ fn app_param() -> AppParam {
 
 #[hexga_engine::main(app_param)]
 async fn main() {
-    // On the web there is no disk: the assets are embedded in the binary (elsewhere, they are read from the disk)
     wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
     let ferris = Texture::load("experimental/hexga_engine/asset/ferris.png")
         .expect("failed to load the ferris texture");

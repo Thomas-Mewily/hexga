@@ -194,7 +194,7 @@ where
             let mut w = WINDOW.get_mut();
             if let Some(surface) = w.surface() {
                 GRAPHICS
-                    .init_from_fn(|| Graphics::new(surface.surface(), w.size()))
+                    .init_from_fn(|| Graphics::new())
                     .ok_or_void()
                     .expect("Can't init the graphics");
             }
@@ -229,6 +229,10 @@ where
                 };
                 let size = window.size();
                 let mut surface = GpuSurfaceConfigured::from_surface(surface, size);
+                // The format chosen by the app, if any (see `CurrentWindow::set_surface_format`).
+                if let Some(format) = *crate::window::SURFACE_FORMAT.lock().unwrap() {
+                    surface.set_format(format);
+                }
                 if self.screenshot.is_some() && !surface.set_readable(true) {
                     warn!("can't take a screenshot: the surface can't be read back");
                 }

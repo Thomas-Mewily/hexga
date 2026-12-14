@@ -53,7 +53,6 @@ impl Scene {
 
 #[hexga_engine::main]
 async fn main() {
-    // On the web there is no disk: the assets are embedded in the binary (elsewhere, they are read from the disk)
     wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
     let scene = Scene {
         rock: Texture::load("experimental/hexga_engine/asset/rock").expect("failed to read the rock"),

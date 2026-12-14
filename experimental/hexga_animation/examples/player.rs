@@ -178,6 +178,9 @@ fn draw_frame(frame: &TextureRegion, rect: Rect2, mirrored: bool) {
 
 #[hexga_engine::main]
 async fn main() {
+    // On the web there is no disk: the assets are embedded in the binary, at the path they are loaded from (elsewhere, they
+    // are read from the disk). All of `asset`: the pack uses `asset/larry.png`, outside of its folder.
+    wasm_embbed_dir!("asset", concat!(env!("CARGO_MANIFEST_DIR"), "/asset"));
     let mut larry = SpriteAnimation::load(PACK).expect("failed to load the folder of Larry");
 
     // One preview for each animation, sharing the loaded pack (an asset).
