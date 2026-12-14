@@ -22,7 +22,7 @@ mod workspace;
 use std::path::Path;
 use workspace::Workspace;
 
-pub type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
+pub type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 struct Args {
     run: bool,

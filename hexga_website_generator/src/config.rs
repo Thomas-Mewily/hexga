@@ -44,3 +44,7 @@ pub const SCREENSHOT_SIZE: (u32, u32) = (960, 540);
 
 /// The console output of an example is cut after this many lines.
 pub const MAX_OUTPUT_LINES: usize = 400;
+
+/// How many examples run at the same time (and how many `wasm-bindgen`): `0` for one per core. Lower it if the
+/// visual examples time out or their screenshots are wrong (too many windows at the same time).
+pub const PARALLEL_EXAMPLES: usize = 0;

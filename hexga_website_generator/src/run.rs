@@ -5,6 +5,7 @@
 use crate::config;
 use crate::workspace::{cargo, Crate, Example, Workspace};
 use crate::Result;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
@@ -72,37 +73,43 @@ pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path)
     }
     let built = cargo_build(&workspace.root, &args)?;
 
-    let mut visual = Vec::new();
-    for &krate in crates {
-        for example in &krate.examples {
-            let dir = example_dir(out, krate, example);
-            std::fs::create_dir_all(&dir)?;
-            let cover = dir.join(COVER);
-            let _ = std::fs::remove_file(&cover);
+    // All the examples run at the same time (see [`config::PARALLEL_EXAMPLES`]), each in its own process
+    let examples: Vec<(&'a Crate, &'a Example)> = crates.iter().flat_map(|&krate| krate.examples.iter().map(move |example| (krate, example))).collect();
+    println!("Running {} example(s)...", examples.len());
+    let results: Vec<Result<bool>> = pool()?.install(|| {
+        examples
+            .par_iter()
+            .map(|&(krate, example)| -> Result<bool> {
+                let dir = example_dir(out, krate, example);
+                std::fs::create_dir_all(&dir)?;
+                let cover = dir.join(COVER);
+                let _ = std::fs::remove_file(&cover);
 
-            let executable = built.get(&example.src_path).and_then(|artifact| artifact.executable.clone());
-            let capture = match executable {
-                Some(executable) => {
-                    print!("Running {} / {}... ", krate.name, example.name);
-                    let _ = std::io::Write::flush(&mut std::io::stdout());
-                    let capture = run(&executable, &workspace.root, &cover)?;
-                    println!("{:?} in {:.1}s{}", capture.status, capture.seconds, if cover.exists() { " (screenshot)" } else { "" });
-                    capture
-                }
-                None => {
-                    println!("Not built: {} / {}", krate.name, example.name);
-                    Capture {
-                        status: RunStatus::NotBuilt,
-                        ..Default::default()
+                let capture = match built.get(&example.src_path).and_then(|artifact| artifact.executable.as_deref()) {
+                    Some(executable) => {
+                        let capture = run(executable, &workspace.root, &cover)?;
+                        println!("Ran {} / {}: {:?} in {:.1}s{}", krate.name, example.name, capture.status, capture.seconds, if cover.exists() { " (screenshot)" } else { "" });
+                        capture
                     }
+                    None => {
+                        println!("Not built: {} / {}", krate.name, example.name);
+                        Capture { status: RunStatus::NotBuilt, ..Default::default() }
+                    }
+                };
+                capture.save(&dir)?;
+                let visual = cover.exists();
+                if !visual {
+                    remove_wasm(&dir);
                 }
-            };
-            capture.save(&dir)?;
-            if cover.exists() {
-                visual.push((krate, example));
-            } else {
-                remove_wasm(&dir);
-            }
+                Ok(visual)
+            })
+            .collect()
+    });
+
+    let mut visual = Vec::new();
+    for (&(krate, example), result) in examples.iter().zip(results) {
+        if result? {
+            visual.push((krate, example));
         }
     }
     Ok(visual)
@@ -118,44 +125,71 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
         return Ok(());
     }
 
-    let mut by_crate: Vec<(&Crate, Vec<&Example>)> = Vec::new();
-    for &(krate, example) in examples {
-        match by_crate.iter_mut().find(|(other, _)| other.name == krate.name) {
-            Some((_, list)) => list.push(example),
-            None => by_crate.push((krate, vec![example])),
+    // One `cargo build` for all the crates (cargo builds in parallel), unless two of them have an example with the same
+    // name: `--example` would be ambiguous, so one per crate.
+    let mut names: Vec<&str> = examples.iter().map(|(_, example)| example.name.as_str()).collect();
+    names.sort_unstable();
+    let unique = names.windows(2).all(|pair| pair[0] != pair[1]);
+    let batches: Vec<Vec<(&Crate, &Example)>> = if unique {
+        vec![examples.to_vec()]
+    } else {
+        let mut by_crate: Vec<Vec<(&Crate, &Example)>> = Vec::new();
+        for &(krate, example) in examples {
+            match by_crate.iter_mut().find(|list| list[0].0.name == krate.name) {
+                Some(list) => list.push((krate, example)),
+                None => by_crate.push(vec![(krate, example)]),
+            }
         }
-    }
+        by_crate
+    };
 
-    for (krate, list) in by_crate {
-        println!("Building {} example(s) of {} for the browser...", list.len(), krate.name);
+    for batch in batches {
+        println!("Building {} example(s) for the browser...", batch.len());
         // Release: the debug `.wasm` is much bigger and slower. Its path is the one cargo gives (`target/wasm32-unknown-unknown/release/examples/`)
-        let mut args: Vec<String> = ["--release", "--target", "wasm32-unknown-unknown", "-p"].map(String::from).into();
-        args.push(krate.name.clone());
-        for example in &list {
+        let mut args: Vec<String> = ["--release", "--target", "wasm32-unknown-unknown"].map(String::from).into();
+        let mut packages: Vec<&str> = batch.iter().map(|(krate, _)| krate.name.as_str()).collect();
+        packages.dedup();
+        for package in packages {
+            args.extend(["-p".into(), package.to_owned()]);
+        }
+        for (_, example) in &batch {
             args.extend(["--example".into(), example.name.clone()]);
         }
         let built = cargo_build(&workspace.root, &args)?;
 
-        for example in list {
-            let dir = example_dir(out, krate, example);
-            remove_wasm(&dir);
-            let wasm = built.get(&example.src_path).and_then(|artifact| artifact.filenames.iter().find(|file| file.extension().is_some_and(|ext| ext == "wasm")));
-            let Some(wasm) = wasm else {
-                println!("Not built for the browser: {} / {}", krate.name, example.name);
-                continue;
-            };
-            let status = Command::new("wasm-bindgen")
-                .args(["--target", "web", "--no-typescript", "--out-name", "example", "--out-dir"])
-                .arg(&dir)
-                .arg(wasm)
-                .status()?;
-            if !status.success() {
-                eprintln!("warning: wasm-bindgen failed for {} / {}", krate.name, example.name);
-                remove_wasm(&dir);
-            }
-        }
+        // `wasm-bindgen` of each example, in parallel
+        let results: Vec<Result> = pool()?.install(|| {
+            batch
+                .par_iter()
+                .map(|&(krate, example)| -> Result {
+                    let dir = example_dir(out, krate, example);
+                    remove_wasm(&dir);
+                    let wasm = built.get(&example.src_path).and_then(|artifact| artifact.filenames.iter().find(|file| file.extension().is_some_and(|ext| ext == "wasm")));
+                    let Some(wasm) = wasm else {
+                        println!("Not built for the browser: {} / {}", krate.name, example.name);
+                        return Ok(());
+                    };
+                    let status = Command::new("wasm-bindgen")
+                        .args(["--target", "web", "--no-typescript", "--out-name", "example", "--out-dir"])
+                        .arg(&dir)
+                        .arg(wasm)
+                        .status()?;
+                    if !status.success() {
+                        eprintln!("warning: wasm-bindgen failed for {} / {}", krate.name, example.name);
+                        remove_wasm(&dir);
+                    }
+                    Ok(())
+                })
+                .collect()
+        });
+        results.into_iter().collect::<Result<Vec<()>>>()?;
     }
     Ok(())
+}
+
+/// The threads that run the examples (see [`config::PARALLEL_EXAMPLES`]).
+fn pool() -> Result<rayon::ThreadPool> {
+    Ok(rayon::ThreadPoolBuilder::new().num_threads(config::PARALLEL_EXAMPLES).build()?)
 }
 
 fn remove_wasm(dir: &Path) {

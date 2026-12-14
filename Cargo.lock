@@ -1799,6 +1799,7 @@ name = "hexga_website_generator"
 version = "0.0.12-beta.2"
 dependencies = [
  "pulldown-cmark",
+ "rayon",
  "serde",
  "serde_json",
 ]
