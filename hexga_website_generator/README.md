@@ -32,7 +32,7 @@ It builds and runs every example: a visual one opens its window, is captured aft
 | `--publish` | Then pushes it to the branch `website` of GitHub, replacing it (see below). |
 | `--force` | With `--publish`: replaces the branch even if it is not a website published by the generator. |
 
-Building for the browser needs the setup of [`how_to_compile_for_web.md`](../experimental/hexga_engine/how_to_compile_for_web.md) (`wasm32-unknown-unknown` and `wasm-bindgen-cli`).
+Building for the browser needs the setup of [`how_to_compile_for_web_wasm.md`](../experimental/hexga_engine/how_to_compile_for_web_wasm.md) (`wasm32-unknown-unknown` and `wasm-bindgen-cli`). The examples are built with `--release`.
 Without it, the visual examples only show their screenshot.
 
 ## Configure

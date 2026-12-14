@@ -114,7 +114,7 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
         return Ok(());
     }
     if !Command::new("wasm-bindgen").arg("--version").stdout(Stdio::null()).status().is_ok_and(|status| status.success()) {
-        eprintln!("warning: `wasm-bindgen` was not found: the examples won't run in the browser (see `experimental/hexga_engine/how_to_compile_for_web.md`)");
+        eprintln!("warning: `wasm-bindgen` was not found: the examples won't run in the browser (see `experimental/hexga_engine/how_to_compile_for_web_wasm.md`)");
         return Ok(());
     }
 
@@ -128,6 +128,7 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
 
     for (krate, list) in by_crate {
         println!("Building {} example(s) of {} for the browser...", list.len(), krate.name);
+        // Release: the debug `.wasm` is much bigger and slower. Its path is the one cargo gives (`target/wasm32-unknown-unknown/release/examples/`)
         let mut args: Vec<String> = ["--release", "--target", "wasm32-unknown-unknown", "-p"].map(String::from).into();
         args.push(krate.name.clone());
         for example in &list {
