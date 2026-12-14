@@ -31,6 +31,10 @@ pub trait Load: Sized + for<'de> CfgDeserialize<'de> {
     {
         <DefaultPolicy as LoadAs<Self>>::load_from_reader_with_custom_extension(reader, extension)
     }
+
+    // Todo: fn load_from_inside(??)?? // when the right part of the path is not a file, but a path inside a current file or folder (ex: hashmap, vector, texture atlas)
+    // Generally the right part is just an index serialized, and the base type of the file just call index with the right part of the file
+    // however the loaded value know it's just a portion of an existing file, and use it for serde
 }
 
 pub trait LoadExtension: Load + for<'de> CfgDeserialize<'de> {
