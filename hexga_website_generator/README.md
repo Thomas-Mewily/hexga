@@ -35,7 +35,8 @@ Everything is in [`src/config.rs`](src/config.rs): the crates shown (`hexga` and
 
 ## Publish with GitHub Pages
 
-Commit `docs/`, then on GitHub: **Settings > Pages > Build and deployment > Deploy from a branch**, branch `main`, folder `/docs`.
+`docs/` is ignored by git: it weighs about 120 MB (mostly the examples built for the browser), and committing it at each
+generation would make the repository grow forever. Publish it to a branch without history instead (not set up yet).
 
 ## Screenshots of the engine
 
