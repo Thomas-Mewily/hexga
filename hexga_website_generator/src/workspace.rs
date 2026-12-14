@@ -22,6 +22,18 @@ struct Package {
     keywords: Vec<String>,
     /// `Some([])` for `publish = false`.
     publish: Option<Vec<String>>,
+    license: Option<String>,
+    #[serde(default)]
+    dependencies: Vec<PackageDependency>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PackageDependency {
+    name: String,
+    /// `None` for a normal dependency, `dev` or `build`.
+    kind: Option<String>,
+    #[serde(default)]
+    optional: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -60,6 +72,19 @@ pub struct Crate {
     pub items: Vec<Item>,
     /// Its lines of Rust code (sources, examples, tests...), without the blank lines and the comments.
     pub loc: usize,
+    pub license: Option<String>,
+    /// The crates of the website it depends on, sorted by name.
+    pub dependencies: Vec<Dependency>,
+}
+
+/// A dependency of a crate on another crate of the website.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dependency {
+    pub name: String,
+    /// Only for its examples, tests and benches (`[dev-dependencies]`).
+    pub dev: bool,
+    /// Behind a feature.
+    pub optional: bool,
 }
 
 /// A public mod, trait, type or function of a crate, found in its sources.
@@ -132,11 +157,33 @@ impl Workspace {
             crates.push(Crate::new(package, &root)?);
         }
         crates.sort_by(|a, b| a.rel_dir.cmp(&b.rel_dir));
+
+        // Only the dependencies on the crates of the website.
+        let shown: Vec<String> = crates.iter().map(|krate| krate.name.clone()).collect();
+        for krate in &mut crates {
+            krate.dependencies.retain(|dependency| shown.contains(&dependency.name) && dependency.name != krate.name);
+        }
         Ok(Self { root, repository, crates })
+    }
+
+    /// The crates that depend on this one, with how (see [`Dependency`]), sorted by name.
+    pub fn dependents(&self, name: &str) -> Vec<(&Crate, &Dependency)> {
+        self.crates.iter().filter_map(|krate| krate.dependencies.iter().find(|dependency| dependency.name == name).map(|dependency| (krate, dependency))).collect()
     }
 
     pub fn get(&self, name: &str) -> Option<&Crate> {
         self.crates.iter().find(|krate| krate.name == name)
+    }
+
+    /// Where the website is served, with a trailing `/` (see [`config::SITE_URL`](crate::config::SITE_URL)).
+    pub fn pages_url(&self) -> String {
+        if let Some(url) = crate::config::SITE_URL {
+            return format!("{}/", url.trim_end_matches('/'));
+        }
+        match self.repository.strip_prefix("https://github.com/").and_then(|path| path.split_once('/')) {
+            Some((owner, repo)) => format!("https://{}.github.io/{repo}/", owner.to_lowercase()),
+            None => format!("{}/", self.repository),
+        }
     }
 
     /// The url of a file or folder of the repository on its website.
@@ -197,6 +244,23 @@ impl Crate {
             readme: read_file_ignoring_case(dir, "readme.md"),
             website: read_file_ignoring_case(dir, "website.md"),
             items: public_items(root, &dir.join("src")),
+            license: package.license.clone(),
+            dependencies: {
+                let mut dependencies: Vec<Dependency> = Vec::new();
+                for dependency in package.dependencies.iter().filter(|dependency| dependency.kind.as_deref() != Some("build")) {
+                    let dev = dependency.kind.as_deref() == Some("dev");
+                    // A crate can be a dependency and a dev-dependency: the dependency is enough.
+                    match dependencies.iter_mut().find(|other| other.name == dependency.name) {
+                        Some(other) => {
+                            other.dev &= dev;
+                            other.optional &= dependency.optional;
+                        }
+                        None => dependencies.push(Dependency { name: dependency.name.clone(), dev, optional: dependency.optional }),
+                    }
+                }
+                dependencies.sort_by(|a, b| a.name.cmp(&b.name));
+                dependencies
+            },
             loc: rust_files(dir).iter().filter_map(|file| std::fs::read_to_string(file).ok()).map(|source| lines_of_code(&source)).sum(),
             rel_dir,
             examples,

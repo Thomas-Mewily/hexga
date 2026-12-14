@@ -232,6 +232,62 @@ document.querySelectorAll("[data-copy]").forEach((button) =>
   })
 );
 
+// --- Index: the graph of the crates. Pointing at a crate shows what it uses and what uses it, directly or not ---
+const graph = document.getElementById("crate-graph");
+if (graph) {
+  const paths = [...graph.querySelectorAll(".graph-edges path")];
+  const nodes = [...graph.querySelectorAll(".graph-node")];
+  const uses = new Map();
+  const usedBy = new Map();
+  const add = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
+  for (const path of paths) {
+    add(uses, path.dataset.from, path.dataset.to);
+    add(usedBy, path.dataset.to, path.dataset.from);
+  }
+  const closure = (start, map) => {
+    const seen = new Set();
+    const stack = [start];
+    while (stack.length) {
+      for (const next of map.get(stack.pop()) ?? []) {
+        if (!seen.has(next)) { seen.add(next); stack.push(next); }
+      }
+    }
+    return seen;
+  };
+  const marks = ["on", "current", "dep", "dependent", "uses", "used"];
+  const clear = () => {
+    graph.classList.remove("focus");
+    for (const element of [...nodes, ...paths]) element.classList.remove(...marks);
+  };
+  const focus = name => {
+    clear();
+    const deps = closure(name, uses);
+    const dependents = closure(name, usedBy);
+    graph.classList.add("focus");
+    for (const node of nodes) {
+      const other = node.dataset.crate;
+      if (other === name) node.classList.add("on", "current");
+      else if (deps.has(other)) node.classList.add("on", "dep");
+      else if (dependents.has(other)) node.classList.add("on", "dependent");
+    }
+    for (const path of paths) {
+      const { from, to } = path.dataset;
+      if ((from === name || deps.has(from)) && deps.has(to)) path.classList.add("on", "uses");
+      else if ((to === name || dependents.has(to)) && dependents.has(from)) path.classList.add("on", "used");
+    }
+  };
+  for (const node of nodes) {
+    node.addEventListener("mouseenter", () => focus(node.dataset.crate));
+    node.addEventListener("focus", () => focus(node.dataset.crate));
+    node.addEventListener("blur", () => rest());
+  }
+  // `?graph=<crate>`: that crate is shown when no crate is pointed at.
+  const pinned = new URLSearchParams(location.search).get("graph");
+  const rest = () => (pinned ? focus(pinned) : clear());
+  graph.addEventListener("mouseleave", rest);
+  rest();
+}
+
 // Code colors, like VS Code (Dark Modern, Light Modern): the keywords that change the flow have their own color.
 if (window.hljs) {
   hljs.highlightAll();

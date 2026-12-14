@@ -7,10 +7,15 @@
 //! --no-run    Runs no example: only writes the pages again, with what was captured before.
 //! --no-wasm   Doesn't build the visual examples for the browser (faster).
 //! --out DIR   Where to write the website, from the root of the workspace (default: `docs`).
+//! --publish   Then pushes it to the branch `website` of GitHub, replacing it (see [`publish`]).
+//! --force     With --publish: replaces the branch even if it is not a website published by this generator.
 //! ```
+mod build_info;
 mod config;
+mod graph;
 mod html;
 mod markdown;
+mod publish;
 mod run;
 mod workspace;
 
@@ -23,6 +28,8 @@ struct Args {
     run: bool,
     wasm: bool,
     out: String,
+    publish: bool,
+    force: bool,
     /// The crates whose examples are run. Empty: all of them.
     crates: Vec<String>,
 }
@@ -33,6 +40,8 @@ impl Args {
             run: true,
             wasm: true,
             out: config::OUTPUT_DIR.to_owned(),
+            publish: false,
+            force: false,
             crates: Vec::new(),
         };
         let mut iter = std::env::args().skip(1);
@@ -41,8 +50,10 @@ impl Args {
                 "--no-run" => args.run = false,
                 "--no-wasm" => args.wasm = false,
                 "--out" => args.out = iter.next().ok_or("--out needs a folder")?,
+                "--publish" => args.publish = true,
+                "--force" => args.force = true,
                 "-h" | "--help" => {
-                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--out DIR] [CRATE...]]");
+                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--out DIR] [--publish [--force]] [CRATE...]]");
                     std::process::exit(0);
                 }
                 arg if arg.starts_with('-') => return Err(format!("unknown option `{arg}`").into()),
@@ -75,6 +86,9 @@ fn main() -> Result {
 
     write_site(&workspace, &out)?;
     println!("Website written to {}", out.join("index.html").display());
+    if args.publish {
+        publish::publish(&workspace, &out, args.force)?;
+    }
     Ok(())
 }
 
@@ -91,7 +105,8 @@ fn write_site(workspace: &Workspace, out: &Path) -> Result {
     // GitHub Pages: serve the files as they are (Jekyll would hide the ones starting with `_`).
     std::fs::write(out.join(".nojekyll"), "")?;
     let (style, script, search_index) = (include_str!("style.css"), include_str!("site.js"), html::search_index(workspace));
-    html::set_files_version(&[style, script, &search_index]);
+    html::set_site(html::Site::new(workspace, &[style, script, &search_index]));
+    std::fs::write(out.join("favicon.svg"), html::FAVICON)?;
     std::fs::write(out.join("style.css"), style)?;
     std::fs::write(out.join("site.js"), script)?;
     std::fs::write(out.join("search-index.js"), &search_index)?;

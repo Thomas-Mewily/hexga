@@ -9,25 +9,57 @@
 //!     run.html                        the example running in the browser (when it was built for it)
 //!     cover.png                       its screenshot (a visual example)
 //! ```
+use crate::build_info::BuildInfo;
 use crate::config;
+use crate::graph;
 use crate::markdown::{escape, to_html, Links};
 use crate::run::{Capture, RunStatus, COVER, WASM_BG, WASM_JS};
-use crate::workspace::{format_count, Crate, Example, Workspace};
+use crate::workspace::{format_count, Crate, Dependency, Example, Workspace};
 use std::path::Path;
 use std::sync::OnceLock;
 
-/// Added to the urls of `style.css`, `site.js` and `search-index.js`: changes with their content, so a browser
-/// doesn't keep an old version in its cache.
-static FILES_VERSION: OnceLock<String> = OnceLock::new();
+/// What every page needs to know about the website: see [`set_site`].
+pub struct Site {
+    /// Where the website is served, with a trailing `/` (like `https://owner.github.io/repo/`): the link
+    /// previews need absolute urls.
+    pub url: String,
+    /// Added to the urls of `style.css`, `site.js` and `search-index.js`: changes with their content, so a browser
+    /// doesn't keep an old version in its cache.
+    pub files_version: String,
+    /// The license of the workspace, for the footer.
+    pub license: Option<String>,
+    pub repository: String,
+    pub build: BuildInfo,
+}
 
-/// See [`FILES_VERSION`]. Call it before writing the pages.
-pub fn set_files_version(files: &[&str]) {
-    // FNV-1a.
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for byte in files.iter().flat_map(|file| file.bytes()) {
-        hash = (hash ^ byte as u64).wrapping_mul(0x100000001b3);
+static SITE: OnceLock<Site> = OnceLock::new();
+
+impl Site {
+    /// `files`: the content of `style.css`, `site.js` and `search-index.js`, for [`Site::files_version`].
+    pub fn new(workspace: &Workspace, files: &[&str]) -> Self {
+        // FNV-1a.
+        let mut hash: u64 = 0xcbf29ce484222325;
+        for byte in files.iter().flat_map(|file| file.bytes()) {
+            hash = (hash ^ byte as u64).wrapping_mul(0x100000001b3);
+        }
+        let license = workspace.get(config::CRATE_PREFIX).or(workspace.crates.first()).and_then(|krate| krate.license.clone());
+        Self {
+            url: workspace.pages_url(),
+            files_version: format!("{:x}", hash & 0xffff_ffff),
+            license,
+            repository: workspace.repository.clone(),
+            build: BuildInfo::now(&workspace.root),
+        }
     }
-    let _ = FILES_VERSION.set(format!("{:x}", hash & 0xffff_ffff));
+}
+
+/// Call it before writing the pages.
+pub fn set_site(site: Site) {
+    let _ = SITE.set(site);
+}
+
+fn site() -> &'static Site {
+    SITE.get().expect("html::set_site was not called")
 }
 
 /// What is known about an example on the website.
@@ -73,15 +105,59 @@ impl CrateView<'_> {
     }
 }
 
+/// What a link to a page shows in a chat or on a social network (its Open Graph tags).
+struct Preview<'a> {
+    description: &'a str,
+    /// The page, from the root of the website (`hexga_math/`).
+    path: String,
+    /// An image, from the root of the website.
+    image: Option<String>,
+}
+
+/// The icon of the website, in its tabs.
+pub const FAVICON: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#7c3aed"/><path d="M10 8v16M22 8v16M10 16h12" stroke="#fff" stroke-width="4" fill="none"/></svg>"##;
+
 /// A whole page. `root`: the url of the root of the website from this page (`../`...).
-fn page(title: &str, root: &str, body_class: &str, body: &str) -> String {
+fn page(title: &str, root: &str, body_class: &str, preview: &Preview<'_>, body: &str) -> String {
+    let site = site();
+    let url = format!("{}{}", site.url, preview.path);
+    let mut meta = format!(
+        r#"<meta name="description" content="{description}">
+<meta property="og:site_name" content="{site_title}">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{description}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{url}">
+<link rel="canonical" href="{url}">"#,
+        title = escape(title),
+        description = escape(preview.description),
+        site_title = escape(config::SITE_TITLE),
+        url = escape(&url),
+    );
+    meta += &match &preview.image {
+        Some(image) => format!(
+            r#"
+<meta property="og:image" content="{0}">
+<meta property="og:image:width" content="{1}">
+<meta property="og:image:height" content="{2}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{0}">"#,
+            escape(&format!("{}{image}", site.url)),
+            config::SCREENSHOT_SIZE.0,
+            config::SCREENSHOT_SIZE.1,
+        ),
+        None => "\n<meta name=\"twitter:card\" content=\"summary\">".to_owned(),
+    };
     format!(
-        r#"<!DOCTYPE html>
+        r##"<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
+{meta}
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
 <script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
 <link rel="stylesheet" href="{root}style.css?v={version}">
 </head>
@@ -92,10 +168,34 @@ fn page(title: &str, root: &str, body_class: &str, body: &str) -> String {
 <script src="{root}site.js?v={version}"></script>
 </body>
 </html>
-"#,
+"##,
         title = escape(title),
-        version = FILES_VERSION.get().map_or("", String::as_str),
+        version = site.files_version,
     )
+}
+
+/// At the bottom of a page: the license, and when and from what the website was built.
+fn footer(license: Option<&str>) -> String {
+    let site = site();
+    let build = &site.build;
+    let mut parts = Vec::new();
+    if let Some(license) = license.or(site.license.as_deref()) {
+        parts.push(format!(r#"License: <a href="{}/tree/{}#license">{}</a>"#, escape(&site.repository), config::BRANCH, escape(license)));
+    }
+    let mut built = format!("Built on {}", escape(&build.date));
+    if let (Some(commit), Some(short)) = (&build.commit, build.short_commit()) {
+        built += &format!(r#" from <a href="{}/commit/{commit}"><code>{short}</code></a>"#, escape(&site.repository));
+        if let Some(branch) = &build.branch {
+            built += &format!(" ({})", escape(branch));
+        }
+        if build.local_changes {
+            built += r#" <span title="The workspace had changes that were not committed">with local changes</span>"#;
+        }
+    }
+    parts.push(built);
+    parts.push(format!(r#"<a href="{}/tree/{}/hexga_website_generator">Made by hexga_website_generator</a>"#, escape(&site.repository), config::BRANCH));
+    let parts: Vec<String> = parts.into_iter().map(|part| format!("<span>{part}</span>")).collect();
+    format!(r#"<footer class="site-footer">{}</footer>"#, parts.join(r#"<span class="dot">·</span>"#))
 }
 
 /// `links`: the buttons at the top right (label, url), before the theme button.
@@ -227,13 +327,22 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
         body += "</div>";
     }
 
+    body += &format!(
+        r#"<section class="relations-graph" id="graph"><h2 class="group-title">How the crates relate</h2><p class="muted">Each crate uses the crates below it (without its <code>[dev-dependencies]</code>, and without the dependencies implied by another one). Point at a crate to see <span class="legend-uses">what it uses</span> and <span class="legend-used">what uses it</span>.</p><div class="graph-scroll">{}</div></section>"#,
+        graph::svg(workspace, "", hue_style)
+    );
+
     if let Some(readme) = root_readme {
         let local = |path: &str| local_link(workspace, "", path);
         let links = Links { workspace, base_dir: "", local: &local };
         body += &format!(r#"<section class="markdown readme">{}</section>"#, to_html(readme, &links));
     }
     body += "</main>";
-    page(config::SITE_TITLE, "", "index-page", &body)
+    body += &footer(None);
+    let description = workspace.get(config::CRATE_PREFIX).map_or(String::new(), |krate| krate.description.clone());
+    let description = format!("{} crates, {} examples. {description}", crates.len(), example_count);
+    let image = crates.iter().find_map(|view| view.cover().map(|cover| format!("{}/{cover}", view.krate.name)));
+    page(config::SITE_TITLE, "", "index-page", &Preview { description: description.trim(), path: String::new(), image }, &body)
 }
 
 /// The tags of a crate: a click on one shows the other crates with this tag (see `site.js`).
@@ -323,6 +432,10 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
     if krate.website.is_some() {
         tabs.push(("website", "More".to_owned()));
     }
+    let dependents = workspace.dependents(&krate.name);
+    if !krate.dependencies.is_empty() || !dependents.is_empty() {
+        tabs.push(("relations", "Relations".to_owned()));
+    }
     body += r#"<nav class="tabs">"#;
     for (id, label) in &tabs {
         body += &format!(r##"<a href="#{id}">{label}</a>"##);
@@ -346,11 +459,51 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
     if let Some(website) = &krate.website {
         body += &format!(r#"<section id="website" class="markdown">{}</section>"#, to_html(website, &links));
     }
+    if !krate.dependencies.is_empty() || !dependents.is_empty() {
+        body += &relations(workspace, krate, &dependents);
+    }
+    body += &footer(krate.license.as_deref());
     body += "</main></div>";
 
     // The page of an example, opened over this one (see `site.js`).
     body += r#"<div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>"#;
-    page(&format!("{} · {}", krate.name, config::SITE_TITLE), "../", "crate-page", &body)
+    let preview = Preview { description: &krate.description, path: format!("{}/", krate.name), image: view.cover().map(|cover| format!("{}/{cover}", krate.name)) };
+    page(&format!("{} · {}", krate.name, config::SITE_TITLE), "../", "crate-page", &preview, &body)
+}
+
+/// The crates of the website a crate uses, and the ones that use it.
+fn relations(workspace: &Workspace, krate: &Crate, dependents: &[(&Crate, &Dependency)]) -> String {
+    let item = |other: &Crate, dependency: &Dependency| {
+        let mut notes = String::new();
+        if dependency.optional {
+            notes += r#"<span class="badge muted" title="Behind a feature">optional</span>"#;
+        }
+        format!(
+            r#"<a class="tag-crate" href="../{name}/"{hue}><span><b>{name}</b>{notes}</span>{loc}<span class="description">{description}</span></a>"#,
+            name = escape(&other.name),
+            hue = other.keywords.first().map_or(String::new(), |tag| hue_style(tag)),
+            loc = loc_text(other.loc),
+            description = escape(&other.description),
+        )
+    };
+    let list = |title: &str, help: &str, items: Vec<String>| {
+        if items.is_empty() {
+            return String::new();
+        }
+        format!(r#"<h3>{title} <span class="count">{}</span></h3><p class="muted">{help}</p><div class="tag-crates">{}</div>"#, items.len(), items.concat())
+    };
+    let uses = |dev: bool| -> Vec<String> {
+        krate.dependencies.iter().filter(|dependency| dependency.dev == dev).filter_map(|dependency| workspace.get(&dependency.name).map(|other| item(other, dependency))).collect()
+    };
+    let used_by = |dev: bool| -> Vec<String> { dependents.iter().filter(|(_, dependency)| dependency.dev == dev).map(|(other, dependency)| item(other, dependency)).collect() };
+
+    let mut html = r#"<section id="relations"><h2>Relations</h2>"#.to_owned();
+    html += &list("Uses", "The crates of Hexga it depends on.", uses(false));
+    html += &list("Used by", "The crates of Hexga that depend on it.", used_by(false));
+    html += &list("Uses in its examples and tests", "Its <code>[dev-dependencies]</code>.", uses(true));
+    html += &list("Used in the examples and tests of", "The crates that have it in their <code>[dev-dependencies]</code>.", used_by(true));
+    html += &format!(r#"<p><a href="../?graph={}#graph">See how all the crates relate</a></p></section>"#, url_encode(&krate.name));
+    html
 }
 
 fn example_card(view: &ExampleView<'_>) -> String {
@@ -433,7 +586,12 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         format!(r#"<div class="console"><div class="console-head"><span>Console output</span><span>{}</span></div><pre>{}</pre></div>"#, escape(&status), escape(output))
     };
     body += "</section></main>";
-    page(&format!("{} · {} · {}", example.name, krate.name, config::SITE_TITLE), "../../../", "example-page", &body)
+    let summary = example.summary();
+    let description = if summary.is_empty() { format!("An example of {}.", krate.name) } else { summary };
+    let path = format!("{}/examples/{}/", krate.name, example.name);
+    let image = example_view.has_cover.then(|| format!("{path}{COVER}"));
+    let preview = Preview { description: &description, path, image };
+    page(&format!("{} · {} · {}", example.name, krate.name, config::SITE_TITLE), "../../../", "example-page", &preview, &body)
 }
 
 /// The page that runs an example built for the browser, shown in the example page.

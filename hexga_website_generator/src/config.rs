@@ -18,6 +18,18 @@ pub const OUTPUT_DIR: &str = "docs";
 /// The branch of the repository that the links to the source code point to.
 pub const BRANCH: &str = "main";
 
+/// Where the website is served, with a trailing `/`: the link previews need absolute urls. `None`: its GitHub Pages
+/// url, from the `repository` of the workspace (`https://github.com/owner/repo` → `https://owner.github.io/repo/`).
+pub const SITE_URL: Option<&str> = None;
+
+/// `--publish` replaces this branch of [`PUBLISH_REMOTE`] with the website, as a single commit without history.
+///
+/// GitHub Pages serves it with Settings > Pages > Deploy from a branch > this branch, `/ (root)`.
+pub const PUBLISH_BRANCH: &str = "website";
+
+/// The git remote that `--publish` pushes to.
+pub const PUBLISH_REMOTE: &str = "origin";
+
 /// The title of the website.
 pub const SITE_TITLE: &str = "Hexga";
 

@@ -262,6 +262,46 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .topbar .search { max-width: 360px }
 #theme-toggle { font-size: 15px }
 
+/* Relations (crate page) */
+#relations h3 { margin: 24px 0 2px; font-size: 15px }
+#relations h3 .count { color: var(--text-soft); font: 12px var(--mono) }
+#relations > p.muted { margin: 0 0 8px; font-size: 13px }
+#relations .tag-crates { border: 1px solid var(--border); border-bottom: 0; background: var(--bg-soft) }
+.tag-crate .badge { margin-left: 8px; vertical-align: 1px }
+.tag-crate[style] b { color: hsl(var(--hue) 70% 72%) }
+[data-theme="light"] .tag-crate[style] b { color: hsl(var(--hue) 60% 36%) }
+
+/* How the crates relate (index) */
+.relations-graph { margin-top: 36px }
+.relations-graph > p { margin: 0 0 12px; font-size: 13.5px }
+.legend-uses { color: var(--accent) }
+.legend-used { color: var(--c-type) }
+.graph-scroll { overflow-x: auto; padding: 12px; border: 1px solid var(--border); background: var(--bg-soft) }
+.graph { display: block; margin: 0 auto; font: 12px var(--mono) }
+.graph-edges path { fill: none; stroke: var(--border-strong); stroke-width: 1.2; transition: opacity .12s, stroke .12s }
+.graph-node { cursor: pointer }
+.graph-node rect { fill: var(--bg-card); stroke: var(--border-strong); transition: opacity .12s }
+.graph-node text { fill: var(--text); text-anchor: middle; transition: opacity .12s }
+.graph-node[style] rect { fill: hsl(var(--hue) 28% 15%); stroke: hsl(var(--hue) 28% 28%) }
+.graph-node[style] text { fill: hsl(var(--hue) 70% 78%) }
+[data-theme="light"] .graph-node[style] rect { fill: hsl(var(--hue) 60% 95%); stroke: hsl(var(--hue) 40% 80%) }
+[data-theme="light"] .graph-node[style] text { fill: hsl(var(--hue) 60% 30%) }
+.graph.focus .graph-node:not(.on) rect, .graph.focus .graph-node:not(.on) text { opacity: .25 }
+.graph.focus .graph-edges path:not(.on) { opacity: .12 }
+.graph .graph-edges path.uses { stroke: var(--accent); stroke-width: 1.8 }
+.graph .graph-edges path.used { stroke: var(--c-type); stroke-width: 1.8 }
+.graph .graph-node.current rect { stroke: var(--text-strong); stroke-width: 2 }
+.graph .graph-node.dep rect { stroke: var(--accent); stroke-width: 1.5 }
+.graph .graph-node.dependent rect { stroke: var(--c-type); stroke-width: 1.5 }
+
+/* Footer */
+.site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 18px 24px; border-top: 1px solid var(--border); color: var(--text-soft); font-size: 12.5px }
+.site-footer a { color: var(--text-soft); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px }
+.site-footer a:hover { color: var(--accent) }
+.site-footer code { font-size: 12px }
+.site-footer .dot { opacity: .6 }
+.content .site-footer { justify-content: flex-start; margin-top: 56px; padding: 16px 0 0 }
+
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr }
   .sidebar { display: none }
