@@ -67,6 +67,8 @@ pub struct Crate {
     pub readme: Option<String>,
     /// `website.md`: shown on the website only.
     pub website: Option<String>,
+    /// `icon.png`, next to its readme: shown on its card.
+    pub icon: Option<std::path::PathBuf>,
     pub examples: Vec<Example>,
     /// Its public mods, traits, types and functions, for the search.
     pub items: Vec<Item>,
@@ -75,6 +77,8 @@ pub struct Crate {
     pub license: Option<String>,
     /// The crates of the website it depends on, sorted by name.
     pub dependencies: Vec<Dependency>,
+    /// The crates outside of the website it depends on (`serde`...), without the `[dev-dependencies]`, sorted by name.
+    pub external: Vec<String>,
 }
 
 /// A dependency of a crate on another crate of the website.
@@ -161,6 +165,7 @@ impl Workspace {
         // Only the dependencies on the crates of the website.
         let shown: Vec<String> = crates.iter().map(|krate| krate.name.clone()).collect();
         for krate in &mut crates {
+            krate.external = krate.dependencies.iter().filter(|dependency| !dependency.dev && !shown.contains(&dependency.name)).map(|dependency| dependency.name.clone()).collect();
             krate.dependencies.retain(|dependency| shown.contains(&dependency.name) && dependency.name != krate.name);
         }
         Ok(Self { root, repository, crates })
@@ -243,6 +248,7 @@ impl Crate {
             group: group.into_iter().collect(),
             readme: read_file_ignoring_case(dir, "readme.md"),
             website: read_file_ignoring_case(dir, "website.md"),
+            icon: Some(dir.join("icon.png")).filter(|icon| icon.is_file()),
             items: public_items(root, &dir.join("src")),
             license: package.license.clone(),
             dependencies: {
@@ -261,6 +267,7 @@ impl Crate {
                 dependencies.sort_by(|a, b| a.name.cmp(&b.name));
                 dependencies
             },
+            external: Vec::new(),
             loc: rust_files(dir).iter().filter_map(|file| std::fs::read_to_string(file).ok()).map(|source| lines_of_code(&source)).sum(),
             rel_dir,
             examples,

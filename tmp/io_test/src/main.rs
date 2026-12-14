@@ -1,5 +1,11 @@
 use hexga::prelude::*;
+    type T=i32;
+    const N:usize=0;
 
+fn _f() -> [T;N]
+{
+    todo!();
+}
 
 fn main()
 {
@@ -11,4 +17,11 @@ fn main()
     let s = readme.to_ron().unwrap();
     info!("{}", &s);
     println!("{}", s);
+
+    type T=i32;
+    const N:usize=0;
+
+    let _ : [T;N] = [];
+
+    map_on!(i32, );
 }

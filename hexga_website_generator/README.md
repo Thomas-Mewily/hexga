@@ -11,30 +11,32 @@ browser, its screenshot or its output), a search, and a dark / light theme.
 ## Commands
 
 ```bash
-# Generate everything: builds and runs every example (screenshots, browser builds)
-cargo run -p hexga_website_generator
+# Local. Generate everything: builds and runs every example (screenshots, browser builds)
+cargo run -p hexga_website_generator --release
 
-# Only rewrite the pages, without running anything (after editing a readme or the style)
-cargo run -p hexga_website_generator -- --no-run
-
-# Only run the examples of some crates (the others keep their last capture)
-cargo run -p hexga_website_generator -- hexga_engine hexga_io
-
-# Faster: don't build the examples for the browser
-cargo run -p hexga_website_generator -- --no-wasm
-
-# Generate everything, then publish it on GitHub Pages (pushes the `gh-pages` branch)
-cargo run -p hexga_website_generator -- --publish
-
-# Publish the pages again, with what was captured before
-cargo run -p hexga_website_generator -- --no-run --publish
-
-# Publish even if the `gh-pages` branch holds something else than the website (it is lost)
-cargo run -p hexga_website_generator -- --publish --force
-
+# Publish: Generate everything, then publish it on GitHub Pages (pushes the `gh-pages` branch)
+cargo run -p hexga_website_generator --release -- --publish
 
 # To test locally the website, use a local dev server, like
 npx serve 
+
+
+# other:
+
+# Only rewrite the pages, without running anything (after editing a readme or the style)
+cargo run -p hexga_website_generator --release -- --no-run
+
+# Only run the examples of some crates (the others keep their last capture)
+cargo run -p hexga_website_generator --release -- hexga_engine hexga_io
+
+# Faster: don't build the examples for the browser
+cargo run -p hexga_website_generator --release -- --no-wasm
+
+# Publish the pages again, with what was captured before
+cargo run -p hexga_website_generator --release -- --no-run --publish
+
+# Publish even if the `gh-pages` branch holds something else than the website (it is lost)
+cargo run -p hexga_website_generator --release -- --publish --force
 ```
 
 | Option | |

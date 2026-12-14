@@ -170,7 +170,8 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<
       }
       // A group without a crate of the tag is hidden, with its title.
       grid.hidden = shown === 0;
-      if (grid.previousElementSibling?.classList.contains("group-title")) grid.previousElementSibling.hidden = shown === 0;
+      const fold = grid.closest("details.fold");
+      if (fold) fold.hidden = shown === 0;
       count += shown;
     }
     document.getElementById("tag-filter-name").textContent = tag;
@@ -191,7 +192,7 @@ document.querySelectorAll("button.tag[data-tag]").forEach((button) =>
   })
 );
 
-// --- Index: sort the crates by lines of code, examples or name (biggest first by default), in each group ---
+// --- Index: sort the crates by lines of code, examples, name or randomly (biggest first by default), in each group ---
 {
   const bar = document.getElementById("sort-bar");
   if (bar) {
@@ -213,6 +214,8 @@ document.querySelectorAll("button.tag[data-tag]").forEach((button) =>
         // A new key starts with its natural order: the biggest first, or A to Z.
         if (button.dataset.sort !== key) descending = button.dataset.sort !== "name";
         key = button.dataset.sort;
+        // Random: a new order on every click.
+        if (key === "random") document.querySelectorAll(".grid.sortable > *").forEach((card) => (card.dataset.random = Math.random()));
         sort();
       })
     );
@@ -233,8 +236,7 @@ document.querySelectorAll("[data-copy]").forEach((button) =>
 );
 
 // --- Index: the graph of the crates. Pointing at a crate shows what it uses and what uses it, directly or not ---
-const graph = document.getElementById("crate-graph");
-if (graph) {
+for (const graph of document.querySelectorAll("svg.graph")) {
   const paths = [...graph.querySelectorAll(".graph-edges path")];
   const nodes = [...graph.querySelectorAll(".graph-node")];
   const uses = new Map();
@@ -286,6 +288,17 @@ if (graph) {
   const rest = () => (pinned ? focus(pinned) : clear());
   graph.addEventListener("mouseleave", rest);
   rest();
+}
+
+// --- Index: the external dependencies (`serde`...) in the graph, hidden by default ---
+{
+  const toggle = document.getElementById("graph-external");
+  const [inner, outer] = [document.getElementById("crate-graph"), document.getElementById("crate-graph-external")];
+  if (toggle && inner && outer) {
+    const show = () => { inner.hidden = toggle.checked; outer.hidden = !toggle.checked; };
+    toggle.addEventListener("change", show);
+    show();
+  }
 }
 
 // Code colors, like VS Code (Dark Modern, Light Modern): the keywords that change the flow have their own color.
@@ -371,6 +384,15 @@ if (document.body.classList.contains("example-page")) {
     else location.href = "../" + encodeURIComponent(name) + "/";
   });
 
+  // The sections of the home page fold: click their title. Kept between visits.
+  for (const section of document.querySelectorAll("details.fold[data-fold]")) {
+    // Selecting the text of the title doesn't fold the section.
+    section.querySelector(":scope > summary")?.addEventListener("click", (event) => { if (String(getSelection())) event.preventDefault(); });
+    const key = "hexga-fold-" + section.dataset.fold;
+    if (localStorage.getItem(key) === "closed") section.open = false;
+    section.addEventListener("toggle", () => localStorage.setItem(key, section.open ? "open" : "closed"));
+  }
+
   // The splitter between the source and the example: drag it to resize the example.
   const split = document.getElementById("split");
   const splitter = document.getElementById("splitter");
@@ -395,6 +417,52 @@ if (document.body.classList.contains("example-page")) {
 
   const run = document.getElementById("run");
   if (run) {
+    // The size of the example: it fills the pane, or has the size the corner was dragged to (like a window), kept between
+    // pages. Double-click the corner to fill the pane again.
+    const runPane = document.getElementById("run-pane");
+    const runFrame = document.getElementById("run-frame");
+    const runResize = document.getElementById("run-resize");
+    const setRunSize = (size) => {
+      runPane.classList.toggle("sized", !!size);
+      if (size) {
+        runFrame.style.setProperty("--run-width", size[0] + "px");
+        runFrame.style.setProperty("--run-height", size[1] + "px");
+        runResize.title = `${size[0]} × ${size[1]}: drag to resize the example, double-click to fill`;
+      } else {
+        runResize.title = "Drag to resize the example, double-click to fill";
+      }
+      localStorage.setItem("hexga-run-size", size ? size.join("x") : "fill");
+    };
+    if (runPane && runFrame && runResize) {
+      const saved = /^(\d+)x(\d+)$/.exec(localStorage.getItem("hexga-run-size") ?? "");
+      // Not resizable by default: the button next to the profiler turns it on (and fills the pane again when off).
+      const resizeToggle = document.getElementById("resize-toggle");
+      const setResizable = (on) => {
+        runPane.classList.toggle("resizable", on);
+        resizeToggle?.classList.toggle("active", on);
+        localStorage.setItem("hexga-run-resizable", on ? "1" : "0");
+        if (!on) runPane.classList.remove("sized");
+        else if (saved) setRunSize([+saved[1], +saved[2]]);
+      };
+      resizeToggle?.addEventListener("click", () => setResizable(!runPane.classList.contains("resizable")));
+      setResizable(localStorage.getItem("hexga-run-resizable") === "1");
+      runResize.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        runResize.setPointerCapture(event.pointerId);
+        const start = runFrame.getBoundingClientRect();
+        const [x, y] = [event.clientX, event.clientY];
+        // The example doesn't take the pointer while resizing.
+        runPane.classList.add("resizing-run");
+        const move = (event) => setRunSize([Math.max(160, Math.round(start.width + event.clientX - x)), Math.max(120, Math.round(start.height + event.clientY - y))]);
+        runResize.addEventListener("pointermove", move);
+        runResize.addEventListener("pointerup", () => {
+          runResize.removeEventListener("pointermove", move);
+          runPane.classList.remove("resizing-run");
+          run.focus();
+        }, { once: true });
+      });
+      runResize.addEventListener("dblclick", () => setRunSize(null));
+    }
     const pause = document.getElementById("pause");
     const logToggle = document.getElementById("log-toggle");
     const profilerToggle = document.getElementById("profiler-toggle");
@@ -442,6 +510,8 @@ if (document.body.classList.contains("example-page")) {
       const page = run.contentWindow;
       (page.hexgaLogs ?? []).forEach(appendLog);
       page.addEventListener("hexga-log", (event) => appendLog(event.detail));
+      // A click on the PAUSED label of the example resumes it.
+      page.addEventListener("hexga-resume", () => setPaused(false));
       setPaused(false);
       run.focus();
     });

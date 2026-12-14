@@ -295,7 +295,7 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     body += &format!(
         r#"<section class="hero"><h1>{}</h1><p class="lead">{} crates · {} examples · {} lines of code</p></section>
 <div class="tag-filter" id="tag-filter" hidden>Crates tagged <span class="tag" id="tag-filter-name"></span><span id="tag-filter-count"></span><a class="button small" href="./">✕ Show all the crates</a></div>
-<div class="sort-bar" id="sort-bar"><span>Sort by</span><button class="button small active" data-sort="loc">Lines of code</button><button class="button small" data-sort="examples">Examples</button><button class="button small" data-sort="name">Name</button><button class="button small" id="sort-direction" title="Ascending or descending">↓ Descending</button></div>"#,
+<div class="sort-bar" id="sort-bar"><span>Sort by</span><button class="button small active" data-sort="loc">Lines of code</button><button class="button small" data-sort="examples">Examples</button><button class="button small" data-sort="name">Name</button><button class="button small" data-sort="random" title="Click again to shuffle again">Random</button><button class="button small" id="sort-direction" title="Ascending or descending">↓ Descending</button></div>"#,
         escape(config::SITE_TITLE),
         crates.len(),
         example_count,
@@ -305,15 +305,20 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     for (group, mut list) in groups(crates) {
         // The default order, also without JavaScript: the biggest first (see `site.js` for the others).
         list.sort_by(|a, b| b.krate.loc.cmp(&a.krate.loc).then_with(|| a.krate.name.cmp(&b.krate.name)));
-        body += &format!(r#"<h2 class="group-title">{}</h2><div class="grid sortable">"#, escape(group));
+        body += &format!(r#"<details class="fold" data-fold="{0}" open><summary class="group-title"><h2>{0}</h2></summary><div class="grid sortable">"#, escape(group));
         for view in list {
             let krate = view.krate;
             let thumb = match view.cover() {
                 Some(cover) => format!(r#"<img class="thumb" src="{}/{cover}" alt="" loading="lazy">"#, krate.name),
-                None => format!(r#"<div class="thumb thumb-name"{}>{}</div>"#, krate.keywords.first().map_or(String::new(), |tag| hue_style(tag)), escape(krate.name.trim_start_matches("hexga_"))),
+                None => format!(
+                    r#"<div class="thumb thumb-name"{}><span>{}</span>{}</div>"#,
+                    krate.keywords.first().map_or(String::new(), |tag| hue_style(tag)),
+                    escape(krate.name.trim_start_matches("hexga_")),
+                    if krate.icon.is_some() { format!(r#"<img class="crate-icon" src="{}/icon.png" alt="" loading="lazy">"#, krate.name) } else { String::new() },
+                ),
             };
             body += &format!(
-                r#"<a class="card" href="{name}/" data-name="{name}" data-loc="{loc}" data-examples="{examples}" data-tags="{tags}">{thumb}<div class="card-body"><h3>{name}</h3><p>{description}</p><div class="meta">v{version} · {examples} example{s}<br>{loc_text}</div></div></a>"#,
+                r#"<a class="card" href="{name}/" title="{name}: {description}" data-name="{name}" data-loc="{loc}" data-examples="{examples}" data-tags="{tags}">{thumb}<div class="card-body"><h3>{name}</h3><p>{description}</p><div class="meta">v{version} · {examples} example{s}<br>{loc_text}</div></div></a>"#,
                 name = escape(&krate.name),
                 loc = krate.loc,
                 tags = escape(&krate.keywords.join("|")),
@@ -324,12 +329,13 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
                 s = if view.examples.len() == 1 { "" } else { "s" },
             );
         }
-        body += "</div>";
+        body += "</div></details>";
     }
 
     body += &format!(
-        r#"<section class="relations-graph" id="graph"><h2 class="group-title">How the crates relate</h2><p class="muted">Each crate uses the crates below it (without its <code>[dev-dependencies]</code>, and without the dependencies implied by another one). Point at a crate to see <span class="legend-uses">what it uses</span> and <span class="legend-used">what uses it</span>.</p><div class="graph-scroll">{}</div></section>"#,
-        graph::svg(workspace, "", hue_style)
+        r#"<details class="fold relations-graph" id="graph" data-fold="graph" open><summary class="group-title"><h2>How the crates relate</h2></summary><p class="muted">Each crate uses the crates below it (without its <code>[dev-dependencies]</code>, and without the dependencies implied by another one). Point at a crate to see <span class="legend-uses">what it uses</span> and <span class="legend-used">what uses it</span>.</p><label class="graph-option"><input type="checkbox" id="graph-external"> Show the external dependencies (<code>serde</code>...)</label><div class="graph-scroll">{}{}</div></details>"#,
+        graph::svg(workspace, "", false, hue_style),
+        graph::svg(workspace, "", true, hue_style)
     );
 
     if let Some(readme) = root_readme {
@@ -533,7 +539,7 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         options += &format!(r#"<option value="{0}"{selected}>{0}</option>"#, escape(&other.example.name));
     }
     let run_actions = if example_view.runs_in_browser {
-        (r#"<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button></div>"#, r##"<button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span>"##)
+        (r#"<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button></div>"#, r##"<button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span>"##)
     } else {
         ("", "")
     };
@@ -565,7 +571,7 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
     let capture = &example_view.capture;
     body += &if example_view.runs_in_browser {
         format!(
-            r#"<iframe id="run" src="run.html" title="{}" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe>
+            r#"<div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="{}" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div>
 <div class="panel" id="log-panel" hidden><div class="panel-head"><span>Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
 <div class="panel panel-full" id="profiler-panel" hidden><div class="panel-head"><span>Profiler</span><span class="spacer"></span><button class="button small" id="profiler-refresh">Refresh</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="profiler-frame" title="Profiler"></iframe></div>"#,
             escape(&example.name)
@@ -610,7 +616,8 @@ pub fn run_page(example: &Example) -> String {
   canvas {{ display: block; width: 100vw; height: 100vh; outline: none }}
   #title {{ position: fixed; top: 0; left: 0; max-width: 100%; box-sizing: border-box; padding: 4px 8px; font: 13px "Cascadia Code", Consolas, monospace; color: #fff; background: #000a; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }}
   #title:empty {{ display: none }}
-  #paused {{ display: none; position: fixed; right: 8px; top: 8px; padding: 4px 10px; font: 600 12px system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: #7c3aed; pointer-events: none }}
+  #paused {{ display: none; position: fixed; right: 8px; top: 8px; padding: 4px 10px; font: 600 12px system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: #7c3aed; cursor: pointer; user-select: none }}
+  #paused:hover {{ background: #8b4cf6 }}
   body.paused #paused {{ display: block }}
   #error {{ display: none; position: fixed; inset: 0; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 24px; color: #ccc; font: 14px system-ui, sans-serif; text-align: center; background: #181818 }}
   #error img {{ max-width: 80%; max-height: 60%; opacity: .4 }}
@@ -619,7 +626,7 @@ pub fn run_page(example: &Example) -> String {
 </head>
 <body>
   <div id="title"></div>
-  <div id="paused">PAUSED</div>
+  <div id="paused" title="Click to resume">PAUSED ▶</div>
   <div id="error"><img src="{COVER}" alt=""><p>This example stopped in the browser.</p><code id="error-message"></code></div>
   <script>
     // Shows why the example stopped, over it.
@@ -684,6 +691,11 @@ pub fn run_page(example: &Example) -> String {
       paused = pause;
       document.body.classList.toggle("paused", pause);
     }};
+    // A click on the label resumes: the page of the example is told, to update its Pause button.
+    document.getElementById("paused").addEventListener("click", () => {{
+      window.hexgaSetPaused(false);
+      window.dispatchEvent(new CustomEvent("hexga-resume"));
+    }});
   </script>
   <script type="module">
     // On the web, the window title is stored in the canvas `alt` attribute.

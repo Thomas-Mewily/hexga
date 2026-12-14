@@ -14,13 +14,39 @@ const GAP_Y: usize = 34;
 const MARGIN: usize = 4;
 
 /// The svg of the graph, with the crate pages at `root` (see `site.js` for its highlighting).
-pub fn svg(workspace: &Workspace, root: &str, hue_style: impl Fn(&str) -> String) -> String {
-    let crates = &workspace.crates;
+/// With `external`: also the crates outside of the website (`serde`...), linked to crates.io.
+pub fn svg(workspace: &Workspace, root: &str, external: bool, hue_style: impl Fn(&str) -> String) -> String {
+    struct Node {
+        name: String,
+        description: String,
+        keyword: Option<String>,
+        href: String,
+        external: bool,
+    }
+    let mut crates: Vec<Node> = workspace
+        .crates
+        .iter()
+        .map(|krate| Node { name: krate.name.clone(), description: krate.description.clone(), keyword: krate.keywords.first().cloned(), href: format!("{root}{}/", krate.name), external: false })
+        .collect();
+    if external {
+        let names: BTreeSet<&String> = workspace.crates.iter().flat_map(|krate| &krate.external).collect();
+        crates.extend(names.into_iter().map(|name| Node { name: name.clone(), description: "outside of this website".into(), keyword: None, href: format!("https://crates.io/crates/{name}"), external: true }));
+    }
+    let crates = &crates;
     let count = crates.len();
     let index_of = |name: &str| crates.iter().position(|krate| krate.name == name);
-    let uses: Vec<Vec<usize>> = crates
-        .iter()
-        .map(|krate| krate.dependencies.iter().filter(|dependency| !dependency.dev).filter_map(|dependency| index_of(&dependency.name)).collect())
+    let uses: Vec<Vec<usize>> = (0..count)
+        .map(|node| match workspace.crates.get(node) {
+            Some(krate) => krate
+                .dependencies
+                .iter()
+                .filter(|dependency| !dependency.dev)
+                .map(|dependency| &dependency.name)
+                .chain(krate.external.iter().filter(|_| external))
+                .filter_map(|name| index_of(name))
+                .collect(),
+            None => Vec::new(),
+        })
         .collect();
 
     // What each crate uses, directly or not.
@@ -118,7 +144,8 @@ pub fn svg(workspace: &Workspace, root: &str, hue_style: impl Fn(&str) -> String
         }
     }
 
-    let mut svg = format!(r#"<svg class="graph" id="crate-graph" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="The dependencies between the crates">"#);
+    let id = if external { "crate-graph-external" } else { "crate-graph" };
+    let mut svg = format!(r#"<svg class="graph" id="{id}" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="The dependencies between the crates">"#);
     svg += r#"<g class="graph-edges">"#;
     for &(from, to) in &edges {
         // From the top of the crate used, to the bottom of the crate that uses it.
@@ -133,9 +160,11 @@ pub fn svg(workspace: &Workspace, root: &str, hue_style: impl Fn(&str) -> String
     }
     svg += r#"</g><g class="graph-nodes">"#;
     for (node, krate) in crates.iter().enumerate() {
-        let hue = krate.keywords.first().map_or(String::new(), |tag| hue_style(tag));
+        let hue = krate.keyword.as_deref().map_or(String::new(), |tag| hue_style(tag));
+        let (class, target) = if krate.external { ("graph-node external", r#" target="_blank" rel="noopener""#) } else { ("graph-node", "") };
         svg += &format!(
-            r#"<a class="graph-node" href="{root}{name}/" data-crate="{name}"{hue}><title>{name}: {description}</title><rect x="{x}" y="{y}" width="{NODE_WIDTH}" height="{NODE_HEIGHT}"/><text x="{text_x}" y="{text_y}">{label}</text></a>"#,
+            r#"<a class="{class}" href="{href}"{target} data-crate="{name}"{hue}><title>{name}: {description}</title><rect x="{x}" y="{y}" width="{NODE_WIDTH}" height="{NODE_HEIGHT}"/><text x="{text_x}" y="{text_y}">{label}</text></a>"#,
+            href = escape(&krate.href),
             name = escape(&krate.name),
             description = escape(&krate.description),
             x = x[node],

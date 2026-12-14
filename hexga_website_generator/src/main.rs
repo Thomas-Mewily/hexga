@@ -65,6 +65,7 @@ impl Args {
 }
 
 fn main() -> Result {
+    let start = std::time::Instant::now();
     let args = Args::parse()?;
     let workspace = Workspace::load()?;
     let out = workspace.root.join(&args.out);
@@ -89,7 +90,14 @@ fn main() -> Result {
     if args.publish {
         publish::publish(&workspace, &out, args.force)?;
     }
+    println!("Done in {}", duration(start.elapsed()));
     Ok(())
+}
+
+/// Like `1m 23s`, or `4.2s` under a minute.
+fn duration(duration: std::time::Duration) -> String {
+    let secs = duration.as_secs_f64();
+    if secs < 60. { format!("{secs:.1}s") } else { format!("{}m {:02}s", duration.as_secs() / 60, duration.as_secs() % 60) }
 }
 
 fn write_site(workspace: &Workspace, out: &Path) -> Result {
@@ -123,6 +131,9 @@ fn write_site(workspace: &Workspace, out: &Path) -> Result {
     for view in &crates {
         let crate_dir = out.join(&view.krate.name);
         std::fs::create_dir_all(&crate_dir)?;
+        if let Some(icon) = &view.krate.icon {
+            std::fs::copy(icon, crate_dir.join("icon.png"))?;
+        }
         std::fs::write(crate_dir.join("index.html"), html::crate_page(workspace, &crates, view))?;
 
         for example_view in &view.examples {

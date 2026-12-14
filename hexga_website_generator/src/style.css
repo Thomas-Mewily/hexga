@@ -94,6 +94,16 @@ code, pre { font-family: var(--mono); font-size: 13px }
 .hero h1 { margin: 0; font-size: 44px; letter-spacing: -0.02em }
 .lead { margin: 8px 0 0; color: var(--text-soft); font-size: 16px }
 .group-title { margin: 36px 0 14px; font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--accent) }
+/* A section that folds: click its title */
+.fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none }
+.fold > summary::-webkit-details-marker { display: none }
+.fold > summary h2 { margin: 0; font: inherit; color: inherit }
+.fold > summary.group-title { font-size: 15px; font-weight: 800 }
+.crate-icon { width: 64px; height: 64px; object-fit: contain }
+.fold > summary::before { content: ""; width: 0; height: 0; border-left: 5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .15s }
+.fold[open] > summary::before { transform: rotate(90deg) }
+.fold > summary:hover { color: var(--text-strong) }
+.fold[hidden] { display: none }
 
 /* Cards */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px }
@@ -104,7 +114,7 @@ code, pre { font-family: var(--mono); font-size: 13px }
 .card p { margin: 0; color: var(--text-soft); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
 .card .meta { margin-top: 10px; color: var(--text-soft); font-size: 12px }
 .thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin: 0; border-bottom: 1px solid var(--border); background: #000 }
-.thumb-name { display: flex; align-items: center; justify-content: center; font: 600 20px var(--mono); color: var(--accent); background: var(--bg-soft) }
+.thumb-name { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; font: 600 20px var(--mono); color: var(--accent); background: var(--bg-soft) }
 /* The color of the first tag of the crate (`--hue`, see `hue_style`). */
 .thumb-name[style] { color: hsl(var(--hue) 70% 72%); background: hsl(var(--hue) 28% 15%) }
 [data-theme="light"] .thumb-name[style] { color: hsl(var(--hue) 60% 36%); background: hsl(var(--hue) 60% 94%) }
@@ -195,7 +205,7 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .topbar .tools { margin-right: auto }
 #close-example { display: none }
 .embedded #close-example { display: inline-flex }
-.split { --left: 42%; flex: 1; display: grid; grid-template-columns: var(--left) 5px minmax(0, 1fr); min-height: 0 }
+.split { --left: clamp(320px, 28%, 520px); flex: 1; display: grid; grid-template-columns: var(--left) 5px minmax(0, 1fr); min-height: 0 }
 .pane { min-width: 0; min-height: 0; overflow: auto }
 .splitter { cursor: col-resize; background: var(--border); transition: background .1s }
 .splitter:hover, .resizing .splitter { background: var(--accent-strong) }
@@ -207,7 +217,17 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .source { margin: 0; border: 1px solid var(--border); overflow: auto; background: var(--code-bg) }
 .source code { display: block; padding: 14px 16px; line-height: 1.55; tab-size: 4 }
 .run-pane { position: relative; display: flex; background: #000; overflow: hidden }
-.run-pane > iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #000 }
+.run-frame { position: relative; flex: 1; display: flex; min-width: 0; min-height: 0 }
+.run-frame > iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #000 }
+/* The corner to drag to resize the example, like a window */
+.run-resize { position: absolute; right: 0; bottom: 0; z-index: 5; width: 16px; height: 16px; cursor: nwse-resize; opacity: .55; background: linear-gradient(135deg, transparent 0 50%, var(--accent-strong) 50% 60%, transparent 60% 70%, var(--accent-strong) 70% 80%, transparent 80%) }
+.run-pane:not(.resizable) .run-resize { display: none }
+.run-resize:hover, .resizing-run .run-resize { opacity: 1 }
+.resizing-run iframe { pointer-events: none }
+.resizing-run { cursor: nwse-resize; user-select: none }
+/* A fixed size (see the size menu): centered, the pane scrolls when it is bigger */
+.run-pane.sized { overflow: auto }
+.run-pane.sized > .run-frame { flex: none; width: var(--run-width); height: var(--run-height); margin: auto; outline: 1px solid var(--border-strong) }
 .screenshot { margin: auto; padding: 24px; text-align: center; color: var(--text-soft); font-size: 13px }
 .screenshot img { max-width: 100%; max-height: calc(100vh - 160px); box-shadow: 0 8px 40px #000 }
 .console { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--console-bg) }
@@ -287,6 +307,10 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .relations-graph > p { margin: 0 0 12px; font-size: 13.5px }
 .legend-uses { color: var(--accent) }
 .legend-used { color: var(--c-type) }
+.graph-option { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13.5px; cursor: pointer }
+.graph[hidden] { display: none }
+.graph-node.external rect { stroke-dasharray: 3 3 }
+.graph-node.external text { font-style: italic }
 .graph-scroll { overflow-x: auto; padding: 12px; border: 1px solid var(--border); background: var(--bg-soft) }
 .graph { display: block; margin: 0 auto; font: 12px var(--mono) }
 .graph-edges path { fill: none; stroke: var(--border-strong); stroke-width: 1.2; transition: opacity .12s, stroke .12s }
