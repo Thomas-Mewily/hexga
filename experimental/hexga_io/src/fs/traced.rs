@@ -1,6 +1,5 @@
 use super::*;
 use hexga_core::log::{Log, LogLevel, LoggableLazy};
-use std::time::SystemTime;
 
 /// A file system that print every operation of the file system `FS` (and its result) to the standard output,
 /// ex: `fs: read_bytes "a.txt" -> 5 bytes`.
@@ -191,9 +190,10 @@ macro_rules! impl_traced_file_system {
                     self.trace(|| format!("append_file {} -> {}", quoted(path), result.describe()));
                     result
                 }
-                fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+                fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
+                    let len = value.len();
                     let result = self.fs.dyn_write_bytes_at(path, value);
-                    self.trace(|| format!("write_bytes {} ({} bytes) -> {}", quoted(path), value.len(), result.describe()));
+                    self.trace(|| format!("write_bytes {} ({len} bytes) -> {}", quoted(path), result.describe()));
                     result
                 }
                 fn dyn_create_dir(&self, path: &Path) -> IoResult {

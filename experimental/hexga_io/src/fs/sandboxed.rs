@@ -1,6 +1,5 @@
 use super::*;
 use hexga_core::intern::InternedPath;
-use std::time::SystemTime;
 
 /// A file system inside a sandbox (see [`IoSandboxOf`]): it is itself a [`FileSystemDyn`].
 ///
@@ -207,7 +206,7 @@ impl<FS: FileSystemDyn> FileSystemDynWrite for FsSandboxed<FS> {
     fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         self.fs.dyn_append_file_at(&self.writable(path)?)
     }
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+    fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
         self.fs.dyn_write_bytes_at(&self.writable(path)?, value)
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {

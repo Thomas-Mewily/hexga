@@ -10,6 +10,8 @@ pub use double_deref::*;
 mod scope;
 pub use scope::*;
 
+mod on_wasm;
+
 mod enable;
 pub use enable::*;
 
@@ -17,7 +19,7 @@ pub type Never = !;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{Never, Identity, identity};
+    pub use super::{Never, Identity, identity, on_wasm};
 }
 
 pub mod traits {

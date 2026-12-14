@@ -3,7 +3,6 @@ use hexga_core::{intern::InternedPath, singleton::SingletonOnceLazyRw};
 use std::{
     cell::RefCell,
     marker::PhantomData,
-    time::SystemTime,
 };
 
 thread_local! {
@@ -11,9 +10,11 @@ thread_local! {
     static STACK: RefCell<Vec<CurrentWorkingDirectory>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The disk, at the current directory of the process when it is first used.
-static GLOBAL: SingletonOnceLazyRw<CurrentWorkingDirectory> = SingletonOnceLazyRw::new(|| {
-    CurrentWorkingDirectory::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current())
+/// The disk, at the current directory of the process when it is first used. On the web (`wasm32-unknown-unknown`)
+/// there is no disk: in memory (RAM) instead (see [`embbed_dir!`](crate::embbed_dir) to put files in it).
+static GLOBAL: SingletonOnceLazyRw<CurrentWorkingDirectory> = SingletonOnceLazyRw::new(|| match cfg!(all(target_arch = "wasm32", target_os = "unknown")) {
+    true => CurrentWorkingDirectory::new(FileSystem::new(FsMemory::default())),
+    false => CurrentWorkingDirectory::with_current_dir(FileSystem::new(FsGlobal), PathBuf::current()),
 });
 
 singleton_zst!(
@@ -40,7 +41,8 @@ singleton_zst!(
 impl CloneHandle for Fs {}
 
 impl Fs {
-    /// The current cursor of this thread: the last one begun (see [`Self::scope`]), otherwise the disk ([`FsGlobal`]).
+    /// The current cursor of this thread: the last one begun (see [`Self::scope`]), otherwise the disk ([`FsGlobal`]),
+    /// or the memory on the web ([`FsMemory`], on `wasm32-unknown-unknown`).
     pub fn current(self) -> CurrentWorkingDirectory {
         STACK
             .try_with(|stack| stack.try_borrow().ok().and_then(|stack| stack.last().map(CloneHandle::clone_handle)))
@@ -164,7 +166,7 @@ impl FileSystemDynWrite for Fs {
     fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         self.current().dyn_append_file_at(path)
     }
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+    fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
         self.current().dyn_write_bytes_at(path, value)
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {

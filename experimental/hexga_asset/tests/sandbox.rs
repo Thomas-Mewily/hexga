@@ -2,7 +2,8 @@ use hexga_asset::prelude::*;
 use hexga_core::prelude::CloneHandle;
 use hexga_encoding::{FileErrorKind, prelude::*};
 use hexga_io::{FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, prelude::*};
-use std::{fs, sync::RwLock, time::SystemTime};
+use hexga_io::SystemTime;
+use std::{fs, sync::RwLock};
 
 /// A fresh, empty directory for one test (in the global file system), canonicalized.
 fn test_dir(name: &str) -> PathBuf {

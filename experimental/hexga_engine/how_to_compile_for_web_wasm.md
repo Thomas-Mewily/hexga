@@ -55,9 +55,19 @@ Upload `index.html`, `crab_mark.js` and `crab_mark_bg.wasm` to any web host.
 ## Your own game
 
 - Build with `-p my_game` instead of `-p hexga_engine --example crab_mark`. The `.wasm` is then `target/wasm32-unknown-unknown/release/my_game.wasm`, and the page imports `./my_game.js`.
-- The browser has no disk, so `Texture::load` panics. Embed your files instead:
+- The browser has no disk: the file system (`Fs`) is in memory, and starts empty. Embed your assets in it at the start of `main` with `wasm_embbed_dir!` (preferred), then load them like on desktop:
 
   ```rust
-  let texture = Texture::load_from_bytes_with_extension(include_bytes!("hero.png"), Some("png"))
-      .expect("bad image");
+  #[hexga_engine::main]
+  async fn main() {
+      wasm_embbed_dir!("asset"); // every file of `asset/`, recursively
+      let hero = Texture::load("asset/hero").expect("failed to read the hero");
+      // ...
+  }
   ```
+
+  - The first path is relative to the folder of your crate (its `Cargo.toml`). A second one gives where to write them in `Fs`, if your code reads them from another path: `wasm_embbed_dir!("asset", "experimental/hexga_engine/asset")` in the examples of `hexga_engine`, run from the root of the repository.
+  - Only on the web: elsewhere it is not compiled, nothing is embedded, and the files are read from the disk.
+  - `wasm_embbed_file!("asset/hero.png")` does the same for one file. `embbed_dir!` and `embbed_file!` do it on every platform, and return an `IoResult` instead of panicking.
+  - The bytes stay in the binary: they are not copied in memory.
+  - Without the file system, you can still use the bytes directly: `Texture::load_from_bytes_with_extension(include_bytes!("hero.png"), Some("png"))`.

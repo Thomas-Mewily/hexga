@@ -137,9 +137,9 @@ static FRAME_COUNTER: SingletonMutex<FrameCounter> = SingletonMutex::new(FrameCo
 /// Returns the path of the timeline.
 fn write_profiler(fs: &impl FileSystemWrite, directory: &Path, profiler: &ProfilerZones) -> IoResult<PathBuf> {
     let export = fs.free_path_now_at(directory, "")?;
-    fs.write_bytes_at(export.join("samples.tsv"), profiler.to_tsv().as_bytes())?;
+    fs.write_bytes_at(export.join("samples.tsv"), profiler.to_tsv().into_bytes())?;
     let timeline = export.join("timeline.html");
-    fs.write_bytes_at(&timeline, profiler.to_timeline_html().as_bytes())?;
+    fs.write_bytes_at(&timeline, profiler.to_timeline_html().into_bytes())?;
     Ok(timeline)
 }
 

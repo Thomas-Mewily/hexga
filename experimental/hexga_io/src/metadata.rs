@@ -1,5 +1,4 @@
 use super::*;
-use std::time::SystemTime;
 
 /// What a file system knows about a file (see [`FileSystemDynRead::dyn_metadata_at`]).
 ///

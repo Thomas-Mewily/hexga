@@ -31,6 +31,10 @@ pub use auto_resolve::*;
 mod get_set_file_system;
 pub use get_set_file_system::*;
 
+/// Used by the macros that embed files (see [`embbed_dir!`]).
+pub use hexga_io as io;
+pub use hexga_io::{embbed_dir, embbed_file, map_on_dir, map_on_file, on_wasm, wasm_embbed_dir, wasm_embbed_file};
+
 
 mod file;
 pub use file::*;
@@ -55,7 +59,8 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{File, 
         AssetLifetime,
-        Asset, /* AssetCow, */ AssetsOfType, Assets
+        Asset, /* AssetCow, */ AssetsOfType, Assets,
+        embbed_dir, embbed_file, map_on_dir, map_on_file, on_wasm, wasm_embbed_dir, wasm_embbed_file,
     };
 }
 

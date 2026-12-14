@@ -238,7 +238,7 @@ impl Save for SpriteSheet {
     fn save_to_fs_at<P: AsRef<Path>>(&self, path: P) -> FileResult {
         let path = path.as_ref();
         let bytes = self.file.save_to_bytes_at(path)?;
-        Fs.write_bytes_at(path, &bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
+        Fs.write_bytes_at(path, bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
 
         let dir = path.parent().unwrap_or(Path::new(""));
         for (relative, content) in &self.images {

@@ -3,7 +3,8 @@
 use hexga_asset::prelude::*;
 use hexga_core::prelude::{Get, CloneHandle, Length};
 use hexga_io::{FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, prelude::*};
-use std::{fs, time::SystemTime};
+use hexga_io::SystemTime;
+use std::fs;
 
 /// A file system inside a folder of the disk: two folders are two different file systems.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

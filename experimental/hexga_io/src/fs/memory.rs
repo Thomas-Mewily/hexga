@@ -1,12 +1,11 @@
 use super::*;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     io::{Cursor, Seek, SeekFrom, Write},
     ops::Bound,
     path::Component,
     sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard},
-    time::SystemTime,
 };
 
 /// A file system in memory (RAM), saved to the file system `FS` when dropped ([`FsNone`] by default: never saved).
@@ -29,6 +28,8 @@ use std::{
 /// - Cloning it shares the same memory: it is saved when the last clone is dropped.
 /// - An opened file is written to the memory when flushed or dropped: close it before the save.
 /// - No symbolic link.
+/// - Borrowed bytes (ex: `include_bytes!`, see [`embbed_dir!`](crate::embbed_dir)) are not copied when written,
+///   and reading them gives them borrowed: never copied.
 pub struct FsMemory<FS: FileSystemDyn = FsNone> {
     inner: Arc<Inner<FS>>,
 }
@@ -69,6 +70,7 @@ impl<FS: FileSystemDyn> FsMemory<FS> {
     pub fn save(&self) -> IoResult {
         save(&self.inner.fs, &self.inner.memory)
     }
+
 
     fn state(&self) -> RwLockReadGuard<'_, State> {
         self.inner.memory.read().unwrap_or_else(PoisonError::into_inner)
@@ -120,8 +122,9 @@ impl<FS: FileSystemDyn> FileSystemDynRead for FsMemory<FS> {
         let bytes = self.state().file(&key(path)?)?.clone();
         Ok(Box::new(Cursor::new(bytes)))
     }
+    /// Borrowed if it was written borrowed (ex: `include_bytes!`): not copied.
     fn dyn_read_bytes_at(&self, path: &Path) -> IoResult<Cow<'static, [u8]>> {
-        Ok(Cow::Owned(self.state().file(&key(path)?)?.to_vec()))
+        Ok(self.state().file(&key(path)?)?.clone().into())
     }
     fn dyn_read_dir_at(&self, path: &Path) -> IoResult<IoReadDir> {
         let key = key(path)?;
@@ -166,7 +169,7 @@ impl<FS: FileSystemDyn> FileSystemDynRead for FsMemory<FS> {
 impl<FS: FileSystemDyn> FileSystemDynWrite for FsMemory<FS> {
     fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         let key = key(path)?;
-        self.state_mut().set_file(&key, Arc::from(Vec::new()))?;
+        self.state_mut().set_file(&key, Bytes::from(Vec::new()))?;
         Ok(Box::new(MemoryFile::new(self.inner.memory.clone(), key, Vec::new(), false)))
     }
     fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
@@ -175,14 +178,14 @@ impl<FS: FileSystemDyn> FileSystemDynWrite for FsMemory<FS> {
         let bytes = match state.nodes.contains_key(&key) {
             true => state.file(&key)?.to_vec(),
             false => {
-                state.set_file(&key, Arc::from(Vec::new()))?;
+                state.set_file(&key, Bytes::from(Vec::new()))?;
                 Vec::new()
             }
         };
         drop(state);
         Ok(Box::new(MemoryFile::new(self.inner.memory.clone(), key, bytes, true)))
     }
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+    fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
         let key = key(path)?;
         let mut state = self.state_mut();
         // Only if missing, like the default implementation: a file in the way is removed
@@ -191,7 +194,7 @@ impl<FS: FileSystemDyn> FileSystemDynWrite for FsMemory<FS> {
         {
             state.create_dir(parent);
         }
-        state.set_file(&key, Arc::from(value))
+        state.set_file(&key, Bytes::from(value))
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {
         self.state_mut().create_dir(&key(path)?);
@@ -242,8 +245,59 @@ struct Node {
 
 #[derive(Clone)]
 enum Content {
-    File(Arc<[u8]>),
+    File(Bytes),
     Dir,
+}
+
+/// The content of a file in memory: cheap to clone.
+#[derive(Clone)]
+enum Bytes {
+    /// Interned borrowed (ex: embedded in the binary): never copied.
+    Static(&'static [u8]),
+    Shared(Arc<[u8]>),
+}
+
+impl Deref for Bytes {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        match self {
+            Bytes::Static(bytes) => bytes,
+            Bytes::Shared(bytes) => bytes,
+        }
+    }
+}
+impl AsRef<[u8]> for Bytes {
+    fn as_ref(&self) -> &[u8] {
+        self
+    }
+}
+impl From<&[u8]> for Bytes {
+    fn from(bytes: &[u8]) -> Self {
+        Bytes::Shared(Arc::from(bytes))
+    }
+}
+impl From<Vec<u8>> for Bytes {
+    fn from(bytes: Vec<u8>) -> Self {
+        Bytes::Shared(Arc::from(bytes))
+    }
+}
+/// Borrowed bytes stay borrowed.
+impl From<Cow<'static, [u8]>> for Bytes {
+    fn from(bytes: Cow<'static, [u8]>) -> Self {
+        match bytes {
+            Cow::Borrowed(bytes) => Bytes::Static(bytes),
+            Cow::Owned(bytes) => bytes.into(),
+        }
+    }
+}
+/// Static bytes stay borrowed, shared ones are copied.
+impl From<Bytes> for Cow<'static, [u8]> {
+    fn from(bytes: Bytes) -> Self {
+        match bytes {
+            Bytes::Static(bytes) => Cow::Borrowed(bytes),
+            Bytes::Shared(bytes) => Cow::Owned(bytes.to_vec()),
+        }
+    }
 }
 
 impl Node {
@@ -278,7 +332,7 @@ impl State {
         self.nodes.get_mut(key).ok_or_else(|| not_found(key))
     }
 
-    fn file(&self, key: &Path) -> IoResult<&Arc<[u8]>> {
+    fn file(&self, key: &Path) -> IoResult<&Bytes> {
         match &self.node(key)?.content {
             Content::File(bytes) => Ok(bytes),
             Content::Dir => Err(IoError::new_with_path(IoErrorKind::IsADirectory, "Is a directory", rooted(key))),
@@ -310,7 +364,7 @@ impl State {
     }
 
     /// Replace the content of the file, or create it. Its parent must be a directory.
-    fn set_file(&mut self, key: &Path, bytes: Arc<[u8]>) -> IoResult {
+    fn set_file(&mut self, key: &Path, bytes: Bytes) -> IoResult {
         match self.nodes.get_mut(key) {
             Some(Node { content: Content::Dir, .. }) => {
                 return Err(IoError::new_with_path(IoErrorKind::IsADirectory, "Is a directory", rooted(key)));
@@ -339,6 +393,7 @@ impl State {
             }
         }
     }
+
 
     /// Remove the file, or the directory and its content. The root stays, empty.
     fn remove(&mut self, key: &Path) {
@@ -408,7 +463,7 @@ fn save<FS: FileSystemDyn>(fs: &FS, memory: &Memory) -> IoResult {
     for (key, node) in nodes.iter().skip(1) {
         let written = match &node.content {
             Content::Dir => fs.dyn_create_dir(key),
-            Content::File(bytes) => fs.dyn_write_bytes_at(key, bytes),
+            Content::File(bytes) => fs.dyn_write_bytes_at(key, bytes.clone().into()),
         };
         match written {
             Ok(()) if node.is_file() => {
@@ -463,7 +518,7 @@ impl MemoryFile {
         if let Some(node) = state.nodes.get_mut(&self.key)
             && node.is_file()
         {
-            node.content = Content::File(Arc::from(self.bytes.get_ref().as_slice()));
+            node.content = Content::File(Bytes::from(self.bytes.get_ref().as_slice()));
             node.modified = now();
             state.dirty = true;
         }
@@ -527,12 +582,9 @@ fn not_found(key: &Path) -> IoError {
     IoError::new_with_path(IoErrorKind::NotFound, "No such file or directory", rooted(key))
 }
 
-/// Now, if the platform has a clock (`wasm32-unknown-unknown` doesn't: [`SystemTime::now`] panics).
+/// Now (also on the web: see [`SystemTime`]).
 fn now() -> Option<SystemTime> {
-    match cfg!(all(target_arch = "wasm32", target_os = "unknown")) {
-        true => None,
-        false => Some(SystemTime::now()),
-    }
+    Some(SystemTime::now())
 }
 
 #[cfg(test)]

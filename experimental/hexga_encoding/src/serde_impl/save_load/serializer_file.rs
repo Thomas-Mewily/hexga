@@ -123,7 +123,7 @@ impl<'a,FS,S> SerializerFileOf<'a,FS,S>
 
     fn save(self, bytes: &[u8]) -> FileResult
     {
-        self.fs.write_bytes_at(self.path, &bytes).map_err(|e| FileError::new(e).with_path(Some(self.path.to_path_buf())))
+        self.fs.write_bytes_at(self.path, bytes).map_err(|e| FileError::new(e).with_path(Some(self.path.to_path_buf())))
     }
 }
 */

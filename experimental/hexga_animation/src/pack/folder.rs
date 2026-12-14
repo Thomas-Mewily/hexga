@@ -315,7 +315,7 @@ where
         for (folder, pack) in definitions {
             let path = dir.join(folder).join(ANIMATIONS_FILE);
             let bytes = pack.save_to_bytes_at(&path)?;
-            Fs.write_bytes_at(&path, &bytes).map_err(io_error(&path))?;
+            Fs.write_bytes_at(&path, bytes).map_err(io_error(&path))?;
         }
         Ok(())
     }
@@ -364,6 +364,6 @@ where
             return self.save_folder(path);
         }
         let bytes = self.save_to_bytes_at(path)?;
-        Fs.write_bytes_at(path, &bytes).map_err(io_error(path))
+        Fs.write_bytes_at(path, bytes).map_err(io_error(path))
     }
 }

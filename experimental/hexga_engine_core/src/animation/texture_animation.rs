@@ -259,7 +259,7 @@ impl Save for TextureAnimation {
             return sheet.save_to_fs_at(path);
         }
         let bytes = self.save_to_bytes_at(path)?;
-        Fs.write_bytes_at(path, &bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))
+        Fs.write_bytes_at(path, bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))
     }
 
     /// A gif has all the frames, an image the first one, an Aseprite file only an Aseprite animation.

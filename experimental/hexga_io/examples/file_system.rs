@@ -6,7 +6,8 @@
 //!
 //! Run with `cargo run -p hexga_io --example file_system`
 use hexga_io::prelude::*;
-use std::time::{Duration, SystemTime};
+use hexga_io::SystemTime;
+use std::time::Duration;
 
 fn main() -> IoResult {
     Fs.remove_at("_tmp/file_system")?;
@@ -33,7 +34,7 @@ fn main() -> IoResult {
     // When the file was modified for the last time
     let an_hour_ago = SystemTime::now() - Duration::from_secs(60 * 60);
     Fs.set_modification_time("_tmp/file_system/archive/notes", an_hour_ago)?;
-    let age = Fs.modified("_tmp/file_system/archive/notes")?.elapsed().unwrap_or_default();
+    let age = Fs.modified("_tmp/file_system/archive/notes")?.std_elapsed().unwrap_or_default();
     println!("[modified] {} min ago", age.as_secs() / 60);
 
     // A missing file is an error, removing it is not

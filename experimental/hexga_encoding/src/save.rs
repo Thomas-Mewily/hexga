@@ -18,7 +18,7 @@ pub trait Save: CfgSerialize {
     fn save_to_fs_at<P: AsRef<Path>>(&self, path: P) -> FileResult {
         let path = path.as_ref();
         let bytes = self.save_to_bytes_at(path)?;
-        Fs.write_bytes_at(path, &bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))
+        Fs.write_bytes_at(path, bytes).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))
     }
 
     /// Encode the value for the file at this path, using its extension.

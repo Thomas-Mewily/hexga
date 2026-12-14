@@ -24,12 +24,13 @@ float_are_32_bits   = ["hexga_time/float_are_32_bits"]
 float_are_64_bits   = ["hexga_time/float_are_64_bits"]
 float_are_size_bits = ["hexga_time/float_are_size_bits"]
 
-serde = ["dep:serde", "hexga_core/serde"] #, "hexga_encoding/serde"]
-serde_rc = ["serde/rc",  "hexga_core/serde_rc"] #, "hexga_encoding/serde_rc"]
+serde = ["dep:serde", "hexga_core/serde", "hexga_time/serde"] #, "hexga_encoding/serde"]
+serde_rc = ["serde/rc",  "hexga_core/serde_rc", "hexga_time/serde_rc"] #, "hexga_encoding/serde_rc"]
 
 
 [dependencies]
 serde = { version = "1.0.0", optional = true }
 hexga_core = { workspace = true, features = ["std"] }
 hexga_time.workspace = true
+hexga_io_macro.workspace = true
 #hexga_encoding.workspace = true

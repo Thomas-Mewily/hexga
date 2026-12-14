@@ -42,6 +42,7 @@ hexga_encoding         = { path = "./experimental/hexga_encoding",       version
 
 #hexga_action           = { path = "./experimental/hexga_action",         version = "0.0.12-beta.2", default-features = false }
 
+hexga_io_macro         = { path = "./experimental/hexga_io_macro",       version = "0.0.12-beta.2", default-features = false }
 hexga_io               = { path = "./experimental/hexga_io",             version = "0.0.12-beta.2", default-features = false }
 #hexga_save             = { path = "./experimental/hexga_save",           version = "0.0.12-beta.2", default-features = false }
 hexga_asset            = { path = "./experimental/hexga_asset",          version = "0.0.12-beta.2", default-features = false }

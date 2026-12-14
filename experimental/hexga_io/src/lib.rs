@@ -23,6 +23,20 @@
 //! })?;
 //! ```
 //!
+//! # Embed files for the web
+//!
+//! On the web (`wasm32-unknown-unknown`) there is no disk: [`Fs`] is in memory. The files can be embedded in the binary
+//! and written to it, only on the web (elsewhere, nothing is embedded: they are read from the disk):
+//!
+//! ```ignore
+//! wasm_embbed_dir!("asset"); // asset/guard.png, asset/rock.png...
+//! let bytes = Fs.read_bytes("asset/guard")?; // from the binary on the web, from the disk elsewhere
+//! ```
+//!
+//! - [`embbed_file!`] and [`embbed_dir!`] embed files and write them to [`Fs`] (an [`FsMemory`] doesn't copy them).
+//! - [`wasm_embbed_dir!`] and [`wasm_embbed_file!`] do it only on the web (with [`on_wasm!`], that compiles its code only on the web).
+//! - [`map_on_file!`] and [`map_on_dir!`] give the embedded bytes and their [`IoMetadata`] to a macro.
+//!
 //! # Resolved paths
 //!
 //! The functions ending with `_at` use the path as it is.
@@ -35,6 +49,8 @@
 //! assert_eq!(Fs.read_bytes("notes")?, Fs.read_bytes_at("notes.txt")?);
 //! ```
 #![allow(unused_imports)]
+// The macros (see `hexga_io_macro`) use `::hexga_io`, also in this crate.
+extern crate self as hexga_io;
 use std::borrow::Cow;
 pub use std::path::{Path, PathBuf};
 
@@ -56,6 +72,7 @@ pub use metadata::*;
 mod file_system;
 pub use file_system::*;
 
+
 mod fs;
 pub use fs::*;
 
@@ -66,6 +83,8 @@ mod path_extension;
 pub use path_extension::*;
 
 pub use hexga_core::io::{IoError, IoErrorExt, IoErrorKind, IoResult};
+/// The times of the files: [`std::time::SystemTime`], except on the web where its clock panics (see [`hexga_time::SystemTime`]).
+pub use hexga_time::SystemTime;
 
 mod sandbox;
 pub use sandbox::*;
@@ -73,10 +92,44 @@ pub use sandbox::*;
 mod get_file_system;
 pub use get_file_system::*;
 
+pub use hexga_io_macro::{embbed_dir, embbed_file, map_on_dir, map_on_file};
+pub use hexga_core::utils::on_wasm;
+
+/// Only on the web (see [`on_wasm!`]): embed the file in the binary and write it to [`Fs`] (see [`embbed_file!`]).
+/// Panics if it fails. Elsewhere it does nothing, and the file is read from the disk.
+///
+/// ```ignore
+/// wasm_embbed_file!("asset/logo.png");
+/// wasm_embbed_file!("asset/logo.png", "textures/logo.png"); // at another path in `Fs`
+/// ```
+#[macro_export]
+macro_rules! wasm_embbed_file {
+    ($($args:tt)*) => {
+        $crate::on_wasm!($crate::embbed_file!($($args)*).expect("failed to write the embedded file"))
+    };
+}
+
+/// Only on the web (see [`on_wasm!`]): embed the files of the directory in the binary and write them to [`Fs`]
+/// (see [`embbed_dir!`]). Panics if it fails. Elsewhere it does nothing, and the files are read from the disk.
+///
+/// The way to ship the assets of a game on the web:
+///
+/// ```ignore
+/// wasm_embbed_dir!("asset");
+/// wasm_embbed_dir!("asset", "data"); // at another path in `Fs`
+/// ```
+#[macro_export]
+macro_rules! wasm_embbed_dir {
+    ($($args:tt)*) => {
+        $crate::on_wasm!($crate::embbed_dir!($($args)*).expect("failed to write the embedded directory"))
+    };
+}
+
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         FileSystem, Fs, CurrentWorkingDirectory, FsSandboxed, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
+        embbed_dir, embbed_file, map_on_dir, map_on_file, on_wasm, wasm_embbed_dir, wasm_embbed_file,
     };
 }
 

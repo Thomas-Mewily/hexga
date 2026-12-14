@@ -1,8 +1,8 @@
-use hexga_io::{FileKind, FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, prelude::*};
+use hexga_io::{FileKind, FsGlobal, IoMetadata, IoReadDir, IoReadFile, IoWriteFile, SystemTime, prelude::*};
 use std::{
     fs,
     sync::RwLock,
-    time::{Duration, SystemTime},
+    time::Duration,
 };
 
 /// A fresh, empty directory for one test, canonicalized.

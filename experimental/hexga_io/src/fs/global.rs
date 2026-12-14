@@ -1,5 +1,4 @@
 use super::*;
-use std::time::SystemTime;
 
 /// The global file system of the platform (the disk), without sandbox: it has access to the whole file system.
 /// Its paths are the platform paths (relative to the current directory of the process, or absolute).
@@ -44,14 +43,15 @@ impl FileSystemDynRead for FsGlobal {
             false => link,
         };
         Ok(IoMetadata::new(file_type, meta.len())
-            .with_created(meta.created().ok())
-            .with_modified(meta.modified().ok())
-            .with_accessed(meta.accessed().ok()))
+            .with_created(meta.created().ok().map(SystemTime::from))
+            .with_modified(meta.modified().ok().map(SystemTime::from))
+            .with_accessed(meta.accessed().ok().map(SystemTime::from)))
     }
 
     fn dyn_read_link_at(&self, path: &Path) -> IoResult<PathBuf> {
         path.read_link()
     }
+
 
     /// Absolute, and the symbolic links are followed (as far as the path exist).
     ///
@@ -156,14 +156,14 @@ impl FileSystemDynWrite for FsGlobal {
     fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         Ok(Box::new(std::fs::File::options().append(true).create(true).open(path)?))
     }
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+    fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
         if let Some(parent) = path.parent()
             && !parent.exists()
         {
             std::fs::create_dir_all(parent)?;
         }
 
-        std::fs::write(path, value)?;
+        std::fs::write(path, &value)?;
         Ok(())
     }
 
@@ -212,7 +212,7 @@ impl FileSystemDynWrite for FsGlobal {
         use std::os::macos::fs::FileTimesExt;
 
         #[cfg(any(windows, target_os = "macos"))]
-        return Self::_set_times(path, std::fs::FileTimes::new().set_created(time));
+        return Self::_set_times(path, std::fs::FileTimes::new().set_created(time.into()));
         #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = (path, time);
@@ -221,9 +221,10 @@ impl FileSystemDynWrite for FsGlobal {
     }
 
     fn dyn_set_modification_time_at(&self, path: &Path, time: SystemTime) -> IoResult {
-        Self::_set_times(path, std::fs::FileTimes::new().set_modified(time))
+        Self::_set_times(path, std::fs::FileTimes::new().set_modified(time.into()))
     }
 }
+
 
 #[cfg(all(test, windows))]
 mod tests {

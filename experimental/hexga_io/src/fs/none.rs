@@ -1,5 +1,4 @@
 use super::*;
-use std::time::SystemTime;
 
 /// A file system without any file: every operation fail with [`IoErrorKind::Unsupported`].
 ///
@@ -49,7 +48,7 @@ impl FileSystemDynWrite for FsNone {
     fn dyn_append_file_at(&self, _path: &Path) -> IoResult<IoWriteFile> {
         Err(Self::error())
     }
-    fn dyn_write_bytes_at(&self, _path: &Path, _value: &[u8]) -> IoResult {
+    fn dyn_write_bytes_at(&self, _path: &Path, _value: Cow<'static, [u8]>) -> IoResult {
         Err(Self::error())
     }
     fn dyn_create_dir(&self, _path: &Path) -> IoResult {

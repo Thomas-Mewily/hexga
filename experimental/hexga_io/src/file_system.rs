@@ -1,5 +1,5 @@
 use super::*;
-use std::{any::Any, ffi::OsStr, sync::Arc, time::SystemTime};
+use std::{any::Any, ffi::OsStr, sync::Arc};
 
 /// Read a file system. Dyn compatible: `&self` (a file system with a state use interior mutability) and `&Path`.
 ///
@@ -64,6 +64,7 @@ pub trait FileSystemDynRead {
     fn dyn_canonicalize(&self, path: &Path) -> IoResult<PathBuf> {
         Ok(NormalizeLexically::normalize_lexically(path)?)
     }
+
 }
 
 /// Write a file system. Dyn compatible (see [`FileSystemDynRead`]).
@@ -78,9 +79,11 @@ pub trait FileSystemDynWrite: FileSystemDynRead {
     fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile>;
 
     /// Write the whole file, and create its missing parent directories.
+    ///
+    /// The bytes are a [`Cow`]: a file system that keeps them (ex: [`FsMemory`]) doesn't copy borrowed ones (ex: `include_bytes!`).
     /// By default: create its parents (see [`Self::dyn_create_dir`]), and write the created file (see [`Self::dyn_create_file_at`]).
     #[doc(hidden)]
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+    fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
             // Only if missing: `dyn_create_dir` remove a file in the way
@@ -89,7 +92,7 @@ pub trait FileSystemDynWrite: FileSystemDynRead {
             self.dyn_create_dir(parent)?;
         }
         let mut file = self.dyn_create_file_at(path)?;
-        file.write_all(value)?;
+        file.write_all(&value)?;
         file.flush()
     }
 
@@ -110,7 +113,7 @@ pub trait FileSystemDynWrite: FileSystemDynRead {
     /// By default: the files are read and written, the directories are copied entry by entry.
     #[doc(hidden)]
     fn dyn_copy_at(&self, src: &Path, dest: &Path) -> IoResult {
-        copy_with(self, src, dest, &|src, dest| self.dyn_write_bytes_at(dest, &self.dyn_read_bytes_at(src)?))
+        copy_with(self, src, dest, &|src, dest| self.dyn_write_bytes_at(dest, self.dyn_read_bytes_at(src)?))
     }
     /// Fail with [`IoErrorKind::Unsupported`] if the file system can't.
     #[doc(hidden)]
@@ -293,6 +296,8 @@ pub trait FileSystemRead: FileSystemDynRead {
     fn canonicalize_at<P: AsRef<Path>>(&self, path: P) -> IoResult<PathBuf> {
         self.dyn_canonicalize(path.as_ref())
     }
+
+
 }
 impl<T> FileSystemRead for T where T: FileSystemDynRead + ?Sized {}
 
@@ -301,15 +306,19 @@ impl<T> FileSystemRead for T where T: FileSystemDynRead + ?Sized {}
 /// The `_at` functions use the path as it is. The other ones resolve it first (see [`FileSystemRead::resolve_path`]).
 pub trait FileSystemWrite: FileSystemDynWrite + FileSystemRead {
     /// Write the file, and create its missing parent directories. Return the resolved path.
-    fn write_bytes<P: AsRef<Path>>(&self, path: P, value: &[u8]) -> IoResult<PathBuf> {
+    ///
+    /// Borrowed bytes (ex: `include_bytes!`) are not copied by a file system that keeps them (ex: [`FsMemory`]).
+    fn write_bytes<P: AsRef<Path>, B: Into<Cow<'static, [u8]>>>(&self, path: P, value: B) -> IoResult<PathBuf> {
         let path = self.resolve_path(path)?;
-        self.dyn_write_bytes_at(&path, value)?;
+        self.dyn_write_bytes_at(&path, value.into())?;
         Ok(path)
     }
     /// Write the file, and create its missing parent directories.
     /// The path is not resolved.
-    fn write_bytes_at<P: AsRef<Path>>(&self, path: P, value: &[u8]) -> IoResult {
-        self.dyn_write_bytes_at(path.as_ref(), value)
+    ///
+    /// Borrowed bytes (ex: `include_bytes!`) are not copied by a file system that keeps them (ex: [`FsMemory`]).
+    fn write_bytes_at<P: AsRef<Path>, B: Into<Cow<'static, [u8]>>>(&self, path: P, value: B) -> IoResult {
+        self.dyn_write_bytes_at(path.as_ref(), value.into())
     }
 
     /// Create the file to write it. If the file already exist, replace it. The parent directory must exist.
@@ -494,7 +503,7 @@ where
 }
 
 /// The name, if it is only a file name (not a path: no separator, not `.` or `..`).
-fn file_name(name: &OsStr) -> IoResult<&OsStr> {
+pub(crate) fn file_name(name: &OsStr) -> IoResult<&OsStr> {
     let mut components = Path::new(name).components();
     match (components.next(), components.next()) {
         // Equal: no trailing separator
@@ -583,7 +592,7 @@ impl FileSystemDynWrite for FileSystem {
     fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         self.0.dyn_append_file_at(path)
     }
-    fn dyn_write_bytes_at(&self, path: &Path, value: &[u8]) -> IoResult {
+    fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
         self.0.dyn_write_bytes_at(path, value)
     }
     fn dyn_create_dir(&self, path: &Path) -> IoResult {
