@@ -5,4 +5,5 @@ cargo publish --workspace
   --exclude math_tmp
   --exclude some_test
   --exclude io_test
+  --exclude hexga_website_generator
   --dry-run

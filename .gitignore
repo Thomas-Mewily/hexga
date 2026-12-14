@@ -8,3 +8,9 @@
 .icarukTime.json
 _tmp/
 diagnostics/
+
+# The generated website (see hexga_website_generator).
+/docs/
+# The web build of the examples (see experimental/hexga_engine/how_to_compile_for_web.md).
+/experimental/hexga_engine/examples/web/*.js
+/experimental/hexga_engine/examples/web/*.wasm

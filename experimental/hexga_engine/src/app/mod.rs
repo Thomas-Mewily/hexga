@@ -14,6 +14,9 @@ pub use event::*;
 mod main_loop;
 pub use main_loop::*;
 
+mod screenshot;
+pub(crate) use screenshot::Screenshot;
+
 pub use crate::event_loop::app::{AppRunRaw, AppSendEvent, AsyncEvent, WithAppParam, WithAppShortcut};
 pub use crate::event_loop::app::{AppControlFlow, AppError, AppEvent, AppEventAction, AppFlow, AppEventCustom, AppProxy, AppResult, AppShortcut, EventLoop, AppEventLoopPlatform, EventLoopParam, EventResult};
 

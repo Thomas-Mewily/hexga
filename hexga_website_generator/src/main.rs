@@ -1,0 +1,134 @@
+//! Generates the static website of the Hexga crates, in `docs/` (see [`config`]).
+//!
+//! ```text
+//! cargo run -p hexga_website_generator [-- [OPTIONS] [CRATE...]]
+//!
+//! CRATE...    Only runs the examples of these crates: the others keep what was captured before.
+//! --no-run    Runs no example: only writes the pages again, with what was captured before.
+//! --no-wasm   Doesn't build the visual examples for the browser (faster).
+//! --out DIR   Where to write the website, from the root of the workspace (default: `docs`).
+//! --publish   Then pushes it to the branch `website` of GitHub, replacing it (see [`publish`]).
+//! --force     With --publish: replaces the branch even if it is not a website published by this generator.
+//! ```
+mod build_info;
+mod config;
+mod graph;
+mod html;
+mod markdown;
+mod publish;
+mod run;
+mod workspace;
+
+use std::path::Path;
+use workspace::Workspace;
+
+pub type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+struct Args {
+    run: bool,
+    wasm: bool,
+    out: String,
+    publish: bool,
+    force: bool,
+    /// The crates whose examples are run. Empty: all of them.
+    crates: Vec<String>,
+}
+
+impl Args {
+    fn parse() -> Result<Self> {
+        let mut args = Args {
+            run: true,
+            wasm: true,
+            out: config::OUTPUT_DIR.to_owned(),
+            publish: false,
+            force: false,
+            crates: Vec::new(),
+        };
+        let mut iter = std::env::args().skip(1);
+        while let Some(arg) = iter.next() {
+            match arg.as_str() {
+                "--no-run" => args.run = false,
+                "--no-wasm" => args.wasm = false,
+                "--out" => args.out = iter.next().ok_or("--out needs a folder")?,
+                "--publish" => args.publish = true,
+                "--force" => args.force = true,
+                "-h" | "--help" => {
+                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--out DIR] [--publish [--force]] [CRATE...]]");
+                    std::process::exit(0);
+                }
+                arg if arg.starts_with('-') => return Err(format!("unknown option `{arg}`").into()),
+                name => args.crates.push(name.to_owned()),
+            }
+        }
+        Ok(args)
+    }
+}
+
+fn main() -> Result {
+    let args = Args::parse()?;
+    let workspace = Workspace::load()?;
+    let out = workspace.root.join(&args.out);
+    std::fs::create_dir_all(&out)?;
+
+    if args.run {
+        let mut to_run = Vec::new();
+        for name in &args.crates {
+            to_run.push(workspace.get(name).ok_or_else(|| format!("the crate `{name}` is not shown on the website (see `config::CRATE_PREFIX`)"))?);
+        }
+        if to_run.is_empty() {
+            to_run = workspace.crates.iter().collect();
+        }
+        let visual = run::run_examples(&workspace, &to_run, &out)?;
+        if args.wasm {
+            run::build_wasm(&workspace, &visual, &out)?;
+        }
+    }
+
+    write_site(&workspace, &out)?;
+    println!("Website written to {}", out.join("index.html").display());
+    if args.publish {
+        publish::publish(&workspace, &out, args.force)?;
+    }
+    Ok(())
+}
+
+fn write_site(workspace: &Workspace, out: &Path) -> Result {
+    let crates: Vec<html::CrateView> = workspace
+        .crates
+        .iter()
+        .map(|krate| html::CrateView {
+            krate,
+            examples: krate.examples.iter().map(|example| html::ExampleView::load(example, &run::example_dir(out, krate, example))).collect(),
+        })
+        .collect();
+
+    // GitHub Pages: serve the files as they are (Jekyll would hide the ones starting with `_`).
+    std::fs::write(out.join(".nojekyll"), "")?;
+    let (style, script, search_index) = (include_str!("style.css"), include_str!("site.js"), html::search_index(workspace));
+    html::set_site(html::Site::new(workspace, &[style, script, &search_index]));
+    std::fs::write(out.join("favicon.svg"), html::FAVICON)?;
+    std::fs::write(out.join("style.css"), style)?;
+    std::fs::write(out.join("site.js"), script)?;
+    std::fs::write(out.join("search-index.js"), &search_index)?;
+    let root_readme = std::fs::read_to_string(workspace.root.join("README.md")).ok();
+    std::fs::write(out.join("index.html"), html::index(workspace, &crates, root_readme.as_deref()))?;
+
+    for view in &crates {
+        let crate_dir = out.join(&view.krate.name);
+        std::fs::create_dir_all(&crate_dir)?;
+        std::fs::write(crate_dir.join("index.html"), html::crate_page(workspace, &crates, view))?;
+
+        for example_view in &view.examples {
+            let dir = run::example_dir(out, view.krate, example_view.example);
+            std::fs::create_dir_all(&dir)?;
+            std::fs::write(dir.join("index.html"), html::example_page(workspace, view, example_view))?;
+            let run_page = dir.join("run.html");
+            if example_view.runs_in_browser {
+                std::fs::write(run_page, html::run_page(example_view.example))?;
+            } else {
+                let _ = std::fs::remove_file(run_page);
+            }
+        }
+    }
+    Ok(())
+}

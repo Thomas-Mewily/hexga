@@ -16,6 +16,18 @@ pub struct Graphics {
 
     /// The depth of the window, and its size: kept while the surface has the same size.
     depth: Option<(Vec2i, wgpu::TextureView)>,
+
+    /// See [`Graphics::capture_next_frame`].
+    capture: FrameCapture,
+}
+
+/// The read back of a frame, see [`Graphics::capture_next_frame`].
+#[derive(Debug, Default)]
+enum FrameCapture {
+    #[default]
+    None,
+    Requested,
+    Done(EncodeResult<Image>),
 }
 
 /*
@@ -53,7 +65,39 @@ impl Graphics {
             immediate_mesh: None,
             render: GpuRender::new(surface_format),
             depth: None,
+            capture: FrameCapture::None,
         }
+    }
+
+    /// Reads back the next frame presented by [`Self::end_draw`], to get it with [`Self::take_captured_frame`].
+    ///
+    /// The surface must be readable, see [`GpuSurfaceConfigured::set_readable`].
+    pub fn capture_next_frame(&mut self) {
+        self.capture = FrameCapture::Requested;
+    }
+
+    /// The frame read back after [`Self::capture_next_frame`], once presented. `None` if there is none (yet).
+    pub fn take_captured_frame(&mut self) -> Option<EncodeResult<Image>> {
+        match std::mem::take(&mut self.capture) {
+            FrameCapture::Done(frame) => Some(frame),
+            capture => {
+                self.capture = capture;
+                None
+            }
+        }
+    }
+
+    /// The pixels of the window in the surface texture, opaque (the window can't show through the screen behind it).
+    fn read_back_frame(surface: &GpuSurfaceConfigured<'_>, texture: &wgpu::Texture) -> EncodeResult<Image> {
+        let mut image = Image::try_from(GpuTexture::from(texture.clone()))?;
+        // The surface can be bigger than the window, see `GpuSurfaceConfigured::fit`.
+        if surface.surface_size() != surface.size() {
+            image = image.subimage(Rectangle2::new(surface.frame_origin(), surface.size()));
+        }
+        for pixel in image.pixels_mut() {
+            pixel.a = u8::MAX;
+        }
+        Ok(image)
     }
 
     /// Starts a frame drawn on `surface`: the viewport and the scissor cover the whole surface.
@@ -96,6 +140,9 @@ impl Graphics {
         let surface_depth = self.depth.as_ref().unwrap().1.clone();
 
         self.render_frame(&Window { color: &surface_view, depth: &surface_depth, size: surface.size(), origin: surface.frame_origin() });
+        if matches!(self.capture, FrameCapture::Requested) {
+            self.capture = FrameCapture::Done(Self::read_back_frame(surface, &surface_texture.texture));
+        }
         surface_texture.present();
         wait
     }
