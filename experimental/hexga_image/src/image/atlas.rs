@@ -9,7 +9,7 @@ pub(crate) mod prelude {
 
 /// Images packed in a single image (a texture atlas, a sprite sheet...): each one is a named region of [`Self::image`].
 ///
-/// A [`Composite`] file, saved as two files with the same name: the image (`texture.png`) and its regions (`texture.ron`,
+/// A [`FileIndexed`] file, saved as two files with the same name: the image (`texture.png`) and its regions (`texture.ron`,
 /// `{"grass": ((0, 0), (16, 16))}`). The path of a region is `texture/grass` (see [`ImagePortion`]).
 #[derive(Clone, PartialEq, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -24,7 +24,7 @@ pub struct ImageAtlas {
 ///
 /// Saved where it was found. In an atlas, it can be smaller than its region (the region shrinks), not bigger: the images
 /// are not packed again.
-pub type ImagePortion = Portion<ImageAtlas>;
+pub type ImagePortion = Portion<ImageAtlas, String, Image>;
 
 /// The file of the regions of an atlas (`texture.ron`).
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(transparent))]
@@ -62,10 +62,7 @@ impl Load for ImageAtlas {
     }
 }
 
-impl FileIndexed for ImageAtlas {
-    type Index = String;
-    type Item = Image;
-
+impl FileIndexed<String, Image> for ImageAtlas {
     fn item(&self, name: &String) -> Option<Image> {
         Get::get(&self.regions, name).map(|region| self.image.subimage(*region))
     }

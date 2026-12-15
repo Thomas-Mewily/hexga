@@ -1,17 +1,20 @@
-//! Composite files: a path that continues inside a file, to reach a resource in it (see [`Composite`] and [`Portion`]).
+//! Composite files: a path that continues inside a file, to reach a resource in it (see [`FileIndexed`] and [`Portion`]).
 use super::*;
-use std::collections::{BTreeMap, HashMap};
-use std::hash::{BuildHasher, Hash};
 use std::str::FromStr;
 
 pub(crate) mod prelude {
-    pub use super::Portion;
+    pub use super::{ByReference, ByValue, Portion};
     pub use super::traits::*;
 }
 
 pub(crate) mod traits {
     pub use super::FileIndexed;
 }
+
+/// Pass the parsed index by reference to [`Get`] and [`GetMut`].
+pub struct ByReference;
+/// Pass the parsed index by value to [`Get`] and [`GetMut`].
+pub struct ByValue;
 
 /// A file made of other resources (its items). The path of an item is the path of the file followed by the index of the
 /// item:
@@ -26,33 +29,29 @@ pub(crate) mod traits {
 ///
 /// The items can be read and changed, not added or removed: adding an item to a composite file is not supported.
 ///
-/// Implemented for the maps and the vectors with their [`Get`] and [`GetMut`].
-pub trait FileIndexed: Load + Save {
-    /// The index of an item, written in its path after the path of the file (`hello`, `1`...).
-    type Index: FromStr + Clone;
-    /// An item.
-    type Item;
-
+/// Automatically implemented for collections with [`Get`] and [`GetMut`]. Use [`ByReference`] when they accept `&Index`
+/// (maps), or [`ByValue`] when they accept `Index` (vectors).
+pub trait FileIndexed<Index: FromStr + Clone, Item, Access = ByReference>: Load + Save {
     /// A copy of the item, if it exists.
-    fn item(&self, index: &Self::Index) -> Option<Self::Item>;
+    fn item(&self, index: &Index) -> Option<Item>;
     /// Replace an existing item. Fail if there is no item at this index: adding one is not supported.
-    fn set_item(&mut self, index: &Self::Index, item: Self::Item) -> EncodeResult;
+    fn set_item(&mut self, index: &Index, item: Item) -> EncodeResult;
 
     /// The resource at this path: an item of a composite file, or its own file (see [`Portion::load`]).
-    fn load_portion<P: AsRef<Path>>(path: P) -> FileResult<Portion<Self>>
+    fn load_portion<P: AsRef<Path>>(path: P) -> FileResult<Portion<Self, Index, Item, Access>>
     where
-        Self::Item: Load,
+        Item: Load,
     {
-        Portion::load(path)
+        Portion::<Self, Index, Item, Access>::load(path)
     }
 }
 
-/// A resource found with a path: its own file, or an item of a composite file (see [`Composite`]).
+/// A resource found with a path: its own file, or an item of a composite file (see [`FileIndexed`]).
 ///
 /// It is used as the value it holds (with [`Deref`] and [`DerefMut`]), and saved where it was found: saving an item of a
 /// composite file only changes this item.
 ///
-/// The same path works for both layouts. `Portion::<HashMap<String, String>>::load("french/hello")` loads:
+/// The same path works for both layouts. `Portion::<HashMap<String, String>, String, String>::load("french/hello")` loads:
 ///
 /// - the file `french/hello` (`french/hello.json`...) if it exists: flattened, one file per item;
 /// - else the item `hello` of the composite file `french` (`french.json`...).
@@ -63,25 +62,34 @@ pub trait FileIndexed: Load + Save {
 ///
 /// The composite file is not kept loaded: it is read again when the item is saved, so its other items are saved as they
 /// are in the file.
-pub struct Portion<C: FileIndexed> {
-    value: C::Item,
+pub struct Portion<C, Index, Item, Access = ByReference>
+where
+    Index: FromStr + Clone,
+    C: FileIndexed<Index, Item, Access>,
+{
+    value: Item,
     /// Its own file, or the composite file.
     file: PathBuf,
     /// Where it is in the composite file: `None` in its own file.
-    index: Option<C::Index>,
+    index: Option<Index>,
+    marker: std::marker::PhantomData<(C, Access)>,
 }
 
-impl<C: FileIndexed> Portion<C> {
+impl<C, Index, Item, Access> Portion<C, Index, Item, Access>
+where
+    Index: FromStr + Clone,
+    C: FileIndexed<Index, Item, Access>,
+{
     /// Load the resource at this path (see [`Portion`]).
     pub fn load<P: AsRef<Path>>(path: P) -> FileResult<Self>
     where
-        C::Item: Load,
+        Item: Load,
     {
         let path = path.as_ref();
         // Its own file
         if is_a_file(path) {
-            let (value, resolved) = C::Item::load_from_fs_resolved(path)?;
-            return Ok(Self { value, file: resolved.unwrap_or_else(|| path.to_path_buf()), index: None });
+            let (value, resolved) = Item::load_from_fs_resolved(path)?;
+            return Ok(Self { value, file: resolved.unwrap_or_else(|| path.to_path_buf()), index: None, marker: std::marker::PhantomData });
         }
 
         // An item of a composite file, in a parent of the path
@@ -98,10 +106,10 @@ impl<C: FileIndexed> Portion<C> {
             let without_extension = Path::new(&rest).with_extension("").to_string_lossy().replace('\\', "/");
             let composite = C::load_from_fs(file)?;
             for index in [rest.as_str(), without_extension.as_str()] {
-                if let Ok(index) = C::Index::from_str(index)
+                if let Ok(index) = Index::from_str(index)
                     && let Some(value) = composite.item(&index)
                 {
-                    return Ok(Self { value, file: file.to_path_buf(), index: Some(index) });
+                    return Ok(Self { value, file: file.to_path_buf(), index: Some(index), marker: std::marker::PhantomData });
                 }
             }
         }
@@ -111,7 +119,7 @@ impl<C: FileIndexed> Portion<C> {
     /// Save it where it was found: in its own file, or in its composite file (only this item changes in the file).
     pub fn save(&self) -> FileResult
     where
-        C::Item: Save + Clone,
+        Item: Save + Clone,
     {
         match &self.index {
             None => self.value.save_to_fs_at(&self.file),
@@ -128,38 +136,49 @@ impl<C: FileIndexed> Portion<C> {
         &self.file
     }
     /// Where it is in its composite file: `None` if it is in its own file.
-    pub fn index(&self) -> Option<&C::Index> {
+    pub fn index(&self) -> Option<&Index> {
         self.index.as_ref()
     }
     /// The value, without where it was found.
-    pub fn into_inner(self) -> C::Item {
+    pub fn into_inner(self) -> Item {
         self.value
     }
 }
 
-impl<C: FileIndexed> Deref for Portion<C> {
-    type Target = C::Item;
+impl<C, Index, Item, Access> Deref for Portion<C, Index, Item, Access>
+where
+    Index: FromStr + Clone,
+    C: FileIndexed<Index, Item, Access>,
+{
+    type Target = Item;
     fn deref(&self) -> &Self::Target {
         &self.value
     }
 }
-impl<C: FileIndexed> DerefMut for Portion<C> {
+impl<C, Index, Item, Access> DerefMut for Portion<C, Index, Item, Access>
+where
+    Index: FromStr + Clone,
+    C: FileIndexed<Index, Item, Access>,
+{
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.value
     }
 }
-impl<C: FileIndexed> Clone for Portion<C>
+impl<C, Index, Item, Access> Clone for Portion<C, Index, Item, Access>
 where
-    C::Item: Clone,
+    Index: FromStr + Clone,
+    C: FileIndexed<Index, Item, Access>,
+    Item: Clone,
 {
     fn clone(&self) -> Self {
-        Self { value: self.value.clone(), file: self.file.clone(), index: self.index.clone() }
+        Self { value: self.value.clone(), file: self.file.clone(), index: self.index.clone(), marker: std::marker::PhantomData }
     }
 }
-impl<C: FileIndexed> Debug for Portion<C>
+impl<C, Index, Item, Access> Debug for Portion<C, Index, Item, Access>
 where
-    C::Item: Debug,
-    C::Index: Debug,
+    Index: FromStr + Clone + Debug,
+    C: FileIndexed<Index, Item, Access>,
+    Item: Debug,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         f.debug_struct("Portion").field("value", &self.value).field("file", &self.file).field("index", &self.index).finish()
@@ -183,49 +202,34 @@ fn no_item() -> EncodeError {
     EncodeError::custom("no item at this index: adding an item to a composite file is not supported")
 }
 
-impl<K, V, S> FileIndexed for HashMap<K, V, S>
+impl<C, Index, Item> FileIndexed<Index, Item, ByReference> for C
 where
-    K: Load + Save + Eq + Hash + FromStr + Clone,
-    V: Load + Save + Clone,
-    S: BuildHasher + Default,
+    Index: FromStr + Clone,
+    Item: Load + Save + Clone,
+    C: Load + Save,
+    for<'a> C: Get<&'a Index, Output = Item> + GetMut<&'a Index, OutputMut = Item>,
 {
-    type Index = K;
-    type Item = V;
-    fn item(&self, index: &K) -> Option<V> {
-        Get::get(self, index).cloned()
+    fn item(&self, index: &Index) -> Option<Item> {
+        Get::get(self, index).map(|item| (*item).clone())
     }
-    fn set_item(&mut self, index: &K, item: V) -> EncodeResult {
+
+    fn set_item(&mut self, index: &Index, item: Item) -> EncodeResult {
         GetMut::replace(self, index, item).map(|_| ()).ok_or_else(no_item)
     }
 }
 
-impl<K, V> FileIndexed for BTreeMap<K, V>
+impl<C, Index, Item> FileIndexed<Index, Item, ByValue> for C
 where
-    K: Load + Save + Ord + FromStr + Clone,
-    V: Load + Save + Clone,
+    Index: FromStr + Clone,
+    Item: Load + Save + Clone,
+    C: Load + Save + Get<Index, Output = Item> + GetMut<Index, OutputMut = Item>,
 {
-    type Index = K;
-    type Item = V;
-    fn item(&self, index: &K) -> Option<V> {
-        Get::get(self, index).cloned()
+    fn item(&self, index: &Index) -> Option<Item> {
+        Get::get(self, index.clone()).map(|item| (*item).clone())
     }
-    fn set_item(&mut self, index: &K, item: V) -> EncodeResult {
-        GetMut::replace(self, index, item).map(|_| ()).ok_or_else(no_item)
-    }
-}
 
-impl<T> FileIndexed for Vec<T>
-where
-    T: Load + Save + Clone,
-    Vec<T>: Load + Save,
-{
-    type Index = usize;
-    type Item = T;
-    fn item(&self, index: &usize) -> Option<T> {
-        Get::get(self, *index).cloned()
-    }
-    fn set_item(&mut self, index: &usize, item: T) -> EncodeResult {
-        GetMut::replace(self, *index, item).map(|_| ()).ok_or_else(no_item)
+    fn set_item(&mut self, index: &Index, item: Item) -> EncodeResult {
+        GetMut::replace(self, index.clone(), item).map(|_| ()).ok_or_else(no_item)
     }
 }
 
@@ -234,6 +238,8 @@ mod tests {
     use super::*;
 
     type Translation = HashMap<String, String>;
+    type TranslationPortion = Portion<Translation, String, String>;
+    type LetterPortion = Portion<Vec<char>, usize, char, ByValue>;
 
     /// In memory, like on the web.
     fn in_memory<R>(f: impl FnOnce() -> R) -> R {
@@ -249,13 +255,13 @@ mod tests {
                 value.save(format!("flatten/french/{key}.json")).unwrap();
             }
             for root in ["composite", "flatten"] {
-                let mut goodbye = Translation::load_portion(format!("{root}/french/goodbye")).unwrap();
+                let mut goodbye = TranslationPortion::load(format!("{root}/french/goodbye")).unwrap();
                 assert_eq!(goodbye.index().is_some(), root == "composite");
                 *goodbye = "au revoir".to_owned();
                 goodbye.save().unwrap();
-                assert_eq!(*Translation::load_portion(format!("{root}/french/goodbye.json")).unwrap(), "au revoir");
-                assert_eq!(*Translation::load_portion(format!("{root}/french/hello")).unwrap(), "bonjour");
-                assert!(Translation::load_portion(format!("{root}/french/thanks")).is_err());
+                assert_eq!(*TranslationPortion::load(format!("{root}/french/goodbye.json")).unwrap(), "au revoir");
+                assert_eq!(*TranslationPortion::load(format!("{root}/french/hello")).unwrap(), "bonjour");
+                assert!(TranslationPortion::load(format!("{root}/french/thanks")).is_err());
             }
             assert_eq!(Translation::load("composite/french").unwrap().len(), 2);
         });
@@ -265,13 +271,13 @@ mod tests {
     fn a_vector_composite() {
         in_memory(|| {
             vec!['a', 'b', 'c'].save("letters.ron").unwrap();
-            let mut b = Vec::<char>::load_portion("letters/1").unwrap();
+            let mut b = LetterPortion::load("letters/1").unwrap();
             assert_eq!((*b, b.index()), ('b', Some(&1)));
             *b = 'B';
             b.save().unwrap();
             assert_eq!(Vec::<char>::load("letters").unwrap(), ['a', 'B', 'c']);
             // Adding an item is not supported
-            assert!(Vec::<char>::load_portion("letters/3").is_err());
+            assert!(LetterPortion::load("letters/3").is_err());
         });
     }
 }
