@@ -203,11 +203,12 @@ fn header(root: &str, links: &[(&str, String)]) -> String {
     let links: String = links.iter().map(|(label, url)| format!(r#"<a class="button" href="{}">{}</a>"#, escape(url), escape(label))).collect();
     format!(
         r#"<header class="site-header">
-<a class="brand" href="{root}">{site}</a>
+<a class="brand" href="{root}">{site}{status}</a>
 {search}
 <nav class="actions">{links}{theme}</nav>
 </header>"#,
         site = escape(config::SITE_TITLE),
+        status = status_badge(),
         search = SEARCH,
         theme = THEME_BUTTON,
     )
@@ -293,10 +294,11 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     body += r#"<main class="wide">"#;
     let total_loc: usize = crates.iter().map(|view| view.krate.loc).sum();
     body += &format!(
-        r#"<section class="hero"><h1>{}</h1><p class="lead">{} crates · {} examples · {} lines of code</p></section>
+        r#"<section class="hero"><h1>{}{}</h1><p class="lead">{} crates · {} examples · {} lines of code</p></section>
 <div class="tag-filter" id="tag-filter" hidden>Crates tagged <span class="tag" id="tag-filter-name"></span><span id="tag-filter-count"></span><a class="button small" href="./">✕ Show all the crates</a></div>
 <div class="sort-bar" id="sort-bar"><span>Sort by</span><button class="button small active" data-sort="loc">Lines of code</button><button class="button small" data-sort="examples">Examples</button><button class="button small" data-sort="name">Name</button><button class="button small" data-sort="random" title="Click again to shuffle again">Random</button><button class="button small" id="sort-direction" title="Ascending or descending">↓ Descending</button></div>"#,
         escape(config::SITE_TITLE),
+        status_badge(),
         crates.len(),
         example_count,
         format_count(total_loc),
@@ -308,7 +310,8 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
         body += &format!(r#"<details class="fold" data-fold="{0}" open><summary class="group-title"><h2>{0}</h2></summary><div class="grid sortable">"#, escape(group));
         for view in list {
             let krate = view.krate;
-            let thumb = match view.cover() {
+            // Its icon first (on its color), else the first screenshot of its examples, else its name on its color.
+            let thumb = match view.cover().filter(|_| krate.icon.is_none()) {
                 Some(cover) => format!(r#"<img class="thumb" src="{}/{cover}" alt="" loading="lazy">"#, krate.name),
                 None => format!(
                     r#"<div class="thumb thumb-name"{}><span>{}</span>{}</div>"#,
@@ -318,13 +321,14 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
                 ),
             };
             body += &format!(
-                r#"<a class="card" href="{name}/" title="{name}: {description}" data-name="{name}" data-loc="{loc}" data-examples="{examples}" data-tags="{tags}">{thumb}<div class="card-body"><h3>{name}</h3><p>{description}</p><div class="meta">v{version} · {examples} example{s}<br>{loc_text}</div></div></a>"#,
+                r#"<a class="card" href="{name}/" title="{name}: {description}" data-name="{name}" data-loc="{loc}" data-examples="{examples}" data-tags="{tags}">{thumb}<div class="card-body"><h3>{name}</h3><p>{description}</p><div class="meta">v{version}{beta} · {examples} example{s}<br>{loc_text}</div></div></a>"#,
                 name = escape(&krate.name),
                 loc = krate.loc,
                 tags = escape(&krate.keywords.join("|")),
                 loc_text = loc_text(krate.loc),
                 description = escape(&krate.description),
                 version = escape(&krate.version),
+                beta = beta_badge(&krate.version),
                 examples = view.examples.len(),
                 s = if view.examples.len() == 1 { "" } else { "s" },
             );
@@ -417,10 +421,11 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
 
     // The head: what it is, where to find it.
     body += &format!(
-        r#"<div class="crate-head"><h1>{name} <span class="version">v{version}<br>{loc}</span></h1><p class="lead">{description}</p>
+        r#"<div class="crate-head"><h1>{name} {beta}<span class="version">v{version}<br>{loc}</span></h1><p class="lead">{description}</p>
 {add}"#,
         name = escape(&krate.name),
         version = escape(&krate.version),
+        beta = beta_badge(&krate.version),
         loc = loc_text(krate.loc),
         description = escape(&krate.description),
         add = copy_command(&format!("cargo add {}", krate.name)),
@@ -715,4 +720,14 @@ pub fn run_page(example: &Example) -> String {
 "#,
         name = escape(&example.name),
     )
+}
+
+/// The state of the whole website next to its title (`WIP BETA`, see [`config::SITE_STATUS`]).
+fn status_badge() -> String {
+    if config::SITE_STATUS.is_empty() { String::new() } else { format!(r#" <span class="badge beta">{}</span>"#, escape(config::SITE_STATUS)) }
+}
+
+/// A beta tag for a crate before its `1.0.0`, or with a `-beta` version.
+fn beta_badge(version: &str) -> &'static str {
+    if version.starts_with("0.") || version.contains("beta") { r#" <span class="badge beta" title="Not stable yet: it can change at any time">beta</span>"# } else { "" }
 }

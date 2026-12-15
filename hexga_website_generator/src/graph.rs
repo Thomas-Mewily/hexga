@@ -12,6 +12,8 @@ const NODE_HEIGHT: usize = 24;
 const GAP_X: usize = 10;
 const GAP_Y: usize = 34;
 const MARGIN: usize = 4;
+/// The most crates on a row, to fit the width of the page.
+const MAX_PER_ROW: usize = 7;
 
 /// The svg of the graph, with the crate pages at `root` (see `site.js` for its highlighting).
 /// With `external`: also the crates outside of the website (`serde`...), linked to crates.io.
@@ -30,7 +32,7 @@ pub fn svg(workspace: &Workspace, root: &str, external: bool, hue_style: impl Fn
         .collect();
     if external {
         let names: BTreeSet<&String> = workspace.crates.iter().flat_map(|krate| &krate.external).collect();
-        crates.extend(names.into_iter().map(|name| Node { name: name.clone(), description: "outside of this website".into(), keyword: None, href: format!("https://crates.io/crates/{name}"), external: true }));
+        crates.extend(names.into_iter().map(|name| Node { name: name.clone(), description: workspace.external_descriptions.get(name).cloned().filter(|description| !description.is_empty()).unwrap_or_else(|| "outside of this website".into()), keyword: None, href: format!("https://crates.io/crates/{name}"), external: true }));
     }
     let crates = &crates;
     let count = crates.len();
@@ -130,17 +132,19 @@ pub fn svg(workspace: &Workspace, root: &str, external: bool, hue_style: impl Fn
         }
     }
 
-    // The positions: the columns are drawn as rows, the crates used the most at the bottom, each row centered.
-    let widest = columns.iter().map(Vec::len).max().unwrap_or(0);
+    // The positions: the columns are drawn as rows, the crates used the most at the bottom, each row centered. A column
+    // with too many crates is wrapped on several rows: the graph never needs to scroll sideways.
+    let rows: Vec<&[usize]> = columns.iter().rev().flat_map(|list| list.chunks(MAX_PER_ROW)).collect();
+    let widest = rows.iter().map(|list| list.len()).max().unwrap_or(0);
     let width = widest * (NODE_WIDTH + GAP_X) - GAP_X.min(widest * GAP_X) + 2 * MARGIN;
-    let height = column_count * (NODE_HEIGHT + GAP_Y) - GAP_Y.min(column_count * GAP_Y) + 2 * MARGIN;
+    let height = rows.len() * (NODE_HEIGHT + GAP_Y) - GAP_Y.min(rows.len() * GAP_Y) + 2 * MARGIN;
     let mut x = vec![0; count];
     let mut y = vec![0; count];
-    for (index, list) in columns.iter().enumerate() {
+    for (index, list) in rows.iter().enumerate() {
         let offset = (widest - list.len()) * (NODE_WIDTH + GAP_X) / 2;
         for (position, &node) in list.iter().enumerate() {
             x[node] = MARGIN + offset + position * (NODE_WIDTH + GAP_X);
-            y[node] = MARGIN + (column_count - 1 - index) * (NODE_HEIGHT + GAP_Y);
+            y[node] = MARGIN + index * (NODE_HEIGHT + GAP_Y);
         }
     }
 

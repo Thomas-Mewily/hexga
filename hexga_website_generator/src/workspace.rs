@@ -52,6 +52,8 @@ pub struct Workspace {
     /// Like `https://github.com/owner/repo`, without a trailing `/`.
     pub repository: String,
     pub crates: Vec<Crate>,
+    /// The descriptions of the crates outside of the workspace (`serde`...), by name.
+    pub external_descriptions: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug)]
@@ -140,15 +142,20 @@ pub struct Example {
 impl Workspace {
     /// The crates shown on the website (see [`config::CRATE_PREFIX`](crate::config::CRATE_PREFIX)), sorted by folder, then by name.
     pub fn load() -> Result<Self> {
-        let output = Command::new(cargo()).args(["metadata", "--format-version", "1", "--no-deps"]).output()?;
+        let output = Command::new(cargo()).args(["metadata", "--format-version", "1"]).output()?;
         if !output.status.success() {
             return Err(format!("cargo metadata failed:\n{}", String::from_utf8_lossy(&output.stderr)).into());
         }
         let metadata: Metadata = serde_json::from_slice(&output.stdout)?;
         let root = metadata.workspace_root;
+        // With its dependencies (for their descriptions): only the packages of the workspace are its crates.
+        let (packages, others): (Vec<&Package>, Vec<&Package>) = metadata.packages.iter().partition(|package| package.manifest_path.starts_with(&root));
+        let mut external_descriptions = std::collections::BTreeMap::new();
+        for package in others {
+            external_descriptions.entry(package.name.clone()).or_insert_with(|| package.description.clone().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" "));
+        }
 
-        let repository = metadata
-            .packages
+        let repository = packages
             .iter()
             .find_map(|package| package.repository.clone())
             .ok_or("no `repository` in the Cargo.toml of the workspace")?
@@ -157,7 +164,7 @@ impl Workspace {
             .to_owned();
 
         let mut crates = Vec::new();
-        for package in metadata.packages.iter().filter(|package| is_shown(package, &root)) {
+        for package in packages.iter().copied().filter(|package| is_shown(package, &root)) {
             crates.push(Crate::new(package, &root)?);
         }
         crates.sort_by(|a, b| a.rel_dir.cmp(&b.rel_dir));
@@ -168,7 +175,7 @@ impl Workspace {
             krate.external = krate.dependencies.iter().filter(|dependency| !dependency.dev && !shown.contains(&dependency.name)).map(|dependency| dependency.name.clone()).collect();
             krate.dependencies.retain(|dependency| shown.contains(&dependency.name) && dependency.name != krate.name);
         }
-        Ok(Self { root, repository, crates })
+        Ok(Self { root, repository, crates, external_descriptions })
     }
 
     /// The crates that depend on this one, with how (see [`Dependency`]), sorted by name.

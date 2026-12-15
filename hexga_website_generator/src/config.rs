@@ -32,6 +32,8 @@ pub const PUBLISH_REMOTE: &str = "origin";
 
 /// The title of the website.
 pub const SITE_TITLE: &str = "Hexga";
+/// Next to the title, in the header and on the home page (empty: none).
+pub const SITE_STATUS: &str = "WIP BETA";
 
 /// An example still running after this long is stopped: its output so far is shown.
 pub const EXAMPLE_TIMEOUT: Duration = Duration::from_secs(20);
