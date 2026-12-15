@@ -2,7 +2,7 @@
 
 The `.cur` files of this folder are **unmodified copies** of all the cursors of the
 [Chromium](https://www.chromium.org/) project, from
-<https://chromium.googlesource.com/chromium/src/+/main/ui/resources/cursors/>.
+<https://chromium.googlesource.com/chromium/src/+/main/ui/resources/cursors/>, except the ones shown only (see below).
 
 Copyright 2015 The Chromium Authors. BSD 3-Clause license: see [`LICENSE`](LICENSE). This license is not the one of the
 code of this crate, and applies to these files only.
@@ -29,7 +29,7 @@ The other systems have these cursors.
 | `zoom_in.cur` | `ZoomIn` | `77492cf358d8b12629399322926c93f2` |
 | `zoom_out.cur` | `ZoomOut` | `48b46c3e0650d525e715cf9cfa6c67e5` |
 
-`AllResize` shows the four arrows of the system. `ContextMenu` and `DndAsk` have no image: they are an arrow.
+`AllResize` shows the four arrows of the system. `ContextMenu` and `DndAsk` are an arrow.
 
 Some have pixels that invert the screen, which `winit` can't do: they are drawn white with a black outline (the files
 themselves are not modified).
@@ -51,3 +51,32 @@ The cursors Chromium shows while scrolling with the middle button, which no syst
 | `pan_south_east.cur` | `PanSouthEast` | `51f41eb8b93d22198229ba764fce88b5` |
 | `pan_south_west.cur` | `PanSouthWest` | `8311df85e450b565f98051bad709f90b` |
 | `pan_west.cur` | `PanWest` | `8ba369acfd4c0d42d0e54340ac3485da` |
+
+## Shown only
+
+The cursors that every system draws itself, from the pointers of Chromium on ChromeOS:
+<https://chromium.googlesource.com/chromium/src/+/refs/tags/120.0.6099.0/ui/resources/default_100_percent/common/pointers/>
+(the last version with these images: Chromium then drew them as animations). Same copyright and license as above.
+
+Unlike the others, they are **converted**: from `.png` to `.cur`, with the hotspot of Chromium
+(`ui/wm/core/cursor_util.cc`). The fully transparent pixels are stored black, and the black arrows of ChromeOS are made white with a black outline (their
+grays inverted: `left_ptr`, `context_menu`, `help`, `move`, `sb_*`, `top_*_corner`), like the other cursors and the systems.
+
+They never replace the cursors of the system: they are only there to show what a cursor looks like (see
+`CursorImage::from_icon`).
+
+| file | cursor | md5 |
+| --- | --- | --- |
+| `left_ptr.cur` | `Default` | `1aef3a97950f6a6af55ea815e638d631` |
+| `context_menu.cur` | `ContextMenu`, `DndAsk` | `2490848f098e7ea46758775b93ac18be` |
+| `help.cur` | `Help` | `a8e133dddab363ba687142c28046b718` |
+| `hand2.cur` | `Pointer` | `d34d311a312e3cd9f9574851a3db1394` |
+| `throbber.cur` | `Progress`, `Wait` (the first frame of the animation) | `a8b82ebf5073620d39b77995de7b95fe` |
+| `crosshair.cur` | `Crosshair` | `ea7216fe089846b4cf341f6dc1fe99eb` |
+| `xterm.cur` | `Text` | `1c455cf2c1213f43d4ddc7f1ce7de053` |
+| `move.cur` | `Move`, `AllScroll`, `AllResize` | `5dfc421ae836798cdc167d6b111d9795` |
+| `nodrop.cur` | `NoDrop`, `NotAllowed` | `3a912a6dc6f3c5cae1b08d67cd49924c` |
+| `sb_horizontal_double_arrow.cur` | `EResize`, `WResize`, `EwResize` | `31df995eb4e70c0b80e3ddbc95ae784d` |
+| `sb_vertical_double_arrow.cur` | `NResize`, `SResize`, `NsResize` | `3b7e9599f13bbdfb76b43e9c4a9f45b9` |
+| `top_right_corner.cur` | `NeResize`, `SwResize`, `NeswResize` | `ab7dc67605f84226d4e3b73d00f5bd3a` |
+| `top_left_corner.cur` | `NwResize`, `SeResize`, `NwseResize` | `f184451e2e20f2dfb08a9fe99ed3f2eb` |

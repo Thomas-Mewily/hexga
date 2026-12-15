@@ -4,8 +4,7 @@
 //! browsers while scrolling with the middle button: hold the middle button anywhere and move the mouse to see them in
 //! action.
 //!
-//! Each cell also shows the image of its cursor, bundled with the engine (the ones of Chromium, see
-//! [`CursorImage::chromium`]): for the cursors the system draws itself, it is what they look like, not exactly what the
+//! Each cell also shows a default image of its cursor, bundled with the engine (see [`CursorIcon::to_image`]): for the cursors the system draws itself, it is what they look like, not exactly what the
 //! system draws.
 //!
 //! Some cursors look the same, or fall back to the default one, depending on the platform.
@@ -16,7 +15,7 @@
 //! The controls are also in the window title.
 //!
 //! Run with `cargo run -p hexga_engine --example cursor`
-use hexga_engine::event_loop::window::{CursorIcon, CursorImage, Windowable};
+use hexga_engine::event_loop::window::{CursorIcon, Windowable};
 use hexga_engine::prelude::*;
 
 const COLUMNS: usize = 8;
@@ -47,7 +46,7 @@ async fn main() {
     // Where the scroll with the middle button started, in pixels.
     let mut scroll_start = None;
     // The image of each cursor (all of them are bundled)
-    let sprites: Vec<Option<Texture>> = CursorIcon::ALL.into_iter().map(|icon| CursorImage::chromium(icon).map(|cursor| Texture::from(&cursor.image))).collect();
+    let sprites: Vec<Option<Texture>> = CursorIcon::ALL.into_iter().map(|icon| icon.to_image().map(|cursor| Texture::from(&cursor.image))).collect();
 
     loop {
         AppLoop.next_frame().await;
