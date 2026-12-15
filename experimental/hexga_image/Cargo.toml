@@ -47,6 +47,7 @@ hexga_core.workspace = true
 hexga_math.workspace = true
 hexga_spatial.workspace = true
 hexga_encoding.workspace = true
+hexga_io.workspace = true
 
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 image = { version = "0.25.4", default-features = false, features = ["png", "jpeg", "ico", "gif", "webp", "bmp"] } 

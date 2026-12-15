@@ -8,7 +8,11 @@ pub use serde_impl::*;
 mod img;
 pub use img::*;
 
+mod atlas;
+pub use atlas::*;
+
 pub mod prelude {
+    pub use super::atlas::prelude::*;
     pub use super::img::prelude::*;
     pub use super::traits::*;
 }

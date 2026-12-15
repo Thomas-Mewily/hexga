@@ -1,0 +1,95 @@
+//! An image atlas: images packed in one image (`texture.png`), each one in a named region (`texture.ron`).
+//!
+//! `texture/grass` is the region `grass` of the atlas `texture` (a composite file), or the file `texture/grass.png`
+//! (flattened: one file per image). The same code loads, edits and saves an `ImagePortion` in both layouts: in the
+//! atlas, only its region changes.
+//!
+//! In an atlas, an image can't get bigger than its region: the images are not packed again.
+//!
+//! Run with `cargo run -p hexga_image --example image_atlas`
+use hexga_encoding::prelude::*;
+use hexga_image::prelude::*;
+use hexga_io::prelude::*;
+use hexga_math::prelude::*;
+use hexga_spatial::prelude::*;
+use std::collections::BTreeMap;
+
+/// A path, with `/` on every platform.
+fn show(path: &std::path::Path) -> String {
+    path.display().to_string().replace('\\', "/")
+}
+
+/// Where an image was found.
+fn found_in(image: &ImagePortion) -> String {
+    match image.index() {
+        Some(name) => format!("the region {name:?} of the atlas {}", show(image.file())),
+        None => format!("its own file {}", show(image.file())),
+    }
+}
+
+/// A square of 16x16 pixels of one color, with a darker checkerboard.
+fn tile(red: u8, green: u8, blue: u8) -> Image {
+    Image::from_fn(vec2i(16, 16), |position: Vec2i| {
+        let dark = (position.x / 4 + position.y / 4) % 2 == 0;
+        let shade = |value: u8| if dark { value / 2 } else { value };
+        ColorU8::rgba(shade(red), shade(green), shade(blue), 255)
+    })
+}
+
+/// The average color of an image.
+fn average(image: &Image) -> [u32; 3] {
+    let pixels = image.pixels();
+    let sum = |channel: fn(&ColorU8) -> u8| pixels.iter().map(|pixel| channel(pixel) as u32).sum::<u32>() / pixels.len() as u32;
+    [sum(|pixel| pixel.r), sum(|pixel| pixel.g), sum(|pixel| pixel.b)]
+}
+
+fn main() -> FileResult {
+    Fs.remove_at("_tmp/image_atlas").map_err(FileError::new)?;
+    let grass = tile(60, 200, 60);
+    let stone = tile(150, 150, 150);
+
+    // Composite: both images in one atlas of 32x16 pixels (texture.png + texture.ron)
+    let mut atlas = ImageAtlas {
+        image: Image::new(vec2i(32, 16)),
+        regions: BTreeMap::from([("grass".to_owned(), rect2i(0, 0, 16, 16)), ("stone".to_owned(), rect2i(16, 0, 16, 16))]),
+    };
+    atlas.set_item(&"grass".to_owned(), grass.clone()).map_err(FileError::new)?;
+    atlas.set_item(&"stone".to_owned(), stone.clone()).map_err(FileError::new)?;
+    atlas.save("_tmp/image_atlas/composite/texture")?;
+    // Flattened: one file per image
+    grass.save("_tmp/image_atlas/flatten/texture/grass.png")?;
+    stone.save("_tmp/image_atlas/flatten/texture/stone.png")?;
+
+    for layout in ["composite", "flatten"] {
+        let root = format!("_tmp/image_atlas/{layout}");
+        println!("--- {layout} ---");
+
+        // Load, edit, save: the grass turns yellow
+        let mut grass = ImagePortion::load(format!("{root}/texture/grass.png"))?;
+        println!("[load]  grass: {}x{}, average color {:?}, in {}", grass.size().x, grass.size().y, average(&grass), found_in(&grass));
+        for pixel in grass.pixels_mut() {
+            pixel.r = pixel.g;
+        }
+        grass.save()?;
+
+        // Loaded again: only the grass changed
+        let grass = ImagePortion::load(format!("{root}/texture/grass"))?;
+        let stone = ImagePortion::load(format!("{root}/texture/stone"))?;
+        println!("[save]  grass: average color {:?}, stone: average color {:?}", average(&grass), average(&stone));
+        assert_eq!(*stone, tile(150, 150, 150));
+
+        // Bigger than its region: only in its own file
+        let mut bigger = stone.clone();
+        *bigger = Image::new_uniform(vec2i(24, 24), ColorU8::rgba(150, 150, 150, 255));
+        match bigger.save() {
+            Ok(()) => println!("[grow]  stone: 24x24, saved in its own file"),
+            Err(error) => println!("[grow]  stone: 24x24, not saved in the atlas: {:?}", error.kind),
+        }
+    }
+
+    // The atlas after the edits
+    let atlas = ImageAtlas::load("_tmp/image_atlas/composite/texture")?;
+    println!("--- the atlas ---");
+    println!("texture.png: {}x{}, texture.ron: {:?}", atlas.image.size().x, atlas.image.size().y, atlas.regions);
+    Ok(())
+}

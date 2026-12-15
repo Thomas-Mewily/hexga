@@ -39,6 +39,9 @@ pub use save::*;
 mod load;
 pub use load::*;
 
+mod composite;
+pub use composite::*;
+
 mod policy;
 pub use policy::*;
 
@@ -57,7 +60,7 @@ mod url_data;
 pub use url_data::*;
 
 pub mod prelude {
-    pub use super::{encode_result::prelude::*, file_result::prelude::*, fs_extension::prelude::*, load::prelude::*, save::prelude::*, url_data::prelude::*};
+    pub use super::{composite::prelude::*, encode_result::prelude::*, file_result::prelude::*, fs_extension::prelude::*, load::prelude::*, save::prelude::*, url_data::prelude::*};
 
     #[cfg(feature = "serde")]
     pub use super::serde_impl::prelude::*;

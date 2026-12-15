@@ -1020,6 +1020,19 @@ mod grid_test {
     }
 
     #[test]
+    fn update_from_views_at_different_places() {
+        let source = Grid2::from_fn(vec2i(4, 4), |p| p.x + 10 * p.y);
+        let mut grid = Grid2::new_uniform(vec2i(4, 4), -1);
+        // The 2x2 at (2, 1) of the source, copied at (0, 2)
+        let from = source.view().subview(rect2i(2, 1, 2, 2)).unwrap();
+        GridViewMut::from_rect(&mut grid, rect2i(0, 2, 2, 2)).unwrap().update_from(&from).unwrap();
+        assert_eq!(grid[vec2i(0, 2)], 12);
+        assert_eq!(grid[vec2i(1, 3)], 23);
+        assert_eq!(grid[vec2i(2, 2)], -1);
+        assert!(grid.view_mut().update_from(&from).is_err());
+    }
+
+    #[test]
     fn crop_grid_and_views() {
         let grid = Grid2::from_fn(vec2i(4, 4), |p| p.x + 10 * p.y);
 

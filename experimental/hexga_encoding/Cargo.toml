@@ -13,7 +13,17 @@ keywords = ["encoding", "serde", "data-url", "load", "save"]
 categories = ["encoding", "filesystem", "data-structures", "compression"]
 
 [features]
-default = ["serde", "serde_rc", "derive"]
+default = ["serde", "serde_rc", "derive", "int_are_32_bits", "float_are_32_bits"]
+
+int_are_8_bits    = ["hexga_io/int_are_8_bits"]
+int_are_16_bits   = ["hexga_io/int_are_16_bits"]
+int_are_32_bits   = ["hexga_io/int_are_32_bits"]
+int_are_64_bits   = ["hexga_io/int_are_64_bits"]
+int_are_size_bits = ["hexga_io/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_io/float_are_32_bits"]
+float_are_64_bits   = ["hexga_io/float_are_64_bits"]
+float_are_size_bits = ["hexga_io/float_are_size_bits"]
 
 serde = ["dep:serde",
     "dep:ron",

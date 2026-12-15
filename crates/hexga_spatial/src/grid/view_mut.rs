@@ -112,7 +112,8 @@ where
     {
         self.update_from(other).unwrap()
     }
-    /// `Err` if the sizes are different.
+    /// Copy the cells of the other view, matched by their place in the views (not by their position in the grids: the
+    /// views can be at different places). `Err` if the sizes are different.
     pub fn update_from<G2>(&mut self, other: &GridView<'_, G2, T, Idx, N>) -> Result<(), ()>
     where
         G2: IGrid<T, Idx, N>,
@@ -121,8 +122,10 @@ where
         if self.size() != other.size() {
             return Err(());
         }
+        // The views are indexed by the positions in their grid.
+        let (to, from) = (self.rect.pos, other.parts().1.pos);
         for idx in self.size().iter_index() {
-            self[idx] = other[idx].clone();
+            self[to + idx] = other[from + idx].clone();
         }
         Ok(())
     }
