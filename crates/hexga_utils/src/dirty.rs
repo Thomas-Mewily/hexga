@@ -1,5 +1,6 @@
 use super::*;
 use hexga_time::prelude::*;
+use hexga_encoding::prelude::*;
 use std::hash::{DefaultHasher, Hasher};
 
 pub mod prelude {
@@ -64,6 +65,24 @@ pub type DirtyTimeUndirty<T> = Dirty<T, DirtyPolicyTimeUndirty>;
 ///
 /// `H` is the type of the hash (see [`DirtyHashCache::dirty_hash`]).
 pub type DirtyHash<T, H = DirtyHashValue> = Dirty<T, DirtyPolicyHash<H>>;
+
+impl<T: Load, P: SetDirty + Default> LoadFrom for Dirty<T, P>
+where
+    for<'de> Self: CfgDeserialize<'de>,
+{
+    type Source = T;
+}
+
+impl<T: Save, P> SaveInto for Dirty<T, P>
+where
+    Self: CfgSerialize,
+{
+    type Output = T;
+
+    fn as_save(&self) -> &Self::Output {
+        &self.value
+    }
+}
 
 /// Only the value is serialized.
 #[cfg(feature = "serde")]
@@ -516,6 +535,41 @@ forward_dirty_policy!([P] DirtyPolicyGeneration<P>: TimeLastChange, TimeLastUndi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hexga_encoding::{LoadExtension, SaveExtension};
+
+    #[test]
+    fn load_and_save_as_value() {
+        let value = Dirty::<String>::new_undirty("hello".to_owned());
+        let (bytes, _) = value.save_to_bytes_with_extension(Some("txt")).unwrap();
+        assert_eq!(bytes, b"hello");
+
+        let loaded = Dirty::<String>::load_from_bytes_with_extension(&bytes, Some("txt")).unwrap();
+        assert_eq!(loaded.into_value_and_used(), ("hello".to_owned(), true));
+
+        let timed = DirtyTime::<String>::load_from_bytes_with_extension(&bytes, Some("txt")).unwrap();
+        assert!(timed.is_dirty());
+        assert_eq!(timed.into_value(), "hello");
+
+        #[cfg(feature = "serde")]
+        {
+            let (json, _) = value.save_to_bytes_with_extension(Some("json")).unwrap();
+            assert_eq!(json, b"\"hello\"");
+            let loaded = Dirty::<String>::load_from_bytes_with_extension(&json, Some("json")).unwrap();
+            assert_eq!(loaded.into_value_and_used(), ("hello".to_owned(), true));
+        }
+    }
+
+    #[test]
+    fn load_and_save_with_fs() {
+        let path = std::env::temp_dir().join(format!("hexga_dirty_{}.txt", std::process::id()));
+        let value = Dirty::<String>::new_undirty("hello".to_owned());
+        value.save_to_fs_at(&path).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"hello");
+
+        let loaded = Dirty::<String>::load_from_fs_at(&path).unwrap();
+        assert_eq!(loaded.into_value_and_used(), ("hello".to_owned(), true));
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn policies() {

@@ -132,7 +132,9 @@ pub trait SaveGlobal: SaveExtension {
 impl<T> SaveGlobal for T where T: SaveExtension + ?Sized {}
 
 pub trait SaveInto {
-    type Output: Save + for<'a> From<&'a Self>;
+    type Output: Save + ?Sized;
+
+    fn as_save(&self) -> &Self::Output;
 }
 impl<S> Save for S
 where
@@ -143,17 +145,17 @@ where
     }
 
     fn save_to_fs_at<P: AsRef<Path>>(&self, path: P) -> FileResult {
-        S::Output::save_to_fs(&self.into(), path)
+        self.as_save().save_to_fs_at(path)
     }
 
     fn save_to_bytes_at(&self, path: &Path) -> FileResult<Vec<u8>> {
-        S::Output::save_to_bytes_at(&self.into(), path)
+        self.as_save().save_to_bytes_at(path)
     }
 
     fn save_to_writer_with_custom_extension<'ext, W>(&self, writer: W, extension: Option<&'ext extension>) -> EncodeResult<DeducedExtension<'ext>>
     where
         W: Write,
     {
-        S::Output::save_to_writer_with_custom_extension(&self.into(), writer, extension)
+        self.as_save().save_to_writer_with_custom_extension(writer, extension)
     }
 }

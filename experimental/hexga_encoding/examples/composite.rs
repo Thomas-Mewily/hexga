@@ -17,7 +17,7 @@ fn show(path: &std::path::Path) -> String {
 }
 
 /// Where a portion was found.
-fn found_in<C: Composite>(portion: &Portion<C>) -> String
+fn found_in<C: FileIndexed>(portion: &Portion<C>) -> String
 where
     C::Index: std::fmt::Debug,
 {

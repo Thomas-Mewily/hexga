@@ -59,8 +59,10 @@ pub use serde_impl::*;
 mod url_data;
 pub use url_data::*;
 
+pub mod cfg;
+
 pub mod prelude {
-    pub use super::{composite::prelude::*, encode_result::prelude::*, file_result::prelude::*, fs_extension::prelude::*, load::prelude::*, save::prelude::*, url_data::prelude::*};
+    pub use super::{cfg::prelude::*, composite::prelude::*, encode_result::prelude::*, file_result::prelude::*, fs_extension::prelude::*, load::prelude::*, save::prelude::*, url_data::prelude::*};
 
     #[cfg(feature = "serde")]
     pub use super::serde_impl::prelude::*;
@@ -69,6 +71,8 @@ pub mod prelude {
 }
 
 pub mod traits {
+    pub use super::cfg::traits::*;
+    pub use super::composite::traits::*;
     pub use super::fs_extension::traits::*;
 
     #[cfg(feature = "serde")]
@@ -76,9 +80,4 @@ pub mod traits {
 
     #[cfg(feature = "derive")]
     pub use hexga_encoding_derive::{Load, Save, io};
-}
-
-pub mod cfg {
-    pub use hexga_core::cfg::CfgDeserialize;
-    pub use hexga_core::cfg::CfgSerialize;
 }

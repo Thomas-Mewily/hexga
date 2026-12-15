@@ -5,7 +5,12 @@ use std::hash::{BuildHasher, Hash};
 use std::str::FromStr;
 
 pub(crate) mod prelude {
-    pub use super::{Composite, Portion};
+    pub use super::Portion;
+    pub use super::traits::*;
+}
+
+pub(crate) mod traits {
+    pub use super::FileIndexed;
 }
 
 /// A file made of other resources (its items). The path of an item is the path of the file followed by the index of the
@@ -22,7 +27,7 @@ pub(crate) mod prelude {
 /// The items can be read and changed, not added or removed: adding an item to a composite file is not supported.
 ///
 /// Implemented for the maps and the vectors with their [`Get`] and [`GetMut`].
-pub trait Composite: Load + Save {
+pub trait FileIndexed: Load + Save {
     /// The index of an item, written in its path after the path of the file (`hello`, `1`...).
     type Index: FromStr + Clone;
     /// An item.
@@ -58,7 +63,7 @@ pub trait Composite: Load + Save {
 ///
 /// The composite file is not kept loaded: it is read again when the item is saved, so its other items are saved as they
 /// are in the file.
-pub struct Portion<C: Composite> {
+pub struct Portion<C: FileIndexed> {
     value: C::Item,
     /// Its own file, or the composite file.
     file: PathBuf,
@@ -66,7 +71,7 @@ pub struct Portion<C: Composite> {
     index: Option<C::Index>,
 }
 
-impl<C: Composite> Portion<C> {
+impl<C: FileIndexed> Portion<C> {
     /// Load the resource at this path (see [`Portion`]).
     pub fn load<P: AsRef<Path>>(path: P) -> FileResult<Self>
     where
@@ -132,18 +137,18 @@ impl<C: Composite> Portion<C> {
     }
 }
 
-impl<C: Composite> Deref for Portion<C> {
+impl<C: FileIndexed> Deref for Portion<C> {
     type Target = C::Item;
     fn deref(&self) -> &Self::Target {
         &self.value
     }
 }
-impl<C: Composite> DerefMut for Portion<C> {
+impl<C: FileIndexed> DerefMut for Portion<C> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.value
     }
 }
-impl<C: Composite> Clone for Portion<C>
+impl<C: FileIndexed> Clone for Portion<C>
 where
     C::Item: Clone,
 {
@@ -151,7 +156,7 @@ where
         Self { value: self.value.clone(), file: self.file.clone(), index: self.index.clone() }
     }
 }
-impl<C: Composite> Debug for Portion<C>
+impl<C: FileIndexed> Debug for Portion<C>
 where
     C::Item: Debug,
     C::Index: Debug,
@@ -178,7 +183,7 @@ fn no_item() -> EncodeError {
     EncodeError::custom("no item at this index: adding an item to a composite file is not supported")
 }
 
-impl<K, V, S> Composite for HashMap<K, V, S>
+impl<K, V, S> FileIndexed for HashMap<K, V, S>
 where
     K: Load + Save + Eq + Hash + FromStr + Clone,
     V: Load + Save + Clone,
@@ -194,7 +199,7 @@ where
     }
 }
 
-impl<K, V> Composite for BTreeMap<K, V>
+impl<K, V> FileIndexed for BTreeMap<K, V>
 where
     K: Load + Save + Ord + FromStr + Clone,
     V: Load + Save + Clone,
@@ -209,7 +214,7 @@ where
     }
 }
 
-impl<T> Composite for Vec<T>
+impl<T> FileIndexed for Vec<T>
 where
     T: Load + Save + Clone,
     Vec<T>: Load + Save,

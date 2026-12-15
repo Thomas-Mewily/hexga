@@ -62,7 +62,7 @@ impl Load for ImageAtlas {
     }
 }
 
-impl Composite for ImageAtlas {
+impl FileIndexed for ImageAtlas {
     type Index = String;
     type Item = Image;
 
