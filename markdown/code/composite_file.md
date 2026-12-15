@@ -1,3 +1,4 @@
+# Draft :
 
 An hashmap (ex: for translation) is also a 
 
@@ -77,7 +78,12 @@ A single file can be composed of other named resource.
 Edit the
 
 Everythings that loadable / savable (trait Load / Save) should also expose method to get / Load / Save / Query internal stuff from Path.
-Composite work by using the Get/GetMut trait from Self to load a portion.
-This mean each portion is indexed.
-Try to make a single generic struct to represent an Instance of a Composite file that know where it is inside the Composite type, and is able
-The composite file may or not may stay loaded.
+Composite work by using the Get/GetMut (same index and output type, maybe the guard is different) trait from Self to load a portion.
+This mean each portion is *indexed*.
+Try to make a single generic struct to represent an Indexed Instance of a Composite file that know where it is inside the Composite type, and is able to Save / Load from it (and only load/save the portion).
+
+
+The  Indexed Instance file may or not load/keep alive it's parent Composite file (still blurry to me). (bool when loading ?) (like for asset, it make sens to keep the parent alive by default because asset are factorized, for for File idk because that a lot of duplicate).
+
+
+This can impact stuff like Image resizing (only work/available if there space remaning on the texture atlas / packer, may fail).
