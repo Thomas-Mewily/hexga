@@ -10,6 +10,8 @@ use hexga_io::prelude::*;
 use std::collections::HashMap;
 
 type Translation = HashMap<String, String>;
+type TranslationPortion = Portion<Translation, String, String>;
+type LetterPortion = Portion<Vec<char>, usize, char, ByValue>;
 
 /// A path, with `/` on every platform.
 fn show(path: &std::path::Path) -> String {
@@ -17,9 +19,10 @@ fn show(path: &std::path::Path) -> String {
 }
 
 /// Where a portion was found.
-fn found_in<C: Composite>(portion: &Portion<C>) -> String
+fn found_in<C, Index, Item, Access>(portion: &Portion<C, Index, Item, Access>) -> String
 where
-    C::Index: std::fmt::Debug,
+    Index: std::str::FromStr + Clone + std::fmt::Debug,
+    C: FileIndexed<Index, Item, Access>,
 {
     match portion.index() {
         Some(index) => format!("the item {index:?} of {}", show(portion.file())),
@@ -48,27 +51,27 @@ fn main() -> FileResult {
         println!("--- {layout} ---");
 
         // An entry of a map: load, edit, save
-        let mut goodbye = Translation::load_portion(format!("{root}/french/goodbye"))?;
+        let mut goodbye = TranslationPortion::load(format!("{root}/french/goodbye"))?;
         println!("[load] french/goodbye = {:?}, in {}", *goodbye, found_in(&goodbye));
         *goodbye = "au revoir".to_owned();
         goodbye.save()?;
 
         // An element of a vector: load, edit, save
-        let mut b = Vec::<char>::load_portion(format!("{root}/letters/1"))?;
+        let mut b = LetterPortion::load(format!("{root}/letters/1"))?;
         println!("[load] letters/1 = {:?}, in {}", *b, found_in(&b));
         *b = b.to_ascii_uppercase();
         b.save()?;
 
         // Loaded again: only the edited ones changed
-        let goodbye = Translation::load_portion(format!("{root}/french/goodbye"))?;
-        let hello = Translation::load_portion(format!("{root}/french/hello"))?;
-        let letters: Vec<char> = (0..3).map(|index| Vec::<char>::load_portion(format!("{root}/letters/{index}")).map(Portion::into_inner)).collect::<FileResult<_>>()?;
+        let goodbye = TranslationPortion::load(format!("{root}/french/goodbye"))?;
+        let hello = TranslationPortion::load(format!("{root}/french/hello"))?;
+        let letters: Vec<char> = (0..3).map(|index| LetterPortion::load(format!("{root}/letters/{index}")).map(Portion::into_inner)).collect::<FileResult<_>>()?;
         println!("[save] french/goodbye = {:?}, french/hello = {:?}, letters = {letters:?}", *goodbye, *hello);
         assert_eq!((goodbye.as_str(), hello.as_str()), ("au revoir", "bonjour"));
         assert_eq!(letters, ['a', 'B', 'c']);
 
         // Adding an entry to a composite file is not supported
-        let missing = Translation::load_portion(format!("{root}/french/thanks"));
+        let missing = TranslationPortion::load(format!("{root}/french/thanks"));
         println!("[missing] french/thanks: {:?}", missing.unwrap_err().kind);
     }
 

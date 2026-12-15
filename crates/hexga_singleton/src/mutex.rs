@@ -1,4 +1,5 @@
 use super::*;
+use hexga_guard::GuardedMutNonBlocking;
 use std::sync::MutexGuard;
 
 /// Multi threaded singleton, where the value is initialized at compile time.
@@ -97,6 +98,7 @@ impl<T> SingletonLazyMutex<T> {
     {
         Self::new(T::default)
     }
+
 }
 impl<T> Default for SingletonLazyMutex<T>
 where
@@ -145,6 +147,14 @@ impl<T> GuardedMut<T> for SingletonLazyMutex<T> {
 
     fn try_get_mut<'a>(&'a self) -> Result<Self::GuardMut<'a>, Self::Error<'a>> {
         self.guarded.lock().map(map_lazy_mutex_guard)
+    }
+}
+
+impl<T> GuardedMutNonBlocking<T> for SingletonLazyMutex<T> {
+    type NonBlockingError<'a> = std::sync::TryLockError<MutexGuard<'a, LazyLock<T>>> where Self: 'a;
+
+    fn try_get_mut_non_blocking<'a>(&'a self) -> Result<Self::GuardMut<'a>, Self::NonBlockingError<'a>> {
+        self.guarded.try_lock().map(map_lazy_mutex_guard)
     }
 }
 

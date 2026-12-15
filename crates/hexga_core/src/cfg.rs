@@ -1,3 +1,5 @@
+//! Serialization bounds that require Serde when the `serde` feature is enabled and impose no serialization requirement otherwise.
+
 #[allow(unused_imports)]
 use super::*;
 

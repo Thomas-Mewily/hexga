@@ -79,9 +79,9 @@ fn main() -> Result {
         if to_run.is_empty() {
             to_run = workspace.crates.iter().collect();
         }
-        let visual = run::run_examples(&workspace, &to_run, &out)?;
+        let browser = run::run_examples(&workspace, &to_run, &out)?;
         if args.wasm {
-            run::build_wasm(&workspace, &visual, &out)?;
+            run::build_wasm(&workspace, &browser, &out)?;
         }
     }
 

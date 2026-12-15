@@ -12,6 +12,10 @@ const TIMELINE_HTML: &str = include_str!("timeline.html");
 pub trait ProfilerExport {
     /// Traverses a copy of all recorded paths depth-first, with siblings sorted by name: what is exported.
     fn traverse(&self) -> ZoneTraversal;
+    /// Named boundaries in chronological order.
+    fn separators(&self) -> Vec<Separator>;
+    /// Log and allocation events in chronological order.
+    fn events(&self) -> Vec<TimelineEvent>;
 
     /// The raw samples as tab-separated values: one row per sample, from the oldest to the newest for each zone.
     /// Times in seconds since the app started.
@@ -54,8 +58,41 @@ pub trait ProfilerExport {
                     data.push(',');
                 }
                 first = false;
-                let _ = write!(data, "[{index},{},{}]", zone.begin.secs(), zone.end.secs());
+                let _ = write!(data, "[{index},{},{},", zone.begin.secs(), zone.end.secs());
+                match zone.location {
+                    Some((file, line)) => {
+                        json_string(&mut data, &format!("{file}:{line}"));
+                    }
+                    None => data.push_str("null"),
+                }
+                data.push(']');
             }
+        }
+        data.push_str("],\"separators\":[");
+        for (index, separator) in self.separators().iter().enumerate() {
+            if index != 0 { data.push(','); }
+            data.push('[');
+            json_string(&mut data, &separator.name);
+            let _ = write!(data, ",{}]", separator.time.secs());
+        }
+        data.push_str("],\"events\":[");
+        for (index, event) in self.events().iter().enumerate() {
+            if index != 0 { data.push(','); }
+            data.push('[');
+            json_string(&mut data, event.kind);
+            data.push(',');
+            json_string(&mut data, &event.text);
+            let _ = write!(data, ",{},", event.time.secs());
+            match event.end {
+                Some(end) => { let _ = write!(data, "{}", end.secs()); }
+                None => data.push_str("null"),
+            }
+            data.push(',');
+            match event.location {
+                Some((file, line)) => json_string(&mut data, &format!("{file}:{line}")),
+                None => data.push_str("null"),
+            }
+            data.push(']');
         }
         data.push_str("]}");
         TIMELINE_HTML.replace("/*PROFILER_DATA*/", &data)
@@ -66,6 +103,8 @@ impl ProfilerExport for ProfilerZones {
     fn traverse(&self) -> ZoneTraversal {
         ZoneTraversal::new(self)
     }
+    fn separators(&self) -> Vec<Separator> { self.separators() }
+    fn events(&self) -> Vec<TimelineEvent> { self.events() }
 }
 
 impl ProfilerExport for Profiler {
@@ -73,6 +112,8 @@ impl ProfilerExport for Profiler {
         // Locked only to copy the samples, not while they are formatted.
         PROFILER.get_mut().traverse()
     }
+    fn separators(&self) -> Vec<Separator> { self.snapshot().separators() }
+    fn events(&self) -> Vec<TimelineEvent> { self.snapshot().events() }
 }
 
 /// One row per sample, after a header. `field` makes the name of a zone fit in one field.
@@ -128,6 +169,8 @@ mod tests {
     #[test]
     fn exports_a_timeline_and_the_raw_samples() {
         let profiler = ProfilerZones::with_max_history(2);
+        profiler.separator("frame");
+        profiler.event("log", "ready");
         let mut scopes = &profiler;
         for _ in 0..2 {
             scopes.scope_with(ZoneName::Borrowed("frame/draw<script>"), |_| {});
@@ -146,6 +189,9 @@ mod tests {
         assert!(!str::contains(&html, "/*PROFILER_DATA*/"));
         // The name can't end the script early.
         assert!(str::contains(&html, r#"{"name":"frame/draw\u003cscript>","depth":1,"since":"#));
+        assert!(str::contains(&html, "\"separators\":[[\"frame\","));
+        assert!(str::contains(&html, "[\"log\",\"ready\","));
+        assert!(str::contains(&html, "[\"zone\",\"frame/draw"));
         assert_eq!(html.matches("<script>").count(), 1);
     }
 }

@@ -23,5 +23,5 @@ fn main()
 
     let _ : [T;N] = [];
 
-    map_on!(i32, );
+    //map_on!(i32, );
 }

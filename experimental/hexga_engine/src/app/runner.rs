@@ -322,6 +322,7 @@ where
         if self.app.is_none() {
             return Ok(());
         }
+        Profiler.separator("frame");
         let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
         self.fit_surface();
         if (self.last_resize.is_some() || self.screenshot.is_some())
