@@ -67,9 +67,26 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<
       return [kind, button];
     });
 
+    // Case sensitive or not (kept between pages): a check after the kinds.
+    let caseSensitive = localStorage.getItem("hexga-search-case") === "1";
+    const fold = (text) => (caseSensitive ? text : text.toLowerCase());
+    const caseButton = document.createElement("button");
+    caseButton.type = "button";
+    caseButton.className = "filter filter-case" + (caseSensitive ? " active" : "");
+    caseButton.title = "Match the upper and lower case letters";
+    caseButton.innerHTML = `<span class="check"></span>Case sensitive`;
+    caseButton.addEventListener("mousedown", (event) => event.preventDefault());
+    caseButton.addEventListener("click", () => {
+      caseSensitive = !caseSensitive;
+      caseButton.classList.toggle("active", caseSensitive);
+      localStorage.setItem("hexga-search-case", caseSensitive ? "1" : "0");
+      update();
+    });
+    filters.append(caseButton);
+
     // Lower is better, -1: no match.
     const score = (name, query) => {
-      const lower = name.toLowerCase();
+      const lower = fold(name);
       if (lower === query) return 0;
       if (lower.startsWith(query)) return 1;
       const index = lower.indexOf(query);
@@ -80,7 +97,7 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<
     };
     const urlOf = (url) => (/^https?:/.test(url) ? url : root + url);
     const highlight = (name, query) => {
-      const index = name.toLowerCase().indexOf(query);
+      const index = fold(name).indexOf(query);
       if (!query || index < 0) return escapeHtml(name);
       return escapeHtml(name.slice(0, index)) + "<mark>" + escapeHtml(name.slice(index, index + query.length)) + "</mark>" + escapeHtml(name.slice(index + query.length));
     };
@@ -92,7 +109,7 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<
     };
 
     const update = () => {
-      const query = input.value.trim().toLowerCase();
+      const query = fold(input.value.trim());
       const counts = {};
       const matches = [];
       if (query) {
@@ -553,5 +570,19 @@ if (document.body.classList.contains("example-page")) {
     document.getElementById("profiler-refresh").addEventListener("click", refreshProfiler);
 
     document.querySelectorAll("[data-close-panel]").forEach((button) => button.addEventListener("click", () => showPanel(button.closest(".panel"), false)));
+  }
+}
+
+// --- Example: copy its whole code (the file, with its doc) ---
+{
+  const button = document.getElementById("copy-source");
+  const full = document.getElementById("full-source");
+  if (button && full) {
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(full.content.textContent);
+      button.classList.add("done");
+      button.title = "Copied";
+      setTimeout(() => { button.classList.remove("done"); button.title = "Copy the code"; }, 1500);
+    });
   }
 }

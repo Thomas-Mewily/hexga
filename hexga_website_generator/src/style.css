@@ -214,6 +214,11 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .resizing iframe { pointer-events: none }
 .code-pane { padding: 18px 20px; background: var(--bg) }
 .code-pane .doc { font-size: 14px }
+.source-box { position: relative }
+.source-tools { position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; gap: 6px; opacity: .7; transition: opacity .12s }
+.source-box:hover .source-tools, .source-tools:focus-within { opacity: 1 }
+.source-tools .button { width: 32px; padding: 0 }
+.source-tools .button.done { color: var(--accent) }
 .code-pane .doc > :first-child { margin-top: 0 }
 .source { margin: 0; border: 1px solid var(--border); overflow: auto; background: var(--code-bg) }
 .source code { display: block; padding: 14px 16px; line-height: 1.55; tab-size: 4 }
@@ -271,6 +276,7 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .search input:focus + .search-key { display: none }
 .search-panel { position: absolute; top: 36px; left: 0; right: 0; z-index: 200; display: flex; flex-direction: column; max-height: min(70vh, 620px); border: 1px solid var(--border-strong); background: var(--bg); box-shadow: 0 12px 40px #0008 }
 .search-panel[hidden] { display: none }
+.search-filters .filter-case { margin-left: auto }
 .search-filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border-bottom: 1px solid var(--border) }
 .filter { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--border-strong); background: var(--bg-soft); color: var(--text-soft); font: inherit; font-size: 12px; cursor: pointer }
 .filter:hover { border-color: var(--accent) }

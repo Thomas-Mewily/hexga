@@ -230,7 +230,7 @@ fn docs_rs_search(krate: &Crate, item: &str) -> String {
 
 /// The search of the crates, examples, mods, traits, types and functions (see `site.js` and `search-index.js`).
 const SEARCH: &str = r#"<div class="search" id="search">
-<input type="search" id="search-input" placeholder="Search crates, examples, mods, traits, types, functions…" autocomplete="off" spellcheck="false" aria-label="Search">
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions…" autocomplete="off" spellcheck="false" aria-label="Search">
 <kbd class="search-key">/</kbd>
 <div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
 </div>"#;
@@ -337,7 +337,7 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     }
 
     body += &format!(
-        r#"<details class="fold relations-graph" id="graph" data-fold="graph" open><summary class="group-title"><h2>Dependency</h2></summary><p class="muted">Each crate uses the crates below it (without its <code>[dev-dependencies]</code>, and without the dependencies implied by another one). Point at a crate to see <span class="legend-uses">what it uses</span> and <span class="legend-used">what uses it</span>.</p><label class="graph-option"><input type="checkbox" id="graph-external-toggle"> Show the external dependencies (<code>serde</code>...)</label><div class="graph-scroll">{}</div><template id="graph-external">{}</template></details>"#,
+        r#"<details class="fold relations-graph" id="graph" data-fold="graph" open><summary class="group-title"><h2>Dependency</h2></summary><p class="muted">Each crate uses the crates below it (without its <code>[dev-dependencies]</code>, and without the dependencies implied by another one). Point at a crate to see <span class="legend-uses">what it uses</span> and <span class="legend-used">what uses it</span>.</p><label class="graph-option"><input type="checkbox" id="graph-external-toggle"> Show the external dependencies (<code>serde</code>, <code>wgpu</code>...)</label><div class="graph-scroll">{}</div><template id="graph-external">{}</template></details>"#,
         graph::svg(workspace, "", false, hue_style),
         graph::svg(workspace, "", true, hue_style)
     );
@@ -570,7 +570,13 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         body += &format!(r#"<div class="markdown doc">{}</div>"#, to_html(&example.doc, &links));
     }
     body += &copy_command(&example.cargo_run(krate));
-    body += &format!(r#"<pre class="source"><code class="language-rust">{}</code></pre>"#, escape(&source_without_module_doc(&example.source)));
+    // Its file on GitHub, and a copy of the whole file (with its doc).
+    body += &format!(
+        r##"<div class="source-box"><div class="source-tools"><a class="button icon" href="{url}" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">{full}</template><pre class="source"><code class="language-rust">{shown}</code></pre></div>"##,
+        url = escape(&workspace.source_url(&example.rel_src)),
+        full = escape(&example.source),
+        shown = escape(&source_without_module_doc(&example.source)),
+    );
     body += r#"</section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane">"#;
 
     let capture = &example_view.capture;
