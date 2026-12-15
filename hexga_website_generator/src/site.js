@@ -495,9 +495,11 @@ if (document.body.classList.contains("example-page")) {
     const log = document.getElementById("log");
     const profilerPanel = document.getElementById("profiler-panel");
     const allocPanel = document.getElementById("alloc-panel");
+    const dock = document.getElementById("dock");
     const allocStats = document.getElementById("alloc-stats");
     const profilerFrame = document.getElementById("profiler-frame");
     const profilerOpen = document.getElementById("profiler-open");
+    const profilerLive = document.getElementById("profiler-live");
     let paused = false;
     let logCount = 0;
 
@@ -529,6 +531,7 @@ if (document.body.classList.contains("example-page")) {
       logToggle.classList.toggle("active", !logPanel.hidden);
       profilerToggle.classList.toggle("active", !profilerPanel.hidden);
       allocToggle.classList.toggle("active", !allocPanel.hidden);
+      dock.hidden = logPanel.hidden && profilerPanel.hidden && allocPanel.hidden;
       if (!show) run.focus();
     };
 
@@ -558,22 +561,55 @@ if (document.body.classList.contains("example-page")) {
       setLogCount(0);
     });
 
-    // The profiler of the engine, as the timeline it exports (see `hexga_profiler_html` in `hexga_engine`).
+    // The profiler of the example (see `hexga_profiler_html` in `hexga_engine`), live while its panel is open: the example
+    // exports it only then. Its timeline page is loaded once, then only gets the new data (`hexga_profiler_json`): it isn't
+    // reloaded, even when the example restarts.
+    // Every PROFILER_LIVE_MS, only while its tab is open.
+    const PROFILER_LIVE_MS = 250;
+    const profilerUnavailable = "<body style='background:#16181d;color:#ccc;font:14px system-ui;padding:24px'>The profiler is not available: the example has not started.</body>";
+    const profilerPage = (html) => URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    // What the frame shows: "timeline", "unavailable", or nothing yet.
+    let profilerShows = null;
     let profilerUrl = null;
-    const refreshProfiler = () => {
-      const html = run.contentWindow?.hexga_profiler_html?.() ?? "<body style='background:#181818;color:#ccc;font:14px system-ui;padding:24px'>The profiler is not available: the example didn't start.</body>";
-      const previous = profilerUrl;
-      profilerUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    const updateProfiler = () => {
+      const example = run.contentWindow;
+      if (profilerShows === "timeline") {
+        // Nothing while the example (re)starts, or while the timeline loads.
+        const json = example?.hexga_profiler_json?.();
+        if (json) profilerFrame.contentWindow?.hexga_profiler_update?.(json);
+        return;
+      }
+      const html = example?.hexga_profiler_html?.();
+      if (!html && profilerShows) return;
+      if (profilerUrl) URL.revokeObjectURL(profilerUrl);
+      profilerUrl = profilerPage(html ?? profilerUnavailable);
       replaceFrame(profilerFrame, profilerUrl);
-      profilerOpen.href = profilerUrl;
-      if (previous) setTimeout(() => URL.revokeObjectURL(previous), 1000);
+      profilerShows = html ? "timeline" : "unavailable";
+    };
+    const setProfilerLive = (live) => {
+      profilerLive.classList.toggle("active", live);
+      profilerLive.setAttribute("aria-pressed", live);
     };
     profilerToggle.addEventListener("click", () => {
-      if (profilerPanel.hidden) refreshProfiler();
       showPanel(profilerPanel, profilerPanel.hidden);
+      if (!profilerPanel.hidden) updateProfiler();
     });
-    document.getElementById("profiler-refresh").addEventListener("click", refreshProfiler);
-    setInterval(() => { if (!profilerPanel.hidden) { refreshProfiler(); } }, 1000);
+    profilerLive.addEventListener("click", () => {
+      setProfilerLive(!profilerLive.classList.contains("active"));
+      updateProfiler();
+    });
+    setProfilerLive(true);
+    setInterval(() => { if (!profilerPanel.hidden && profilerLive.classList.contains("active")) { updateProfiler(); } }, PROFILER_LIVE_MS);
+    // A new tab: what the profiler has now, made when it is opened.
+    let profilerOpenUrl = null;
+    const openProfiler = () => {
+      if (profilerOpenUrl) URL.revokeObjectURL(profilerOpenUrl);
+      profilerOpenUrl = profilerPage(run.contentWindow?.hexga_profiler_html?.() ?? profilerUnavailable);
+      profilerOpen.href = profilerOpenUrl;
+    };
+    profilerOpen.href = "#";
+    profilerOpen.addEventListener("click", openProfiler);
+    profilerOpen.addEventListener("auxclick", openProfiler);
     const refreshAlloc = () => {
       const values = run.contentWindow?.hexga_alloc_stats?.()?.split(",").map(Number);
       allocStats.textContent = values && values[0]
@@ -586,6 +622,32 @@ if (document.body.classList.contains("example-page")) {
     });
     setInterval(() => { if (!allocPanel.hidden) { refreshAlloc(); } }, 1000);
 
+    // A tab of the dock: as its button in the top bar.
+    document.querySelectorAll("[data-tab]").forEach((tab) => tab.addEventListener("click", () => {
+      if (tab.getAttribute("aria-selected") !== "true") document.getElementById(tab.dataset.tab).click();
+    }));
+    // The height of the dock, dragged from its top edge, kept between pages. Double-click: the default height.
+    const dockResize = document.getElementById("dock-resize");
+    const setDockHeight = (height) => {
+      if (height) dock.style.setProperty("--dock-height", height + "px"); else dock.style.removeProperty("--dock-height");
+      localStorage.setItem("hexga-dock-height", height ?? "");
+    };
+    setDockHeight(+localStorage.getItem("hexga-dock-height") || null);
+    dockResize.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      dockResize.setPointerCapture(event.pointerId);
+      runPane.classList.add("resizing-dock");
+      const move = (event) => {
+        const pane = runPane.getBoundingClientRect();
+        setDockHeight(Math.round(Math.min(pane.height - 40, Math.max(60, pane.bottom - event.clientY))));
+      };
+      dockResize.addEventListener("pointermove", move);
+      dockResize.addEventListener("pointerup", () => {
+        dockResize.removeEventListener("pointermove", move);
+        runPane.classList.remove("resizing-dock");
+      }, { once: true });
+    });
+    dockResize.addEventListener("dblclick", () => setDockHeight(null));
     document.querySelectorAll("[data-close-panel]").forEach((button) => button.addEventListener("click", () => showPanel(button.closest(".panel"), false)));
   }
 }

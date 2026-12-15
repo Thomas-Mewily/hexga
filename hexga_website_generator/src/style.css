@@ -241,12 +241,23 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .console pre { flex: 1; margin: 0; padding: 14px 16px; overflow: auto; line-height: 1.5; color: var(--text) }
 
 /* The log and the profiler, over the example */
-.panel { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; display: flex; flex-direction: column; border-top: 1px solid var(--accent-strong); background: var(--console-bg) }
+/* The dock: one tab per tool, its height dragged from its top edge */
+.dock { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dock-height, 40%); max-height: calc(100% - 40px); display: flex; flex-direction: column; border-top: 1px solid var(--accent-strong); background: var(--console-bg) }
+.dock[hidden] { display: none }
+.dock-resize { position: absolute; left: 0; right: 0; top: -4px; height: 8px; z-index: 6; cursor: ns-resize }
+.dock-resize:hover, .resizing-dock .dock-resize { background: var(--accent-strong); opacity: .6 }
+.resizing-dock, .resizing-dock * { cursor: ns-resize !important; user-select: none }
+.resizing-dock iframe { pointer-events: none }
+.panel { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.panel-tabs { display: flex; align-self: stretch; margin-left: -14px }
+.panel-tab { padding: 0 14px; border: 0; border-right: 1px solid var(--border); background: none; color: var(--text-soft); font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer }
+.panel-tab:hover { color: var(--text-strong) }
+.panel-tab[aria-selected="true"] { color: var(--accent); box-shadow: inset 0 -2px var(--accent-strong); background: var(--console-bg) }
 .panel[hidden] { display: none }
-.panel-full { top: 0; height: auto; border-top: 0 }
 .panel .spacer { flex: 1 }
 .panel-head .button { text-transform: none; letter-spacing: normal }
-.panel iframe { flex: 1; width: 100%; border: 0; background: #fff }
+/* The background of the profiler timeline, while it loads */
+.panel iframe { flex: 1; width: 100%; border: 0; background: #16181d }
 .log { flex: 1; overflow: auto; padding: 8px 14px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word }
 .log > div { padding: 1px 0; border-bottom: 1px solid var(--border) }
 .log-warn { color: var(--warn) }

@@ -150,7 +150,7 @@ fn stroke(from: Vec2i, to: Vec2i, mut f: impl FnMut(Vec2i)) {
 
 #[hexga_engine::main]
 async fn main() {
-    println!("Left: paint | Right or middle drag: move | Wheel: zoom | Ctrl + wheel: brush size | Wheel on the top right: color | C: clear | R: reset");
+    info!("Left: paint | Right or middle drag: move | Wheel: zoom | Ctrl + wheel: brush size | Wheel on the top right: color | C: clear | R: reset");
 
     let mut canvas = Sampled::new(GpuImage::new(Image::new_uniform(CANVAS_SIZE, WHITE)), Sampler::NEAREST);
     let mut view = View::new();

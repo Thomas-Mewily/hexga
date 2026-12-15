@@ -12,6 +12,10 @@ keywords = []
 description = "Basic set of functionalities common to all hexga crate"
 categories = ["rust-patterns"]
 
+[lints.rust]
+# Set by the website for the examples it builds for the browser (see `HEXGA_GLOBAL_ALLOCATOR`).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(hexga_global_alloc_debug)"] }
+
 [features]
 default = ["std", "log_env", "serde", "serde_rc"]
 

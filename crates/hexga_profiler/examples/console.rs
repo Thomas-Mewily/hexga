@@ -135,6 +135,12 @@ mod browser {
     pub fn hexga_profiler_html() -> String {
         DEMO.with_borrow(|demo| demo.profiler.to_timeline_html())
     }
+
+    /// The new data of the timeline of [`hexga_profiler_html`], to show it live.
+    #[wasm_bindgen]
+    pub fn hexga_profiler_json() -> String {
+        DEMO.with_borrow(|demo| demo.profiler.to_timeline_json())
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

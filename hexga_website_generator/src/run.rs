@@ -71,7 +71,7 @@ pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path)
     for krate in crates {
         args.extend(["-p".into(), krate.name.clone()]);
     }
-    let built = cargo_build(&workspace.root, &args)?;
+    let built = cargo_build(&workspace.root, &args, None)?;
 
     // All the examples run at the same time (see [`config::PARALLEL_EXAMPLES`]), each in its own process
     let examples: Vec<(&'a Crate, &'a Example)> = crates.iter().flat_map(|&krate| krate.examples.iter().map(move |example| (krate, example))).collect();
@@ -130,12 +130,16 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
     let mut names: Vec<&str> = examples.iter().map(|(_, example)| example.name.as_str()).collect();
     names.sort_unstable();
     let unique = names.windows(2).all(|pair| pair[0] != pair[1]);
+    // The examples without their own `#[global_allocator]` get `AllocDebug` (see `HEXGA_GLOBAL_ALLOCATOR` in `hexga_core`),
+    // for the allocation statistics of the page: built apart from the others (another `RUSTFLAGS`).
+    let own_allocator = |example: &Example| example.source.contains("#[global_allocator]");
+    let groups = [true, false].map(|own| examples.iter().copied().filter(|(_, example)| own_allocator(example) == own).collect::<Vec<_>>());
     let batches: Vec<Vec<(&Crate, &Example)>> = if unique {
-        vec![examples.to_vec()]
+        groups.into_iter().filter(|group| !group.is_empty()).collect()
     } else {
         let mut by_crate: Vec<Vec<(&Crate, &Example)>> = Vec::new();
         for &(krate, example) in examples {
-            match by_crate.iter_mut().find(|list| list[0].0.name == krate.name) {
+            match by_crate.iter_mut().find(|list| list[0].0.name == krate.name && own_allocator(list[0].1) == own_allocator(example)) {
                 Some(list) => list.push((krate, example)),
                 None => by_crate.push(vec![(krate, example)]),
             }
@@ -155,7 +159,8 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
         for (_, example) in &batch {
             args.extend(["--example".into(), example.name.clone()]);
         }
-        let built = cargo_build(&workspace.root, &args)?;
+        let debug_allocator = (!own_allocator(batch[0].1)).then_some("--cfg hexga_global_alloc_debug");
+        let built = cargo_build(&workspace.root, &args, debug_allocator)?;
 
         // `wasm-bindgen` of each example, in parallel
         let results: Vec<Result> = pool()?.install(|| {
@@ -204,8 +209,14 @@ struct Artifact {
 }
 
 /// `cargo build`, going on after errors. The examples built, by their source.
-fn cargo_build(root: &Path, args: &[String]) -> Result<HashMap<PathBuf, Artifact>> {
-    let mut child = Command::new(cargo())
+/// `rustflags`: added to the ones of `RUSTFLAGS`.
+fn cargo_build(root: &Path, args: &[String], rustflags: Option<&str>) -> Result<HashMap<PathBuf, Artifact>> {
+    let mut command = Command::new(cargo());
+    if let Some(flags) = rustflags {
+        let existing = std::env::var("RUSTFLAGS").unwrap_or_default();
+        command.env("RUSTFLAGS", format!("{existing} {flags}").trim());
+    }
+    let mut child = command
         .current_dir(root)
         .arg("build")
         .args(args)

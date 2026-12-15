@@ -250,3 +250,9 @@ unsafe impl<F: AllocWriter, A: GlobalAlloc> GlobalAlloc for AllocWrite<F, A> {
 pub type AllocPrint<A = AllocDefault> = AllocWrite<PrintAlloc, A>;
 pub type AllocLog<A = AllocDefault> = AllocWrite<LogAlloc, A>;
 pub type AllocDebug = AllocTrackBytes<AllocStacktrace>;
+
+/// Built with `--cfg hexga_global_alloc_debug`: [`AllocDebug`] is the global allocator, for the statistics of [`Memory`].
+/// The website builds its examples for the browser with it, unless they have their own `#[global_allocator]`.
+#[cfg(hexga_global_alloc_debug)]
+#[global_allocator]
+static HEXGA_GLOBAL_ALLOCATOR: AllocDebug = AllocTrackBytes::new(AllocStacktrace::new(System));

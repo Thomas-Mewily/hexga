@@ -2,6 +2,7 @@ pub use hexga_core::log::*;
 
 /// The settings of the logger of an app (used by [`Log::init_if_needed_with`] unless logging is already configured):
 /// quiet gpu crates, and a log file named after the launch on native (see [`hexga_io::PathDiagnostics::log_path`]).
+/// On the web, the info too, even in release: there is no `RUST_LOG` to ask for it, and the console is where it is read.
 pub fn app_log_config() -> LogConfig
 {
     let config = LogConfig::default()
@@ -16,6 +17,6 @@ pub fn app_log_config() -> LogConfig
     }
     #[cfg(target_arch = "wasm32")]
     {
-        config
+        config.filter_level(LogLevel::Info)
     }
 }

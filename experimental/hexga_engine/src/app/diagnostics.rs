@@ -9,7 +9,7 @@ use std::sync::Once;
 /// [`init_profiler_if_needed`] keeps the samples of the profiler for this long (in seconds), so that an export shows the last moments.
 const PROFILER_RETENTION_SECS: Duration = Duration::from_secs(10.);
 /// The maximum number of samples [`init_profiler_if_needed`] keeps for each zone, in case a zone is very frequent.
-const PROFILER_MAX_SAMPLES: usize = 10_000;
+const PROFILER_MAX_SAMPLES: usize = 1_000;
 
 /// Makes the [`Profiler`] keep the last [`PROFILER_RETENTION_SECS`], for [`ProfilerEngineExtension::export_files`].
 ///
@@ -19,6 +19,9 @@ pub(super) fn init_profiler_if_needed() {
     INIT.call_once(|| {
         Profiler.set_max_history(PROFILER_MAX_SAMPLES);
         Profiler.set_max_age(Some(PROFILER_RETENTION_SECS));
+        // Not on the web: the time of the event is read from JavaScript, and wasm-bindgen allocates while it calls
+        // JavaScript (it would be called again, from the allocation, and panic). The counts of the allocator still work.
+        #[cfg(not(target_arch = "wasm32"))]
         hexga::allocation::Memory.set_allocation_hook(|action, address, size| {
             Profiler.event("alloc", format!("{action} {address:#x} {size} bytes"));
         });
@@ -30,8 +33,9 @@ pub(super) fn init_profiler_if_needed() {
     });
 }
 
-/// On the web, there is no file system to export the profiler to: `window.hexga_profiler_html()` returns the timeline
-/// instead (the `timeline.html` of [`ProfilerEngineExtension::export_files`]), for the page of the app to show it.
+/// On the web, there is no file system to export the profiler to: the page of the app asks for it, only while it shows it.
+/// `window.hexga_profiler_html()` returns the timeline (the `timeline.html` of [`ProfilerEngineExtension::export_files`]),
+/// and `window.hexga_profiler_json()` its new data, to show live without reloading the timeline (its `hexga_profiler_update`).
 #[cfg(target_arch = "wasm32")]
 fn expose_profiler_to_javascript() {
     use wasm_bindgen::{closure::Closure, JsValue};
@@ -39,6 +43,9 @@ fn expose_profiler_to_javascript() {
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_profiler_html"), timeline.as_ref());
     // Kept for the whole app.
     timeline.forget();
+    let data = Closure::<dyn Fn() -> String>::new(|| Profiler.snapshot().to_timeline_json());
+    let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_profiler_json"), data.as_ref());
+    data.forget();
     let allocations = Closure::<dyn Fn() -> String>::new(|| {
         let memory = hexga::allocation::Memory;
         format!("{},{},{}", memory.allocation_count(), memory.allocated_bytes(), memory.live_bytes())

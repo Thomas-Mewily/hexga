@@ -583,9 +583,10 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
     body += &if example_view.runs_in_browser {
         format!(
             r#"<div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="{}" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div>
-<div class="panel" id="log-panel" hidden><div class="panel-head"><span>Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
-<div class="panel panel-full" id="profiler-panel" hidden><div class="panel-head"><span>Profiler</span><span class="spacer"></span><button class="button small" id="profiler-refresh">Refresh</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="profiler-frame" title="Profiler"></iframe></div>
-<div class="panel" id="alloc-panel" hidden><div class="panel-head"><span>Allocations</span><span class="spacer"></span><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="alloc-stats"></div></div>"#,
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-head"><span class="panel-tabs"><button class="panel-tab" data-tab="log-toggle" aria-selected="true">Log</button><button class="panel-tab" data-tab="profiler-toggle">Profiler</button><button class="panel-tab" data-tab="alloc-toggle">Alloc</button></span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-head"><span class="panel-tabs"><button class="panel-tab" data-tab="log-toggle">Log</button><button class="panel-tab" data-tab="profiler-toggle" aria-selected="true">Profiler</button><button class="panel-tab" data-tab="alloc-toggle">Alloc</button></span><span class="spacer"></span><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel" id="alloc-panel" hidden><div class="panel-head"><span class="panel-tabs"><button class="panel-tab" data-tab="log-toggle">Log</button><button class="panel-tab" data-tab="profiler-toggle">Profiler</button><button class="panel-tab" data-tab="alloc-toggle" aria-selected="true">Alloc</button></span><span class="spacer"></span><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="alloc-stats"></div></div></div>"#,
             escape(&example.name)
         )
     } else if example_view.has_cover {
@@ -635,6 +636,7 @@ pub fn run_page(example: &Example) -> String {
     };
     let console_start = if example.browser_console() {
         r#"window.hexga_profiler_html = module.hexga_profiler_html;
+      window.hexga_profiler_json = module.hexga_profiler_json;
       const form = document.getElementById("console-form"), input = document.getElementById("console-input");
       form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -743,6 +745,16 @@ pub fn run_page(example: &Example) -> String {
       paused = pause;
       document.body.classList.toggle("paused", pause);
     }};
+    // Paused and resized: the held frames are drawn once, at the new size, without the time going on (`performance.now`
+    // stays where it was paused). They ask for the next frame, which is held again.
+    window.addEventListener("resize", () => {{
+      if (!paused || !held.size) return;
+      realRequest(() => {{
+        const callbacks = [...held.values()];
+        held.clear();
+        callbacks.forEach((callback) => callback(pausedAt - pausedTotal));
+      }});
+    }});
     // A click on the label resumes: the page of the example is told, to update its Pause button.
     document.getElementById("paused").addEventListener("click", () => {{
       window.hexgaSetPaused(false);
@@ -805,6 +817,7 @@ mod tests {
         assert!(page.contains("module.hexga_input(command)"));
         assert!(page.contains("if (!paused) { module.hexga_tick(); }"));
         assert!(page.contains("window.hexga_profiler_html = module.hexga_profiler_html"));
+        assert!(page.contains("window.hexga_profiler_json = module.hexga_profiler_json"));
         assert!(page.contains("window.hexgaSetPaused = (pause)"));
     }
 }

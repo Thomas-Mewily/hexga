@@ -5,12 +5,18 @@
 <title>Hexga profiler</title>
 <style>
   body { margin: 0; font: 13px system-ui, sans-serif; background: #16181d; color: #d8dce4; }
-  header { padding: 10px 16px; border-bottom: 1px solid #2b2f38; }
-  header h1 { font-size: 16px; margin: 0 0 4px; }
-  header p { margin: 0; color: #8b93a3; }
+  header { padding: 8px 16px; border-bottom: 1px solid #2b2f38; }
+  header h1 { display: inline; font-size: 15px; margin: 0 8px 0 0; }
+  #info, .help { color: #8b93a3; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; }
+  .controls .help { margin-left: auto; }
   #view { position: relative; }
   canvas { display: block; width: 100%; cursor: grab; }
   canvas.dragging { cursor: grabbing; }
+  #follow { position: absolute; top: 26px; right: 8px; padding: 3px 10px; border: 1px solid #7c3aed; border-radius: 4px;
+            background: #0d0e11ee; color: #c4a5ff; font: 12px system-ui; cursor: pointer; }
+  #follow:hover { background: #7c3aed; color: #fff; }
+  #follow[hidden] { display: none; }
   #tip { position: absolute; pointer-events: none; background: #0d0e11ee; border: 1px solid #3a3f4b; padding: 6px 8px;
          border-radius: 4px; white-space: pre; display: none; font: 12px ui-monospace, monospace; }
   table { border-collapse: collapse; margin: 12px 16px 24px; }
@@ -22,45 +28,107 @@
 </head>
 <body>
 <header>
-  <h1>Hexga profiler</h1>
-  <p id="info"></p>
-  <p>Wheel: zoom. Drag: move. Double click: see everything. Each row is a nesting depth of the zones.</p>
-  <label><input id="show-zones" type="checkbox" checked> Zones</label>
-  <label><input id="show-separators" type="checkbox" checked> Separators</label>
-  <label><input id="show-logs" type="checkbox" checked> Logs</label>
-  <label><input id="show-alloc" type="checkbox" checked> Allocations</label>
-  <label>Group by <select id="group-by"><option value="">None</option></select></label>
+  <h1>Hexga profiler</h1><span id="info"></span>
+  <div class="controls">
+    <label><input id="show-zones" type="checkbox" checked> Zones</label>
+    <label><input id="show-separators" type="checkbox" checked> Separators</label>
+    <label><input id="show-logs" type="checkbox" checked> Logs</label>
+    <label><input id="show-alloc" type="checkbox" checked> Allocations</label>
+    <label>Group by <select id="group-by"><option value="">None</option></select></label>
+    <span class="help" title="Each row is a nesting depth of the zones. Times: in seconds since the app started.">Wheel: zoom · Drag: move · Double click: see everything · At the end: follows in real time</span>
+  </div>
 </header>
-<div id="view"><canvas id="timeline"></canvas><div id="tip"></div></div>
+<div id="view"><canvas id="timeline"></canvas><div id="tip"></div><button id="follow" hidden title="Follow the newest samples, in real time">Follow ⇥</button></div>
 <table id="groups"></table>
 <table id="summary"></table>
 <script>
-const data = /*PROFILER_DATA*/;
 const ROW = 20, AXIS = 22;
 const canvas = document.getElementById("timeline"), ctx = canvas.getContext("2d"), tip = document.getElementById("tip");
-const zones = data.zones.map(([path, begin, end, location]) => ({ path, begin, end, location }));
-const separators = (data.separators ?? []).map(([name, time]) => ({ name, time }));
-const events = (data.events ?? []).map(([kind, text, time, end, location]) => ({ kind, text, time, end, location }));
 const showZones = document.getElementById("show-zones"), showSeparators = document.getElementById("show-separators");
 const showLogs = document.getElementById("show-logs"), showAlloc = document.getElementById("show-alloc");
 const groupBy = document.getElementById("group-by");
-for (const name of new Set(separators.map(s => s.name))) groupBy.add(new Option(name, name));
 showZones.onchange = showSeparators.onchange = showLogs.onchange = showAlloc.onchange = () => draw();
 groupBy.onchange = () => { draw(); groups(); };
-// Loops, not `Math.min(...array)`: it fails with too many samples.
-const depth = data.paths.reduce((max, p) => Math.max(max, p.depth), 0) + 1;
-const times = [...zones.flatMap(z => [z.begin, z.end]), ...separators.map(s => s.time), ...events.map(e => e.time)];
-let start = Infinity, stop = -Infinity;
-for (const time of times) { start = Math.min(start, time); stop = Math.max(stop, time); }
-if (!times.length) { start = 0; stop = 1; }
-const span = Math.max(stop - start, 1e-6);
-let view = { begin: start, end: start + span };
 
-function color(path) {
+// What `load` shows. `view`: the time range on screen, `null` before the first data.
+let data, zones, separators, events, stats, depth = 1, start = 0, stop = 1, span = 1, view = null, drag = null;
+// The time shown at first, in seconds: the last ones.
+const DEFAULT_RANGE = 10;
+// The view follows the newest samples: its end stays at the end of the timeline, in real time.
+let following = true;
+const followButton = document.getElementById("follow");
+followButton.onclick = () => { follow(true); draw(); };
+// Follows (keeping the zoom) or not.
+function follow(on) {
+  following = on;
+  followButton.hidden = on;
+  if (on) { const range = view.end - view.begin; view = { begin: stop - range, end: stop }; }
+}
+// After the view was moved: follows when it shows the end.
+function followIfAtEnd() { follow(view.end >= stop - (view.end - view.begin) / Math.max(width, 1)); }
+// For each path: the last name of its zones, and their color.
+let names = [], colors = [];
+// The width of the canvas when it was drawn: reading it is slow, and `x` is called for every zone.
+let width = 1;
+
+// Shows `next` (the data of `ProfilerExport::to_timeline_json`), keeping what was chosen: the checkboxes, the group, the sort,
+// and the view. The view shows the last `DEFAULT_RANGE` at first, and follows the newest samples (see `following`), except
+// while it is dragged. A new recording (the times went back, like when the app restarts) is shown from its end.
+function load(next) {
+  const previousStop = stop;
+  data = next;
+  zones = data.zones.map(([path, begin, end, location]) => ({ path, begin, end, location }));
+  separators = (data.separators ?? []).map(([name, time]) => ({ name, time }));
+  events = (data.events ?? []).map(([kind, text, time, end, location]) => ({ kind, text, time, end, location }));
+  depth = data.paths.reduce((max, p) => Math.max(max, p.depth), 0) + 1;
+  names = data.paths.map(p => p.name.split("/").pop());
+  colors = names.map(colorOf);
+  // Loops, not `Math.min(...array)`: it fails with too many samples.
+  start = Infinity; stop = -Infinity;
+  for (const zone of zones) { start = Math.min(start, zone.begin); stop = Math.max(stop, zone.end); }
+  for (const item of [...separators, ...events]) { start = Math.min(start, item.time); stop = Math.max(stop, item.time); }
+  if (start > stop) { start = 0; stop = 1; }
+  span = Math.max(stop - start, 1e-6);
+  if (!view || stop < previousStop) { view = { begin: stop - DEFAULT_RANGE, end: stop }; follow(true); }
+  else if (following && !drag) { follow(true); }
+
+  // The group-by choices: the names of the separators. Only changed when they change (a choice can be open).
+  const marks = [...new Set(separators.map(s => s.name))];
+  if (marks.join("\n") !== [...groupBy.options].slice(1).map(o => o.value).join("\n")) {
+    const chosen = groupBy.value;
+    groupBy.replaceChildren(new Option("None", ""), ...marks.map(name => new Option(name, name)));
+    groupBy.value = marks.includes(chosen) ? chosen : "";
+  }
+
+  // Summary: one row per zone path.
+  stats = data.paths.map((p, path) => ({ path, name: p.name, count: 0, total: 0, min: Infinity, max: 0, first: Infinity }));
+  for (const zone of zones) {
+    const s = stats[zone.path], d = zone.end - zone.begin;
+    s.count++; s.total += d; s.min = Math.min(s.min, d); s.max = Math.max(s.max, d); s.first = Math.min(s.first, zone.begin);
+  }
+  // The zones don't keep their samples for the same time: each share is over the time its own samples cover.
+  for (const s of stats) {
+    const { since, maxAge } = data.paths[s.path];
+    const from = since ?? (maxAge === null ? start : Math.max(start, Math.min(s.first, stop - maxAge)));
+    s.share = s.count ? s.total / Math.max(stop - from, 1e-9) : 0;
+  }
+  const info = document.getElementById("info");
+  info.textContent = `${zones.length} samples of ${data.paths.length} zones, over ${ms(zones.length ? span : 0)}`;
+  info.title = "The last moments kept by the profiler. Time share: over the time covered by the samples of each zone.";
+  summary();
+  groups();
+  resize();
+}
+// A live view: the app gives its new samples, the page isn't reloaded.
+window.hexga_profiler_update = json => load(typeof json === "string" ? JSON.parse(json) : json);
+
+// From the last name of the path: the same in every timeline.
+function colorOf(name) {
   let hash = 0;
-  for (const c of data.paths[path].name.split("/").pop()) hash = (hash * 31 + c.charCodeAt(0)) | 0;
+  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) | 0;
   return `hsl(${((hash % 360) + 360) % 360}, 55%, 52%)`;
 }
+function color(path) { return colors[path]; }
 function ms(seconds) { return (seconds * 1000).toFixed(3) + " ms (" + seconds.toFixed(6) + " s)"; }
 function niceStep(range, count) {
   const raw = range / count, power = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -73,35 +141,49 @@ function resize() {
   canvas.height = (AXIS + (depth + 1) * ROW + 4) * devicePixelRatio;
   draw();
 }
-function x(time) { return (time - view.begin) / (view.end - view.begin) * canvas.clientWidth; }
+function x(time) { return (time - view.begin) / (view.end - view.begin) * width; }
 
 function draw() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-  const width = canvas.clientWidth;
+  width = Math.max(canvas.clientWidth, 1);
   ctx.clearRect(0, 0, width, canvas.clientHeight);
-  // Time axis, in milliseconds and seconds since the first sample.
-  const step = niceStep(view.end - view.begin, Math.max(2, width / 160));
+  // Time axis, in seconds since the app started: the marks stay at the same times when the view follows new samples.
+  const step = niceStep(view.end - view.begin, Math.max(2, width / 120));
+  const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
   ctx.fillStyle = "#8b93a3"; ctx.strokeStyle = "#2b2f38"; ctx.font = "11px system-ui";
-  for (let t = Math.ceil((view.begin - start) / step) * step; start + t <= view.end; t += step) {
-    const px = x(start + t);
+  for (let i = Math.ceil(view.begin / step); i * step <= view.end; i++) {
+    const px = x(i * step);
     ctx.beginPath(); ctx.moveTo(px, AXIS - 6); ctx.lineTo(px, canvas.clientHeight); ctx.stroke();
-    const decimals = step < 1e-3 ? 3 : step < 1e-2 ? 1 : 0;
-    ctx.fillText(`${(t * 1000).toFixed(decimals)} ms (${t.toFixed(decimals + 3)} s)`, px + 3, 12);
+    ctx.fillText(`${(i * step).toFixed(decimals)} s`, px + 3, 12);
   }
   // The zones: one row per depth.
   ctx.font = "11px system-ui";
   if (showZones.checked) {
+    // The zones of a path closer than a pixel are one rectangle: a frequent zone can have thousands in a pixel.
+    // Its zones are together, from the oldest.
+    let run = null;
+    const fill = () => {
+      if (!run) { return; }
+      ctx.fillStyle = colors[run.path];
+      ctx.fillRect(run.left, AXIS + data.paths[run.path].depth * ROW, run.right - run.left, ROW - 2);
+    };
     for (const zone of zones) {
       if (zone.end < view.begin || zone.begin > view.end) { continue; }
-      const left = x(zone.begin), w = Math.max(1, x(zone.end) - left), top = AXIS + data.paths[zone.path].depth * ROW;
-      ctx.fillStyle = color(zone.path);
-      ctx.fillRect(left, top, w, ROW - 2);
-      if (w > 30) {
-        ctx.save(); ctx.beginPath(); ctx.rect(left, top, w, ROW - 2); ctx.clip();
-        ctx.fillStyle = "#0d0e11";
-        ctx.fillText(data.paths[zone.path].name.split("/").pop() + " " + ms(zone.end - zone.begin), left + 3, top + 13);
-        ctx.restore();
-      }
+      const left = Math.floor(x(zone.begin)), right = Math.max(left + 1, Math.ceil(x(zone.end)));
+      if (run && run.path === zone.path && left < run.right) { run.right = Math.max(run.right, right); continue; }
+      fill();
+      run = { path: zone.path, left, right };
+    }
+    fill();
+    // The names of the zones wide enough.
+    ctx.fillStyle = "#0d0e11";
+    for (const zone of zones) {
+      if (zone.end < view.begin || zone.begin > view.end) { continue; }
+      const left = x(zone.begin), w = x(zone.end) - left, top = AXIS + data.paths[zone.path].depth * ROW;
+      if (w <= 30) { continue; }
+      ctx.save(); ctx.beginPath(); ctx.rect(left, top, w, ROW - 2); ctx.clip();
+      ctx.fillText(names[zone.path] + " " + ms(zone.end - zone.begin), left + 3, top + 13);
+      ctx.restore();
     }
   }
   if (showSeparators.checked) {
@@ -135,23 +217,28 @@ function zoneAt(px, py) {
   return best;
 }
 
-let drag = null;
 canvas.addEventListener("wheel", event => {
   event.preventDefault();
   const at = view.begin + event.offsetX / canvas.clientWidth * (view.end - view.begin);
   const scale = Math.exp(event.deltaY * 0.0015);
-  const range = Math.min(span * 1.5, Math.max(1e-7, (view.end - view.begin) * scale));
+  const range = Math.min(Math.max(span * 1.5, DEFAULT_RANGE), Math.max(1e-7, (view.end - view.begin) * scale));
+  // Around the pointer: moved by the user, the view follows again only if it still shows the end.
   const ratio = (at - view.begin) / (view.end - view.begin);
   view = { begin: at - ratio * range, end: at - ratio * range + range };
+  followIfAtEnd();
   draw();
 }, { passive: false });
 canvas.addEventListener("mousedown", event => { drag = { x: event.offsetX, view: { ...view } }; canvas.classList.add("dragging"); });
-window.addEventListener("mouseup", () => { drag = null; canvas.classList.remove("dragging"); });
-canvas.addEventListener("dblclick", () => { view = { begin: start, end: start + span }; draw(); });
+window.addEventListener("mouseup", () => {
+  if (drag && drag.moved) { followIfAtEnd(); draw(); }
+  drag = null; canvas.classList.remove("dragging");
+});
+canvas.addEventListener("dblclick", () => { view = { begin: start, end: start + span }; follow(true); draw(); });
 canvas.addEventListener("mousemove", event => {
   if (drag) {
     const shift = (event.offsetX - drag.x) / canvas.clientWidth * (drag.view.end - drag.view.begin);
     view = { begin: drag.view.begin - shift, end: drag.view.end - shift };
+    if (shift) { drag.moved = true; following = false; }
     draw();
   }
   const eventRow = Math.floor((event.offsetY - AXIS) / ROW) === depth;
@@ -167,7 +254,7 @@ canvas.addEventListener("mousemove", event => {
   }
   const zone = showZones.checked ? zoneAt(event.offsetX, event.offsetY) : null;
   if (!zone) { tip.style.display = "none"; return; }
-  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${ms(zone.begin - start)}${zone.location ? "\nsource   " + zone.location : ""}`;
+  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${zone.begin.toFixed(6)} s${zone.location ? "\nsource   " + zone.location : ""}`;
   tip.style.display = "block";
   tip.style.left = Math.min(event.offsetX + 14, canvas.clientWidth - tip.offsetWidth - 4) + "px";
   tip.style.top = (event.offsetY + 14) + "px";
@@ -175,18 +262,6 @@ canvas.addEventListener("mousemove", event => {
 canvas.addEventListener("mouseleave", () => { tip.style.display = "none"; });
 window.addEventListener("resize", resize);
 
-// Summary: one row per zone path.
-const stats = data.paths.map((p, path) => ({ path, name: p.name, count: 0, total: 0, min: Infinity, max: 0, first: Infinity }));
-for (const zone of zones) {
-  const s = stats[zone.path], d = zone.end - zone.begin;
-  s.count++; s.total += d; s.min = Math.min(s.min, d); s.max = Math.max(s.max, d); s.first = Math.min(s.first, zone.begin);
-}
-// The zones don't keep their samples for the same time: each share is over the time its own samples cover.
-for (const s of stats) {
-  const { since, maxAge } = data.paths[s.path];
-  const from = since ?? (maxAge === null ? start : Math.max(start, Math.min(s.first, stop - maxAge)));
-  s.share = s.count ? s.total / Math.max(stop - from, 1e-9) : 0;
-}
 const columns = [
   ["Zone", s => s.name, s => `<span style="background:${color(s.path)}"></span>${s.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`],
   ["Samples", s => s.count, s => s.count],
@@ -209,9 +284,6 @@ function summary() {
     summary();
   });
 }
-document.getElementById("info").textContent =
-  `${zones.length} samples of ${data.paths.length} zones, over ${ms(zones.length ? span : 0)} (the last moments kept by the profiler). Time share: over the time covered by the samples of each zone.`;
-summary();
 function groups() {
   const table = document.getElementById("groups"), name = groupBy.value;
   if (!name) { table.replaceChildren(); return; }
@@ -230,8 +302,7 @@ function groups() {
     for (const [i, value] of row.entries()) tr.insertCell().textContent = i === 1 || i === 2 || i === 4 ? ms(value) : value;
   }
 }
-groups();
-resize();
+load(/*PROFILER_DATA*/);
 </script>
 </body>
 </html>

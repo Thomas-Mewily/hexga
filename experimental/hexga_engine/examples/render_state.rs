@@ -17,7 +17,7 @@ fn panel(x: float, y: float) {
 
 #[hexga_engine::main]
 async fn main() {
-    println!("Top: alpha / additive blend. Middle: depth on / off. Bottom: back cull / no cull.");
+    info!("Top: alpha / additive blend. Middle: depth on / off. Bottom: back cull / no cull.");
     loop {
         AppLoop.next_frame().await;
 

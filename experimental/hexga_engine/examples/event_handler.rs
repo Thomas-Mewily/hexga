@@ -46,7 +46,7 @@ impl EventHandler<AppEvent> for SpinningTriangle {
                 Ok(None)
             }
             AppEvent::Event(action) => {
-                println!("{:?}", action);
+                info!("{:?}", action);
                 // Not handled: the engine applies its default behavior (like the exit shortcut).
                 Ok(Some(AppEvent::Event(action)))
             }

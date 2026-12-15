@@ -2,7 +2,7 @@
 use super::*;
 use std::fmt::Write;
 
-/// The page of [`ProfilerExport::to_timeline_html`]: `/*PROFILER_DATA*/` is replaced by the samples.
+/// The page of [`ProfilerExport::to_timeline_html`]: `/*PROFILER_DATA*/` is replaced by [`ProfilerExport::to_timeline_json`].
 const TIMELINE_HTML: &str = include_str!("timeline.html");
 
 /// What a profiler recorded, as text. Implemented for [`ProfilerZones`] and the [`Profiler`] singleton.
@@ -35,7 +35,15 @@ pub trait ProfilerExport {
 
     /// A page showing the samples on a timeline, with a summary of each zone, to open in a browser.
     /// The data is embedded: it works offline.
+    ///
+    /// The page can show new samples without being reloaded: its `hexga_profiler_update(json)` takes a
+    /// [`Self::to_timeline_json`] (a live view of an app, like the profiler of the examples on the website).
     fn to_timeline_html(&self) -> String {
+        TIMELINE_HTML.replace("/*PROFILER_DATA*/", &self.to_timeline_json())
+    }
+
+    /// The data of [`Self::to_timeline_html`], as JSON: to update a timeline page already open (see there).
+    fn to_timeline_json(&self) -> String {
         let zones = self.traverse().collect::<Vec<_>>();
         // `{"paths":[{"name":"event/draw","depth":1,"since":null,"maxAge":10}],"zones":[[path, begin, end]]}`, in seconds.
         // `since`: only set when the history is full, its older samples were then dropped.
@@ -76,7 +84,10 @@ pub trait ProfilerExport {
             let _ = write!(data, ",{}]", separator.time.secs());
         }
         data.push_str("],\"events\":[");
-        for (index, event) in self.events().iter().enumerate() {
+        // The zones and the separators are also events of the profiler: they are already above.
+        let events = self.events();
+        let events = events.iter().filter(|event| !matches!(event.kind, "zone" | "separator"));
+        for (index, event) in events.enumerate() {
             if index != 0 { data.push(','); }
             data.push('[');
             json_string(&mut data, event.kind);
@@ -95,7 +106,7 @@ pub trait ProfilerExport {
             data.push(']');
         }
         data.push_str("]}");
-        TIMELINE_HTML.replace("/*PROFILER_DATA*/", &data)
+        data
     }
 }
 
@@ -191,7 +202,10 @@ mod tests {
         assert!(str::contains(&html, r#"{"name":"frame/draw\u003cscript>","depth":1,"since":"#));
         assert!(str::contains(&html, "\"separators\":[[\"frame\","));
         assert!(str::contains(&html, "[\"log\",\"ready\","));
-        assert!(str::contains(&html, "[\"zone\",\"frame/draw"));
+        // Once, in the zones: not again in the events.
+        assert!(!str::contains(&html, "[\"zone\","));
+        assert!(!str::contains(&html, "[\"separator\","));
         assert_eq!(html.matches("<script>").count(), 1);
+        assert!(str::contains(&html, &profiler.to_timeline_json()));
     }
 }

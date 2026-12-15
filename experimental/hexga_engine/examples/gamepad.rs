@@ -23,7 +23,7 @@ fn stick(input: &InputState, pad: Option<GamepadID>, x: GamepadAxis, y: GamepadA
 
 #[hexga_engine::main]
 async fn main() {
-    println!("Connect a gamepad, then press its buttons.");
+    info!("Connect a gamepad, then press its buttons.");
     let mut connected = 0;
 
     loop {
@@ -35,7 +35,7 @@ async fn main() {
 
         let count = input.gamepads().count();
         if count != connected {
-            println!("{count} gamepad(s) connected");
+            info!("{count} gamepad(s) connected");
             connected = count;
         }
 
