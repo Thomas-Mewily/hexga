@@ -1,4 +1,4 @@
-//! How the crates relate: the graph of their dependencies, drawn as a svg.
+//! Dependency: the graph of their dependencies, drawn as a svg.
 //!
 //! Each crate is in a row: the crates it depends on are in the rows below it. Only the dependencies of
 //! the libraries are drawn (not the `[dev-dependencies]`), and not the ones already implied by another path

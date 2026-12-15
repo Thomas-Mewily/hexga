@@ -236,7 +236,7 @@ document.querySelectorAll("[data-copy]").forEach((button) =>
 );
 
 // --- Index: the graph of the crates. Pointing at a crate shows what it uses and what uses it, directly or not ---
-for (const graph of document.querySelectorAll("svg.graph")) {
+const setupGraph = (graph) => {
   const paths = [...graph.querySelectorAll(".graph-edges path")];
   const nodes = [...graph.querySelectorAll(".graph-node")];
   const uses = new Map();
@@ -288,16 +288,23 @@ for (const graph of document.querySelectorAll("svg.graph")) {
   const rest = () => (pinned ? focus(pinned) : clear());
   graph.addEventListener("mouseleave", rest);
   rest();
-}
+};
+document.querySelectorAll("svg.graph").forEach(setupGraph);
 
-// --- Index: the external dependencies (`serde`...) in the graph, hidden by default ---
+// --- Index: the external dependencies (`serde`...) in the graph, hidden by default: a single graph, swapped with the
+// one in the template when the box is checked ---
 {
-  const toggle = document.getElementById("graph-external");
-  const [inner, outer] = [document.getElementById("crate-graph"), document.getElementById("crate-graph-external")];
-  if (toggle && inner && outer) {
-    const show = () => { inner.hidden = toggle.checked; outer.hidden = !toggle.checked; };
-    toggle.addEventListener("change", show);
-    show();
+  const toggle = document.getElementById("graph-external-toggle");
+  const template = document.getElementById("graph-external");
+  if (toggle && template) {
+    // Untouched copies of both graphs: each swap sets up a fresh one.
+    const graphs = [document.querySelector("svg.graph").cloneNode(true), template.content.firstElementChild];
+    toggle.checked = false;
+    toggle.addEventListener("change", () => {
+      const next = document.importNode(graphs[+toggle.checked], true);
+      document.querySelector("svg.graph").replaceWith(next);
+      setupGraph(next);
+    });
   }
 }
 

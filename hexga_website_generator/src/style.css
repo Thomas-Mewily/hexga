@@ -302,13 +302,12 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .tag-crate[style] b { color: hsl(var(--hue) 70% 72%) }
 [data-theme="light"] .tag-crate[style] b { color: hsl(var(--hue) 60% 36%) }
 
-/* How the crates relate (index) */
+/* Dependency (index) */
 .relations-graph { margin-top: 36px }
 .relations-graph > p { margin: 0 0 12px; font-size: 13.5px }
 .legend-uses { color: var(--accent) }
 .legend-used { color: var(--c-type) }
 .graph-option { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13.5px; cursor: pointer }
-.graph[hidden] { display: none }
 .graph-node.external rect { stroke-dasharray: 3 3 }
 .graph-node.external text { font-style: italic }
 .graph-scroll { overflow-x: auto; padding: 12px; border: 1px solid var(--border); background: var(--bg-soft) }

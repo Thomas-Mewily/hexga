@@ -333,7 +333,7 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     }
 
     body += &format!(
-        r#"<details class="fold relations-graph" id="graph" data-fold="graph" open><summary class="group-title"><h2>How the crates relate</h2></summary><p class="muted">Each crate uses the crates below it (without its <code>[dev-dependencies]</code>, and without the dependencies implied by another one). Point at a crate to see <span class="legend-uses">what it uses</span> and <span class="legend-used">what uses it</span>.</p><label class="graph-option"><input type="checkbox" id="graph-external"> Show the external dependencies (<code>serde</code>...)</label><div class="graph-scroll">{}{}</div></details>"#,
+        r#"<details class="fold relations-graph" id="graph" data-fold="graph" open><summary class="group-title"><h2>Dependency</h2></summary><p class="muted">Each crate uses the crates below it (without its <code>[dev-dependencies]</code>, and without the dependencies implied by another one). Point at a crate to see <span class="legend-uses">what it uses</span> and <span class="legend-used">what uses it</span>.</p><label class="graph-option"><input type="checkbox" id="graph-external-toggle"> Show the external dependencies (<code>serde</code>...)</label><div class="graph-scroll">{}</div><template id="graph-external">{}</template></details>"#,
         graph::svg(workspace, "", false, hue_style),
         graph::svg(workspace, "", true, hue_style)
     );
