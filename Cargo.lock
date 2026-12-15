@@ -1737,6 +1737,7 @@ name = "hexga_profiler"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga_core",
+ "hexga_guard",
  "hexga_time",
  "wasm-bindgen",
 ]

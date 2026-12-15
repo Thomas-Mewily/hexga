@@ -26,6 +26,7 @@ float_are_size_bits = ["hexga_time/float_are_size_bits"]
 
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
+hexga_guard.workspace = true
 hexga_time.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]

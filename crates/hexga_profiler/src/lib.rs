@@ -745,7 +745,7 @@ impl Profiler {
 
     /// Records a log or allocation event on the profiler timeline.
     pub fn event(self, kind: &'static str, text: impl Into<String>) {
-        if let Some(profiler) = PROFILER.try_get_non_blocking() { profiler.event(kind, text); }
+        if let Ok(profiler) = hexga_guard::GuardedMutNonBlocking::try_get_mut_non_blocking(&PROFILER) { profiler.event(kind, text); }
     }
 
     /// Creates or changes the retention of one path (see [`ProfilerZones::configure_history`]).
