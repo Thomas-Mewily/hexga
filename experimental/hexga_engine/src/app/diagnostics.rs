@@ -19,6 +19,12 @@ pub(super) fn init_profiler_if_needed() {
     INIT.call_once(|| {
         Profiler.set_max_history(PROFILER_MAX_SAMPLES);
         Profiler.set_max_age(Some(PROFILER_RETENTION_SECS));
+        hexga::allocation::Memory.set_allocation_hook(|action, address, size| {
+            Profiler.event("alloc", format!("{action} {address:#x} {size} bytes"));
+        });
+        hexga::log::set_log_hook(|level, target, message| {
+            Profiler.event("log", format!("{level:?} {target}: {message}"));
+        });
         #[cfg(target_arch = "wasm32")]
         expose_profiler_to_javascript();
     });
@@ -33,6 +39,12 @@ fn expose_profiler_to_javascript() {
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_profiler_html"), timeline.as_ref());
     // Kept for the whole app.
     timeline.forget();
+    let allocations = Closure::<dyn Fn() -> String>::new(|| {
+        let memory = hexga::allocation::Memory;
+        format!("{},{},{}", memory.allocation_count(), memory.allocated_bytes(), memory.live_bytes())
+    });
+    let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_alloc_stats"), allocations.as_ref());
+    allocations.forget();
 }
 
 /// What the engine adds to the [`Profiler`] singleton.

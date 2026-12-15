@@ -25,19 +25,36 @@
   <h1>Hexga profiler</h1>
   <p id="info"></p>
   <p>Wheel: zoom. Drag: move. Double click: see everything. Each row is a nesting depth of the zones.</p>
+  <label><input id="show-zones" type="checkbox" checked> Zones</label>
+  <label><input id="show-separators" type="checkbox" checked> Separators</label>
+  <label><input id="show-logs" type="checkbox" checked> Logs</label>
+  <label><input id="show-alloc" type="checkbox" checked> Allocations</label>
+  <label>Group by <select id="group-by"><option value="">None</option></select></label>
 </header>
 <div id="view"><canvas id="timeline"></canvas><div id="tip"></div></div>
+<table id="groups"></table>
 <table id="summary"></table>
 <script>
 const data = /*PROFILER_DATA*/;
 const ROW = 20, AXIS = 22;
 const canvas = document.getElementById("timeline"), ctx = canvas.getContext("2d"), tip = document.getElementById("tip");
-const zones = data.zones.map(([path, begin, end]) => ({ path, begin, end }));
+const zones = data.zones.map(([path, begin, end, location]) => ({ path, begin, end, location }));
+const separators = (data.separators ?? []).map(([name, time]) => ({ name, time }));
+const events = (data.events ?? []).map(([kind, text, time, end, location]) => ({ kind, text, time, end, location }));
+const showZones = document.getElementById("show-zones"), showSeparators = document.getElementById("show-separators");
+const showLogs = document.getElementById("show-logs"), showAlloc = document.getElementById("show-alloc");
+const groupBy = document.getElementById("group-by");
+for (const name of new Set(separators.map(s => s.name))) groupBy.add(new Option(name, name));
+showZones.onchange = showSeparators.onchange = showLogs.onchange = showAlloc.onchange = () => draw();
+groupBy.onchange = () => { draw(); groups(); };
 // Loops, not `Math.min(...array)`: it fails with too many samples.
 const depth = data.paths.reduce((max, p) => Math.max(max, p.depth), 0) + 1;
-const start = zones.reduce((min, z) => Math.min(min, z.begin), Infinity), stop = zones.reduce((max, z) => Math.max(max, z.end), -Infinity);
-const span = zones.length ? Math.max(stop - start, 1e-6) : 1;
-let view = { begin: zones.length ? start : 0, end: zones.length ? start + span : 1 };
+const times = [...zones.flatMap(z => [z.begin, z.end]), ...separators.map(s => s.time), ...events.map(e => e.time)];
+let start = Infinity, stop = -Infinity;
+for (const time of times) { start = Math.min(start, time); stop = Math.max(stop, time); }
+if (!times.length) { start = 0; stop = 1; }
+const span = Math.max(stop - start, 1e-6);
+let view = { begin: start, end: start + span };
 
 function color(path) {
   let hash = 0;
@@ -52,8 +69,8 @@ function niceStep(range, count) {
 
 function resize() {
   canvas.width = canvas.clientWidth * devicePixelRatio;
-  canvas.style.height = (AXIS + depth * ROW + 4) + "px";
-  canvas.height = (AXIS + depth * ROW + 4) * devicePixelRatio;
+  canvas.style.height = (AXIS + (depth + 1) * ROW + 4) + "px";
+  canvas.height = (AXIS + (depth + 1) * ROW + 4) * devicePixelRatio;
   draw();
 }
 function x(time) { return (time - view.begin) / (view.end - view.begin) * canvas.clientWidth; }
@@ -73,17 +90,36 @@ function draw() {
   }
   // The zones: one row per depth.
   ctx.font = "11px system-ui";
-  for (const zone of zones) {
-    if (zone.end < view.begin || zone.begin > view.end) continue;
-    const left = x(zone.begin), w = Math.max(1, x(zone.end) - left), top = AXIS + data.paths[zone.path].depth * ROW;
-    ctx.fillStyle = color(zone.path);
-    ctx.fillRect(left, top, w, ROW - 2);
-    if (w > 30) {
-      ctx.save(); ctx.beginPath(); ctx.rect(left, top, w, ROW - 2); ctx.clip();
-      ctx.fillStyle = "#0d0e11";
-      ctx.fillText(data.paths[zone.path].name.split("/").pop() + " " + ms(zone.end - zone.begin), left + 3, top + 13);
-      ctx.restore();
+  if (showZones.checked) {
+    for (const zone of zones) {
+      if (zone.end < view.begin || zone.begin > view.end) { continue; }
+      const left = x(zone.begin), w = Math.max(1, x(zone.end) - left), top = AXIS + data.paths[zone.path].depth * ROW;
+      ctx.fillStyle = color(zone.path);
+      ctx.fillRect(left, top, w, ROW - 2);
+      if (w > 30) {
+        ctx.save(); ctx.beginPath(); ctx.rect(left, top, w, ROW - 2); ctx.clip();
+        ctx.fillStyle = "#0d0e11";
+        ctx.fillText(data.paths[zone.path].name.split("/").pop() + " " + ms(zone.end - zone.begin), left + 3, top + 13);
+        ctx.restore();
+      }
     }
+  }
+  if (showSeparators.checked) {
+    for (const separator of separators) {
+      if (separator.time < view.begin || separator.time > view.end) { continue; }
+      const px = x(separator.time);
+      ctx.strokeStyle = "#f2c879"; ctx.fillStyle = "#f2c879";
+      ctx.beginPath(); ctx.moveTo(px, AXIS); ctx.lineTo(px, canvas.clientHeight); ctx.stroke();
+      ctx.fillText(separator.name, px + 3, AXIS + 12);
+    }
+  }
+  for (const event of events) {
+    if (event.kind !== "log" && event.kind !== "alloc") { continue; }
+    if ((event.kind === "log" && !showLogs.checked) || (event.kind === "alloc" && !showAlloc.checked)) { continue; }
+    if (event.time < view.begin || event.time > view.end) { continue; }
+    const px = x(event.time), top = AXIS + depth * ROW;
+    ctx.fillStyle = event.kind === "log" ? "#71b8f2" : "#e18cc4";
+    ctx.fillRect(px - 1, top + 2, 3, ROW - 4);
   }
 }
 
@@ -93,7 +129,7 @@ function zoneAt(px, py) {
   let best = null;
   for (const zone of zones) {
     if (data.paths[zone.path].depth === row && zone.begin - pixel <= time && time <= zone.end + pixel) {
-      if (!best || zone.end - zone.begin < best.end - best.begin) best = zone;
+      if (!best || zone.end - zone.begin < best.end - best.begin) { best = zone; }
     }
   }
   return best;
@@ -118,9 +154,20 @@ canvas.addEventListener("mousemove", event => {
     view = { begin: drag.view.begin - shift, end: drag.view.end - shift };
     draw();
   }
-  const zone = zoneAt(event.offsetX, event.offsetY);
+  const eventRow = Math.floor((event.offsetY - AXIS) / ROW) === depth;
+  if (eventRow) {
+    const point = events.find(e => Math.abs(x(e.time) - event.offsetX) < 4 && ((e.kind === "log" && showLogs.checked) || (e.kind === "alloc" && showAlloc.checked)));
+    if (point) {
+      tip.textContent = `${point.kind}: ${point.text}`;
+      tip.style.display = "block";
+      tip.style.left = Math.min(event.offsetX + 14, canvas.clientWidth - tip.offsetWidth - 4) + "px";
+      tip.style.top = (event.offsetY + 14) + "px";
+      return;
+    }
+  }
+  const zone = showZones.checked ? zoneAt(event.offsetX, event.offsetY) : null;
   if (!zone) { tip.style.display = "none"; return; }
-  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${ms(zone.begin - start)}`;
+  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${ms(zone.begin - start)}${zone.location ? "\nsource   " + zone.location : ""}`;
   tip.style.display = "block";
   tip.style.left = Math.min(event.offsetX + 14, canvas.clientWidth - tip.offsetWidth - 4) + "px";
   tip.style.top = (event.offsetY + 14) + "px";
@@ -165,6 +212,25 @@ function summary() {
 document.getElementById("info").textContent =
   `${zones.length} samples of ${data.paths.length} zones, over ${ms(zones.length ? span : 0)} (the last moments kept by the profiler). Time share: over the time covered by the samples of each zone.`;
 summary();
+function groups() {
+  const table = document.getElementById("groups"), name = groupBy.value;
+  if (!name) { table.replaceChildren(); return; }
+  const marks = separators.filter(s => s.name === name).sort((a, b) => a.time - b.time);
+  const rows = marks.map((mark, i) => {
+    const end = marks[i + 1]?.time ?? stop;
+    const selected = zones.filter(z => z.begin >= mark.time && z.begin < end);
+    const total = selected.reduce((sum, z) => sum + z.end - z.begin, 0);
+    return [i + 1, mark.time, end, selected.length, total];
+  });
+  table.replaceChildren();
+  const header = table.insertRow();
+  for (const title of [name, "Begin", "End", "Zones", "Total"]) header.insertCell().textContent = title;
+  for (const row of rows) {
+    const tr = table.insertRow();
+    for (const [i, value] of row.entries()) tr.insertCell().textContent = i === 1 || i === 2 || i === 4 ? ms(value) : value;
+  }
+}
+groups();
 resize();
 </script>
 </body>

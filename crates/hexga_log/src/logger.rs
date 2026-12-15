@@ -299,6 +299,11 @@ pub fn set_enabled(enable: bool) { Log.set_enable(enable); }
 /// Sets the current threshold.
 pub fn set_level(lvl: LogLevel) { Log.set_level(lvl); }
 
+static LOG_HOOK: OnceLock<fn(LogLevel, &str, &str)> = OnceLock::new();
+
+/// Installs a callback for messages accepted by the logger. The first callback wins.
+pub fn set_log_hook(hook: fn(LogLevel, &str, &str)) -> bool { LOG_HOOK.set(hook).is_ok() }
+
 #[doc(hidden)]
 pub fn log_lazy(lvl: impl Into<LogLevel>, target: &str, f: impl FnOnce() -> String)
 {
@@ -310,6 +315,7 @@ pub fn log_lazy(lvl: impl Into<LogLevel>, target: &str, f: impl FnOnce() -> Stri
 
     // Formatting can run user code, so release the logger lock first.
     let msg = prefix_message(LogFragment::Owned(f()));
+    if let Some(hook) = LOG_HOOK.get() { hook(lvl, target, &msg.to_string()); }
 
     let mut active = active();
     if active.allows(lvl, target)

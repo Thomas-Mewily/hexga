@@ -61,7 +61,7 @@ pub fn example_dir(out: &Path, krate: &Crate, example: &Example) -> PathBuf {
     out.join(&krate.name).join("examples").join(&example.name)
 }
 
-/// Builds and runs all the examples of the crates. Returns the visual ones (that made a screenshot).
+/// Builds and runs all the examples of the crates. Returns examples that can run in a browser.
 pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path) -> Result<Vec<(&'a Crate, &'a Example)>> {
     if crates.is_empty() {
         return Ok(Vec::new());
@@ -98,24 +98,24 @@ pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path)
                 };
                 capture.save(&dir)?;
                 let visual = cover.exists();
-                if !visual {
+                if !visual && !example.browser_console() {
                     remove_wasm(&dir);
                 }
-                Ok(visual)
+                Ok(visual || example.browser_console())
             })
             .collect()
     });
 
-    let mut visual = Vec::new();
+    let mut browser = Vec::new();
     for (&(krate, example), result) in examples.iter().zip(results) {
         if result? {
-            visual.push((krate, example));
+            browser.push((krate, example));
         }
     }
-    Ok(visual)
+    Ok(browser)
 }
 
-/// Builds the visual examples for the browser, in their folder. The ones that don't build keep only their screenshot.
+/// Builds visual and interactive console examples for the browser, in their folder.
 pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &Path) -> Result {
     if examples.is_empty() {
         return Ok(());

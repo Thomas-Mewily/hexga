@@ -49,9 +49,11 @@ pub trait ScopeWith<T = ()>
 
     /// Begins the scope with `value`, until the guard is dropped.
     #[must_use = "the scope ends when the guard is dropped"]
+    #[track_caller]
     fn scope_guard_with(&mut self, value: &T) -> Self::Guard<'_>;
 
     /// Runs `f` in the scope of `value`. The scope ends after `f`, even if `f` panics.
+    #[track_caller]
     fn scope_with<F, R>(&mut self, value: T, f: F) -> R
     where
         F: FnOnce(T) -> R,

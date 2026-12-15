@@ -139,6 +139,13 @@ pub struct Example {
     pub doc: String,
 }
 
+impl Example {
+    /// Console examples with a browser entry point opt into the interactive runner.
+    pub fn browser_console(&self) -> bool {
+        self.source.lines().any(|line| line.trim() == "// hexga-website: browser-console")
+    }
+}
+
 impl Workspace {
     /// The crates shown on the website (see [`config::CRATE_PREFIX`](crate::config::CRATE_PREFIX)), sorted by folder, then by name.
     pub fn load() -> Result<Self> {

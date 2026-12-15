@@ -97,6 +97,11 @@ impl<T> SingletonLazyMutex<T> {
     {
         Self::new(T::default)
     }
+
+    /// Returns immediately if another caller holds the lock.
+    pub fn try_get_non_blocking(&self) -> Option<<Self as GuardedMut<T>>::GuardMut<'_>> {
+        self.guarded.try_lock().ok().map(map_lazy_mutex_guard)
+    }
 }
 impl<T> Default for SingletonLazyMutex<T>
 where

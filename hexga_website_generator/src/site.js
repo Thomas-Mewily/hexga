@@ -490,9 +490,12 @@ if (document.body.classList.contains("example-page")) {
     const pause = document.getElementById("pause");
     const logToggle = document.getElementById("log-toggle");
     const profilerToggle = document.getElementById("profiler-toggle");
+    const allocToggle = document.getElementById("alloc-toggle");
     const logPanel = document.getElementById("log-panel");
     const log = document.getElementById("log");
     const profilerPanel = document.getElementById("profiler-panel");
+    const allocPanel = document.getElementById("alloc-panel");
+    const allocStats = document.getElementById("alloc-stats");
     const profilerFrame = document.getElementById("profiler-frame");
     const profilerOpen = document.getElementById("profiler-open");
     let paused = false;
@@ -522,8 +525,10 @@ if (document.body.classList.contains("example-page")) {
     const showPanel = (panel, show) => {
       logPanel.hidden = !(show && panel === logPanel);
       profilerPanel.hidden = !(show && panel === profilerPanel);
+      allocPanel.hidden = !(show && panel === allocPanel);
       logToggle.classList.toggle("active", !logPanel.hidden);
       profilerToggle.classList.toggle("active", !profilerPanel.hidden);
+      allocToggle.classList.toggle("active", !allocPanel.hidden);
       if (!show) run.focus();
     };
 
@@ -568,6 +573,18 @@ if (document.body.classList.contains("example-page")) {
       showPanel(profilerPanel, profilerPanel.hidden);
     });
     document.getElementById("profiler-refresh").addEventListener("click", refreshProfiler);
+    setInterval(() => { if (!profilerPanel.hidden) { refreshProfiler(); } }, 1000);
+    const refreshAlloc = () => {
+      const values = run.contentWindow?.hexga_alloc_stats?.()?.split(",").map(Number);
+      allocStats.textContent = values && values[0]
+        ? `${values[0]} allocations · ${values[1]} bytes requested · ${values[2]} bytes live`
+        : "Allocation tracking is not enabled for this example.";
+    };
+    allocToggle.addEventListener("click", () => {
+      if (allocPanel.hidden) { refreshAlloc(); }
+      showPanel(allocPanel, allocPanel.hidden);
+    });
+    setInterval(() => { if (!allocPanel.hidden) { refreshAlloc(); } }, 1000);
 
     document.querySelectorAll("[data-close-panel]").forEach((button) => button.addEventListener("click", () => showPanel(button.closest(".panel"), false)));
   }

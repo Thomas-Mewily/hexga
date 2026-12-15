@@ -125,8 +125,16 @@ pub unsafe trait DeallocFromLayoutRaw: DeallocFromLayout {
 }
 unsafe impl<S> DeallocFromLayoutRaw for S where S: DeallocFromLayout {}
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Memory;
+hexga_core_utils::singleton_zst!(
+    /// Memory allocation and tracking for the process.
+    pub struct Memory;
+);
+
+impl core::fmt::Debug for Memory {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Memory").finish()
+    }
+}
 
 impl ManagedBox for Memory {
     type Box<T> = Box<T>;

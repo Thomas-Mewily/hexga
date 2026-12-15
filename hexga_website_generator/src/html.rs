@@ -544,7 +544,7 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         options += &format!(r#"<option value="{0}"{selected}>{0}</option>"#, escape(&other.example.name));
     }
     let run_actions = if example_view.runs_in_browser {
-        (r#"<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button></div>"#, r##"<button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span>"##)
+        (r#"<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="alloc-toggle">Alloc</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button></div>"#, r##"<button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span>"##)
     } else {
         ("", "")
     };
@@ -584,7 +584,8 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         format!(
             r#"<div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="{}" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div>
 <div class="panel" id="log-panel" hidden><div class="panel-head"><span>Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
-<div class="panel panel-full" id="profiler-panel" hidden><div class="panel-head"><span>Profiler</span><span class="spacer"></span><button class="button small" id="profiler-refresh">Refresh</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="profiler-frame" title="Profiler"></iframe></div>"#,
+<div class="panel panel-full" id="profiler-panel" hidden><div class="panel-head"><span>Profiler</span><span class="spacer"></span><button class="button small" id="profiler-refresh">Refresh</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel" id="alloc-panel" hidden><div class="panel-head"><span>Allocations</span><span class="spacer"></span><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="alloc-stats"></div></div>"#,
             escape(&example.name)
         )
     } else if example_view.has_cover {
@@ -614,8 +615,41 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
 
 /// The page that runs an example built for the browser, shown in the example page.
 ///
-/// Shows the title of its window, keeps its log (`hexgaLogs`, and the `hexga-log` event), and can pause it (`hexgaSetPaused`).
+/// Shows the title and log, and can pause the example. Browser console examples also get text input and output.
 pub fn run_page(example: &Example) -> String {
+    let console_style = if example.browser_console() {
+        r#"#console-app { position: fixed; inset: 0; display: flex; flex-direction: column; background: #16181d; color: #d8dce4; font: 13px ui-monospace, monospace }
+  #paused { z-index: 2 }
+  #error { z-index: 3 }
+  #console-output { flex: 1; overflow: auto; margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere }
+  #console-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #3a3f4b }
+  #console-input { flex: 1; min-width: 0; padding: 8px; border: 1px solid #3a3f4b; border-radius: 4px; background: #0d0e11; color: inherit; font: inherit }
+  #console-form button { padding: 8px 14px; border: 0; border-radius: 4px; background: #7c3aed; color: white; cursor: pointer }"#
+    } else {
+        ""
+    };
+    let console_body = if example.browser_console() {
+        r#"<div id="console-app"><pre id="console-output" aria-live="polite"></pre><form id="console-form"><input id="console-input" aria-label="Console command" placeholder="run 8, stats, stop, help" autocomplete="off"><button type="submit">Send</button></form></div>"#
+    } else {
+        ""
+    };
+    let console_start = if example.browser_console() {
+        r#"window.hexga_profiler_html = module.hexga_profiler_html;
+      const form = document.getElementById("console-form"), input = document.getElementById("console-input");
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const command = input.value.trim();
+        if (!command) { return; }
+        console.log(`> ${command}`);
+        module.hexga_input(command);
+        input.value = "";
+        input.focus();
+      });
+      input.focus();
+      setInterval(() => { if (!paused) { module.hexga_tick(); } }, 120);"#
+    } else {
+        ""
+    };
     format!(
         r#"<!DOCTYPE html>
 <html lang="en">
@@ -633,12 +667,14 @@ pub fn run_page(example: &Example) -> String {
   #error {{ display: none; position: fixed; inset: 0; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 24px; color: #ccc; font: 14px system-ui, sans-serif; text-align: center; background: #181818 }}
   #error img {{ max-width: 80%; max-height: 60%; opacity: .4 }}
   #error code {{ color: #f48771; white-space: pre-wrap; max-width: 90% }}
+  {console_style}
 </style>
 </head>
 <body>
   <div id="title"></div>
   <div id="paused" title="Click to resume">PAUSED ▶</div>
   <div id="error"><img src="{COVER}" alt=""><p>This example stopped in the browser.</p><code id="error-message"></code></div>
+  {console_body}
   <script>
     // Shows why the example stopped, over it.
     window.hexgaFail = (error) => {{
@@ -656,6 +692,7 @@ pub fn run_page(example: &Example) -> String {
 
     // The log: what the example writes in the console.
     window.hexgaLogs = [];
+    const consoleOutput = document.getElementById("console-output");
     for (const level of ["log", "info", "warn", "error", "debug"]) {{
       const original = console[level].bind(console);
       console[level] = (...args) => {{
@@ -667,6 +704,10 @@ pub fn run_page(example: &Example) -> String {
         }}
         const entry = {{ level, text: args.map((arg) => (typeof arg === "string" ? arg : arg instanceof Error ? arg.stack ?? String(arg) : JSON.stringify(arg) ?? String(arg))).join(" ") }};
         hexgaLogs.push(entry);
+        if (consoleOutput) {{
+          consoleOutput.textContent += entry.text + "\n";
+          consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }}
         // A panic is only written in the console (`console_error_panic_hook`): the example is stopped.
         if (level === "error" && entry.text.startsWith("panicked at")) hexgaFail(entry.text);
         dispatchEvent(new CustomEvent("hexga-log", {{ detail: entry }}));
@@ -719,12 +760,18 @@ pub fn run_page(example: &Example) -> String {
       }}
     }}).observe(document.body, {{ subtree: true, childList: true, attributeFilter: ["alt"] }});
 
-    import("./{WASM_JS}").then((module) => module.default()).catch(hexgaFail);
+    import("./{WASM_JS}").then(async (module) => {{
+      await module.default();
+      {console_start}
+    }}).catch(hexgaFail);
   </script>
 </body>
 </html>
 "#,
         name = escape(&example.name),
+        console_style = console_style,
+        console_body = console_body,
+        console_start = console_start,
     )
 }
 
@@ -736,4 +783,28 @@ fn status_badge() -> String {
 /// A beta tag for a crate before its `1.0.0`, or with a `-beta` version.
 fn beta_badge(version: &str) -> &'static str {
     if version.starts_with("0.") || version.contains("beta") { r#" <span class="badge beta" title="Not stable yet: it can change at any time">beta</span>"# } else { "" }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn browser_console_runner_has_input_ticking_and_profiler() {
+        let example = Example {
+            name: "console".into(),
+            src_path: Default::default(),
+            rel_src: String::new(),
+            required_features: Vec::new(),
+            source: "// hexga-website: browser-console".into(),
+            doc: String::new(),
+        };
+        assert!(example.browser_console());
+        let page = run_page(&example);
+        assert!(page.contains("id=\"console-input\""));
+        assert!(page.contains("module.hexga_input(command)"));
+        assert!(page.contains("if (!paused) { module.hexga_tick(); }"));
+        assert!(page.contains("window.hexga_profiler_html = module.hexga_profiler_html"));
+        assert!(page.contains("window.hexgaSetPaused = (pause)"));
+    }
 }

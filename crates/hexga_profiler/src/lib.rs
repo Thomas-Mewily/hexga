@@ -25,7 +25,7 @@ pub use export::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{Profiler, ProfilerGlobalGuard, ProfilerGuard, ProfilerZones, Separator, Zone, ZoneHistory, ZoneName, ZonePath, Duration, ZoneTraversal};
+    pub use super::{Profiler, ProfilerGlobalGuard, ProfilerGuard, ProfilerZones, Separator, TimelineEvent, Zone, ZoneHistory, ZoneName, ZonePath, Duration, ZoneTraversal};
 }
 
 pub mod traits {
@@ -147,6 +147,16 @@ pub struct Zone {
 pub struct Separator {
     pub name: ZoneName,
     pub time: Duration,
+}
+
+/// A timeline event on the same monotonic clock as zones. `end` is present for a measured zone.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimelineEvent {
+    pub kind: &'static str,
+    pub text: String,
+    pub time: Duration,
+    pub end: Option<Duration>,
+    pub location: Option<(&'static str, u32)>,
 }
 
 impl Zone {
@@ -358,9 +368,15 @@ struct ProfilerState {
     max_history: usize,
     max_age: Option<Duration>,
     separators: VecDeque<Separator>,
+    events: VecDeque<TimelineEvent>,
 }
 
 impl ProfilerState {
+    fn trim_events(&mut self) {
+        while self.events.len() > self.max_history.saturating_mul(8) {
+            self.events.pop_front();
+        }
+    }
     /// The child of `parent` (or the outermost node) named `name`, created with `new_name` if it doesn't exist.
     fn child(&mut self, parent: Option<usize>, name: &str, new_name: impl FnOnce() -> ZoneName) -> usize {
         let siblings = match parent {
@@ -429,6 +445,7 @@ impl ProfilerZones {
                 max_history: at_least_one(max_history),
                 max_age: None,
                 separators: VecDeque::new(),
+                events: VecDeque::new(),
             }),
         }
     }
@@ -469,7 +486,10 @@ impl ProfilerZones {
     /// Records a named boundary without nesting the next zones.
     pub fn separator(&self, name: impl Into<ZoneName>) {
         let mut state = self.state.borrow_mut();
-        state.separators.push_back(Separator { name: name.into(), time: Duration::since_launch() });
+        let separator = Separator { name: name.into(), time: Duration::since_launch() };
+        state.events.push_back(TimelineEvent { kind: "separator", text: separator.name.to_string(), time: separator.time, end: None, location: None });
+        state.trim_events();
+        state.separators.push_back(separator);
         while state.separators.len() > state.max_history {
             state.separators.pop_front();
         }
@@ -478,6 +498,18 @@ impl ProfilerZones {
     /// A snapshot of the named boundaries.
     pub fn separators(&self) -> Vec<Separator> {
         self.state.borrow().separators.iter().cloned().collect()
+    }
+
+    /// Records a point event on the same clock as zones and separators.
+    pub fn event(&self, kind: &'static str, text: impl Into<String>) {
+        let mut state = self.state.borrow_mut();
+        state.events.push_back(TimelineEvent { kind, text: text.into(), time: Duration::since_launch(), end: None, location: None });
+        state.trim_events();
+    }
+
+    /// A snapshot of point events.
+    pub fn events(&self) -> Vec<TimelineEvent> {
+        self.state.borrow().events.iter().cloned().collect()
     }
 
     /// Creates or changes the retention of one path (its missing parents are created with the default retention).
@@ -568,8 +600,11 @@ impl ProfilerZones {
             let Some(zone) = active.pop() else {
                 break;
             };
+            let path = state.nodes[zone.node].path.to_string();
+            state.events.push_back(TimelineEvent { kind: "zone", text: path, time: zone.begin, end: Some(end), location: zone.location });
             let _ = state.nodes[zone.node].history.push(Zone { begin: zone.begin, end, children: zone.children, location: zone.location });
         }
+        state.trim_events();
     }
 }
 
@@ -594,6 +629,7 @@ impl Clear for ProfilerZones {
         state.roots.clear();
         state.paths.clear();
         state.separators.clear();
+        state.events.clear();
         for (_, active) in &mut state.active {
             active.clear();
         }
@@ -705,6 +741,11 @@ impl Profiler {
     /// Records a named boundary without nesting the next zones.
     pub fn separator(self, name: impl Into<ZoneName>) {
         PROFILER.get_mut().separator(name);
+    }
+
+    /// Records a log or allocation event on the profiler timeline.
+    pub fn event(self, kind: &'static str, text: impl Into<String>) {
+        if let Some(profiler) = PROFILER.try_get_non_blocking() { profiler.event(kind, text); }
     }
 
     /// Creates or changes the retention of one path (see [`ProfilerZones::configure_history`]).
@@ -902,7 +943,7 @@ mod tests {
         let profiler = RefCell::new(ProfilerZones::default());
         let guard = {
             let zones = profiler.borrow();
-            let (thread, depth) = zones.begin(&ZoneName::from("outer/inner"));
+            let (thread, depth) = zones.begin(&ZoneName::from("outer/inner"), None);
             (thread, depth)
         };
         Clear::clear(&mut *profiler.borrow_mut());
