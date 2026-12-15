@@ -99,7 +99,12 @@ where
 #[derive(Debug)]
 pub(crate) struct AppState {
     pub(crate) dt: Duration,
+    /// The last update.
     pub(crate) time: Time,
+    /// The last time the event loop was about to wait.
+    pub(crate) waited: Time,
+    /// The last event sent was [`AppFlow::Wait`]: the next one is not sent.
+    pub(crate) waiting: bool,
     pub(crate) clipboard: Clipboard,
     pub(crate) key_modifiers: KeyModifiersFlags,
 }

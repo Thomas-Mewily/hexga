@@ -490,13 +490,10 @@ if (document.body.classList.contains("example-page")) {
     const pause = document.getElementById("pause");
     const logToggle = document.getElementById("log-toggle");
     const profilerToggle = document.getElementById("profiler-toggle");
-    const allocToggle = document.getElementById("alloc-toggle");
     const logPanel = document.getElementById("log-panel");
     const log = document.getElementById("log");
     const profilerPanel = document.getElementById("profiler-panel");
-    const allocPanel = document.getElementById("alloc-panel");
     const dock = document.getElementById("dock");
-    const allocStats = document.getElementById("alloc-stats");
     const profilerFrame = document.getElementById("profiler-frame");
     const profilerOpen = document.getElementById("profiler-open");
     const profilerLive = document.getElementById("profiler-live");
@@ -523,15 +520,18 @@ if (document.body.classList.contains("example-page")) {
       if (atBottom) log.scrollTop = log.scrollHeight;
       setLogCount(logCount + 1);
     };
-    // One panel at a time: `panel` shown or hidden, the other one hidden.
+    // Each panel shown or hidden on its own, side by side in the dock.
     const showPanel = (panel, show) => {
-      logPanel.hidden = !(show && panel === logPanel);
-      profilerPanel.hidden = !(show && panel === profilerPanel);
-      allocPanel.hidden = !(show && panel === allocPanel);
+      panel.hidden = !show;
       logToggle.classList.toggle("active", !logPanel.hidden);
       profilerToggle.classList.toggle("active", !profilerPanel.hidden);
-      allocToggle.classList.toggle("active", !allocPanel.hidden);
-      dock.hidden = logPanel.hidden && profilerPanel.hidden && allocPanel.hidden;
+      let first = true;
+      for (const other of [logPanel, profilerPanel]) {
+        other.classList.toggle("first", first && !other.hidden);
+        if (!other.hidden) first = false;
+      }
+      dock.hidden = logPanel.hidden && profilerPanel.hidden;
+      if (panel === profilerPanel && show) refreshAlloc();
       if (!show) run.focus();
     };
 
@@ -564,8 +564,6 @@ if (document.body.classList.contains("example-page")) {
     // The profiler of the example (see `hexga_profiler_html` in `hexga_engine`), live while its panel is open: the example
     // exports it only then. Its timeline page is loaded once, then only gets the new data (`hexga_profiler_json`): it isn't
     // reloaded, even when the example restarts.
-    // Every PROFILER_LIVE_MS, only while its tab is open.
-    const PROFILER_LIVE_MS = 250;
     const profilerUnavailable = "<body style='background:#16181d;color:#ccc;font:14px system-ui;padding:24px'>The profiler is not available: the example has not started.</body>";
     const profilerPage = (html) => URL.createObjectURL(new Blob([html], { type: "text/html" }));
     // What the frame shows: "timeline", "unavailable", or nothing yet.
@@ -574,9 +572,12 @@ if (document.body.classList.contains("example-page")) {
     const updateProfiler = () => {
       const example = run.contentWindow;
       if (profilerShows === "timeline") {
-        // Nothing while the example (re)starts, or while the timeline loads.
-        const json = example?.hexga_profiler_json?.();
-        if (json) profilerFrame.contentWindow?.hexga_profiler_update?.(json);
+        // Nothing while the example (re)starts, or while the timeline loads. Only what the timeline shows.
+        const timeline = profilerFrame.contentWindow;
+        const range = timeline?.hexga_profiler_range?.();
+        if (!range) return;
+        const json = example?.hexga_profiler_json?.(range[0] ?? undefined, range[1] ?? undefined);
+        if (json) timeline.hexga_profiler_update(json);
         return;
       }
       const html = example?.hexga_profiler_html?.();
@@ -599,7 +600,18 @@ if (document.body.classList.contains("example-page")) {
       updateProfiler();
     });
     setProfilerLive(true);
-    setInterval(() => { if (!profilerPanel.hidden && profilerLive.classList.contains("active")) { updateProfiler(); } }, PROFILER_LIVE_MS);
+    // Every frame of the page while its panel is open, unless it is slow: after an update of `d` ms, none for `9 d` ms (at
+    // most a tenth of the time: the example runs on the same thread, and exporting a big profiler takes long).
+    let profilerNext = 0;
+    const liveProfiler = () => {
+      const now = performance.now();
+      if (!profilerPanel.hidden && profilerLive.classList.contains("active") && now >= profilerNext) {
+        updateProfiler();
+        profilerNext = now + 9 * (performance.now() - now);
+      }
+      requestAnimationFrame(liveProfiler);
+    };
+    requestAnimationFrame(liveProfiler);
     // A new tab: what the profiler has now, made when it is opened.
     let profilerOpenUrl = null;
     const openProfiler = () => {
@@ -610,22 +622,137 @@ if (document.body.classList.contains("example-page")) {
     profilerOpen.href = "#";
     profilerOpen.addEventListener("click", openProfiler);
     profilerOpen.addEventListener("auxclick", openProfiler);
-    const refreshAlloc = () => {
-      const values = run.contentWindow?.hexga_alloc_stats?.()?.split(",").map(Number);
-      allocStats.textContent = values && values[0]
-        ? `${values[0]} allocations · ${values[1]} bytes requested · ${values[2]} bytes live`
-        : "Allocation tracking is not enabled for this example.";
+    // The allocations of the example (`hexga_alloc_stats` in `hexga_engine`), beside the title of the profiler: in total, not
+    // freed yet, and per second (since the last refresh).
+    const allocStats = document.getElementById("alloc-stats");
+    // 1 KB = 1024 bytes.
+    const bytes = (count) => {
+      const units = ["bytes", "KB", "MB", "GB", "TB"];
+      const power = Math.min(units.length - 1, Math.floor(Math.log(Math.max(count, 1)) / Math.log(1024)));
+      return power ? `${(count / 1024 ** power).toFixed(2)} ${units[power]}` : `${Math.round(count)} bytes`;
     };
-    allocToggle.addEventListener("click", () => {
-      if (allocPanel.hidden) { refreshAlloc(); }
-      showPanel(allocPanel, allocPanel.hidden);
+    const count = (value) => value.toLocaleString("en-US");
+    let allocLast = null;
+    // The most allocations and bytes in one second (between two refreshes) since the panel opened.
+    let allocMax = null;
+    const refreshAlloc = () => {
+      let stats = null;
+      try { stats = JSON.parse(run.contentWindow?.hexga_alloc_stats?.() ?? "null"); } catch {}
+      allocStats.hidden = !stats?.total_allocations;
+      if (allocStats.hidden) return;
+      const time = performance.now() / 1000;
+      let rate = null;
+      // Not after a restart of the example: its totals start again.
+      if (allocLast && stats.total_allocations >= allocLast.allocations && time > allocLast.time) {
+        const elapsed = time - allocLast.time;
+        rate = [
+          Math.round((stats.total_allocations - allocLast.allocations) / elapsed),
+          (stats.total_bytes - allocLast.bytes) / elapsed,
+          Math.round(((stats.total_reallocations ?? 0) - allocLast.reallocations) / elapsed),
+        ];
+      }
+      if (rate) allocMax = { allocations: Math.max(allocMax?.allocations ?? 0, rate[0]), bytes: Math.max(allocMax?.bytes ?? 0, rate[1]) };
+      else if (allocLast) allocMax = null;
+      allocLast = { time, allocations: stats.total_allocations, bytes: stats.total_bytes, reallocations: stats.total_reallocations ?? 0 };
+      const percent = (part, whole) => whole ? `${(100 * part / whole).toFixed(1)}%` : "…";
+      const reallocations = stats.total_reallocations ?? 0;
+      showAllocValues({
+        "total-count": [count(stats.total_allocations), "Allocations made since the example started"],
+        "total-bytes": [bytes(stats.total_bytes), "Bytes allocated since the example started (a reallocation that grows counts its growth)"],
+        "total-reallocs": [percent(reallocations, stats.total_allocations),
+          `${count(reallocations)} reallocations since the example started: ${percent(reallocations, stats.total_allocations)} of the ${count(stats.total_allocations)} allocations (reallocations / allocations). A reallocation grows or shrinks an allocation`],
+        "active-count": [count(stats.active_allocations), "Allocations not freed yet"],
+        "active-bytes": [bytes(stats.active_bytes), "Bytes allocated and not freed yet"],
+        "active-max-count": [count(stats.peak_active_allocations ?? 0), "The most allocations not freed at the same time, since the example started"],
+        "active-max-bytes": [bytes(stats.peak_active_bytes ?? 0), "The most bytes allocated at the same time, since the example started"],
+        "second-count": [rate ? count(rate[0]) : "…", "Allocations made during the last second"],
+        "second-bytes": [rate ? bytes(rate[1]) : "…", "Bytes allocated during the last second"],
+        "second-reallocs": [rate ? percent(rate[2], rate[0]) : "…",
+          rate ? `${count(rate[2])} reallocations during the last second: ${percent(rate[2], rate[0])} of the ${count(rate[0])} allocations (reallocations / allocations)` : "Reallocations during the last second, for 100 allocations"],
+        "second-max-count": [allocMax ? count(allocMax.allocations) : "…", "The most allocations made in one second, since the panel opened"],
+        "second-max-bytes": [allocMax ? bytes(allocMax.bytes) : "…", "The most bytes allocated in one second, since the panel opened"],
+      });
+    };
+    // The parts, made once: only their texts change after (a part replaced each second would lose its tooltip while
+    // hovered). Each part and each number says what it is when hovered; Active and Per second also show their maximum.
+    const allocParts = [
+      ["Total", "Since the example started", ["total-count", "total-bytes", "total-reallocs"]],
+      ["Active", "Allocated and not freed yet", ["active-count", "active-bytes"], ["active-max-count", "active-max-bytes"]],
+      ["Per second", "During the last second", ["second-count", "second-bytes", "second-reallocs"], ["second-max-count", "second-max-bytes"]],
+    ];
+    const allocValues = {};
+    for (const [name, about, values, max] of allocParts) {
+      const part = document.createElement("span");
+      part.className = "alloc-stat";
+      part.title = about;
+      const slots = (parent, keys) => keys.forEach((key) => {
+        const slot = document.createElement("span");
+        slot.className = key.split("-").at(-1);
+        parent.append(slot);
+        allocValues[key] = slot;
+      });
+      const label = document.createElement("span");
+      label.className = "name";
+      label.textContent = name;
+      part.append(label);
+      slots(part, values);
+      if (max) {
+        const popup = document.createElement("span");
+        popup.className = "alloc-max";
+        popup.title = `The most, for ${name.toLowerCase()}`;
+        const maxLabel = document.createElement("span");
+        maxLabel.className = "name";
+        maxLabel.textContent = "Max";
+        popup.append(maxLabel);
+        slots(popup, max);
+        part.append(popup);
+      }
+      allocStats.append(part);
+    }
+    const showAllocValues = (values) => {
+      for (const [key, [text, title]] of Object.entries(values)) {
+        if (allocValues[key].textContent !== text) allocValues[key].textContent = text;
+        if (allocValues[key].title !== title) allocValues[key].title = title;
+      }
+    };
+    // Shown or not, kept between pages: shown by default.
+    const allocShow = document.getElementById("profiler-alloc-stats");
+    allocShow.checked = localStorage.getItem("hexga-alloc-stats") !== "false";
+    const showAllocStats = () => allocStats.classList.toggle("off", !allocShow.checked);
+    allocShow.addEventListener("change", () => {
+      localStorage.setItem("hexga-alloc-stats", allocShow.checked);
+      showAllocStats();
     });
-    setInterval(() => { if (!allocPanel.hidden) { refreshAlloc(); } }, 1000);
+    showAllocStats();
+    setInterval(() => { if (!profilerPanel.hidden) refreshAlloc(); }, 1000);
 
-    // A tab of the dock: as its button in the top bar.
-    document.querySelectorAll("[data-tab]").forEach((tab) => tab.addEventListener("click", () => {
-      if (tab.getAttribute("aria-selected") !== "true") document.getElementById(tab.dataset.tab).click();
-    }));
+    // The width shared by two panels side by side, dragged from the edge between them.
+    const panels = [logPanel, profilerPanel];
+    for (const panel of panels) {
+      const split = panel.querySelector(".panel-split");
+      split.addEventListener("pointerdown", (event) => {
+        const before = panels.slice(0, panels.indexOf(panel)).reverse().find((other) => !other.hidden);
+        if (!before) return;
+        event.preventDefault();
+        split.setPointerCapture(event.pointerId);
+        runPane.classList.add("resizing-panels");
+        const start = event.clientX, width = panel.offsetWidth, beforeWidth = before.offsetWidth;
+        // Each panel grows as its width: the others keep their share.
+        for (const other of panels) other.style.flexGrow = other.offsetWidth;
+        const move = (event) => {
+          const shift = Math.max(160 - beforeWidth, Math.min(width - 160, event.clientX - start));
+          before.style.flexGrow = beforeWidth + shift;
+          panel.style.flexGrow = width - shift;
+        };
+        split.addEventListener("pointermove", move);
+        split.addEventListener("pointerup", () => {
+          split.removeEventListener("pointermove", move);
+          runPane.classList.remove("resizing-panels");
+        }, { once: true });
+      });
+      split.addEventListener("dblclick", () => panels.forEach((other) => other.style.removeProperty("flex-grow")));
+    }
+
     // The height of the dock, dragged from its top edge, kept between pages. Double-click: the default height.
     const dockResize = document.getElementById("dock-resize");
     const setDockHeight = (height) => {

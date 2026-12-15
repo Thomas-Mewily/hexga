@@ -28,6 +28,15 @@ impl WithAppParam for AppParam {
         self.event_loop = self.event_loop.with_control_flow(control_flow);
         self
     }
+
+    fn update_rate(&self) -> hexga_event_loop::app::UpdateRate {
+        self.event_loop.update_rate()
+    }
+
+    fn with_update_rate(mut self, update_rate: hexga_event_loop::app::UpdateRate) -> Self {
+        self.event_loop = self.event_loop.with_update_rate(update_rate);
+        self
+    }
 }
 
 impl WithAppShortcut for AppParam {

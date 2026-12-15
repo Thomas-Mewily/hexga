@@ -33,9 +33,9 @@
     <label><input id="show-zones" type="checkbox" checked> Zones</label>
     <label><input id="show-separators" type="checkbox" checked> Separators</label>
     <label><input id="show-logs" type="checkbox" checked> Logs</label>
-    <label><input id="show-alloc" type="checkbox" checked> Allocations</label>
+    <label>Unit <select id="unit"><option value="ns">ns</option><option value="ms" selected>ms</option><option value="s">s</option><option value="min">min</option></select></label>
     <label>Group by <select id="group-by"><option value="">None</option></select></label>
-    <span class="help" title="Each row is a nesting depth of the zones. Times: in seconds since the app started.">Wheel: zoom · Drag: move · Double click: see everything · At the end: follows in real time</span>
+    <span class="help" title="Each row is a nesting depth of the zones. Times: since the app started.">Wheel: zoom · Drag: move · Double click: see everything · At the end: follows in real time</span>
   </div>
 </header>
 <div id="view"><canvas id="timeline"></canvas><div id="tip"></div><button id="follow" hidden title="Follow the newest samples, in real time">Follow ⇥</button></div>
@@ -45,16 +45,19 @@
 const ROW = 20, AXIS = 22;
 const canvas = document.getElementById("timeline"), ctx = canvas.getContext("2d"), tip = document.getElementById("tip");
 const showZones = document.getElementById("show-zones"), showSeparators = document.getElementById("show-separators");
-const showLogs = document.getElementById("show-logs"), showAlloc = document.getElementById("show-alloc");
+const showLogs = document.getElementById("show-logs");
 const groupBy = document.getElementById("group-by");
-showZones.onchange = showSeparators.onchange = showLogs.onchange = showAlloc.onchange = () => draw();
-groupBy.onchange = () => { draw(); groups(); };
+showZones.onchange = showSeparators.onchange = showLogs.onchange = () => draw();
+// Grouped by "frame" when there are frames, until another grouping is chosen.
+let groupChosen = false;
+groupBy.onchange = () => { groupChosen = true; if (following) { follow(true); } draw(); groups(); };
 
 // What `load` shows. `view`: the time range on screen, `null` before the first data.
 let data, zones, separators, events, stats, depth = 1, start = 0, stop = 1, span = 1, view = null, drag = null;
 // The time shown at first, in seconds: the last ones.
-const DEFAULT_RANGE = 10;
-// The view follows the newest samples: its end stays at the end of the timeline, in real time.
+const DEFAULT_RANGE = 0.04;
+// The view follows the newest samples: its end stays at the end of the timeline (or of the last complete group, see
+// `followEnd`), in real time.
 let following = true;
 const followButton = document.getElementById("follow");
 followButton.onclick = () => { follow(true); draw(); };
@@ -62,10 +65,18 @@ followButton.onclick = () => { follow(true); draw(); };
 function follow(on) {
   following = on;
   followButton.hidden = on;
-  if (on) { const range = view.end - view.begin; view = { begin: stop - range, end: stop }; }
+  if (on) { const range = view.end - view.begin, end = followEnd(); view = { begin: end - range, end }; }
+}
+// Where the view ends when it follows: the newest samples, or, grouped, the last separator of the group (the end of the
+// last complete group: the one after it is not complete yet).
+function followEnd() {
+  if (!groupBy.value) { return stop; }
+  let last = -Infinity;
+  for (const separator of separators) { if (separator.name === groupBy.value && separator.time > last) { last = separator.time; } }
+  return last === -Infinity ? stop : last;
 }
 // After the view was moved: follows when it shows the end.
-function followIfAtEnd() { follow(view.end >= stop - (view.end - view.begin) / Math.max(width, 1)); }
+function followIfAtEnd() { follow(view.end >= followEnd() - (view.end - view.begin) / Math.max(width, 1)); }
 // For each path: the last name of its zones, and their color.
 let names = [], colors = [];
 // The width of the canvas when it was drawn: reading it is slow, and `x` is called for every zone.
@@ -87,6 +98,9 @@ function load(next) {
   start = Infinity; stop = -Infinity;
   for (const zone of zones) { start = Math.min(start, zone.begin); stop = Math.max(stop, zone.end); }
   for (const item of [...separators, ...events]) { start = Math.min(start, item.time); stop = Math.max(stop, item.time); }
+  // What was given, and the bounds of everything recorded: the data can be only a part (see `hexga_profiler_range`).
+  const loaded = { begin: start, end: stop };
+  if (data.start != null) { start = data.start; stop = data.stop; }
   if (start > stop) { start = 0; stop = 1; }
   span = Math.max(stop - start, 1e-6);
   if (!view || stop < previousStop) { view = { begin: stop - DEFAULT_RANGE, end: stop }; follow(true); }
@@ -97,7 +111,8 @@ function load(next) {
   if (marks.join("\n") !== [...groupBy.options].slice(1).map(o => o.value).join("\n")) {
     const chosen = groupBy.value;
     groupBy.replaceChildren(new Option("None", ""), ...marks.map(name => new Option(name, name)));
-    groupBy.value = marks.includes(chosen) ? chosen : "";
+    groupBy.value = marks.includes(chosen) ? chosen : !groupChosen && marks.includes("frame") ? "frame" : "";
+    if (following && view) { follow(true); }
   }
 
   // Summary: one row per zone path.
@@ -110,17 +125,24 @@ function load(next) {
   for (const s of stats) {
     const { since, maxAge } = data.paths[s.path];
     const from = since ?? (maxAge === null ? start : Math.max(start, Math.min(s.first, stop - maxAge)));
-    s.share = s.count ? s.total / Math.max(stop - from, 1e-9) : 0;
+    s.share = s.count ? s.total / Math.max(Math.min(stop, loaded.end) - Math.max(from, loaded.begin), 1e-9) : 0;
   }
   const info = document.getElementById("info");
-  info.textContent = `${zones.length} samples of ${data.paths.length} zones, over ${ms(zones.length ? span : 0)}`;
-  info.title = "The last moments kept by the profiler. Time share: over the time covered by the samples of each zone.";
+  info.textContent = `${zones.length} samples of ${data.paths.length} zones around the view, recorded over ${ms(zones.length ? span : 0)}`;
+  info.title = "The samples around the view, from the last moments kept by the profiler. The summary is about them. Time share: over the time covered by the samples of each zone.";
   summary();
   groups();
   resize();
 }
 // A live view: the app gives its new samples, the page isn't reloaded.
 window.hexga_profiler_update = json => load(typeof json === "string" ? JSON.parse(json) : json);
+// The time range to ask the app for, `[begin, end]` in seconds (`null`: no limit): what the view shows, and half of it
+// on each side to move a bit without waiting. When following, up to the newest samples.
+window.hexga_profiler_range = () => {
+  if (!view) { return [null, null]; }
+  const margin = (view.end - view.begin) / 2;
+  return [view.begin - margin, following ? null : view.end + margin];
+};
 
 // From the last name of the path: the same in every timeline.
 function colorOf(name) {
@@ -129,7 +151,20 @@ function colorOf(name) {
   return `hsl(${((hash % 360) + 360) % 360}, 55%, 52%)`;
 }
 function color(path) { return colors[path]; }
-function ms(seconds) { return (seconds * 1000).toFixed(3) + " ms (" + seconds.toFixed(6) + " s)"; }
+// The unit of the times shown: milliseconds by default, kept between pages.
+const UNITS = { ns: 1e9, ms: 1e3, s: 1, min: 1 / 60 };
+const unitSelect = document.getElementById("unit");
+try { if (localStorage.getItem("hexga-profiler-unit") in UNITS) unitSelect.value = localStorage.getItem("hexga-profiler-unit"); } catch {}
+unitSelect.onchange = () => {
+  try { localStorage.setItem("hexga-profiler-unit", unitSelect.value); } catch {}
+  load(data);
+};
+// A time in the unit, with `decimals` (by default: enough for a microsecond).
+function ms(seconds, decimals) {
+  const unit = unitSelect.value, value = seconds * UNITS[unit];
+  decimals ??= Math.max(0, Math.ceil(Math.log10(1e6 / UNITS[unit]) - 1e-9));
+  return value.toFixed(Math.min(decimals, 12)) + " " + unit;
+}
 function niceStep(range, count) {
   const raw = range / count, power = Math.pow(10, Math.floor(Math.log10(raw)));
   return [1, 2, 5, 10].map(m => m * power).find(step => step >= raw);
@@ -147,14 +182,15 @@ function draw() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   width = Math.max(canvas.clientWidth, 1);
   ctx.clearRect(0, 0, width, canvas.clientHeight);
-  // Time axis, in seconds since the app started: the marks stay at the same times when the view follows new samples.
-  const step = niceStep(view.end - view.begin, Math.max(2, width / 120));
-  const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  // Time axis, since the app started, in the unit: the marks stay at the same times when the view follows new samples.
+  const factor = UNITS[unitSelect.value];
+  const step = niceStep((view.end - view.begin) * factor, Math.max(2, width / 120)) / factor;
+  const decimals = Math.max(0, -Math.floor(Math.log10(step * factor) + 1e-9));
   ctx.fillStyle = "#8b93a3"; ctx.strokeStyle = "#2b2f38"; ctx.font = "11px system-ui";
   for (let i = Math.ceil(view.begin / step); i * step <= view.end; i++) {
     const px = x(i * step);
     ctx.beginPath(); ctx.moveTo(px, AXIS - 6); ctx.lineTo(px, canvas.clientHeight); ctx.stroke();
-    ctx.fillText(`${(i * step).toFixed(decimals)} s`, px + 3, 12);
+    ctx.fillText(ms(i * step, decimals), px + 3, 12);
   }
   // The zones: one row per depth.
   ctx.font = "11px system-ui";
@@ -196,8 +232,7 @@ function draw() {
     }
   }
   for (const event of events) {
-    if (event.kind !== "log" && event.kind !== "alloc") { continue; }
-    if ((event.kind === "log" && !showLogs.checked) || (event.kind === "alloc" && !showAlloc.checked)) { continue; }
+    if (event.kind !== "log" || !showLogs.checked) { continue; }
     if (event.time < view.begin || event.time > view.end) { continue; }
     const px = x(event.time), top = AXIS + depth * ROW;
     ctx.fillStyle = event.kind === "log" ? "#71b8f2" : "#e18cc4";
@@ -243,7 +278,7 @@ canvas.addEventListener("mousemove", event => {
   }
   const eventRow = Math.floor((event.offsetY - AXIS) / ROW) === depth;
   if (eventRow) {
-    const point = events.find(e => Math.abs(x(e.time) - event.offsetX) < 4 && ((e.kind === "log" && showLogs.checked) || (e.kind === "alloc" && showAlloc.checked)));
+    const point = events.find(e => Math.abs(x(e.time) - event.offsetX) < 4 && e.kind === "log" && showLogs.checked);
     if (point) {
       tip.textContent = `${point.kind}: ${point.text}`;
       tip.style.display = "block";
@@ -254,7 +289,7 @@ canvas.addEventListener("mousemove", event => {
   }
   const zone = showZones.checked ? zoneAt(event.offsetX, event.offsetY) : null;
   if (!zone) { tip.style.display = "none"; return; }
-  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${zone.begin.toFixed(6)} s${zone.location ? "\nsource   " + zone.location : ""}`;
+  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${ms(zone.begin)}${zone.location ? "\nsource   " + zone.location : ""}`;
   tip.style.display = "block";
   tip.style.left = Math.min(event.offsetX + 14, canvas.clientWidth - tip.offsetWidth - 4) + "px";
   tip.style.top = (event.offsetY + 14) + "px";

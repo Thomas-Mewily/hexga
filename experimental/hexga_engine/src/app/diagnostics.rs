@@ -9,7 +9,14 @@ use std::sync::Once;
 /// [`init_profiler_if_needed`] keeps the samples of the profiler for this long (in seconds), so that an export shows the last moments.
 const PROFILER_RETENTION_SECS: Duration = Duration::from_secs(10.);
 /// The maximum number of samples [`init_profiler_if_needed`] keeps for each zone, in case a zone is very frequent.
-const PROFILER_MAX_SAMPLES: usize = 1_000;
+const PROFILER_MAX_SAMPLES: usize = 10_000;
+
+#[cfg(feature = "profile_allocations")]
+thread_local! {
+    /// The zone of the allocation being made by the thread (see [`init_profiler_if_needed`]): never more than one, the
+    /// allocations made in it have none.
+    static ALLOCATION_ZONE: std::cell::Cell<Option<hexga_profiler::ProfilerGlobalGuard>> = const { std::cell::Cell::new(None) };
+}
 
 /// Makes the [`Profiler`] keep the last [`PROFILER_RETENTION_SECS`], for [`ProfilerEngineExtension::export_files`].
 ///
@@ -19,12 +26,24 @@ pub(super) fn init_profiler_if_needed() {
     INIT.call_once(|| {
         Profiler.set_max_history(PROFILER_MAX_SAMPLES);
         Profiler.set_max_age(Some(PROFILER_RETENTION_SECS));
-        // Not on the web: the time of the event is read from JavaScript, and wasm-bindgen allocates while it calls
-        // JavaScript (it would be called again, from the allocation, and panic). The counts of the allocator still work.
-        #[cfg(not(target_arch = "wasm32"))]
-        hexga::allocation::Memory.set_allocation_hook(|action, address, size| {
-            Profiler.event("alloc", format!("{action} {address:#x} {size} bytes"));
-        });
+        // Only with the feature `profile_allocations`: each allocation, free and reallocation in a zone of the profiler
+        // (`alloc`, `alloc_zeroed`, `dealloc`, `realloc`), in the zone where it happens. None while the profiler is in use:
+        // it allocates. The clock read once first: its first read, on the web, calls JavaScript in a way that allocates.
+        #[cfg(feature = "profile_allocations")]
+        {
+            let _ = Time::since_launch();
+            hexga::allocation::Memory.enable_allocation_zones(true);
+            hexga::allocation::Memory.set_allocation_zones(
+                |action| match Profiler.try_scope(action.name()) {
+                    Some(guard) => {
+                        ALLOCATION_ZONE.with(|zone| zone.set(Some(guard)));
+                        true
+                    }
+                    None => false,
+                },
+                || drop(ALLOCATION_ZONE.with(|zone| zone.take())),
+            );
+        }
         hexga::log::set_log_hook(|level, target, message| {
             Profiler.event("log", format!("{level:?} {target}: {message}"));
         });
@@ -35,7 +54,9 @@ pub(super) fn init_profiler_if_needed() {
 
 /// On the web, there is no file system to export the profiler to: the page of the app asks for it, only while it shows it.
 /// `window.hexga_profiler_html()` returns the timeline (the `timeline.html` of [`ProfilerEngineExtension::export_files`]),
-/// and `window.hexga_profiler_json()` its new data, to show live without reloading the timeline (its `hexga_profiler_update`).
+/// and `window.hexga_profiler_json(begin, end)` its new data, to show live without reloading the timeline (its
+/// `hexga_profiler_update`): only between `begin` and `end` (in seconds since the app started, each optional), what the
+/// timeline shows (see [`ProfilerExport::to_timeline_json_between`]).
 #[cfg(target_arch = "wasm32")]
 fn expose_profiler_to_javascript() {
     use wasm_bindgen::{closure::Closure, JsValue};
@@ -43,12 +64,25 @@ fn expose_profiler_to_javascript() {
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_profiler_html"), timeline.as_ref());
     // Kept for the whole app.
     timeline.forget();
-    let data = Closure::<dyn Fn() -> String>::new(|| Profiler.snapshot().to_timeline_json());
+    let data = Closure::<dyn Fn(Option<f64>, Option<f64>) -> String>::new(|begin: Option<f64>, end: Option<f64>| {
+        let seconds = |time: Option<f64>| time.map(|time| Duration::from_secs(time as _));
+        Profiler.snapshot().to_timeline_json_between(seconds(begin), seconds(end))
+    });
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_profiler_json"), data.as_ref());
     data.forget();
     let allocations = Closure::<dyn Fn() -> String>::new(|| {
         let memory = hexga::allocation::Memory;
-        format!("{},{},{}", memory.allocation_count(), memory.allocated_bytes(), memory.live_bytes())
+        // Named: the page doesn't depend on their order.
+        format!(
+            r#"{{"total_allocations":{},"total_bytes":{},"total_reallocations":{},"active_allocations":{},"active_bytes":{},"peak_active_allocations":{},"peak_active_bytes":{}}}"#,
+            memory.total_allocations(),
+            memory.total_bytes(),
+            memory.total_reallocations(),
+            memory.active_allocations(),
+            memory.active_bytes(),
+            memory.peak_active_allocations(),
+            memory.peak_active_bytes()
+        )
     });
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_alloc_stats"), allocations.as_ref());
     allocations.forget();
@@ -165,6 +199,29 @@ impl FrameCounter {
 
 static FRAME_COUNTER: SingletonMutex<FrameCounter> = SingletonMutex::new(FrameCounter::NEW);
 
+/// Writes the counts of [`Memory`](hexga::allocation::Memory) in `summary.txt`, in a new directory of
+/// [`PathDiagnostics::alloc_dir`] named after the time. Returns the directory.
+pub fn export_allocations() -> IoResult<PathBuf> {
+    write_allocations(&Fs, Path::alloc_dir())
+}
+
+fn write_allocations(fs: &impl FileSystemWrite, directory: &Path) -> IoResult<PathBuf> {
+    use hexga::allocation::Memory;
+    let export = fs.free_path_now_at(directory, "")?;
+    let summary = format!(
+        "total allocations\t{}\ntotal bytes\t{}\ntotal reallocations\t{}\nactive allocations\t{}\nactive bytes\t{}\npeak active allocations\t{}\npeak active bytes\t{}\n",
+        Memory.total_allocations(),
+        Memory.total_bytes(),
+        Memory.total_reallocations(),
+        Memory.active_allocations(),
+        Memory.active_bytes(),
+        Memory.peak_active_allocations(),
+        Memory.peak_active_bytes(),
+    );
+    fs.write_bytes_at(export.join("summary.txt"), summary.into_bytes())?;
+    Ok(export)
+}
+
 /// Writes the export of [`ProfilerEngineExtension::export_files`] in a new directory of `directory`, named after the launch.
 /// Returns the path of the timeline.
 fn write_profiler(fs: &impl FileSystemWrite, directory: &Path, profiler: &ProfilerZones) -> IoResult<PathBuf> {
@@ -241,3 +298,4 @@ mod tests {
         assert!(FRAME_COUNTER.get_mut().sums.is_some_and(|sums| sums.fps >= 1));
     }
 }
+

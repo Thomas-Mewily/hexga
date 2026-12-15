@@ -242,17 +242,20 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 
 /* The log and the profiler, over the example */
 /* The dock: one tab per tool, its height dragged from its top edge */
-.dock { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dock-height, 40%); max-height: calc(100% - 40px); display: flex; flex-direction: column; border-top: 1px solid var(--accent-strong); background: var(--console-bg) }
+.dock { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dock-height, 40%); max-height: calc(100% - 40px); display: flex; flex-direction: row; border-top: 1px solid var(--accent-strong); background: var(--console-bg) }
 .dock[hidden] { display: none }
 .dock-resize { position: absolute; left: 0; right: 0; top: -4px; height: 8px; z-index: 6; cursor: ns-resize }
 .dock-resize:hover, .resizing-dock .dock-resize { background: var(--accent-strong); opacity: .6 }
 .resizing-dock, .resizing-dock * { cursor: ns-resize !important; user-select: none }
 .resizing-dock iframe { pointer-events: none }
-.panel { flex: 1; min-height: 0; display: flex; flex-direction: column }
-.panel-tabs { display: flex; align-self: stretch; margin-left: -14px }
-.panel-tab { padding: 0 14px; border: 0; border-right: 1px solid var(--border); background: none; color: var(--text-soft); font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer }
-.panel-tab:hover { color: var(--text-strong) }
-.panel-tab[aria-selected="true"] { color: var(--accent); box-shadow: inset 0 -2px var(--accent-strong); background: var(--console-bg) }
+.panel { position: relative; flex: 1 1 0; min-width: 160px; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border) }
+.panel.first { border-left: 0 }
+.panel-title { color: var(--accent) }
+.panel-split { position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; z-index: 5; cursor: ew-resize }
+.panel.first .panel-split { display: none }
+.panel-split:hover, .resizing-panels .panel-split { background: var(--accent-strong); opacity: .6 }
+.resizing-panels, .resizing-panels * { cursor: ew-resize !important; user-select: none }
+.resizing-panels iframe { pointer-events: none }
 .panel[hidden] { display: none }
 .panel .spacer { flex: 1 }
 .panel-head .button { text-transform: none; letter-spacing: normal }
@@ -369,3 +372,20 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
   .search { order: 3; flex-basis: 100%; max-width: none; margin: 0 }
   .site-header { height: auto; flex-wrap: wrap; gap: 8px; padding: 8px 16px }
 }
+/* The allocations of the example, beside the title of the profiler */
+/* Beside the title; each number in a slot of fixed width, aligned on the right: they don't move. */
+/* The space left by the buttons; too narrow, the parts go on the next line, not cut. */
+.alloc-stats { flex: 1 1 0; display: flex; flex-wrap: wrap; row-gap: 2px; min-width: 0; padding: 3px 0; margin-left: 14px; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: normal; white-space: pre }
+.alloc-stats[hidden], .alloc-stats.off { display: none }
+.alloc-stats:not([hidden]):not(.off) + .spacer { display: none }
+/* The parts separated by a vertical line; the maximum of a part below it, when hovered. */
+.alloc-stat { position: relative; flex: none; padding: 0 14px; border-left: 2px solid var(--border-strong); cursor: help }
+.alloc-stat:first-child { border-left: 0; padding-left: 0 }
+.alloc-stat:hover { color: var(--text-strong) }
+.alloc-stat .name { color: var(--text-soft) }
+.alloc-max { display: none; position: absolute; z-index: 20; top: calc(100% + 4px); left: 8px; padding: 3px 8px; border: 1px solid var(--accent-strong); border-radius: 4px; background: var(--bg); box-shadow: 0 6px 18px #0008 }
+.alloc-stat:hover .alloc-max { display: block }
+.alloc-stat .count { display: inline-block; width: 11ch; text-align: right; font-variant-numeric: tabular-nums }
+.alloc-stat .bytes { display: inline-block; width: 10ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--accent) }
+.alloc-stat .reallocs { display: inline-block; width: 7ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }
+.panel-check { display: inline-flex; align-items: center; gap: 4px; color: var(--text-soft); font-weight: 400; text-transform: none; letter-spacing: normal; font-size: 12px; cursor: pointer; white-space: nowrap }

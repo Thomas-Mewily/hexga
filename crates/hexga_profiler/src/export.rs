@@ -44,6 +44,20 @@ pub trait ProfilerExport {
 
     /// The data of [`Self::to_timeline_html`], as JSON: to update a timeline page already open (see there).
     fn to_timeline_json(&self) -> String {
+        self.to_timeline_json_between(None, None)
+    }
+
+    /// [`Self::to_timeline_json`], only what is between `begin` and `end` (`None`: no limit), in seconds since the app
+    /// started: a live timeline asks for what it shows, not for everything. A zone is there if a part of it is.
+    ///
+    /// `start` and `stop` are the first and last times of everything recorded, not only of what is between.
+    fn to_timeline_json_between(&self, begin: Option<Duration>, end: Option<Duration>) -> String {
+        let inside = |from: Duration, to: Duration| begin.is_none_or(|begin| to >= begin) && end.is_none_or(|end| from <= end);
+        let (mut start, mut stop) = (None::<Duration>, None::<Duration>);
+        let mut extend = |from: Duration, to: Duration| {
+            start = Some(start.map_or(from, |start| if from < start { from } else { start }));
+            stop = Some(stop.map_or(to, |stop| if to > stop { to } else { stop }));
+        };
         let zones = self.traverse().collect::<Vec<_>>();
         // `{"paths":[{"name":"event/draw","depth":1,"since":null,"maxAge":10}],"zones":[[path, begin, end]]}`, in seconds.
         // `since`: only set when the history is full, its older samples were then dropped.
@@ -62,6 +76,10 @@ pub trait ProfilerExport {
         let mut first = true;
         for (index, (_, history)) in zones.iter().enumerate() {
             for zone in history {
+                extend(zone.begin, zone.end);
+                if !inside(zone.begin, zone.end) {
+                    continue;
+                }
                 if !first {
                     data.push(',');
                 }
@@ -77,7 +95,10 @@ pub trait ProfilerExport {
             }
         }
         data.push_str("],\"separators\":[");
-        for (index, separator) in self.separators().iter().enumerate() {
+        let separators = self.separators();
+        separators.iter().for_each(|separator| extend(separator.time, separator.time));
+        let separators = separators.iter().filter(|separator| inside(separator.time, separator.time));
+        for (index, separator) in separators.enumerate() {
             if index != 0 { data.push(','); }
             data.push('[');
             json_string(&mut data, &separator.name);
@@ -87,6 +108,8 @@ pub trait ProfilerExport {
         // The zones and the separators are also events of the profiler: they are already above.
         let events = self.events();
         let events = events.iter().filter(|event| !matches!(event.kind, "zone" | "separator"));
+        events.clone().for_each(|event| extend(event.time, event.end.unwrap_or(event.time)));
+        let events = events.filter(|event| inside(event.time, event.end.unwrap_or(event.time)));
         for (index, event) in events.enumerate() {
             if index != 0 { data.push(','); }
             data.push('[');
@@ -105,7 +128,8 @@ pub trait ProfilerExport {
             }
             data.push(']');
         }
-        data.push_str("]}");
+        let seconds = |time: Option<Duration>| time.map_or_else(|| String::from("null"), |time| time.secs().to_string());
+        let _ = write!(data, "],\"start\":{},\"stop\":{}}}", seconds(start), seconds(stop));
         data
     }
 }
@@ -207,5 +231,10 @@ mod tests {
         assert!(!str::contains(&html, "[\"separator\","));
         assert_eq!(html.matches("<script>").count(), 1);
         assert!(str::contains(&html, &profiler.to_timeline_json()));
+
+        // Between: only the zones there, and still the bounds of everything.
+        let json = profiler.to_timeline_json_between(Some(Duration::from_secs(1e9)), None);
+        assert!(str::contains(&json, "\"zones\":[],\"separators\":[],\"events\":[],\"start\":"));
+        assert!(!str::contains(&json, "\"stop\":null"));
     }
 }

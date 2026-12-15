@@ -1,18 +1,17 @@
-//! Tracks allocations and shows their size and stacktrace.
-use hexga_core::allocation::{AllocDebug, AllocStacktrace, AllocTrackBytes, Memory};
+//! Tracks allocations and shows how many there are and their size.
+use hexga_core::allocation::{AllocDebug, AllocTrackBytes, Memory};
 
 #[global_allocator]
-static ALLOCATOR: AllocDebug = AllocTrackBytes::new(AllocStacktrace::new(std::alloc::System));
+static ALLOCATOR: AllocDebug = AllocTrackBytes::new(std::alloc::System);
 
 fn main() {
     let values = vec![1_u8; 128];
     println!(
-        "{} allocations, {} bytes requested, {} bytes live",
-        Memory.allocation_count(),
-        Memory.allocated_bytes(),
-        Memory.live_bytes()
+        "{} allocations, {} bytes in total, {} allocations and {} bytes active ({} bytes in `values`)",
+        Memory.total_allocations(),
+        Memory.total_bytes(),
+        Memory.active_allocations(),
+        Memory.active_bytes(),
+        values.len()
     );
-    for allocation in Memory.allocations().into_iter().filter(|allocation| allocation.size == values.len()).take(1) {
-        println!("{} bytes at {:#x}\n{}", allocation.size, allocation.address, allocation.stacktrace);
-    }
 }

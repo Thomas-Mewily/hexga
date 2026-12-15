@@ -14,11 +14,105 @@ pub struct EventLoopParam {
     /// without a Chromium image, are the ones of the system. All of them by default.
     #[cfg_attr(feature = "serde", serde(default))]
     pub custom_cursor: CursorIconFlags,
+    /// How often the app is updated ([`AppFlow::Update`]): 60 times per second by default.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub update_rate: UpdateRate,
+}
+
+/// How often the app is updated ([`AppFlow::Update`]): 60 times per second by default ([`UpdateRate::per_second`]).
+///
+/// Between two updates: at least [`min`](UpdateRate::min) and at most [`max`](UpdateRate::max) (then updated, even
+/// without a frame), and, with [`before_draw`](UpdateRate::before_draw), right before each frame (once `min` passed).
+/// A fixed rate is `min` = `max`.
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(default))]
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct UpdateRate {
+    before_draw: bool,
+    min: Option<Duration>,
+    max: Option<Duration>,
+}
+
+impl Default for UpdateRate {
+    fn default() -> Self {
+        Self::per_second(60.)
+    }
+}
+
+impl UpdateRate {
+    /// Every `dt`, with or without frames.
+    pub fn fixed(dt: Duration) -> Self {
+        Self { before_draw: false, min: Some(dt), max: Some(dt) }
+    }
+    /// `updates` times per second: [`UpdateRate::fixed`].
+    pub fn per_second(updates: float) -> Self {
+        Self::fixed(Duration::from_secs(1. / updates))
+    }
+    /// Before each frame, at least `min` and at most `max` apart (each optional).
+    pub fn range(min: Option<Duration>, max: Option<Duration>) -> Self {
+        Self { before_draw: true, min, max }
+    }
+    /// Once before each frame, only then.
+    pub fn every_frame() -> Self {
+        Self::range(None, None)
+    }
+    /// Each time the event loop is about to wait: with [`AppControlFlow::Poll`], as often as possible (many times per
+    /// frame).
+    pub fn unlimited() -> Self {
+        Self { before_draw: false, min: None, max: Some(zero()) }
+    }
+
+    /// Updated right before each frame (once [`UpdateRate::min`] passed).
+    pub fn before_draw(&self) -> bool {
+        self.before_draw
+    }
+    pub fn set_before_draw(&mut self, before_draw: bool) -> &mut Self {
+        self.before_draw = before_draw;
+        self
+    }
+    pub fn with_before_draw(mut self, before_draw: bool) -> Self {
+        self.before_draw = before_draw;
+        self
+    }
+    /// The shortest time between two updates (`None`: no limit).
+    pub fn min(&self) -> Option<Duration> {
+        self.min
+    }
+    pub fn set_min(&mut self, min: Option<Duration>) -> &mut Self {
+        self.min = min;
+        self
+    }
+    pub fn with_min(mut self, min: Option<Duration>) -> Self {
+        self.min = min;
+        self
+    }
+    /// The longest time without an update: then updated, even without a frame (`None`: no limit).
+    pub fn max(&self) -> Option<Duration> {
+        self.max
+    }
+    pub fn set_max(&mut self, max: Option<Duration>) -> &mut Self {
+        self.max = max;
+        self
+    }
+    pub fn with_max(mut self, max: Option<Duration>) -> Self {
+        self.max = max;
+        self
+    }
+
+    /// Whether to update now, `elapsed` after the last update. `drawing`: right before a frame.
+    pub fn is_due(&self, elapsed: Duration, drawing: bool) -> bool {
+        if self.min.is_some_and(|min| elapsed < min) {
+            return false;
+        }
+        (drawing && self.before_draw) || self.max.is_some_and(|max| elapsed >= max)
+    }
 }
 
 pub trait WithAppParam: WithAppShortcut {
     fn control_flow(&self) -> AppControlFlow;
     fn with_control_flow(self, control_flow: AppControlFlow) -> Self;
+    /// See [`EventLoopParam::update_rate`].
+    fn update_rate(&self) -> UpdateRate;
+    fn with_update_rate(self, update_rate: UpdateRate) -> Self;
     /// See [`EventLoopParam::custom_cursor`].
     fn custom_cursor(&self) -> CursorIconFlags;
     fn with_custom_cursor(self, custom_cursor: CursorIconFlags) -> Self;
@@ -186,6 +280,15 @@ impl WithAppParam for EventLoopParam {
 
     fn with_control_flow(mut self, control_flow: AppControlFlow) -> Self {
         self.control_flow = control_flow;
+        self
+    }
+
+    fn update_rate(&self) -> UpdateRate {
+        self.update_rate
+    }
+
+    fn with_update_rate(mut self, update_rate: UpdateRate) -> Self {
+        self.update_rate = update_rate;
         self
     }
 }
@@ -509,6 +612,8 @@ where
             state: AppState {
                 dt: zero(),
                 time: Time::since_launch(),
+                waited: Time::since_launch(),
+                waiting: false,
                 clipboard: ___(),
                 key_modifiers: ___(),
             },
@@ -618,6 +723,7 @@ where
                     // Before the app: always available, even when the app consumes the key.
                     if k.is_down() && k.is_not_repeated() && self.param.shortcut.export_profiler.is_requested_in(&*k) {
                         let _ = self.send_event(AppEventAction::Action(ActionEvent::ExportProfiler));
+                        let _ = self.send_event(AppEventAction::Action(ActionEvent::ExportAllocations));
                     }
                 }
                 AppEventAction::Window(WindowEvent::Close) => {
@@ -705,6 +811,12 @@ where
     ///
     /// If the event handler fails, the event loop exits.
     fn dispatch(&mut self, active: &WinitEventLoopActive, message: AppEventCustom<CustomEvent>) -> Option<AppEventCustom<CustomEvent>> {
+        // Never two `Wait` in a row: only once something else happened.
+        let wait = matches!(message, AppEventCustom::Flow(AppFlow::Wait(_)));
+        if wait && self.state.waiting {
+            return None;
+        }
+        self.state.waiting = wait;
         let event_loop = EventLoop::new(active, &self.proxy);
         let handler = &mut self.event_handler;
         let mut param = Some(AppEventLoopPlatform::new(message, event_loop));
@@ -728,6 +840,18 @@ where
     H: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
     CustomEvent: AsyncEvent,
 {
+    /// Updates the app if [`EventLoopParam::update_rate`] says so. `drawing`: right before a frame.
+    fn update_if_due(&mut self, active: &WinitEventLoopActive, drawing: bool) {
+        let time = Time::since_launch();
+        // `dt`: since the last update.
+        let dt = time.elapsed_since(self.state.time);
+        if !self.param.update_rate.is_due(dt, drawing) {
+            return;
+        }
+        self.state.time = time;
+        self.dispatch(active, AppEventCustom::Flow(AppFlow::Update(dt)));
+    }
+
     /// Sends the gamepad events received since the last poll, before the update.
     #[cfg(feature = "gamepad")]
     fn poll_gamepads(&mut self, active: &WinitEventLoopActive) {
@@ -772,14 +896,14 @@ where
         #[cfg(feature = "gamepad")]
         self.poll_gamepads(active);
 
+        self.update_if_due(active, false);
         let time = Time::since_launch();
-        let dt = time.elapsed_since(self.state.time);
-        self.state.time = time;
 
-        self.dispatch(active, AppEventCustom::Flow(AppFlow::Update(dt)));
-
-        // After the update, so that a cursor set by the app is shown right away.
-        let animated_cursor = CurrentCursor.update(active, dt);
+        // After the update, so that a cursor set by the app is shown right away. Its animation: since the last wait.
+        let cursor_dt = time.elapsed_since(self.state.waited);
+        self.state.waited = time;
+        let animated_cursor = CurrentCursor.update(active, cursor_dt);
+        self.dispatch(active, AppEventCustom::Flow(AppFlow::Wait(cursor_dt)));
         if self.param.control_flow == AppControlFlow::Wait {
             // An animated cursor changes without any event.
             let control_flow = match animated_cursor {
@@ -828,6 +952,7 @@ where
             winit::event::WindowEvent::Occluded(_) => todo!()
             */
             WinitWindowEvent::RedrawRequested => {
+                self.update_if_due(active, true);
                 self.dispatch(active, AppEventCustom::Flow(AppFlow::Draw(zero())));
             }
             WinitWindowEvent::ActivationTokenDone { serial, token } => {}
@@ -900,9 +1025,36 @@ where
                 self.event(active, AppEventAction::Theme(theme.convert()));
             }
             WinitWindowEvent::RedrawRequested => {
+                self.update_if_due(active, true);
                 self.event(active, AppFlow::Draw(zero()));
             }
             _ => (),
         }
+    }
+}
+
+#[cfg(test)]
+mod update_rate_tests {
+    use super::*;
+
+    #[test]
+    fn is_due() {
+        let ms = |ms: float| Duration::from_secs(ms / 1000.);
+        // 60 per second by default: every 1/60 s, with or without frames.
+        let fixed = UpdateRate::default();
+        assert!(!fixed.is_due(ms(10.), true));
+        assert!(fixed.is_due(ms(17.), false));
+        // Before each frame only.
+        let frame = UpdateRate::every_frame();
+        assert!(frame.is_due(zero(), true));
+        assert!(!frame.is_due(ms(1000.), false));
+        // Before each frame, at least 5 ms apart, at most 100 ms.
+        let range = UpdateRate::range(Some(ms(5.)), Some(ms(100.)));
+        assert!(!range.is_due(ms(2.), true));
+        assert!(range.is_due(ms(6.), true));
+        assert!(!range.is_due(ms(50.), false));
+        assert!(range.is_due(ms(100.), false));
+        // As often as possible.
+        assert!(UpdateRate::unlimited().is_due(zero(), false));
     }
 }

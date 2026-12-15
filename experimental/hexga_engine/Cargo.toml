@@ -48,6 +48,10 @@ gamepad = ["hexga_engine_core/gamepad"]
 # Load the Aseprite files (`.aseprite`, `.ase`) as animations of textures.
 aseprite = ["hexga_engine_core/aseprite"]
 
+# Each allocation, free and reallocation of the global allocator (`AllocTrackBytes`, `AllocDebug`) in a zone of the
+# profiler. Never by default: there are many, and the profiler allocates too.
+profile_allocations = []
+
 gpu_backend_webgpu = ["hexga_engine_core/gpu_backend_webgpu", "hexga_graphics/gpu_backend_webgpu"]
 gpu_backend_gles = ["hexga_engine_core/gpu_backend_gles", "hexga_graphics/gpu_backend_gles"]
 gpu_backend_metal = ["hexga_engine_core/gpu_backend_metal", "hexga_graphics/gpu_backend_metal"]

@@ -136,10 +136,12 @@ mod browser {
         DEMO.with_borrow(|demo| demo.profiler.to_timeline_html())
     }
 
-    /// The new data of the timeline of [`hexga_profiler_html`], to show it live.
+    /// The new data of the timeline of [`hexga_profiler_html`], to show it live: only between `begin` and `end` (in
+    /// seconds, each optional), what the timeline shows.
     #[wasm_bindgen]
-    pub fn hexga_profiler_json() -> String {
-        DEMO.with_borrow(|demo| demo.profiler.to_timeline_json())
+    pub fn hexga_profiler_json(begin: Option<f64>, end: Option<f64>) -> String {
+        let seconds = |time: Option<f64>| time.map(|time| Duration::from_secs(time as _));
+        DEMO.with_borrow(|demo| demo.profiler.to_timeline_json_between(seconds(begin), seconds(end)))
     }
 }
 

@@ -48,6 +48,8 @@ pub enum ActionEvent {
     HotReload,
     /// Export the current profiler histories to the app's diagnostics directory.
     ExportProfiler,
+    /// Export the allocations (their counts, and their history when recorded) to the app's diagnostics directory.
+    ExportAllocations,
 
     // Todo: SaveAs(Path) ??? should take a path ?
     // GetPath : Get the current item path ? Absolute ? Relative ?
@@ -129,6 +131,8 @@ pub type AppTime = Duration;
 pub enum AppFlow<Ctx=Duration> {
     Update(Ctx),
     Draw(Ctx),
+    /// The event loop is about to wait for new events: after the others, never twice in a row.
+    Wait(Ctx),
     Resume(Ctx),
     Pause(Ctx),
     Exit(Ctx),

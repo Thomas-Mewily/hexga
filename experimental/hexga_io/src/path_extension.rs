@@ -52,7 +52,8 @@ macro_rules! diagnostics {
     };
 }
 
-/// Where the diagnostics of the app are written (its logs, the exports of its profiler), in the current directory.
+/// Where the diagnostics of the app are written (its logs, the exports of its profiler and of its allocations), in the
+/// current directory.
 ///
 /// Implemented for [`Path`]: `Path::log_path()`.
 pub trait PathDiagnostics {
@@ -70,6 +71,9 @@ pub trait PathDiagnostics {
 
     /// `diagnostics/profiler`
     fn profiler_dir() -> &'static Path;
+
+    /// `diagnostics/alloc`: the exports of the allocations.
+    fn alloc_dir() -> &'static Path;
 }
 
 impl PathDiagnostics for Path {
@@ -88,6 +92,10 @@ impl PathDiagnostics for Path {
 
     fn profiler_dir() -> &'static Path {
         Path::new(concat!(diagnostics!(), "/profiler"))
+    }
+
+    fn alloc_dir() -> &'static Path {
+        Path::new(concat!(diagnostics!(), "/alloc"))
     }
 }
 

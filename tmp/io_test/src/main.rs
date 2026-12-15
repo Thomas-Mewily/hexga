@@ -1,11 +1,5 @@
 use hexga::prelude::*;
-    type T=i32;
-    const N:usize=0;
 
-fn _f() -> [T;N]
-{
-    todo!();
-}
 
 fn main()
 {

@@ -43,6 +43,7 @@ fn event_action_zone(action: &AppEventAction) -> (&'static str, Option<&'static 
             ActionEvent::Reload => "reload",
             ActionEvent::HotReload => "hot_reload",
             ActionEvent::ExportProfiler => "export_profiler",
+            ActionEvent::ExportAllocations => "export_allocations",
         })),
         AppEventAction::Clipboard(clipboard) => ("clipboard", Some(match clipboard {
             ClipboardEvent::Cut => "cut",
@@ -154,6 +155,7 @@ where
         let (event_type, event_name, event_detail) = match &message {
             AppEvent::Flow(AppFlow::Update(_)) => ("AppFlow", "update", None),
             AppEvent::Flow(AppFlow::Draw(_)) => ("AppFlow", "draw", None),
+            AppEvent::Flow(AppFlow::Wait(_)) => ("AppFlow", "wait", None),
             AppEvent::Flow(AppFlow::Resume(_)) => ("AppFlow", "resume", None),
             AppEvent::Flow(AppFlow::Pause(_)) => ("AppFlow", "pause", None),
             AppEvent::Flow(AppFlow::Exit(_)) => ("AppFlow", "exit", None),
@@ -255,6 +257,8 @@ where
         match flow {
             AppFlow::Update(dt) => self.update(dt),
             AppFlow::Draw(dt) => self.draw(dt),
+            // To the app, as it is: nothing to do for the engine.
+            AppFlow::Wait(dt) => self.send(AppEvent::Flow(AppFlow::Wait(dt))).map(|_| ()),
             AppFlow::Resume(dt) => {
                 let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);
                 self.resume(dt, event_loop)
@@ -273,6 +277,7 @@ where
     fn event(&mut self, ev: AppEventAction) -> AppResult<Option<AppEventAction>> {
         let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
         let export_profiler_requested = matches!(ev, AppEventAction::Action(ActionEvent::ExportProfiler));
+        let export_allocations_requested = matches!(ev, AppEventAction::Action(ActionEvent::ExportAllocations));
         if matches!(ev, AppEventAction::Window(WindowEvent::Resize(_)))
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
@@ -301,6 +306,12 @@ where
                     //println!("Profiler exported to {}", path.display());
                 }
                 Err(error) => error!("failed to export profiler: {error}"),
+            }
+        }
+        if export_allocations_requested {
+            match diagnostics::export_allocations() {
+                Ok(path) => info!("allocations exported to {}", path.display()),
+                Err(error) => error!("failed to export allocations: {error}"),
             }
         }
         drop(engine);

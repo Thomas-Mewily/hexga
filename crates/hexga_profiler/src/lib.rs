@@ -748,6 +748,14 @@ impl Profiler {
         if let Ok(profiler) = hexga_guard::GuardedMutNonBlocking::try_get_mut_non_blocking(&PROFILER) { profiler.event(kind, text); }
     }
 
+    /// Begins a zone like [`ScopeWith`], without waiting for the profiler: `None` while it is in use, by another thread or
+    /// by this one (waiting would never end). For code that can't wait, like an allocator: the profiler allocates.
+    pub fn try_scope(self, name: &'static str) -> Option<ProfilerGlobalGuard> {
+        let profiler = hexga_guard::GuardedMutNonBlocking::try_get_mut_non_blocking(&PROFILER).ok()?;
+        let (thread, depth) = profiler.begin(&ZoneName::Borrowed(name), None);
+        Some(ProfilerGlobalGuard { thread, depth })
+    }
+
     /// Creates or changes the retention of one path (see [`ProfilerZones::configure_history`]).
     pub fn configure_history(self, path: impl Into<ZonePath>, max_history: usize, max_age: Option<Duration>) {
         PROFILER.get_mut().configure_history(path, max_history, max_age);
