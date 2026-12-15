@@ -14,6 +14,8 @@ use hexga_math::prelude::*;
 use hexga_spatial::prelude::*;
 use std::collections::BTreeMap;
 
+const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/image_atlas");
+
 /// A path, with `/` on every platform.
 fn show(path: &std::path::Path) -> String {
     path.display().to_string().replace('\\', "/")
@@ -44,7 +46,7 @@ fn average(image: &Image) -> [u32; 3] {
 }
 
 fn main() -> FileResult {
-    Fs.remove_at("_tmp/image_atlas").map_err(FileError::new)?;
+    Fs.remove_at(FOLDER).map_err(FileError::new)?;
     let grass = tile(60, 200, 60);
     let stone = tile(150, 150, 150);
 
@@ -55,13 +57,13 @@ fn main() -> FileResult {
     };
     atlas.set_item(&"grass".to_owned(), grass.clone()).map_err(FileError::new)?;
     atlas.set_item(&"stone".to_owned(), stone.clone()).map_err(FileError::new)?;
-    atlas.save("_tmp/image_atlas/composite/texture")?;
+    atlas.save(format!("{FOLDER}/composite/texture"))?;
     // Flattened: one file per image
-    grass.save("_tmp/image_atlas/flatten/texture/grass.png")?;
-    stone.save("_tmp/image_atlas/flatten/texture/stone.png")?;
+    grass.save(format!("{FOLDER}/flatten/texture/grass.png"))?;
+    stone.save(format!("{FOLDER}/flatten/texture/stone.png"))?;
 
     for layout in ["composite", "flatten"] {
-        let root = format!("_tmp/image_atlas/{layout}");
+        let root = format!("{FOLDER}/{layout}");
         println!("--- {layout} ---");
 
         // Load, edit, save: the grass turns yellow
@@ -88,7 +90,7 @@ fn main() -> FileResult {
     }
 
     // The atlas after the edits
-    let atlas = ImageAtlas::load("_tmp/image_atlas/composite/texture")?;
+    let atlas = ImageAtlas::load(format!("{FOLDER}/composite/texture"))?;
     println!("--- the atlas ---");
     println!("texture.png: {}x{}, texture.ron: {:?}", atlas.image.size().x, atlas.image.size().y, atlas.regions);
     Ok(())
