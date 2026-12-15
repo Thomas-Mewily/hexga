@@ -12,6 +12,7 @@ base
 behavior
 diagnostic
 diagnostics
+calendar
 compress
 compression
 cpu
@@ -53,6 +54,7 @@ physic
 platform
 plugin
 random
+random_core
 render
 rng
 scope
