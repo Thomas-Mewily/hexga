@@ -65,6 +65,9 @@ pub trait SpatialHitbox<T, const N: usize>: GetRectangle<T, N> + Distance<Output
 where
     T: Number,
 {
+    /// Only if it is an perfect rectangle, axis aligned
+    const IS_RECTANGLE: bool = false;
+
     /// A margin kept around the hitbox, to move it less often in the acceleration structure (zero by default).
     fn extra_margin(&self) -> T {
         T::ZERO
@@ -82,12 +85,14 @@ where
     T: Number,
     DistanceDefault: DistancePolicy<T>,
 {
+    const IS_RECTANGLE: bool = true;
 }
 impl<T, const N: usize> SpatialHitbox<T, N> for MinMax<T, N>
 where
     T: Number,
     DistanceDefault: DistancePolicy<T>,
 {
+    const IS_RECTANGLE: bool = true;
 }
 impl<S, P, T, const N: usize> SpatialHitbox<T, N> for ShapeWithDistance<S, P>
 where

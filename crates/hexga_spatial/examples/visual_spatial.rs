@@ -326,231 +326,229 @@ impl Stats {
     }
 }
 
-/// The rectangles overlap on this axis, by more than [`EPSILON`].
-fn overlaps_on(a: Rect2, b: Rect2, axis: usize) -> bool {
-    a.pos[axis] < b.pos[axis] + b.size[axis] - EPSILON && b.pos[axis] < a.pos[axis] + a.size[axis] - EPSILON
+struct Simulation<'a, A: SpatialAcceleration> {
+    world: &'a mut World<A>,
+    movers: usize,
 }
 
-/// The rectangles overlap, by more than [`EPSILON`] on each axis.
-fn overlaps(a: Rect2, b: Rect2) -> bool {
-    (0..2).all(|axis| overlaps_on(a, b, axis))
-}
-
-/// `inner` is inside `outer`, touching included.
-fn contains(outer: Rect2, inner: Rect2) -> bool {
-    (0..2).all(|axis| outer.pos[axis] <= inner.pos[axis] && inner.pos[axis] + inner.size[axis] <= outer.pos[axis] + outer.size[axis])
-}
-
-fn center(rect: Rect2, axis: usize) -> float {
-    rect.pos[axis] + rect.size[axis] / 2.
-}
-
-/// The rectangle of a mover in the index: grown by its speed on each side.
-fn indexed(rect: Rect2) -> Rect2 {
-    Rect2::new(rect.pos - Vec2::splat(MOVER_SPEED), rect.size + Vec2::splat(2. * MOVER_SPEED))
-}
-
-fn room_scale(movers: usize) -> float {
-    (movers as float / DEFAULT_MOVERS as float).sqrt().max(0.5)
-}
-
-/// The room: walls around and inside, and rectangles going in every direction.
-fn room<A: SpatialAcceleration>(movers: usize) -> World<A> {
-    let mut world = World::<A>::new();
-    resize_room(&mut world, movers, None);
-    world
-}
-
-/// Repositions surviving movers in free slots as the room changes size.
-fn resize_room<A: SpatialAcceleration>(world: &mut World<A>, movers: usize, cursor: Option<Vec2>) {
-    let scale = room_scale(movers);
-    let width = WIDTH * scale;
-    let height = HEIGHT * scale;
-    let mut walls = [
-        rect2(0., 0., width, 1.),
-        rect2(0., height - 1., width, 1.),
-        rect2(0., 1., 1., height - 2.),
-        rect2(width - 1., 1., 1., height - 2.),
-        rect2(20., 12., 2., 14.),
-        rect2(40., 30., 18., 2.),
-        rect2(70., 8., 3., 20.),
-        rect2(30., 42., 2., 8.),
-        rect2(78., 38., 10., 3.),
-    ];
-    for wall in &mut walls[4..] {
-        *wall = Rect2::new(wall.pos * scale, wall.size * scale);
+impl<'a, A: SpatialAcceleration> Simulation<'a, A> {
+    /// The rectangles overlap on this axis, by more than [`EPSILON`].
+    fn overlaps_on(a: Rect2, b: Rect2, axis: usize) -> bool {
+        a.pos[axis] < b.pos[axis] + b.size[axis] - EPSILON && b.pos[axis] < a.pos[axis] + a.size[axis] - EPSILON
     }
 
-    let (wall_ids, mut mover_ids): (Vec<_>, Vec<_>) =
-        world.ids().partition(|&id| matches!(world[id].kind, Kind::Wall));
-    for (index, rect) in walls.into_iter().enumerate() {
-        if let Some(&id) = wall_ids.get(index) {
-            world.set_rect(id, rect);
-        } else {
-            world.insert(rect, Entity::new(Kind::Wall));
+    /// The rectangles overlap, by more than [`EPSILON`] on each axis.
+    fn overlaps(a: Rect2, b: Rect2) -> bool {
+        (0..2).all(|axis| Self::overlaps_on(a, b, axis))
+    }
+
+    fn room_scale(movers: usize) -> float {
+        (movers as float / DEFAULT_MOVERS as float).sqrt().max(0.5)
+    }
+
+    /// Accesses a world with the current room size.
+    fn new(world: &'a mut World<A>, movers: usize) -> Self {
+        Self { world, movers }
+    }
+
+    /// Repositions surviving movers in free slots as the room changes size.
+    fn resize_room(&mut self, cursor: Option<Vec2>) {
+        let movers = self.movers;
+        let world = &mut *self.world;
+        let scale = Self::room_scale(movers);
+        let width = WIDTH * scale;
+        let height = HEIGHT * scale;
+        let mut walls = [
+            rect2(0., 0., width, 1.),
+            rect2(0., height - 1., width, 1.),
+            rect2(0., 1., 1., height - 2.),
+            rect2(width - 1., 1., 1., height - 2.),
+            rect2(20., 12., 2., 14.),
+            rect2(40., 30., 18., 2.),
+            rect2(70., 8., 3., 20.),
+            rect2(30., 42., 2., 8.),
+            rect2(78., 38., 10., 3.),
+        ];
+        for wall in &mut walls[4..] {
+            *wall = Rect2::new(wall.pos * scale, wall.size * scale);
         }
-    }
-    if mover_ids.len() > movers {
-        if let Some(cursor) = cursor {
-            mover_ids.sort_by_cached_key(|&id| {
-                let rect = world.rect(id).unwrap();
-                let dx = (rect.pos.x - cursor.x).max(cursor.x - rect.pos.x - rect.size.x).max(0.);
-                let dy = (rect.pos.y - cursor.y).max(cursor.y - rect.pos.y - rect.size.y).max(0.);
-                std::cmp::Reverse((dx * dx + dy * dy).to_bits())
-            });
-        }
-        for id in mover_ids.drain(movers..) {
-            world.remove(id);
-        }
-    }
 
-    // Two-unit slots fit every mover size. Exclude slots that intersect an interior wall.
-    let columns = ((width - 2.) / 2.) as usize;
-    let rows = ((height - 2.) / 2.) as usize;
-    let mut slots: Vec<_> = (0..rows)
-        .flat_map(|y| (0..columns).map(move |x| vec2(1. + 2. * x as float, 1. + 2. * y as float)))
-        .filter(|&pos| {
-            let slot = Rect2::new(pos, Vec2::splat(MAX_MOVER_SIZE));
-            walls[4..].iter().all(|&wall| !overlaps(slot, wall))
-        })
-        .collect();
-    let added = movers - mover_ids.len();
-    let half_slot = Vec2::splat(MAX_MOVER_SIZE / 2.);
-    if let Some(cursor) = cursor.filter(|_| added > 0) {
-        slots.sort_by(|&a, &b| {
-            let a = a + half_slot - cursor;
-            let b = b + half_slot - cursor;
-            (a.x * a.x + a.y * a.y).total_cmp(&(b.x * b.x + b.y * b.y))
-        });
-
-        let centered = Rect2::new(cursor - half_slot, Vec2::splat(MAX_MOVER_SIZE));
-        let interior = rect2(1., 1., width - 2., height - 2.);
-        if contains(interior, centered) && walls[4..].iter().all(|&wall| !overlaps(centered, wall)) {
-            let overlaps_centered = |pos| overlaps(centered, Rect2::new(pos, centered.size));
-            let blocked = slots.iter().filter(|&&pos| overlaps_centered(pos)).count();
-            if slots.len() - blocked + 1 >= movers {
-                slots.retain(|&pos| !overlaps_centered(pos));
-                slots.insert(0, centered.pos);
-            }
-        }
-        // Reserve the closest slots for new movers, after the slots assigned to survivors.
-        slots.truncate(movers);
-        slots.rotate_left(added);
-    }
-    let mut slots = slots.into_iter();
-    let mut rng = RngDummy64::from_seed(movers as u64);
-    for index in 0..movers {
-        let pos = slots.next().expect("room dimensions provide a free slot for every mover");
-        if let Some(&id) = mover_ids.get(index) {
-            let rect = Rect2::new(pos, world.rect(id).unwrap().size);
-            world.set_rect(id, rect);
-            if let Kind::Mover { indexed: bounds, .. } = &mut world[id].kind {
-                *bounds = indexed(rect);
-            }
-        } else {
-            let size = vec2(rng.random_inside(&(0.6..MAX_MOVER_SIZE)), rng.random_inside(&(0.6..MAX_MOVER_SIZE)));
-            let rect = Rect2::new(pos + half_slot - size / 2., size);
-            let angle = rng.random_inside(&(0. ..std::f32::consts::TAU as float));
-            let velocity = vec2(angle.cos(), angle.sin()) * rng.random_inside::<float, _>(&(2. ..6.));
-            let mover = Kind::Mover { velocity, pause: 0., flash: 0., indexed: indexed(rect) };
-            world.insert(rect, Entity::new(mover));
-        }
-    }
-}
-
-/// How far `rect` can move along `axis`, up to `delta` (signed): until it touches another entity in the way.
-///
-/// In the way: side by side on the other axis, and its center ahead. Two rectangles already overlapping can
-/// still separate.
-fn free_move<A: SpatialAcceleration>(world: &World<A>, id: EntityID, rect: Rect2, axis: usize, delta: float) -> float {
-    // The rectangle swept by the move.
-    let mut swept = rect;
-    swept.size[axis] += delta.abs();
-    if delta < 0. {
-        swept.pos[axis] += delta;
-    }
-
-    let mut view = world.view();
-    view.crop(swept);
-    let mut free = delta.abs();
-    for other in view {
-        let other_rect = other.bounding_box();
-        let side_by_side = (0..2).filter(|&a| a != axis).all(|a| overlaps_on(rect, other_rect, a));
-        let ahead = (center(other_rect, axis) - center(rect, axis)) * delta > 0.;
-        if other.key() == id || !side_by_side || !ahead {
-            continue;
-        }
-        let gap = if delta > 0. {
-            other_rect.pos[axis] - (rect.pos[axis] + rect.size[axis])
-        } else {
-            rect.pos[axis] - (other_rect.pos[axis] + other_rect.size[axis])
-        };
-        free = free.min(gap.max(0.));
-    }
-    free * delta.signum()
-}
-
-/// Moves every rectangle in turn, one axis at a time: a rectangle that can't move fully goes until it touches,
-/// bounces, and stays still for [`COLLISION_PAUSE`]. Each one moves against the new positions of the previous ones,
-/// so the rectangles never overlap.
-fn update<A: SpatialAcceleration>(world: &mut World<A>, dt: float) -> Stats {
-    let start = Time::since_launch();
-    let mut stats = Stats { updates: 1, ..Default::default() };
-
-    let ids: Vec<EntityID> = world.ids().collect();
-    for id in ids {
-        let Kind::Mover { mut velocity, mut pause, mut flash, mut indexed } = world[id].kind else {
-            continue;
-        };
-        flash = (flash - dt).max(0.);
-
-        if pause > 0. {
-            pause = (pause - dt).max(0.);
-            stats.paused += 1;
-        } else {
-            let old = world.rect(id).unwrap();
-            let mut rect = old;
-            let mut collided = false;
-            for axis in 0..2 {
-                let delta = velocity[axis] * dt;
-                if delta == 0. {
-                    continue;
-                }
-                let free = free_move(world, id, rect, axis, delta);
-                rect.pos[axis] += free;
-                if free.abs() < delta.abs() {
-                    velocity[axis] = -velocity[axis];
-                    collided = true;
-                }
-            }
-            if collided {
-                pause = COLLISION_PAUSE;
-                flash = COLLISION_FLASH;
-                stats.collisions += 1;
-            }
-            if rect != old {
-                stats.moved += 1;
+        let (wall_ids, mut mover_ids): (Vec<_>, Vec<_>) =
+            world.ids().partition(|&id| matches!(world[id].kind, Kind::Wall));
+        for (index, rect) in walls.into_iter().enumerate() {
+            if let Some(&id) = wall_ids.get(index) {
                 world.set_rect(id, rect);
-                // Like the spatial: moved in the index only when it leaves its margin.
-                if !contains(indexed, rect) {
-                    indexed = self::indexed(rect);
-                    stats.reindexed += 1;
-                }
+            } else {
+                world.insert(rect, Entity::new(Kind::Wall));
             }
         }
-        world[id].kind = Kind::Mover { velocity, pause, flash, indexed };
+        if mover_ids.len() > movers {
+            if let Some(cursor) = cursor {
+                mover_ids.sort_by_cached_key(|&id| {
+                    let rect = world.rect(id).unwrap();
+                    let dx = (rect.pos.x - cursor.x).max(cursor.x - rect.pos.x - rect.size.x).max(0.);
+                    let dy = (rect.pos.y - cursor.y).max(cursor.y - rect.pos.y - rect.size.y).max(0.);
+                    std::cmp::Reverse((dx * dx + dy * dy).to_bits())
+                });
+            }
+            for id in mover_ids.drain(movers..) {
+                world.remove(id);
+            }
+        }
+
+        // Two-unit slots fit every mover size. Exclude slots that intersect an interior wall.
+        let columns = ((width - 2.) / 2.) as usize;
+        let rows = ((height - 2.) / 2.) as usize;
+        let mut slots: Vec<_> = (0..rows)
+            .flat_map(|y| (0..columns).map(move |x| vec2(1. + 2. * x as float, 1. + 2. * y as float)))
+            .filter(|&pos| {
+                let slot = Rect2::new(pos, Vec2::splat(MAX_MOVER_SIZE));
+                walls[4..].iter().all(|&wall| !Self::overlaps(slot, wall))
+            })
+            .collect();
+        let added = movers - mover_ids.len();
+        let half_slot = Vec2::splat(MAX_MOVER_SIZE / 2.);
+        if let Some(cursor) = cursor.filter(|_| added > 0) {
+            slots.sort_by(|&a, &b| {
+                let a = a + half_slot - cursor;
+                let b = b + half_slot - cursor;
+                (a.x * a.x + a.y * a.y).total_cmp(&(b.x * b.x + b.y * b.y))
+            });
+
+            let centered = Rect2::new(cursor - half_slot, Vec2::splat(MAX_MOVER_SIZE));
+            let interior = rect2(1., 1., width - 2., height - 2.);
+            if interior.is_rect_inside(centered) && walls[4..].iter().all(|&wall| !Self::overlaps(centered, wall)) {
+                let overlaps_centered = |pos| Self::overlaps(centered, Rect2::new(pos, centered.size));
+                let blocked = slots.iter().filter(|&&pos| overlaps_centered(pos)).count();
+                if slots.len() - blocked + 1 >= movers {
+                    slots.retain(|&pos| !overlaps_centered(pos));
+                    slots.insert(0, centered.pos);
+                }
+            }
+            // Reserve the closest slots for new movers, after the slots assigned to survivors.
+            slots.truncate(movers);
+            slots.rotate_left(added);
+        }
+        let mut slots = slots.into_iter();
+        let mut rng = RngDummy64::from_seed(movers as u64);
+        for index in 0..movers {
+            let pos = slots.next().expect("room dimensions provide a free slot for every mover");
+            if let Some(&id) = mover_ids.get(index) {
+                let rect = Rect2::new(pos, world.rect(id).unwrap().size);
+                world.set_rect(id, rect);
+                if let Kind::Mover { indexed: bounds, .. } = &mut world[id].kind {
+                    *bounds = rect.expand(MOVER_SPEED);
+                }
+            } else {
+                let size = vec2(rng.random_inside(&(0.6..MAX_MOVER_SIZE)), rng.random_inside(&(0.6..MAX_MOVER_SIZE)));
+                let rect = Rect2::new(pos + half_slot - size / 2., size);
+                let angle = rng.random_inside(&(0. ..std::f32::consts::TAU as float));
+                let velocity = vec2(angle.cos(), angle.sin()) * rng.random_inside::<float, _>(&(2. ..6.));
+                let mover = Kind::Mover { velocity, pause: 0., flash: 0., indexed: rect.expand(MOVER_SPEED) };
+                world.insert(rect, Entity::new(mover));
+            }
+        }
     }
 
-    stats.time = start.elapsed_since_launch();
-    stats
-}
+    /// How far `rect` can move along `axis`, up to `delta` (signed): until it touches another entity in the way.
+    ///
+    /// In the way: side by side on the other axis, and its center ahead. Two rectangles already overlapping can
+    /// still separate.
+    fn free_move(&self, id: EntityID, rect: Rect2, axis: usize, delta: float) -> float {
+        // The rectangle swept by the move.
+        let mut swept = rect;
+        swept.size[axis] += delta.abs();
+        if delta < 0. {
+            swept.pos[axis] += delta;
+        }
+        // The view performs the side-overlap test. Keep its perpendicular interval inside the
+        // mover by EPSILON, so a near touch on that axis does not count as a collision.
+        let side_axis = 1 - axis;
+        swept.pos[side_axis] += EPSILON;
+        swept.size[side_axis] -= 2. * EPSILON;
 
-/// Shows / hides the bounding box of the entities under the world position.
-fn toggle_at<A: SpatialAcceleration>(world: &mut World<A>, pos: Vec2) {
-    let ids: Vec<EntityID> = world.query_point(pos).map(|entry| entry.key()).collect();
-    for id in ids {
-        world[id].show_bounding_box ^= true;
+        let mut view = self.world.view();
+        view.crop(swept);
+        let mut free = delta.abs();
+        for other in view {
+            let other_rect = other.bounding_box();
+            let ahead = (other_rect.center()[axis] - rect.center()[axis]) * delta > 0.;
+            if other.key() == id || !ahead {
+                continue;
+            }
+            let gap = if delta > 0. {
+                other_rect.pos[axis] - (rect.pos[axis] + rect.size[axis])
+            } else {
+                rect.pos[axis] - (other_rect.pos[axis] + other_rect.size[axis])
+            };
+            free = free.min(gap.max(0.));
+        }
+        free * delta.signum()
     }
+
+    /// Moves every rectangle in turn, one axis at a time: a rectangle that can't move fully goes until it touches,
+    /// bounces, and stays still for [`COLLISION_PAUSE`]. Each one moves against the new positions of the previous ones,
+    /// so the rectangles never overlap.
+    fn update(&mut self, dt: float) -> Stats {
+        let start = Time::since_launch();
+        let mut stats = Stats { updates: 1, ..Default::default() };
+
+        let ids: Vec<EntityID> = self.world.ids().collect();
+        for id in ids {
+            let Kind::Mover { mut velocity, mut pause, mut flash, mut indexed } = self.world[id].kind else {
+                continue;
+            };
+            flash = (flash - dt).max(0.);
+
+            if pause > 0. {
+                pause = (pause - dt).max(0.);
+                stats.paused += 1;
+            } else {
+                let old = self.world.rect(id).unwrap();
+                let mut rect = old;
+                let mut collided = false;
+                for axis in 0..2 {
+                    let delta = velocity[axis] * dt;
+                    if delta == 0. {
+                        continue;
+                    }
+                    let free = self.free_move(id, rect, axis, delta);
+                    rect.pos[axis] += free;
+                    if free.abs() < delta.abs() {
+                        velocity[axis] = -velocity[axis];
+                        collided = true;
+                    }
+                }
+                if collided {
+                    pause = COLLISION_PAUSE;
+                    flash = COLLISION_FLASH;
+                    stats.collisions += 1;
+                }
+                if rect != old {
+                    stats.moved += 1;
+                    self.world.set_rect(id, rect);
+                    // Like the spatial: moved in the index only when it leaves its margin.
+                    if !indexed.is_rect_inside(rect) {
+                        indexed = rect.expand(MOVER_SPEED);
+                        stats.reindexed += 1;
+                    }
+                }
+            }
+            self.world[id].kind = Kind::Mover { velocity, pause, flash, indexed };
+        }
+
+        stats.time = start.elapsed_since_launch();
+        stats
+    }
+
+    /// Shows / hides the bounding box of the entities under the world position.
+    fn toggle_at(&mut self, pos: Vec2) {
+        let ids: Vec<EntityID> = self.world.query_point(pos).map(|entry| entry.key()).collect();
+        for id in ids {
+            self.world[id].show_bounding_box ^= true;
+        }
+    }
+
 }
 
 fn draw_entities<A: SpatialAcceleration>(world: &World<A>, camera: &Camera) {
@@ -625,7 +623,7 @@ struct Camera {
 
 impl Camera {
     fn fit_room(&mut self, movers: usize) {
-        let size = vec2(WIDTH, HEIGHT) * room_scale(movers);
+        let size = vec2(WIDTH, HEIGHT) * Simulation::<SpatialTreeBi>::room_scale(movers);
         let aspect = self.window.x / self.window.y;
         self.center = size / 2.;
         self.height = (size.y + 2.).max((size.x + 2.) / aspect);
@@ -720,7 +718,11 @@ async fn main() {
     // The acceleration used by default (`SpatialAccelerationDefault`) first: `SpatialLinear` is slow with this many
     // rectangles.
     let mut movers = DEFAULT_MOVERS;
-    let mut worlds = Worlds::TreeBi(room(movers));
+    let mut worlds = {
+        let mut world = World::<SpatialTreeBi>::new();
+        Simulation::new(&mut world, movers).resize_room(None);
+        Worlds::TreeBi(world)
+    };
     let mut camera = Camera { center: Vec2::ZERO, height: HEIGHT + 2., window: vec2(1., 1.) };
 
     let mut stats = Stats::default();
@@ -764,7 +766,7 @@ async fn main() {
                 cursor = camera.to_world(mouse);
             }
             movers = next_movers;
-            with_world!(&mut worlds, world => resize_room(world, movers, Some(cursor)));
+            with_world!(&mut worlds, world => Simulation::new(world, movers).resize_room(Some(cursor)));
             fit_room = false;
             stats = Stats::default();
             last_title = None;
@@ -786,7 +788,7 @@ async fn main() {
         }
         if Input.is_released(MouseButton::Left) && dragged < CLICK_DISTANCE {
             let pos = camera.to_world(Input.mouse_pos());
-            with_world!(&mut worlds, world => toggle_at(world, pos));
+            with_world!(&mut worlds, world => Simulation::new(world, movers).toggle_at(pos));
         }
         if Input.is_pressed(MouseButton::Middle) {
             let pos = camera.to_world(Input.mouse_pos());
@@ -799,7 +801,7 @@ async fn main() {
 
         if !paused
         {
-            stats.add(with_world!(&mut worlds, world => update(world, dt)));
+            stats.add(with_world!(&mut worlds, world => Simulation::new(world, movers).update(dt)));
         }
 
         if last_title.is_none_or(|time| time.elapsed_since_launch() >= STATS_PERIOD) {

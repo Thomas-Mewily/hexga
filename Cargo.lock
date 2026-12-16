@@ -1643,8 +1643,10 @@ version = "0.0.12-beta.2"
 dependencies = [
  "hexga_core",
  "hexga_encoding",
+ "hexga_generational",
  "hexga_io",
  "hexga_math",
+ "hexga_packing",
  "hexga_spatial",
  "image 0.25.10",
  "serde",
@@ -1729,7 +1731,9 @@ name = "hexga_packing"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga_core",
+ "hexga_generational",
  "hexga_math",
+ "serde",
 ]
 
 [[package]]

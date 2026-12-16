@@ -182,6 +182,37 @@ where
     K: Clone,
     Gen: GenerationalIndex,
 {
+    /// The indexed entries backing this map.
+    pub fn values_ref(&self) -> &GenSeq<Entry<K, V>, Gen> {
+        &self.values
+    }
+
+    /// The key lookup backing this map.
+    pub fn search_ref(&self) -> &S {
+        &self.search
+    }
+
+    pub fn get_values(&self) -> &GenSeq<Entry<K, V>, Gen> {
+        &self.values
+    }
+
+    pub fn get_search(&self) -> &S {
+        &self.search
+    }
+
+    /// Takes the indexed entries and key lookup apart.
+    pub fn into_values_search(self) -> (GenSeq<Entry<K, V>, Gen>, S) {
+        (self.values, self.search)
+    }
+
+    pub fn into_values(self) -> GenSeq<Entry<K, V>, Gen> {
+        self.values
+    }
+
+    pub fn into_search(self) -> S {
+        self.search
+    }
+
     pub fn new() -> Self
     where
         S: Default,
