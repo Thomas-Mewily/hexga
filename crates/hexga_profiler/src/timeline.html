@@ -71,12 +71,12 @@ function follow(on) {
 // last complete group: the one after it is not complete yet).
 function followEnd() {
   if (!groupBy.value) { return stop; }
-  let last = -Infinity;
-  for (const separator of separators) { if (separator.name === groupBy.value && separator.time > last) { last = separator.time; } }
-  return last === -Infinity ? stop : last;
+  return lastSeparators.get(groupBy.value) ?? stop;
 }
 // After the view was moved: follows when it shows the end.
 function followIfAtEnd() { follow(view.end >= followEnd() - (view.end - view.begin) / Math.max(width, 1)); }
+// The time of the last separator of each name, over everything recorded: `separators` only has the ones around the view.
+let lastSeparators = new Map();
 // For each path: the last name of its zones, and their color.
 let names = [], colors = [];
 // The width of the canvas when it was drawn: reading it is slow, and `x` is called for every zone.
@@ -90,6 +90,7 @@ function load(next) {
   data = next;
   zones = data.zones.map(([path, begin, end, location]) => ({ path, begin, end, location }));
   separators = (data.separators ?? []).map(([name, time]) => ({ name, time }));
+  lastSeparators = new Map(data.lastSeparators ?? data.separators ?? []);
   events = (data.events ?? []).map(([kind, text, time, end, location]) => ({ kind, text, time, end, location }));
   depth = data.paths.reduce((max, p) => Math.max(max, p.depth), 0) + 1;
   names = data.paths.map(p => p.name.split("/").pop());
@@ -107,7 +108,7 @@ function load(next) {
   else if (following && !drag) { follow(true); }
 
   // The group-by choices: the names of the separators. Only changed when they change (a choice can be open).
-  const marks = [...new Set(separators.map(s => s.name))];
+  const marks = [...lastSeparators.keys()];
   if (marks.join("\n") !== [...groupBy.options].slice(1).map(o => o.value).join("\n")) {
     const chosen = groupBy.value;
     groupBy.replaceChildren(new Option("None", ""), ...marks.map(name => new Option(name, name)));
@@ -257,10 +258,11 @@ canvas.addEventListener("wheel", event => {
   const at = view.begin + event.offsetX / canvas.clientWidth * (view.end - view.begin);
   const scale = Math.exp(event.deltaY * 0.0015);
   const range = Math.min(Math.max(span * 1.5, DEFAULT_RANGE), Math.max(1e-7, (view.end - view.begin) * scale));
-  // Around the pointer: moved by the user, the view follows again only if it still shows the end.
+  // Around the pointer: moved by the user, the view follows again only if it still shows the end. Zooming in never starts
+  // to follow: the view would jump away from the pointer.
   const ratio = (at - view.begin) / (view.end - view.begin);
   view = { begin: at - ratio * range, end: at - ratio * range + range };
-  followIfAtEnd();
+  if (scale >= 1 || following) { followIfAtEnd(); }
   draw();
 }, { passive: false });
 canvas.addEventListener("mousedown", event => { drag = { x: event.offsetX, view: { ...view } }; canvas.classList.add("dragging"); });

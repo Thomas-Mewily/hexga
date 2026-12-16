@@ -101,6 +101,8 @@ pub(crate) struct AppState {
     pub(crate) dt: Duration,
     /// The last update.
     pub(crate) time: Time,
+    /// How late the last update was: the next one comes sooner, so that a fixed rate is kept on average.
+    pub(crate) late: Duration,
     /// The last time the event loop was about to wait.
     pub(crate) waited: Time,
     /// The last event sent was [`AppFlow::Wait`]: the next one is not sent.

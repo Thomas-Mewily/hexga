@@ -20,6 +20,7 @@ impl SingletonEmptyStruct for CurrentWindow {
 impl Windowable for CurrentWindow {
     fn request_draw(&mut self) -> &mut Self {
         WINDOW.get_mut().request_draw();
+        crate::app::diagnostics::draw_requested();
         self
     }
 

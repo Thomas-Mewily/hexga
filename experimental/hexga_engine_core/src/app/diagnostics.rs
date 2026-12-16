@@ -23,20 +23,38 @@ pub struct FrameStats {
     pub engine: Duration,
     /// The time of the work of a frame: draw, updates, events and engine. Without the waits.
     pub total: Duration,
+    /// The time between two frames while the app keeps asking for them, waits included: the [`Self::budget`] when no frame
+    /// is missed. `0` if the app only draws from time to time.
+    pub interval: Duration,
     /// The time a frame can take to follow the refresh rate of the screen.
     pub budget: Duration,
 }
 
 impl FrameStats {
-    /// What is left of the [`Self::budget`]: negative if the frames take too long.
-    pub fn remaining_budget(&self) -> Time {
-        self.budget - self.total
+    /// If frames are missed: the frames come later than the [`Self::budget`].
+    pub fn is_missing_frames(&self) -> bool {
+        // A single late frame in a second is not a lasting drop.
+        self.interval.secs() > self.budget.secs() * 1.05
     }
 
-    /// [`Self::total`] over [`Self::budget`]: more than `1` if the frames take too long. `0` without budget.
+    /// The time really taken by a frame: [`Self::total`], or the whole [`Self::interval`] when frames are missed.
+    ///
+    /// The time of the gpu, of the system and of the browser can't be measured, so it is not in [`Self::total`]:
+    /// it is only known once it makes the frames late.
+    pub fn used(&self) -> Duration {
+        if self.is_missing_frames() && self.interval > self.total { self.interval } else { self.total }
+    }
+
+    /// What is left of the [`Self::budget`]: negative if the frames take too long.
+    pub fn remaining_budget(&self) -> Time {
+        self.budget - self.used()
+    }
+
+    /// [`Self::used`] over [`Self::budget`]: more than `1` as soon as frames are missed (`2` at half the refresh rate).
+    /// `0` without budget.
     pub fn used_coef(&self) -> Coef<float> {
         let budget = self.budget.secs();
-        Coef::new(if budget > 0.0 { self.total.secs() / budget } else { 0.0 })
+        Coef::new(if budget > 0.0 { self.used().secs() / budget } else { 0.0 })
     }
 }
 
@@ -54,5 +72,24 @@ impl fmt::Display for FrameStats {
             ms(self.engine),
             self.used_coef().value * 100.0
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn used_is_full_once_frames_are_missed() {
+        let ms = |ms: float| Duration::from_secs(ms / 1000.0);
+        let stats = |total, interval| FrameStats { total: ms(total), interval: ms(interval), budget: ms(10.0), ..Default::default() };
+        let used = |total, interval| (stats(total, interval).used_coef().value * 100.0).round() as i32;
+        // On time: only the work counts.
+        assert_eq!(used(7.0, 10.1), 70);
+        // Half of the frames are missed, whatever took the time.
+        assert_eq!(used(7.0, 20.0), 200);
+        assert_eq!(used(25.0, 20.0), 250);
+        // Draws from time to time.
+        assert_eq!(used(1.0, 0.0), 10);
     }
 }

@@ -5,7 +5,7 @@ pub use hexga_engine_core::app::{AppFrame, AppMainOutput, AppParam, FrameStats, 
 mod runner;
 pub use runner::*;
 
-mod diagnostics;
+pub(crate) mod diagnostics;
 pub use diagnostics::*;
 
 mod event;

@@ -105,6 +105,24 @@ impl UpdateRate {
         }
         (drawing && self.before_draw) || self.max.is_some_and(|max| elapsed >= max)
     }
+
+    /// How late an update is, `elapsed` after the last one, for a fixed rate: to remove from the wait for the next one.
+    /// Zero for the other rates, and when a whole update was missed (no burst of updates to catch up).
+    fn lateness(&self, elapsed: Duration) -> Duration {
+        match self.max {
+            Some(max) if self.min == self.max && elapsed >= max && elapsed < max + max => elapsed - max,
+            _ => zero(),
+        }
+    }
+
+    /// When to wake up the event loop for the next update, `elapsed` after the last one, if nothing else does.
+    fn control_flow(&self, elapsed: Duration) -> winit::event_loop::ControlFlow {
+        match self.max {
+            Some(max) if max <= zero() => winit::event_loop::ControlFlow::Poll,
+            Some(max) => winit::event_loop::ControlFlow::wait_duration(std::time::Duration::from_secs_f32((max - elapsed).secs().max(0.) as f32)),
+            None => winit::event_loop::ControlFlow::Wait,
+        }
+    }
 }
 
 pub trait WithAppParam: WithAppShortcut {
@@ -564,8 +582,8 @@ impl Default for AppShortcut {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub enum AppControlFlow {
-    /// When the current loop iteration finishes, immediately begin a new iteration regardless of
-    /// whether or not new events are available to process.
+    /// The app is updated at its [`EventLoopParam::update_rate`], even without any event: the thread is only suspended until
+    /// the next update. With [`UpdateRate::unlimited`], a new iteration begins immediately.
     #[default]
     Poll,
 
@@ -612,6 +630,7 @@ where
             state: AppState {
                 dt: zero(),
                 time: Time::since_launch(),
+                late: zero(),
                 waited: Time::since_launch(),
                 waiting: false,
                 clipboard: ___(),
@@ -845,9 +864,11 @@ where
         let time = Time::since_launch();
         // `dt`: since the last update.
         let dt = time.elapsed_since(self.state.time);
-        if !self.param.update_rate.is_due(dt, drawing) {
+        let elapsed = dt + self.state.late;
+        if !self.param.update_rate.is_due(elapsed, drawing) {
             return;
         }
+        self.state.late = self.param.update_rate.lateness(elapsed);
         self.state.time = time;
         self.dispatch(active, AppEventCustom::Flow(AppFlow::Update(dt)));
     }
@@ -904,14 +925,18 @@ where
         self.state.waited = time;
         let animated_cursor = CurrentCursor.update(active, cursor_dt);
         self.dispatch(active, AppEventCustom::Flow(AppFlow::Wait(cursor_dt)));
-        if self.param.control_flow == AppControlFlow::Wait {
+        let control_flow = match self.param.control_flow {
+            // Sleeps until the next update instead of spinning: nothing would be sent to the app in between, and it takes
+            // the time of the frames (on the web, each turn is a task of the browser).
+            AppControlFlow::Poll => self.param.update_rate.control_flow(Time::since_launch().elapsed_since(self.state.time) + self.state.late),
+            AppControlFlow::Wait => winit::event_loop::ControlFlow::Wait,
+        };
+        let control_flow = match control_flow {
             // An animated cursor changes without any event.
-            let control_flow = match animated_cursor {
-                true => winit::event_loop::ControlFlow::wait_duration(std::time::Duration::from_millis(16)),
-                false => winit::event_loop::ControlFlow::Wait,
-            };
-            active.set_control_flow(control_flow);
-        }
+            winit::event_loop::ControlFlow::Wait if animated_cursor => winit::event_loop::ControlFlow::wait_duration(std::time::Duration::from_millis(16)),
+            control_flow => control_flow,
+        };
+        active.set_control_flow(control_flow);
     }
 
     fn user_event(&mut self, active: &WinitEventLoopActive, event: AppEventCustom<CustomEvent>) {
@@ -1056,5 +1081,11 @@ mod update_rate_tests {
         assert!(range.is_due(ms(100.), false));
         // As often as possible.
         assert!(UpdateRate::unlimited().is_due(zero(), false));
+
+        // A late update doesn't delay the next ones, unless a whole one was missed.
+        let fixed = UpdateRate::fixed(ms(10.));
+        assert!((fixed.lateness(ms(13.)) - ms(3.)).secs().abs() < 1e-5);
+        assert_eq!(fixed.lateness(ms(25.)), zero());
+        assert_eq!(range.lateness(ms(110.)), zero());
     }
 }

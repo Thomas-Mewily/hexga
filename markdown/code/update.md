@@ -31,3 +31,18 @@ pub enum UpdateRate {
     /// frame).
     Unlimited,
 }
+
+
+
+
+Todo fix/merge UpdateRate with
+
+pub enum AppControlFlow {
+    /// The app is updated at its [`EventLoopParam::update_rate`], even without any event: the thread is only suspended until
+    /// the next update. With [`UpdateRate::unlimited`], a new iteration begins immediately.
+    #[default]
+    Poll,
+
+    /// When the current loop iteration finishes, suspend the thread until another event arrives.
+    Wait,
+}

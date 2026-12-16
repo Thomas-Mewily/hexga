@@ -144,6 +144,20 @@ pub(super) fn record_frame_time(record: FrameRecord, duration: Time) {
     }
 }
 
+/// The app asks for a frame: see [`FrameCounter::interval`].
+pub(crate) fn draw_requested() {
+    if let Ok(mut counter) = FRAME_COUNTER.try_get_mut() {
+        counter.draw_requested.get_or_insert(Time::since_launch());
+    }
+}
+
+/// A frame begins.
+pub(super) fn draw_begins() {
+    if let Ok(mut counter) = FRAME_COUNTER.try_get_mut() {
+        counter.draw_begins(Time::since_launch());
+    }
+}
+
 /// Measures until dropped. The guards must not be nested: the time would be counted twice.
 pub(super) struct FrameGuard {
     record: FrameRecord,
@@ -169,10 +183,37 @@ struct FrameCounter {
     /// `fps` and `ups` count the calls, the times are sums.
     sums: Option<FrameStats>,
     last: Option<FrameStats>,
+    /// When the last frame began.
+    draw_begin: Option<Time>,
+    /// The first time the app asked for a frame since then.
+    draw_requested: Option<Time>,
+    /// How many [`FrameStats::interval`] are in `sums`.
+    intervals: usize,
 }
 
 impl FrameCounter {
-    const NEW: Self = Self { second_begin: None, sums: None, last: None };
+    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_requested: None, intervals: 0 };
+
+    fn draw_begins(&mut self, now: Time) {
+        let previous = self.draw_begin.replace(now);
+        if let (Some(previous), Some(requested)) = (previous, self.draw_requested.take())
+            && let Some(interval) = Self::interval(previous, requested, now)
+        {
+            let sums = self.sums.get_or_insert_default();
+            sums.interval = sums.interval + interval;
+            self.intervals += 1;
+        }
+    }
+
+    /// The time taken by a frame that begins `now`, `requested` by the app after the `previous` one began.
+    ///
+    /// From the previous frame if it was asked right away (the app draws continuously), else from the request: the time
+    /// where the app had nothing to draw doesn't count. `None` if the frames were stopped (hidden tab, paused...).
+    fn interval(previous: Time, requested: Time, now: Time) -> Option<Duration> {
+        let continuous = (requested - previous).secs() < 1.0 / 60.0;
+        let interval = now - if continuous { previous } else { requested };
+        (interval.secs() < 1.0).then_some(interval)
+    }
 
     fn record(&mut self, record: FrameRecord, now: Time, duration: Time) {
         let second_begin = *self.second_begin.get_or_insert(now);
@@ -189,6 +230,7 @@ impl FrameCounter {
                 engine: sums.engine / frames,
                 // Known when read: see `frame_budget`.
                 budget: Time::default(),
+                interval: sums.interval / Ord::max(std::mem::take(&mut self.intervals), 1) as float,
                 total: (sums.draw + sums.update + sums.event + sums.engine) / frames,
             });
             self.second_begin = Some(now);
@@ -256,6 +298,18 @@ mod tests {
 
         assert_eq!(&*fs.read_bytes_at(export.join("samples.tsv")).unwrap(), profiler.to_tsv().as_bytes());
         assert_eq!(&*fs.read_bytes_at(&timeline).unwrap(), profiler.to_timeline_html().as_bytes());
+    }
+
+    #[test]
+    fn only_the_frames_asked_by_the_app_have_an_interval() {
+        let ms = |ms: float| Time::from_secs(ms / 1000.0);
+        let interval = |previous, requested, now| FrameCounter::interval(ms(previous), ms(requested), ms(now)).map(|time| time.millis().round() as i32);
+        // Asked at the end of the previous frame.
+        assert_eq!(interval(100.0, 105.0, 133.0), Some(33));
+        // Nothing to draw for a while, then drawn at once.
+        assert_eq!(interval(100.0, 700.0, 710.0), Some(10));
+        // Hidden or paused.
+        assert_eq!(interval(100.0, 105.0, 5000.0), None);
     }
 
     #[test]

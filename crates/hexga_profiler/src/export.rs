@@ -50,7 +50,8 @@ pub trait ProfilerExport {
     /// [`Self::to_timeline_json`], only what is between `begin` and `end` (`None`: no limit), in seconds since the app
     /// started: a live timeline asks for what it shows, not for everything. A zone is there if a part of it is.
     ///
-    /// `start` and `stop` are the first and last times of everything recorded, not only of what is between.
+    /// `start` and `stop` are the first and last times of everything recorded, not only of what is between, and
+    /// `lastSeparators` the last separator of each name.
     fn to_timeline_json_between(&self, begin: Option<Duration>, end: Option<Duration>) -> String {
         let inside = |from: Duration, to: Duration| begin.is_none_or(|begin| to >= begin) && end.is_none_or(|end| from <= end);
         let (mut start, mut stop) = (None::<Duration>, None::<Duration>);
@@ -95,10 +96,25 @@ pub trait ProfilerExport {
             }
         }
         data.push_str("],\"separators\":[");
-        let separators = self.separators();
-        separators.iter().for_each(|separator| extend(separator.time, separator.time));
-        let separators = separators.iter().filter(|separator| inside(separator.time, separator.time));
+        let all_separators = self.separators();
+        all_separators.iter().for_each(|separator| extend(separator.time, separator.time));
+        let separators = all_separators.iter().filter(|separator| inside(separator.time, separator.time));
         for (index, separator) in separators.enumerate() {
+            if index != 0 { data.push(','); }
+            data.push('[');
+            json_string(&mut data, &separator.name);
+            let _ = write!(data, ",{}]", separator.time.secs());
+        }
+        // Of everything recorded: the part given can have none.
+        let mut last_separators: Vec<&Separator> = Vec::new();
+        for separator in &all_separators {
+            match last_separators.iter_mut().find(|last| last.name == separator.name) {
+                Some(last) => *last = separator,
+                None => last_separators.push(separator),
+            }
+        }
+        data.push_str("],\"lastSeparators\":[");
+        for (index, separator) in last_separators.iter().enumerate() {
             if index != 0 { data.push(','); }
             data.push('[');
             json_string(&mut data, &separator.name);
@@ -234,7 +250,7 @@ mod tests {
 
         // Between: only the zones there, and still the bounds of everything.
         let json = profiler.to_timeline_json_between(Some(Duration::from_secs(1e9)), None);
-        assert!(str::contains(&json, "\"zones\":[],\"separators\":[],\"events\":[],\"start\":"));
+        assert!(str::contains(&json, "\"zones\":[],\"separators\":[],\"lastSeparators\":[[\"frame\","));
         assert!(!str::contains(&json, "\"stop\":null"));
     }
 }
