@@ -12,6 +12,7 @@
   .controls .help { margin-left: auto; }
   #view { position: relative; }
   canvas { display: block; width: 100%; cursor: grab; }
+  #average-count input { width: 5em; }
   canvas.dragging { cursor: grabbing; }
   #follow { position: absolute; top: 26px; right: 8px; padding: 3px 10px; border: 1px solid #7c3aed; border-radius: 4px;
             background: #0d0e11ee; color: #c4a5ff; font: 12px system-ui; cursor: pointer; }
@@ -33,6 +34,11 @@
     <label><input id="show-zones" type="checkbox" checked> Zones</label>
     <label><input id="show-separators" type="checkbox" checked> Separators</label>
     <label><input id="show-logs" type="checkbox" checked> Logs</label>
+    <span title="Real time: the last samples. Average: one typical frame, each zone at its average place and duration over the last frames (or the groups chosen in Group by)"><label>Display <select id="average">
+      <option value="">Real time</option>
+      <option value="frames" selected>Average of X frames</option>
+      <option value="seconds">Average of X seconds</option>
+    </select></label> <label id="average-count">X <input type="number"></label></span>
     <label>Unit <select id="unit"><option value="ns">ns</option><option value="ms" selected>ms</option><option value="s">s</option><option value="min">min</option></select></label>
     <label>Group by <select id="group-by"><option value="">None</option></select></label>
     <span class="help" title="Each row is a nesting depth of the zones. Times: since the app started.">Wheel: zoom · Drag: move · Double click: see everything · At the end: follows in real time</span>
@@ -50,7 +56,7 @@ const groupBy = document.getElementById("group-by");
 showZones.onchange = showSeparators.onchange = showLogs.onchange = () => draw();
 // Grouped by "frame" when there are frames, until another grouping is chosen.
 let groupChosen = false;
-groupBy.onchange = () => { groupChosen = true; if (following) { follow(true); } draw(); groups(); };
+groupBy.onchange = () => { groupChosen = true; if (averageOver && past.group !== averageGroup()) { startAverage(); return; } if (following) { follow(true); } draw(); groups(); };
 
 // What `load` shows. `view`: the time range on screen, `null` before the first data.
 let data, zones, separators, events, stats, depth = 1, start = 0, stop = 1, span = 1, view = null, drag = null;
@@ -69,6 +75,8 @@ function follow(on) {
 // The view when it follows. Grouped, it begins with a group: the newest one for which the view only shows complete groups.
 // The groups (ex: the frames) are then always read at the same place, from the left.
 function followedView(range) {
+  // The whole average frame.
+  if (averageOver) { return { begin: 0, end: stop }; }
   const end = followEnd();
   let begin = -Infinity;
   for (const { name, time } of separators) {
@@ -86,6 +94,7 @@ function followEnd() {
 // After the view was moved: follows when it shows the end.
 function followIfAtEnd() {
   const range = view.end - view.begin;
+  if (averageOver) { follow(view.begin <= 0 && view.end >= stop); return; }
   follow(view.end >= followedView(range).end - range / Math.max(width, 1));
 }
 // The time of the last separator of each name, over everything recorded: `separators` only has the ones around the view.
@@ -95,13 +104,171 @@ let names = [], colors = [];
 // The width of the canvas when it was drawn: reading it is slow, and `x` is called for every zone.
 let width = 1;
 
+// What one typical frame is the average of: the last `averageCounts[averageOver]` "frames" or "seconds". "": the samples as
+// they are. Kept between pages.
+const averageSelect = document.getElementById("average");
+const averageCountLabel = document.getElementById("average-count");
+const averageCount = averageCountLabel.querySelector("input");
+const DEFAULT_AVERAGE = averageSelect.value;
+const averageCounts = { frames: 5, seconds: 1 };
+// The frames of the last `MAX_AVERAGE` seconds are kept here: the app keeps its samples for a shorter time.
+const MAX_AVERAGE = 60;
+const AVERAGE_LIMITS = { frames: { min: 1, max: 10000, step: 1 }, seconds: { min: 0.05, max: MAX_AVERAGE, step: "any" } };
+// The closest count allowed, `null` if it isn't a number.
+function validCount(over, value) {
+  const { min, max } = AVERAGE_LIMITS[over], number = over === "frames" ? Math.round(value) : Number(value);
+  return value !== "" && value != null && Number.isFinite(number) ? Math.min(Math.max(number, min), max) : null;
+}
+// Until it is chosen: the default average, or real time when there is no frame to average.
+let averageChosen = false;
+try {
+  const saved = JSON.parse(localStorage.getItem("hexga-profiler-display"));
+  for (const over in averageCounts) { averageCounts[over] = validCount(over, saved?.[over]) ?? averageCounts[over]; }
+  if ([...averageSelect.options].some(option => option.value === saved?.over)) { averageSelect.value = saved.over; averageChosen = true; }
+} catch {}
+let averageOver = averageSelect.value;
+function showAverageCount() {
+  averageCountLabel.hidden = !averageOver;
+  if (averageOver) { Object.assign(averageCount, AVERAGE_LIMITS[averageOver]); averageCount.value = averageCounts[averageOver]; }
+}
+showAverageCount();
+function saveAverage() {
+  averageChosen = true;
+  try { localStorage.setItem("hexga-profiler-display", JSON.stringify({ over: averageOver, ...averageCounts })); } catch {}
+}
+averageSelect.onchange = () => {
+  const before = averageOver;
+  averageOver = averageSelect.value;
+  showAverageCount();
+  saveAverage();
+  // From an average to another: the frames are already there.
+  if (before && averageOver) { view = null; show(averaged()); return; }
+  startAverage();
+};
+averageCount.oninput = () => {
+  const count = validCount(averageOver, averageCount.value);
+  if (count === null) { return; }
+  averageCounts[averageOver] = count;
+  saveAverage();
+  show(averaged());
+};
+// Once typed: what is really used.
+averageCount.onchange = showAverageCount;
+// What is averaged: the groups chosen, the frames if none is.
+function averageGroup() { return groupBy.value || "frame"; }
+// The last data given. Live, only a part of what is recorded.
+let given = null;
+// The complete frames of the last `MAX_AVERAGE` seconds.
+// A frame: its `begin`, its `duration`, and its zones (`ids` in `past.keys`, when they begin in the frame, how long they take).
+// `until`: the end of the last frame kept. `partial`: made of a part of the recording only, all of it must be asked.
+let past = newPast();
+function newPast() { return { group: "frame", frames: [], keys: [], ids: new Map(), until: -Infinity, partial: false }; }
+function startAverage() {
+  past = newPast();
+  view = null;
+  load(given);
+  past.partial = true;
+}
+// Adds the new complete frames of `next`.
+function remember(next) {
+  // All the recording was asked, or it started again (like when the app restarts).
+  const end = next.stop ?? Infinity;
+  if (past.partial || end < past.until) { past = newPast(); }
+  past.group = averageGroup();
+  const marks = (next.separators ?? []).filter(([name]) => name === past.group).map(([, time]) => time).sort((a, b) => a - b);
+  const added = [];
+  for (let i = 0; i + 1 < marks.length; i++) {
+    const duration = marks[i + 1] - marks[i];
+    // Longer than a second: the app was paused or hidden.
+    if (marks[i] >= past.until - 1e-9 && duration > 0 && duration < 1) {
+      added.push({ begin: marks[i], duration, ids: [], begins: [], durations: [], seen: new Map() });
+    }
+  }
+  if (marks.length) { past.until = Math.max(past.until, marks.at(-1)); }
+  else if (past.until === -Infinity && next.stop != null) { past.until = next.stop; }
+  // Each zone in the frame where its middle is: a zone around a frame begins a bit before its separator.
+  for (const [path, begin, end] of [...next.zones].sort((a, b) => a[1] - b[1])) {
+    const middle = (begin + end) / 2;
+    let low = 0, high = added.length;
+    while (low < high) { const at = (low + high) >> 1; if (added[at].begin <= middle) { low = at + 1; } else { high = at; } }
+    const frame = added[low - 1];
+    if (!frame || middle >= frame.begin + frame.duration) { continue; }
+    // The second zone of a path in a frame is averaged with the second ones of the other frames.
+    const { name, depth } = next.paths[path], nth = frame.seen.get(name) ?? 0;
+    frame.seen.set(name, nth + 1);
+    const key = name + "\n" + nth;
+    if (!past.ids.has(key)) { past.ids.set(key, past.keys.length); past.keys.push({ name, depth }); }
+    frame.ids.push(past.ids.get(key)); frame.begins.push(begin - frame.begin); frame.durations.push(end - begin);
+  }
+  // Without any zone: older than the samples kept.
+  for (const frame of added) { delete frame.seen; if (frame.ids.length) { past.frames.push(frame); } }
+  const old = past.frames.findIndex(frame => frame.begin >= past.until - MAX_AVERAGE);
+  if (old > 0) { past.frames.splice(0, old); }
+}
+// The average of the last frames, as data to `show`: one frame, from 0.
+function averaged() {
+  const last = averageCounts[averageOver];
+  let frames = averageOver === "frames" ? past.frames.slice(-last) : past.frames.filter(frame => frame.begin >= past.until - last);
+  // Frames longer than the time averaged: the last one.
+  if (!frames.length) { frames = past.frames.slice(-1); }
+  const size = past.keys.length, count = new Float64Array(size), begins = new Float64Array(size), total = new Float64Array(size);
+  const min = new Float64Array(size).fill(Infinity), max = new Float64Array(size);
+  let covered = 0;
+  for (const frame of frames) {
+    covered += frame.duration;
+    for (let i = 0; i < frame.ids.length; i++) {
+      const id = frame.ids[i], duration = frame.durations[i];
+      count[id]++; begins[id] += frame.begins[i]; total[id] += duration;
+      if (duration < min[id]) { min[id] = duration; }
+      if (duration > max[id]) { max[id] = duration; }
+    }
+  }
+  const paths = given.paths.map(path => ({ ...path })), indices = new Map(paths.map(({ name }, i) => [name, i]));
+  const totals = paths.map(() => ({ count: 0, total: 0, min: Infinity, max: 0, share: 0 }));
+  const zones = [];
+  past.keys.forEach(({ name, depth }, id) => {
+    if (!count[id]) { return; }
+    if (!indices.has(name)) { indices.set(name, paths.length); paths.push({ name, depth }); totals.push({ count: 0, total: 0, min: Infinity, max: 0, share: 0 }); }
+    const path = indices.get(name), begin = begins[id] / count[id], of = totals[path];
+    zones.push([path, begin, begin + total[id] / count[id], undefined, { presence: count[id] / frames.length, min: min[id], max: max[id] }]);
+    of.count += count[id]; of.total += total[id]; of.min = Math.min(of.min, min[id]); of.max = Math.max(of.max, max[id]); of.share = of.total / covered;
+  });
+  zones.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const duration = frames.length ? covered / frames.length : 1 / 60;
+  return {
+    paths, zones, totals, events: [], start: 0, stop: duration,
+    separators: frames.length ? [[past.group, 0], [past.group, duration]] : [],
+    lastSeparators: given.lastSeparators ?? given.separators,
+    info: frames.length
+      ? `average of ${frames.length} × ${past.group} over the last ${covered.toFixed(covered < 1 ? 2 : 1)} s: ${ms(duration)} each`
+      : `nothing to average: no complete "${past.group}" yet`,
+  };
+}
+// Shows `next`, or the average with it.
+function load(next) {
+  given = next;
+  if (!averageChosen) {
+    const any = (next.lastSeparators ?? next.separators ?? []).some(([name]) => name === averageGroup());
+    const wanted = any ? DEFAULT_AVERAGE : "";
+    if (averageSelect.value !== wanted) {
+      averageSelect.value = wanted;
+      averageOver = wanted;
+      showAverageCount();
+      startAverage();
+      return;
+    }
+  }
+  if (averageOver) { remember(next); }
+  show(averageOver ? averaged() : next);
+}
+
 // Shows `next` (the data of `ProfilerExport::to_timeline_json`), keeping what was chosen: the checkboxes, the group, the sort,
 // and the view. The view shows the last `DEFAULT_RANGE` at first, and follows the newest samples (see `following`), except
 // while it is dragged. A new recording (the times went back, like when the app restarts) is shown from its end.
-function load(next) {
+function show(next) {
   const previousStop = stop;
   data = next;
-  zones = data.zones.map(([path, begin, end, location]) => ({ path, begin, end, location }));
+  zones = data.zones.map(([path, begin, end, location, average]) => ({ path, begin, end, location, average }));
   separators = (data.separators ?? []).map(([name, time]) => ({ name, time }));
   lastSeparators = new Map(data.lastSeparators ?? data.separators ?? []);
   events = (data.events ?? []).map(([kind, text, time, end, location]) => ({ kind, text, time, end, location }));
@@ -117,7 +284,7 @@ function load(next) {
   if (data.start != null) { start = data.start; stop = data.stop; }
   if (start > stop) { start = 0; stop = 1; }
   span = Math.max(stop - start, 1e-6);
-  if (!view || stop < previousStop) { view = { begin: stop - DEFAULT_RANGE, end: stop }; follow(true); }
+  if (!view || (!averageOver && stop < previousStop)) { view = { begin: stop - DEFAULT_RANGE, end: stop }; follow(true); }
   else if (following && !drag) { follow(true); }
 
   // The group-by choices: the names of the separators. Only changed when they change (a choice can be open).
@@ -141,8 +308,10 @@ function load(next) {
     const from = since ?? (maxAge === null ? start : Math.max(start, Math.min(s.first, stop - maxAge)));
     s.share = s.count ? s.total / Math.max(Math.min(stop, loaded.end) - Math.max(from, loaded.begin), 1e-9) : 0;
   }
+  // Averaged: about all the samples of the frames, not only the average ones.
+  if (data.totals) { stats.forEach((s, path) => Object.assign(s, data.totals[path])); }
   const info = document.getElementById("info");
-  info.textContent = `${zones.length} samples of ${data.paths.length} zones around the view, recorded over ${ms(zones.length ? span : 0)}`;
+  info.textContent = data.info ?? `${zones.length} samples of ${data.paths.length} zones around the view, recorded over ${ms(zones.length ? span : 0)}`;
   info.title = "The samples around the view, from the last moments kept by the profiler. The summary is about them. Time share: over the time covered by the samples of each zone.";
   summary();
   groups();
@@ -154,6 +323,8 @@ window.hexga_profiler_update = json => load(typeof json === "string" ? JSON.pars
 // on each side to move a bit without waiting. When following, up to the newest samples.
 window.hexga_profiler_range = () => {
   if (!view) { return [null, null]; }
+  // To average: only what came after the last frame known (with a margin, for the rounding of the times).
+  if (averageOver) { return [past.partial || past.until === -Infinity ? null : past.until - 0.001, null]; }
   const margin = (view.end - view.begin) / 2;
   return [view.begin - margin, following ? null : view.end + margin];
 };
@@ -171,7 +342,7 @@ const unitSelect = document.getElementById("unit");
 try { if (localStorage.getItem("hexga-profiler-unit") in UNITS) unitSelect.value = localStorage.getItem("hexga-profiler-unit"); } catch {}
 unitSelect.onchange = () => {
   try { localStorage.setItem("hexga-profiler-unit", unitSelect.value); } catch {}
-  load(data);
+  show(averageOver ? averaged() : data);
 };
 // A time in the unit, with `decimals` (by default: enough for a microsecond).
 function ms(seconds, decimals) {
@@ -215,6 +386,7 @@ function draw() {
     const fill = () => {
       if (!run) { return; }
       ctx.fillStyle = colors[run.path];
+      ctx.globalAlpha = run.alpha;
       ctx.fillRect(run.left, AXIS + data.paths[run.path].depth * ROW, run.right - run.left, ROW - 2);
     };
     for (const zone of zones) {
@@ -222,9 +394,11 @@ function draw() {
       const left = Math.floor(x(zone.begin)), right = Math.max(left + 1, Math.ceil(x(zone.end)));
       if (run && run.path === zone.path && left < run.right) { run.right = Math.max(run.right, right); continue; }
       fill();
-      run = { path: zone.path, left, right };
+      // A zone that is not in every frame averaged is paler.
+      run = { path: zone.path, left, right, alpha: 0.25 + 0.75 * (zone.average?.presence ?? 1) };
     }
     fill();
+    ctx.globalAlpha = 1;
     // The names of the zones wide enough.
     ctx.fillStyle = "#0d0e11";
     for (const zone of zones) {
@@ -304,7 +478,9 @@ canvas.addEventListener("mousemove", event => {
   }
   const zone = showZones.checked ? zoneAt(event.offsetX, event.offsetY) : null;
   if (!zone) { tip.style.display = "none"; return; }
-  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${ms(zone.begin)}${zone.location ? "\nsource   " + zone.location : ""}`;
+  const about = zone.average;
+  const average = about ? `\nmin      ${ms(about.min)}\nmax      ${ms(about.max)}\nin       ${(about.presence * 100).toFixed(0)}% of the groups averaged` : "";
+  tip.textContent = `${data.paths[zone.path].name}\nduration ${ms(zone.end - zone.begin)}\nbegin    ${ms(zone.begin)}${average}${zone.location ? "\nsource   " + zone.location : ""}`;
   tip.style.display = "block";
   tip.style.left = Math.min(event.offsetX + 14, canvas.clientWidth - tip.offsetWidth - 4) + "px";
   tip.style.top = (event.offsetY + 14) + "px";
@@ -336,7 +512,8 @@ function summary() {
 }
 function groups() {
   const table = document.getElementById("groups"), name = groupBy.value;
-  if (!name) { table.replaceChildren(); return; }
+  // Averaged, there is only one.
+  if (!name || averageOver) { table.replaceChildren(); return; }
   const marks = separators.filter(s => s.name === name).sort((a, b) => a.time - b.time);
   const rows = marks.map((mark, i) => {
     const end = marks[i + 1]?.time ?? stop;

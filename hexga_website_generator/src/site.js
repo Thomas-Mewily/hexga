@@ -643,7 +643,7 @@ if (document.body.classList.contains("example-page")) {
     profilerOpen.addEventListener("click", openProfiler);
     profilerOpen.addEventListener("auxclick", openProfiler);
     // The allocations of the example (`hexga_alloc_stats` in `hexga_engine`), beside the title of the profiler: in total, not
-    // freed yet, and per second (since the last refresh).
+    // freed yet, per second and per frame (since the last refresh).
     const allocStats = document.getElementById("alloc-stats");
     // 1 KB = 1024 bytes.
     const bytes = (count) => {
@@ -655,13 +655,15 @@ if (document.body.classList.contains("example-page")) {
     let allocLast = null;
     // The most allocations and bytes in one second (between two refreshes) since the panel opened.
     let allocMax = null;
+    // The same per frame.
+    let frameMax = null;
     const refreshAlloc = () => {
       let stats = null;
       try { stats = JSON.parse(run.contentWindow?.hexga_alloc_stats?.() ?? "null"); } catch {}
       allocStats.hidden = !stats?.total_allocations;
       if (allocStats.hidden) return;
       const time = performance.now() / 1000;
-      let rate = null;
+      let rate = null, perFrame = null;
       // Not after a restart of the example: its totals start again.
       if (allocLast && stats.total_allocations >= allocLast.allocations && time > allocLast.time) {
         const elapsed = time - allocLast.time;
@@ -670,10 +672,22 @@ if (document.body.classList.contains("example-page")) {
           (stats.total_bytes - allocLast.bytes) / elapsed,
           Math.round(((stats.total_reallocations ?? 0) - allocLast.reallocations) / elapsed),
         ];
+        // None when nothing was drawn (paused).
+        const frames = (stats.total_frames ?? 0) - allocLast.frames;
+        if (frames > 0) perFrame = {
+          frames,
+          allocations: (stats.total_allocations - allocLast.allocations) / frames,
+          bytes: (stats.total_bytes - allocLast.bytes) / frames,
+          reallocations: ((stats.total_reallocations ?? 0) - allocLast.reallocations) / frames,
+        };
       }
+      if (perFrame) frameMax = { allocations: Math.max(frameMax?.allocations ?? 0, perFrame.allocations), bytes: Math.max(frameMax?.bytes ?? 0, perFrame.bytes) };
+      else if (allocLast && !rate) frameMax = null;
       if (rate) allocMax = { allocations: Math.max(allocMax?.allocations ?? 0, rate[0]), bytes: Math.max(allocMax?.bytes ?? 0, rate[1]) };
       else if (allocLast) allocMax = null;
-      allocLast = { time, allocations: stats.total_allocations, bytes: stats.total_bytes, reallocations: stats.total_reallocations ?? 0 };
+      allocLast = { time, allocations: stats.total_allocations, bytes: stats.total_bytes, reallocations: stats.total_reallocations ?? 0, frames: stats.total_frames ?? 0 };
+      // Few per frame: with a decimal.
+      const few = (value) => count(value < 100 ? Math.round(value * 10) / 10 : Math.round(value));
       const percent = (part, whole) => whole ? `${(100 * part / whole).toFixed(1)}%` : "…";
       const reallocations = stats.total_reallocations ?? 0;
       showAllocValues({
@@ -691,15 +705,22 @@ if (document.body.classList.contains("example-page")) {
           rate ? `${count(rate[2])} reallocations during the last second: ${percent(rate[2], rate[0])} of the ${count(rate[0])} allocations (reallocations / allocations)` : "Reallocations during the last second, for 100 allocations"],
         "second-max-count": [allocMax ? count(allocMax.allocations) : "…"],
         "second-max-bytes": [allocMax ? bytes(allocMax.bytes) : "…"],
+        "frame-count": [perFrame ? few(perFrame.allocations) : "…", perFrame ? `Allocations made per frame: the average of the ${count(perFrame.frames)} frames of the last second` : "Allocations made per frame: no frame was drawn during the last second"],
+        "frame-bytes": [perFrame ? bytes(perFrame.bytes) : "…", "Bytes allocated per frame: the average of the last second"],
+        "frame-reallocs": [perFrame ? percent(perFrame.reallocations, perFrame.allocations) : "…",
+          perFrame ? `${few(perFrame.reallocations)} reallocations per frame: ${percent(perFrame.reallocations, perFrame.allocations)} of the ${few(perFrame.allocations)} allocations (reallocations / allocations)` : "Reallocations per frame, for 100 allocations"],
+        "frame-max-count": [frameMax ? few(frameMax.allocations) : "…"],
+        "frame-max-bytes": [frameMax ? bytes(frameMax.bytes) : "…"],
       });
     };
     // The parts, made once: only their texts change after (a part replaced each second would lose its tooltip while
-    // hovered). Each part and each number says what it is when hovered, in the popup of the part; Active and Per second
+    // hovered). Each part and each number says what it is when hovered, in the popup of the part; all but Total
     // also show their maximum. Not a `title`: the browser closes and opens it again each time its text changes.
     const allocParts = [
       ["Total", "Since the example started", ["total-count", "total-bytes", "total-reallocs"]],
       ["Active", "Allocated and not freed yet", ["active-count", "active-bytes"], ["active-max-count", "active-max-bytes"], "since the example started"],
       ["Per second", "During the last second", ["second-count", "second-bytes", "second-reallocs"], ["second-max-count", "second-max-bytes"], "in one second, since the panel opened"],
+      ["Per frame", "Average of the frames of the last second", ["frame-count", "frame-bytes", "frame-reallocs"], ["frame-max-count", "frame-max-bytes"], "average over one second, since the panel opened"],
     ];
     const allocValues = {}, allocAbout = {};
     // What is hovered, and where its description is shown.

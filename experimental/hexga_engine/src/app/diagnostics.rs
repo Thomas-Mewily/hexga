@@ -74,14 +74,15 @@ fn expose_profiler_to_javascript() {
         let memory = hexga::allocation::Memory;
         // Named: the page doesn't depend on their order.
         format!(
-            r#"{{"total_allocations":{},"total_bytes":{},"total_reallocations":{},"active_allocations":{},"active_bytes":{},"peak_active_allocations":{},"peak_active_bytes":{}}}"#,
+            r#"{{"total_allocations":{},"total_bytes":{},"total_reallocations":{},"active_allocations":{},"active_bytes":{},"peak_active_allocations":{},"peak_active_bytes":{},"total_frames":{}}}"#,
             memory.total_allocations(),
             memory.total_bytes(),
             memory.total_reallocations(),
             memory.active_allocations(),
             memory.active_bytes(),
             memory.peak_active_allocations(),
-            memory.peak_active_bytes()
+            memory.peak_active_bytes(),
+            FRAME_COUNTER.try_get_mut().map_or(0, |counter| counter.total_frames)
         )
     });
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_alloc_stats"), allocations.as_ref());
@@ -197,12 +198,15 @@ struct FrameCounter {
     draw_requested: Option<Time>,
     /// How many [`FrameStats::interval`] are in `sums`.
     intervals: usize,
+    /// The frames drawn since the app started.
+    total_frames: usize,
 }
 
 impl FrameCounter {
-    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0 };
+    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0, total_frames: 0 };
 
     fn draw_begins(&mut self, now: Time) {
+        self.total_frames += 1;
         let begin = self.draw_begin.replace(now);
         let end = self.draw_end.take();
         if let (Some(begin), Some(requested)) = (begin, self.draw_requested.take())
