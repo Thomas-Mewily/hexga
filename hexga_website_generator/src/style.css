@@ -259,6 +259,11 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .panel[hidden] { display: none }
 .panel .spacer { flex: 1 }
 .panel-head .button { text-transform: none; letter-spacing: normal }
+/* The profiler without its timeline: only its header (and the dock too, without the log). The maximums go above it. */
+.no-timeline #profiler-frame, .no-timeline #profiler-live, .no-timeline #profiler-open { display: none }
+.no-timeline .alloc-stat .alloc-popup { top: auto; bottom: calc(100% + 4px) }
+.dock:has(#log-panel[hidden]):has(.no-timeline) { height: auto }
+.dock:has(#log-panel[hidden]):has(.no-timeline) .dock-resize { display: none }
 /* The background of the profiler timeline, while it loads */
 .panel iframe { flex: 1; width: 100%; border: 0; background: #16181d }
 .log { flex: 1; overflow: auto; padding: 8px 14px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word }
@@ -383,8 +388,18 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .alloc-stat:first-child { border-left: 0; padding-left: 0 }
 .alloc-stat:hover { color: var(--text-strong) }
 .alloc-stat .name { color: var(--text-soft) }
-.alloc-max { display: none; position: absolute; z-index: 20; top: calc(100% + 4px); left: 8px; padding: 3px 8px; border: 1px solid var(--accent-strong); border-radius: 4px; background: var(--bg); box-shadow: 0 6px 18px #0008 }
-.alloc-stat:hover .alloc-max { display: block }
+.alloc-popup { display: none; position: absolute; z-index: 20; top: calc(100% + 4px); left: 8px; padding: 3px 8px; border: 1px solid var(--accent-strong); border-radius: 4px; background: var(--bg); box-shadow: 0 6px 18px #0008 }
+.alloc-stat:hover .alloc-popup { display: block }
+/* The total: only when asked. */
+.alloc-stats:not(.total) .alloc-stat:first-child { display: none }
+.alloc-stats:not(.total) .alloc-stat:nth-child(2) { border-left: 0; padding-left: 0 }
+/* What the timeline costs: only while it is refreshed, beside the figures it changes. */
+.alloc-note { flex: none; padding: 3px 14px; border-bottom: 1px solid var(--border); color: var(--text-soft) }
+.no-timeline .alloc-note, .panel:has(.alloc-stats:is([hidden], .off)) .alloc-note, .panel:has(#profiler-live:not(.active)) .alloc-note { display: none }
+/* It can cover another part (on the next line), which is still hovered through it. */
+.alloc-popup { pointer-events: none }
+.alloc-popup .about { width: max-content; max-width: 52ch; white-space: normal }
+.alloc-popup .max { white-space: pre }
 .alloc-stat .count { display: inline-block; width: 11ch; text-align: right; font-variant-numeric: tabular-nums }
 .alloc-stat .bytes { display: inline-block; width: 10ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--accent) }
 .alloc-stat .reallocs { display: inline-block; width: 7ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }

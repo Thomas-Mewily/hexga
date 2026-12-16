@@ -56,8 +56,7 @@ groupBy.onchange = () => { groupChosen = true; if (following) { follow(true); } 
 let data, zones, separators, events, stats, depth = 1, start = 0, stop = 1, span = 1, view = null, drag = null;
 // The time shown at first, in seconds: the last ones.
 const DEFAULT_RANGE = 0.04;
-// The view follows the newest samples: its end stays at the end of the timeline (or of the last complete group, see
-// `followEnd`), in real time.
+// The view follows the newest samples in real time (see `followedView`).
 let following = true;
 const followButton = document.getElementById("follow");
 followButton.onclick = () => { follow(true); draw(); };
@@ -65,16 +64,30 @@ followButton.onclick = () => { follow(true); draw(); };
 function follow(on) {
   following = on;
   followButton.hidden = on;
-  if (on) { const range = view.end - view.begin, end = followEnd(); view = { begin: end - range, end }; }
+  if (on) { view = followedView(view.end - view.begin); }
 }
-// Where the view ends when it follows: the newest samples, or, grouped, the last separator of the group (the end of the
+// The view when it follows. Grouped, it begins with a group: the newest one for which the view only shows complete groups.
+// The groups (ex: the frames) are then always read at the same place, from the left.
+function followedView(range) {
+  const end = followEnd();
+  let begin = -Infinity;
+  for (const { name, time } of separators) {
+    if (name === groupBy.value && time <= end - range && time > begin) { begin = time; }
+  }
+  if (begin === -Infinity) { begin = end - range; }
+  return { begin, end: begin + range };
+}
+// The end of what is followed: the newest samples, or, grouped, the last separator of the group (the end of the
 // last complete group: the one after it is not complete yet).
 function followEnd() {
   if (!groupBy.value) { return stop; }
   return lastSeparators.get(groupBy.value) ?? stop;
 }
 // After the view was moved: follows when it shows the end.
-function followIfAtEnd() { follow(view.end >= followEnd() - (view.end - view.begin) / Math.max(width, 1)); }
+function followIfAtEnd() {
+  const range = view.end - view.begin;
+  follow(view.end >= followedView(range).end - range / Math.max(width, 1));
+}
 // The time of the last separator of each name, over everything recorded: `separators` only has the ones around the view.
 let lastSeparators = new Map();
 // For each path: the last name of its zones, and their color.

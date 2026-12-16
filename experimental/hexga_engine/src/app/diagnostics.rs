@@ -9,7 +9,7 @@ use std::sync::Once;
 /// [`init_profiler_if_needed`] keeps the samples of the profiler for this long (in seconds), so that an export shows the last moments.
 const PROFILER_RETENTION_SECS: Duration = Duration::from_secs(10.);
 /// The maximum number of samples [`init_profiler_if_needed`] keeps for each zone, in case a zone is very frequent.
-const PROFILER_MAX_SAMPLES: usize = 10_000;
+const PROFILER_MAX_SAMPLES: usize = 1_024;
 
 #[cfg(feature = "profile_allocations")]
 thread_local! {

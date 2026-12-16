@@ -569,7 +569,11 @@ if (document.body.classList.contains("example-page")) {
     // What the frame shows: "timeline", "unavailable", or nothing yet.
     let profilerShows = null;
     let profilerUrl = null;
+    // Shown or not, kept between pages: shown by default. Off, nothing is asked to the profiler of the example.
+    const timelineShow = document.getElementById("profiler-timeline");
+    timelineShow.checked = localStorage.getItem("hexga-profiler-timeline") !== "false";
     const updateProfiler = () => {
+      if (!timelineShow.checked) return;
       const example = run.contentWindow;
       if (profilerShows === "timeline") {
         // Nothing while the example (re)starts, or while the timeline loads. Only what the timeline shows.
@@ -591,6 +595,22 @@ if (document.body.classList.contains("example-page")) {
       profilerLive.classList.toggle("active", live);
       profilerLive.setAttribute("aria-pressed", live);
     };
+    const showTimeline = () => {
+      profilerPanel.classList.toggle("no-timeline", !timelineShow.checked);
+      if (timelineShow.checked) {
+        if (!profilerPanel.hidden) updateProfiler();
+        return;
+      }
+      // Frees the page of the timeline, and its samples: loaded again when shown.
+      if (profilerUrl) URL.revokeObjectURL(profilerUrl);
+      profilerUrl = profilerShows = null;
+      replaceFrame(profilerFrame, "about:blank");
+    };
+    timelineShow.addEventListener("change", () => {
+      localStorage.setItem("hexga-profiler-timeline", timelineShow.checked);
+      showTimeline();
+    });
+    showTimeline();
     profilerToggle.addEventListener("click", () => {
       showPanel(profilerPanel, profilerPanel.hidden);
       if (!profilerPanel.hidden) updateProfiler();
@@ -663,31 +683,43 @@ if (document.body.classList.contains("example-page")) {
           `${count(reallocations)} reallocations since the example started: ${percent(reallocations, stats.total_allocations)} of the ${count(stats.total_allocations)} allocations (reallocations / allocations). A reallocation grows or shrinks an allocation`],
         "active-count": [count(stats.active_allocations), "Allocations not freed yet"],
         "active-bytes": [bytes(stats.active_bytes), "Bytes allocated and not freed yet"],
-        "active-max-count": [count(stats.peak_active_allocations ?? 0), "The most allocations not freed at the same time, since the example started"],
-        "active-max-bytes": [bytes(stats.peak_active_bytes ?? 0), "The most bytes allocated at the same time, since the example started"],
+        "active-max-count": [count(stats.peak_active_allocations ?? 0)],
+        "active-max-bytes": [bytes(stats.peak_active_bytes ?? 0)],
         "second-count": [rate ? count(rate[0]) : "…", "Allocations made during the last second"],
         "second-bytes": [rate ? bytes(rate[1]) : "…", "Bytes allocated during the last second"],
         "second-reallocs": [rate ? percent(rate[2], rate[0]) : "…",
           rate ? `${count(rate[2])} reallocations during the last second: ${percent(rate[2], rate[0])} of the ${count(rate[0])} allocations (reallocations / allocations)` : "Reallocations during the last second, for 100 allocations"],
-        "second-max-count": [allocMax ? count(allocMax.allocations) : "…", "The most allocations made in one second, since the panel opened"],
-        "second-max-bytes": [allocMax ? bytes(allocMax.bytes) : "…", "The most bytes allocated in one second, since the panel opened"],
+        "second-max-count": [allocMax ? count(allocMax.allocations) : "…"],
+        "second-max-bytes": [allocMax ? bytes(allocMax.bytes) : "…"],
       });
     };
     // The parts, made once: only their texts change after (a part replaced each second would lose its tooltip while
-    // hovered). Each part and each number says what it is when hovered; Active and Per second also show their maximum.
+    // hovered). Each part and each number says what it is when hovered, in the popup of the part; Active and Per second
+    // also show their maximum. Not a `title`: the browser closes and opens it again each time its text changes.
     const allocParts = [
       ["Total", "Since the example started", ["total-count", "total-bytes", "total-reallocs"]],
-      ["Active", "Allocated and not freed yet", ["active-count", "active-bytes"], ["active-max-count", "active-max-bytes"]],
-      ["Per second", "During the last second", ["second-count", "second-bytes", "second-reallocs"], ["second-max-count", "second-max-bytes"]],
+      ["Active", "Allocated and not freed yet", ["active-count", "active-bytes"], ["active-max-count", "active-max-bytes"], "since the example started"],
+      ["Per second", "During the last second", ["second-count", "second-bytes", "second-reallocs"], ["second-max-count", "second-max-bytes"], "in one second, since the panel opened"],
     ];
-    const allocValues = {};
-    for (const [name, about, values, max] of allocParts) {
+    const allocValues = {}, allocAbout = {};
+    // What is hovered, and where its description is shown.
+    let allocHovered = null;
+    const showAllocAbout = () => {
+      if (!allocHovered) return;
+      const { popup, line, key, about } = allocHovered;
+      const text = allocAbout[key] ?? about;
+      if (line.textContent !== text) line.textContent = text;
+      // Kept inside the dock.
+      popup.style.marginLeft = "0";
+      popup.style.marginLeft = Math.min(0, dock.getBoundingClientRect().right - 8 - popup.getBoundingClientRect().right) + "px";
+    };
+    for (const [name, about, values, max, maxAbout] of allocParts) {
       const part = document.createElement("span");
       part.className = "alloc-stat";
-      part.title = about;
       const slots = (parent, keys) => keys.forEach((key) => {
         const slot = document.createElement("span");
         slot.className = key.split("-").at(-1);
+        slot.dataset.key = key;
         parent.append(slot);
         allocValues[key] = slot;
       });
@@ -696,29 +728,52 @@ if (document.body.classList.contains("example-page")) {
       label.textContent = name;
       part.append(label);
       slots(part, values);
+      const popup = document.createElement("div");
+      popup.className = "alloc-popup";
       if (max) {
-        const popup = document.createElement("span");
-        popup.className = "alloc-max";
-        popup.title = `The most, for ${name.toLowerCase()}`;
+        const maxLine = document.createElement("div");
+        maxLine.className = "max";
         const maxLabel = document.createElement("span");
         maxLabel.className = "name";
         maxLabel.textContent = "Max";
-        popup.append(maxLabel);
-        slots(popup, max);
-        part.append(popup);
+        maxLine.append(maxLabel);
+        slots(maxLine, max);
+        maxLine.append(`  ${maxAbout}`);
+        popup.append(maxLine);
       }
+      const line = document.createElement("div");
+      line.className = "about";
+      popup.append(line);
+      part.append(popup);
+      part.addEventListener("pointerover", (event) => {
+        allocHovered = { popup, line, about, key: event.target.closest("[data-key]")?.dataset.key };
+        showAllocAbout();
+      });
+      part.addEventListener("pointerleave", () => { allocHovered = null; });
       allocStats.append(part);
     }
     const showAllocValues = (values) => {
-      for (const [key, [text, title]] of Object.entries(values)) {
+      for (const [key, [text, about]] of Object.entries(values)) {
         if (allocValues[key].textContent !== text) allocValues[key].textContent = text;
-        if (allocValues[key].title !== title) allocValues[key].title = title;
+        allocAbout[key] = about;
       }
+      showAllocAbout();
     };
     // Shown or not, kept between pages: shown by default.
     const allocShow = document.getElementById("profiler-alloc-stats");
     allocShow.checked = localStorage.getItem("hexga-alloc-stats") !== "false";
-    const showAllocStats = () => allocStats.classList.toggle("off", !allocShow.checked);
+    // The total: hidden by default.
+    const allocTotal = document.getElementById("profiler-alloc-total");
+    allocTotal.checked = localStorage.getItem("hexga-alloc-total") === "true";
+    const showAllocStats = () => {
+      allocStats.classList.toggle("off", !allocShow.checked);
+      allocStats.classList.toggle("total", allocTotal.checked);
+      allocTotal.disabled = !allocShow.checked;
+    };
+    allocTotal.addEventListener("change", () => {
+      localStorage.setItem("hexga-alloc-total", allocTotal.checked);
+      showAllocStats();
+    });
     allocShow.addEventListener("change", () => {
       localStorage.setItem("hexga-alloc-stats", allocShow.checked);
       showAllocStats();
