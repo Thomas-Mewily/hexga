@@ -365,6 +365,7 @@ where
         let end_begin = Time::since_launch();
         let screen_wait = Profiler.scope_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
         diagnostics::record_frame_time(diagnostics::ENGINE, Time::since_launch() - end_begin - screen_wait);
+        diagnostics::draw_ends();
         if capture && let Some(screenshot) = self.screenshot.take() {
             let frame = GRAPHICS.try_get_mut().ok().and_then(|mut graphics| graphics.take_captured_frame());
             screenshot.save(frame.unwrap_or_else(|| Err(EncodeError::custom("the frame was not presented"))));

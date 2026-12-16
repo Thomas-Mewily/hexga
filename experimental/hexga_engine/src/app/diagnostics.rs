@@ -158,6 +158,13 @@ pub(super) fn draw_begins() {
     }
 }
 
+/// The frame is presented.
+pub(super) fn draw_ends() {
+    if let Ok(mut counter) = FRAME_COUNTER.try_get_mut() {
+        counter.draw_end = Some(Time::since_launch());
+    }
+}
+
 /// Measures until dropped. The guards must not be nested: the time would be counted twice.
 pub(super) struct FrameGuard {
     record: FrameRecord,
@@ -185,6 +192,7 @@ struct FrameCounter {
     last: Option<FrameStats>,
     /// When the last frame began.
     draw_begin: Option<Time>,
+    draw_end: Option<Time>,
     /// The first time the app asked for a frame since then.
     draw_requested: Option<Time>,
     /// How many [`FrameStats::interval`] are in `sums`.
@@ -192,12 +200,13 @@ struct FrameCounter {
 }
 
 impl FrameCounter {
-    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_requested: None, intervals: 0 };
+    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0 };
 
     fn draw_begins(&mut self, now: Time) {
-        let previous = self.draw_begin.replace(now);
-        if let (Some(previous), Some(requested)) = (previous, self.draw_requested.take())
-            && let Some(interval) = Self::interval(previous, requested, now)
+        let begin = self.draw_begin.replace(now);
+        let end = self.draw_end.take();
+        if let (Some(begin), Some(requested)) = (begin, self.draw_requested.take())
+            && let Some(interval) = Self::interval(begin, end.unwrap_or(begin), requested, now)
         {
             let sums = self.sums.get_or_insert_default();
             sums.interval = sums.interval + interval;
@@ -205,13 +214,13 @@ impl FrameCounter {
         }
     }
 
-    /// The time taken by a frame that begins `now`, `requested` by the app after the `previous` one began.
+    /// The time taken by a frame that begins `now`, `requested` by the app after the previous one began.
     ///
-    /// From the previous frame if it was asked right away (the app draws continuously), else from the request: the time
+    /// From the `begin` of the previous frame if it was asked before its `end`, or right after (the app draws continuously), else from the request: the time
     /// where the app had nothing to draw doesn't count. `None` if the frames were stopped (hidden tab, paused...).
-    fn interval(previous: Time, requested: Time, now: Time) -> Option<Duration> {
-        let continuous = (requested - previous).secs() < 1.0 / 60.0;
-        let interval = now - if continuous { previous } else { requested };
+    fn interval(begin: Time, end: Time, requested: Time, now: Time) -> Option<Duration> {
+        let continuous = (requested - end).secs() < 1.0 / 60.0;
+        let interval = now - if continuous { begin } else { requested };
         (interval.secs() < 1.0).then_some(interval)
     }
 
@@ -303,13 +312,15 @@ mod tests {
     #[test]
     fn only_the_frames_asked_by_the_app_have_an_interval() {
         let ms = |ms: float| Time::from_secs(ms / 1000.0);
-        let interval = |previous, requested, now| FrameCounter::interval(ms(previous), ms(requested), ms(now)).map(|time| time.millis().round() as i32);
+        let interval = |begin, end, requested, now| FrameCounter::interval(ms(begin), ms(end), ms(requested), ms(now)).map(|time| time.millis().round() as i32);
         // Asked at the end of the previous frame.
-        assert_eq!(interval(100.0, 105.0, 133.0), Some(33));
+        assert_eq!(interval(100.0, 106.0, 105.0, 133.0), Some(33));
+        // Even if it was long to draw.
+        assert_eq!(interval(100.0, 140.0, 139.0, 150.0), Some(50));
         // Nothing to draw for a while, then drawn at once.
-        assert_eq!(interval(100.0, 700.0, 710.0), Some(10));
+        assert_eq!(interval(100.0, 106.0, 700.0, 710.0), Some(10));
         // Hidden or paused.
-        assert_eq!(interval(100.0, 105.0, 5000.0), None);
+        assert_eq!(interval(100.0, 106.0, 105.0, 5000.0), None);
     }
 
     #[test]
