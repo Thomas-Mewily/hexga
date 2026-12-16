@@ -6,7 +6,7 @@
 Generates the website of the Hexga crates in `docs/`, and publishes it on GitHub Pages: https://thomas-mewily.github.io/hexga/
 
 It has a page per crate (readme, examples, dependencies), a page per example (its source, and the example running in the
-browser, its screenshot or its output), a search, and a dark / light theme.
+browser, its screenshot or its output; the console ones run in a terminal), a search, and a dark / light theme.
 
 ## Commands
 
@@ -43,7 +43,7 @@ cargo run -p hexga_website_generator --release -- --publish --force
 |---|---|
 | `CRATE...` | Only runs the examples of these crates, the others keep what was captured before. |
 | `--no-run` | Runs nothing: only writes the pages again (after changing a readme or the style). |
-| `--no-wasm` | Doesn't build the visual examples for the browser (faster). |
+| `--no-wasm` | Doesn't build the examples for the browser (faster). |
 | `--out DIR` | Writes the website elsewhere than `docs/`. |
 | `--publish` | Then pushes it to the `gh-pages` branch of GitHub, replacing it (see below). |
 | `--force` | With `--publish`: replaces the branch even if it is not a website published by the generator. |
@@ -51,6 +51,19 @@ cargo run -p hexga_website_generator --release -- --publish --force
 Building for the browser needs `wasm32-unknown-unknown` and `wasm-bindgen-cli` (see
 [`how_to_compile_for_web_wasm.md`](../experimental/hexga_engine/how_to_compile_for_web_wasm.md)). Without them, the
 visual examples only show their screenshot.
+
+## Console examples in the browser
+
+They need another target, `rustup target add wasm32-wasip1` (without it, the website only shows their output). The same program
+runs, without any change: `println!` (with the ANSI colors, `\r`...), `stdin`, `thread::sleep` / `Time::sleep`, the clocks and
+the files work. It can be paused at its next call to one of them (its clock stops too), and restarted.
+
+- It runs in a worker, with the part of WASI that `std` needs: [`src/console-worker.js`](src/console-worker.js).
+- To block it (`sleep`, `stdin`, pause), it sends a synchronous request that a service worker answers later:
+  [`src/console-sw.js`](src/console-sw.js). It needs `https` or `localhost`, and doesn't work in the private windows of Firefox.
+- The terminal is [`src/console.js`](src/console.js).
+- Its disk is in memory, with the files of the `examples` folder of the crate. It is empty again after a restart.
+- No threads, no process. An example that doesn't build for WASI only shows its output.
 
 ## Publishing
 

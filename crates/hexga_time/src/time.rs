@@ -67,6 +67,8 @@ pub trait ToTimeComposite {
 pub trait ThreadTimeSleep {
     /// Sleeps the current thread for this duration.
     ///
+    /// Panics on the web without WASI (`wasm32-unknown-unknown`): a page can't block.
+    ///
     /// Zero, negative, non-finite, or unrepresentably large durations do not sleep.
     fn sleep(&self);
 }
@@ -78,7 +80,6 @@ where
     fn sleep(&self) {
         let seconds: f64 = self.secs().cast_into();
         if let Ok(duration) = std::time::Duration::try_from_secs_f64(seconds) {
-            // TODO: what about wasm ?
             std::thread::sleep(duration);
         }
     }

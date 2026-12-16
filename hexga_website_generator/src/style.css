@@ -404,3 +404,6 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .alloc-stat .bytes { display: inline-block; width: 10ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--accent) }
 .alloc-stat .reallocs { display: inline-block; width: 7ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }
 .panel-check { display: inline-flex; align-items: center; gap: 4px; color: var(--text-soft); font-weight: 400; text-transform: none; letter-spacing: normal; font-size: 12px; cursor: pointer; white-space: nowrap }
+
+/* Not for a console example */
+.button[hidden] { display: none }

@@ -1,6 +1,7 @@
 //! The crates of the workspace and their examples, read with `cargo metadata`.
 use crate::Result;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -144,6 +145,26 @@ impl Example {
     pub fn browser_console(&self) -> bool {
         self.source.lines().any(|line| line.trim() == "// hexga-website: browser-console")
     }
+}
+
+/// The files next to the examples of a crate, except their code: from its folder, with `/`. On the website, a console example
+/// finds them on its disk.
+pub fn example_files(root: &Path, krate: &Crate) -> BTreeMap<String, Vec<u8>> {
+    fn add(dir: &Path, base: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
+        for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()) {
+            if path.is_dir() {
+                add(&path, base, files);
+            } else if path.extension().is_none_or(|ext| ext != "rs")
+                && let Ok(bytes) = std::fs::read(&path)
+            {
+                files.insert(relative(base, &path), bytes);
+            }
+        }
+    }
+    let mut files = BTreeMap::new();
+    let dir = root.join(&krate.rel_dir);
+    add(&dir.join("examples"), &dir, &mut files);
+    files
 }
 
 impl Workspace {

@@ -13,8 +13,9 @@ use crate::build_info::BuildInfo;
 use crate::config;
 use crate::graph;
 use crate::markdown::{escape, to_html, Links};
-use crate::run::{Capture, RunStatus, COVER, WASM_BG, WASM_JS};
+use crate::run::{Capture, RunStatus, CONSOLE_WASM, COVER, WASM_BG, WASM_JS};
 use crate::workspace::{format_count, source_without_module_doc, Crate, Dependency, Example, Workspace};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -68,15 +69,19 @@ pub struct ExampleView<'a> {
     pub capture: Capture,
     pub has_cover: bool,
     pub runs_in_browser: bool,
+    /// In a terminal (see [`console_page`]).
+    pub runs_as_console: bool,
 }
 
 impl<'a> ExampleView<'a> {
     pub fn load(example: &'a Example, dir: &Path) -> Self {
+        let runs_as_console = dir.join(CONSOLE_WASM).is_file();
         Self {
             example,
             capture: Capture::load(dir),
             has_cover: dir.join(COVER).is_file(),
-            runs_in_browser: dir.join(WASM_JS).is_file() && dir.join(WASM_BG).is_file(),
+            runs_in_browser: runs_as_console || (dir.join(WASM_JS).is_file() && dir.join(WASM_BG).is_file()),
+            runs_as_console,
         }
     }
 
@@ -549,6 +554,8 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         ("", "")
     };
     let (tools, run_actions) = run_actions;
+    // Everything a console example writes is in its terminal, and it has no profiler to ask.
+    let tools = if example_view.runs_as_console { tools.replace(r#"id="log-toggle""#, r#"id="log-toggle" hidden"#).replace(r#"id="profiler-toggle""#, r#"id="profiler-toggle" hidden"#) } else { tools.to_owned() };
     let mut body = format!(
         r##"<header class="topbar">
 <nav class="crumbs"><a href="../../../" target="_top">{site}</a><span>/</span><a href="../../" target="_top">{krate}</a><span>/</span><select id="example-select" aria-label="Example">{options}</select></nav>
@@ -787,6 +794,54 @@ pub fn run_page(example: &Example) -> String {
     )
 }
 
+/// The page that runs a console example in a terminal, shown in the example page (see `console.js`).
+///
+/// `files`: what it finds on its disk, from the folder of the crate.
+pub fn console_page(krate: &Crate, example: &Example, files: &BTreeMap<String, Vec<u8>>) -> String {
+    let version = &site().files_version;
+    format!(
+        r#"<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{name}</title>
+<style>
+  html, body {{ margin: 0; height: 100%; overflow: hidden }}
+  body {{ display: flex; flex-direction: column; background: #16181d; color: #d8dce4; font: 14px/1.5 "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace }}
+  #terminal {{ flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none }}
+  #terminal div {{ min-height: 1.5em }}
+  #input {{ width: 60%; min-width: 8em; padding: 0 4px; border: 0; border-bottom: 1px solid #a78bfa; outline: none; background: #7c3aed26; color: #fff; font: inherit }}
+  #bar {{ flex: none; display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 0 16px; border-top: 1px solid #2b2f38; color: #8b93a3; font: 13px system-ui, sans-serif }}
+  .waiting #bar {{ color: #c4a5ff }}
+  .failed #bar {{ color: #f48771 }}
+  #again {{ padding: 2px 10px; border: 1px solid #7c3aed; border-radius: 4px; background: none; color: #c4a5ff; font: inherit; cursor: pointer }}
+  #again:hover {{ background: #7c3aed; color: #fff }}
+  #paused {{ display: none; position: fixed; right: 8px; top: 8px; padding: 4px 10px; font: 600 12px system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: #7c3aed; cursor: pointer; user-select: none }}
+  #paused:hover {{ background: #8b4cf6 }}
+  .paused #paused {{ display: block }}
+</style>
+</head>
+<body>
+  <div id="paused" title="Click to resume">PAUSED ▶</div>
+  <div id="terminal" aria-live="polite"></div>
+  <div id="bar"><span id="status"></span><button id="again" hidden>Run again</button></div>
+  <script type="application/json" id="settings">{settings}</script>
+  <script src="../../../console.js?v={version}"></script>
+</body>
+</html>
+"#,
+        name = escape(&example.name),
+        settings = console_settings(&example.name, &krate.rel_dir, version, files),
+    )
+}
+
+/// What `console.js` reads, as JSON that can be in a `<script>`.
+fn console_settings(name: &str, crate_dir: &str, version: &str, files: &BTreeMap<String, Vec<u8>>) -> String {
+    let settings = serde_json::json!({ "name": name, "root": "../../../", "wasm": CONSOLE_WASM, "version": version, "crate_dir": crate_dir, "files": files });
+    settings.to_string().replace('<', "\\u003c")
+}
+
 /// The state of the whole website next to its title (`WIP BETA`, see [`config::SITE_STATUS`]).
 fn status_badge() -> String {
     if config::SITE_STATUS.is_empty() { String::new() } else { format!(r#" <span class="badge beta">{}</span>"#, escape(config::SITE_STATUS)) }
@@ -819,5 +874,14 @@ mod tests {
         assert!(page.contains("window.hexga_profiler_html = module.hexga_profiler_html"));
         assert!(page.contains("window.hexga_profiler_json = module.hexga_profiler_json"));
         assert!(page.contains("window.hexgaSetPaused = (pause)"));
+    }
+
+    #[test]
+    fn console_page_files_cannot_close_the_script() {
+        let files = BTreeMap::from([("examples/</script>.txt".to_owned(), vec![1, 2])]);
+        let settings = console_settings("name", "crates/hexga", "1", &files);
+        assert!(!settings.contains('<'));
+        let settings: serde_json::Value = serde_json::from_str(&settings).unwrap();
+        assert_eq!(settings["files"]["examples/</script>.txt"], serde_json::json!([1, 2]));
     }
 }

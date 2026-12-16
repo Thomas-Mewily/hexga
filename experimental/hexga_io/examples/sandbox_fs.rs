@@ -55,7 +55,11 @@ fn main() -> IoResult {
     println!("[global]   {}", text(&Fs.read_bytes("_tmp/sandbox/secret")?));
 
     // 4) The usual sandbox of a game: the `data` folder next to the exe
-    println!("[data]     {} (the root of `FsSandboxed::data()`)", PathBuf::data_dir()?.display());
+    match PathBuf::data_dir() {
+        Ok(data) => println!("[data]     {} (the root of `FsSandboxed::data()`)", data.display()),
+        // Ex: in the browser.
+        Err(error) => println!("[data]     no exe here: {error}"),
+    }
 
     // A sandbox is always valid, even if it points to nothing: then its operations fail.
     let missing = FsSandboxed::new(FsGlobal, IoSandboxPathBuf::new("_tmp/sandbox/missing".into()));

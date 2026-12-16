@@ -16,7 +16,8 @@ fn main() {
     });
     Profiler.event("log", "update complete");
     Profiler.scope_with(ZoneName::Borrowed("draw"), |_| {});
-    let timeline = std::env::temp_dir().join("hexga_profiler_events.html");
-    std::fs::write(&timeline, Profiler.to_timeline_html()).expect("write timeline");
+    let timeline = std::path::Path::new("_tmp/hexga_profiler_events.html");
+    std::fs::create_dir_all("_tmp").expect("create the folder");
+    std::fs::write(timeline, Profiler.to_timeline_html()).expect("write timeline");
     println!("timeline: {}", timeline.display());
 }

@@ -21,6 +21,19 @@ pub const CAPTURE: &str = "capture.json";
 /// The example built for the browser, in its folder: the JavaScript that loads it, and the program.
 pub const WASM_JS: &str = "example.js";
 pub const WASM_BG: &str = "example_bg.wasm";
+/// A console example built for the browser (see `console-worker.js`), in its folder.
+pub const CONSOLE_WASM: &str = "console.wasm";
+/// The target of the console examples: `println!`, `stdin`, `sleep` and the files of `std` work.
+const CONSOLE_TARGET: &str = "wasm32-wasip1";
+
+/// The examples to build for the browser.
+#[derive(Default)]
+pub struct BrowserExamples<'a> {
+    /// The visual ones, and the ones with their own entry point (see [`Example::browser_console`]).
+    pub visual: Vec<(&'a Crate, &'a Example)>,
+    /// The programs that only use the console.
+    pub console: Vec<(&'a Crate, &'a Example)>,
+}
 
 /// What an example did when it was run.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -61,25 +74,25 @@ pub fn example_dir(out: &Path, krate: &Crate, example: &Example) -> PathBuf {
     out.join(&krate.name).join("examples").join(&example.name)
 }
 
-/// Builds and runs all the examples of the crates. Returns examples that can run in a browser.
-pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path) -> Result<Vec<(&'a Crate, &'a Example)>> {
+/// Builds and runs all the examples of the crates. Returns the examples that can run in a browser.
+pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path) -> Result<BrowserExamples<'a>> {
     if crates.is_empty() {
-        return Ok(Vec::new());
+        return Ok(BrowserExamples::default());
     }
     println!("Building the examples of {} crate(s)...", crates.len());
     let mut args: Vec<String> = vec!["--examples".into()];
     for krate in crates {
         args.extend(["-p".into(), krate.name.clone()]);
     }
-    let built = cargo_build(&workspace.root, &args, None)?;
+    let built = cargo_build(&workspace.root, &args, &[])?;
 
     // All the examples run at the same time (see [`config::PARALLEL_EXAMPLES`]), each in its own process
     let examples: Vec<(&'a Crate, &'a Example)> = crates.iter().flat_map(|&krate| krate.examples.iter().map(move |example| (krate, example))).collect();
     println!("Running {} example(s)...", examples.len());
-    let results: Vec<Result<bool>> = pool()?.install(|| {
+    let results: Vec<Result<(bool, bool)>> = pool()?.install(|| {
         examples
             .par_iter()
-            .map(|&(krate, example)| -> Result<bool> {
+            .map(|&(krate, example)| -> Result<(bool, bool)> {
                 let dir = example_dir(out, krate, example);
                 std::fs::create_dir_all(&dir)?;
                 let cover = dir.join(COVER);
@@ -97,22 +110,88 @@ pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path)
                     }
                 };
                 capture.save(&dir)?;
-                let visual = cover.exists();
-                if !visual && !example.browser_console() {
+                let visual = cover.exists() || example.browser_console();
+                let console = !visual && capture.status != RunStatus::NotBuilt;
+                // What it is not anymore.
+                if !visual {
                     remove_wasm(&dir);
                 }
-                Ok(visual || example.browser_console())
+                if !console {
+                    let _ = std::fs::remove_file(dir.join(CONSOLE_WASM));
+                }
+                Ok((visual, console))
             })
             .collect()
     });
 
-    let mut browser = Vec::new();
+    let mut browser = BrowserExamples::default();
     for (&(krate, example), result) in examples.iter().zip(results) {
-        if result? {
-            browser.push((krate, example));
+        let (visual, console) = result?;
+        if visual {
+            browser.visual.push((krate, example));
+        }
+        if console {
+            browser.console.push((krate, example));
         }
     }
     Ok(browser)
+}
+
+/// The examples in groups that one `cargo build` can build: the ones with the same `key`, and without two examples with the
+/// same name (`--example` would be ambiguous: then one group per crate).
+fn batches<'a>(examples: &[(&'a Crate, &'a Example)], key: impl Fn(&Example) -> bool) -> Vec<Vec<(&'a Crate, &'a Example)>> {
+    let mut names: Vec<&str> = examples.iter().map(|(_, example)| example.name.as_str()).collect();
+    names.sort_unstable();
+    let unique = names.windows(2).all(|pair| pair[0] != pair[1]);
+    let mut batches: Vec<Vec<(&Crate, &Example)>> = Vec::new();
+    for &(krate, example) in examples {
+        match batches.iter_mut().find(|list| key(list[0].1) == key(example) && (unique || list[0].0.name == krate.name)) {
+            Some(list) => list.push((krate, example)),
+            None => batches.push(vec![(krate, example)]),
+        }
+    }
+    batches
+}
+
+/// The arguments of `cargo build` for a batch, for the browser.
+fn batch_args(batch: &[(&Crate, &Example)], target: &str) -> Vec<String> {
+    // Release: the debug `.wasm` is much bigger and slower. Its path is the one cargo gives (`target/<target>/release/examples/`)
+    let mut args: Vec<String> = ["--release", "--target", target].map(String::from).into();
+    let mut packages: Vec<&str> = batch.iter().map(|(krate, _)| krate.name.as_str()).collect();
+    packages.dedup();
+    for package in packages {
+        args.extend(["-p".into(), package.to_owned()]);
+    }
+    for (_, example) in batch {
+        args.extend(["--example".into(), example.name.clone()]);
+    }
+    args
+}
+
+/// Builds the console examples for the browser, in their folder: the same programs, without any change to them.
+pub fn build_console(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &Path) -> Result {
+    if examples.is_empty() {
+        return Ok(());
+    }
+    let installed = Command::new("rustup").args(["target", "list", "--installed"]).output();
+    // Without rustup, the target can be installed in another way: cargo says if it is not.
+    if installed.is_ok_and(|output| output.status.success() && !String::from_utf8_lossy(&output.stdout).lines().any(|line| line.trim() == CONSOLE_TARGET)) {
+        eprintln!("warning: the console examples won't run in the browser: `rustup target add {CONSOLE_TARGET}`");
+        return Ok(());
+    }
+    for batch in batches(examples, |_| true) {
+        println!("Building {} console example(s) for the browser...", batch.len());
+        let built = cargo_build(&workspace.root, &batch_args(&batch, CONSOLE_TARGET), &[("CARGO_PROFILE_RELEASE_STRIP", "symbols".to_owned())])?;
+        for (krate, example) in batch {
+            let to = example_dir(out, krate, example).join(CONSOLE_WASM);
+            let _ = std::fs::remove_file(&to);
+            match built.get(&example.src_path).and_then(Artifact::wasm) {
+                Some(wasm) => drop(std::fs::copy(wasm, &to)?),
+                None => println!("Not built for the browser: {} / {}", krate.name, example.name),
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Builds visual and interactive console examples for the browser, in their folder.
@@ -125,42 +204,14 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
         return Ok(());
     }
 
-    // One `cargo build` for all the crates (cargo builds in parallel), unless two of them have an example with the same
-    // name: `--example` would be ambiguous, so one per crate.
-    let mut names: Vec<&str> = examples.iter().map(|(_, example)| example.name.as_str()).collect();
-    names.sort_unstable();
-    let unique = names.windows(2).all(|pair| pair[0] != pair[1]);
     // The examples without their own `#[global_allocator]` get `AllocDebug` (see `HEXGA_GLOBAL_ALLOCATOR` in `hexga_core`),
     // for the allocation statistics of the page: built apart from the others (another `RUSTFLAGS`).
     let own_allocator = |example: &Example| example.source.contains("#[global_allocator]");
-    let groups = [true, false].map(|own| examples.iter().copied().filter(|(_, example)| own_allocator(example) == own).collect::<Vec<_>>());
-    let batches: Vec<Vec<(&Crate, &Example)>> = if unique {
-        groups.into_iter().filter(|group| !group.is_empty()).collect()
-    } else {
-        let mut by_crate: Vec<Vec<(&Crate, &Example)>> = Vec::new();
-        for &(krate, example) in examples {
-            match by_crate.iter_mut().find(|list| list[0].0.name == krate.name && own_allocator(list[0].1) == own_allocator(example)) {
-                Some(list) => list.push((krate, example)),
-                None => by_crate.push(vec![(krate, example)]),
-            }
-        }
-        by_crate
-    };
-
-    for batch in batches {
+    for batch in batches(examples, own_allocator) {
         println!("Building {} example(s) for the browser...", batch.len());
-        // Release: the debug `.wasm` is much bigger and slower. Its path is the one cargo gives (`target/wasm32-unknown-unknown/release/examples/`)
-        let mut args: Vec<String> = ["--release", "--target", "wasm32-unknown-unknown"].map(String::from).into();
-        let mut packages: Vec<&str> = batch.iter().map(|(krate, _)| krate.name.as_str()).collect();
-        packages.dedup();
-        for package in packages {
-            args.extend(["-p".into(), package.to_owned()]);
-        }
-        for (_, example) in &batch {
-            args.extend(["--example".into(), example.name.clone()]);
-        }
-        let debug_allocator = (!own_allocator(batch[0].1)).then_some("--cfg hexga_global_alloc_debug");
-        let built = cargo_build(&workspace.root, &args, debug_allocator)?;
+        // Added to the `RUSTFLAGS` of the user.
+        let rustflags = (!own_allocator(batch[0].1)).then(|| ("RUSTFLAGS", format!("{} --cfg hexga_global_alloc_debug", std::env::var("RUSTFLAGS").unwrap_or_default()).trim().to_owned()));
+        let built = cargo_build(&workspace.root, &batch_args(&batch, "wasm32-unknown-unknown"), rustflags.as_slice())?;
 
         // `wasm-bindgen` of each example, in parallel
         let results: Vec<Result> = pool()?.install(|| {
@@ -169,7 +220,7 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
                 .map(|&(krate, example)| -> Result {
                     let dir = example_dir(out, krate, example);
                     remove_wasm(&dir);
-                    let wasm = built.get(&example.src_path).and_then(|artifact| artifact.filenames.iter().find(|file| file.extension().is_some_and(|ext| ext == "wasm")));
+                    let wasm = built.get(&example.src_path).and_then(Artifact::wasm);
                     let Some(wasm) = wasm else {
                         println!("Not built for the browser: {} / {}", krate.name, example.name);
                         return Ok(());
@@ -208,16 +259,17 @@ struct Artifact {
     filenames: Vec<PathBuf>,
 }
 
-/// `cargo build`, going on after errors. The examples built, by their source.
-/// `rustflags`: added to the ones of `RUSTFLAGS`.
-fn cargo_build(root: &Path, args: &[String], rustflags: Option<&str>) -> Result<HashMap<PathBuf, Artifact>> {
-    let mut command = Command::new(cargo());
-    if let Some(flags) = rustflags {
-        let existing = std::env::var("RUSTFLAGS").unwrap_or_default();
-        command.env("RUSTFLAGS", format!("{existing} {flags}").trim());
+impl Artifact {
+    fn wasm(&self) -> Option<&PathBuf> {
+        self.filenames.iter().find(|file| file.extension().is_some_and(|ext| ext == "wasm"))
     }
-    let mut child = command
+}
+
+/// `cargo build`, going on after errors. The examples built, by their source.
+fn cargo_build(root: &Path, args: &[String], env: &[(&str, String)]) -> Result<HashMap<PathBuf, Artifact>> {
+    let mut child = Command::new(cargo())
         .current_dir(root)
+        .envs(env.iter().map(|(key, value)| (*key, value)))
         .arg("build")
         .args(args)
         .args(["--keep-going", "--message-format=json-render-diagnostics"])

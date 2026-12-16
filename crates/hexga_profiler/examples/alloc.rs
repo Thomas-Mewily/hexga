@@ -5,7 +5,8 @@ use hexga_core::allocation::{AllocDebug, AllocTrackBytes, Memory};
 static ALLOCATOR: AllocDebug = AllocTrackBytes::new(std::alloc::System);
 
 fn main() {
-    let values = vec![1_u8; 128];
+    // Not optimized out, in release.
+    let values = std::hint::black_box(vec![1_u8; 128]);
     println!(
         "{} allocations, {} bytes in total, {} allocations and {} bytes active ({} bytes in `values`)",
         Memory.total_allocations(),

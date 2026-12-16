@@ -5,7 +5,7 @@
 //!
 //! CRATE...    Only runs the examples of these crates: the others keep what was captured before.
 //! --no-run    Runs no example: only writes the pages again, with what was captured before.
-//! --no-wasm   Doesn't build the visual examples for the browser (faster).
+//! --no-wasm   Doesn't build the examples for the browser (faster).
 //! --out DIR   Where to write the website, from the root of the workspace (default: `docs`).
 //! --publish   Then pushes it to the branch `gh-pages` of GitHub, replacing it (see [`publish`]).
 //! --force     With --publish: replaces the branch even if it is not a website published by this generator.
@@ -81,7 +81,8 @@ fn main() -> Result {
         }
         let browser = run::run_examples(&workspace, &to_run, &out)?;
         if args.wasm {
-            run::build_wasm(&workspace, &browser, &out)?;
+            run::build_wasm(&workspace, &browser.visual, &out)?;
+            run::build_console(&workspace, &browser.console, &out)?;
         }
     }
 
@@ -120,7 +121,11 @@ fn write_site(workspace: &Workspace, out: &Path) -> Result {
         .replace("{generator}", &workspace.source_url("hexga_website_generator"));
     std::fs::write(out.join("README.md"), readme)?;
     let (style, script, search_index) = (include_str!("style.css"), include_str!("site.js"), html::search_index(workspace));
-    html::set_site(html::Site::new(workspace, &[style, script, &search_index]));
+    let console = [("console.js", include_str!("console.js")), ("console-worker.js", include_str!("console-worker.js")), ("console-sw.js", include_str!("console-sw.js"))];
+    html::set_site(html::Site::new(workspace, &[style, script, &search_index, console[0].1, console[1].1]));
+    for (name, content) in console {
+        std::fs::write(out.join(name), content)?;
+    }
     std::fs::write(out.join("favicon.svg"), html::FAVICON)?;
     std::fs::write(out.join("style.css"), style)?;
     std::fs::write(out.join("site.js"), script)?;
@@ -141,7 +146,9 @@ fn write_site(workspace: &Workspace, out: &Path) -> Result {
             std::fs::create_dir_all(&dir)?;
             std::fs::write(dir.join("index.html"), html::example_page(workspace, view, example_view))?;
             let run_page = dir.join("run.html");
-            if example_view.runs_in_browser {
+            if example_view.runs_as_console {
+                std::fs::write(run_page, html::console_page(view.krate, example_view.example, &workspace::example_files(&workspace.root, view.krate)))?;
+            } else if example_view.runs_in_browser {
                 std::fs::write(run_page, html::run_page(example_view.example))?;
             } else {
                 let _ = std::fs::remove_file(run_page);

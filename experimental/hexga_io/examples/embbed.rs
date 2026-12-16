@@ -9,11 +9,11 @@ fn main() {
     // What a game does: on the web, write the assets where they are on the disk. Elsewhere this is not compiled,
     // nothing is embedded, and the files are read from the disk.
     // (`cargo run` starts in the folder of the workspace: go to the one of the crate)
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     Fs.cd(env!("CARGO_MANIFEST_DIR")).unwrap();
     wasm_embbed_dir!("examples/embedded");
     let hello = Fs.read_bytes_at("examples/embedded/hello.txt").unwrap();
-    println!("from {}: {:?}", if cfg!(target_arch = "wasm32") { "memory" } else { "the disk" }, text(&hello));
+    println!("from {}: {:?}", if cfg!(all(target_arch = "wasm32", target_os = "unknown")) { "memory" } else { "the disk" }, text(&hello));
 
     // The same thing in an in memory file system, on every platform
     Fs.scope_fs(FileSystem::new(FsMemory::default()), || {
