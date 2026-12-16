@@ -204,12 +204,10 @@ impl<T, const ROW: usize> From<Vector<T, ROW>> for Matrix<T, ROW, 1> {
         Self::from_vector(value)
     }
 }
-impl<T, const ROW: usize> From<Matrix<T, ROW, 1>> for Vector<T, ROW>
-where
-    Vector<T, ROW>: Default,
-{
-    fn from(mut value: Matrix<T, ROW, 1>) -> Self {
-        std::mem::take(&mut value.columns[0])
+impl<T, const ROW: usize> From<Matrix<T, ROW, 1>> for Vector<T, ROW> {
+    fn from(value: Matrix<T, ROW, 1>) -> Self {
+        let [column] = value.columns.to_array();
+        column
     }
 }
 
@@ -1191,6 +1189,83 @@ where
     }
 }
 
+/// The exact sine of `turns` times 90°.
+fn quarter_turns_sin<T: Zero + One + MinusOne>(turns: int) -> T {
+    match turns.rem_euclid(4) {
+        1 => T::ONE,
+        3 => T::MINUS_ONE,
+        _ => T::ZERO,
+    }
+}
+/// The exact cosine of `turns` times 90°.
+fn quarter_turns_cos<T: Zero + One + MinusOne>(turns: int) -> T {
+    match turns.rem_euclid(4) {
+        0 => T::ONE,
+        2 => T::MINUS_ONE,
+        _ => T::ZERO,
+    }
+}
+
+impl<T, const N: usize> MatrixSquare<T, N>
+where
+    Self: HaveZ<Vector<T, N>>,
+    T: Copy + Zero + One + MinusOne,
+{
+    /// A rotation of `turns` times 90° around X, exact for any signed number (integers too). One turn sends Y to Z.
+    ///
+    /// Same direction as [`Self::from_rotation_x`]. Negative turns go the other way, and 4 turns are the identity.
+    pub fn from_quarter_turns_x(turns: int) -> Self {
+        let mut r = Self::IDENTITY;
+
+        r[Self::Y_INDEX][Self::Y_INDEX] = quarter_turns_cos(turns);
+        r[Self::Y_INDEX][Self::Z_INDEX] = quarter_turns_sin(turns);
+        r[Self::Z_INDEX][Self::Y_INDEX] = quarter_turns_sin(turns.wrapping_neg());
+        r[Self::Z_INDEX][Self::Z_INDEX] = quarter_turns_cos(turns);
+        r
+    }
+
+    /// A rotation of `turns` times 90° around Y, exact for any signed number (integers too). One turn sends Z to X.
+    ///
+    /// Same direction as [`Self::from_rotation_y`]. Negative turns go the other way, and 4 turns are the identity.
+    pub fn from_quarter_turns_y(turns: int) -> Self {
+        let mut r = Self::IDENTITY;
+
+        r[Self::Z_INDEX][Self::Z_INDEX] = quarter_turns_cos(turns);
+        r[Self::Z_INDEX][Self::X_INDEX] = quarter_turns_sin(turns);
+        r[Self::X_INDEX][Self::Z_INDEX] = quarter_turns_sin(turns.wrapping_neg());
+        r[Self::X_INDEX][Self::X_INDEX] = quarter_turns_cos(turns);
+        r
+    }
+}
+
+impl<T, const N: usize> MatrixSquare<T, N>
+where
+    Self: HaveY<Vector<T, N>>,
+    T: Copy + Zero + One + MinusOne,
+{
+    /// A rotation of `turns` times 90° around Z, exact for any signed number (integers too). One turn sends X to Y.
+    ///
+    /// Same direction as [`Self::from_rotation_z`]. Negative turns go the other way, and 4 turns are the identity.
+    ///
+    /// ```
+    /// use hexga_math::prelude::*;
+    ///
+    /// // A 2D transform on a grid: a quarter turn, then a translation.
+    /// let transform = Matrix3::<int>::from_translation(vec3i(10, 0, 0)) * Matrix3::<int>::from_quarter_turns_z(1);
+    /// assert_eq!(transform.transform_point(vec2i(2, 1)), vec2i(9, 2));
+    /// assert_eq!(transform.transform_vector(vec2i(2, 1)), vec2i(-1, 2));
+    /// ```
+    pub fn from_quarter_turns_z(turns: int) -> Self {
+        let mut r = Self::IDENTITY;
+
+        r[Self::X_INDEX][Self::X_INDEX] = quarter_turns_cos(turns);
+        r[Self::X_INDEX][Self::Y_INDEX] = quarter_turns_sin(turns);
+        r[Self::Y_INDEX][Self::X_INDEX] = quarter_turns_sin(turns.wrapping_neg());
+        r[Self::Y_INDEX][Self::Y_INDEX] = quarter_turns_cos(turns);
+        r
+    }
+}
+
 impl<T, const N: usize> MatrixSquare<T, N>
 where
     Self: HaveZ<Vector<T, N>> + One,
@@ -1573,5 +1648,46 @@ mod test_matrix {
 
         // (A * B)^T = B^T * A^T = B * A (since both are symmetric)
         assert_eq!((a * b).transpose(), b * a);
+    }
+}
+
+#[cfg(test)]
+mod quarter_turns_tests {
+    use super::*;
+
+    #[test]
+    fn integers_are_exact() {
+        type M = Matrix3<i32>;
+        let (x, y, z) = (vector3(1, 0, 0), vector3(0, 1, 0), vector3(0, 0, 1));
+        assert_eq!(M::from_quarter_turns_x(1) * y, z);
+        assert_eq!(M::from_quarter_turns_y(1) * z, x);
+        assert_eq!(M::from_quarter_turns_z(1) * x, y);
+        assert_eq!(M::from_quarter_turns_z(-1) * y, x);
+        for f in [M::from_quarter_turns_x, M::from_quarter_turns_y, M::from_quarter_turns_z] {
+            assert_eq!(f(4), M::IDENTITY);
+            assert_eq!(f(1) * f(-1), M::IDENTITY);
+            assert_eq!(f(1) * f(1), f(2));
+            assert_eq!(f(-1), f(3));
+            assert_eq!(f(i32::MIN), M::IDENTITY);
+        }
+    }
+
+    #[test]
+    fn same_as_the_rotations_by_an_angle() {
+        type M = Matrix4<f64>;
+        for turns in -5..=5 {
+            let angle = AngleOf::from_degree(90. * turns as f64);
+            for (exact, rotation) in [
+                (M::from_quarter_turns_x(turns), M::from_rotation_x(angle)),
+                (M::from_quarter_turns_y(turns), M::from_rotation_y(angle)),
+                (M::from_quarter_turns_z(turns), M::from_rotation_z(angle)),
+            ] {
+                for column in 0..4 {
+                    for row in 0..4 {
+                        assert!((exact[column][row] - rotation[column][row]).abs() < 1e-9, "{turns} turns");
+                    }
+                }
+            }
+        }
     }
 }

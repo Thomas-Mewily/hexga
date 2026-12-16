@@ -40,38 +40,20 @@ async fn main() {
     let actor = world.float_mut().insert(rect2(4.1, 3.1, 0.8, 0.8), Actor).unwrap();
     world.translate(vec2i(4, 3), vec2(4., 3.));
 
+    // One cell per press, not per frame.
+    let mut world_keys = DpadAction::arrows();
+    for key in [&mut world_keys.up, &mut world_keys.down, &mut world_keys.left, &mut world_keys.right] {
+        key.toggle = ButtonToggle::Toggle;
+    }
+    let actor_keys = DpadAction::wasd();
+
     loop {
         let frame = AppLoop.next_frame().await;
-        let mut shift = vec2i(0, 0);
-        if Input.is_pressed(KeyCode::Left) {
-            shift.x -= 1;
-        }
-        if Input.is_pressed(KeyCode::Right) {
-            shift.x += 1;
-        }
-        if Input.is_pressed(KeyCode::Down) {
-            shift.y -= 1;
-        }
-        if Input.is_pressed(KeyCode::Up) {
-            shift.y += 1;
-        }
-        world.translate_integer(shift);
+        world.translate_integer(Input.direction_int(world_keys));
 
-        let mut velocity = vec2(0., 0.);
-        if Input.is_down(KeyCode::A) {
-            velocity.x -= 1.;
-        }
-        if Input.is_down(KeyCode::D) {
-            velocity.x += 1.;
-        }
-        if Input.is_down(KeyCode::S) {
-            velocity.y -= 1.;
-        }
-        if Input.is_down(KeyCode::W) {
-            velocity.y += 1.;
-        }
+        let velocity = Input.direction_float(actor_keys) * 4.;
         let rect = world.float().rect(actor).unwrap();
-        let next = Rect2::new(rect.pos + velocity * frame.dt.secs().min(0.1) * 4., rect.size);
+        let next = Rect2::new(rect.pos + velocity * frame.dt.secs().min(0.1), rect.size);
         world.float_mut().move_to(actor, next).unwrap();
 
         DrawQuad::new(Rect2::NDC, Color::rgb(0.08, 0.09, 0.13)).draw();

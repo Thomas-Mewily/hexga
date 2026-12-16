@@ -6,7 +6,7 @@ pub mod prelude {
     pub use super::{DpadAction, DpadActions, KeyAction, KeyActions, MouseAction, MouseActions};
 }
 pub mod traits {
-    pub use super::KeyActionsCommon;
+    pub use super::{InputDirection, KeyActionsCommon};
     pub use hexga_utils::control::{KeyDpadPreset, KeyDpadPresets};
 }
 
@@ -19,6 +19,45 @@ pub type MouseActions = ButtonActions<MouseAction>;
 pub type DpadAction = Dpad<KeyAction>;
 /// The keys of 4 directions, a primary and a secondary one. By default the arrows or `WASD` (see [`KeyDpadPresets`]).
 pub type DpadActions = Dpad<KeyActions>;
+
+/// The direction asked by the player: `x` to the right and `y` up. Opposite directions cancel each other.
+///
+/// Implemented both ways, by an input with a [`Dpad`] and by a [`Dpad`] with an input:
+///
+/// ```ignore
+/// player.pos += Input.direction_float(DpadAction::wasd()) * speed * dt;
+/// cursor += dpad.direction_int(Input);
+/// ```
+pub trait InputDirection<Other>: Sized {
+    /// Each axis is `-1`, `0` or `1`. Ex: to move on a grid.
+    fn direction_int(&self, other: Other) -> Vec2i;
+    /// The same as [`Self::direction_int`] in float. Not normalized: a diagonal is longer than `1`.
+    fn direction_float(&self, other: Other) -> Vec2 {
+        self.direction_int(other).to_float()
+    }
+}
+impl<T: Requestable<Ctx>, Ctx: ?Sized> InputDirection<&Ctx> for Dpad<T> {
+    fn direction_int(&self, input: &Ctx) -> Vec2i {
+        let axis = |positive: &T, negative: &T| positive.is_requested_in(input) as int - negative.is_requested_in(input) as int;
+        vec2i(axis(&self.right, &self.left), axis(&self.up, &self.down))
+    }
+}
+impl<T: Requestable<Self>> InputDirection<&Dpad<T>> for InputState {
+    fn direction_int(&self, dpad: &Dpad<T>) -> Vec2i {
+        dpad.direction_int(self)
+    }
+    fn direction_float(&self, dpad: &Dpad<T>) -> Vec2 {
+        dpad.direction_float(self)
+    }
+}
+impl<T: Requestable<Self>> InputDirection<Dpad<T>> for InputState {
+    fn direction_int(&self, dpad: Dpad<T>) -> Vec2i {
+        dpad.direction_int(self)
+    }
+    fn direction_float(&self, dpad: Dpad<T>) -> Vec2 {
+        dpad.direction_float(self)
+    }
+}
 
 /// Common keyboard actions: `KeyActions::shift()`, `Dpad::arrows_wasd()`...
 pub trait KeyActionsCommon: Sized {
@@ -118,6 +157,40 @@ impl ButtonActionInput<MouseButton> for InputState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dpad_direction() {
+        struct Down(&'static [KeyCode]);
+        impl ButtonActionInput<KeyCode> for Down {
+            fn button_evolution(&self, button: KeyCode, _: ButtonRepeat) -> ButtonEvolution {
+                let state = ButtonState::from(self.0.contains(&button));
+                PreviousValue::new(state, state)
+            }
+        }
+        let dpad = DpadActions::arrows_wasd();
+        assert_eq!(dpad.direction_int(&Down(&[])), vec2i(0, 0));
+        assert_eq!(dpad.direction_int(&Down(&[KeyCode::Right, KeyCode::W])), vec2i(1, 1));
+        assert_eq!(dpad.direction_int(&Down(&[KeyCode::A, KeyCode::Down])), vec2i(-1, -1));
+        assert_eq!(dpad.direction_int(&Down(&[KeyCode::Left, KeyCode::Right])), vec2i(0, 0));
+
+        assert_eq!(dpad.direction_float(&Down(&[])), vec2(0., 0.));
+        assert_eq!(dpad.direction_float(&Down(&[KeyCode::A])), vec2(-1., 0.));
+        assert_eq!(dpad.direction_float(&Down(&[KeyCode::Right, KeyCode::W])), vec2(1., 1.));
+
+        let mut input = InputState::default();
+        input.keyboard.handle_event(&KeyEvent {
+            code: KeyCode::D,
+            state: KeyState::Down,
+            modifiers: KeyModifiersFlags::EMPTY,
+            repeat: KeyRepeat::NotRepeated,
+            key: Key::Unknow(KeyNative::Unknow),
+            location: KeyLocation::Unknow,
+            text: None,
+        });
+        assert_eq!(input.direction_int(&dpad), vec2i(1, 0));
+        assert_eq!(input.direction_int(dpad), dpad.direction_int(&input));
+        assert_eq!(input.direction_int(DpadAction::arrows()), vec2i(0, 0));
+    }
 
     #[test]
     fn dpad_presets_and_defaults() {

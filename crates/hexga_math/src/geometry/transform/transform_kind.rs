@@ -138,7 +138,8 @@ macro_rules! matrix_transforms {
                 type Matrix = MatrixSquare<T, $size>;
             }
 
-            impl<T: Float> TransformPoint<T, $dimension> for MatrixSquare<T, $size> {
+            /// Any number, ex: integers for a grid.
+            impl<T: NumericIdentity> TransformPoint<T, $dimension> for MatrixSquare<T, $size> {
                 fn transform_point(&self, point: Vector<T, $dimension>) -> Vector<T, $dimension> {
                     (*self).transform_position(point)
                 }

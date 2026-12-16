@@ -962,11 +962,3 @@ impl<T> AxisBinding<T> {
         self.positive.is_requested_in(context) as i8 - self.negative.is_requested_in(context) as i8
     }
 }
-impl<T> Dpad<T> {
-    /// Horizontal and vertical movement, with positive vertical pointing up.
-    pub fn axes_in<C: ?Sized>(&self, context: &C) -> [i8; 2]
-    where T: Requestable<C> {
-        [self.right.is_requested_in(context) as i8 - self.left.is_requested_in(context) as i8,
-         self.up.is_requested_in(context) as i8 - self.down.is_requested_in(context) as i8]
-    }
-}

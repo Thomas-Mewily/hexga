@@ -23,11 +23,9 @@ impl Default for CameraBindings {
 }
 impl CameraBindings {
     fn movement(&self) -> Vec3 {
-        let [x, z] = self.movement.axes_in(&Input);
-        let y = self.vertical.value_in(&Input);
-        let v = vec3(x as float, y as float, z as float);
-        let length = (v.x * v.x + v.y * v.y + v.z * v.z).sqrt();
-        if length > 1.0 { v / length } else { v }
+        let horizontal = self.movement.direction_float(Input);
+        let vertical = self.vertical.value_in(&Input) as float;
+        vec3(horizontal.x, vertical, horizontal.y).normalized()
     }
     fn drag_delta(&self) -> Vec2 {
         if Input.is_mouse_inside() && Input.is_down(self.drag) && !Input.is_pressed(self.drag) {

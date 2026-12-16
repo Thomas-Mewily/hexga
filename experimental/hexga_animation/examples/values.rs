@@ -126,9 +126,9 @@ async fn main() {
             stack.push(pop());
         }
         // `x` to the right, `y` up.
-        let [x, y] = directions.axes_in(&Input);
-        if x != 0 || y != 0 {
-            let next = target + vec2(x as float, y as float) * 0.1;
+        let direction = directions.direction_int(Input);
+        if direction != Vec2i::ZERO {
+            let next = target + direction.to_float() * 0.1;
             let next = vec2(next.x.clamp(0.35, 0.85), next.y.clamp(-0.85, -0.35));
             queue.push(move_to(target, next));
             target = next;

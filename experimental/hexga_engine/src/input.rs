@@ -69,6 +69,32 @@ pub trait InputRequestable: Requestable<Input> {
 }
 impl<T: Requestable<Input> + ?Sized> InputRequestable for T {}
 
+impl<T: Requestable<Self>> InputDirection<&Dpad<T>> for Input {
+    fn direction_int(&self, dpad: &Dpad<T>) -> Vec2i {
+        dpad.direction_int(self)
+    }
+    fn direction_float(&self, dpad: &Dpad<T>) -> Vec2 {
+        dpad.direction_float(self)
+    }
+}
+impl<T: Requestable<Self>> InputDirection<Dpad<T>> for Input {
+    fn direction_int(&self, dpad: Dpad<T>) -> Vec2i {
+        dpad.direction_int(self)
+    }
+    fn direction_float(&self, dpad: Dpad<T>) -> Vec2 {
+        dpad.direction_float(self)
+    }
+}
+/// `dpad.direction_int(Input)`, without the `&`.
+impl<T: Requestable<Input>> InputDirection<Input> for Dpad<T> {
+    fn direction_int(&self, input: Input) -> Vec2i {
+        self.direction_int(&input)
+    }
+    fn direction_float(&self, input: Input) -> Vec2 {
+        self.direction_float(&input)
+    }
+}
+
 impl MouseInput for Input {
     fn mouse_pos(&self) -> Vec2 {
         INPUT.get_mut().mouse_pos()
@@ -93,4 +119,27 @@ pub mod prelude {
 pub mod traits {
     pub use super::InputRequestable;
     pub use crate::event_loop::input::traits::*;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Requested or not, whatever the input is.
+    struct Fixed(bool);
+    impl Requestable<Input> for Fixed {
+        type Item = Self;
+        fn requested_by_in(&self, _: &Input) -> Option<&Self> {
+            self.0.then_some(self)
+        }
+    }
+
+    #[test]
+    fn direction_from_the_input_or_the_dpad() {
+        let dpad = Dpad { up: Fixed(false), down: Fixed(true), left: Fixed(false), right: Fixed(false) };
+        assert_eq!(dpad.direction_int(Input), vec2i(0, -1));
+        assert_eq!(dpad.direction_int(&Input), vec2i(0, -1));
+        assert_eq!(Input.direction_int(&dpad), vec2i(0, -1));
+        assert_eq!(Input.direction_float(dpad), vec2(0., -1.));
+    }
 }
