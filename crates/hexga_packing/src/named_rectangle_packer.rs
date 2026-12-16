@@ -1,4 +1,5 @@
 use hexga_generational::gen_map::GenHashMap;
+use hexga_generational::gen_id::GenID;
 use hexga_math::prelude::*;
 use std::borrow::Borrow;
 use std::hash::Hash;
@@ -59,5 +60,44 @@ where
 
     fn index(&self, name: &str) -> &Self::Output {
         self.get(name).expect("unknown region name")
+    }
+}
+
+impl<S, V, T: Number> NamedRectanglePacker<S, V, T, 2>
+where
+    S: Clone + Eq + Hash + Deref<Target = str> + Borrow<str>,
+    V: GetRectangle<T, 2> + SetRectangle<T, 2>,
+{
+    /// Places a value in the first free position found at an existing rectangle edge.
+    pub fn allocate(&mut self, name: S, mut value: V) -> Result<GenID<V>, V> {
+        if self.regions.get(name.deref()).is_some() {
+            return Err(value);
+        }
+        let size = value.size();
+        if size.x <= T::ZERO || size.y <= T::ZERO {
+            return Err(value);
+        }
+        let x_positions = std::iter::once(self.rectangle.pos.x)
+            .chain(self.regions.values().map(|region| region.pos().x + region.size().x))
+            .collect::<Vec<_>>();
+        let y_positions = std::iter::once(self.rectangle.pos.y)
+            .chain(self.regions.values().map(|region| region.pos().y + region.size().y))
+            .collect::<Vec<_>>();
+        for y in y_positions {
+            for &x in &x_positions {
+                let rect = RectOf::new(Vector([x, y]), size);
+                if !self.rectangle.is_rect_inside(rect) {
+                    continue;
+                }
+                if self.regions.values().any(|other| other.rect().intersect(rect).is_some()) {
+                    continue;
+                }
+                if !value.set_rect(rect) {
+                    continue;
+                }
+                return Ok(self.regions.insert(name, value).0);
+            }
+        }
+        Err(value)
     }
 }

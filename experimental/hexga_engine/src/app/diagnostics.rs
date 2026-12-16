@@ -117,7 +117,7 @@ impl ProfilerEngineExtension for Profiler {
 }
 
 /// The time between two refreshes of the screen of the window (60 Hz if unknown).
-fn frame_budget() -> Time {
+pub(super) fn frame_budget() -> Time {
     let millihertz = WINDOW.try_get_mut().ok().and_then(|window| window.current_monitor()).and_then(|monitor| monitor.refresh_rate_millihertz());
     Time::from_secs(1000.0 / millihertz.filter(|&rate| rate > 0).unwrap_or(60_000) as float)
 }

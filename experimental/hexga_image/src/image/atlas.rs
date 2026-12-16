@@ -8,7 +8,7 @@ use std::hash::Hash;
 use std::ops::Deref;
 
 pub(crate) mod prelude {
-    pub use super::{ImageAtlas, ImageAtlasIndex, ImagePortion};
+    pub use super::{ImageAtlas, ImageAtlasIndex};
 }
 
 /// A region by name or by its stable generational ID.
@@ -37,8 +37,7 @@ impl<'a, V> From<GenID<V>> for ImageAtlasIndex<'a, V> {
 
 /// Images packed in a single image (a texture atlas, a sprite sheet...): each one is a named region of [`Self::image`].
 ///
-/// A [`FileIndexed`] file, saved as two files with the same name: the image (`texture.png`) and its regions (`texture.ron`,
-/// `{"grass": ((0, 0), (16, 16))}`). The path of a region is `texture/grass` (see [`ImagePortion`]).
+/// Saved as two files with the same name: the image (`texture.png`) and its regions (`texture.ron`).
 #[derive(Clone, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ImageAtlas<S: Clone + Eq + Hash = String, V: GetRectangle<int, 2> + SetRectangle<int, 2> = Rect2i> {
@@ -56,13 +55,6 @@ where
         Self { image: Image::default(), regions: NamedRectanglePacker::default() }
     }
 }
-
-/// An image found with a path: its own image file (`texture/grass.png`), or a region of an [`ImageAtlas`] (`texture.png`
-/// and `texture.ron`), with the same path (see [`Portion`]).
-///
-/// Saved where it was found. In an atlas, it can be smaller than its region (the region shrinks), not bigger: the images
-/// are not packed again.
-pub type ImagePortion = Portion<ImageAtlas, String, Image>;
 
 /// The file of the regions of an atlas (`texture.ron`).
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(transparent))]
@@ -129,6 +121,22 @@ where
     S: Clone + Eq + Hash + Deref<Target = str> + std::borrow::Borrow<str>,
     V: GetRectangle<int, 2> + SetRectangle<int, 2>,
 {
+    /// Iterates over named image views in the atlas.
+    pub fn iter(&self) -> impl Iterator<Item = (&S, GridView<'_, Image, ColorU8, int, 2>)> {
+        self.regions.iter().filter_map(|(name, region)| GridView::from_rect(&self.image, region.rect()).map(|view| (name, view)))
+    }
+
+    /// Allocates a named region and copies the image into it.
+    pub fn insert(&mut self, name: S, mut region: V, image: &Image) -> Result<GenID<V>, EncodeError> {
+        if !region.set_rect(Rect2i::new(region.pos(), image.size())) {
+            return Err(EncodeError::custom("region cannot hold the image size"));
+        }
+        let id = self.regions.allocate(name, region).map_err(|_| EncodeError::custom("no room for the image in the atlas"))?;
+        self.get_mut(id).expect("newly allocated region is inside the atlas image")
+            .update_from(&GridView::new(image)).map_err(|()| EncodeError::custom("cannot copy image into atlas region"))?;
+        Ok(id)
+    }
+
     /// Borrows an image region by name or generational ID.
     pub fn get<'a>(&self, index: impl Into<ImageAtlasIndex<'a, V>>) -> Option<GridView<'_, Image, ColorU8, int, 2>> {
         let region = match index.into() {
@@ -147,47 +155,6 @@ where
         GridViewMut::from_rect(&mut self.image, region.rect())
     }
 
-    pub fn item(&self, name: &str) -> Option<Image> {
-        self.regions.get(name).map(|region| self.image.subimage(region.rect()))
-    }
-
-    /// The image can be smaller than its region (the region shrinks), not bigger.
-    pub fn set_item(&mut self, name: &str, image: Image) -> EncodeResult {
-        let Some(region) = self.regions.get_mut(name) else {
-            return Err(EncodeError::custom(format!("no region `{name}` in the atlas: adding one is not supported")));
-        };
-        let old_rect = region.rect();
-        let size = image.size();
-        if size.x > old_rect.size.x || size.y > old_rect.size.y {
-            return Err(EncodeError::custom(format!(
-                "the image `{name}` ({}x{}) is bigger than its region in the atlas ({}x{}): the images are not packed again",
-                size.x, size.y, old_rect.size.x, old_rect.size.y
-            )));
-        }
-        let new_rect = Rect2i::new(old_rect.pos, size);
-        if !region.set_rect(new_rect) {
-            return Err(EncodeError::custom(format!("the region `{name}` cannot be resized")));
-        }
-        // The old image is cleared: the region can shrink.
-        if let Some(mut old) = GridViewMut::from_rect(&mut self.image, old_rect) {
-            old.fill_uniform(ColorU8::rgba(0, 0, 0, 0));
-        }
-        let mut destination = GridViewMut::from_rect(&mut self.image, new_rect).ok_or_else(|| EncodeError::custom(format!("the region `{name}` is outside of the atlas")))?;
-        destination.update_from(&GridView::new(&image)).map_err(|()| EncodeError::custom(format!("can't copy the image `{name}` in the atlas")))
-    }
-}
-
-impl<V> FileIndexed<String, Image> for ImageAtlas<String, V>
-where
-    V: Clone + GetRectangle<int, 2> + SetRectangle<int, 2> + Serialize + for<'de> Deserialize<'de>,
-{
-    fn item(&self, name: &String) -> Option<Image> {
-        ImageAtlas::item(self, name)
-    }
-
-    fn set_item(&mut self, name: &String, image: Image) -> EncodeResult {
-        ImageAtlas::set_item(self, name, image)
-    }
 }
 
 #[cfg(test)]
@@ -203,18 +170,27 @@ mod tests {
             regions.insert("a".to_owned(), rect2i(0, 0, 4, 4));
             regions.insert("b".to_owned(), rect2i(4, 0, 4, 4));
             let mut atlas = ImageAtlas { image: Image::new(vec2i(8, 4)), regions };
-            atlas.set_item(&"b".to_owned(), red.clone()).unwrap();
+            atlas.get_mut("b").unwrap().update_from(&GridView::new(&red)).unwrap();
             atlas.save("texture").unwrap();
-
-            let mut b = ImagePortion::load("texture/b.png").unwrap();
-            assert_eq!((&*b, b.index()), (&red, Some(&"b".to_owned())));
-            // Smaller: the region shrinks. Bigger: refused.
-            *b = Image::new_uniform(vec2i(2, 2), ColorU8::rgba(0, 0, 255, 255));
-            b.save().unwrap();
-            let loaded: ImageAtlas = ImageAtlas::load("texture").unwrap();
+            let mut portion = ImagePortion::load("texture/b.png").unwrap();
+            assert_eq!(portion.index(), Some(&"b".to_owned()));
+            assert!(portion.replace(Image::new(vec2i(5, 5))).is_err());
+            assert_eq!(portion.size(), vec2i(4, 4));
+            portion.replace(Image::new_uniform(vec2i(2, 2), ColorU8::rgb(0, 0, 255))).unwrap();
+            ImageSheet::save(&mut portion).unwrap();
+            let mut loaded: ImageAtlas = ImageAtlas::load("texture").unwrap();
             assert_eq!(loaded.regions["b"], rect2i(4, 0, 2, 2));
-            *b = Image::new(vec2i(5, 5));
-            assert!(b.save().is_err());
+            assert_eq!(loaded.get("b").unwrap().cells().next().unwrap().1.b, 255);
+            loaded.get_mut("b").unwrap().fill_uniform(ColorU8::rgb(0, 0, 255));
+            loaded.save("texture").unwrap();
+            let reloaded: ImageAtlas = ImageAtlas::load("texture").unwrap();
+            assert_eq!(reloaded.get("b").unwrap().cells().next().unwrap().1.b, 255);
+            red.save("flatten/b.png").unwrap();
+            let mut flat = ImagePortion::load("flatten/b.png").unwrap();
+            assert!(flat.index().is_none());
+            flat.pixels_mut()[0] = ColorU8::rgb(0, 255, 0);
+            ImageSheet::save(&mut flat).unwrap();
+            assert_eq!(Image::load("flatten/b.png").unwrap().pixels()[0].g, 255);
         });
     }
 
@@ -229,13 +205,22 @@ mod tests {
             assert_eq!(atlas.get(id).unwrap().size(), vec2i(2, 2));
             atlas.get_mut(id).unwrap().fill_uniform(ColorU8::rgb(0, 255, 0));
             assert_eq!(atlas.get("tile").unwrap().cells().next().unwrap().1.g, 255);
-            let tile = Image::new_uniform(vec2i(1, 1), ColorU8::rgb(255, 0, 0));
-            atlas.set_item("tile", tile.clone()).unwrap();
-            assert_eq!(atlas.item("tile"), Some(tile.clone()));
-            assert_eq!(atlas.regions["tile"].rect(), rect2i(0, 0, 1, 1));
             atlas.save("custom").unwrap();
             let loaded: ImageAtlas<Box<str>, MinMax<int, 2>> = ImageAtlas::load("custom").unwrap();
-            assert_eq!(loaded.item("tile"), Some(tile));
+            assert_eq!(loaded.get("tile").unwrap().cells().next().unwrap().1.g, 255);
         });
+    }
+
+    #[test]
+    fn allocates_new_image_regions() {
+        let mut atlas = ImageAtlas { image: Image::new(vec2i(4, 2)), regions: NamedRectanglePacker::<String>::new(rect2i(0, 0, 4, 2)) };
+        let red = Image::new_uniform(vec2i(2, 2), ColorU8::rgb(255, 0, 0));
+        let a = atlas.insert("a".to_owned(), rect2i(0, 0, 2, 2), &red).unwrap();
+        let b = atlas.insert("b".to_owned(), rect2i(0, 0, 2, 2), &red).unwrap();
+        assert_eq!(atlas.iter().count(), 2);
+        assert!(atlas.insert("a".to_owned(), rect2i(0, 0, 1, 1), &red).is_err());
+        assert_ne!(atlas.regions.regions.get(a).unwrap().pos, atlas.regions.regions.get(b).unwrap().pos);
+        assert!(atlas.insert("c".to_owned(), rect2i(0, 0, 1, 1), &red).is_err());
+        assert_eq!(atlas.get(b).unwrap().cells().next().unwrap().1.r, 255);
     }
 }

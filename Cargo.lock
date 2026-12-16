@@ -1641,6 +1641,7 @@ dependencies = [
 name = "hexga_image"
 version = "0.0.12-beta.2"
 dependencies = [
+ "hexga_asset",
  "hexga_core",
  "hexga_encoding",
  "hexga_generational",

@@ -333,6 +333,8 @@ where
         if self.app.is_none() {
             return Ok(());
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let frame_started = Time::since_launch();
         Profiler.separator("frame");
         diagnostics::draw_begins();
         let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
@@ -374,6 +376,16 @@ where
         // The frame is over: the presses and releases of `Input` are reset.
         INPUT.get_mut().end_frame();
         result?;
+        // Some surface backends do not block at presentation. Limit redraw requests to the
+        // current monitor's refresh interval even when presenting returns immediately.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let budget = diagnostics::frame_budget();
+            let elapsed = frame_started.elapsed_since_launch();
+            if elapsed < budget {
+                std::thread::sleep(std::time::Duration::from_secs_f64((budget - elapsed).secs() as f64));
+            }
+        }
         Ok(())
     }
 

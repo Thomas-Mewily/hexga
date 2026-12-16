@@ -11,9 +11,13 @@ pub use img::*;
 mod atlas;
 pub use atlas::*;
 
+mod portion;
+pub use portion::*;
+
 pub mod prelude {
     pub use super::atlas::prelude::*;
     pub use super::img::prelude::*;
+    pub use super::portion::{ImagePortion, ImageSheet};
     pub use super::traits::*;
 }
 

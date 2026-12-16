@@ -49,6 +49,7 @@ hexga_math.workspace = true
 hexga_spatial.workspace = true
 hexga_packing.workspace = true
 hexga_generational.workspace = true
+hexga_asset.workspace = true
 hexga_encoding.workspace = true
 hexga_io.workspace = true
 

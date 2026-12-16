@@ -13,6 +13,7 @@ use hexga_io::prelude::*;
 use hexga_math::prelude::*;
 use hexga_packing::NamedRectanglePacker;
 use hexga_spatial::prelude::*;
+use hexga_spatial::GridView;
 
 const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/image_atlas");
 
@@ -24,8 +25,8 @@ fn show(path: &std::path::Path) -> String {
 /// Where an image was found.
 fn found_in(image: &ImagePortion) -> String {
     match image.index() {
-        Some(name) => format!("the region {name:?} of the atlas {}", show(image.file())),
-        None => format!("its own file {}", show(image.file())),
+        Some(name) => format!("the region {name:?} of the atlas {}", show(&image.file().unwrap())),
+        None => format!("its own file {}", show(&image.file().unwrap())),
     }
 }
 
@@ -55,8 +56,8 @@ fn main() -> FileResult {
     regions.insert("grass".to_owned(), rect2i(0, 0, 16, 16));
     regions.insert("stone".to_owned(), rect2i(16, 0, 16, 16));
     let mut atlas = ImageAtlas { image: Image::new(vec2i(32, 16)), regions };
-    atlas.set_item(&"grass".to_owned(), grass.clone()).map_err(FileError::new)?;
-    atlas.set_item(&"stone".to_owned(), stone.clone()).map_err(FileError::new)?;
+    atlas.get_mut("grass").unwrap().update_from(&GridView::new(&grass)).unwrap();
+    atlas.get_mut("stone").unwrap().update_from(&GridView::new(&stone)).unwrap();
     atlas.save(format!("{FOLDER}/composite/texture"))?;
     // Flattened: one file per image
     grass.save(format!("{FOLDER}/flatten/texture/grass.png"))?;
@@ -72,7 +73,7 @@ fn main() -> FileResult {
         for pixel in grass.pixels_mut() {
             pixel.r = pixel.g;
         }
-        grass.save()?;
+        ImageSheet::save(&mut grass)?;
 
         // Loaded again: only the grass changed
         let grass = ImagePortion::load(format!("{root}/texture/grass"))?;
@@ -82,10 +83,12 @@ fn main() -> FileResult {
 
         // Bigger than its region: only in its own file
         let mut bigger = stone.clone();
-        *bigger = Image::new_uniform(vec2i(24, 24), ColorU8::rgba(150, 150, 150, 255));
-        match bigger.save() {
-            Ok(()) => println!("[grow]  stone: 24x24, saved in its own file"),
-            Err(error) => println!("[grow]  stone: 24x24, not saved in the atlas: {:?}", error.kind),
+        match bigger.replace(Image::new_uniform(vec2i(24, 24), ColorU8::rgba(150, 150, 150, 255))) {
+            Ok(()) => {
+                ImageSheet::save(&mut bigger)?;
+                println!("[grow]  stone: 24x24, saved in its own file");
+            }
+            Err(error) => println!("[grow]  stone: 24x24, not saved in the atlas: {error:?}"),
         }
     }
 

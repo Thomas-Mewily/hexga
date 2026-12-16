@@ -32,7 +32,7 @@ pub trait Load: Sized + for<'de> CfgDeserialize<'de> {
         <DefaultPolicy as LoadAs<Self>>::load_from_reader_with_custom_extension(reader, extension)
     }
 
-    // A path inside a file (an item of a map, a vector, an image atlas...): see [`FileIndexed`] and [`Portion`].
+    // Composite resource paths are handled by `hexga_asset::Portion`.
 }
 
 pub trait LoadExtension: Load + for<'de> CfgDeserialize<'de> {
