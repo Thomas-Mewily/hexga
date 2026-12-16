@@ -91,12 +91,6 @@ fn expose_profiler_to_javascript() {
 
 /// What the engine adds to the [`Profiler`] singleton.
 pub trait ProfilerEngineExtension {
-    /// The frame rate, and the time taken to update and draw, over the last complete second.
-    ///
-    /// The same for a whole second: it can be shown each frame (ex: in the window title).
-    /// Only the frames of an app made with the engine are measured.
-    fn frame_stats(&self) -> FrameStats;
-
     /// Writes what was recorded in a new directory of [`PathDiagnostics::profiler_dir`], named after the launch of the app:
     /// `timeline.html` to see it in a browser, and the raw samples in `samples.tsv`.
     ///
@@ -105,15 +99,17 @@ pub trait ProfilerEngineExtension {
 }
 
 impl ProfilerEngineExtension for Profiler {
-    fn frame_stats(&self) -> FrameStats {
-        let mut stats = FRAME_COUNTER.get_mut().last.unwrap_or_default();
-        stats.budget = frame_budget();
-        stats
-    }
-
     fn export_files(&self) -> IoResult<PathBuf> {
         write_profiler(&Fs, Path::profiler_dir(), &self.snapshot())
     }
+}
+
+/// The measurements of the last complete second, with the current display's frame budget.
+/// Returns zero counts until a complete second has been measured.
+pub fn frame_stats() -> FrameStats {
+    let mut stats = FRAME_COUNTER.get_mut().last.unwrap_or_default();
+    stats.budget = frame_budget();
+    stats
 }
 
 /// The time between two refreshes of the screen of the window (60 Hz if unknown).

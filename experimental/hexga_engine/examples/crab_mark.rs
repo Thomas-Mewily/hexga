@@ -77,7 +77,7 @@ async fn main() {
             add_crabs(&mut rustaceanes, CRAB_PER_BATCH, position, &mut rng);
         }
 
-        let stats = Profiler.frame_stats();
+        let stats = AppLoop.frame_stats();
         let draws_per_ms = if stats.draw.millis() > 0.0 { rustaceanes.len() as float / stats.draw.millis() } else { 0.0 };
         CurrentWindow.set_title(format!("CrabMark : {} crab : {:.0} draws/ms : {} | LMB/Space add, RMB keep one", rustaceanes.len(), draws_per_ms, stats));
 
