@@ -4,7 +4,8 @@
 //! The same code loads, edits and saves an entry of a map and an element of a vector, in both layouts. Saving a
 //! `Portion` only changes it: the other entries stay as they are in the file.
 //!
-//! Run with `cargo run -p hexga_encoding --example composite`
+//! Run with `cargo run -p hexga_asset --example composite`
+use hexga_asset::prelude::*;
 use hexga_encoding::prelude::*;
 use hexga_io::prelude::*;
 use std::collections::HashMap;
@@ -22,11 +23,12 @@ fn show(path: &std::path::Path) -> String {
 fn found_in<C, Index, Item, Access>(portion: &Portion<C, Index, Item, Access>) -> String
 where
     Index: std::str::FromStr + Clone + std::fmt::Debug,
-    C: FileIndexed<Index, Item, Access>,
+    C: Load + Save + hexga_core::asynchrone::Async,
+    Item: Load + Save + Clone + hexga_core::asynchrone::Async,
 {
     match portion.index() {
-        Some(index) => format!("the item {index:?} of {}", show(portion.file())),
-        None => format!("its own file {}", show(portion.file())),
+        Some(index) => format!("the item {index:?} of {}", show(&portion.file().unwrap())),
+        None => format!("its own file {}", show(&portion.file().unwrap())),
     }
 }
 
@@ -54,13 +56,13 @@ fn main() -> FileResult {
         let mut goodbye = TranslationPortion::load(format!("{root}/french/goodbye"))?;
         println!("[load] french/goodbye = {:?}, in {}", *goodbye, found_in(&goodbye));
         *goodbye = "au revoir".to_owned();
-        goodbye.save()?;
+        TranslationPortion::save(&mut goodbye)?;
 
         // An element of a vector: load, edit, save
         let mut b = LetterPortion::load(format!("{root}/letters/1"))?;
         println!("[load] letters/1 = {:?}, in {}", *b, found_in(&b));
         *b = b.to_ascii_uppercase();
-        b.save()?;
+        LetterPortion::save(&mut b)?;
 
         // Loaded again: only the edited ones changed
         let goodbye = TranslationPortion::load(format!("{root}/french/goodbye"))?;

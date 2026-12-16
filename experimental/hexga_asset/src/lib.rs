@@ -48,6 +48,9 @@ pub use manager::*;
 mod asset;
 pub use asset::*;
 
+mod portion;
+pub use portion::*;
+
 // AssetCow is disabled because it is currently unused.
 // mod asset_cow;
 // pub use asset_cow::*;
@@ -59,7 +62,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{File, 
         AssetLifetime,
-        Asset, /* AssetCow, */ AssetsOfType, Assets,
+        Asset, Portion, ByReference, ByValue, /* AssetCow, */ AssetsOfType, Assets,
         embbed_dir, embbed_file, map_on_dir, map_on_file, on_wasm, wasm_embbed_dir, wasm_embbed_file,
     };
 }

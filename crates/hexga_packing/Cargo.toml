@@ -14,6 +14,7 @@ categories = ["algorithms", "data-structures", "game-development"]
 
 [features]
 default = ["int_are_32_bits", "float_are_32_bits"]
+serde = ["dep:serde", "hexga_math/serde", "hexga_generational/serde"]
 
 int_are_8_bits    = ["hexga_math/int_are_8_bits"]
 int_are_16_bits   = ["hexga_math/int_are_16_bits"]
@@ -28,3 +29,5 @@ float_are_size_bits = ["hexga_math/float_are_size_bits"]
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
 hexga_math.workspace = true
+hexga_generational.workspace = true
+serde = { version = "1.0.0", features = ["derive"], optional = true }

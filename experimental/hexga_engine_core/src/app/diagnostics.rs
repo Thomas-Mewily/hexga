@@ -3,7 +3,7 @@ use hexga::math::prelude::*;
 use hexga::time::Time;
 use std::fmt;
 
-/// Where the time of the frames goes, over the last second: see `Profiler.frame_stats()` in `hexga_engine`.
+/// Where the time of the frames goes, over the last second: see `AppLoop.frame_stats()` in `hexga_engine`.
 ///
 /// Displayed like `60 FPS (draw 1.20 ms) | 60 UPS (update 0.30 ms) | event 0.10 ms | engine 0.50 ms | used 13%`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

@@ -28,7 +28,8 @@ pub struct GpuSurfaceConfigured<'a> {
 impl<'a> GpuSurfaceConfigured<'a> {
     pub fn from_surface(surface: GpuSurface<'a>, size: Vec2i) -> Self {
         let size = size.max(one());
-        let configuration = surface.lib_wgpu.get_default_config(&Gpu.adapter(), size.x as _, size.y as _).unwrap();
+        let mut configuration = surface.lib_wgpu.get_default_config(&Gpu.adapter(), size.x as _, size.y as _).unwrap();
+        configuration.present_mode = wgpu::PresentMode::AutoVsync;
         let view_format = configuration.format;
         let mut configured = Self { surface, configuration, size, view_format };
         // Drawn in sRGB by default, like the pipelines expect it. Some surfaces have no sRGB format (the canvas of WebGPU):

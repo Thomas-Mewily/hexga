@@ -13,11 +13,14 @@ pub use pages::*;
 mod common;
 pub use common::*;
 
+mod named_rectangle_packer;
+pub use named_rectangle_packer::*;
+
 #[cfg(test)]
 mod tests;
 
 pub mod prelude {
-    pub use super::{PackID, Packed};
+    pub use super::{NamedRectanglePacker, PackID, Packed};
     pub use super::traits::*;
 }
 

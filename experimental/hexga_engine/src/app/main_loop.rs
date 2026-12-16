@@ -13,6 +13,11 @@ singleton_zst!(
 );
 
 impl AppLoop {
+    /// The measurements of the last complete second, with the current display's frame budget.
+    pub fn frame_stats(&self) -> FrameStats {
+        super::diagnostics::frame_stats()
+    }
+
     /// Waits for the next frame. Draw calls made after it returns go to that frame.
     ///
     /// The events received while waiting are in [`AppFrame::events`].
