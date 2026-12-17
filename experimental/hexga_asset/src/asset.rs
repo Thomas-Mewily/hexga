@@ -496,6 +496,56 @@ where
     }
 }
 
+/// Equal if it is the same asset (see [`PtrEq`]), not if the values are equal: it never reads the values.
+impl<T> PartialEq for Asset<T>
+where
+    T: Load + Save + Async,
+{
+    fn eq(&self, other: &Self) -> bool {
+        PtrEq::<Self>::ptr_eq(self, other)
+    }
+}
+impl<T> Eq for Asset<T> where T: Load + Save + Async {}
+
+/// Compare the values (read-locked), unlike [`PartialEq`] that only compares the identity.
+///
+/// The same asset is always equal to itself, without locking it twice.
+impl<T> PartialOrd for Asset<T>
+where
+    T: Load + Save + Async + PartialOrd,
+{
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        if PtrEq::<Self>::ptr_eq(self, other) {
+            return Some(std::cmp::Ordering::Equal);
+        }
+        self.value().partial_cmp(&*other.value())
+    }
+}
+
+/// Compare the values (read-locked), unlike [`PartialEq`] that only compares the identity: two different assets
+/// with equal values are [`Ordering::Equal`](std::cmp::Ordering::Equal) but not `==`.
+impl<T> Ord for Asset<T>
+where
+    T: Load + Save + Async + Ord,
+{
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        if PtrEq::<Self>::ptr_eq(self, other) {
+            return std::cmp::Ordering::Equal;
+        }
+        self.value().cmp(&*other.value())
+    }
+}
+
+/// Hash the value (read-locked).
+impl<T> std::hash::Hash for Asset<T>
+where
+    T: Load + Save + Async + std::hash::Hash,
+{
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.value().hash(state);
+    }
+}
+
 impl<T> PtrEq for AssetWeak<T>
 where
     T: Load + Save + Async,

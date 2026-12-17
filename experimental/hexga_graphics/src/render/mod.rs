@@ -329,180 +329,16 @@ pub trait SetDrawParam<F: Float = float>: SetCamera<F> + SetScissor + SetViewpor
 pub trait DrawParamExt<F: Float = float>: GetDrawParam<F> + SetDrawParam<F> + RotateX<F> + RotateY<F> + RotateZ<F> {}
 impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<F> + RotateX<F> + RotateY<F> + RotateZ<F> {}
 
-pub trait DrawStackExt<F: Float = float>: MatrixStackExt<F> + ViewportStackExtension<F> + ScissorStackExtension {}
-impl<T, F: Float> DrawStackExt<F> for T where T: MatrixStackExt<F> + ViewportStackExtension<F> + ScissorStackExtension {}
-
-impl<F: Float, const N: usize> Collection<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
-    type Ref<'a>
-        = &'a Matrix<F, 4, 4>
-    where
-        Self: 'a,
-        Matrix<F, 4, 4>: 'a;
+/// Every stack of an immediate renderer. The last value of each one is the current one, used by the next draws:
+/// pushing a value makes it the current one, and popping it restores the previous one.
+pub trait DrawStackExt<F: Float = float>:
+    MatrixStackExt<F> + ViewportStackExtension<F> + ScissorStackExtension + ColorStackExtension + LineThicknessStackExtension<F> + SamplerStackExtension
+{
 }
-impl<F: Float, const N: usize> CollectionMut<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
-    type RefMut<'a>
-        = &'a mut Matrix<F, 4, 4>
-    where
-        Self: 'a,
-        Matrix<F, 4, 4>: 'a;
+impl<T, F: Float> DrawStackExt<F> for T where
+    T: MatrixStackExt<F> + ViewportStackExtension<F> + ScissorStackExtension + ColorStackExtension + LineThicknessStackExtension<F> + SamplerStackExtension
+{
 }
-
-impl<F: Float, const N: usize> CollectionIndex<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
-    type Output = Matrix<F, 4, 4>;
-    type Ref<'a>
-        = &'a Matrix<F, 4, 4>
-    where
-        Self: 'a;
-}
-impl<F: Float, const N: usize> CollectionIndexMut<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
-    type OutputMut = Self::Output;
-    type RefMut<'a>
-        = &'a mut Matrix<F, 4, 4>
-    where
-        Self: 'a;
-}
-impl<F: Float, const N: usize> Last<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
-    fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
-    where
-        Self::Output: 'a,
-    {
-        Some(self.matrix_stack.last())
-    }
-}
-impl<F: Float, const N: usize> LastMut<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
-    fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
-    where
-        Self::OutputMut: 'a,
-    {
-        Some(self.matrix_stack.last_mut())
-    }
-}
-impl<F: Float, const N: usize> Push<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
-    type Output = ();
-    fn push(&mut self, matrix: Matrix<F, 4, 4>) {
-        Push::push(&mut self.matrix_stack, matrix);
-    }
-}
-impl<F: Float, const N: usize> Pop<Matrix<F, 4, 4>> for ImmediateRenderBuilder<F, N> {
-    fn pop(&mut self) -> Option<Matrix<F, 4, 4>> {
-        Pop::pop(&mut self.matrix_stack)
-    }
-}
-
-impl<F: Float, const N: usize> Collection<Viewport<F>> for ImmediateRenderBuilder<F, N> {
-    type Ref<'a>
-        = &'a Viewport<F>
-    where
-        Self: 'a,
-        Viewport<F>: 'a;
-}
-impl<F: Float, const N: usize> CollectionMut<Viewport<F>> for ImmediateRenderBuilder<F, N> {
-    type RefMut<'a>
-        = &'a mut Viewport<F>
-    where
-        Self: 'a,
-        Viewport<F>: 'a;
-}
-
-impl<F: Float, const N: usize> CollectionIndex<Viewport<F>> for ImmediateRenderBuilder<F, N> {
-    type Output = Viewport<F>;
-    type Ref<'a>
-        = &'a Viewport<F>
-    where
-        Self: 'a;
-}
-impl<F: Float, const N: usize> CollectionIndexMut<Viewport<F>> for ImmediateRenderBuilder<F, N> {
-    type OutputMut = Self::Output;
-    type RefMut<'a>
-        = &'a mut Viewport<F>
-    where
-        Self: 'a;
-}
-impl<F: Float, const N: usize> Last<Viewport<F>> for ImmediateRenderBuilder<F, N> {
-    fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
-    where
-        Self::Output: 'a,
-    {
-        Some(self.viewports_stack.last())
-    }
-}
-impl<F: Float, const N: usize> LastMut<Viewport<F>> for ImmediateRenderBuilder<F, N> {
-    fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
-    where
-        Self::OutputMut: 'a,
-    {
-        Some(self.viewports_stack.last_mut())
-    }
-}
-impl<F: Float, const N: usize> Push<Viewport<F>> for ImmediateRenderBuilder<F, N> {
-    type Output = ();
-    fn push(&mut self, viewport: Viewport<F>) {
-        Push::push(&mut self.viewports_stack, viewport);
-    }
-}
-impl<F: Float, const N: usize> Pop<Viewport<F>> for ImmediateRenderBuilder<F, N> {
-    fn pop(&mut self) -> Option<Viewport<F>> {
-        Pop::pop(&mut self.viewports_stack)
-    }
-}
-
-impl<F: Float, const N: usize> Collection<Scissor> for ImmediateRenderBuilder<F, N> {
-    type Ref<'a>
-        = &'a Scissor
-    where
-        Self: 'a,
-        Scissor: 'a;
-}
-impl<F: Float, const N: usize> CollectionMut<Scissor> for ImmediateRenderBuilder<F, N> {
-    type RefMut<'a>
-        = &'a mut Scissor
-    where
-        Self: 'a,
-        Scissor: 'a;
-}
-
-impl<F: Float, const N: usize> CollectionIndex<Scissor> for ImmediateRenderBuilder<F, N> {
-    type Output = Scissor;
-    type Ref<'a>
-        = &'a Scissor
-    where
-        Self: 'a;
-}
-impl<F: Float, const N: usize> CollectionIndexMut<Scissor> for ImmediateRenderBuilder<F, N> {
-    type OutputMut = Self::Output;
-    type RefMut<'a>
-        = &'a mut Scissor
-    where
-        Self: 'a;
-}
-impl<F: Float, const N: usize> Last<Scissor> for ImmediateRenderBuilder<F, N> {
-    fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
-    where
-        Self::Output: 'a,
-    {
-        Some(self.scissor_stack.last())
-    }
-}
-impl<F: Float, const N: usize> LastMut<Scissor> for ImmediateRenderBuilder<F, N> {
-    fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
-    where
-        Self::OutputMut: 'a,
-    {
-        Some(self.scissor_stack.last_mut())
-    }
-}
-impl<F: Float, const N: usize> Push<Scissor> for ImmediateRenderBuilder<F, N> {
-    type Output = ();
-    fn push(&mut self, scissor: Scissor) {
-        Push::push(&mut self.scissor_stack, scissor);
-    }
-}
-impl<F: Float, const N: usize> Pop<Scissor> for ImmediateRenderBuilder<F, N> {
-    fn pop(&mut self) -> Option<Scissor> {
-        Pop::pop(&mut self.scissor_stack)
-    }
-}
-
 
 /// The combined interface for building immediate geometry and setting its draw parameters.
 ///
@@ -596,11 +432,12 @@ pub trait MeshExtendTextured<const N: usize = 3>: MeshExtend<N> {
 }
 
 /// Builds a reusable GPU mesh and draws it with the current draw parameters.
-pub trait MeshRenderer<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> {
-    /// Captures only the vertices and indices drawn inside `draw`.
+pub trait MeshRenderer<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> + DrawStyle<F> {
+    /// Captures only the vertices and indices drawn inside `draw`, which starts with the current matrix, color and thickness.
     /// Camera, texture, shader and other parameters are chosen when [`Self::draw_mesh`] is called.
     fn capture_mesh(&mut self, draw: impl FnOnce(&mut ImmediateRenderBuilder<F, N>)) -> GMesh<N> {
         let mut builder = ImmediateRenderBuilder::default();
+        builder.set_matrix(self.matrix()).set_color(self.color()).set_thickness(self.thickness());
         draw(&mut builder);
         GMesh::from(&builder.render.geometry)
     }
@@ -713,6 +550,62 @@ mod tests {
             assert_eq!(builder.pop_viewport(), Some(viewport));
             assert_eq!(builder.pop_scissor(), Some(scissor));
         }
+    }
+
+    #[test]
+    fn a_pushed_value_is_the_current_one_until_it_is_popped() {
+        let mut builder = <ImmediateRenderBuilder>::default();
+        let triangle = |builder: &mut ImmediateRenderBuilder| builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
+        let before = builder.matrix();
+        let moved = before * 2.;
+
+        triangle(&mut builder);
+        builder.push_matrix(moved);
+        assert_eq!(builder.matrix(), moved);
+        triangle(&mut builder);
+        assert_eq!(builder.pop_matrix(), Some(moved));
+        assert_eq!(builder.matrix(), before);
+        triangle(&mut builder);
+        let matrices: Vec<_> = builder.render.draw_call.iter().map(|call| call.camera.matrix).collect();
+        assert_eq!(matrices, [before, moved, before]);
+
+        // A setter replaces the last value: the one below it isn't changed.
+        assert!(builder.dup_matrix());
+        builder.set_matrix(moved);
+        assert_eq!(builder.pop_matrix(), Some(moved));
+        assert_eq!(builder.matrix(), before);
+        assert_eq!(builder.pop_matrix(), None);
+        assert_eq!(builder.matrix(), before);
+
+        builder.push_sampler(Sampler::NEAREST);
+        assert_eq!(builder.sampler(), Some(Sampler::NEAREST));
+        assert_eq!(builder.pop_sampler(), Some(Some(Sampler::NEAREST)));
+        assert_eq!(builder.sampler(), None);
+    }
+
+    #[test]
+    fn the_color_and_the_thickness_are_stacks_that_never_split_a_draw_call() {
+        let mut builder = <ImmediateRenderBuilder>::default();
+        let triangle = |builder: &mut ImmediateRenderBuilder| builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
+        assert_eq!(builder.color(), Color::WHITE);
+        triangle(&mut builder);
+        builder.push_color(Color::RED);
+        builder.push_thickness(0.5);
+        triangle(&mut builder);
+        assert_eq!((builder.color(), builder.thickness()), (Color::RED, 0.5));
+
+        builder.set_color(Color::BLUE);
+        builder.with_color(Color::GREEN, |b| assert_eq!(b.color(), Color::GREEN));
+        assert_eq!(builder.pop_color(), Some(Color::BLUE));
+        assert_eq!(builder.pop_thickness(), Some(0.5));
+        assert_eq!((builder.color(), LineThickness(builder.thickness())), (Color::WHITE, LineThickness::initial()));
+        triangle(&mut builder);
+        assert_eq!(builder.render.draw_call.len(), 1);
+
+        builder.push_color(Color::RED);
+        builder.clear();
+        assert_eq!(builder.color(), Color::WHITE);
+        assert_eq!(builder.pop_color(), None);
     }
 
     #[test]

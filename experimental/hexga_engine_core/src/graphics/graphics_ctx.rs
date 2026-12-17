@@ -512,6 +512,29 @@ impl SetOptionalSampler for Graphics {
     }
 }
 
+impl GetDrawColor for Graphics {
+    fn color(&self) -> Color {
+        self.immediate.color()
+    }
+}
+impl SetDrawColor for Graphics {
+    fn set_color(&mut self, color: Color) -> &mut Self {
+        self.immediate.set_color(color);
+        self
+    }
+}
+impl GetLineThickness for Graphics {
+    fn thickness(&self) -> float {
+        self.immediate.thickness()
+    }
+}
+impl SetLineThickness for Graphics {
+    fn set_thickness(&mut self, thickness: float) -> &mut Self {
+        self.immediate.set_thickness(thickness);
+        self
+    }
+}
+
 impl GetOptionalShader for Graphics {
     fn shader(&self) -> Option<Shader> {
         self.immediate.shader()

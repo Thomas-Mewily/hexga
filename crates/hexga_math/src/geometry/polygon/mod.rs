@@ -52,6 +52,8 @@ impl<'a, T, const N: usize> IntoIterator for &'a mut Geometry<T, N> {
     }
 }
 
+/// Two values linked by a line, such as positions, mesh vertices, or indices.
+pub type Edge<P> = Geometry<P, 2>;
 /// Three values in winding order, such as positions, mesh vertices, or indices.
 pub type Triangle<P> = Geometry<P, 3>;
 /// Four values in winding order.
@@ -120,7 +122,7 @@ where
 }
 
 pub mod prelude {
-    pub use super::{Face, Geometry, RectangleFaces, Triangle, Triangles};
+    pub use super::{Edge, Face, Geometry, RectangleFaces, Triangle, Triangles};
 }
 pub mod traits {
     pub use super::{RectangleFaces, Triangles};

@@ -37,6 +37,9 @@ pub(crate) use typedef::*;
 pub mod scissor;
 pub(crate) use scissor::*;
 
+pub mod style;
+pub(crate) use style::*;
+
 pub mod viewport;
 pub(crate) use viewport::*;
 
@@ -54,9 +57,9 @@ pub mod prelude {
     pub use super::typedef::*;
 
     pub use super::traits::*;
-    pub use super::{camera::prelude::*, font::prelude::*, mesh::prelude::*, render::prelude::*, scissor::prelude::*, texture::prelude::*, vertex::prelude::*, viewport::prelude::*};
+    pub use super::{camera::prelude::*, font::prelude::*, mesh::prelude::*, render::prelude::*, scissor::prelude::*, style::prelude::*, texture::prelude::*, vertex::prelude::*, viewport::prelude::*};
 }
 
 pub mod traits {
-    pub use super::{camera::traits::*, font::traits::*, mesh::traits::*, render::traits::*, scissor::traits::*, texture::traits::*, vertex::traits::*, viewport::traits::*};
+    pub use super::{camera::traits::*, font::traits::*, mesh::traits::*, render::traits::*, scissor::traits::*, style::traits::*, texture::traits::*, vertex::traits::*, viewport::traits::*};
 }

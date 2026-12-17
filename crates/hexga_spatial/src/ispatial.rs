@@ -12,7 +12,10 @@
 //! | [`ISpatialGetViewMut`]  | [`ISpatialViewMut`]  | [`SpatialEntryMut`]  | grids, infinite grids, spatials   |
 //! | [`ISpatialGetViewMove`] | [`ISpatialViewMove`] | [`SpatialEntryMove`] | spatials (a grid cell can't move) |
 //!
-//! A [`SpatialEntryMove`] borrows the acceleration index of the structure ([`SpatialIndexMove`]): they are given one
+//! Structures can be put together, with the same interface: many of the same type ([`SpatialLayersOf`]), or one with
+//! integer coordinates and one with float ones ([`SpatialIntFloat`]).
+//!
+//! A [`SpatialEntryMove`] borrows the acceleration index of the structure ([`SpatialMove`]): they are given one
 //! at a time ([`ISpatialIterMove::for_each_move`]...), and an entry whose hitbox changed is moved in the index when
 //! dropped.
 //!
@@ -51,7 +54,7 @@ pub mod traits {
     pub use super::{
         EditPolicy, ISpatial, ISpatialGetHitbox, ISpatialGetValue, ISpatialGetValueMut, ISpatialGetView, ISpatialGetViewMove, ISpatialGetViewMut, ISpatialIntoIterNearest,
         ISpatialIter, ISpatialIterMove, ISpatialIterMut, ISpatialIterNearest, ISpatialIterNearestId, ISpatialIterNearestMove, ISpatialIterNearestMut, ISpatialView,
-        ISpatialViewMove, ISpatialViewMut, SpatialHitbox, SpatialIndex, SpatialIndexInsert, SpatialIndexMove, SpatialIndexQuery, SpatialIndexRemove, SpatialKey,
+        ISpatialViewMove, ISpatialViewMut, SpatialHitbox, SpatialIndex, SpatialIndexInsert, SpatialIndexMove, SpatialIndexQuery, SpatialIndexRemove, SpatialKey, SpatialMove, SpatialMover,
         SpatialNearestTarget,
     };
     pub use hexga_core::collections::Merge;
@@ -128,7 +131,7 @@ macro_rules! impl_spatial_key {
         }
     )*};
 }
-impl_spatial_key!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize);
+impl_spatial_key!(u8, u16, u32, u64, u128, usize, i8, i16, i32, i64, i128, isize, bool, char, &'static str);
 /// By slot, then generation.
 impl<T, Gen: GenerationalIndex> SpatialKey for GenIDOf<T, Gen> {
     fn key_cmp(&self, other: &Self) -> Ordering {
@@ -171,6 +174,10 @@ impl<K, V, H, T, const N: usize> SpatialEntry<K, V, H, T, N> {
     pub const fn new_with_bounding_box(key: K, value: V, hitbox: H, bounding_box: RectOf<T, N>) -> Self {
         Self { key, value, hitbox, bounding_box }
     }
+    /// The same entry, with another key.
+    pub fn map_key<K2>(self, f: impl FnOnce(K) -> K2) -> SpatialEntry<K2, V, H, T, N> {
+        SpatialEntry { key: f(self.key), value: self.value, hitbox: self.hitbox, bounding_box: self.bounding_box }
+    }
 }
 
 /// An entry borrowed from a spatial structure: its key, its value (`V` is a reference), a reference to its hitbox and
@@ -184,10 +191,67 @@ where
 {
     pub(crate) key: K,
     pub(crate) value: V,
-    pub(crate) hitbox: &'a H,
+    pub(crate) hitbox: HitboxRef<'a, H>,
     /// The rectangle containing the hitbox: where the spatial structure finds the entry.
     pub(crate) bounding_box: RectOf<T, N>,
 }
+
+/// The hitbox of an entry: borrowed from the structure, or made for the entry when the structure stores another one (the
+/// integer rectangle of a [`SpatialIntFloat`], given as a float one).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum HitboxRef<'a, H> {
+    Borrowed(&'a H),
+    Owned(H),
+}
+impl<'a, H> HitboxRef<'a, H> {
+    const fn get(&self) -> &H {
+        match self {
+            Self::Borrowed(hitbox) => hitbox,
+            Self::Owned(hitbox) => hitbox,
+        }
+    }
+}
+impl<'a, H> Deref for HitboxRef<'a, H> {
+    type Target = H;
+    fn deref(&self) -> &H {
+        self.get()
+    }
+}
+impl<'a, H: PartialEq> PartialEq for HitboxRef<'a, H> {
+    fn eq(&self, other: &Self) -> bool {
+        self.get() == other.get()
+    }
+}
+impl<'a, H: Eq> Eq for HitboxRef<'a, H> {}
+impl<'a, H: Hash> Hash for HitboxRef<'a, H> {
+    fn hash<S: Hasher>(&self, state: &mut S) {
+        self.get().hash(state);
+    }
+}
+
+/// The same as [`HitboxRef`], for an entry that can move.
+pub(crate) enum HitboxMut<'a, H> {
+    Borrowed(&'a mut H),
+    Owned(H),
+}
+impl<'a, H> Deref for HitboxMut<'a, H> {
+    type Target = H;
+    fn deref(&self) -> &H {
+        match self {
+            Self::Borrowed(hitbox) => hitbox,
+            Self::Owned(hitbox) => hitbox,
+        }
+    }
+}
+impl<'a, H> DerefMut for HitboxMut<'a, H> {
+    fn deref_mut(&mut self) -> &mut H {
+        match self {
+            Self::Borrowed(hitbox) => hitbox,
+            Self::Owned(hitbox) => hitbox,
+        }
+    }
+}
+
 impl<'a, K, V, H, T, const N: usize> Deref for SpatialEntryOf<'a, K, V, H, T, N>
 where
     T: Number,
@@ -221,11 +285,19 @@ where
         Self::new_with_bounding_box(key, value, hitbox, hitbox.bounding_box())
     }
     pub const fn new_with_bounding_box(key: K, value: V, hitbox: &'a H, bounding_box: RectOf<T, N>) -> Self {
-        Self { key, value, hitbox, bounding_box }
+        Self { key, value, hitbox: HitboxRef::Borrowed(hitbox), bounding_box }
+    }
+    /// The entry owns its hitbox: for a structure that doesn't store it as it is.
+    pub const fn with_owned_hitbox(key: K, value: V, hitbox: H, bounding_box: RectOf<T, N>) -> Self {
+        Self { key, value, hitbox: HitboxRef::Owned(hitbox), bounding_box }
+    }
+    /// The same entry, with another key.
+    pub fn map_key<K2>(self, f: impl FnOnce(K) -> K2) -> SpatialEntryOf<'a, K2, V, H, T, N> {
+        SpatialEntryOf { key: f(self.key), value: self.value, hitbox: self.hitbox, bounding_box: self.bounding_box }
     }
 
-    pub const fn hitbox(&self) -> &'a H {
-        self.hitbox
+    pub const fn hitbox(&self) -> &H {
+        self.hitbox.get()
     }
     pub const fn bounding_box(&self) -> RectOf<T, N> {
         self.bounding_box
@@ -255,7 +327,7 @@ where
         V::Target: Clone,
         H: Clone,
     {
-        SpatialEntry::new_with_bounding_box(self.key, self.value.deref().clone(), self.hitbox.clone(), self.bounding_box)
+        SpatialEntry::new_with_bounding_box(self.key, self.value.deref().clone(), self.hitbox().clone(), self.bounding_box)
     }
 }
 impl<'a, K, V, H, T, const N: usize> SpatialEntryOf<'a, K, V, H, T, N>
@@ -285,36 +357,55 @@ pub struct SpatialMoveResult {
 
 /// An entry of a moving view ([`ISpatialViewMove`]): the value and the hitbox can change. Derefs to the value.
 ///
-/// It borrows the acceleration index `S` of the structure, so the entries are given one at a time
+/// It borrows the acceleration index `S` of the structure ([`SpatialMove`]), so the entries are given one at a time
 /// ([`ISpatialIterMove::for_each_move`]...). When the hitbox changed ([`Self::hitbox_mut`]...), the entry is moved in
 /// the index when dropped ([`Self::apply`] to do it before and know what happened). Forgetting it ([`std::mem::forget`])
 /// is safe, but the index then keeps looking for the entry at its old place.
 pub struct SpatialEntryMove<'a, S, K, V, H, T, const N: usize>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
 {
     pub(crate) key: K,
     pub(crate) value: &'a mut V,
-    pub(crate) hitbox: &'a mut H,
+    pub(crate) hitbox: HitboxMut<'a, H>,
     /// The bounding box of the entry in the index.
     pub(crate) indexed_box: RectOf<T, N>,
-    pub(crate) spatial: &'a mut S,
+    pub(crate) mover: S::Mover<'a>,
     pub(crate) dirty_hitbox: bool,
 }
 
 impl<'a, S, K, V, H, T, const N: usize> SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
 {
     /// - `indexed_box`: the bounding box of the entry in the index.
-    pub(crate) fn with_indexed(key: K, value: &'a mut V, hitbox: &'a mut H, indexed_box: RectOf<T, N>, spatial: &'a mut S) -> Self {
-        Self { key, value, hitbox, indexed_box, spatial, dirty_hitbox: false }
+    pub(crate) fn with_indexed(key: K, value: &'a mut V, hitbox: HitboxMut<'a, H>, indexed_box: RectOf<T, N>, mover: S::Mover<'a>) -> Self {
+        Self { key, value, hitbox, indexed_box, mover, dirty_hitbox: false }
+    }
+    /// The same entry, with another key, its hitbox converted, and moved by another mover: for a structure made of other
+    /// ones.
+    pub(crate) fn convert<S2, K2, H2, T2>(
+        self,
+        key: impl FnOnce(K) -> K2,
+        convert: impl FnOnce(HitboxMut<'a, H>, RectOf<T, N>, S::Mover<'a>) -> (HitboxMut<'a, H2>, RectOf<T2, N>, S2::Mover<'a>),
+    ) -> SpatialEntryMove<'a, S2, K2, V, H2, T2, N>
+    where
+        S2: SpatialMove<K2, T2, N> + 'a,
+        T2: Number,
+        K2: SpatialKey,
+        H2: SpatialHitbox<T2, N>,
+    {
+        let entry = std::mem::ManuallyDrop::new(self);
+        // SAFETY: `entry` is never used again nor dropped, so each field is moved out of it once.
+        let (value, hitbox, mover) = unsafe { (std::ptr::read(&entry.value), std::ptr::read(&entry.hitbox), std::ptr::read(&entry.mover)) };
+        let (hitbox, indexed_box, mover) = convert(hitbox, entry.indexed_box, mover);
+        SpatialEntryMove { key: key(entry.key), value, hitbox, indexed_box, mover, dirty_hitbox: entry.dirty_hitbox }
     }
 
     pub const fn key(&self) -> K {
@@ -327,7 +418,7 @@ where
         self.value
     }
     pub fn hitbox(&self) -> &H {
-        self.hitbox
+        &self.hitbox
     }
     /// The entry is moved in the index when dropped.
     pub fn hitbox_mut(&mut self) -> &mut H {
@@ -340,7 +431,7 @@ where
     /// The entry is moved in the index when dropped.
     pub fn value_and_hitbox_mut(&mut self) -> (&mut V, &mut H) {
         self.dirty_hitbox = true;
-        (self.value, self.hitbox)
+        (self.value, &mut self.hitbox)
     }
 
     /// The rectangle containing the hitbox, also after a change of the hitbox.
@@ -362,7 +453,7 @@ where
         let new = self.hitbox.bounding_box();
         let reinserted = old != new;
         if reinserted {
-            self.spatial.move_to(self.key, old, new);
+            self.mover.move_entry(self.key, old, new);
             self.indexed_box = new;
         }
         SpatialMoveResult { reinserted }
@@ -374,13 +465,13 @@ where
         V: Clone,
         H: Clone,
     {
-        SpatialEntry::new_with_bounding_box(self.key, self.value.clone(), self.hitbox.clone(), self.bounding_box())
+        SpatialEntry::new_with_bounding_box(self.key, self.value.clone(), self.hitbox().clone(), self.bounding_box())
     }
 }
 
 impl<'a, S, K, V, H, T, const N: usize> Deref for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -393,7 +484,7 @@ where
 }
 impl<'a, S, K, V, H, T, const N: usize> DerefMut for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -405,7 +496,7 @@ where
 
 impl<'a, S, K, V, H, T, const N: usize> IsDirty for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -417,7 +508,7 @@ where
 }
 impl<'a, S, K, V, H, T, const N: usize> SetDirty for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -435,7 +526,7 @@ where
 
 impl<'a, S, K, V, H, T, const N: usize> Drop for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -470,7 +561,7 @@ macro_rules! impl_entry_position {
 }
 impl_entry_position!([K, V, H], SpatialEntry<K, V, H, T, N>, |entry| entry.bounding_box, where T: Number);
 impl_entry_position!(['a, K, V, H], SpatialEntryOf<'a, K, V, H, T, N>, |entry| entry.bounding_box, where T: Number);
-impl_entry_position!(['a, S, K, V, H], SpatialEntryMove<'a, S, K, V, H, T, N>, |entry| entry.bounding_box(), where S: SpatialIndexMove<K, T, N>, T: Number, K: SpatialKey, H: SpatialHitbox<T, N>);
+impl_entry_position!(['a, S, K, V, H], SpatialEntryMove<'a, S, K, V, H, T, N>, |entry| entry.bounding_box(), where S: SpatialMove<K, T, N>, T: Number, K: SpatialKey, H: SpatialHitbox<T, N>);
 
 /// The distance between two entries is the one between their hitboxes.
 macro_rules! impl_entry_distance {
@@ -493,19 +584,19 @@ impl_entry_distance!(
     ['a, 'b, S, S2, K, K2, V, V2],
     SpatialEntryMove<'a, S, K, V, H, T, N>,
     SpatialEntryMove<'b, S2, K2, V2, H, T, N>,
-    where S: SpatialIndexMove<K, T, N>, S2: SpatialIndexMove<K2, T, N>, K: SpatialKey, K2: SpatialKey
+    where S: SpatialMove<K, T, N>, S2: SpatialMove<K2, T, N>, K: SpatialKey, K2: SpatialKey
 );
 impl_entry_distance!(
     ['a, 'b, S, K, K2, V, V2],
     SpatialEntryOf<'a, K2, V2, H, T, N>,
     SpatialEntryMove<'b, S, K, V, H, T, N>,
-    where S: SpatialIndexMove<K, T, N>, K: SpatialKey
+    where S: SpatialMove<K, T, N>, K: SpatialKey
 );
 impl_entry_distance!(
     ['a, 'b, S, K, K2, V, V2],
     SpatialEntryMove<'b, S, K, V, H, T, N>,
     SpatialEntryOf<'a, K2, V2, H, T, N>,
-    where S: SpatialIndexMove<K, T, N>, K: SpatialKey
+    where S: SpatialMove<K, T, N>, K: SpatialKey
 );
 
 /// An entry is a hitbox: the one of the entry, with the bounding box and the margin of the entry.
@@ -515,7 +606,7 @@ where
     H: SpatialHitbox<T, N>,
 {
     fn extra_margin(&self) -> T {
-        self.hitbox.extra_margin()
+        self.hitbox().extra_margin()
     }
     fn bounding_box(&self) -> RectOf<T, N> {
         self.bounding_box
@@ -524,7 +615,7 @@ where
 /// An entry is a hitbox: the one of the entry (maybe changed), with its bounding box and margin.
 impl<'a, S, K, V, H, T, const N: usize> SpatialHitbox<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -540,7 +631,7 @@ where
 /// Moves the hitbox: the entry is moved in the index when dropped.
 impl<'a, S, K, V, H, T, const N: usize> SetPosition<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N> + SetPosition<T, N>,
@@ -554,7 +645,7 @@ where
 /// Resizes the hitbox: the entry is moved in the index when dropped.
 impl<'a, S, K, V, H, T, const N: usize> SetSize<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N> + SetSize<T, N>,
@@ -568,7 +659,7 @@ where
 /// Changes the hitbox: the entry is moved in the index when dropped.
 impl<'a, S, K, V, H, T, const N: usize> SetRectangle<T, N> for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number,
     K: SpatialKey,
     H: SpatialHitbox<T, N> + SetRectangle<T, N>,
@@ -586,7 +677,7 @@ where
 
 impl<'a, S, K, V, H, T, const N: usize> fmt::Debug for SpatialEntryMove<'a, S, K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N> + 'a,
     T: Number + fmt::Debug,
     K: SpatialKey + fmt::Debug,
     V: fmt::Debug,
@@ -596,7 +687,7 @@ where
         f.debug_struct("SpatialEntryMove")
             .field("key", &self.key)
             .field("value", &self.value)
-            .field("hitbox", &self.hitbox)
+            .field("hitbox", self.hitbox())
             .field("bounding_box", &self.bounding_box())
             .finish()
     }
@@ -751,7 +842,7 @@ where
 /// when dropped, at the end of each call.
 pub trait ISpatialIterMove<S, K, V, H, T, const N: usize>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N>,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
     T: Number,
@@ -815,7 +906,12 @@ where
 /// A read only view of a part of a spatial structure: croppable, iterated by [`IntoIterator`] (consumes it) or
 /// [`ISpatialIter`], the nearest entries first ([`ISpatialIterNearest`]), or by key ([`ISpatialGetValue`]).
 pub trait ISpatialView<K, V, H, T, const N: usize>:
-    ISpatialGetView<K, V, H, T, N> + Crop<T, N> + ISpatialIter<K, V, H, T, N> + ISpatialIterNearest<K, V, H, T, N> + ISpatialGetValue<K, V, H, T, N>
+    ISpatialGetView<K, V, H, T, N>
+    + Crop<T, N>
+    + ISpatialIter<K, V, H, T, N>
+    + ISpatialIterNearest<K, V, H, T, N>
+    + ISpatialGetValue<K, V, H, T, N>
+    + ISpatialGetHitbox<K, H>
 where
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
@@ -843,7 +939,12 @@ where
 }
 impl<Itself, K, V, H, T, const N: usize> ISpatialView<K, V, H, T, N> for Itself
 where
-    Itself: ISpatialGetView<K, V, H, T, N> + Crop<T, N> + ISpatialIter<K, V, H, T, N> + ISpatialIterNearest<K, V, H, T, N> + ISpatialGetValue<K, V, H, T, N>,
+    Itself: ISpatialGetView<K, V, H, T, N>
+        + Crop<T, N>
+        + ISpatialIter<K, V, H, T, N>
+        + ISpatialIterNearest<K, V, H, T, N>
+        + ISpatialGetValue<K, V, H, T, N>
+        + ISpatialGetHitbox<K, H>,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
     T: Number,
@@ -930,7 +1031,7 @@ where
 pub trait ISpatialViewMove<S, K, V, H, T, const N: usize>:
     ISpatialGetViewMove<S, K, V, H, T, N> + ISpatialIterMove<S, K, V, H, T, N> + ISpatialIterNearestMove<S, K, V, H, T, N> + ISpatialViewMut<K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N>,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
     T: Number,
@@ -951,7 +1052,7 @@ where
 /// Implemented by the structure, and by its moving views (a reborrow).
 pub trait ISpatialGetViewMove<S, K, V, H, T, const N: usize>: ISpatialGetViewMut<K, V, H, T, N>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N>,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
     T: Number,
@@ -974,8 +1075,8 @@ where
     H: SpatialHitbox<T, N>,
     T: Number,
 {
-    /// The acceleration index, updated when an entry moves.
-    type Acceleration: SpatialIndexMove<K, T, N>;
+    /// What an entry updates when it moves ([`SpatialMove`]): the acceleration index.
+    type Acceleration: SpatialMove<K, T, N>;
 }
 
 /// The acceleration structure of a spatial structure: it only knows the entries by their key and their bounding box.
@@ -1032,6 +1133,55 @@ where
         for ((key, old), to) in keys.iter().zip(old).zip(to) {
             self.move_to(*key, old.rect(), to.rect());
         }
+    }
+}
+
+/// What an entry of a moving view ([`SpatialEntryMove`]) updates when its hitbox changed.
+///
+/// For a structure with an acceleration index, the entry borrows it ([`SpatialMoveInIndex`]). A structure made of other ones has its own
+/// ([`SpatialLayersMove`], [`SpatialIntFloatMove`]): the entry then borrows the index of the structure it is in.
+pub trait SpatialMove<K, T, const N: usize>
+where
+    T: Number,
+    K: SpatialKey,
+{
+    /// What an entry keeps to be moved.
+    type Mover<'a>: SpatialMover<K, T, N>
+    where
+        Self: 'a;
+}
+
+/// An entry moved in the acceleration index `S`, which it borrows: what a structure with one index uses.
+pub struct SpatialMoveInIndex<S>(PhantomData<fn() -> S>);
+impl<S, K, T, const N: usize> SpatialMove<K, T, N> for SpatialMoveInIndex<S>
+where
+    S: SpatialIndexMove<K, T, N>,
+    T: Number,
+    K: SpatialKey,
+{
+    type Mover<'a>
+        = &'a mut S
+    where
+        Self: 'a;
+}
+
+/// Moves an entry whose hitbox changed ([`SpatialMove::Mover`]).
+pub trait SpatialMover<K, T, const N: usize>
+where
+    T: Number,
+    K: SpatialKey,
+{
+    /// `old` is the bounding box of the entry in the index.
+    fn move_entry(&mut self, key: K, old: RectOf<T, N>, new: RectOf<T, N>);
+}
+impl<'a, S, K, T, const N: usize> SpatialMover<K, T, N> for &'a mut S
+where
+    S: SpatialIndexMove<K, T, N>,
+    T: Number,
+    K: SpatialKey,
+{
+    fn move_entry(&mut self, key: K, old: RectOf<T, N>, new: RectOf<T, N>) {
+        self.move_to(key, old, new);
     }
 }
 

@@ -20,6 +20,126 @@ where
     }
 }
 
+/// Draws every value, in order.
+impl<T, const N: usize> Drawable for [T; N]
+where
+    T: Drawable,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        self.as_slice().draw_in(renderer);
+    }
+}
+/// Draws every value, in order.
+impl<T> Drawable for Vec<T>
+where
+    T: Drawable,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        self.as_slice().draw_in(renderer);
+    }
+}
+/// Draws every value, in order.
+impl<T> Drawable for std::collections::VecDeque<T>
+where
+    T: Drawable,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        let (front, back) = self.as_slices();
+        front.draw_in(renderer);
+        back.draw_in(renderer);
+    }
+}
+/// Draws every value, in order.
+impl<T> Drawable for std::collections::LinkedList<T>
+where
+    T: Drawable,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        for value in self.iter() {
+            value.draw_in(renderer);
+        }
+    }
+}
+/// Draws every value, in their order (from the smallest).
+///
+/// There is no impl for the hash sets and maps: their order changes from a run to another, and so would what is drawn on top.
+impl<T> Drawable for std::collections::BTreeSet<T>
+where
+    T: Drawable,
+{
+    fn draw_in<R>(&self, renderer: &mut R)
+    where
+        R: Drawer,
+    {
+        for value in self.iter() {
+            value.draw_in(renderer);
+        }
+    }
+}
+
+/// Implements [`Drawable`] for a pointer to a drawable value (`&[T]`, `&mut [T]`, `Box<dyn ...>`...): draws the value.
+macro_rules! impl_drawable_deref {
+    ($($(#[$meta:meta])* [$($generics:tt)*] $ty:ty;)*) => {
+        $(
+            $(#[$meta])*
+            impl<$($generics)*> Drawable for $ty
+            {
+                #[inline(always)]
+                fn draw_in<R>(&self, renderer: &mut R)
+                where
+                    R: Drawer,
+                {
+                    T::draw_in(self, renderer);
+                }
+            }
+        )*
+    };
+}
+impl_drawable_deref!(
+    [T: Drawable + ?Sized] &T;
+    [T: Drawable + ?Sized] &mut T;
+    [T: Drawable + ?Sized] Box<T>;
+    [T: Drawable + ?Sized] std::rc::Rc<T>;
+    [T: Drawable + ?Sized] std::sync::Arc<T>;
+    [T: Drawable + ToOwned + ?Sized] std::borrow::Cow<'_, T>;
+);
+
+macro_rules! impl_drawable_tuple {
+    ($($name:ident)*) => {
+        /// Draws every value, in order.
+        impl<$($name: Drawable),*> Drawable for ($($name,)*) {
+            #[allow(non_snake_case)]
+            fn draw_in<Renderer>(&self, renderer: &mut Renderer)
+            where
+                Renderer: Drawer,
+            {
+                let ($($name,)*) = self;
+                $($name.draw_in(renderer);)*
+            }
+        }
+    };
+}
+impl_drawable_tuple!(A);
+impl_drawable_tuple!(A B);
+impl_drawable_tuple!(A B C);
+impl_drawable_tuple!(A B C D);
+impl_drawable_tuple!(A B C D E);
+impl_drawable_tuple!(A B C D E F);
+impl_drawable_tuple!(A B C D E F G);
+impl_drawable_tuple!(A B C D E F G H);
+
 impl<T> Drawable for Option<T>
 where
     T: Drawable,

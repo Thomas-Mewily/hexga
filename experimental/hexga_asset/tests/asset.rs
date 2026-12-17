@@ -137,3 +137,43 @@ fn lifetime_per_asset() {
     value.set_lifetime(AssetLifetime::Persistent);
     assert_eq!(value.lifetime(), AssetLifetime::ReferenceCounted);
 }
+
+#[test]
+fn eq_is_the_identity_and_the_order_and_hash_use_the_value() {
+    use std::cmp::Ordering;
+    use std::collections::{BTreeSet, HashSet};
+
+    let a = Text::from_value("a".to_string());
+    let a_clone = a.clone();
+    let a_other = Text::from_value("a".to_string());
+    let b = Text::from_value("b".to_string());
+
+    // The same asset, not the same value.
+    assert_eq!(a, a_clone);
+    assert_ne!(a, a_other);
+    assert_ne!(a, b);
+
+    // The value, so that two assets with equal values are `Equal` but not `==`.
+    assert_eq!(a.cmp(&a_other), Ordering::Equal);
+    assert_eq!(a.partial_cmp(&b), Some(Ordering::Less));
+    assert_eq!(b.cmp(&a), Ordering::Greater);
+
+    // The same asset is compared without reading it twice.
+    assert_eq!(a.cmp(&a_clone), Ordering::Equal);
+
+    let hash = |asset: &Text| {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        asset.hash(&mut hasher);
+        hasher.finish()
+    };
+    assert_eq!(hash(&a), hash(&a_other));
+    assert_ne!(hash(&a), hash(&b));
+
+    // Sorted by value.
+    let sorted: Vec<_> = BTreeSet::from([b.clone(), a.clone()]).into_iter().map(|asset| asset.value().clone()).collect();
+    assert_eq!(sorted, ["a", "b"]);
+
+    // Kept apart by identity.
+    assert_eq!(HashSet::from([a.clone(), a_clone, a_other, b]).len(), 3);
+}

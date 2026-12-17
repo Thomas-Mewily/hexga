@@ -4,10 +4,11 @@
 
 use super::*;
 
-/// A renderer usable by a [`Drawable`], including stored GPU meshes, and geometry with its own textures.
-pub trait Drawer: MeshRenderer + MeshExtendTextured {}
+/// A renderer usable by a [`Drawable`], including stored GPU meshes, geometry with its own textures, and the stacks of its state
+/// (the matrix, the color...).
+pub trait Drawer: MeshRenderer + MeshExtendTextured + DrawStackExt {}
 
-impl<R: MeshRenderer + MeshExtendTextured + ?Sized> Drawer for R {}
+impl<R: MeshRenderer + MeshExtendTextured + DrawStackExt> Drawer for R {}
 
 /// Something that draws itself with an immediate renderer.
 ///
@@ -23,3 +24,15 @@ pub trait Drawable {
 
 pub mod common;
 pub use common::*;
+
+mod state;
+pub use state::*;
+
+mod shape;
+pub use shape::*;
+
+mod dashed;
+pub use dashed::*;
+
+#[cfg(test)]
+mod tests;

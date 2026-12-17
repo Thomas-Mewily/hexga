@@ -1101,7 +1101,7 @@ where
 /// move.
 pub trait ISpatialIterNearestMove<S, K, V, H, T, const N: usize>
 where
-    S: SpatialIndexMove<K, T, N>,
+    S: SpatialMove<K, T, N>,
     K: SpatialKey,
     H: SpatialHitbox<T, N>,
     T: Number,
@@ -1616,7 +1616,7 @@ mod tests {
     #[allow(dead_code)]
     fn nearest_move<S, W>(world: &mut W) -> Option<usize>
     where
-        S: SpatialIndexMove<usize, f32, 2>,
+        S: SpatialMove<usize, f32, 2>,
         W: ISpatialIterNearestMove<S, usize, char, RectOf<f32, 2>, f32, 2>,
     {
         let mut keys = Vec::new();

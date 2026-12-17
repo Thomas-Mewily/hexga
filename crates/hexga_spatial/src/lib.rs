@@ -46,10 +46,14 @@ pub use infinite_grid::*;
 pub mod spatial;
 pub use spatial::*;
 
+pub mod composite;
+pub use composite::*;
+
 //pub mod experimental_grid;
 
 use crate::prelude::*;
 pub mod prelude {
+    pub use super::composite::prelude::*;
     pub use super::grid::prelude::*;
     pub use super::infinite_grid::prelude::*;
     pub use super::ispatial::prelude::*;
@@ -58,6 +62,7 @@ pub mod prelude {
 }
 
 pub mod traits {
+    pub use super::composite::traits::*;
     pub use super::grid::traits::*;
     pub use super::infinite_grid::traits::*;
     pub use super::ispatial::traits::*;

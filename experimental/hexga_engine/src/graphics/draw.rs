@@ -191,23 +191,18 @@ where
         Self: 'a,
         Self::Output: 'a;
 }
-impl Dup<Matrix<float, 4, 4>> for Draw {
-    fn dup(&mut self) -> bool {
-        Self::with(|g| Dup::<Matrix<float, 4, 4>>::dup(g))
-    }
+macro_rules! impl_dup {
+    ($($value:ty),* $(,)?) => {
+        $(
+            impl Dup<$value> for Draw {
+                fn dup(&mut self) -> bool {
+                    Self::with(|g| Dup::<$value>::dup(g))
+                }
+            }
+        )*
+    };
 }
-
-impl Dup<Scissor> for Draw {
-    fn dup(&mut self) -> bool {
-        Self::with(|g| Dup::<Scissor>::dup(g))
-    }
-}
-
-impl Dup<Viewport> for Draw {
-    fn dup(&mut self) -> bool {
-        Self::with(|g| Dup::<Viewport>::dup(g))
-    }
-}
+impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, Color, LineThickness);
 
 impl<T> Pop<T> for Draw
 where
@@ -309,6 +304,33 @@ impl SetOptionalSampler for Draw {
     fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
         Self::with(|g| {
             g.set_sampler(sampler);
+        });
+        self
+    }
+}
+
+impl GetDrawColor for Draw {
+    fn color(&self) -> Color {
+        Self::with(|g| g.color())
+    }
+}
+impl SetDrawColor for Draw {
+    fn set_color(&mut self, color: Color) -> &mut Self {
+        Self::with(|g| {
+            g.set_color(color);
+        });
+        self
+    }
+}
+impl GetLineThickness for Draw {
+    fn thickness(&self) -> float {
+        Self::with(|g| g.thickness())
+    }
+}
+impl SetLineThickness for Draw {
+    fn set_thickness(&mut self, thickness: float) -> &mut Self {
+        Self::with(|g| {
+            g.set_thickness(thickness);
         });
         self
     }

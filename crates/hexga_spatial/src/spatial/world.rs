@@ -95,24 +95,21 @@ pub enum SpatialPolicyNoOverlapError<K> {
     Overlap(K),
 }
 
-/// An entity other than `except` overlapping `rect` (touching is not overlapping).
-fn overlapping<E, P, const N: usize, A, Gen, Storage, Edit>(
-    spatial: &SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>,
-    rect: RectOf<P, N>,
-    except: Option<GenIDOf<SpatialEntity<E, P, N>, Gen>>,
-) -> Option<GenIDOf<SpatialEntity<E, P, N>, Gen>>
+/// An entry other than `except` whose bounding box overlaps `rect` (touching is not overlapping), the first one found.
+pub(crate) fn first_overlapping<S, K, V, H, P, const N: usize>(spatial: &S, rect: RectOf<P, N>, except: Option<K>) -> Option<K>
 where
-    Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
+    S: ISpatialGetView<K, V, H, P, N>,
+    K: SpatialKey,
+    H: SpatialHitbox<P, N>,
     P: Number,
-    A: SpatialAcceleration,
-    Gen: GenerationalIndex,
-    Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
     let mut view = spatial.view();
     view.crop(rect);
-    view.into_iter().map(|entry| (entry.key(), entry.bounding_box())).find(|&(key, other)| {
+    let mut entries = view.iter_non_determinist().map(|entry| (entry.key(), entry.bounding_box()));
+    let found = entries.find(|&(key, other)| {
         Some(key) != except && (0..N).all(|axis| rect.pos[axis] < other.pos[axis] + other.size[axis] && other.pos[axis] < rect.pos[axis] + rect.size[axis])
-    }).map(|(key, _)| key)
+    });
+    found.map(|(key, _)| key)
 }
 
 impl<E, P, const N: usize, A, Gen, Storage, Edit> SpatialPolicy<SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>> for SpatialPolicyNoOverlap
@@ -129,7 +126,7 @@ where
     type Error = SpatialPolicyNoOverlapError<GenIDOf<SpatialEntity<E, P, N>, Gen>>;
 
     fn insert(&mut self, spatial: &mut SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>, hitbox: RectOf<P, N>, value: E) -> Result<Self::Key, (Self::Error, E)> {
-        match overlapping(spatial, hitbox, None) {
+        match first_overlapping(spatial, hitbox, None) {
             Some(other) => Err((SpatialPolicyNoOverlapError::Overlap(other), value)),
             None => Ok(spatial.insert(hitbox, value)),
         }
@@ -138,7 +135,7 @@ where
         if spatial.entity(key).is_none() {
             return Err(SpatialPolicyNoOverlapError::NotFound);
         }
-        if let Some(other) = overlapping(spatial, hitbox, Some(key)) {
+        if let Some(other) = first_overlapping(spatial, hitbox, Some(key)) {
             return Err(SpatialPolicyNoOverlapError::Overlap(other));
         }
         spatial.set_rect(key, hitbox);
@@ -209,6 +206,54 @@ impl<S, Policy> Deref for SpatialWorld<S, Policy> {
     /// The spatial, read only.
     fn deref(&self) -> &S {
         &self.spatial
+    }
+}
+
+/// The views of the spatial. Changing a value can't move its entity, so it doesn't go through the policy: but there is no
+/// moving view ([`ISpatialGetViewMove`]), use [`SpatialWorld::move_to`].
+impl<S, Policy, K, V, H, T, const N: usize> ISpatialGetView<K, V, H, T, N> for SpatialWorld<S, Policy>
+where
+    S: ISpatialGetView<K, V, H, T, N>,
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    type View<'a>
+        = S::View<'a>
+    where
+        Self: 'a,
+        V: 'a,
+        H: 'a;
+    fn view<'a>(&'a self) -> Self::View<'a> {
+        self.spatial.view()
+    }
+}
+impl<S, Policy, K, V, H, T, const N: usize> ISpatialGetViewMut<K, V, H, T, N> for SpatialWorld<S, Policy>
+where
+    S: ISpatialGetViewMut<K, V, H, T, N>,
+    K: SpatialKey,
+    H: SpatialHitbox<T, N>,
+    T: Number,
+{
+    type ViewMut<'a>
+        = S::ViewMut<'a>
+    where
+        Self: 'a,
+        V: 'a,
+        H: 'a;
+    fn view_mut<'a>(&'a mut self) -> Self::ViewMut<'a> {
+        self.spatial.view_mut()
+    }
+}
+/// The entries moved out.
+impl<S, Policy> IntoIterator for SpatialWorld<S, Policy>
+where
+    S: IntoIterator,
+{
+    type Item = S::Item;
+    type IntoIter = S::IntoIter;
+    fn into_iter(self) -> Self::IntoIter {
+        self.spatial.into_iter()
     }
 }
 

@@ -3,6 +3,8 @@ use super::*;
 
 // TODO: review it
 
+use crate::ispatial::HitboxMut;
+
 mod ispatial;
 pub use ispatial::{SpatialEntitiesIter, SpatialEntitiesIterMut, SpatialEntitiesView, SpatialEntitiesViewMove, SpatialEntitiesViewMut};
 
@@ -294,7 +296,7 @@ fn entry_move<'a, E, P, const N: usize, I, Gen>(
     index: &'a mut I,
     id: GenIDOf<SpatialEntity<E, P, N>, Gen>,
     entity: &'a mut SpatialEntity<E, P, N>,
-) -> SpatialEntryMove<'a, I, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>
+) -> SpatialEntryMove<'a, SpatialMoveInIndex<I>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>
 where
     P: Number,
     I: SpatialIndexMove<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>,
@@ -302,7 +304,7 @@ where
 {
     let old = entity.rect();
     let (rect, value) = entity.rect_and_value_mut();
-    SpatialEntryMove::with_indexed(id, value, rect, old, index)
+    SpatialEntryMove::with_indexed(id, value, HitboxMut::Borrowed(rect), old, index)
 }
 
 /// An index of the slots of the entities moves an entity by its id.

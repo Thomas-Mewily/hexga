@@ -12,12 +12,15 @@ Spatial containers in N dimensions (2d, 3d, 4d, ... nd):
 - `InfiniteGrid`: a value at any position (an empty position has none), stored in chunks by default
   (`InfiniteStorageChunk`, `InfiniteStorageHashMap`, `InfiniteStorageSpanningFromOrigin`).
 - `Spatial`: entities (a rectangle and a value) with an id, quickly found in a rectangle.
+- `SpatialLayers` (or `SpatialLayersOf` with any container: a `Vec`, an array, a `HashMap`...): several spatials seen as one.
+- `SpatialIntFloat`: a spatial with integer coordinates and one with float coordinates, seen as one.
 
 They share the same interface: a query is a view, cropped to a rectangle (`Crop`), then iterated (`IntoIterator`).
 `ISpatialGetView` gives a read only view, `ISpatialGetViewMut` a view whose values can change, and `ISpatialGetViewMove`
 (the entities only, a grid cell can't move) a view whose hitboxes can change too: a moved entity is updated in the index
 when its entry is dropped. A value comes as a `SpatialEntry`: its key (a position, an id), its hitbox, its bounding box, and the value.
-See the examples: `cargo run -p hexga_spatial --example grid` (or `infinite_grid`, `spatial`).
+See the examples: `cargo run -p hexga_spatial --example grid` (or `infinite_grid`, `spatial`), and the ones with a window:
+`visual_spatial`, `visual_layers`, `visual_int_float`, `visual_platformer` (spatials inside spatials)...
 
 ```rust
 use hexga_math::prelude::*;

@@ -12,9 +12,128 @@ pub struct ImmediateRenderBuilder<F: Float = float, const N: usize = 3> {
     /// While it is `false`, a geometry joins the last draw call after only comparing its textures: nothing is cloned.
     param_changed: bool,
 
-    pub(crate) matrix_stack: NonEmptyStack<Matrix<F, 4, 4>>,
-    pub(crate) viewports_stack: NonEmptyStack<Viewport<F>>,
-    pub(crate) scissor_stack: NonEmptyStack<Rect2i>,
+    /// The color and the thickness of the next shapes: they don't change the draw call.
+    color: Color,
+    thickness: LineThickness<F>,
+
+    /// What each stack restores when its current value is popped. The current values are in [`Self::params`], [`Self::color`] and [`Self::thickness`].
+    saved: SavedStacks<F>,
+}
+
+/// The values below the current one of each stack, see [`impl_stack!`].
+#[derive(Debug)]
+struct SavedStacks<F: Float> {
+    matrix: Vec<Matrix<F, 4, 4>>,
+    viewport: Vec<Viewport<F>>,
+    scissor: Vec<Scissor>,
+    sampler: Vec<Option<Sampler>>,
+    color: Vec<Color>,
+    thickness: Vec<LineThickness<F>>,
+}
+impl<F: Float> Default for SavedStacks<F> {
+    fn default() -> Self {
+        Self { matrix: ___(), viewport: ___(), scissor: ___(), sampler: ___(), color: ___(), thickness: ___() }
+    }
+}
+
+/// A stack of values, whose last one is the current one of the renderer: `$current`, the same as the one of the getter and of the setter.
+macro_rules! impl_stack {
+    ($value:ty, $saved:ident, |$this:ident| $current:expr, |$this_mut:ident| $current_mut:expr) => {
+        impl<F: Float, const N: usize> Collection<$value> for ImmediateRenderBuilder<F, N> {
+            type Ref<'a>
+                = &'a $value
+            where
+                Self: 'a,
+                $value: 'a;
+        }
+        impl<F: Float, const N: usize> CollectionMut<$value> for ImmediateRenderBuilder<F, N> {
+            type RefMut<'a>
+                = &'a mut $value
+            where
+                Self: 'a,
+                $value: 'a;
+        }
+        impl<F: Float, const N: usize> CollectionIndex<$value> for ImmediateRenderBuilder<F, N> {
+            type Output = $value;
+            type Ref<'a>
+                = &'a $value
+            where
+                Self: 'a;
+        }
+        impl<F: Float, const N: usize> CollectionIndexMut<$value> for ImmediateRenderBuilder<F, N> {
+            type OutputMut = $value;
+            type RefMut<'a>
+                = &'a mut $value
+            where
+                Self: 'a;
+        }
+        /// The current value.
+        impl<F: Float, const N: usize> Last<$value> for ImmediateRenderBuilder<F, N> {
+            fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
+            where
+                Self::Output: 'a,
+            {
+                let $this = self;
+                Some($current)
+            }
+        }
+        /// The current value.
+        impl<F: Float, const N: usize> LastMut<$value> for ImmediateRenderBuilder<F, N> {
+            fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
+            where
+                Self::OutputMut: 'a,
+            {
+                let $this_mut = self;
+                Some($current_mut)
+            }
+        }
+        /// The value becomes the current one, until it is popped.
+        impl<F: Float, const N: usize> Push<$value> for ImmediateRenderBuilder<F, N> {
+            type Output = ();
+            fn push(&mut self, value: $value) {
+                let $this_mut = &mut *self;
+                let previous = std::mem::replace($current_mut, value);
+                self.saved.$saved.push(previous);
+            }
+        }
+        /// Removes the current value and restores the previous one. `None` (and nothing changes) when only the first one is left.
+        impl<F: Float, const N: usize> Pop<$value> for ImmediateRenderBuilder<F, N> {
+            fn pop(&mut self) -> Option<$value> {
+                let previous = self.saved.$saved.pop()?;
+                let $this_mut = &mut *self;
+                Some(std::mem::replace($current_mut, previous))
+            }
+        }
+    };
+}
+impl_stack!(Matrix<F, 4, 4>, matrix, |this| &this.params.last().camera.matrix, |this| &mut this.change_params().camera.matrix);
+impl_stack!(Viewport<F>, viewport, |this| &this.params.last().viewport, |this| &mut this.change_params().viewport);
+impl_stack!(Scissor, scissor, |this| &this.params.last().scissor, |this| &mut this.change_params().scissor);
+impl_stack!(Option<Sampler>, sampler, |this| &this.params.last().sampler, |this| &mut this.change_params().sampler);
+impl_stack!(Color, color, |this| &this.color, |this| &mut this.color);
+impl_stack!(LineThickness<F>, thickness, |this| &this.thickness, |this| &mut this.thickness);
+
+impl<F: Float, const N: usize> GetDrawColor for ImmediateRenderBuilder<F, N> {
+    fn color(&self) -> Color {
+        self.color
+    }
+}
+impl<F: Float, const N: usize> SetDrawColor for ImmediateRenderBuilder<F, N> {
+    fn set_color(&mut self, color: Color) -> &mut Self {
+        self.color = color;
+        self
+    }
+}
+impl<F: Float, const N: usize> GetLineThickness<F> for ImmediateRenderBuilder<F, N> {
+    fn thickness(&self) -> F {
+        self.thickness.0
+    }
+}
+impl<F: Float, const N: usize> SetLineThickness<F> for ImmediateRenderBuilder<F, N> {
+    fn set_thickness(&mut self, thickness: F) -> &mut Self {
+        self.thickness = LineThickness(thickness);
+        self
+    }
 }
 
 impl<F: Float, const N: usize> Default for ImmediateRenderBuilder<F, N> {
@@ -24,9 +143,9 @@ impl<F: Float, const N: usize> Default for ImmediateRenderBuilder<F, N> {
             params: ___(),
             window_size: ___(),
             param_changed: true,
-            matrix_stack: NonEmptyStack::new(Matrix::IDENTITY),
-            viewports_stack: NonEmptyStack::new(Viewport::default()),
-            scissor_stack: NonEmptyStack::new(Rect2i::default()),
+            color: Color::WHITE,
+            thickness: ___(),
+            saved: ___(),
         }
     }
 }
@@ -60,7 +179,6 @@ impl<F: Float, const N: usize> GetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, 
 impl<F: Float, const N: usize> SetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {
     fn set_matrix(&mut self, matrix: Matrix<F, 4, 4>) -> &mut Self {
         self.set_param(|p| &mut p.camera.matrix, matrix);
-        *self.matrix_stack.last_mut() = matrix;
         self
     }
 }
@@ -133,7 +251,6 @@ impl<F: Float, const N: usize> GetViewport<F> for ImmediateRenderBuilder<F, N> {
 impl<F: Float, const N: usize> SetViewport<F> for ImmediateRenderBuilder<F, N> {
     fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self {
         self.set_param(|p| &mut p.viewport, viewport);
-        *self.viewports_stack.last_mut() = viewport;
         self
     }
 }
@@ -145,7 +262,6 @@ impl<F: Float, const N: usize> GetScissor for ImmediateRenderBuilder<F, N> {
 impl<F: Float, const N: usize> SetScissor for ImmediateRenderBuilder<F, N> {
     fn set_scissor(&mut self, scissor: Rect2i) -> &mut Self {
         self.set_param(|p| &mut p.scissor, scissor);
-        *self.scissor_stack.last_mut() = scissor;
         self
     }
 }
@@ -264,7 +380,13 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
         }
     }
 
-    /// Changes the camera of the next draws (and the matrix on the stack).
+    /// The parameters of the next draws, to change them: the next geometry compares them with the ones of the last draw call.
+    fn change_params(&mut self) -> &mut DrawParam<F> {
+        self.param_changed = true;
+        self.params.last_mut()
+    }
+
+    /// Changes the camera of the next draws.
     fn change_camera<O>(&mut self, change: impl FnOnce(&mut Camera<F>) -> O) -> O {
         let camera = &mut self.params.last_mut().camera;
         let before = *camera;
@@ -272,7 +394,6 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
         if *camera != before {
             self.param_changed = true;
         }
-        *self.matrix_stack.last_mut() = camera.matrix;
         output
     }
 
@@ -351,9 +472,9 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
         self.render.clear();
         self.params = NonEmptyStack::new(___());
         self.param_changed = true;
-        self.matrix_stack = NonEmptyStack::new(Matrix::IDENTITY);
-        self.viewports_stack = NonEmptyStack::new(___());
-        self.scissor_stack = NonEmptyStack::new(___());
+        self.color = Color::WHITE;
+        self.thickness = ___();
+        self.saved = ___();
     }
 }
 
