@@ -8,6 +8,9 @@ use hexga_graphics::{vertex::WgpuVertexDesc, wgpu::RenderPipeline};
 mod draw;
 pub use draw::*;
 
+mod focus;
+pub use focus::*;
+
 mod draw_ext;
 pub use draw_ext::*;
 
@@ -15,6 +18,7 @@ pub mod prelude {
     pub(crate) use hexga_engine_core::graphics::Graphics;
     pub use super::draw_ext::{DrawCircle, DrawEllipse, DrawLine, DrawQuad};
     pub use super::draw::Draw;
+    pub use super::focus::FocusScope;
     pub use super::traits::*;
     pub use hexga_graphics::prelude::*;
 }
