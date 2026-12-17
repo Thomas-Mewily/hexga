@@ -497,6 +497,10 @@ if (document.body.classList.contains("example-page")) {
     const profilerFrame = document.getElementById("profiler-frame");
     const profilerOpen = document.getElementById("profiler-open");
     const profilerLive = document.getElementById("profiler-live");
+    // The panels of the dock, from the left, and the button that shows each.
+    const viewerPanels = ["files", "textures"].map((id) => document.getElementById(`${id}-panel`));
+    const dockPanels = [logPanel, profilerPanel, ...viewerPanels];
+    const panelToggle = (panel) => document.getElementById(panel.id.replace(/-panel$/, "-toggle"));
     let paused = false;
     let logCount = 0;
 
@@ -523,15 +527,15 @@ if (document.body.classList.contains("example-page")) {
     // Each panel shown or hidden on its own, side by side in the dock.
     const showPanel = (panel, show) => {
       panel.hidden = !show;
-      logToggle.classList.toggle("active", !logPanel.hidden);
-      profilerToggle.classList.toggle("active", !profilerPanel.hidden);
       let first = true;
-      for (const other of [logPanel, profilerPanel]) {
+      for (const other of dockPanels) {
+        panelToggle(other)?.classList.toggle("active", !other.hidden);
         other.classList.toggle("first", first && !other.hidden);
         if (!other.hidden) first = false;
       }
-      dock.hidden = logPanel.hidden && profilerPanel.hidden;
+      dock.hidden = dockPanels.every((other) => other.hidden);
       if (panel === profilerPanel && show) refreshAlloc();
+      if (show) panel.dispatchEvent(new Event("panel-shown"));
       if (!show) run.focus();
     };
 
@@ -802,8 +806,58 @@ if (document.body.classList.contains("example-page")) {
     showAllocStats();
     setInterval(() => { if (!profilerPanel.hidden) refreshAlloc(); }, 1000);
 
+    // A page made by the example, in a panel (its files: `hexga_fs_html`, its textures: `hexga_texture_packer_html` in
+    // `hexga_engine`). Made once when the panel opens, then it only gets the new data (`json`, given to its `update`) every
+    // second while Live is on, or on Refresh. It reads what it shows from the example (`readers`), so it isn't reloaded when
+    // the example restarts.
+    const viewer = (id, { html, json, update, readers }) => {
+      const panel = document.getElementById(`${id}-panel`), frame = document.getElementById(`${id}-frame`);
+      const live = document.getElementById(`${id}-live`);
+      const unavailable = `<body style='background:#16181d;color:#ccc;font:14px system-ui;padding:24px'>Not available: the example has not started, or doesn't use hexga_engine.</body>`;
+      let url = null, shows = false;
+      // The page reads from the example running now.
+      const connect = (page) => {
+        for (const name of readers) page[name] = (...args) => run.contentWindow?.[name]?.(...args);
+      };
+      frame.addEventListener("load", () => {
+        if (!shows) return;
+        connect(frame.contentWindow);
+        refresh();
+      });
+      const refresh = () => {
+        const example = run.contentWindow;
+        if (shows) {
+          const data = example?.[json]?.();
+          if (data) frame.contentWindow?.[update]?.(data);
+          return;
+        }
+        const page = example?.[html]?.();
+        if (!page && url) return;
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(new Blob([page ?? unavailable], { type: "text/html" }));
+        shows = !!page;
+        replaceFrame(frame, url);
+      };
+      document.getElementById(`${id}-toggle`).addEventListener("click", () => showPanel(panel, panel.hidden));
+      panel.addEventListener("panel-shown", refresh);
+      document.getElementById(`${id}-refresh`).addEventListener("click", refresh);
+      live.addEventListener("click", () => {
+        live.classList.toggle("active");
+        live.setAttribute("aria-pressed", live.classList.contains("active"));
+      });
+      setInterval(() => { if (!panel.hidden && live.classList.contains("active")) refresh(); }, 1000);
+      // A new tab: what the example has now. It reads from the example while this page is open.
+      document.getElementById(`${id}-open`).addEventListener("click", () => {
+        const page = run.contentWindow?.[html]?.(true);
+        const tab = window.open(URL.createObjectURL(new Blob([page ?? unavailable], { type: "text/html" })), "_blank");
+        tab?.addEventListener("load", () => connect(tab));
+      });
+    };
+    viewer("files", { html: "hexga_fs_html", json: "hexga_fs_json", update: "hexga_fs_update", readers: ["hexga_fs_read"] });
+    viewer("textures", { html: "hexga_texture_packer_html", json: "hexga_texture_packer_json", update: "hexga_textures_update", readers: ["hexga_texture_page_rgba"] });
+
     // The width shared by two panels side by side, dragged from the edge between them.
-    const panels = [logPanel, profilerPanel];
+    const panels = dockPanels;
     for (const panel of panels) {
       const split = panel.querySelector(".panel-split");
       split.addEventListener("pointerdown", (event) => {

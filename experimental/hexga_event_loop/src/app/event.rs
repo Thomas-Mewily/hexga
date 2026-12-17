@@ -17,6 +17,8 @@ pub enum AppEventAction {
     Theme(AppTheme),
     /// The user asks the app to do something, ex: with a shortcut.
     Action(ActionEvent),
+    /// Asks to export what a profiler recorded, ex: with the export shortcut.
+    Profiler(ProfilerEvent),
     Clipboard(ClipboardEvent),
     File(FileEvent),
     Window(WindowEvent),
@@ -46,13 +48,38 @@ pub enum ActionEvent {
     Reload,
     /// Hot reload the assets
     HotReload,
-    /// Export the current profiler histories to the app's diagnostics directory.
-    ExportProfiler,
-    /// Export the allocations (their counts, and their history when recorded) to the app's diagnostics directory.
-    ExportAllocations,
 
     // Todo: SaveAs(Path) ??? should take a path ?
     // GetPath : Get the current item path ? Absolute ? Relative ?
+}
+
+/// Asks to export what a profiler recorded, in the diagnostics directory of the app (`PathDiagnostics` of `hexga_io`): all of
+/// it, or only a part. Done by the engine before the app gets the event.
+///
+/// The export shortcut sends [`Self::ALL`]: each profiler, fully.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum ProfilerEvent {
+    /// The timeline of the profiler (its zones, separators and logs), only between `begin` and `end`, in seconds since the app
+    /// started (`None`: no limit). The recorded times are the `time_range` of `ProfilerExport` (`hexga_profiler`).
+    Timeline { begin: Option<Duration>, end: Option<Duration> },
+    /// The counts of the allocations.
+    Allocations,
+    /// What the file system has under `dir` (`None`: its current directory), and the content of the small files.
+    FileSystem { dir: Option<PathBuf> },
+    /// The textures on the gpu and how they are packed: only the page `page` (`None`: all of them). The valid ones are the
+    /// `page_ids` of the `TexturePacker` (`hexga_graphics`).
+    TexturePacker { page: Option<u64> },
+}
+
+impl ProfilerEvent {
+    /// Each profiler, fully.
+    pub const ALL: [Self; 4] = [
+        Self::Timeline { begin: None, end: None },
+        Self::Allocations,
+        Self::FileSystem { dir: None },
+        Self::TexturePacker { page: None },
+    ];
 }
 
 // The comment was taken from the notan codebase
@@ -98,6 +125,11 @@ impl From<GamepadEvent> for AppEventAction {
 impl From<ActionEvent> for AppEventAction {
     fn from(event: ActionEvent) -> Self {
         Self::Action(event)
+    }
+}
+impl From<ProfilerEvent> for AppEventAction {
+    fn from(event: ProfilerEvent) -> Self {
+        Self::Profiler(event)
     }
 }
 impl From<ClipboardEvent> for AppEventAction {

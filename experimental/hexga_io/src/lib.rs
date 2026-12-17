@@ -88,6 +88,9 @@ pub use reserved_dir::*;
 mod path_extension;
 pub use path_extension::*;
 
+mod profile;
+pub use profile::*;
+
 pub use hexga_core::io::{IoError, IoErrorExt, IoErrorKind, IoResult};
 /// The times of the files: [`std::time::SystemTime`], except on the web where its clock panics (see [`hexga_time::SystemTime`]).
 pub use hexga_time::SystemTime;
@@ -140,6 +143,6 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemReservedDir, CrossplatformPath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, PathDiagnostics, SetPath, ToPortablePath};
+    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemReservedDir, FileSystemProfile, CrossplatformPath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, PathDiagnostics, SetPath, ToPortablePath};
     pub use hexga_core::utils::{Scope, ScopeGuard};
 }

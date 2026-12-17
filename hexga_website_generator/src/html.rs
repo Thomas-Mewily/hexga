@@ -566,13 +566,17 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         options += &format!(r#"<option value="{0}"{selected}>{0}</option>"#, escape(&other.example.name));
     }
     let run_actions = if example_view.runs_in_browser {
-        (r#"<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button></div>"#, r##"<button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span>"##)
+        (r#"<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button></div>"#, r##"<button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span>"##)
     } else {
         ("", "")
     };
     let (tools, run_actions) = run_actions;
     // Everything a console example writes is in its terminal, and it has no profiler to ask.
-    let tools = if example_view.runs_as_console { tools.replace(r#"id="log-toggle""#, r#"id="log-toggle" hidden"#).replace(r#"id="profiler-toggle""#, r#"id="profiler-toggle" hidden"#) } else { tools.to_owned() };
+    let tools = if example_view.runs_as_console {
+        ["log-toggle", "profiler-toggle", "files-toggle", "textures-toggle"].iter().fold(tools.to_owned(), |tools, id| tools.replace(&format!(r#"id="{id}""#), &format!(r#"id="{id}" hidden"#)))
+    } else {
+        tools.to_owned()
+    };
     let mut body = format!(
         r##"<header class="topbar">
 <nav class="crumbs"><a href="../../../" target="_top">{site}</a><span>/</span><a href="../../" target="_top">{krate}</a><span>/</span><select id="example-select" aria-label="Example">{options}</select></nav>
@@ -610,8 +614,12 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
 <div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
 <div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
 <div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="alloc-stats" id="alloc-stats" hidden></span><span class="spacer"></span><label class="panel-check" title="Show the allocations of the example beside the title"><input type="checkbox" id="profiler-alloc-stats" checked> Alloc stats</label><label class="panel-check" title="Also show the allocations made since the example started"><input type="checkbox" id="profiler-alloc-total"> Total</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-note">ⓘ These figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+{files}
+{textures}
 </div>"#,
-            escape(&example.name)
+            escape(&example.name),
+            files = viewer_panel("files", "Files", "Show the new files of the example while the panel is open"),
+            textures = viewer_panel("textures", "Textures", "Show the new textures of the example while the panel is open (their pixels: with Reload pixels)"),
         )
     } else if example_view.has_cover {
         format!(r#"<figure class="screenshot"><img src="{COVER}" alt="Screenshot of {}"><figcaption>Screenshot: this example doesn't run in the browser. Run it with the command on the left.</figcaption></figure>"#, escape(&example.name))
@@ -636,6 +644,13 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
     let image = example_view.has_cover.then(|| format!("{path}{COVER}"));
     let preview = Preview { description: &description, path, image };
     page(&format!("{} · {} · {}", example.name, krate.name, config::SITE_TITLE), "../../../", "example-page", &preview, &body)
+}
+
+/// A panel of the dock showing a page made by the example (its files, its textures), see `viewer` in `site.js`.
+fn viewer_panel(id: &str, title: &str, live: &str) -> String {
+    format!(
+        r#"<div class="panel viewer-panel" id="{id}-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">{title}</span><span class="spacer"></span><button class="button small active" id="{id}-live" title="{live}">Live</button><button class="button small" id="{id}-refresh" title="Ask the example again">Refresh</button><button class="button small" id="{id}-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="{id}-frame" title="{title}"></iframe></div>"#
+    )
 }
 
 /// The page that runs an example built for the browser, shown in the example page.
@@ -891,6 +906,18 @@ mod tests {
         assert!(page.contains("window.hexga_profiler_html = module.hexga_profiler_html"));
         assert!(page.contains("window.hexga_profiler_json = module.hexga_profiler_json"));
         assert!(page.contains("window.hexgaSetPaused = (pause)"));
+    }
+
+    #[test]
+    fn a_viewer_panel_has_what_the_site_script_looks_for() {
+        let panel = viewer_panel("files", "Files", "live");
+        // See `viewer` in `site.js`: the panel, its toggle (in the tools), its buttons and its frame.
+        for id in ["files-panel", "files-live", "files-refresh", "files-open", "files-frame"] {
+            assert!(panel.contains(&format!(r#"id="{id}""#)), "{id}");
+        }
+        assert!(panel.contains("data-close-panel") && panel.contains(r#"class="panel-split""#));
+        let script = include_str!("site.js");
+        assert!(script.contains(r#"viewer("files", { html: "hexga_fs_html""#) && script.contains(r#"viewer("textures", { html: "hexga_texture_packer_html""#));
     }
 
     #[test]

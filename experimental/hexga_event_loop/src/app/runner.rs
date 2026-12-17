@@ -741,8 +741,9 @@ where
                     k.modifiers = self.state.key_modifiers;
                     // Before the app: always available, even when the app consumes the key.
                     if k.is_down() && k.is_not_repeated() && self.param.shortcut.export_profiler.is_requested_in(&*k) {
-                        let _ = self.send_event(AppEventAction::Action(ActionEvent::ExportProfiler));
-                        let _ = self.send_event(AppEventAction::Action(ActionEvent::ExportAllocations));
+                        for export in ProfilerEvent::ALL {
+                            let _ = self.send_event(AppEventAction::Profiler(export));
+                        }
                     }
                 }
                 AppEventAction::Window(WindowEvent::Close) => {

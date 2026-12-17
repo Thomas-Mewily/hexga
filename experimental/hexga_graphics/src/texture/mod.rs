@@ -17,6 +17,9 @@ pub use texture::*;
 mod region;
 pub use region::*;
 
+mod profile;
+pub use profile::*;
+
 /// A [`Texture`] ready to be drawn: with the [`Sampler`] that reads it.
 ///
 /// What takes a `TextureSampled` takes a [`Texture`] too, read with the default sampler ([`Sampler::default`]): prefer it, and

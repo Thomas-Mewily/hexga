@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hexga file system</title>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; font: 13px system-ui, sans-serif; background: #16181d; color: #d8dce4; }
+  header { padding: 8px 16px; border-bottom: 1px solid #2b2f38; }
+  header h1 { display: inline; font-size: 15px; margin: 0 8px 0 0; }
+  #info, .help, .muted { color: #8b93a3; }
+  #truncated { color: #f0b45a; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
+  input[type=search] { background: #0d0e11; color: inherit; border: 1px solid #3a3f4b; border-radius: 4px; padding: 3px 8px; min-width: 14em; }
+  button, .button { background: #22252d; color: inherit; border: 1px solid #3a3f4b; border-radius: 4px; padding: 3px 10px; font: inherit; cursor: pointer; text-decoration: none; }
+  button:hover, .button:hover { border-color: #7c3aed; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #tree { flex: 1 1 55%; overflow: auto; padding: 4px 0; min-width: 0; }
+  #preview { flex: 1 1 45%; overflow: auto; border-left: 1px solid #2b2f38; padding: 10px 14px; min-width: 0; }
+  .row { display: flex; align-items: center; gap: 6px; padding: 1px 12px 1px 0; white-space: nowrap; cursor: pointer; }
+  .row:hover { background: #22252d; }
+  .row.selected { background: #2e2445; }
+  .row .toggle { width: 14px; text-align: center; color: #8b93a3; flex: none; }
+  .row .name { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 4em; }
+  .row.dir .name { color: #c4a5ff; }
+  .row.error .name { color: #f48771; }
+  .row .size { width: 6em; text-align: right; color: #8b93a3; font-variant-numeric: tabular-nums; flex: none; }
+  .row .bar { width: 60px; height: 6px; background: #22252d; border-radius: 3px; flex: none; overflow: hidden; }
+  .row .bar span { display: block; height: 100%; background: #7c3aed; }
+  .row .date { width: 11em; color: #6b7383; font-variant-numeric: tabular-nums; flex: none; }
+  .hidden-by-filter { display: none; }
+  #preview h2 { font-size: 14px; margin: 0 0 4px; word-break: break-all; }
+  #preview .meta { color: #8b93a3; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  #preview pre { margin: 0; padding: 8px; background: #0d0e11; border: 1px solid #2b2f38; border-radius: 4px; font: 12px ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #preview img { max-width: 100%; image-rendering: pixelated; background: repeating-conic-gradient(#2b2f38 0 25%, #1d2026 0 50%) 0 0 / 16px 16px; }
+  #empty { padding: 24px; color: #8b93a3; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hexga file system</h1><span id="info"></span> <span id="truncated"></span>
+  <div class="controls">
+    <input type="search" id="filter" placeholder="Filter by name">
+    <button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+    <label title="Hide the directories used by hexga: .tmp and .corrupted"><input type="checkbox" id="hide-reserved"> Hide .tmp and .corrupted</label>
+    <span class="help">Click a file to see it · Sizes of directories: the files inside</span>
+  </div>
+</header>
+<main><div id="tree"></div><div id="preview"><div id="empty">Select a file to see its content.</div></div></main>
+<script>
+const data0 = /*FILE_SYSTEM_DATA*/;
+const tree = document.getElementById("tree"), preview = document.getElementById("preview");
+const filter = document.getElementById("filter"), hideReserved = document.getElementById("hide-reserved");
+// The paths of the open directories, and of the selected entry: kept when new data comes.
+const open = new Set();
+let selected = null, data = null, firstLoad = true;
+// Entry: [name, kind, len, modified, error, content, children].
+const NAME = 0, KIND = 1, LEN = 2, MODIFIED = 3, ERROR = 4, CONTENT = 5, CHILDREN = 6;
+
+const size = (bytes) => {
+  if (bytes < 1024) return bytes + " B";
+  const units = ["KiB", "MiB", "GiB", "TiB"];
+  let value = bytes, unit = -1;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+  return value.toFixed(value < 10 ? 2 : value < 100 ? 1 : 0) + " " + units[unit];
+};
+const date = (secs) => secs == null ? "" : new Date(secs * 1000).toLocaleString();
+const join = (parent, name) => parent === null ? name : parent === "" || parent === "." ? name : parent.endsWith("/") ? parent + name : parent + "/" + name;
+const bytesOf = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+const count = (entry) => entry[CHILDREN].reduce((sum, child) => sum + 1 + count(child), 0);
+
+function load(json) {
+  data = typeof json === "string" ? JSON.parse(json) : json;
+  const root = data.root;
+  if (firstLoad) { open.add(root[NAME]); firstLoad = false; }
+  document.getElementById("info").textContent = `${root[NAME] || "/"} · ${count(root)} entries · ${size(root[LEN])}` + (data.time ? ` · read ${new Date(data.time * 1000).toLocaleTimeString()}` : "");
+  document.getElementById("truncated").textContent = data.truncated ? "· Too many entries: some were not read" : "";
+  render();
+}
+
+function render() {
+  const scroll = tree.scrollTop;
+  tree.textContent = "";
+  const query = filter.value.trim().toLowerCase();
+  const fragment = document.createDocumentFragment();
+  const reserved = (name) => hideReserved.checked && (name === ".tmp" || name === ".corrupted");
+  // With a filter, the entries that match and their parents, all open.
+  const matches = (entry) => !reserved(entry[NAME]) && (entry[NAME].toLowerCase().includes(query) || entry[CHILDREN].some(matches));
+  const add = (entry, path, depth, parentLen) => {
+    if (reserved(entry[NAME]) || (query && !matches(entry))) return;
+    const isDir = entry[KIND] === "dir";
+    const row = document.createElement("div");
+    row.className = "row" + (isDir ? " dir" : "") + (entry[ERROR] ? " error" : "") + (path === selected ? " selected" : "");
+    row.style.paddingLeft = 8 + depth * 16 + "px";
+    const expanded = isDir && (query || open.has(path));
+    const toggle = document.createElement("span");
+    toggle.className = "toggle";
+    toggle.textContent = isDir ? (entry[CHILDREN].length ? (expanded ? "▾" : "▸") : "·") : "";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = (depth === 0 ? (entry[NAME] || "/") : entry[NAME]) + (isDir ? "/" : entry[KIND] === "symlink" ? " →" : "");
+    if (entry[ERROR]) name.title = entry[ERROR];
+    const bar = document.createElement("span");
+    bar.className = "bar";
+    const fill = document.createElement("span");
+    fill.style.width = (parentLen ? Math.max(entry[LEN] ? 2 : 0, 100 * entry[LEN] / parentLen) : 100) + "%";
+    bar.append(fill);
+    const sizeCell = document.createElement("span");
+    sizeCell.className = "size";
+    sizeCell.textContent = size(entry[LEN]);
+    const dateCell = document.createElement("span");
+    dateCell.className = "date";
+    dateCell.textContent = date(entry[MODIFIED]);
+    row.append(toggle, name, bar, sizeCell, dateCell);
+    row.onclick = () => {
+      if (isDir && !query) { if (open.has(path)) open.delete(path); else open.add(path); }
+      selected = path;
+      render();
+      show(entry, path);
+    };
+    fragment.append(row);
+    if (expanded) for (const child of entry[CHILDREN]) add(child, join(path, child[NAME]), depth + 1, entry[LEN]);
+  };
+  add(data.root, data.root[NAME], 0, 0);
+  tree.append(fragment);
+  tree.scrollTop = scroll;
+}
+
+// The entry at a path, to show it again after new data.
+function find(path) {
+  const root = data.root;
+  if (path === root[NAME]) return root;
+  const rest = root[NAME] === "" || root[NAME] === "." ? path : path.startsWith(root[NAME].replace(/\/$/, "") + "/") ? path.slice(root[NAME].replace(/\/$/, "").length + 1) : null;
+  if (rest === null) return null;
+  let entry = root;
+  for (const name of rest.split("/")) {
+    entry = entry[CHILDREN].find((child) => child[NAME] === name);
+    if (!entry) return null;
+  }
+  return entry;
+}
+
+const IMAGES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", svg: "image/svg+xml", ico: "image/x-icon" };
+let objectUrl = null;
+let shown = null;
+function show(entry, path) {
+  shown = JSON.stringify([path, entry[LEN], entry[MODIFIED], entry[ERROR], entry[CONTENT]?.length, entry[CHILDREN].length]);
+  if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  preview.textContent = "";
+  const title = document.createElement("h2");
+  title.textContent = path || "/";
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const kind = entry[KIND] ?? "unknown";
+  meta.append(`${kind} · ${size(entry[LEN])}` + (entry[MODIFIED] != null ? ` · modified ${date(entry[MODIFIED])}` : ""));
+  if (kind === "dir") meta.append(` · ${entry[CHILDREN].length} entries, ${count(entry)} inside`);
+  preview.append(title, meta);
+  if (entry[ERROR]) {
+    const error = document.createElement("pre");
+    error.style.color = "#f48771";
+    error.textContent = entry[ERROR];
+    preview.append(error);
+  }
+  if (kind !== "file") return;
+  let bytes = entry[CONTENT] != null ? bytesOf(entry[CONTENT]) : null;
+  // A live view reads the content when it is not kept.
+  if (!bytes && window.hexga_fs_read) {
+    try { bytes = window.hexga_fs_read(path) ?? null; } catch (error) { bytes = null; }
+  }
+  if (!bytes) {
+    const note = document.createElement("div");
+    note.className = "muted";
+    note.textContent = "The content was not kept: the file is too big (see FsSnapshotLimit).";
+    preview.append(note);
+    return;
+  }
+  const extension = (entry[NAME].split(".").pop() ?? "").toLowerCase();
+  const blob = new Blob([bytes], { type: IMAGES[extension] ?? "application/octet-stream" });
+  objectUrl = URL.createObjectURL(blob);
+  const download = document.createElement("a");
+  download.className = "button";
+  download.href = objectUrl;
+  download.download = entry[NAME];
+  download.textContent = "Download";
+  meta.append(" ", download);
+  if (IMAGES[extension]) {
+    const image = document.createElement("img");
+    image.src = objectUrl;
+    image.onload = () => meta.append(` · ${image.naturalWidth} × ${image.naturalHeight} px`);
+    preview.append(image);
+    return;
+  }
+  const text = (() => { try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return null; } })();
+  const pre = document.createElement("pre");
+  if (text !== null && !/[\u0000-\u0008\u000e-\u001f]/.test(text.slice(0, 4096))) {
+    pre.textContent = text.length > 200000 ? text.slice(0, 200000) + "\n…" : text;
+  } else {
+    // A hex dump of the start.
+    const lines = [];
+    for (let offset = 0; offset < Math.min(bytes.length, 4096); offset += 16) {
+      const row = bytes.subarray(offset, offset + 16);
+      const hex = [...row].map((byte) => byte.toString(16).padStart(2, "0")).join(" ");
+      const ascii = [...row].map((byte) => byte >= 32 && byte < 127 ? String.fromCharCode(byte) : ".").join("");
+      lines.push(offset.toString(16).padStart(8, "0") + "  " + hex.padEnd(48) + " " + ascii);
+    }
+    if (bytes.length > 4096) lines.push("…");
+    pre.textContent = lines.join("\n");
+  }
+  preview.append(pre);
+}
+
+const walk = (entry, path, action) => { action(entry, path); entry[CHILDREN].forEach((child) => walk(child, join(path, child[NAME]), action)); };
+document.getElementById("expand").onclick = () => { walk(data.root, data.root[NAME], (entry, path) => { if (entry[KIND] === "dir") open.add(path); }); render(); };
+document.getElementById("collapse").onclick = () => { open.clear(); open.add(data.root[NAME]); render(); };
+filter.oninput = () => render();
+hideReserved.onchange = () => render();
+
+// A live view gives the new data without reloading the page: the open directories and the selection are kept.
+window.hexga_fs_update = (json) => {
+  load(json);
+  const entry = selected !== null ? find(selected) : null;
+  // Shown again only when it changed: an image or a long text isn't rebuilt at each update.
+  if (entry && JSON.stringify([selected, entry[LEN], entry[MODIFIED], entry[ERROR], entry[CONTENT]?.length, entry[CHILDREN].length]) !== shown) show(entry, selected);
+};
+load(data0);
+</script>
+</body>
+</html>

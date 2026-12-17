@@ -309,7 +309,7 @@ fn remove_tmp_dir(tmp: &Path) {
     if !marker.is_file() {
         return;
     }
-    let only_marker = std::fs::read_dir(dir).is_ok_and(|mut entries| entries.all(|entry| entry.is_ok_and(|entry| entry.file_name() == RESERVED_DIR_MARKER_NAME)));
+    let only_marker = std::fs::read_dir(dir).is_ok_and(|entries| entries.all(|entry| entry.is_ok_and(|entry| entry.file_name() == RESERVED_DIR_MARKER_NAME)));
     if only_marker && std::fs::remove_file(&marker).is_ok() && std::fs::remove_dir(dir).is_err() {
         // Used by another write in the meantime: still hexga's
         let _ = std::fs::File::create(&marker);

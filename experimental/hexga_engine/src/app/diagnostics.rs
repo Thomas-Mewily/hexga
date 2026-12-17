@@ -1,6 +1,7 @@
-//! The frame rate and the profiler export of the app.
+//! The frame rate and the profiler exports of the app.
 use super::*;
-use hexga::io::{FileSystemFreePath, FileSystemWrite, Fs, IoResult, Path, PathBuf, PathDiagnostics};
+use hexga::io::{FileSystemFreePath, FileSystemProfile, FileSystemWrite, Fs, FsSnapshotLimit, IoError, IoErrorKind, IoResult, Path, PathBuf, PathDiagnostics};
+use hexga_graphics::texture::{TexturePacker, TexturePackerExt, TexturePackerSnapshot, TexturePageId};
 use hexga::singleton::SingletonMutex;
 use hexga::time::{SinceLaunch, Time};
 use hexga_profiler::{Profiler, ProfilerExport, ProfilerZones, Duration};
@@ -52,6 +53,19 @@ pub(super) fn init_profiler_if_needed() {
     });
 }
 
+/// The directory that [`ProfilerEvent::FileSystem`] exports without one: the current directory of [`Fs`].
+fn file_system_root() -> PathBuf {
+    Fs.current_dir().to_path_buf()
+}
+
+/// The rgba bytes of a page of the [`TexturePacker`], its top row first: `None` when it doesn't exist, or can't be read
+/// back (see [`TexturePage::to_image`](hexga_graphics::texture::TexturePage::to_image)).
+#[cfg(target_arch = "wasm32")]
+fn texture_page_rgba(id: TexturePageId) -> Option<Vec<u8>> {
+    let image = TexturePacker.page(id)?.to_image().ok()?;
+    Some(image.pixels().iter().flat_map(|pixel| [pixel.r, pixel.g, pixel.b, pixel.a]).collect())
+}
+
 /// On the web, there is no file system to export the profiler to: the page of the app asks for it, only while it shows it.
 /// `window.hexga_profiler_html()` returns the timeline (the `timeline.html` of [`ProfilerEngineExtension::export_files`]),
 /// and `window.hexga_profiler_json(begin, end)` its new data, to show live without reloading the timeline (its
@@ -87,6 +101,66 @@ fn expose_profiler_to_javascript() {
     });
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_alloc_stats"), allocations.as_ref());
     allocations.forget();
+
+    // The file system: `hexga_fs_html(contents)` gives its page (see `FsSnapshot::to_html`), with the content of the small files
+    // if `contents` (for a page that can't read them later), `hexga_fs_json()` its new data, without the content of the files:
+    // `hexga_fs_read(path)` reads one when the page shows it.
+    let set = |name: &str, value: &JsValue| {
+        let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str(name), value);
+    };
+    let snapshot = |limit| Fs.snapshot_at(file_system_root(), limit);
+    let fs_html = Closure::<dyn Fn(Option<bool>) -> Option<String>>::new(move |contents: Option<bool>| {
+        let limit = if contents == Some(true) { FsSnapshotLimit::default() } else { FsSnapshotLimit::TREE };
+        snapshot(limit).ok().map(|snapshot| snapshot.to_html())
+    });
+    set("hexga_fs_html", fs_html.as_ref());
+    fs_html.forget();
+    let fs_json = Closure::<dyn Fn() -> Option<String>>::new(move || snapshot(FsSnapshotLimit::TREE).ok().map(|snapshot| snapshot.to_json()));
+    set("hexga_fs_json", fs_json.as_ref());
+    fs_json.forget();
+    let fs_read = Closure::<dyn Fn(String) -> Option<Vec<u8>>>::new(|path: String| {
+        use hexga::io::FileSystemRead;
+        Fs.read_bytes_at(path).ok().map(|bytes| bytes.into_owned())
+    });
+    set("hexga_fs_read", fs_read.as_ref());
+    fs_read.forget();
+
+    // The texture packer: `hexga_texture_packer_html()` gives its page (see `TexturePackerSnapshot::to_html`),
+    // `hexga_texture_packer_json()` its new data, and `hexga_texture_page_rgba(id)` the pixels of a page when the page shows it.
+    let packer_html = Closure::<dyn Fn() -> String>::new(|| TexturePacker.snapshot().to_html(|_| None));
+    set("hexga_texture_packer_html", packer_html.as_ref());
+    packer_html.forget();
+    let packer_json = Closure::<dyn Fn() -> String>::new(|| TexturePacker.snapshot().to_json(|_| None));
+    set("hexga_texture_packer_json", packer_json.as_ref());
+    packer_json.forget();
+    let page_rgba = Closure::<dyn Fn(f64) -> Option<Vec<u8>>>::new(|id: f64| texture_page_rgba(id as TexturePageId));
+    set("hexga_texture_page_rgba", page_rgba.as_ref());
+    page_rgba.forget();
+}
+
+/// Exports what a profiler recorded (see [`ProfilerEvent`]), in a new directory of [`PathDiagnostics::diagnostics_dir`].
+/// Returns the path of the page that shows it (or of the summary of the allocations).
+///
+/// Done by the engine when it gets the event, before the app.
+pub fn export_profiler(event: &ProfilerEvent) -> IoResult<PathBuf> {
+    match event {
+        ProfilerEvent::Timeline { begin, end } => write_profiler(&Fs, Path::profiler_dir(), &Profiler.snapshot(), *begin, *end),
+        ProfilerEvent::Allocations => export_allocations().map(|dir| dir.join("summary.txt")),
+        ProfilerEvent::FileSystem { dir } => {
+            let dir = dir.clone().unwrap_or_else(file_system_root);
+            write_file_system(&Fs, Path::file_system_dir(), &Fs.snapshot_at(dir, FsSnapshotLimit::default())?)
+        }
+        ProfilerEvent::TexturePacker { page } => {
+            let snapshot = TexturePacker.snapshot();
+            let snapshot = match page {
+                Some(id) if snapshot.page(*id).is_none() => return Err(IoError::new(IoErrorKind::NotFound, format!("the texture packer has no page {id}: see `TexturePacker.page_ids()`"))),
+                Some(id) => snapshot.only(*id),
+                None => snapshot,
+            };
+            write_texture_packer(&Fs, Path::texture_packer_dir(), &snapshot)
+        }
+        _ => Err(IoError::new(IoErrorKind::Unsupported, "this profiler can't be exported")),
+    }
 }
 
 /// What the engine adds to the [`Profiler`] singleton.
@@ -100,7 +174,7 @@ pub trait ProfilerEngineExtension {
 
 impl ProfilerEngineExtension for Profiler {
     fn export_files(&self) -> IoResult<PathBuf> {
-        write_profiler(&Fs, Path::profiler_dir(), &self.snapshot())
+        write_profiler(&Fs, Path::profiler_dir(), &self.snapshot(), None, None)
     }
 }
 
@@ -273,14 +347,46 @@ fn write_allocations(fs: &impl FileSystemWrite, directory: &Path) -> IoResult<Pa
     Ok(export)
 }
 
-/// Writes the export of [`ProfilerEngineExtension::export_files`] in a new directory of `directory`, named after the launch.
-/// Returns the path of the timeline.
-fn write_profiler(fs: &impl FileSystemWrite, directory: &Path, profiler: &ProfilerZones) -> IoResult<PathBuf> {
+/// Writes the export of [`ProfilerEngineExtension::export_files`] in a new directory of `directory`, named after the launch:
+/// only between `begin` and `end` (see [`ProfilerExport::to_timeline_json_between`]). Returns the path of the timeline.
+fn write_profiler(fs: &impl FileSystemWrite, directory: &Path, profiler: &ProfilerZones, begin: Option<Duration>, end: Option<Duration>) -> IoResult<PathBuf> {
     let export = fs.free_path_now_at(directory, "")?;
-    fs.write_bytes_at(export.join("samples.tsv"), profiler.to_tsv().into_bytes())?;
+    fs.write_bytes_at(export.join("samples.tsv"), profiler.to_tsv_between(begin, end).into_bytes())?;
     let timeline = export.join("timeline.html");
-    fs.write_bytes_at(&timeline, profiler.to_timeline_html().into_bytes())?;
+    fs.write_bytes_at(&timeline, profiler.to_timeline_html_between(begin, end).into_bytes())?;
     Ok(timeline)
+}
+
+/// Writes a snapshot of a file system in a new directory of `directory`: `file_system.html` to see it in a browser, and
+/// `file_system.json` (see [`FsSnapshot::to_json`](hexga::io::FsSnapshot::to_json)). Returns the path of the page.
+fn write_file_system(fs: &impl FileSystemWrite, directory: &Path, snapshot: &hexga::io::FsSnapshot) -> IoResult<PathBuf> {
+    let export = fs.free_path_now_at(directory, "")?;
+    fs.write_bytes_at(export.join("file_system.json"), snapshot.to_json().into_bytes())?;
+    let page = export.join("file_system.html");
+    fs.write_bytes_at(&page, snapshot.to_html().into_bytes())?;
+    Ok(page)
+}
+
+/// Writes the pages of the texture packer in a new directory of `directory`: `texture_packer.html` to see them in a browser,
+/// `texture_packer.json` (see [`TexturePackerSnapshot::to_json`]) and the pixels of each page that can be read back,
+/// `page_<id>.png`. Returns the path of the page.
+fn write_texture_packer(fs: &impl FileSystemWrite, directory: &Path, snapshot: &TexturePackerSnapshot) -> IoResult<PathBuf> {
+    use hexga::encoding::Save;
+    let export = fs.free_path_now_at(directory, "")?;
+    let mut images = std::collections::HashSet::new();
+    if hexga_graphics::gpu::Gpu::is_init() {
+        for page in &snapshot.pages {
+            let Ok(image) = page.to_image() else { continue };
+            let Ok((png, _)) = image.save_to_bytes_with_extension(Some("png")) else { continue };
+            fs.write_bytes_at(export.join(format!("page_{}.png", page.id)), png)?;
+            images.insert(page.id);
+        }
+    }
+    let image = |page: &hexga_graphics::texture::TexturePage| images.contains(&page.id).then(|| format!("page_{}.png", page.id));
+    fs.write_bytes_at(export.join("texture_packer.json"), snapshot.to_json(image).into_bytes())?;
+    let page = export.join("texture_packer.html");
+    fs.write_bytes_at(&page, snapshot.to_html(image).into_bytes())?;
+    Ok(page)
 }
 
 #[cfg(test)]
@@ -298,15 +404,66 @@ mod tests {
 
         let fs = FsMemory::default();
         let launch = TimeOf::<f64>::launch_since_unix_epoch().to_utc_path_name();
-        let timeline = write_profiler(&fs, Path::new("diagnostics"), &profiler).expect("export profiler");
+        let timeline = write_profiler(&fs, Path::new("diagnostics"), &profiler, None, None).expect("export profiler");
         let export = Path::new("diagnostics").join(&launch);
         assert_eq!(timeline, export.join("timeline.html"));
         // A second export doesn't replace the first one.
-        let second = write_profiler(&fs, Path::new("diagnostics"), &profiler).expect("export profiler again");
+        let second = write_profiler(&fs, Path::new("diagnostics"), &profiler, None, None).expect("export profiler again");
         assert_eq!(second, Path::new("diagnostics").join(format!("{launch}_1")).join("timeline.html"));
 
         assert_eq!(&*fs.read_bytes_at(export.join("samples.tsv")).unwrap(), profiler.to_tsv().as_bytes());
         assert_eq!(&*fs.read_bytes_at(&timeline).unwrap(), profiler.to_timeline_html().as_bytes());
+    }
+
+    #[test]
+    fn a_timeline_can_be_exported_between_two_times() {
+        let profiler = ProfilerZones::default();
+        let mut scopes = &profiler;
+        scopes.scope_with(ZoneName::Borrowed("frame/draw"), |_| {});
+        let fs = FsMemory::default();
+        let late = Some(Duration::from_secs(1e9));
+        let timeline = write_profiler(&fs, Path::new("diagnostics"), &profiler, late, None).unwrap();
+        let samples = fs.read_bytes_at(timeline.with_file_name("samples.tsv")).unwrap();
+        // Only the header: nothing so late.
+        assert_eq!(samples.iter().filter(|&&byte| byte == b'\n').count(), 1);
+        assert_eq!(&*fs.read_bytes_at(&timeline).unwrap(), profiler.to_timeline_html_between(late, None).as_bytes());
+    }
+
+    #[test]
+    fn a_file_system_is_exported_as_a_page() {
+        use hexga::io::FileSystemProfile;
+        let fs = FsMemory::default();
+        fs.write_bytes_at("save/slot.txt", b"level 3").unwrap();
+        let snapshot = fs.snapshot_at("save", FsSnapshotLimit::default()).unwrap();
+        let page = write_file_system(&fs, Path::new("diagnostics"), &snapshot).unwrap();
+        assert_eq!(page.file_name().unwrap(), "file_system.html");
+        assert_eq!(&*fs.read_bytes_at(&page).unwrap(), snapshot.to_html().as_bytes());
+        assert_eq!(&*fs.read_bytes_at(page.with_file_name("file_system.json")).unwrap(), snapshot.to_json().as_bytes());
+    }
+
+    #[test]
+    fn a_texture_packer_is_exported_as_a_page() {
+        let fs = FsMemory::default();
+        let snapshot = TexturePackerSnapshot::default();
+        let page = write_texture_packer(&fs, Path::new("diagnostics"), &snapshot).unwrap();
+        assert_eq!(&*fs.read_bytes_at(&page).unwrap(), snapshot.to_html(|_| None).as_bytes());
+        assert_eq!(&*fs.read_bytes_at(page.with_file_name("texture_packer.json")).unwrap(), b"{\"pages\":[]}");
+    }
+
+    #[test]
+    fn a_missing_texture_page_is_not_exported() {
+        let error = export_profiler(&ProfilerEvent::TexturePacker { page: Some(TexturePageId::MAX) }).unwrap_err();
+        assert_eq!(error.kind(), IoErrorKind::NotFound);
+    }
+
+    #[test]
+    fn the_shortcut_exports_each_profiler() {
+        let names = ProfilerEvent::ALL.iter().map(|event| event_action_zone_name(event)).collect::<Vec<_>>();
+        assert_eq!(names, ["timeline", "allocations", "file_system", "texture_packer"]);
+    }
+
+    fn event_action_zone_name(event: &ProfilerEvent) -> &'static str {
+        super::super::runner::event_action_zone(&AppEventAction::Profiler(event.clone())).1.unwrap()
     }
 
     #[test]

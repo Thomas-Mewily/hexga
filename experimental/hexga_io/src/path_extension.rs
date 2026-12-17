@@ -74,6 +74,12 @@ pub trait PathDiagnostics {
 
     /// `diagnostics/alloc`: the exports of the allocations.
     fn alloc_dir() -> &'static Path;
+
+    /// `diagnostics/file_system`: the exports of what the file system has.
+    fn file_system_dir() -> &'static Path;
+
+    /// `diagnostics/texture_packer`: the exports of the textures on the gpu, and how they are packed.
+    fn texture_packer_dir() -> &'static Path;
 }
 
 impl PathDiagnostics for Path {
@@ -96,6 +102,14 @@ impl PathDiagnostics for Path {
 
     fn alloc_dir() -> &'static Path {
         Path::new(concat!(diagnostics!(), "/alloc"))
+    }
+
+    fn file_system_dir() -> &'static Path {
+        Path::new(concat!(diagnostics!(), "/file_system"))
+    }
+
+    fn texture_packer_dir() -> &'static Path {
+        Path::new(concat!(diagnostics!(), "/texture_packer"))
     }
 }
 

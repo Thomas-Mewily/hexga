@@ -19,6 +19,8 @@ struct Inner<C> {
     rect: Rect2i,
     /// `None` when the texture has its own gpu texture.
     slot: Option<Slot>,
+    /// The id of its own gpu texture, known by the [`TexturePacker`] to see it (see [`TexturePackerExt::pages`]).
+    own: Option<TexturePageId>,
     pixel: PhantomData<fn() -> C>,
 }
 impl<C> Drop for Inner<C> {
@@ -26,6 +28,14 @@ impl<C> Drop for Inner<C> {
         if let Some(slot) = &self.slot {
             let given_back = TexturePacker.dealloc_layout(slot.id, slot.layout);
             debug_assert!(given_back.is_ok(), "the texture was allocated by the packer");
+        }
+        // Never panic in a drop. The gpu texture is dropped outside of the lock.
+        if let Some(id) = self.own
+            && let Ok(mut atlas) = super::experimental::TEXTURE_PACKER.try_get_mut()
+        {
+            let forgotten = atlas.forget_own(id);
+            drop(atlas);
+            drop(forgotten);
         }
     }
 }
@@ -81,15 +91,19 @@ impl<C: GpuPixel> Texture<C> {
     fn from_texels(size: Vec2i, texels: &[C::Texel]) -> Self {
         debug_assert!(size.x >= 1 && size.y >= 1 && texels.len() == size.area_usize());
         let layout = TextureLayout { size: size + Vec2i::splat(2 * MARGIN), format: Self::FORMAT };
-        let (raw, rect, slot) = match TexturePacker.alloc_layout(layout) {
+        let (raw, rect, slot, own) = match TexturePacker.alloc_layout(layout) {
             Ok(placed) => {
                 let id = placed.id();
-                (placed.raw, Rect2i::new(placed.packed.rect.pos + Vec2i::splat(MARGIN), size), Some(Slot { id, layout }))
+                (placed.raw, Rect2i::new(placed.packed.rect.pos + Vec2i::splat(MARGIN), size), Some(Slot { id, layout }), None)
             }
             // Too big for the atlas.
-            Err(_) => (GpuTexture::new(size, Self::FORMAT), Rect2i::new(Vec2i::ZERO, size), None),
+            Err(_) => {
+                let raw = GpuTexture::new(size, Self::FORMAT);
+                let own = super::experimental::TEXTURE_PACKER.get_mut().remember_own(&raw);
+                (raw, Rect2i::new(Vec2i::ZERO, size), None, Some(own))
+            }
         };
-        let texture = Self { inner: Arc::new(Inner { raw, rect, slot, pixel: PhantomData }) };
+        let texture = Self { inner: Arc::new(Inner { raw, rect, slot, own, pixel: PhantomData }) };
         // A place in the atlas can have been used before: every texel is written, the margin too.
         let written = texture.inner.write(Rect2i::new(Vec2i::ZERO, size), texels);
         debug_assert!(written, "the rectangle is inside the texture");
@@ -204,7 +218,9 @@ impl<C: GpuPixel> std::fmt::Debug for Texture<C> {
 impl<C: GpuPixel> From<GpuTexture> for Texture<C> {
     fn from(raw: GpuTexture) -> Self {
         let rect = Rect2i::new(Vec2i::ZERO, raw.size());
-        Self { inner: Arc::new(Inner { raw, rect, slot: None, pixel: PhantomData }) }
+        // Seen with the pages of the atlas (see `TexturePackerExt::pages`).
+        let own = Some(super::experimental::TEXTURE_PACKER.get_mut().remember_own(&raw));
+        Self { inner: Arc::new(Inner { raw, rect, slot: None, own, pixel: PhantomData }) }
     }
 }
 /// What was drawn on the target, that is not in the atlas.
@@ -542,6 +558,73 @@ mod tests {
         assert!(!big.is_atlased());
         assert_eq!(big.raw().size(), big.size());
         assert_eq!(big.rect(), Rect2i::new(Vec2i::ZERO, big.size()));
+    }
+
+    /// The page of `texture` in a snapshot, and the place of the texture in it: other tests make textures at the same time.
+    fn page_of(snapshot: &TexturePackerSnapshot, texture: &Texture<RgbaU8>) -> Option<(TexturePage, Rect2i)> {
+        let page = snapshot.pages.iter().find(|page| page.raw == *texture.raw())?;
+        let place = page.textures.iter().copied().find(|place| place.pos + Vec2i::splat(MARGIN) == texture.rect().pos || place.pos == texture.rect().pos)?;
+        Some((page.clone(), place))
+    }
+
+    #[test]
+    fn the_snapshot_shows_where_the_textures_are() {
+        init_gpu();
+        let texture = Texture::<RgbaU8>::new(vec2i(5, 3));
+        let (page, place) = page_of(&TexturePacker.snapshot(), &texture).expect("the texture is in a page");
+        assert!(page.atlased);
+        assert_eq!(page.format, Texture::<RgbaU8>::FORMAT);
+        // With its margin.
+        assert_eq!(place, Rect2i::new(texture.rect().pos - Vec2i::splat(MARGIN), vec2i(7, 5)));
+        assert!(page.used_coef() > 0.0 && page.used_coef() <= 1.0);
+        assert_eq!(page.gpu_bytes(), page.size().area() as u64 * 4);
+        // The ids are the valid ones.
+        assert!(TexturePacker.page_ids().iter().any(|&id| id == page.id));
+        assert_eq!(TexturePacker.page(page.id).map(|found| found.raw), Some(page.raw.clone_handle()));
+        assert_eq!(TexturePacker.snapshot().only(page.id).pages.len(), 1);
+
+        // Given back: not in the page any more.
+        let raw = texture.raw().clone_handle();
+        let pos = place.pos;
+        drop(texture);
+        let snapshot = TexturePacker.snapshot();
+        assert!(snapshot.pages.iter().filter(|page| page.raw == raw).all(|page| !page.textures.iter().any(|place| place.pos == pos)));
+    }
+
+    #[test]
+    fn the_snapshot_has_the_textures_not_in_an_atlas() {
+        init_gpu();
+        let page_size = TexturePacker.page_size();
+        let big = Texture::<RgbaU8>::new(vec2i(page_size.x / 2 + 1, 4));
+        let snapshot = TexturePacker.snapshot();
+        let page = snapshot.pages.iter().find(|page| page.raw == *big.raw()).expect("the own gpu texture is known");
+        assert!(!page.atlased);
+        assert_eq!(page.textures, [Rect2i::new(Vec2i::ZERO, big.size())]);
+        let id = page.id;
+        // Made from a gpu texture: known too.
+        let wrapped = Texture::<RgbaU8>::from(GpuTexture::new(vec2i(3, 3), TextureFormat::RgbaU8));
+        assert!(TexturePacker.snapshot().pages.iter().any(|page| page.raw == *wrapped.raw() && !page.atlased));
+
+        drop(big);
+        assert!(TexturePacker.page(id).is_none());
+        assert!(TexturePacker.page_ids().iter().all(|&other| other != id));
+    }
+
+    #[test]
+    fn the_snapshot_is_exported_as_a_page() {
+        init_gpu();
+        let texture = Texture::<RgbaU8>::new(vec2i(2, 2));
+        let snapshot = TexturePacker.snapshot();
+        let (page, place) = page_of(&snapshot, &texture).unwrap();
+        let only = snapshot.clone().only(page.id);
+        let json = only.to_json(|page| Some(format!("page_{}.png", page.id)));
+        assert!(str::starts_with(&json, &format!("{{\"pages\":[{{\"id\":{},\"format\":\"rgba_u8_srgb\",\"size\":[", page.id)));
+        assert!(str::contains(&json, &format!("[{},{},4,4]", place.pos.x, place.pos.y)));
+        assert!(str::contains(&json, &format!("\"image\":\"page_{}.png\"", page.id)));
+        let html = only.to_html(|_| None);
+        assert!(!str::contains(&html, "/*TEXTURE_PACKER_DATA*/") && str::contains(&html, "\"image\":null"));
+        // Its pixels can be read back.
+        assert_eq!(page.to_image().map(|image| image.size()).ok(), Some(page.size()));
     }
 
     #[test]

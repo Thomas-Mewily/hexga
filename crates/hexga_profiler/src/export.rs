@@ -22,14 +22,37 @@ pub trait ProfilerExport {
     ///
     /// The `\`, the tabs and the line breaks of a zone name are escaped with a `\`.
     fn to_tsv(&self) -> String {
-        table(self.traverse(), '\t', |name| name.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r"))
+        self.to_tsv_between(None, None)
+    }
+
+    /// [`Self::to_tsv`], only the samples between `begin` and `end` (`None`: no limit), in seconds since the app started: a
+    /// sample is there if a part of it is. The valid times: [`Self::time_range`].
+    fn to_tsv_between(&self, begin: Option<Duration>, end: Option<Duration>) -> String {
+        table(self.traverse(), '\t', between(begin, end), |name| name.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r"))
     }
 
     /// The rows of [`Self::to_tsv`] as comma-separated values. A zone name is quoted if needed (see RFC 4180).
     fn to_csv(&self) -> String {
-        table(self.traverse(), ',', |name| match name.chars().any(|c| matches!(c, ',' | '"' | '\n' | '\r')) {
+        self.to_csv_between(None, None)
+    }
+
+    /// [`Self::to_csv`], only the samples between `begin` and `end` (see [`Self::to_tsv_between`]).
+    fn to_csv_between(&self, begin: Option<Duration>, end: Option<Duration>) -> String {
+        table(self.traverse(), ',', between(begin, end), |name| match name.chars().any(|c| matches!(c, ',' | '"' | '\n' | '\r')) {
             true => format!("\"{}\"", name.replace('"', "\"\"")),
             false => name,
+        })
+    }
+
+    /// The first and the last times of everything recorded (zones, separators and events), in seconds since the app started:
+    /// what the `_between` exports can have. `None` when nothing is recorded.
+    fn time_range(&self) -> Option<(Duration, Duration)> {
+        let zones = self.traverse().flat_map(|(_, history)| history.iter().map(|zone| (zone.begin, zone.end)).collect::<Vec<_>>());
+        let separators = self.separators().into_iter().map(|separator| (separator.time, separator.time));
+        let events = self.events().into_iter().map(|event| (event.time, event.end.unwrap_or(event.time)));
+        zones.chain(separators).chain(events).fold(None, |range, (from, to)| match range {
+            None => Some((from, to)),
+            Some((start, stop)) => Some((if from < start { from } else { start }, if to > stop { to } else { stop })),
         })
     }
 
@@ -45,6 +68,11 @@ pub trait ProfilerExport {
     /// The data of [`Self::to_timeline_html`], as JSON: to update a timeline page already open (see there).
     fn to_timeline_json(&self) -> String {
         self.to_timeline_json_between(None, None)
+    }
+
+    /// [`Self::to_timeline_html`], only what is between `begin` and `end` (see [`Self::to_timeline_json_between`]).
+    fn to_timeline_html_between(&self, begin: Option<Duration>, end: Option<Duration>) -> String {
+        TIMELINE_HTML.replace("/*PROFILER_DATA*/", &self.to_timeline_json_between(begin, end))
     }
 
     /// [`Self::to_timeline_json`], only what is between `begin` and `end` (`None`: no limit), in seconds since the app
@@ -167,8 +195,13 @@ impl ProfilerExport for Profiler {
     fn events(&self) -> Vec<TimelineEvent> { self.snapshot().events() }
 }
 
-/// One row per sample, after a header. `field` makes the name of a zone fit in one field.
-fn table(zones: ZoneTraversal, separator: char, field: impl Fn(String) -> String) -> String {
+/// Whether a sample from `from` to `to` is (partly) between `begin` and `end`.
+fn between(begin: Option<Duration>, end: Option<Duration>) -> impl Fn(&Zone) -> bool {
+    move |zone| begin.is_none_or(|begin| zone.end >= begin) && end.is_none_or(|end| zone.begin <= end)
+}
+
+/// One row per sample `inside`, after a header. `field` makes the name of a zone fit in one field.
+fn table(zones: ZoneTraversal, separator: char, inside: impl Fn(&Zone) -> bool, field: impl Fn(String) -> String) -> String {
     let s = separator;
     let mut output = format!("zone{s}max_history{s}max_age_s{s}sample{s}begin_s{s}end_s{s}duration_s\n");
     for (path, history) in zones {
@@ -178,7 +211,7 @@ fn table(zones: ZoneTraversal, separator: char, field: impl Fn(String) -> String
         if history.is_empty() {
             let _ = writeln!(output, "{name}{s}{max_history}{s}{max_age}{s}{s}{s}{s}");
         }
-        for (index, zone) in history.iter().enumerate() {
+        for (index, zone) in history.iter().enumerate().filter(|(_, zone)| inside(zone)) {
             let (begin, end, duration) = (zone.begin.secs(), zone.end.secs(), zone.duration().secs());
             let _ = writeln!(output, "{name}{s}{max_history}{s}{max_age}{s}{index}{s}{begin}{s}{end}{s}{duration}");
         }
@@ -252,5 +285,12 @@ mod tests {
         let json = profiler.to_timeline_json_between(Some(Duration::from_secs(1e9)), None);
         assert!(str::contains(&json, "\"zones\":[],\"separators\":[],\"lastSeparators\":[[\"frame\","));
         assert!(!str::contains(&json, "\"stop\":null"));
+        assert!(str::contains(&profiler.to_timeline_html_between(Some(Duration::from_secs(1e9)), None), &json));
+        // The rows of the samples between only.
+        assert_eq!(profiler.to_tsv_between(Some(Duration::from_secs(1e9)), None), "zone\tmax_history\tmax_age_s\tsample\tbegin_s\tend_s\tduration_s\n");
+        let (start, stop) = profiler.time_range().expect("something is recorded");
+        assert!(start <= stop);
+        assert_eq!(profiler.to_tsv_between(Some(start), Some(stop)), profiler.to_tsv());
+        assert_eq!(ProfilerZones::default().time_range(), None);
     }
 }

@@ -2,7 +2,7 @@
 use super::*;
 use core::cell::OnceCell;
 use hexga::packing::{PackError, PackID, Packers, Pages};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Created the first time it is used. It doesn't need the gpu to exist: the size of its pages is chosen when the first page is
 /// made (see [`TextureAtlas::set_page_size`]), so it can be set up before the gpu is initialized.
@@ -19,7 +19,16 @@ pub static TEXTURE_PACKER: SingletonLazyMutex<TextureAtlas> = SingletonLazyMutex
 pub struct TextureAtlasOf {
     packers: Packers,
     // Indexed like the packers.
-    pages: Vec<Option<GpuTexture>>,
+    pages: Vec<Option<AtlasPage>>,
+}
+
+/// A page of a [`TextureAtlasOf`], and what is in it: to see it (see [`TexturePackerExt::pages`]).
+#[derive(Debug)]
+struct AtlasPage {
+    id: TexturePageId,
+    raw: GpuTexture,
+    /// The size of the rectangle at each position.
+    rects: HashMap<Vec2i, Vec2i>,
 }
 
 impl Pages for TextureAtlasOf {
@@ -44,6 +53,10 @@ pub struct TextureAtlas {
     atlases: HashMap<TextureFormat, TextureAtlasOf>,
     /// The textures that have a place in a page.
     live: usize,
+    /// The id of the next gpu texture (see [`TexturePage::id`]).
+    next_id: TexturePageId,
+    /// The gpu textures of the textures too big for a page, by id: to see them with the pages.
+    own: BTreeMap<TexturePageId, GpuTexture>,
 }
 
 impl TextureAtlas {
@@ -51,7 +64,7 @@ impl TextureAtlas {
     pub const MAX_PAGE_SIDE: int = 4096;
 
     pub(crate) fn new() -> Self {
-        Self { side: Box::new(Self::default_page_side), page_size: OnceCell::new(), atlases: HashMap::new(), live: 0 }
+        Self { side: Box::new(Self::default_page_side), page_size: OnceCell::new(), atlases: HashMap::new(), live: 0, next_id: 1, own: BTreeMap::new() }
     }
 
     fn default_page_side(max_texture_dimension_2d: int) -> int {
@@ -86,8 +99,14 @@ impl TextureAtlas {
         if atlas.pages.len() <= packed.packer {
             atlas.pages.resize_with(packed.packer + 1, || None);
         }
-        let page = atlas.pages[packed.packer].get_or_insert_with(|| GpuTexture::new(page_size, layout.format));
-        let raw = page.clone_handle();
+        let next_id = &mut self.next_id;
+        let page = atlas.pages[packed.packer].get_or_insert_with(|| {
+            let id = *next_id;
+            *next_id += 1;
+            AtlasPage { id, raw: GpuTexture::new(page_size, layout.format), rects: HashMap::new() }
+        });
+        page.rects.insert(packed.rect.pos, packed.rect.size);
+        let raw = page.raw.clone_handle();
         self.live += 1;
         Ok(PackedTexture { raw, packed })
     }
@@ -97,7 +116,46 @@ impl TextureAtlas {
         let atlas = self.atlases.get_mut(&layout.format).ok_or(PackError::NotAllocated)?;
         atlas.packers.dealloc_layout(ptr, layout.size)?;
         self.live -= 1;
-        Ok(if atlas.packers.has_packer(ptr.packer) { None } else { atlas.pages.get_mut(ptr.packer).and_then(Option::take) })
+        if let Some(Some(page)) = atlas.pages.get_mut(ptr.packer) {
+            page.rects.remove(&ptr.pos);
+        }
+        Ok(if atlas.packers.has_packer(ptr.packer) { None } else { atlas.pages.get_mut(ptr.packer).and_then(Option::take).map(|page| page.raw) })
+    }
+
+    /// Keeps a handle of the own gpu texture of a texture too big for a page, to see it with the pages. Returns its id, to
+    /// [`Self::forget_own`] it when the texture is dropped.
+    pub(crate) fn remember_own(&mut self, raw: &GpuTexture) -> TexturePageId {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.own.insert(id, raw.clone_handle());
+        id
+    }
+
+    /// The handle kept by [`Self::remember_own`]: returned to drop it without the lock.
+    pub(crate) fn forget_own(&mut self, id: TexturePageId) -> Option<GpuTexture> {
+        self.own.remove(&id)
+    }
+
+    /// The gpu textures of the [`TexturePacker`], by id: the pages of the atlases and the own gpu textures of the textures too
+    /// big for one.
+    pub fn pages(&self) -> Vec<TexturePage> {
+        let mut pages: Vec<TexturePage> = self
+            .atlases
+            .iter()
+            .flat_map(|(&format, atlas)| {
+                atlas.pages.iter().flatten().map(move |page| {
+                    let mut textures: Vec<Rect2i> = page.rects.iter().map(|(&pos, &size)| Rect2i::new(pos, size)).collect();
+                    textures.sort_by_key(|rect| (rect.pos.y, rect.pos.x));
+                    TexturePage { id: page.id, format, atlased: true, textures, raw: page.raw.clone_handle() }
+                })
+            })
+            .chain(self.own.iter().filter_map(|(&id, raw)| {
+                let format = TextureFormat::try_from(raw.lib_wgpu.format()).ok()?;
+                Some(TexturePage { id, format, atlased: false, textures: vec![Rect2i::new(Vec2i::ZERO, raw.size())], raw: raw.clone_handle() })
+            }))
+            .collect();
+        pages.sort_by_key(|page| page.id);
+        pages
     }
 }
 

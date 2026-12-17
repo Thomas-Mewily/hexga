@@ -120,9 +120,31 @@ pub trait TexturePackerExt {
     /// TexturePacker.set_page_size(|max_texture_dimension_2d| std::cmp::min(max_texture_dimension_2d, 1024)).unwrap();
     /// ```
     fn set_page_size(self, side: impl Fn(int) -> int + Send + 'static) -> Result<(), AtlasInUse>;
+
+    /// Every gpu texture of the textures, now: the pages of the atlases, and the own gpu textures of the textures that are
+    /// not in one (see [`TexturePage`]), by id. To see how they are packed (ex: [`TexturePackerSnapshot::to_html`]).
+    fn snapshot(self) -> TexturePackerSnapshot;
+
+    /// The ids of the pages of [`Self::snapshot`], from the oldest: the ones that [`Self::page`] knows now.
+    fn page_ids(self) -> Vec<TexturePageId>;
+
+    /// The page `id`, if it still exists (see [`Self::page_ids`]).
+    fn page(self, id: TexturePageId) -> Option<TexturePage>;
 }
 impl TexturePackerExt for TexturePacker {
     fn set_page_size(self, side: impl Fn(int) -> int + Send + 'static) -> Result<(), AtlasInUse> {
         TEXTURE_PACKER.get_mut().set_page_size(side)
+    }
+
+    fn snapshot(self) -> TexturePackerSnapshot {
+        TexturePackerSnapshot { pages: TEXTURE_PACKER.get_mut().pages() }
+    }
+
+    fn page_ids(self) -> Vec<TexturePageId> {
+        self.snapshot().pages.into_iter().map(|page| page.id).collect()
+    }
+
+    fn page(self, id: TexturePageId) -> Option<TexturePage> {
+        self.snapshot().only(id).pages.pop()
     }
 }
