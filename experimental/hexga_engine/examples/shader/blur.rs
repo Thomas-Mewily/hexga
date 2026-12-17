@@ -11,13 +11,17 @@ async fn main() {
     wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
     CurrentWindow.set_title("Blur: move the mouse away from the center".to_string());
     let guard = Texture::load("experimental/hexga_engine/asset/guard").expect("failed to read guard image");
-    let scene = RenderTarget::new(vec2i(640, 360));
+    let mut scene = RenderTarget::new(CurrentWindow.size());
 
     loop {
         AppLoop.next_frame().await;
+        let window_size = CurrentWindow.size().max(vec2i(1, 1));
+        if scene.size() != window_size {
+            scene = RenderTarget::new(window_size);
+        }
         let time = TimeOf::<f64>::since_launch().secs() as float;
 
-        Draw.with_render_target(scene.clone(), |pen| {
+        Draw.with_render_target(scene.clone_handle(), |pen| {
             pen.clear_target(Color::rgb(0.01, 0.02, 0.05));
             let _focus = Draw.focus(rect2(0., 0., 16., 9.));
             for x in 0..16 {
