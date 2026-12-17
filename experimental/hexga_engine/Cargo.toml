@@ -77,5 +77,95 @@ js-sys = "0.3"
 wasm-bindgen = "0.2"
 
 [[example]]
+name = "blur"
+path = "examples/shader/blur.rs"
+
+[[example]]
+name = "crab_mark"
+path = "examples/rendering/crab_mark.rs"
+
+[[example]]
+name = "crab_mark_unbatched"
+path = "examples/rendering/crab_mark_unbatched.rs"
+
+[[example]]
+name = "cursor"
+path = "examples/basic/cursor.rs"
+
+[[example]]
+name = "custom_cursor"
+path = "examples/basic/custom_cursor.rs"
+
+[[example]]
+name = "draw_state"
+path = "examples/rendering/draw_state.rs"
+
+[[example]]
+name = "event_handler"
+path = "examples/basic/event_handler.rs"
+
+[[example]]
 name = "gamepad"
+path = "examples/basic/gamepad.rs"
 required-features = ["gamepad"]
+
+[[example]]
+name = "next_event"
+path = "examples/basic/next_event.rs"
+
+[[example]]
+name = "normal_map"
+path = "examples/shader/normal_map.rs"
+
+[[example]]
+name = "paint"
+path = "examples/rendering/paint.rs"
+
+[[example]]
+name = "rectangle_3d"
+path = "examples/rendering/rectangle_3d.rs"
+
+[[example]]
+name = "render_state"
+path = "examples/rendering/render_state.rs"
+
+[[example]]
+name = "retain_geometry"
+path = "examples/rendering/retain_geometry.rs"
+
+[[example]]
+name = "shader"
+path = "examples/shader/shader.rs"
+
+[[example]]
+name = "shader_effects"
+path = "examples/shader/shader_effects.rs"
+
+[[example]]
+name = "shader_line"
+path = "examples/shader/shader_line.rs"
+
+[[example]]
+name = "shader_warp"
+path = "examples/shader/shader_warp.rs"
+
+[[example]]
+name = "shapes"
+path = "examples/rendering/shapes.rs"
+
+[[example]]
+name = "single_main"
+path = "examples/basic/single_main.rs"
+
+[[example]]
+name = "single_main_param"
+path = "examples/basic/single_main_param.rs"
+
+[[example]]
+name = "split_screen"
+path = "examples/rendering/split_screen.rs"
+
+[[example]]
+name = "texture"
+path = "examples/rendering/texture.rs"
+

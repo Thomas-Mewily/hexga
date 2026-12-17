@@ -1,4 +1,4 @@
-//! The built-in effects: [`ColorShift`], [`Fisheye`] and [`Pixelate`], or all of them in a [`ShaderEffect`].
+//! The built-in effects: [`ColorShift`], [`Fisheye`], [`Pixelate`] and [`Blur`], or all of them in a [`ShaderEffect`].
 //!
 //! They are made of values, not of options: an effect with its default value changes nothing, and gives no shader
 //! ([`GetOptionalShader::shader`] is `None`), so it doesn't split the draw calls either. One shader does them all: they can be
@@ -19,6 +19,7 @@ const EFFECT_WGSL: &str = "
 // param(0): hue in radians, saturation, white, black.
 // param(1): invert, size of the big pixels (x, y) in pixels of the target, fisheye strength.
 // param(2): fisheye center (x, y) and radius (x, y), in the uv of the first texture.
+// param(3): normalized blur strength (0..=1).
 
 // Inside the radius, reads closer to the center (a bulge) or further (a pinch). The edge doesn't move.
 fn effect_fisheye(uv: vec2<f32>) -> vec2<f32> {
@@ -43,6 +44,29 @@ fn effect_color(color: vec3<f32>) -> vec3<f32> {
     return mix(rgb, vec3<f32>(0.0), p.w);
 }
 
+fn effect_sample(uv: vec2<f32>) -> vec4<f32> {
+    let radius = clamp(param(3).x, 0.0, 1.0);
+    if (radius <= 0.0) {
+        return sample_0(effect_fisheye(uv));
+    }
+    // Sample the whole diameter densely: widely spaced taps look like repeated pixels.
+    let texture_size = vec2<f32>(textureDimensions(texture_0));
+    let texel = (radius * 0.03 * min(texture_size.x, texture_size.y) / 5.0) / texture_size;
+    let rect_size = max(draw_uniform.uv_rects[0].zw, vec2<f32>(0.000001));
+    let step = texel / rect_size;
+    var sum = vec4<f32>(0.0);
+    var total_weight = 0.0;
+    for (var y = -5; y <= 5; y++) {
+        for (var x = -5; x <= 5; x++) {
+            let offset = vec2<f32>(f32(x), f32(y));
+            let weight = exp(-2.0 * dot(offset, offset) / 25.0);
+            sum += sample_0(effect_fisheye(uv + offset * step)) * weight;
+            total_weight += weight;
+        }
+    }
+    return sum / total_weight;
+}
+
 fn fragment(in: Fragment) -> vec4<f32> {
     // The big pixel of the fragment, in pixels of the target, and the uv at its center.
     let size = max(param(1).yz, vec2<f32>(1.0));
@@ -53,14 +77,14 @@ fn fragment(in: Fragment) -> vec4<f32> {
     let uv = in.uv0 + dx * (center.x - position.x) + dy * (center.y - position.y);
 
     var texture = vec4<f32>(0.0);
-    if (size.x * size.y <= 1.0) {
-        texture = sample_0(effect_fisheye(uv));
+    if (size.x * size.y <= 1.0 || param(3).x > 0.0) {
+        texture = effect_sample(uv);
     } else {
         // The average of 4 by 4 pixels of the big pixel: a thin line isn't lost, or made as big as it.
         for (var i = 0; i < 4; i++) {
             for (var j = 0; j < 4; j++) {
                 let offset = (vec2<f32>(f32(i), f32(j)) / 3.0 - 0.5) * (size - 1.0);
-                texture += sample_0(effect_fisheye(uv + dx * offset.x + dy * offset.y));
+                texture += effect_sample(uv + dx * offset.x + dy * offset.y);
             }
         }
         texture /= 16.0;
@@ -89,22 +113,22 @@ fn effect_shader() -> Option<Shader> {
 /// Its default value changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct ColorShift {
+pub struct ColorShift<T: Float = GpuFloat> {
     /// Turns the hue on the color wheel: 120° makes red green, green blue, and blue red. `0`: unchanged.
-    pub hue: Angle,
+    pub hue: AngleOf<T>,
     /// `0`: gray, `1`: unchanged, more: more vivid.
-    pub saturation: float,
+    pub saturation: T,
     /// Mixed with white: `0` unchanged, `1` white.
-    pub white: float,
+    pub white: T,
     /// Mixed with black: `0` unchanged, `1` black.
-    pub black: float,
+    pub black: T,
     /// Mixed with the inverted color (`1 - color`), before the rest: `0` unchanged, `1` inverted, `0.5` gray.
-    pub invert: float,
+    pub invert: T,
 }
-impl Default for ColorShift {
+impl<T: Float> Default for ColorShift<T> {
     /// Changes nothing.
     fn default() -> Self {
-        Self { hue: Angle::ZERO, saturation: 1., white: 0., black: 0., invert: 0. }
+        Self { hue: AngleOf::ZERO, saturation: T::ONE, white: T::ZERO, black: T::ZERO, invert: T::ZERO }
     }
 }
 
@@ -114,24 +138,24 @@ impl Default for ColorShift {
 /// Its default value changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct Fisheye {
+pub struct Fisheye<T: Float = GpuFloat> {
     /// In the uv of the texture: `(0.5, 0.5)` is its center.
-    pub center: Vec2,
+    pub center: Vector2<T>,
     /// In the uv of the texture: what is outside doesn't move.
-    pub radius: Vec2,
+    pub radius: Vector2<T>,
     /// `0`: unchanged. More: the center is magnified. Less (down to `-1`, excluded): it shrinks.
-    pub strength: float,
+    pub strength: T,
 }
-impl Fisheye {
+impl<T: Float> Fisheye<T> {
     /// At the center of the texture, as big as it.
-    pub fn new(strength: float) -> Self {
+    pub fn new(strength: T) -> Self {
         Self { strength, ..___() }
     }
 }
-impl Default for Fisheye {
+impl<T: Float> Default for Fisheye<T> {
     /// Changes nothing.
     fn default() -> Self {
-        Self { center: Vec2::splat(0.5), radius: Vec2::splat(0.5), strength: 0. }
+        Self { center: Vector2::splat(T::HALF), radius: Vector2::splat(T::HALF), strength: T::ZERO }
     }
 }
 
@@ -142,24 +166,38 @@ impl Default for Fisheye {
 /// Its default value (pixels of 1) changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct Pixelate {
+pub struct Pixelate<T: Float = GpuFloat> {
     /// In pixels of the target, at least 1.
-    pub size: Vec2,
+    pub size: Vector2<T>,
 }
-impl Pixelate {
+impl<T: Float> Pixelate<T> {
     /// Square pixels.
-    pub fn new(size: float) -> Self {
-        Self { size: Vec2::splat(size) }
+    pub fn new(size: T) -> Self {
+        Self { size: Vector2::splat(size) }
     }
 }
-impl Default for Pixelate {
+impl<T: Float> Default for Pixelate<T> {
     /// Changes nothing.
     fn default() -> Self {
-        Self::new(1.)
+        Self::new(T::ONE)
     }
 }
 
-/// The built-in effects, done in one draw: [`Pixelate`] and [`Fisheye`] choose where the first texture is read, then [`ColorShift`]
+/// A 121-sample Gaussian blur of the first texture. `radius` is a normalized strength, clamped to `0..=1`.
+/// At `1`, the kernel radius is 3% of the first texture's shorter side, so it scales with the displayed scene.
+/// `0` leaves the texture unchanged. The Gaussian standard deviation is half the radius.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct Blur<T: Float = GpuFloat> {
+    pub radius: T,
+}
+impl<T: Float> Blur<T> {
+    pub fn new(radius: T) -> Self {
+        Self { radius }
+    }
+}
+
+/// The built-in effects, done in one draw: [`Pixelate`], [`Fisheye`] and [`Blur`] choose how the first texture is read, then [`ColorShift`]
 /// changes the color.
 ///
 /// It is a [`GetOptionalShader`]: its default value changes nothing, so it has no shader (it is drawn with [`Shader::default`]).
@@ -171,14 +209,15 @@ impl Default for Pixelate {
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct ShaderEffect {
-    pub color: ColorShift,
-    pub fisheye: Fisheye,
-    pub pixelate: Pixelate,
+pub struct ShaderEffect<T: Float = GpuFloat> {
+    pub color: ColorShift<T>,
+    pub fisheye: Fisheye<T>,
+    pub pixelate: Pixelate<T>,
+    pub blur: Blur<T>,
 }
 
 /// `None` when it changes nothing (its default value), or without gpu.
-impl GetOptionalShader for ShaderEffect {
+impl<T: Float + CastInto<GpuFloat>> GetOptionalShader for ShaderEffect<T> {
     fn shader(&self) -> Option<Shader> {
         match *self == Self::default() {
             true => None,
@@ -186,13 +225,12 @@ impl GetOptionalShader for ShaderEffect {
         }
     }
     fn shader_params(&self) -> ShaderParams {
-        let Self { color, fisheye, pixelate } = *self;
-        let g = |value: float| value as Gfloat;
+        let Self { color, fisheye, pixelate, blur } = *self;
         [
-            gvec4(g(color.hue.radian()), g(color.saturation), g(color.white), g(color.black)),
-            gvec4(g(color.invert), g(pixelate.size.x), g(pixelate.size.y), g(fisheye.strength)),
-            gvec4(g(fisheye.center.x), g(fisheye.center.y), g(fisheye.radius.x), g(fisheye.radius.y)),
-            GVec4::ZERO,
+            gvec4(color.hue.radian().cast_into(), color.saturation.cast_into(), color.white.cast_into(), color.black.cast_into()),
+            gvec4(color.invert.cast_into(), pixelate.size.x.cast_into(), pixelate.size.y.cast_into(), fisheye.strength.cast_into()),
+            gvec4(fisheye.center.x.cast_into(), fisheye.center.y.cast_into(), fisheye.radius.x.cast_into(), fisheye.radius.y.cast_into()),
+            gvec4(blur.radius.cast_into(), 0., 0., 0.),
         ]
     }
 }
@@ -201,13 +239,13 @@ macro_rules! impl_effect {
     ($($effect:ident $field:ident),*) => {
         $(
             /// The effect alone.
-            impl From<$effect> for ShaderEffect {
-                fn from($field: $effect) -> Self {
+            impl<T: Float> From<$effect<T>> for ShaderEffect<T> {
+                fn from($field: $effect<T>) -> Self {
                     Self { $field, ..___() }
                 }
             }
             /// `None` when it changes nothing (its default value), or without gpu.
-            impl GetOptionalShader for $effect {
+            impl<T: Float + CastInto<GpuFloat>> GetOptionalShader for $effect<T> {
                 fn shader(&self) -> Option<Shader> {
                     ShaderEffect::from(*self).shader()
                 }
@@ -217,17 +255,17 @@ macro_rules! impl_effect {
             }
         )*
         $(
-            impl From<$effect> for ShaderState {
-                fn from(effect: $effect) -> Self {
+            impl<T: Float + CastInto<GpuFloat>> From<$effect<T>> for ShaderState {
+                fn from(effect: $effect<T>) -> Self {
                     effect.shader_state()
                 }
             }
         )*
     };
 }
-impl_effect!(ColorShift color, Fisheye fisheye, Pixelate pixelate);
-impl From<ShaderEffect> for ShaderState {
-    fn from(effect: ShaderEffect) -> Self {
+impl_effect!(ColorShift color, Fisheye fisheye, Pixelate pixelate, Blur blur);
+impl<T: Float + CastInto<GpuFloat>> From<ShaderEffect<T>> for ShaderState {
+    fn from(effect: ShaderEffect<T>) -> Self {
         effect.shader_state()
     }
 }
@@ -243,11 +281,18 @@ mod tests {
 
     #[test]
     fn the_default_effect_has_no_shader() {
-        assert_eq!(ShaderEffect::default().shader(), None);
-        assert_eq!(ColorShift::default().shader_state(), ShaderState { shader: None, params: ShaderEffect::default().shader_params() });
+        assert_eq!(ShaderEffect::<GpuFloat>::default().shader(), None);
+        assert_eq!(ColorShift::<GpuFloat>::default().shader_state(), ShaderState { shader: None, params: ShaderEffect::<GpuFloat>::default().shader_params() });
         // The parameters of each effect are in their place, the other ones keep their neutral value.
         let params = ShaderEffect::from(Pixelate::new(4.)).shader_params();
         assert_eq!(params[1], gvec4(0., 4., 4., 0.));
         assert_eq!(params[0], gvec4(0., 1., 0., 0.));
+    }
+
+    #[test]
+    fn effects_accept_f64_values() {
+        let effect = ShaderEffect::<f64> { blur: Blur::new(2.5), ..Default::default() };
+        assert_eq!(effect.shader_params()[3].x, 2.5);
+        assert_eq!(ShaderEffect::<f64>::default().shader(), None);
     }
 }

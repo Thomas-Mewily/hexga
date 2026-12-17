@@ -273,7 +273,7 @@ impl Crate {
                 source,
             });
         }
-        examples.sort_by(|a, b| a.name.cmp(&b.name));
+        examples.sort_by(|a, b| a.rel_src.cmp(&b.rel_src));
 
         Ok(Self {
             name: package.name.clone(),

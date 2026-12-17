@@ -38,7 +38,7 @@ pub mod prelude {
         BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, SampledTextures, SampledTexturesRef,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
-        shader::{ColorShift, Fisheye, MAX_SHADER_PARAMS, Pixelate, Shader, ShaderEffect, ShaderError, ShaderLanguage, ShaderParams, ShaderResult, ShaderState},
+        shader::{Blur, ColorShift, Fisheye, MAX_SHADER_PARAMS, Pixelate, Shader, ShaderEffect, ShaderError, ShaderLanguage, ShaderParams, ShaderResult, ShaderState},
     };
 }
 

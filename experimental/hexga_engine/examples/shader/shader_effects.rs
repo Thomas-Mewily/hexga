@@ -1,4 +1,4 @@
-//! The effects already in the engine: [`ColorShift`], [`Fisheye`] and [`Pixelate`], alone or together in a [`ShaderEffect`].
+//! The effects already in the engine: [`ColorShift`], [`Fisheye`], [`Pixelate`] and [`Blur`], alone or together in a [`ShaderEffect`].
 //!
 //! The scene is drawn once on a [`RenderTarget`], then its texture six times, each with an effect. From the top left:
 //! - The scene as it is: a default effect changes nothing, and has no shader.
@@ -6,6 +6,7 @@
 //! - More white, more black, then inverted.
 //! - A fisheye: move the mouse over it.
 //! - Big pixels, of 2 to 16 pixels of the window.
+//! - A blur of the source texture.
 //! - All of them, in one draw.
 //!
 //! Run with `cargo run -p hexga_engine --example shader_effects`.
@@ -61,7 +62,7 @@ async fn main() {
 
         let mut panels = Vec::new();
         for row in Draw.viewport().split_y(2.) {
-            panels.extend(row.split_x(3.));
+            panels.extend(row.split_x(4.));
         }
         for (i, viewport) in panels.into_iter().enumerate() {
             let focused = Draw.focus_in(viewport, rect2(0., 0., 16., 9.));
@@ -80,7 +81,8 @@ async fn main() {
                 2 => tints.into(),
                 3 => lens(center).into(),
                 4 => pixels.into(),
-                _ => ShaderEffect { color: ColorShift { hue: colors.hue, ..___() }, fisheye: lens(center), pixelate: Pixelate::new(5.) },
+                5 => Blur::new(2. + 2. * (0.5 + 0.5 * wave)).into(),
+                _ => ShaderEffect { color: ColorShift { hue: colors.hue, ..___() }, fisheye: lens(center), pixelate: Pixelate::new(5.), blur: Blur::new(2.) },
             };
             let quad = DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene));
             DrawWith::new(effect, quad).draw();

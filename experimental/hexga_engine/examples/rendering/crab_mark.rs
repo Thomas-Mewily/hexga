@@ -55,7 +55,7 @@ fn add_crabs(crabs: &mut Vec<Rustaceane>, count: usize, position: Vec2, rng: &mu
 #[hexga_engine::main]
 async fn main() {
     // Embedded in the binary: the web has no disk to load it from.
-    let ferris = Texture::load_from_bytes(include_bytes!("../asset/ferris.png"))
+    let ferris = Texture::load_from_bytes(include_bytes!("../../asset/ferris.png"))
         .expect("failed to load the ferris texture");
     let ferris_pixels = ferris.size().to_float();
     CurrentWindow.set_title("CrabMark : LMB/Space add, RMB keep one".to_owned());

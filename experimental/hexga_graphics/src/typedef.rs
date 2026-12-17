@@ -4,6 +4,9 @@ use super::*;
 /// Gpu Float
 pub type Gfloat = f32;
 
+/// Default floating-point type for GPU shader parameters.
+pub type GpuFloat = Gfloat;
+
 pub type GVector<const N: usize> = Vector<Gfloat, N>;
 pub type GVec1 = Vector1<Gfloat>;
 pub type GVec2 = Vector2<Gfloat>;

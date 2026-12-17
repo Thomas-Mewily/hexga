@@ -459,11 +459,28 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
     body += "</nav>";
 
     if !view.examples.is_empty() {
-        body += r#"<section id="examples"><h2>Examples</h2><div class="grid">"#;
+        body += r#"<section id="examples"><h2>Examples</h2>"#;
+        let mut current_group = String::new();
+        let mut grid_open = false;
         for example in &view.examples {
+            let group = example.example.rel_src.rsplit_once("/examples/").and_then(|(_, path)| path.split_once('/')).map(|(folder, _)| folder).unwrap_or("");
+            if !grid_open || group != current_group {
+                if grid_open {
+                    body += "</div>";
+                }
+                current_group = group.to_owned();
+                if !group.is_empty() {
+                    body += &format!("<h3>{}</h3>", escape(group));
+                }
+                body += r#"<div class="grid">"#;
+                grid_open = true;
+            }
             body += &example_card(example);
         }
-        body += "</div></section>";
+        if grid_open {
+            body += "</div>";
+        }
+        body += "</section>";
     }
 
     let local = |path: &str| local_link(workspace, "../", path);

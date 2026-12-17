@@ -97,14 +97,14 @@ impl DrawState for Shader {
     draw_state_stack!(ShaderState, |this| ShaderState::from(this.clone()), |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
 }
 macro_rules! impl_effect_state {
-    ($($effect:ty),*) => {
+    ($($effect:ident),*) => {
         $(
             /// No shader when it changes nothing (its default value).
-            impl DrawState for $effect {
+            impl<T: Float + CastInto<GpuFloat>> DrawState for $effect<T> {
                 draw_state_stack!(ShaderState, |this| this.shader_state(), |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
             }
             /// Drawing an effect makes it the one of the next draws: it replaces the last shader of the stack.
-            impl Drawable for $effect {
+            impl<T: Float + CastInto<GpuFloat>> Drawable for $effect<T> {
                 fn draw_in<R: Drawer>(&self, drawer: &mut R) {
                     self.set_in(drawer);
                 }
@@ -112,7 +112,7 @@ macro_rules! impl_effect_state {
         )*
     };
 }
-impl_effect_state!(ShaderEffect, ColorShift, Fisheye, Pixelate);
+impl_effect_state!(ShaderEffect, ColorShift, Fisheye, Pixelate, Blur);
 
 macro_rules! impl_tuple_state {
     ($($name:ident $index:tt),*) => {
