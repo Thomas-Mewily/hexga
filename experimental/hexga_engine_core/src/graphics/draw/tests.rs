@@ -130,3 +130,76 @@ fn pointers_and_collections_draw_their_values() {
     let colors = vertices(&mut builder, (std::collections::VecDeque::from([Color::BLUE, Color::RED]), rect));
     assert!(colors.iter().all(|(_, color)| *color == Color::RED), "{colors:?}");
 }
+
+#[test]
+fn the_shader_is_a_stack_and_an_effect_its_parameters() {
+    let mut builder = ImmediateRenderBuilder::default();
+    let triangle = Triangle::<Vec2>::new(vec2(0., 0.), vec2(1., 0.), vec2(0., 1.));
+    let invert = ColorShift { invert: 1., ..___() };
+
+    Drawable::draw_in(&(triangle, DrawWith::new(invert, triangle), triangle), &mut builder);
+    let params: Vec<_> = builder.render.draw_call.iter().map(|call| call.shader_params[1].x).collect();
+    assert_eq!(params, [0., 1., 0.]);
+    assert_eq!(builder.shader_state(), ShaderState::default());
+
+    // Only the first value is left: nothing is popped.
+    assert_eq!(builder.pop_shader(), None);
+    builder.push_shader(Pixelate::new(4.));
+    assert_eq!(builder.shader_params()[1], gvec4(0., 4., 4., 0.));
+    assert!(builder.dup_shader());
+    assert_eq!(builder.pop_shader(), Some(Pixelate::new(4.).shader_state()));
+    assert_eq!(builder.pop_shader(), Some(Pixelate::new(4.).shader_state()));
+    assert_eq!(builder.shader_state(), ShaderState::default());
+}
+
+#[test]
+fn a_line_has_uv_along_and_across() {
+    let mut builder = ImmediateRenderBuilder::default();
+    builder.set_thickness(0.5);
+    vertices(&mut builder, Segment2::new(vec2(1., 0.), vec2(4., 0.)));
+    let uv: Vec<_> = builder.render.geometry.vertices().iter().map(|vertex| vertex.uv).collect();
+    // From the start on the right side, then back on the left side.
+    assert_eq!(uv.iter().map(|uv| uv[0]).collect::<Vec<_>>(), [UV::new(0., 1.), UV::new(1., 1.), UV::new(1., 0.), UV::new(0., 0.)]);
+    assert_eq!(uv.iter().map(|uv| uv[1]).collect::<Vec<_>>(), [UV::new(0., -0.25), UV::new(3., -0.25), UV::new(3., 0.25), UV::new(0., 0.25)]);
+}
+
+#[test]
+fn a_pow_warp_is_the_formula() {
+    let center = vec2(1., 1.);
+    let square = PowWarp::new(center, 2.);
+    assert_eq!(square.transform_point(center + vec2(0.5, -2.)), center + vec2(0.25, -4.));
+    assert_eq!(square.transform_point(center), center);
+    // From the center: only the distance changes.
+    let radial = square.with_kind(PowWarpKind::Radial);
+    assert_eq!(radial.transform_point(center + vec2(3., 4.)), center + vec2(15., 20.));
+    // The points at the radius don't move.
+    let wide = square.with_radius(2.);
+    assert_eq!(wide.transform_point(center + vec2(2., -2.)), center + vec2(2., -2.));
+    assert_eq!(wide.transform_point(center + vec2(1., 0.)), center + vec2(0.5, 0.));
+    assert_eq!(PowWarp::default().transform_point(vec2(3., -7.)), vec2(3., -7.));
+}
+
+#[test]
+fn a_transformed_drawable_is_cut_and_moved() {
+    let mut builder = ImmediateRenderBuilder::default();
+    builder.set_color(Color::RED);
+    let triangle = Triangle::<Vec2>::new(vec2(0., 0.), vec2(2., 0.), vec2(0., 2.));
+
+    // Not moved: the same triangle, cut in 16, with the same winding.
+    let drawn = vertices(&mut builder, DrawTransformed::new(PowWarp::default(), triangle).with_subdivisions(4));
+    assert_eq!(drawn.len(), 15);
+    assert_eq!(builder.render.geometry.indices().len(), 16 * 3);
+    assert!(drawn.iter().all(|(_, color)| *color == Color::RED));
+    assert_near(bounds(&drawn), [0., 0., 2., 2.]);
+    let positions = builder.render.geometry.vertices();
+    for triangle in builder.render.geometry.indices().chunks_exact(3) {
+        let [a, b, c] = [0, 1, 2].map(|i| positions[triangle[i] as usize].pos);
+        let area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        assert!(area > 0., "{triangle:?}");
+    }
+
+    // Squared from the origin: the middle of the long side goes from (1, 1) to (1, 1), a quarter of it from (1.5, 0.5) to (2.25, 0.25).
+    let drawn = vertices(&mut builder, DrawTransformed::new(PowWarp::new(Vec2::ZERO, 2.), triangle).with_subdivisions(4));
+    let has = |pos: Vec2| drawn.iter().any(|(drawn, _)| (*drawn - pos).length() < 1e-4);
+    assert!(has(vec2(1., 1.)) && has(vec2(2.25, 0.25)) && has(vec2(4., 0.)));
+}

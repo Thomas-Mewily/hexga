@@ -115,3 +115,18 @@ impl From<Vertex2> for Vertex3 {
         }
     }
 }
+
+/// Every field: the position, the color, and the uv of each texture.
+impl<const N: usize> Lerp<Gfloat> for VertexOf<N>
+where
+    GVector<N>: Lerp<Gfloat, Output = GVector<N>>,
+{
+    type Output = Self;
+    fn lerp_unclamped(self, dest: Self, coef: Gfloat) -> Self {
+        Self {
+            pos: self.pos.lerp_unclamped(dest.pos, coef),
+            color: self.color.lerp_unclamped(dest.color, coef),
+            uv: std::array::from_fn(|i| self.uv[i].lerp_unclamped(dest.uv[i], coef)),
+        }
+    }
+}

@@ -17,7 +17,8 @@ use std::marker::PhantomData;
 
 /// Something that has a current value in the renderer, with a stack: see [`DrawPush`], [`DrawPop`], [`DrawDup`], [`DrawSet`] and [`DrawWith`].
 ///
-/// Implemented for every color, [`LineThickness`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], and tuples of them.
+/// Implemented for every color, [`LineThickness`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], the shader ([`ShaderState`], [`Shader`]
+/// and the built-in effects: [`ShaderEffect`], [`ColorShift`], [`Fisheye`], [`Pixelate`]), and tuples of them.
 pub trait DrawState {
     /// What the stack contains: every color is converted to [`Color`].
     type Value;
@@ -88,6 +89,30 @@ impl DrawState for Viewport {
 impl DrawState for Scissor {
     draw_state_stack!(Scissor, |this| *this, |drawer, scissor| drawer.set_scissor(scissor));
 }
+impl DrawState for ShaderState {
+    draw_state_stack!(ShaderState, |this| this.clone(), |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
+}
+/// With all its parameters at zero.
+impl DrawState for Shader {
+    draw_state_stack!(ShaderState, |this| ShaderState::from(this.clone()), |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
+}
+macro_rules! impl_effect_state {
+    ($($effect:ty),*) => {
+        $(
+            /// No shader when it changes nothing (its default value).
+            impl DrawState for $effect {
+                draw_state_stack!(ShaderState, |this| this.shader_state(), |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
+            }
+            /// Drawing an effect makes it the one of the next draws: it replaces the last shader of the stack.
+            impl Drawable for $effect {
+                fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+                    self.set_in(drawer);
+                }
+            }
+        )*
+    };
+}
+impl_effect_state!(ShaderEffect, ColorShift, Fisheye, Pixelate);
 
 macro_rules! impl_tuple_state {
     ($($name:ident $index:tt),*) => {

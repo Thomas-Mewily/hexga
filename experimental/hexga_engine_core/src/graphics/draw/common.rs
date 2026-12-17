@@ -565,6 +565,11 @@ impl Drawable for DrawCircle {
 }
 
 /// A segment between two points, with a thickness.
+///
+/// For a texture or a shader, its vertices have two uv:
+/// - `uv0`: from `0` to `1` along the line (from `from` to `to`), and across it (`0` on its left side).
+/// - `uv1`: the distance along the line from `from`, and from its middle (positive on its left side), in units of the world:
+///   a pattern that keeps its size whatever the length of the line (see the `shader_line` example).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawLine {
     pub segment: Segment<float, 2>,
@@ -605,14 +610,21 @@ impl Drawable for DrawLine {
             return;
         }
         // Half of the thickness, on the left of the direction.
-        let normal = vec2(-direction.y, direction.x) * (self.thickness / 2. / length);
-        let vertex = |pos: Vec2| Vertex::new().with_position(vec3(pos.x, pos.y, 0.)).with_color(self.color);
+        let half = self.thickness / 2.;
+        let normal = vec2(-direction.y, direction.x) * (half / length);
+        // `along` from 0 to 1, `side` 1 on the left and -1 on the right.
+        let vertex = |pos: Vec2, along: float, side: float| {
+            let mut vertex = Vertex::new().with_position(vec3(pos.x, pos.y, 0.)).with_color(self.color);
+            vertex.uv[0] = UV::new(along as Gfloat, (0.5 - side / 2.) as Gfloat);
+            vertex.uv[1] = UV::new((along * length) as Gfloat, (side * half) as Gfloat);
+            vertex
+        };
         // Counterclockwise: along the right side, then back along the left side.
         let vertices = [
-            vertex(self.segment.from - normal),
-            vertex(self.segment.to - normal),
-            vertex(self.segment.to + normal),
-            vertex(self.segment.from + normal),
+            vertex(self.segment.from - normal, 0., -1.),
+            vertex(self.segment.to - normal, 1., -1.),
+            vertex(self.segment.to + normal, 1., 1.),
+            vertex(self.segment.from + normal, 0., 1.),
         ];
         renderer.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &[0, 1, 2, 0, 2, 3]);
     }

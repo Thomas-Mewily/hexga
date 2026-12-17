@@ -34,5 +34,8 @@ pub use shape::*;
 mod dashed;
 pub use dashed::*;
 
+mod transformed;
+pub use transformed::*;
+
 #[cfg(test)]
 mod tests;

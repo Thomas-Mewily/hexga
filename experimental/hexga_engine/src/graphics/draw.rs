@@ -202,7 +202,7 @@ macro_rules! impl_dup {
         )*
     };
 }
-impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, Color, LineThickness);
+impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, Color, LineThickness);
 
 impl<T> Pop<T> for Draw
 where

@@ -1,5 +1,8 @@
 use super::*;
 
+mod effect;
+pub use effect::*;
+
 /// The number of `vec4` given to a [`Shader`] by each draw call.
 pub const MAX_SHADER_PARAMS: usize = 4;
 pub type ShaderParams = [GVec4; MAX_SHADER_PARAMS];
@@ -172,10 +175,87 @@ impl Default for Shader {
 }
 
 /// The current shader; `None` uses [`Shader::default`].
+///
+/// Also what an effect gives (see [`ShaderEffect`]): `None` when it changes nothing.
 pub trait GetOptionalShader {
     fn shader(&self) -> Option<Shader>;
     fn shader_params(&self) -> ShaderParams;
+    /// The shader and its parameters, together.
+    fn shader_state(&self) -> ShaderState {
+        ShaderState { shader: self.shader(), params: self.shader_params() }
+    }
 }
+
+/// A shader and the parameters of the draw calls: the value of the shader stack (see [`ShaderStackExtension`]).
+///
+/// Made from a [`Shader`], an `Option<Shader>`, or an effect ([`ShaderEffect`], [`ColorShift`], [`Fisheye`], [`Pixelate`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ShaderState {
+    /// `None` uses [`Shader::default`].
+    pub shader: Option<Shader>,
+    /// `param(0)` to `param(3)` in the shader.
+    pub params: ShaderParams,
+}
+impl GetOptionalShader for ShaderState {
+    fn shader(&self) -> Option<Shader> {
+        self.shader.clone()
+    }
+    fn shader_params(&self) -> ShaderParams {
+        self.params
+    }
+    fn shader_state(&self) -> ShaderState {
+        self.clone()
+    }
+}
+impl SetOptionalShader for ShaderState {
+    fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
+        self.shader = shader.into();
+        self
+    }
+    fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
+        self.params = params;
+        self
+    }
+}
+/// With all its parameters at zero.
+impl From<Shader> for ShaderState {
+    fn from(shader: Shader) -> Self {
+        Some(shader).into()
+    }
+}
+/// With all its parameters at zero.
+impl From<Option<Shader>> for ShaderState {
+    fn from(shader: Option<Shader>) -> Self {
+        Self { shader, params: ___() }
+    }
+}
+
+pub trait ShaderStackPush: Push<ShaderState> {
+    /// A [`Shader`], an `Option<Shader>`, a [`ShaderState`] or an effect (see [`ShaderEffect`]).
+    fn push_shader(&mut self, shader: impl Into<ShaderState>) -> Self::Output {
+        Push::push(self, shader.into())
+    }
+}
+impl<T> ShaderStackPush for T where T: Push<ShaderState> {}
+
+pub trait ShaderStackDup: Dup<ShaderState> {
+    fn dup_shader(&mut self) -> bool {
+        self.dup()
+    }
+}
+impl<T> ShaderStackDup for T where T: Dup<ShaderState> {}
+
+pub trait ShaderStackPop: Pop<ShaderState> {
+    /// The removed shader, `None` when the stack has only its first one.
+    fn pop_shader(&mut self) -> Option<ShaderState> {
+        Pop::pop(self)
+    }
+}
+impl<T> ShaderStackPop for T where T: Pop<ShaderState> {}
+
+/// The stack of the shader and of its parameters (see [`SetOptionalShader`]).
+pub trait ShaderStackExtension: ShaderStackPush + ShaderStackDup + ShaderStackPop {}
+impl<T> ShaderStackExtension for T where T: ShaderStackPush + ShaderStackDup + ShaderStackPop {}
 pub trait SetOptionalShader {
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self;
     /// `param(0)` to `param(3)` in the shader.

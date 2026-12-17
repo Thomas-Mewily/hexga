@@ -38,7 +38,7 @@ pub mod prelude {
         BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, SampledTextures, SampledTexturesRef,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
-        shader::{MAX_SHADER_PARAMS, Shader, ShaderError, ShaderLanguage, ShaderParams, ShaderResult},
+        shader::{ColorShift, Fisheye, MAX_SHADER_PARAMS, Pixelate, Shader, ShaderEffect, ShaderError, ShaderLanguage, ShaderParams, ShaderResult, ShaderState},
     };
 }
 
@@ -63,7 +63,10 @@ pub mod traits {
         SetOptionalSampler,
         SetRenderState,
 
-        shader::{ClearRenderTarget, GetOptionalShader, GetRenderTarget, SetOptionalShader, SetRenderTarget, ShaderLanguageExt},
+        shader::{
+            ClearRenderTarget, GetOptionalShader, GetRenderTarget, SetOptionalShader, SetRenderTarget, ShaderLanguageExt, ShaderStackDup, ShaderStackExtension,
+            ShaderStackPop, ShaderStackPush,
+        },
     };
 }
 
@@ -332,11 +335,23 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 /// Every stack of an immediate renderer. The last value of each one is the current one, used by the next draws:
 /// pushing a value makes it the current one, and popping it restores the previous one.
 pub trait DrawStackExt<F: Float = float>:
-    MatrixStackExt<F> + ViewportStackExtension<F> + ScissorStackExtension + ColorStackExtension + LineThicknessStackExtension<F> + SamplerStackExtension
+    MatrixStackExt<F>
+    + ViewportStackExtension<F>
+    + ScissorStackExtension
+    + ColorStackExtension
+    + LineThicknessStackExtension<F>
+    + SamplerStackExtension
+    + ShaderStackExtension
 {
 }
 impl<T, F: Float> DrawStackExt<F> for T where
-    T: MatrixStackExt<F> + ViewportStackExtension<F> + ScissorStackExtension + ColorStackExtension + LineThicknessStackExtension<F> + SamplerStackExtension
+    T: MatrixStackExt<F>
+        + ViewportStackExtension<F>
+        + ScissorStackExtension
+        + ColorStackExtension
+        + LineThicknessStackExtension<F>
+        + SamplerStackExtension
+        + ShaderStackExtension
 {
 }
 

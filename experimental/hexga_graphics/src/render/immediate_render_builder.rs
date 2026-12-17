@@ -3,42 +3,54 @@ use super::*;
 #[derive(Debug)]
 pub struct ImmediateRenderBuilder<F: Float = float, const N: usize = 3> {
     pub render: ImmediateRender<F, N>,
-    /// The parameters of the next draws: changed with the setters, so that the next geometry knows if it needs a new draw call.
-    pub(crate) params: NonEmptyStack<DrawParam<F>>,
+    /// The parameters of the next draws that have no stack (the textures, the render state, the target...).
+    ///
+    /// The ones with a stack (the matrix, the viewport, the scissor, the sampler and the shader) are the tops of
+    /// [`Self::stacks`]: their fields here are not read. See [`Self::param`].
+    params: DrawParam<F>,
     /// The size of the window: the one of the viewport when drawing on it again, see [`SetRenderTarget`].
     pub window_size: Vec2i,
     /// The parameters (apart from the textures) may differ from the ones of the last draw call.
     ///
     /// While it is `false`, a geometry joins the last draw call after only comparing its textures: nothing is cloned.
     param_changed: bool,
+    /// The top of each stack is its current value, see [`impl_stack!`].
+    stacks: DrawStacks<F>,
+}
 
+/// The stacks of the renderer. The top of each one is the current value, and it is never empty: a pop never removes the
+/// first value.
+#[derive(Debug, Clone)]
+struct DrawStacks<F: Float> {
+    matrix: NonEmptyStack<Matrix<F, 4, 4>>,
+    viewport: NonEmptyStack<Viewport<F>>,
+    scissor: NonEmptyStack<Scissor>,
+    sampler: NonEmptyStack<Option<Sampler>>,
+    shader: NonEmptyStack<ShaderState>,
     /// The color and the thickness of the next shapes: they don't change the draw call.
-    color: Color,
-    thickness: LineThickness<F>,
-
-    /// What each stack restores when its current value is popped. The current values are in [`Self::params`], [`Self::color`] and [`Self::thickness`].
-    saved: SavedStacks<F>,
+    color: NonEmptyStack<Color>,
+    thickness: NonEmptyStack<LineThickness<F>>,
 }
-
-/// The values below the current one of each stack, see [`impl_stack!`].
-#[derive(Debug)]
-struct SavedStacks<F: Float> {
-    matrix: Vec<Matrix<F, 4, 4>>,
-    viewport: Vec<Viewport<F>>,
-    scissor: Vec<Scissor>,
-    sampler: Vec<Option<Sampler>>,
-    color: Vec<Color>,
-    thickness: Vec<LineThickness<F>>,
-}
-impl<F: Float> Default for SavedStacks<F> {
+impl<F: Float> Default for DrawStacks<F> {
+    /// The values of [`DrawParam::default`], white, and [`LineThickness::default`].
     fn default() -> Self {
-        Self { matrix: ___(), viewport: ___(), scissor: ___(), sampler: ___(), color: ___(), thickness: ___() }
+        let param = DrawParam::<F>::default();
+        Self {
+            matrix: NonEmptyStack::new(param.camera.matrix),
+            viewport: NonEmptyStack::new(param.viewport),
+            scissor: NonEmptyStack::new(param.scissor),
+            sampler: NonEmptyStack::new(param.sampler),
+            shader: NonEmptyStack::new(param.shader_state()),
+            color: NonEmptyStack::new(Color::WHITE),
+            thickness: ___(),
+        }
     }
 }
 
-/// A stack of values, whose last one is the current one of the renderer: `$current`, the same as the one of the getter and of the setter.
+/// A stack of values of the renderer, in `self.stacks.$stack`: its top is the current value, the same as the one of the getter
+/// and of the setter. `$draw_call`: the value is a parameter of the draw calls, so changing it may need a new one.
 macro_rules! impl_stack {
-    ($value:ty, $saved:ident, |$this:ident| $current:expr, |$this_mut:ident| $current_mut:expr) => {
+    ($value:ty, $stack:ident, $draw_call:literal) => {
         impl<F: Float, const N: usize> Collection<$value> for ImmediateRenderBuilder<F, N> {
             type Ref<'a>
                 = &'a $value
@@ -73,8 +85,7 @@ macro_rules! impl_stack {
             where
                 Self::Output: 'a,
             {
-                let $this = self;
-                Some($current)
+                Some(self.stacks.$stack.last())
             }
         }
         /// The current value.
@@ -83,55 +94,55 @@ macro_rules! impl_stack {
             where
                 Self::OutputMut: 'a,
             {
-                let $this_mut = self;
-                Some($current_mut)
+                self.param_changed |= $draw_call;
+                Some(self.stacks.$stack.last_mut())
             }
         }
         /// The value becomes the current one, until it is popped.
         impl<F: Float, const N: usize> Push<$value> for ImmediateRenderBuilder<F, N> {
             type Output = ();
             fn push(&mut self, value: $value) {
-                let $this_mut = &mut *self;
-                let previous = std::mem::replace($current_mut, value);
-                self.saved.$saved.push(previous);
+                self.param_changed |= $draw_call;
+                self.stacks.$stack.push(value);
             }
         }
         /// Removes the current value and restores the previous one. `None` (and nothing changes) when only the first one is left.
         impl<F: Float, const N: usize> Pop<$value> for ImmediateRenderBuilder<F, N> {
             fn pop(&mut self) -> Option<$value> {
-                let previous = self.saved.$saved.pop()?;
-                let $this_mut = &mut *self;
-                Some(std::mem::replace($current_mut, previous))
+                let value = self.stacks.$stack.pop()?;
+                self.param_changed |= $draw_call;
+                Some(value)
             }
         }
     };
 }
-impl_stack!(Matrix<F, 4, 4>, matrix, |this| &this.params.last().camera.matrix, |this| &mut this.change_params().camera.matrix);
-impl_stack!(Viewport<F>, viewport, |this| &this.params.last().viewport, |this| &mut this.change_params().viewport);
-impl_stack!(Scissor, scissor, |this| &this.params.last().scissor, |this| &mut this.change_params().scissor);
-impl_stack!(Option<Sampler>, sampler, |this| &this.params.last().sampler, |this| &mut this.change_params().sampler);
-impl_stack!(Color, color, |this| &this.color, |this| &mut this.color);
-impl_stack!(LineThickness<F>, thickness, |this| &this.thickness, |this| &mut this.thickness);
+impl_stack!(Matrix<F, 4, 4>, matrix, true);
+impl_stack!(Viewport<F>, viewport, true);
+impl_stack!(Scissor, scissor, true);
+impl_stack!(Option<Sampler>, sampler, true);
+impl_stack!(ShaderState, shader, true);
+impl_stack!(Color, color, false);
+impl_stack!(LineThickness<F>, thickness, false);
 
 impl<F: Float, const N: usize> GetDrawColor for ImmediateRenderBuilder<F, N> {
     fn color(&self) -> Color {
-        self.color
+        *self.stacks.color
     }
 }
 impl<F: Float, const N: usize> SetDrawColor for ImmediateRenderBuilder<F, N> {
     fn set_color(&mut self, color: Color) -> &mut Self {
-        self.color = color;
+        *self.stacks.color = color;
         self
     }
 }
 impl<F: Float, const N: usize> GetLineThickness<F> for ImmediateRenderBuilder<F, N> {
     fn thickness(&self) -> F {
-        self.thickness.0
+        self.stacks.thickness.0
     }
 }
 impl<F: Float, const N: usize> SetLineThickness<F> for ImmediateRenderBuilder<F, N> {
     fn set_thickness(&mut self, thickness: F) -> &mut Self {
-        self.thickness = LineThickness(thickness);
+        *self.stacks.thickness = LineThickness(thickness);
         self
     }
 }
@@ -143,9 +154,7 @@ impl<F: Float, const N: usize> Default for ImmediateRenderBuilder<F, N> {
             params: ___(),
             window_size: ___(),
             param_changed: true,
-            color: Color::WHITE,
-            thickness: ___(),
-            saved: ___(),
+            stacks: ___(),
         }
     }
 }
@@ -173,19 +182,19 @@ impl<F: Float, const N: usize> MeshExtendTextured<N> for ImmediateRenderBuilder<
 
 impl<F: Float, const N: usize> GetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {
     fn matrix(&self) -> Matrix<F, 4, 4> {
-        self.params.camera.matrix()
+        *self.stacks.matrix
     }
 }
 impl<F: Float, const N: usize> SetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {
     fn set_matrix(&mut self, matrix: Matrix<F, 4, 4>) -> &mut Self {
-        self.set_param(|p| &mut p.camera.matrix, matrix);
+        self.set_top(|s| s.matrix.last_mut(), matrix);
         self
     }
 }
 
 impl<F: Float, const N: usize> GetCamera<F> for ImmediateRenderBuilder<F, N> {
     fn have_depth(&self) -> bool {
-        self.params.camera.have_depth()
+        self.params.camera.depth
     }
 }
 impl<F: Float, const N: usize> SetCamera<F> for ImmediateRenderBuilder<F, N> {
@@ -197,7 +206,7 @@ impl<F: Float, const N: usize> SetCamera<F> for ImmediateRenderBuilder<F, N> {
 
 impl<F: Float, const N: usize> GetPosition<F, 3> for ImmediateRenderBuilder<F, N> {
     fn pos(&self) -> Vector3<F> {
-        self.params.camera.pos()
+        self.stacks.matrix.pos()
     }
 }
 impl<F: Float, const N: usize> SetPosition<F, 3> for ImmediateRenderBuilder<F, N> {
@@ -207,7 +216,7 @@ impl<F: Float, const N: usize> SetPosition<F, 3> for ImmediateRenderBuilder<F, N
 }
 impl<F: Float, const N: usize> GetScale<F, 3> for ImmediateRenderBuilder<F, N> {
     fn scale(&self) -> Vector3<F> {
-        self.params.camera.scale()
+        self.stacks.matrix.scale()
     }
 }
 impl<F: Float, const N: usize> SetScale<F, 3> for ImmediateRenderBuilder<F, N> {
@@ -245,23 +254,23 @@ impl<F: Float, const N: usize> RotateZ<F> for ImmediateRenderBuilder<F, N> {
 
 impl<F: Float, const N: usize> GetViewport<F> for ImmediateRenderBuilder<F, N> {
     fn viewport(&self) -> Viewport<F> {
-        self.params.viewport
+        *self.stacks.viewport
     }
 }
 impl<F: Float, const N: usize> SetViewport<F> for ImmediateRenderBuilder<F, N> {
     fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self {
-        self.set_param(|p| &mut p.viewport, viewport);
+        self.set_top(|s| s.viewport.last_mut(), viewport);
         self
     }
 }
 impl<F: Float, const N: usize> GetScissor for ImmediateRenderBuilder<F, N> {
     fn scissor(&self) -> Rect2i {
-        self.params.scissor
+        *self.stacks.scissor
     }
 }
 impl<F: Float, const N: usize> SetScissor for ImmediateRenderBuilder<F, N> {
     fn set_scissor(&mut self, scissor: Rect2i) -> &mut Self {
-        self.set_param(|p| &mut p.scissor, scissor);
+        self.set_top(|s| s.scissor.last_mut(), scissor);
         self
     }
 }
@@ -289,12 +298,12 @@ impl<F: Float, const N: usize> SetRenderState for ImmediateRenderBuilder<F, N> {
 
 impl<F: Float, const N: usize> GetOptionalSampler for ImmediateRenderBuilder<F, N> {
     fn sampler(&self) -> Option<Sampler> {
-        self.params.sampler
+        *self.stacks.sampler
     }
 }
 impl<F: Float, const N: usize> SetOptionalSampler for ImmediateRenderBuilder<F, N> {
     fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
-        self.set_param(|p| &mut p.sampler, sampler.into());
+        self.set_top(|s| s.sampler.last_mut(), sampler.into());
         self
     }
 }
@@ -307,30 +316,30 @@ impl<F: Float, const N: usize> GetOptionalTexture for ImmediateRenderBuilder<F, 
 /// The textures don't mark the parameters as changed: the next geometry compares them with the ones of the last draw call.
 impl<F: Float, const N: usize> SetOptionalTexture for ImmediateRenderBuilder<F, N> {
     fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
-        self.params.last_mut().textures = textures;
+        self.params.textures = textures;
         self
     }
     fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
-        self.params.last_mut().textures[index] = texture.into();
+        self.params.textures[index] = texture.into();
         self
     }
 }
 
 impl<F: Float, const N: usize> GetOptionalShader for ImmediateRenderBuilder<F, N> {
     fn shader(&self) -> Option<Shader> {
-        self.params.shader.clone()
+        self.stacks.shader.shader.clone()
     }
     fn shader_params(&self) -> ShaderParams {
-        self.params.shader_params
+        self.stacks.shader.params
     }
 }
 impl<F: Float, const N: usize> SetOptionalShader for ImmediateRenderBuilder<F, N> {
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
-        self.set_param(|p| &mut p.shader, shader.into());
+        self.set_top(|s| &mut s.shader.last_mut().shader, shader.into());
         self
     }
     fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
-        self.set_param(|p| &mut p.shader_params, params);
+        self.set_top(|s| &mut s.shader.last_mut().params, params);
         self
     }
 }
@@ -357,8 +366,14 @@ impl<F: Float, const N: usize> ClearRenderTarget for ImmediateRenderBuilder<F, N
 
 impl<F: Float, const N: usize> SetDrawParam<F> for ImmediateRenderBuilder<F, N> {
     fn set_draw_param(&mut self, param: DrawParam<F>) -> &mut Self {
-        if self.params.last() != &param {
-            *self.params.last_mut() = param;
+        if self.param() != param {
+            let stacks = &mut self.stacks;
+            *stacks.matrix = param.camera.matrix;
+            *stacks.viewport = param.viewport;
+            *stacks.scissor = param.scissor;
+            *stacks.sampler = param.sampler;
+            *stacks.shader = param.shader_state();
+            self.params = param;
             self.param_changed = true;
         }
         self
@@ -366,32 +381,52 @@ impl<F: Float, const N: usize> SetDrawParam<F> for ImmediateRenderBuilder<F, N> 
 }
 impl<F: Float, const N: usize> GetDrawParam<F> for ImmediateRenderBuilder<F, N> {
     fn draw_param(&self) -> DrawParam<F> {
-        self.params.last().clone()
+        self.param()
     }
 }
 
 impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
-    /// Sets a parameter of the next draws: nothing changes if it already has this value.
+    /// The parameters of the next draws: the ones without stack, and the top of each stack.
+    fn param(&self) -> DrawParam<F> {
+        let stacks = &self.stacks;
+        let shader = stacks.shader.last();
+        DrawParam {
+            camera: Camera { matrix: *stacks.matrix, depth: self.params.camera.depth },
+            viewport: *stacks.viewport,
+            scissor: *stacks.scissor,
+            sampler: *stacks.sampler,
+            shader: shader.shader.clone(),
+            shader_params: shader.params,
+            ..self.params.clone()
+        }
+    }
+
+    /// Sets a parameter of the next draws that has no stack: nothing changes if it already has this value.
     fn set_param<T: PartialEq>(&mut self, field: impl FnOnce(&mut DrawParam<F>) -> &mut T, value: T) {
-        let field = field(self.params.last_mut());
+        let field = field(&mut self.params);
         if *field != value {
             *field = value;
             self.param_changed = true;
         }
     }
 
-    /// The parameters of the next draws, to change them: the next geometry compares them with the ones of the last draw call.
-    fn change_params(&mut self) -> &mut DrawParam<F> {
-        self.param_changed = true;
-        self.params.last_mut()
+    /// Replaces the current value of a stack of a parameter of the draw calls: nothing changes if it already has this value.
+    fn set_top<T: PartialEq>(&mut self, top: impl FnOnce(&mut DrawStacks<F>) -> &mut T, value: T) {
+        let top = top(&mut self.stacks);
+        if *top != value {
+            *top = value;
+            self.param_changed = true;
+        }
     }
 
-    /// Changes the camera of the next draws.
+    /// Changes the camera of the next draws: its matrix is the top of the matrix stack.
     fn change_camera<O>(&mut self, change: impl FnOnce(&mut Camera<F>) -> O) -> O {
-        let camera = &mut self.params.last_mut().camera;
-        let before = *camera;
-        let output = change(camera);
-        if *camera != before {
+        let before = Camera { matrix: *self.stacks.matrix, depth: self.params.camera.depth };
+        let mut camera = before;
+        let output = change(&mut camera);
+        if camera != before {
+            *self.stacks.matrix = camera.matrix;
+            self.params.camera.depth = camera.depth;
             self.param_changed = true;
         }
         output
@@ -402,7 +437,7 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
     ///
     /// While the parameters don't change (see [`Self::param_changed`]), only the textures are compared: nothing is cloned.
     fn ensure_immediate_draw_call(&mut self, textures: Option<SampledTexturesRef<'_>>) {
-        let current = self.params.last();
+        let current = &self.params;
         if !self.param_changed
             && let Some(DrawCall { geometry: DrawGeometry::Immediate(_), param }) = self.render.draw_call.last()
             && match textures {
@@ -414,7 +449,7 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
         }
 
         // The parameters changed: once for each draw call.
-        let mut param = current.clone();
+        let mut param = self.param();
         if let Some(textures) = textures {
             param.textures = textures.map(|texture| texture.map(CloneHandle::clone_handle));
         }
@@ -463,18 +498,16 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
 
         self.render.draw_call.push(DrawCall {
             geometry,
-            param: self.params.last().clone(),
+            param: self.param(),
         });
         self
     }
 
     pub fn clear(&mut self) {
         self.render.clear();
-        self.params = NonEmptyStack::new(___());
+        self.params = ___();
         self.param_changed = true;
-        self.color = Color::WHITE;
-        self.thickness = ___();
-        self.saved = ___();
+        self.stacks = ___();
     }
 }
 
