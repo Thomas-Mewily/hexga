@@ -165,8 +165,11 @@ where
     /// If the file don't exist, the value is created, saved, and returned.
     /// It's ok if saving fail.
     ///
-    /// **Important:** If the file exists but is malformed/corrupted/badly encoded, it will be **silently overwritten** with the init value.
-    /// Use [`Self::try_load_or_create`] to avoid silently override a badly encoded file.
+    /// **Important:** If the file exists but is malformed/corrupted/badly encoded, it is replaced with the init value.
+    /// With the `fs_backup_corrupted` feature (enabled by default), the bad file is moved to the `.corrupted` directory next to it first
+    /// (see [`FileSystemReservedDir::move_to_corrupted`]): if it can't be moved, the new value is not saved.
+    /// Without it, the file is **silently overwritten**.
+    /// Use [`Self::try_load_or_create`] to get an error instead.
     ///
     /// Panic if the path is outside of the sandbox, or not inside the file system.
     fn load_or_create<P: AsRef<Path>, F>(path: P, init: F) -> Self::Output
@@ -176,10 +179,19 @@ where
         let path = path.as_ref();
         match Self::load(path) {
             Ok(v) => v,
-            Err(_) => {
+            Err(e) => {
                 let mut need_save = false;
-                let mut fs_value = Self::from_path_and_fn(Some(path.to_path_buf()), |_| {
+                let mut fs_value = Self::from_path_and_fn(Some(path.to_path_buf()), |io| {
                     need_save = true;
+                    #[cfg(feature = "fs_backup_corrupted")]
+                    if e.is_encode()
+                        && let Some(path) = io.path
+                    {
+                        // Not overwritten if it can't be kept
+                        need_save = io.fs.move_to_corrupted_at(&*path).is_ok();
+                    }
+                    #[cfg(not(feature = "fs_backup_corrupted"))]
+                    let _ = (io, &e);
                     Ok(init())
                 })
                 .expect("invalid path");
@@ -200,8 +212,9 @@ where
 
     /// Like [`Self::load_or_create`], with the value created using [`Default`].
     ///
-    /// **Important:** If the file exists but is malformed/corrupted/badly encoded, it will be **silently overwritten** with the default value.
-    /// Use [`Self::try_load_or_default`] to avoid silently override a badly encoded file.
+    /// **Important:** If the file exists but is malformed/corrupted/badly encoded, it is replaced with the default value
+    /// (moved to the `.corrupted` directory first with the `fs_backup_corrupted` feature, see [`Self::load_or_create`]).
+    /// Use [`Self::try_load_or_default`] to get an error instead.
     fn load_or_default<P: AsRef<Path>>(path: P) -> Self::Output
     where
         T: Default,

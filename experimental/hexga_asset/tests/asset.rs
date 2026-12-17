@@ -177,3 +177,85 @@ fn eq_is_the_identity_and_the_order_and_hash_use_the_value() {
     // Kept apart by identity.
     assert_eq!(HashSet::from([a.clone(), a_clone, a_other, b]).len(), 3);
 }
+
+#[cfg(feature = "fs_backup_corrupted")]
+#[test]
+fn a_corrupted_file_is_backed_up_and_not_overwritten() {
+    let dir = test_dir("a_corrupted_file_is_backed_up_and_not_overwritten");
+    let file = dir.join("a.txt");
+    let corrupted = dir.join(CORRUPTED_DIR_NAME).join("a.txt");
+
+    for _ in 0..2 {
+        // Not UTF-8: can't be decoded
+        fs::write(&file, [0xFF, 0xFE]).unwrap();
+        assert!(Text::try_load_or_create(&file, || "new".to_owned()).unwrap_err().is_encode());
+        assert_eq!(fs::read(&file).unwrap(), [0xFF, 0xFE], "try_: not moved, not overwritten");
+        let created = Text::load_or_create(&file, || "new".to_owned());
+        assert_eq!(*created.value(), "new");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "new", "created, then saved");
+    }
+
+    // Each one kept in its own directory: `.corrupted/a.txt/<now>/a.txt`
+    let kept: Vec<PathBuf> = fs::read_dir(&corrupted).unwrap().map(|entry| entry.unwrap().path().join("a.txt")).collect();
+    assert_eq!(kept.len(), 2);
+    assert!(dir.join(CORRUPTED_DIR_NAME).join(RESERVED_DIR_MARKER_NAME).is_file(), "managed by hexga");
+    for kept in kept {
+        assert_eq!(fs::read(&kept).unwrap(), [0xFF, 0xFE]);
+    }
+
+    assert_eq!(Fs.delete_corrupted_file(&dir).unwrap(), [dir.join(CORRUPTED_DIR_NAME)]);
+    assert!(!corrupted.exists());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "new");
+}
+
+#[cfg(feature = "fs_backup_corrupted")]
+#[test]
+fn a_missing_or_valid_file_is_not_backed_up() {
+    let dir = test_dir("a_missing_or_valid_file_is_not_backed_up");
+    let file = dir.join("a.txt");
+    // Missing: created
+    drop(Text::load_or_create(&file, || "new".to_owned()));
+    // Valid: loaded
+    assert_eq!(*Text::load_or_create(&file, || "other".to_owned()).value(), "new");
+    assert!(!dir.join(CORRUPTED_DIR_NAME).exists());
+}
+
+#[cfg(feature = "fs_backup_corrupted")]
+#[test]
+fn a_corrupted_dir_that_is_not_hexga_s_is_used_and_kept() {
+    let dir = test_dir("a_corrupted_dir_that_is_not_hexga_s_is_used_and_kept");
+    let corrupted = dir.join(CORRUPTED_DIR_NAME);
+    fs::create_dir_all(&corrupted).unwrap();
+    fs::write(corrupted.join("mine.txt"), "mine").unwrap();
+
+    let file = dir.join("a.txt");
+    fs::write(&file, [0xFF]).unwrap();
+    drop(Text::load_or_create(&file, || "new".to_owned()));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "new");
+    assert!(corrupted.join("a.txt").is_dir(), "backed up in it");
+    assert!(!corrupted.join(RESERVED_DIR_MARKER_NAME).exists(), "not marked: not hexga's");
+
+    assert!(Fs.delete_corrupted_file(&dir).unwrap().is_empty());
+    assert_eq!(fs::read_to_string(corrupted.join("mine.txt")).unwrap(), "mine");
+}
+
+#[cfg(feature = "fs_atomic_create")]
+#[test]
+fn saving_an_asset_leaves_no_tmp_dir() {
+    let dir = test_dir("saving_an_asset_leaves_no_tmp_dir");
+    let file = dir.join("a.txt");
+    let mut a = Text::load_or_create(&file, || "a".to_owned());
+    a.value_mut().push_str("b");
+    a.save().unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "ab");
+    assert!(!dir.join(TMP_DIR_NAME).exists());
+}
+
+#[cfg(feature = "fs_crossplatform_name")]
+#[test]
+fn an_asset_is_not_saved_at_a_name_invalid_on_a_platform() {
+    let dir = test_dir("an_asset_is_not_saved_at_a_name_invalid_on_a_platform");
+    let mut a = Text::from_path_and_value(Some(dir.join("aux.txt")), "a".to_owned());
+    assert!(a.save_forced().is_err());
+    assert!(!dir.join("aux.txt").exists());
+}

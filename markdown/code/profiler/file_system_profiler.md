@@ -2,4 +2,3 @@
 
 - New entry/button on the website for that.
 also make the website a little bit more badass, I need to make some icon/image background for hexga
-

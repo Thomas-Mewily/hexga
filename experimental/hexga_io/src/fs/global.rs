@@ -52,6 +52,14 @@ impl FileSystemDynRead for FsGlobal {
         path.read_link()
     }
 
+    /// See [`std::env::temp_dir`]. `None` on the web: there is no disk.
+    fn dyn_temp_dir(&self) -> Option<PathBuf> {
+        match cfg!(all(target_arch = "wasm32", target_os = "unknown")) {
+            true => None,
+            false => Some(std::env::temp_dir()),
+        }
+    }
+
 
     /// Absolute, and the symbolic links are followed (as far as the path exist).
     ///
@@ -120,26 +128,11 @@ fn without_verbatim(path: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(simplified))
 }
 
-/// A name that Windows uses as it is without the `\\?\` prefix: not a device (ex: `CON`, `nul.txt`, `COM1`),
-/// no trailing `.` or space (they are removed), and without the characters `<>:"/\|?*` or the control characters.
+/// A name that Windows uses as it is without the `\\?\\` prefix: valid on every platform (see [`CrossplatformPath::is_crossplatform_name`]).
+/// Without the prefix, Windows changes the other ones (ex: `CON`, `nul.txt`, `b.`).
 #[cfg(windows)]
 fn is_plain_name(name: &std::ffi::OsStr) -> bool {
-    let Some(name) = name.to_str() else { return false };
-    let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ').to_ascii_uppercase();
-    let is_device = match stem.as_str() {
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" => true,
-        _ => match stem.strip_prefix("COM").or_else(|| stem.strip_prefix("LPT")) {
-            Some(number) => {
-                let mut chars = number.chars();
-                matches!((chars.next(), chars.next()), (Some('0'..='9' | '¹' | '²' | '³'), None))
-            }
-            None => false,
-        },
-    };
-    !name.is_empty()
-        && !is_device
-        && !name.ends_with(['.', ' '])
-        && !name.chars().any(|c| c < ' ' || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'))
+    crate::crossplatform::is_crossplatform_name(name)
 }
 
 impl FsGlobal {
@@ -150,17 +143,41 @@ impl FsGlobal {
 }
 
 impl FileSystemDynWrite for FsGlobal {
+    /// With the `fs_atomic_create` feature: written in a temporary file (see [`TMP_DIR_NAME`]), that replace the file when it is dropped,
+    /// so the file is never half written. If it is dropped while panicking, the file is not replaced.
     fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
+        #[cfg(feature = "fs_atomic_create")]
+        if let Some(tmp) = atomic_tmp_path(path) {
+            let file = create_in_tmp_dir(&tmp, |tmp| std::fs::File::create(tmp))?;
+            return Ok(Box::new(AtomicFile {
+                file: Some(file),
+                tmp,
+                path: path.to_path_buf(),
+            }));
+        }
         Ok(Box::new(std::fs::File::create(path)?))
     }
     fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         Ok(Box::new(std::fs::File::options().append(true).create(true).open(path)?))
     }
+    /// With the `fs_atomic_create` feature: written in a temporary file (see [`TMP_DIR_NAME`]), that replace the file,
+    /// so the file is never half written (renaming is atomic).
     fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
         if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
             && !parent.exists()
         {
             std::fs::create_dir_all(parent)?;
+        }
+
+        #[cfg(feature = "fs_atomic_create")]
+        if let Some(tmp) = atomic_tmp_path(path) {
+            let written = create_in_tmp_dir(&tmp, |tmp| {
+                let mut file = std::fs::File::create(tmp)?;
+                std::io::Write::write_all(&mut file, &value)?;
+                file.sync_all()
+            });
+            return commit_tmp(written, &tmp, path);
         }
 
         std::fs::write(path, &value)?;
@@ -225,6 +242,184 @@ impl FileSystemDynWrite for FsGlobal {
     }
 }
 
+
+/// Where a file is written before replacing `path` (see the `fs_atomic_create` feature): `dir/.tmp/name.<random>`.
+///
+/// `None` if the file is already a temporary one (in a `.tmp` directory), is a marker (see [`RESERVED_DIR_MARKER_NAME`]: empty,
+/// nothing to write), or has no name.
+#[cfg(feature = "fs_atomic_create")]
+fn atomic_tmp_path(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?;
+    let parent = path.parent().unwrap_or(Path::new(""));
+    if parent.file_name() == Some(std::ffi::OsStr::new(TMP_DIR_NAME)) || name == RESERVED_DIR_MARKER_NAME {
+        return None;
+    }
+    let mut tmp = name.to_os_string();
+    tmp.push(format!(".{:016x}", random_u64()));
+    Some(parent.join(TMP_DIR_NAME).join(tmp))
+}
+
+/// `create` the temporary file, in its `.tmp` directory. If it is missing, it is created and marked
+/// (see [`RESERVED_DIR_MARKER_NAME`]): it can be removed. An existing one without marker is not hexga's: it is used, but never removed.
+///
+/// Tried again if the directory was removed in the meantime (see [`remove_tmp_dir`]: another write in the same directory finished).
+/// A real `PermissionDenied` is returned after a few tries.
+#[cfg(feature = "fs_atomic_create")]
+fn create_in_tmp_dir<R>(tmp: &Path, mut create: impl FnMut(&Path) -> IoResult<R>) -> IoResult<R> {
+    let dir = tmp.parent().unwrap_or(Path::new(""));
+    let mut tries = 0;
+    loop {
+        let marked = match dir.exists() {
+            true => Ok(()),
+            false => std::fs::create_dir_all(dir).and_then(|()| std::fs::File::create(dir.join(RESERVED_DIR_MARKER_NAME)).map(drop)),
+        };
+        match marked.and_then(|()| create(tmp)) {
+            // Windows: a directory being removed can't be written (`PermissionDenied`) until it is gone
+            Err(e) if matches!(e.kind(), IoErrorKind::NotFound | IoErrorKind::PermissionDenied) && tries < 32 => {
+                tries += 1;
+                std::thread::yield_now();
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(tmp);
+                remove_tmp_dir(tmp);
+                return Err(e);
+            }
+            ok => return ok,
+        }
+    }
+}
+
+/// Replace `path` by the temporary file if it was `written`, otherwise remove it.
+#[cfg(feature = "fs_atomic_create")]
+fn commit_tmp(written: IoResult, tmp: &Path, path: &Path) -> IoResult {
+    let result = written.and_then(|()| std::fs::rename(tmp, path));
+    if result.is_err() {
+        let _ = std::fs::remove_file(tmp);
+    }
+    remove_tmp_dir(tmp);
+    result
+}
+
+/// Remove the `.tmp` directory of the temporary file, only if it is marked (see [`RESERVED_DIR_MARKER_NAME`]),
+/// and contains nothing else (another write can be using it).
+#[cfg(feature = "fs_atomic_create")]
+fn remove_tmp_dir(tmp: &Path) {
+    let Some(dir) = tmp.parent() else { return };
+    let marker = dir.join(RESERVED_DIR_MARKER_NAME);
+    if !marker.is_file() {
+        return;
+    }
+    let only_marker = std::fs::read_dir(dir).is_ok_and(|mut entries| entries.all(|entry| entry.is_ok_and(|entry| entry.file_name() == RESERVED_DIR_MARKER_NAME)));
+    if only_marker && std::fs::remove_file(&marker).is_ok() && std::fs::remove_dir(dir).is_err() {
+        // Used by another write in the meantime: still hexga's
+        let _ = std::fs::File::create(&marker);
+    }
+}
+
+/// A file written in a temporary file, that replace the file when it is dropped (see [`FsGlobal::dyn_create_file_at`]).
+#[cfg(feature = "fs_atomic_create")]
+struct AtomicFile {
+    /// `None` once dropped.
+    file: Option<std::fs::File>,
+    tmp: PathBuf,
+    path: PathBuf,
+}
+
+#[cfg(feature = "fs_atomic_create")]
+impl AtomicFile {
+    fn file(&mut self) -> &mut std::fs::File {
+        self.file.as_mut().expect("the file is only taken when dropped")
+    }
+}
+
+#[cfg(feature = "fs_atomic_create")]
+impl std::io::Write for AtomicFile {
+    fn write(&mut self, buf: &[u8]) -> IoResult<usize> {
+        self.file().write(buf)
+    }
+    fn write_all(&mut self, buf: &[u8]) -> IoResult {
+        self.file().write_all(buf)
+    }
+    fn flush(&mut self) -> IoResult {
+        self.file().flush()
+    }
+}
+
+#[cfg(feature = "fs_atomic_create")]
+impl std::io::Seek for AtomicFile {
+    fn seek(&mut self, pos: std::io::SeekFrom) -> IoResult<u64> {
+        self.file().seek(pos)
+    }
+}
+
+#[cfg(feature = "fs_atomic_create")]
+impl Drop for AtomicFile {
+    fn drop(&mut self) {
+        let Some(file) = self.file.take() else { return };
+        // Half written: the file is not replaced
+        let written = match std::thread::panicking() {
+            true => Err(IoError::new(IoErrorKind::Interrupted, "panicked while writing")),
+            false => file.sync_all(),
+        };
+        // Closed before being renamed (Windows can't rename an opened file)
+        drop(file);
+        let _ = commit_tmp(written, &self.tmp, &self.path);
+    }
+}
+
+#[cfg(all(test, feature = "fs_atomic_create"))]
+mod atomic_tests {
+    use super::*;
+
+    /// A new empty directory in the temporary directory of the platform.
+    fn test_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("hexga_io_{name}_{:016x}", random_u64()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn writing_is_atomic_and_leaves_no_tmp_dir() {
+        let dir = test_dir("atomic_write");
+        let path = dir.join("save.txt");
+        FsGlobal.write_bytes_at(&path, b"old".as_slice()).unwrap();
+        FsGlobal.write_bytes_at(&path, b"new".as_slice()).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        assert!(!dir.join(TMP_DIR_NAME).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_created_file_replaces_the_old_one_when_dropped() {
+        let dir = test_dir("atomic_create");
+        let path = dir.join("save.txt");
+        FsGlobal.write_bytes_at(&path, b"old".as_slice()).unwrap();
+        let mut file = FsGlobal.create_file_at(&path).unwrap();
+        file.write_all(b"new").unwrap();
+        // Not replaced while it is written
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+        drop(file);
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        assert!(!dir.join(TMP_DIR_NAME).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_file_dropped_while_panicking_is_not_replaced() {
+        let dir = test_dir("atomic_panic");
+        let path = dir.join("save.txt");
+        FsGlobal.write_bytes_at(&path, b"old".as_slice()).unwrap();
+        let panicked = std::panic::catch_unwind(|| {
+            let mut file = FsGlobal.create_file_at(&path).unwrap();
+            file.write_all(b"half").unwrap();
+            panic!("while writing");
+        });
+        assert!(panicked.is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+        assert!(!dir.join(TMP_DIR_NAME).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
 
 #[cfg(all(test, windows))]
 mod tests {

@@ -157,6 +157,9 @@ impl FileSystemDynRead for Fs {
     fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
         self.current().dyn_try_exist_at(path)
     }
+    fn dyn_temp_dir(&self) -> Option<PathBuf> {
+        self.current().dyn_temp_dir()
+    }
 }
 
 impl FileSystemDynWrite for Fs {

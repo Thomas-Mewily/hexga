@@ -20,7 +20,16 @@ default = [
             "hexga_encoding_derive",
             "log_env",
             #"hexga_asset"
+            "fs_crossplatform", "fs_atomic_create", "fs_backup_corrupted",
           ]
+
+# The file system (see `hexga_io` and `hexga_asset`): the written paths are valid on every platform, writing a file is atomic,
+# and `load_or_create` moves a corrupted file to a `.corrupted` directory instead of overwriting it
+fs_crossplatform = ["fs_crossplatform_name", "fs_crossplatform_len"]
+fs_crossplatform_name = ["hexga_io/fs_crossplatform_name", "hexga_asset/fs_crossplatform_name"]
+fs_crossplatform_len = ["hexga_io/fs_crossplatform_len", "hexga_asset/fs_crossplatform_len"]
+fs_atomic_create = ["hexga_io/fs_atomic_create", "hexga_asset/fs_atomic_create"]
+fs_backup_corrupted = ["hexga_asset/fs_backup_corrupted"]
 
 # The parallel `Par*` maps (of `Vec`, of the grids...) run on the rayon thread pool. Without it they are still there, and are the regular maps.
 rayon = ["hexga_math/rayon", "hexga_spatial/rayon"]

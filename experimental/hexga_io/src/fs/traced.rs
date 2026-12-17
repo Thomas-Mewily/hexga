@@ -172,6 +172,10 @@ macro_rules! impl_traced_file_system {
                 fn dyn_default_dir(&self) -> &Path {
                     self.fs.dyn_default_dir()
                 }
+                /// Not an operation: not traced.
+                fn dyn_temp_dir(&self) -> Option<PathBuf> {
+                    self.fs.dyn_temp_dir()
+                }
                 fn dyn_canonicalize(&self, path: &Path) -> IoResult<PathBuf> {
                     let result = self.fs.dyn_canonicalize(path);
                     self.trace(|| format!("canonicalize {} -> {}", quoted(path), result.describe()));

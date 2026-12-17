@@ -18,8 +18,17 @@ default = [
             "serde", "serde_rc", "hexga_encoding_derive", "gamepad", "aseprite",
 
             "gpu_backend_vulkan", "gpu_backend_dx12", "gpu_backend_metal", "gpu_backend_gles", "gpu_backend_noop",
-            "gpu_strict_asserts", "gpu_wgsl"
+            "gpu_strict_asserts", "gpu_wgsl",
+            "fs_crossplatform", "fs_atomic_create", "fs_backup_corrupted",
           ]
+
+# The file system (see `hexga_io` and `hexga_asset`): the written paths are valid on every platform, writing a file is atomic,
+# and `load_or_create` moves a corrupted file to a `.corrupted` directory instead of overwriting it
+fs_crossplatform = ["fs_crossplatform_name", "fs_crossplatform_len"]
+fs_crossplatform_name = ["hexga/fs_crossplatform_name"]
+fs_crossplatform_len = ["hexga/fs_crossplatform_len"]
+fs_atomic_create = ["hexga/fs_atomic_create"]
+fs_backup_corrupted = ["hexga/fs_backup_corrupted"]
 
 int_are_8_bits    = ["hexga/int_are_8_bits", "hexga_graphics/int_are_8_bits", "hexga_event_loop/int_are_8_bits"]
 int_are_16_bits   = ["hexga/int_are_16_bits", "hexga_graphics/int_are_16_bits", "hexga_event_loop/int_are_16_bits"]

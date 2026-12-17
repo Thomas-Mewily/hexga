@@ -79,6 +79,12 @@ pub use fs::*;
 mod free_path;
 pub use free_path::*;
 
+mod crossplatform;
+pub use crossplatform::*;
+
+mod reserved_dir;
+pub use reserved_dir::*;
+
 mod path_extension;
 pub use path_extension::*;
 
@@ -128,12 +134,12 @@ macro_rules! wasm_embbed_dir {
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        FileSystem, Fs, CurrentWorkingDirectory, FsSandboxed, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
+        FileSystem, Fs, CurrentWorkingDirectory, FsSandboxed, TMP_DIR_NAME, CORRUPTED_DIR_NAME, RESERVED_DIR_MARKER_NAME, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
         embbed_dir, embbed_file, map_on_dir, map_on_file, on_wasm, wasm_embbed_dir, wasm_embbed_file,
     };
 }
 
 pub mod traits {
-    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, PathDiagnostics, SetPath, ToPortablePath};
+    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemReservedDir, CrossplatformPath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, PathDiagnostics, SetPath, ToPortablePath};
     pub use hexga_core::utils::{Scope, ScopeGuard};
 }

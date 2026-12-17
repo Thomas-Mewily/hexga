@@ -123,6 +123,10 @@ impl<FS: FileSystemDyn> FileSystemDynRead for CurrentWorkingDirectory<FS> {
     fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
         self.fs.dyn_try_exist_at(&self.join(path))
     }
+    /// The one of the file system: absolute, or relative to its default directory.
+    fn dyn_temp_dir(&self) -> Option<PathBuf> {
+        self.fs.dyn_temp_dir()
+    }
 }
 
 impl<FS: FileSystemDyn> FileSystemDynWrite for CurrentWorkingDirectory<FS> {

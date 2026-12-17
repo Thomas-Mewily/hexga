@@ -1,9 +1,3 @@
-Profiler:
-profile region of code (already impl).
-Should also support creating an named separator (and do it in the engine with new frame).
-Should be possible to regroup / visdualize stuff by separator name. (make an example)
-Ex: update and draw are not necessayr nested
-
 
 Allocator:
 new allocator type for tracking :

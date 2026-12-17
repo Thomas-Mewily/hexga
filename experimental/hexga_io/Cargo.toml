@@ -12,7 +12,16 @@ description = "io file traits abstraction to allow read/write bytes from a file,
 categories = ["filesystem", "encoding"]
 
 [features]
-default = ["serde", "serde_rc", "int_are_32_bits", "float_are_32_bits"]
+default = ["serde", "serde_rc", "int_are_32_bits", "float_are_32_bits", "fs_crossplatform", "fs_atomic_create"]
+
+# Before writing, check that the path is valid on every platform (see `CrossplatformPath`)
+fs_crossplatform = ["fs_crossplatform_name", "fs_crossplatform_len"]
+# Every name of the path is valid on every platform: not empty, no `\0`, not reserved (`CON`, `NUL`...)...
+fs_crossplatform_name = []
+# The path is not too long for most platforms (`CROSSPLATFORM_PATH_MAX_LEN`)
+fs_crossplatform_len = []
+# Writing a file on the disk is atomic: written in a temporary file (`.tmp`), then renamed (renaming is atomic)
+fs_atomic_create = []
 
 int_are_8_bits    = ["hexga_time/int_are_8_bits"]
 int_are_16_bits   = ["hexga_time/int_are_16_bits"]

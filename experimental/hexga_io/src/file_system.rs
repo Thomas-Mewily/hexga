@@ -59,6 +59,12 @@ pub trait FileSystemDynRead {
     fn dyn_default_dir(&self) -> &Path {
         Path::new("")
     }
+    /// The directory of the temporary files of the platform (see [`std::env::temp_dir`]), if it is in this file system.
+    /// By default: `None`.
+    #[doc(hidden)]
+    fn dyn_temp_dir(&self) -> Option<PathBuf> {
+        None
+    }
     /// Canonicalize the path, and follow its symbolic links (as far as it exist).
     #[doc(hidden)]
     fn dyn_canonicalize(&self, path: &Path) -> IoResult<PathBuf> {
@@ -304,12 +310,17 @@ impl<T> FileSystemRead for T where T: FileSystemDynRead + ?Sized {}
 /// Write a file system (see [`FileSystemDynWrite`]).
 ///
 /// The `_at` functions use the path as it is. The other ones resolve it first (see [`FileSystemRead::resolve_path`]).
+///
+/// The path written (the destination of a move or a copy) is checked first with the `fs_crossplatform` features
+/// (see [`CrossplatformPath::check_crossplatform`]): fail with [`IoErrorKind::InvalidFilename`] if it is not valid on every platform.
 pub trait FileSystemWrite: FileSystemDynWrite + FileSystemRead {
     /// Write the file, and create its missing parent directories. Return the resolved path.
     ///
     /// Borrowed bytes (ex: `include_bytes!`) are not copied by a file system that keeps them (ex: [`FsMemory`]).
     fn write_bytes<P: AsRef<Path>, B: Into<Cow<'static, [u8]>>>(&self, path: P, value: B) -> IoResult<PathBuf> {
+        path.as_ref().check_crossplatform()?;
         let path = self.resolve_path(path)?;
+        path.check_crossplatform()?;
         self.dyn_write_bytes_at(&path, value.into())?;
         Ok(path)
     }
@@ -318,31 +329,41 @@ pub trait FileSystemWrite: FileSystemDynWrite + FileSystemRead {
     ///
     /// Borrowed bytes (ex: `include_bytes!`) are not copied by a file system that keeps them (ex: [`FsMemory`]).
     fn write_bytes_at<P: AsRef<Path>, B: Into<Cow<'static, [u8]>>>(&self, path: P, value: B) -> IoResult {
+        path.as_ref().check_crossplatform()?;
         self.dyn_write_bytes_at(path.as_ref(), value.into())
     }
 
     /// Create the file to write it. If the file already exist, replace it. The parent directory must exist.
     fn create_file<P: AsRef<Path>>(&self, path: P) -> IoResult<IoWriteFile> {
-        self.dyn_create_file_at(&self.resolve_path(path)?)
+        path.as_ref().check_crossplatform()?;
+        let path = self.resolve_path(path)?;
+        path.check_crossplatform()?;
+        self.dyn_create_file_at(&path)
     }
     /// Create the file to write it. If the file already exist, replace it. The parent directory must exist.
     /// The path is not resolved.
     fn create_file_at<P: AsRef<Path>>(&self, path: P) -> IoResult<IoWriteFile> {
+        path.as_ref().check_crossplatform()?;
         self.dyn_create_file_at(path.as_ref())
     }
 
     /// Open the file to write at its end. Created if it doesn't exist. The parent directory must exist.
     fn append_file<P: AsRef<Path>>(&self, path: P) -> IoResult<IoWriteFile> {
-        self.dyn_append_file_at(&self.resolve_path(path)?)
+        path.as_ref().check_crossplatform()?;
+        let path = self.resolve_path(path)?;
+        path.check_crossplatform()?;
+        self.dyn_append_file_at(&path)
     }
     /// Open the file to write at its end. Created if it doesn't exist. The parent directory must exist.
     /// The path is not resolved.
     fn append_file_at<P: AsRef<Path>>(&self, path: P) -> IoResult<IoWriteFile> {
+        path.as_ref().check_crossplatform()?;
         self.dyn_append_file_at(path.as_ref())
     }
 
     /// Create the directory and its missing parents. A file in the way is removed.
     fn create_dir<P: AsRef<Path>>(&self, path: P) -> IoResult {
+        path.as_ref().check_crossplatform()?;
         self.dyn_create_dir(path.as_ref())
     }
 
@@ -361,26 +382,32 @@ pub trait FileSystemWrite: FileSystemDynWrite + FileSystemRead {
     /// Move the file or directory, replacing the destination. Return the resolved destination.
     fn move_to<P: AsRef<Path>, Q: AsRef<Path>>(&self, from: P, to: Q) -> IoResult<PathBuf> {
         let from = self.resolve_path(from)?;
+        to.as_ref().check_crossplatform()?;
         let to = self.resolve_path(to)?;
+        to.check_crossplatform()?;
         self.dyn_move_to_at(&from, &to)?;
         Ok(to)
     }
     /// Move the file or directory, replacing the destination.
     /// The paths are not resolved.
     fn move_to_at<P: AsRef<Path>, Q: AsRef<Path>>(&self, from: P, to: Q) -> IoResult {
+        to.as_ref().check_crossplatform()?;
         self.dyn_move_to_at(from.as_ref(), to.as_ref())
     }
 
     /// Copy the file, or the directory and its content (see [`FileSystemDynWrite::dyn_copy_at`]). Return the resolved destination.
     fn copy<P: AsRef<Path>, Q: AsRef<Path>>(&self, src: P, dest: Q) -> IoResult<PathBuf> {
         let src = self.resolve_path(src)?;
+        dest.as_ref().check_crossplatform()?;
         let dest = self.resolve_path(dest)?;
+        dest.check_crossplatform()?;
         self.dyn_copy_at(&src, &dest)?;
         Ok(dest)
     }
     /// Copy the file, or the directory and its content (see [`FileSystemDynWrite::dyn_copy_at`]).
     /// The paths are not resolved.
     fn copy_at<P: AsRef<Path>, Q: AsRef<Path>>(&self, src: P, dest: Q) -> IoResult {
+        dest.as_ref().check_crossplatform()?;
         self.dyn_copy_at(src.as_ref(), dest.as_ref())
     }
 
@@ -396,6 +423,7 @@ pub trait FileSystemWrite: FileSystemDynWrite + FileSystemRead {
             name.push(extension);
         }
         let to = path.with_file_name(name);
+        to.check_crossplatform()?;
         self.dyn_move_to_at(&path, &to)?;
         Ok(to)
     }
@@ -407,6 +435,7 @@ pub trait FileSystemWrite: FileSystemDynWrite + FileSystemRead {
     fn rename_at<P: AsRef<Path>, N: AsRef<OsStr>>(&self, path: P, name: N) -> IoResult<PathBuf> {
         let path = path.as_ref();
         let to = path.with_file_name(file_name(name.as_ref())?);
+        to.check_crossplatform()?;
         self.dyn_move_to_at(path, &to)?;
         Ok(to)
     }
@@ -580,6 +609,9 @@ impl FileSystemDynRead for FileSystem {
     }
     fn dyn_default_dir(&self) -> &Path {
         self.0.dyn_default_dir()
+    }
+    fn dyn_temp_dir(&self) -> Option<PathBuf> {
+        self.0.dyn_temp_dir()
     }
     fn dyn_canonicalize(&self, path: &Path) -> IoResult<PathBuf> {
         self.0.dyn_canonicalize(path)

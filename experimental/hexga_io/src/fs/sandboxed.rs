@@ -197,6 +197,15 @@ impl<FS: FileSystemDyn> FileSystemDynRead for FsSandboxed<FS> {
     fn dyn_try_exist_at(&self, path: &Path) -> IoResult<bool> {
         self.fs.dyn_try_exist_at(&self.checked(path)?)
     }
+    /// The one of the inner file system, as a path of the sandbox: `None` if it is outside of the root.
+    fn dyn_temp_dir(&self) -> Option<PathBuf> {
+        let temp = self.fs.dyn_temp_dir()?;
+        let root = self.sandbox.root();
+        match root.as_os_str().is_empty() {
+            true => Some(temp),
+            false => local(&self.fs.dyn_canonicalize(root).ok()?, &self.fs.dyn_canonicalize(&temp).ok()?).ok(),
+        }
+    }
 }
 
 impl<FS: FileSystemDyn> FileSystemDynWrite for FsSandboxed<FS> {
