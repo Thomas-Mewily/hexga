@@ -39,6 +39,12 @@ impl TexturePage {
     pub fn to_image(&self) -> EncodeResult<Image> {
         Image::try_from(&self.raw)
     }
+
+    /// Its pixels, read back from the gpu without waiting: `done` gets them later (see [`GpuTexture::read_back_then`]). Works in a
+    /// browser.
+    pub fn read_back_then(&self, done: impl FnOnce(EncodeResult<Image>) + wgpu::WasmNotSend + 'static) {
+        self.raw.read_back_then(done);
+    }
 }
 
 /// Size in pixels.

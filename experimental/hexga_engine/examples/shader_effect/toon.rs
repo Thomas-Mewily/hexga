@@ -56,7 +56,8 @@ async fn main() {
             true => Toon::default(),
             false => Toon { bands, edge: if lines { edge } else { 0. }, edge_width: 1.5, ..___() },
         };
-        DrawWith::new(toon, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(toon);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Toon: {bands} levels, lines from {edge:.2} | mouse x: levels, y: lines, click: lines, Space: without"));
     }
 }

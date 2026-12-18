@@ -139,6 +139,21 @@ pub trait SetOptionalShader {
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self;
     /// `param(0)` to `param(3)` in the shader.
     fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self;
+
+    /// Draws the next draws with an effect (see [`IShaderEffect`]: [`Vignette`], [`Bloom`]...), a [`Shader`] or a [`ShaderState`]:
+    /// the shader and its parameters.
+    ///
+    /// One shader draws at a time: [`ShaderEffect`] does [`ColorShift`], [`Fisheye`], [`Pixelate`] and [`Blur`] together, and the
+    /// other effects follow each other through [`RenderTarget`]s.
+    ///
+    /// ```ignore
+    /// Draw.set_effects(Vignette { strength: 0.8, ..___() });
+    /// DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+    /// ```
+    fn set_effects(&mut self, effects: impl Into<ShaderState>) -> &mut Self {
+        let state = effects.into();
+        self.set_shader(state.shader).set_shader_params(state.params)
+    }
 }
 impl<F: Float> GetOptionalShader for DrawParam<F> {
     fn shader(&self) -> Option<Shader> {

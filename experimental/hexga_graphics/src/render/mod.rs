@@ -9,6 +9,9 @@ pub use immediate_render::*;
 mod immediate_render_builder;
 pub use immediate_render_builder::*;
 
+mod draw_stats;
+pub use draw_stats::*;
+
 /// The textures of a draw call. The default shader only uses the first one.
 pub type SampledTextures = [Option<TextureSampled>; MAX_TEXTURES];
 /// The textures of some geometry, borrowed: see [`MeshExtendTextured`].
@@ -35,7 +38,8 @@ pub struct RenderState {
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, SampledTextures, SampledTexturesRef,
+        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState,
+        draw_stats::DrawStats, SampledTextures, SampledTexturesRef,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
         shader::{
@@ -54,6 +58,7 @@ pub mod traits {
         DrawStackExt,
 
         GetDrawParam,
+        draw_stats::GetDrawStats,
         GetOptionalTexture,
         GetOptionalSampler,
         GetRenderState,

@@ -63,7 +63,8 @@ async fn main() {
             true => EdgeDetect::default(),
             false => EdgeDetect { color, background, threshold, width: 2., strength: 1. },
         };
-        DrawWith::new(edges, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(edges);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Edge detect: {name}, threshold {threshold:.2} | mouse x: threshold, click: style, Space: without"));
     }
 }

@@ -364,6 +364,7 @@ where
                 self.send(event)
             }
         };
+        diagnostics::record_draw_stats(Draw.draw_stats());
         // The draw calls are sent to the gpu, and the frame is presented (it can wait for the screen).
         let end_begin = Time::since_launch();
         let screen_wait = Profiler.scope_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());

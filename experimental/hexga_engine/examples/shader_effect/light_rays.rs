@@ -65,7 +65,8 @@ async fn main() {
             true => LightRays::default(),
             false => LightRays { center: vec2(center.x, 1. - center.y), length, threshold: 0.8, strength: 1., color: Color::rgb(1., 0.85, 0.6), ..___() },
         };
-        DrawWith::new(rays, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(rays);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Light rays: length {length:.2} | mouse: the sun, scroll: length, Space: without"));
     }
 }

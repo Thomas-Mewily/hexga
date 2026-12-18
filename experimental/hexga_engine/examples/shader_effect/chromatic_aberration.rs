@@ -58,7 +58,8 @@ async fn main() {
             true => ChromaticAberration::default(),
             false => ChromaticAberration { center, strength },
         };
-        DrawWith::new(aberration, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(aberration);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Chromatic aberration: strength {strength:.3} | mouse: center, click: hit, Space: without"));
     }
 }

@@ -54,7 +54,8 @@ async fn main() {
             true => Glow::default(),
             false => Glow { color, radius, softness, strength: 1.5 },
         };
-        DrawWith::new(glow, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&sprites))).draw();
+        Draw.set_effects(glow);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&sprites)).draw();
         CurrentWindow.set_title(format!("Glow: softness {softness:.2} (0: outline, 1: glow), radius {radius} | mouse x: softness, scroll: radius, Space: without"));
     }
 }

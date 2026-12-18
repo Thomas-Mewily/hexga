@@ -61,6 +61,37 @@ const size = (bytes) => {
 };
 const used = (page) => page.textures.reduce((sum, [, , w, h]) => sum + w * h, 0) / Math.max(1, page.size[0] * page.size[1]);
 
+// The pages whose pixels the app reads in the background (a browser can't wait for the gpu): the draw to call when they come,
+// and how many times they were asked.
+const waiting = new Map();
+
+// The pixels given by the app as a canvas, or null when it has none yet.
+function appPixels(page) {
+  let rgba = null;
+  try { rgba = window.hexga_texture_page_rgba?.(page.id) ?? null; } catch { rgba = null; }
+  if (!rgba || rgba.length !== page.size[0] * page.size[1] * 4) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = page.size[0];
+  canvas.height = page.size[1];
+  canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length), page.size[0], page.size[1]), 0, 0);
+  return canvas;
+}
+
+// Asks the app again a bit later, until it gives the pixels (or 40 times).
+function askAgain(page) {
+  setTimeout(() => {
+    const wait = waiting.get(page.id);
+    if (!wait) return;
+    const canvas = appPixels(page);
+    if (canvas) {
+      waiting.delete(page.id);
+      pixels.set(page.id, canvas);
+      wait.done();
+    } else if (++wait.tries < 40) askAgain(page);
+    else { waiting.delete(page.id); pixels.set(page.id, null); }
+  }, 150);
+}
+
 // Loads the pixels of a page once: from its url, or from the app (`hexga_texture_page_rgba`).
 function loadPixels(page, done) {
   if (pixels.has(page.id)) return;
@@ -73,20 +104,19 @@ function loadPixels(page, done) {
   }
   // Not known yet: asked again when the app gives it.
   if (!window.hexga_texture_page_rgba) return;
-  let rgba = null;
-  try { rgba = window.hexga_texture_page_rgba?.(page.id) ?? null; } catch { rgba = null; }
-  if (!rgba || rgba.length !== page.size[0] * page.size[1] * 4) { pixels.set(page.id, null); return; }
-  const canvas = document.createElement("canvas");
-  canvas.width = page.size[0];
-  canvas.height = page.size[1];
-  canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length), page.size[0], page.size[1]), 0, 0);
-  pixels.set(page.id, canvas);
+  const canvas = appPixels(page);
+  if (canvas) { pixels.set(page.id, canvas); return; }
+  // Being read: the last draw of the page is called when they come.
+  const wait = waiting.get(page.id);
+  if (wait) { wait.done = done; return; }
+  waiting.set(page.id, { done, tries: 0 });
+  askAgain(page);
 }
 
 function load(json) {
   data = typeof json === "string" ? JSON.parse(json) : json;
   // The pages that don't exist anymore.
-  for (const id of [...pixels.keys()]) if (!data.pages.some((page) => page.id === id)) pixels.delete(id);
+  for (const id of [...pixels.keys(), ...waiting.keys()]) if (!data.pages.some((page) => page.id === id)) { pixels.delete(id); waiting.delete(id); }
   const formats = [...new Set(data.pages.map((page) => page.format))].sort();
   const chosen = formatSelect.value;
   formatSelect.length = 1;
@@ -175,7 +205,7 @@ function render() {
 }
 
 formatSelect.onchange = kindSelect.onchange = showRects.onchange = showPixels.onchange = scaleSelect.onchange = () => render();
-reload.onclick = () => { pixels.clear(); render(); };
+reload.onclick = () => { pixels.clear(); waiting.clear(); render(); };
 
 // A live view gives the new data without reloading the page. The pixels of a page are read again with "Reload pixels".
 window.hexga_textures_update = (json) => load(json);

@@ -85,7 +85,8 @@ async fn main() {
                 _ => ShaderEffect { color: ColorShift { hue: colors.hue, ..___() }, fisheye: lens(center), pixelate: Pixelate::new(5.), blur: Blur::new(2.) },
             };
             let quad = DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene));
-            DrawWith::new(effect, quad).draw();
+            let _effect = Draw.shader_scope(effect);
+            quad.draw();
         }
     }
 }

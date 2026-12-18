@@ -96,7 +96,7 @@ async fn main() {
                 true => Holographic::default(),
                 false => Holographic { strength: 1., light: vec2(uv.x, 1. - uv.y), scale, ..___() },
             };
-            DrawWith::new(foil, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(card))).draw();
+            Draw.shader_fn(foil, || DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(card)).draw());
         }
         CurrentWindow.set_title(format!("Holographic: {scale} bands | mouse: the light, scroll: the bands, Space: without"));
     }

@@ -535,6 +535,13 @@ impl SetLineThickness for Graphics {
     }
 }
 
+/// The draw calls of the current frame so far.
+impl GetDrawStats for Graphics {
+    fn draw_stats(&self) -> DrawStats {
+        self.immediate.draw_stats()
+    }
+}
+
 impl GetOptionalShader for Graphics {
     fn shader(&self) -> Option<Shader> {
         self.immediate.shader()

@@ -58,7 +58,8 @@ async fn main() {
             true => Hologram::default(),
             false => Hologram { strength, ..___() },
         };
-        DrawWith::new(hologram, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&sprites))).draw();
+        Draw.set_effects(hologram);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&sprites)).draw();
         CurrentWindow.set_title(format!("Hologram: strength {strength:.2} | mouse x: strength, Space: without"));
     }
 }

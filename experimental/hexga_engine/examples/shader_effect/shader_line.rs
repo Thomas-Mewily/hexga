@@ -6,7 +6,8 @@
 //!
 //! - A conveyor around the center: each side is a multiple of a chevron long, so they follow each other at the corners.
 //! - A star of lines, faster as they get longer, some going backward.
-//! - A line to the mouse (turning when it is outside), faster when it is further.
+//! - A line from the center to the mouse (turning when it is outside): its chevrons start from the center of the screen, at the
+//!   same speed whatever its length.
 //!
 //! Run with `cargo run -p hexga_engine --example shader_line`.
 use hexga_engine::prelude::*;
@@ -74,7 +75,8 @@ async fn main() {
             false => center + (-time * 0.15).turn().to_vec2(6.),
         };
         Draw.set_thickness(0.35);
-        flow_line(&flow, Segment2::new(center, mouse), time, (mouse - center).length() * 0.8, 0.6, Color::rgb(0.2, 1., 0.3));
+        // Anchored at its start, the center: the length only changes where it ends.
+        flow_line_at(&flow, Segment2::new(center, mouse), 0., time, 2.5, 0.6, Color::rgb(0.2, 1., 0.3));
         DrawCircle::new(center, 0.2, Color::WHITE).draw();
     }
 }

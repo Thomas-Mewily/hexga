@@ -54,7 +54,8 @@ async fn main() {
             true => Wobble::default(),
             false => Wobble { amplitude, frequency, ..___() },
         };
-        DrawWith::new(wobble, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(wobble);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Wobble: amplitude {amplitude:.3}, {frequency} waves | mouse x: amplitude, scroll: waves, Space: without"));
     }
 }

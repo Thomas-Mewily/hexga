@@ -49,7 +49,8 @@ async fn main() {
             true => Posterize::default(),
             false => Posterize { levels },
         };
-        DrawWith::new(posterize, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(posterize);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Posterize: {levels} levels | mouse x: levels, Space: without"));
     }
 }

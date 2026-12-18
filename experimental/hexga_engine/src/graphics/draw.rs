@@ -336,6 +336,13 @@ impl SetLineThickness for Draw {
     }
 }
 
+/// The draw calls of the current frame so far: see [`crate::app::last_frame_draw_stats`] for the whole last frame.
+impl GetDrawStats for Draw {
+    fn draw_stats(&self) -> DrawStats {
+        Self::with(|g| g.draw_stats())
+    }
+}
+
 impl GetOptionalShader for Draw {
     fn shader(&self) -> Option<Shader> {
         Self::with(|g| g.shader())

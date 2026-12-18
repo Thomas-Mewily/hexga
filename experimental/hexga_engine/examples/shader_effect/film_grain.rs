@@ -48,7 +48,8 @@ async fn main() {
             true => FilmGrain::default(),
             false => FilmGrain { strength, size, ..___() },
         };
-        DrawWith::new(grain, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(grain);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Film grain: strength {strength:.2}, size {size} | mouse x: strength, scroll: size, Space: without"));
     }
 }

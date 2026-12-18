@@ -492,6 +492,39 @@ if (document.body.classList.contains("example-page")) {
       });
       runResize.addEventListener("dblclick", () => setRunSize(null));
     }
+    // The frames per second of the example and the time of the work of a frame (`hexga_frame_stats` in `hexga_engine`), in the
+    // bar of the tools, when its button is on.
+    const fpsToggle = document.getElementById("fps-toggle"), fpsStats = document.getElementById("fps-stats");
+    if (fpsToggle && fpsStats) {
+      const ms = (value) => `${(value ?? 0).toFixed(2)} ms`;
+      const refreshFps = () => {
+        if (fpsStats.hidden) return;
+        let stats = null;
+        try { stats = JSON.parse(run.contentWindow?.hexga_frame_stats?.() ?? "null"); } catch {}
+        let text = "… fps", about = "Measured over a whole second: wait for it, or the example is paused";
+        if (!stats) [text, about] = ["no stats", "The example gives no frame stats: it has not started, or doesn't use hexga_engine"];
+        else if (stats.fps) {
+          text = `${stats.fps} fps · ${ms(stats.total_ms)}`;
+          about = `${stats.fps} frames per second (${stats.ups} updates per second), over the last second.\nThe work of a frame: ${ms(stats.total_ms)} on average, with the engine: draw ${ms(stats.draw_ms)}, update ${ms(stats.update_ms)}, events ${ms(stats.event_ms)}, engine ${ms(stats.engine_ms)}. Without the waits (for the screen, the gpu, the browser).`
+            + (stats.interval_ms ? `\nA frame every ${ms(stats.interval_ms)}, for a screen that refreshes every ${ms(stats.budget_ms)}.` : "");
+        }
+        const slow = !!stats?.fps && stats.interval_ms > stats.budget_ms * 1.05;
+        fpsStats.classList.toggle("slow", slow);
+        if (slow) about += "\nFrames are missed: they come later than the refresh of the screen.";
+        if (fpsStats.textContent !== text) fpsStats.textContent = text;
+        if (fpsStats.title !== about) fpsStats.title = about;
+      };
+      const setFps = (on) => {
+        fpsStats.hidden = !on;
+        fpsToggle.classList.toggle("active", on);
+        fpsToggle.setAttribute("aria-pressed", on);
+        localStorage.setItem("hexga-fps", on ? "1" : "0");
+        refreshFps();
+      };
+      fpsToggle.addEventListener("click", () => setFps(fpsStats.hidden));
+      setFps(!fpsToggle.hidden && localStorage.getItem("hexga-fps") === "1");
+      setInterval(refreshFps, 500);
+    }
     const pause = document.getElementById("pause");
     const logToggle = document.getElementById("log-toggle");
     const profilerToggle = document.getElementById("profiler-toggle");
@@ -871,17 +904,63 @@ if (document.body.classList.contains("example-page")) {
       });
     };
 
+    // What the example draws (`hexga_draw_stats` in `hexga_engine`): the last frame, and the busiest one of the last second.
+    const drawStats = document.getElementById("draw-stats");
+    const showDrawValues = statsColumn(drawStats, "Draw", "What the example draws in a frame: its draw calls, vertices, indices, shaders, textures and targets", [
+      ["Calls", "The draw calls of the last frame: one more each time a parameter changes (shader, textures, target...). Fewer is faster", ["calls-count"], ["max-calls-count"], "the busiest frame of the last second"],
+      ["Vertices", "The vertices of the last frame, and the part added during the frame (sent to the gpu with it), the others are the ones of the meshes already on the gpu", ["vertices-count", "vertices-share"], ["max-vertices-count"], "the busiest frame of the last second"],
+      ["Indices", "The indices of the last frame (3 for a triangle), and the part added during the frame", ["indices-count", "indices-share"], ["max-indices-count"], "the busiest frame of the last second"],
+      ["Shaders", "The different shaders of the last frame, and how many times the shader changes from a draw call to the next one", ["shaders-count", "shaders-switch"], ["max-shaders-count", "max-shaders-switch"], "the busiest frame of the last second"],
+      ["Textures", "The different sets of textures of the last frame, and how many times they change from a draw call to the next one", ["textures-count", "textures-switch"], ["max-textures-count", "max-textures-switch"], "the busiest frame of the last second"],
+      ["Targets", "The different targets of the last frame (the window is one), and how many times the target changes from a draw call to the next one", ["targets-count", "targets-switch"], ["max-targets-count", "max-targets-switch"], "the busiest frame of the last second"],
+    ]);
+    const refreshDraw = () => {
+      let stats = null;
+      try { stats = JSON.parse(run.contentWindow?.hexga_draw_stats?.() ?? "null"); } catch {}
+      drawStats.hidden = !stats;
+      if (!stats) return;
+      const { frame, second_max: max } = stats;
+      const switches = (value) => `↻ ${short(value)}`;
+      const vertices = frame.vertices + frame.mesh_vertices, indices = frame.indices + frame.mesh_indices;
+      const maxVertices = max.vertices + max.mesh_vertices, maxIndices = max.indices + max.mesh_indices;
+      showDrawValues({
+        "calls-count": [short(frame.draw_calls), `${count(frame.draw_calls)} draw calls in the last frame: ${count(frame.mesh_draws)} of meshes, ${count(frame.clears)} clears of a target`],
+        "max-calls-count": [short(max.draw_calls)],
+        "vertices-count": [short(vertices), `${count(vertices)} vertices in the last frame: ${count(frame.vertices)} added during the frame, ${count(frame.mesh_vertices)} of meshes`],
+        "vertices-share": [ratio(frame.vertices, vertices), `${percent(frame.vertices, vertices)} of the vertices were added during the frame (${count(frame.vertices)} of ${count(vertices)}): sent to the gpu with it`],
+        "max-vertices-count": [short(maxVertices)],
+        "indices-count": [short(indices), `${count(indices)} indices in the last frame, ${count(Math.floor(indices / 3))} triangles: ${count(frame.indices)} added during the frame, ${count(frame.mesh_indices)} of meshes`],
+        "indices-share": [ratio(frame.indices, indices), `${percent(frame.indices, indices)} of the indices were added during the frame (${count(frame.indices)} of ${count(indices)})`],
+        "max-indices-count": [short(maxIndices)],
+        "shaders-count": [short(frame.shaders), `${count(frame.shaders)} different shaders in the last frame (the default one counts)`],
+        "shaders-switch": [switches(frame.shader_changes), `The shader or its parameters change ${count(frame.shader_changes)} times from a draw call to the next one`],
+        "max-shaders-count": [short(max.shaders)],
+        "max-shaders-switch": [switches(max.shader_changes)],
+        "textures-count": [short(frame.textures), `${count(frame.textures)} different sets of textures in the last frame`],
+        "textures-switch": [switches(frame.texture_changes), `The textures change ${count(frame.texture_changes)} times from a draw call to the next one`],
+        "max-textures-count": [short(max.textures)],
+        "max-textures-switch": [switches(max.texture_changes)],
+        "targets-count": [short(frame.targets), `${count(frame.targets)} different targets in the last frame (the window is one)`],
+        "targets-switch": [switches(frame.target_changes), `The target changes ${count(frame.target_changes)} times from a draw call to the next one`],
+        "max-targets-count": [short(max.targets)],
+        "max-targets-switch": [switches(max.target_changes)],
+      });
+    };
+
     // Each column shown or not, kept between pages: shown by default.
     const allocShow = document.getElementById("profiler-alloc-stats");
     allocShow.checked = localStorage.getItem("hexga-cpu-stats") !== "false";
     const gpuShow = document.getElementById("profiler-gpu-stats");
     gpuShow.checked = localStorage.getItem("hexga-gpu-stats") !== "false";
+    const drawShow = document.getElementById("profiler-draw-stats");
+    drawShow.checked = localStorage.getItem("hexga-draw-stats") !== "false";
     // The totals: hidden by default.
     const allocTotal = document.getElementById("profiler-alloc-total");
     allocTotal.checked = localStorage.getItem("hexga-alloc-total") === "true";
     const showAllocStats = () => {
       allocStats.classList.toggle("off", !allocShow.checked);
       gpuStats.classList.toggle("off", !gpuShow.checked);
+      drawStats.classList.toggle("off", !drawShow.checked);
       for (const column of [allocStats, gpuStats]) column.classList.toggle("total", allocTotal.checked);
       allocTotal.disabled = !allocShow.checked && !gpuShow.checked;
       markLineStarts();
@@ -898,14 +977,19 @@ if (document.body.classList.contains("example-page")) {
       localStorage.setItem("hexga-gpu-stats", gpuShow.checked);
       showAllocStats();
     });
+    drawShow.addEventListener("change", () => {
+      localStorage.setItem("hexga-draw-stats", drawShow.checked);
+      showAllocStats();
+    });
     showAllocStats();
     // A column that shows or hides changes the width of the other one, like the panel that changes its size.
     new ResizeObserver(markLineStarts).observe(allocStats.parentElement);
-    for (const column of [allocStats, gpuStats]) new ResizeObserver(markLineStarts).observe(column);
+    for (const column of [allocStats, gpuStats, drawStats]) new ResizeObserver(markLineStarts).observe(column);
     setInterval(() => {
       if (profilerPanel.hidden) return;
       refreshAlloc();
       refreshGpu();
+      refreshDraw();
       markLineStarts();
     }, 1000);
 

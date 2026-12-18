@@ -57,7 +57,8 @@ async fn main() {
             DrawQuad::new(focused.got, Color::rgb(0.02, 0.02, 0.03)).draw();
             let map = if Input.is_down(KeyCode::Space) { GradientMap::default() } else { map };
             let quad = DrawQuad::new(focused.expected.expand(-0.15), Color::WHITE).with_texture(Texture::from(&scene));
-            DrawWith::new(map, quad).draw();
+            let _effect = Draw.shader_scope(map);
+            quad.draw();
         }
     }
 }

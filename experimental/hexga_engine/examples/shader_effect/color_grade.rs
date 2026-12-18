@@ -58,7 +58,8 @@ async fn main() {
             let focused = Draw.focus_in(viewport, rect2(0., 0., 16., 9.));
             DrawQuad::new(focused.got, Color::rgb(0.02, 0.02, 0.03)).draw();
             let quad = DrawQuad::new(focused.expected.expand(-0.15), Color::WHITE).with_texture(Texture::from(&scene));
-            DrawWith::new(grade, quad).draw();
+            let _effect = Draw.shader_scope(grade);
+            quad.draw();
         }
     }
 }

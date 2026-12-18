@@ -1,7 +1,9 @@
 //! [`Shockwave`]: a ring that bends the scene, like the wave of an explosion. Its radius grows, its strength fades.
 //!
-//! - Left click: a wave at the mouse. Without click, one starts at the center every 2.5 seconds.
+//! - Left click: a wave at the mouse, click again for more. Without click, one starts at the center every 2.5 seconds.
 //! - Hold Space: without the effect.
+//!
+//! One shader draws one wave: each wave bends what the previous ones gave, drawn on a [`RenderTarget`] then the next, in turn.
 //!
 //! Run with `cargo run -p hexga_engine --example shockwave`.
 use hexga_engine::prelude::*;
@@ -23,6 +25,24 @@ fn draw_scene(guard: &Texture) {
     DrawQuad::new(Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.)), Color::WHITE).with_texture(guard).draw();
 }
 
+/// How long a wave lasts, in seconds.
+const WAVE_DURATION: float = 1.5;
+/// The most waves at the same time: each one is drawn on the whole scene.
+const MAX_WAVES: usize = 8;
+
+/// A wave, from where and when it started.
+struct Wave {
+    center: Vec2,
+    start: float,
+}
+impl Wave {
+    /// Its radius grows, its strength fades.
+    fn effect(&self, time: float) -> Shockwave {
+        let age = time - self.start;
+        Shockwave { center: self.center, radius: age * 0.8, width: 0.08 + age * 0.06, strength: 0.06 * (1. - age / WAVE_DURATION).max(0.) }
+    }
+}
+
 #[hexga_engine::main]
 async fn main() {
     wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
@@ -32,9 +52,10 @@ async fn main() {
         pen.clear_target(Color::BLACK);
         draw_scene(&guard);
     });
-    // Where and when the last wave started.
-    let (mut center, mut start): (Vec2, float) = (vec2(0.5, 0.5), 0.);
-    let mut clicked = false;
+    // The waves follow each other through these two targets.
+    let targets = [RenderTarget::new(vec2i(960, 540)), RenderTarget::new(vec2i(960, 540))];
+    let mut waves: Vec<Wave> = Vec::new();
+    let (mut clicked, mut last_auto) = (false, -WAVE_DURATION);
 
     loop {
         AppLoop.next_frame().await;
@@ -45,15 +66,32 @@ async fn main() {
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         if Input.is_pressed(MouseButton::Left) {
-            (center, start, clicked) = (vec2(mouse.x, 1. - mouse.y), time, true);
-        } else if !clicked && time - start > 2.5 {
-            (center, start) = (vec2(0.5, 0.5), time);
+            waves.push(Wave { center: vec2(mouse.x, 1. - mouse.y), start: time });
+            clicked = true;
+        } else if !clicked && time - last_auto > 2.5 {
+            waves.push(Wave { center: vec2(0.5, 0.5), start: time });
+            last_auto = time;
+        }
+        waves.retain(|wave| time - wave.start < WAVE_DURATION);
+        if waves.len() > MAX_WAVES {
+            waves.drain(..waves.len() - MAX_WAVES);
         }
 
-        let age = time - start;
-        let wave = Shockwave { center, radius: age * 0.8, width: 0.08 + age * 0.06, strength: 0.06 * (1. - age / 1.5).max(0.) };
-        let wave = if Input.is_down(KeyCode::Space) { Shockwave::default() } else { wave };
-        DrawWith::new(wave, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
-        CurrentWindow.set_title(format!("Shockwave: radius {:.2}, strength {:.3} | click: a wave, Space: without", wave.radius, wave.strength));
+        // The texture with the waves so far: the scene, then the target of the last wave.
+        let mut bent = Texture::from(&scene);
+        if !Input.is_down(KeyCode::Space) {
+            for (wave, target) in waves.iter().zip(targets.iter().cycle()) {
+                Draw.with_render_target(target.clone_handle(), |pen| {
+                    pen.clear_target(Color::BLACK);
+                    // The world of the scene: 16 by 9, like the target, so it fills it.
+                    let world = rect2(0., 0., 16., 9.);
+                    let _focus = Draw.focus(world);
+                    Draw.shader_fn(wave.effect(time), || DrawQuad::new(world, Color::WHITE).with_texture(bent).draw());
+                });
+                bent = Texture::from(target);
+            }
+        }
+        DrawQuad::new(rect, Color::WHITE).with_texture(bent).draw();
+        CurrentWindow.set_title(format!("Shockwave: {} waves | click: a wave, Space: without", waves.len()));
     }
 }

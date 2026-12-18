@@ -55,7 +55,8 @@ async fn main() {
             true => Halftone::default(),
             false => Halftone { size, angle: degree.degree(), paper: Color::rgb(0.95, 0.92, 0.85), ink, strength: 1. },
         };
-        DrawWith::new(halftone, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(halftone);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Halftone: dots of {size:.0} pixels at {degree:.0}° | mouse x: size, scroll: angle, click: ink, Space: without"));
     }
 }

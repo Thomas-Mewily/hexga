@@ -54,7 +54,8 @@ async fn main() {
             true => Dither::default(),
             false => Dither { levels, size, gray: if gray { 1. } else { 0. } },
         };
-        DrawWith::new(dither, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(dither);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         let colors = if gray { "gray" } else { "colors" };
         CurrentWindow.set_title(format!("Dither: {levels} levels, dots of {size}, {colors} | mouse x: levels, scroll: size, click: gray, Space: without"));
     }

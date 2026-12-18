@@ -3,6 +3,7 @@ use hexga::allocation::AllocationStats;
 use hexga::math::prelude::*;
 use hexga::time::Time;
 use hexga_graphics::gpu::GpuTransferStats;
+use hexga_graphics::render::DrawStats;
 use std::fmt;
 
 /// Where the time of the frames goes, and what they allocate, over the last second: see `AppLoop.frame_stats()` in
@@ -38,6 +39,8 @@ pub struct FrameStats {
     pub gpu: AllocationStats,
     /// What was sent to the gpu and read back from it during the second (see [`GpuTransferStats::since`]).
     pub gpu_transfers: GpuTransferStats,
+    /// What the frames of the second drew: the most of each count, the busiest frame (see [`DrawStats::max`]).
+    pub draw_stats: DrawStats,
 }
 
 impl FrameStats {

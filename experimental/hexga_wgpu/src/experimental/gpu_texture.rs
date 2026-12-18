@@ -220,17 +220,18 @@ where
     }
 }
 
-/// Reads the pixels back from the gpu (blocking): the texture needs [`wgpu::TextureUsages::COPY_SRC`], and an 8 bits rgba
-/// or bgra format. The pixels are the stored bytes: not converted between linear and sRGB.
-///
-/// Always an error in a browser: its page can't wait for the gpu (it would wait forever).
-impl TryFrom<&GpuTexture> for Image {
-    type Error = EncodeError;
+/// A copy of a texture in a buffer, sent to the gpu: what [`TryFrom<&GpuTexture> for Image`] and [`GpuTexture::read_back_then`]
+/// read once the gpu did it.
+struct ReadBack {
+    buffer: wgpu::Buffer,
+    width: u32,
+    height: u32,
+    swap_red_blue: bool,
+}
 
-    fn try_from(texture: &GpuTexture) -> Result<Self, Self::Error> {
-        if cfg!(target_arch = "wasm32") {
-            return Err(EncodeError::custom("the pixels of a texture can't be read back in a browser: its page can't wait for the gpu"));
-        }
+impl ReadBack {
+    /// Asks the gpu to copy the texture in a buffer that can be read.
+    fn start(texture: &GpuTexture) -> EncodeResult<Self> {
         if Gpu::is_not_init() {
             return Err(EncodeError::custom("The Gpu was not initialized"));
         }
@@ -280,8 +281,66 @@ impl TryFrom<&GpuTexture> for Image {
         );
         Gpu.queue().submit(Some(encoder.finish()));
 
-        let (sender, receiver) = std::sync::mpsc::channel();
+        Ok(Self { buffer, width, height, swap_red_blue })
+    }
+
+    /// The bytes of a row in the buffer: aligned.
+    fn padded_row_bytes(&self) -> u32 {
+        (4 * self.width).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+    }
+
+    /// The pixels, once the buffer is mapped.
+    fn finish(self) -> EncodeResult<Image> {
+        let row_bytes = 4 * self.width as usize;
+        let mapped = self.buffer.slice(..).get_mapped_range();
+        count_download(mapped.len());
+        let mut pixels = Vec::with_capacity(self.width as usize * self.height as usize);
+        for row in mapped.chunks_exact(self.padded_row_bytes() as usize) {
+            for p in row[..row_bytes].chunks_exact(4) {
+                pixels.push(if self.swap_red_blue { RgbaU8::new(p[2], p[1], p[0], p[3]) } else { RgbaU8::new(p[0], p[1], p[2], p[3]) });
+            }
+        }
+        drop(mapped);
+        self.buffer.unmap();
+        Image::try_from_vec(vec2i(self.width as int, self.height as int), pixels).map_err(|e| EncodeError::custom(e.to_string()))
+    }
+}
+
+impl GpuTexture {
+    /// Reads the pixels back from the gpu without waiting: `done` gets them once the gpu copied them (in a browser, during a
+    /// later frame), or right away with the error when the texture can't be read back. The same conditions as
+    /// [`TryFrom<&GpuTexture> for Image`], but it works in a browser.
+    pub fn read_back_then(&self, done: impl FnOnce(EncodeResult<Image>) + wgpu::WasmNotSend + 'static) {
+        let read_back = match ReadBack::start(self) {
+            Ok(read_back) => read_back,
+            Err(err) => return done(Err(err)),
+        };
+        let buffer = read_back.buffer.clone();
         buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            done(result.map_err(|e| EncodeError::custom(e.to_string())).and_then(|()| read_back.finish()));
+        });
+        // Out of a browser, the callbacks are only called when the device is polled.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = Gpu.device().poll(wgpu::PollType::Poll);
+        }
+    }
+}
+
+/// Reads the pixels back from the gpu (blocking): the texture needs [`wgpu::TextureUsages::COPY_SRC`], and an 8 bits rgba
+/// or bgra format. The pixels are the stored bytes: not converted between linear and sRGB.
+///
+/// Always an error in a browser: its page can't wait for the gpu (it would wait forever). See [`GpuTexture::read_back_then`].
+impl TryFrom<&GpuTexture> for Image {
+    type Error = EncodeError;
+
+    fn try_from(texture: &GpuTexture) -> Result<Self, Self::Error> {
+        if cfg!(target_arch = "wasm32") {
+            return Err(EncodeError::custom("the pixels of a texture can't be read back in a browser: its page can't wait for the gpu"));
+        }
+        let read_back = ReadBack::start(texture)?;
+        let (sender, receiver) = std::sync::mpsc::channel();
+        read_back.buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
         Gpu.wait();
@@ -289,18 +348,7 @@ impl TryFrom<&GpuTexture> for Image {
             .recv()
             .map_err(|e| EncodeError::custom(e.to_string()))?
             .map_err(|e| EncodeError::custom(e.to_string()))?;
-
-        let mapped = buffer.slice(..).get_mapped_range();
-        count_download(mapped.len());
-        let mut pixels = Vec::with_capacity(width as usize * height as usize);
-        for row in mapped.chunks_exact(padded_row_bytes as usize) {
-            for p in row[..row_bytes as usize].chunks_exact(4) {
-                pixels.push(if swap_red_blue { RgbaU8::new(p[2], p[1], p[0], p[3]) } else { RgbaU8::new(p[0], p[1], p[2], p[3]) });
-            }
-        }
-        drop(mapped);
-        buffer.unmap();
-        Image::try_from_vec(vec2i(width as int, height as int), pixels).map_err(|e| EncodeError::custom(e.to_string()))
+        read_back.finish()
     }
 }
 impl TryFrom<GpuTexture> for Image {

@@ -60,13 +60,58 @@ fn file_system_root() -> PathBuf {
     Fs.current_dir().to_path_buf()
 }
 
-/// The rgba bytes of a page of the [`TexturePacker`], its top row first: `None` when it doesn't exist, or can't be read
-/// back (see [`TexturePage::to_image`](hexga_graphics::texture::TexturePage::to_image)). For now always `None`: a browser
-/// can't wait for the gpu, so the page of the textures only shows where they are.
+/// The pixels of the pages of the [`TexturePacker`] read back from the gpu, by id: a browser can't wait for the gpu, so they
+/// are read in the background (see [`texture_page_rgba`]).
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+struct PagePixels {
+    /// The rgba bytes of the last read, and when it ended.
+    last: Option<(Vec<u8>, Time)>,
+    /// A read is running.
+    reading: bool,
+}
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static PAGE_PIXELS: std::cell::RefCell<std::collections::HashMap<TexturePageId, PagePixels>> = Default::default();
+}
+
+/// The rgba bytes of a page of the [`TexturePacker`], its top row first, read back from the gpu less than a second ago.
+///
+/// `None` while they are read (the page asks again a bit later), or when the page doesn't exist or can't be read back (see
+/// [`TexturePage::read_back_then`](hexga_graphics::texture::TexturePage::read_back_then)).
 #[cfg(target_arch = "wasm32")]
 fn texture_page_rgba(id: TexturePageId) -> Option<Vec<u8>> {
-    let image = TexturePacker.page(id)?.to_image().ok()?;
-    Some(image.pixels().iter().flat_map(|pixel| [pixel.r, pixel.g, pixel.b, pixel.a]).collect())
+    let now = Time::since_launch();
+    let start = PAGE_PIXELS.with_borrow_mut(|pages| {
+        let page = pages.entry(id).or_default();
+        if let Some((rgba, read)) = &page.last
+            && (now - *read).secs() < 1.0
+        {
+            return Err(rgba.clone());
+        }
+        Ok(!std::mem::replace(&mut page.reading, true))
+    });
+    let start = match start {
+        Err(rgba) => return Some(rgba),
+        Ok(start) => start,
+    };
+    if start {
+        let Some(page) = TexturePacker.page(id) else {
+            PAGE_PIXELS.with_borrow_mut(|pages| pages.remove(&id));
+            return None;
+        };
+        page.read_back_then(move |image| {
+            let rgba = image.ok().map(|image| image.pixels().iter().flat_map(|pixel| [pixel.r, pixel.g, pixel.b, pixel.a]).collect());
+            PAGE_PIXELS.with_borrow_mut(|pages| {
+                let page = pages.entry(id).or_default();
+                page.reading = false;
+                if let Some(rgba) = rgba {
+                    page.last = Some((rgba, Time::since_launch()));
+                }
+            });
+        });
+    }
+    None
 }
 
 /// On the web, there is no file system to export the profiler to: the page of the app asks for it, only while it shows it.
@@ -96,6 +141,14 @@ fn expose_profiler_to_javascript() {
     let gpu = Closure::<dyn Fn() -> String>::new(move || gpu_stats_json(total_frames()));
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_gpu_stats"), gpu.as_ref());
     gpu.forget();
+    // The frames per second and where their time goes (`hexga_frame_stats()`), and what they draw (`hexga_draw_stats()`), in json:
+    // see `frame_stats_json` and `draw_stats_json`.
+    let frames = Closure::<dyn Fn() -> String>::new(|| frame_stats_json(&frame_stats()));
+    let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_frame_stats"), frames.as_ref());
+    frames.forget();
+    let draws = Closure::<dyn Fn() -> String>::new(move || draw_stats_json(&last_frame_draw_stats(), &frame_stats().draw_stats, total_frames()));
+    let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_draw_stats"), draws.as_ref());
+    draws.forget();
 
     // The file system: `hexga_fs_html(contents)` gives its page (see `FsSnapshot::to_html`), with the content of the small files
     // if `contents` (for a page that can't read them later), `hexga_fs_json()` its new data, without the content of the files:
@@ -146,6 +199,50 @@ fn allocation_json_fields(stats: &AllocationStats) -> String {
         stats.peak_active_allocations,
         stats.peak_active_bytes,
     )
+}
+
+/// The frames of the last second in json, the times in milliseconds: what the website shows. `fps` is `0` before a whole second.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn frame_stats_json(stats: &FrameStats) -> String {
+    let ms = |time: Duration| time.secs() as f64 * 1000.;
+    format!(
+        r#"{{"fps":{},"ups":{},"total_ms":{},"draw_ms":{},"update_ms":{},"event_ms":{},"engine_ms":{},"interval_ms":{},"budget_ms":{}}}"#,
+        stats.fps,
+        stats.ups,
+        ms(stats.total),
+        ms(stats.draw),
+        ms(stats.update),
+        ms(stats.event),
+        ms(stats.engine),
+        ms(stats.interval),
+        ms(stats.budget),
+    )
+}
+
+/// The counts of [`DrawStats`], as a json object. Named: the page of the website doesn't depend on their order.
+fn draw_stats_json_object(stats: &DrawStats) -> String {
+    format!(
+        r#"{{"draw_calls":{},"mesh_draws":{},"clears":{},"vertices":{},"indices":{},"mesh_vertices":{},"mesh_indices":{},"shaders":{},"shader_changes":{},"textures":{},"texture_changes":{},"targets":{},"target_changes":{}}}"#,
+        stats.draw_calls,
+        stats.mesh_draws,
+        stats.clears,
+        stats.vertices,
+        stats.indices,
+        stats.mesh_vertices,
+        stats.mesh_indices,
+        stats.shaders,
+        stats.shader_changes,
+        stats.textures,
+        stats.texture_changes,
+        stats.targets,
+        stats.target_changes,
+    )
+}
+
+/// What the last frame drew (`frame`), and the busiest frame of the last second (`second_max`), in json: what the website shows.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn draw_stats_json(frame: &DrawStats, second_max: &DrawStats, total_frames: usize) -> String {
+    format!(r#"{{"frame":{},"second_max":{},"total_frames":{total_frames}}}"#, draw_stats_json_object(frame), draw_stats_json_object(second_max))
 }
 
 /// The allocations of the [`Memory`] in json, with the frames drawn (for the allocations per frame): what the website shows.
@@ -248,6 +345,20 @@ pub(super) fn record_frame_time(record: FrameRecord, duration: Time) {
     }
 }
 
+/// What the frame drew, once the app drew it: see [`last_frame_draw_stats`].
+pub(super) fn record_draw_stats(stats: DrawStats) {
+    if let Ok(mut counter) = FRAME_COUNTER.try_get_mut() {
+        counter.last_draw = stats;
+        counter.second_draw = counter.second_draw.max(stats);
+    }
+}
+
+/// What the last frame drew: its draw calls, vertices, indices, shaders... ([`Draw.draw_stats()`](GetDrawStats::draw_stats)
+/// gives the ones of the current frame so far, and [`frame_stats`] the busiest frame of the last second).
+pub fn last_frame_draw_stats() -> DrawStats {
+    FRAME_COUNTER.try_get_mut().map_or_else(|_| DrawStats::default(), |counter| counter.last_draw)
+}
+
 /// The app asks for a frame: see [`FrameCounter::interval`].
 pub(crate) fn draw_requested() {
     if let Ok(mut counter) = FRAME_COUNTER.try_get_mut() {
@@ -305,6 +416,10 @@ struct FrameCounter {
     total_frames: usize,
     /// What was counted when the current second began.
     second_counts: Option<AllocationCounts>,
+    /// What the last frame drew.
+    last_draw: DrawStats,
+    /// The most of each count of the frames of the current second.
+    second_draw: DrawStats,
 }
 
 /// What the memory and the gpu counted at one moment: see [`FrameStats::memory`].
@@ -347,7 +462,7 @@ impl AllocationCounts {
 }
 
 impl FrameCounter {
-    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0, total_frames: 0, second_counts: None };
+    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0, total_frames: 0, second_counts: None, last_draw: DrawStats::ZERO, second_draw: DrawStats::ZERO };
 
     fn draw_begins(&mut self, now: Time) {
         self.total_frames += 1;
@@ -402,6 +517,7 @@ impl FrameCounter {
                 memory: second.memory,
                 gpu: second.gpu,
                 gpu_transfers: second.gpu_transfers,
+                draw_stats: std::mem::take(&mut self.second_draw),
             });
             self.second_begin = Some(now);
         }

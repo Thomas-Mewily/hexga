@@ -58,7 +58,8 @@ async fn main() {
             true => Bloom::default(),
             false => Bloom { threshold, intensity, radius, ..___() },
         };
-        DrawWith::new(bloom, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(bloom);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!(
             "Bloom: intensity {intensity:.2}, threshold {threshold:.2}, radius {radius} | mouse x: intensity, y: threshold, scroll: radius, Space: without"
         ));

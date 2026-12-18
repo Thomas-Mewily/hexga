@@ -84,9 +84,14 @@ code, pre { font-family: var(--mono); font-size: 13px }
 .button.reveal.active .when-paused { display: inline-flex }
 .button.primary.active { background: var(--accent-strong); color: #fff }
 /* Can't be pressed (ex: no next example): faded, and it doesn't react when hovered, but still shows its tooltip */
+/* The previous and next example: their tooltip stays inside the window, on the right */
+.nav-example .label { left: auto; right: 0; transform: none }
 .button[aria-disabled="true"] { cursor: not-allowed; border-style: dashed }
 .button[aria-disabled="true"] svg { opacity: .3 }
 .button[aria-disabled="true"]:hover { background: var(--bg-soft); border-color: var(--border-strong); color: var(--text) }
+/* The frames per second, next to their button */
+.fps-stats { align-self: center; padding: 0 4px; font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--text-soft); white-space: nowrap; cursor: help }
+.fps-stats.slow { color: #f59e0b }
 .separator { width: 1px; height: 22px; margin: 0 4px; background: var(--border-strong) }
 
 .command { display: flex; align-items: center; gap: 10px; margin: 16px 0; padding: 6px 6px 6px 14px; border: 1px solid var(--border); background: var(--code-bg) }
@@ -393,7 +398,7 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 @container (min-width: 672px) {
   .alloc-stats:not([hidden]):not(.off) + .alloc-stats:not([hidden]):not(.off) { padding-left: 12px; border-left: 2px solid var(--border-strong) }
 }
-.alloc-label { flex: none; width: 4ch; color: var(--accent); font-weight: 600; cursor: help }
+.alloc-label { flex: none; min-width: 4ch; padding-right: 1ch; color: var(--accent); font-weight: 600; cursor: help }
 .alloc-parts { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; row-gap: 2px }
 /* The parts separated by a vertical line, but not the first one of a line (see `markLineStarts`); the maximum of a part
    below it, when hovered. */
@@ -418,6 +423,7 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .alloc-stat .bytes { display: inline-block; width: 7ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--accent) }
 .alloc-stat .reallocs { display: inline-block; width: 5ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }
 /* The bytes sent to the gpu. */
+.alloc-stat .share, .alloc-stat .switch { display: inline-block; width: 6ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }
 .alloc-stat .sent { display: inline-block; width: 9ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }
 .panel-check { display: inline-flex; align-items: center; gap: 4px; color: var(--text-soft); font-weight: 400; text-transform: none; letter-spacing: normal; font-size: 12px; cursor: pointer; white-space: nowrap }
 

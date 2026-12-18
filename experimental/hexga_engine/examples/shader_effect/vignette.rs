@@ -3,6 +3,7 @@
 //! The scene is drawn on a [`RenderTarget`], then its texture with the effect.
 //! - The center follows the mouse, scroll to change the radius.
 //! - Left click: black, red (like a hit in a game), or white.
+//! - Right click: a circle, or an ellipse that follows the shape of the scene.
 //! - Hold Space: without the effect.
 //!
 //! Run with `cargo run -p hexga_engine --example vignette`.
@@ -28,7 +29,7 @@ async fn main() {
     let guard = Texture::load("experimental/hexga_engine/asset/guard").expect("failed to read the guard");
     let scene = RenderTarget::new(vec2i(960, 540));
     let colors = [Color::BLACK, Color::rgb(0.5, 0., 0.), Color::WHITE];
-    let (mut radius, mut color) = (0.6, 0);
+    let (mut radius, mut color, mut circle) = (0.6, 0, false);
 
     loop {
         AppLoop.next_frame().await;
@@ -41,6 +42,9 @@ async fn main() {
         if Input.is_pressed(MouseButton::Left) {
             color = (color + 1) % colors.len();
         }
+        if Input.is_pressed(MouseButton::Right) {
+            circle = !circle;
+        }
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
         DrawQuad::new(focused.got, Color::BLACK).draw();
@@ -51,9 +55,11 @@ async fn main() {
 
         let vignette = match Input.is_down(KeyCode::Space) {
             true => Vignette::default(),
-            false => Vignette { center, radius, color: colors[color], strength: 1., ..___() },
+            // The radius is in the uv of the scene, 16 by 9: `y` is longer for a circle.
+            false => Vignette { center, radius: vec2(radius, if circle { radius * 16. / 9. } else { radius }), color: colors[color], strength: 1., ..___() },
         };
-        DrawWith::new(vignette, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
-        CurrentWindow.set_title(format!("Vignette: radius {radius:.2} | mouse: center, scroll: radius, click: color, Space: without"));
+        Draw.set_effects(vignette);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+        CurrentWindow.set_title(format!("Vignette: radius {radius:.2}, {} | mouse: center, scroll: radius, click: color, right click: circle, Space: without", if circle { "circle" } else { "ellipse" }));
     }
 }

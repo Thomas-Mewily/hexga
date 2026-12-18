@@ -57,7 +57,7 @@ async fn main() {
             panel.size / rect.size,
         );
         let glass = FrostedGlass { blur, distortion: if frost { 3. } else { 0. }, size: 2., tint: Color::rgba(0.8, 0.9, 1., 0.15) };
-        DrawWith::new(glass, DrawQuad::new(panel, Color::WHITE).with_texture(Texture::from(&scene)).with_uv(uv)).draw();
+        Draw.shader_fn(glass, || DrawQuad::new(panel, Color::WHITE).with_texture(Texture::from(&scene)).with_uv(uv).draw());
         DrawOutline::new(panel).with_color(Color::rgba(1., 1., 1., 0.6)).with_thickness(0.04).draw();
         CurrentWindow.set_title(format!("Frosted glass: blur {blur} | mouse: the panel, scroll: blur, click: frost"));
     }

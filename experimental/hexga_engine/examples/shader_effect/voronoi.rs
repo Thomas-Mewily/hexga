@@ -49,7 +49,8 @@ async fn main() {
             true => Voronoi::default(),
             false => Voronoi { scale, border: if border { 0.06 } else { 0. }, random_color, strength: 1., ..___() },
         };
-        DrawWith::new(voronoi, DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene))).draw();
+        Draw.set_effects(voronoi);
+        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!(
             "Voronoi: {scale:.0} cells high, random colors {random_color:.2} | mouse x: random colors, scroll: cells, click: borders, Space: without"
         ));
