@@ -13,9 +13,11 @@ where
     T: BitAllUsed,
 {
     fn new(value: &[T], usage: GBufferUsageFlags) -> Self {
+        let contents = bit::transmute_slice(value);
+        count_upload(contents.len());
         Gpu.device().create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
-            contents: bit::transmute_slice(value),
+            contents,
             usage: usage.into(),
         })
     }

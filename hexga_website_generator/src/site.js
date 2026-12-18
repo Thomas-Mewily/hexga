@@ -209,18 +209,19 @@ document.querySelectorAll("button.tag[data-tag]").forEach((button) =>
   })
 );
 
-// --- Index: sort the crates by lines of code, examples, name or randomly (biggest first by default), in each group ---
+// --- Index: sort the crates by examples (by default), lines of code (with the crates they use or not), name or randomly ---
 {
   const bar = document.getElementById("sort-bar");
   if (bar) {
-    let key = "loc";
+    let key = "examples";
     let descending = true;
     const direction = document.getElementById("sort-direction");
     const sort = () => {
       const byName = (a, b) => a.dataset.name.localeCompare(b.dataset.name);
-      const compare = (a, b) => (key === "name" ? byName(a, b) : a.dataset[key] - b.dataset[key] || byName(a, b));
+      const compare = (a, b) => (key === "name" ? byName(a, b) : a.dataset[key] - b.dataset[key]);
+      // The ties from A to Z, in both directions (like the order of the page).
       for (const grid of document.querySelectorAll(".grid.sortable")) {
-        const cards = [...grid.children].sort((a, b) => (descending ? -compare(a, b) : compare(a, b)));
+        const cards = [...grid.children].sort((a, b) => (descending ? -compare(a, b) : compare(a, b)) || byName(a, b));
         grid.append(...cards);
       }
       bar.querySelectorAll("[data-sort]").forEach((button) => button.classList.toggle("active", button.dataset.sort === key));
@@ -646,9 +647,9 @@ if (document.body.classList.contains("example-page")) {
     profilerOpen.href = "#";
     profilerOpen.addEventListener("click", openProfiler);
     profilerOpen.addEventListener("auxclick", openProfiler);
-    // The allocations of the example (`hexga_alloc_stats` in `hexga_engine`), beside the title of the profiler: in total, not
-    // freed yet, per second and per frame (since the last refresh).
-    const allocStats = document.getElementById("alloc-stats");
+    // The allocations of the example under the title of the profiler, in two columns: the cpu (its memory, `hexga_alloc_stats`
+    // in `hexga_engine`) and the gpu (`hexga_gpu_stats`). In total, not freed yet, per second and per frame (since the last
+    // refresh). The figures are short, to fit on few lines: the exact ones are in the description of each.
     // 1 KB = 1024 bytes.
     const bytes = (count) => {
       const units = ["bytes", "KB", "MB", "GB", "TB"];
@@ -656,155 +657,253 @@ if (document.body.classList.contains("example-page")) {
       return power ? `${(count / 1024 ** power).toFixed(2)} ${units[power]}` : `${Math.round(count)} bytes`;
     };
     const count = (value) => value.toLocaleString("en-US");
-    let allocLast = null;
-    // The most allocations and bytes in one second (between two refreshes) since the panel opened.
-    let allocMax = null;
-    // The same per frame.
-    let frameMax = null;
+    const whole = (value) => count(Math.round(value));
+    // Few per frame: with a decimal.
+    const few = (value) => count(value < 100 ? Math.round(value * 10) / 10 : Math.round(value));
+    const percent = (part, whole) => whole ? `${(100 * part / whole).toFixed(1)}%` : "…";
+    // 3 digits at most: `7`, `2.5`, `11.5k`, `2.66M`.
+    const digits = (value) => value < 10 ? (Math.round(value * 100) / 100).toString() : value < 100 ? (Math.round(value * 10) / 10).toString() : Math.round(value).toString();
+    const short = (value) => {
+      for (const [unit, size] of [["G", 1e9], ["M", 1e6], ["k", 1e3]]) if (value >= size) return digits(value / size) + unit;
+      return value < 10 ? (Math.round(value * 10) / 10).toString() : Math.round(value).toString();
+    };
+    // `520 B`, `30.8 MB`.
+    const size = (count) => {
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      const power = Math.min(units.length - 1, Math.floor(Math.log(Math.max(count, 1)) / Math.log(1024)));
+      return power ? `${digits(count / 1024 ** power)} ${units[power]}` : `${Math.round(count)} B`;
+    };
+    const ratio = (part, whole) => {
+      if (!whole) return "…";
+      const value = 100 * part / whole;
+      return `${value < 9.95 ? value.toFixed(1) : Math.round(value)}%`;
+    };
+    // The rates of counts that only grow (`keys`, ex: `total_bytes`): per second and per frame since the last refresh, and
+    // their maximums since the panel opened (the most in one second, and per frame on average over one second). None after a
+    // restart of the example: its totals start again.
+    const rates = (keys) => {
+      let last = null, maxSecond = null, maxFrame = null;
+      const most = (max, now) => Object.fromEntries(keys.map((key) => [key, Math.max(max?.[key] ?? 0, now[key])]));
+      return (stats) => {
+        const time = performance.now() / 1000;
+        let second = null, frame = null;
+        if (last && keys.every((key) => (stats[key] ?? 0) >= last[key]) && time > last.time) {
+          const elapsed = time - last.time;
+          second = Object.fromEntries(keys.map((key) => [key, ((stats[key] ?? 0) - last[key]) / elapsed]));
+          // None when nothing was drawn (paused).
+          const frames = (stats.total_frames ?? 0) - last.frames;
+          if (frames > 0) frame = { frames, ...Object.fromEntries(keys.map((key) => [key, ((stats[key] ?? 0) - last[key]) / frames])) };
+        }
+        if (frame) maxFrame = most(maxFrame, frame);
+        else if (last && !second) maxFrame = null;
+        if (second) maxSecond = most(maxSecond, second);
+        else if (last) maxSecond = null;
+        last = { time, frames: stats.total_frames ?? 0, ...Object.fromEntries(keys.map((key) => [key, stats[key] ?? 0])) };
+        return { second, frame, maxSecond, maxFrame };
+      };
+    };
+    // A part that begins a line has no separator before it.
+    const markLineStarts = () => {
+      for (const parts of document.querySelectorAll(".alloc-parts")) {
+        let previous = null;
+        for (const part of parts.children) {
+          if (!part.offsetParent) continue;
+          part.classList.toggle("line-start", !previous || part.offsetTop !== previous.offsetTop);
+          previous = part;
+        }
+      }
+    };
+    // A column of figures, after its `label`. Its parts are made once: only their texts change after (a part replaced each
+    // second would lose its tooltip while hovered). Each part and each number says what it is when hovered, in the popup of
+    // the part; all but Total also show their maximum. Not a `title`: the browser closes and opens it again each time its text
+    // changes. Returns what shows the figures: `{ key: [text, about] }`.
+    const statsColumn = (column, label, about, parts) => {
+      const values = {}, abouts = {};
+      // What is hovered, and where its description is shown.
+      let hovered = null;
+      const showAbout = () => {
+        if (!hovered) return;
+        const { popup, line, key, about } = hovered;
+        const text = abouts[key] ?? about;
+        if (line.textContent !== text) line.textContent = text;
+        // Kept inside the dock.
+        popup.style.marginLeft = "0";
+        popup.style.marginLeft = Math.min(0, dock.getBoundingClientRect().right - 8 - popup.getBoundingClientRect().right) + "px";
+      };
+      const name = document.createElement("span");
+      name.className = "alloc-label";
+      name.textContent = label;
+      name.title = about;
+      const partsBox = document.createElement("span");
+      partsBox.className = "alloc-parts";
+      column.append(name, partsBox);
+      for (const [partName, about, keys, max, maxAbout] of parts) {
+        const part = document.createElement("span");
+        part.className = "alloc-stat";
+        // Styled by the end of their key (`count`, `bytes`...).
+        const slots = (parent, keys) => keys.forEach((key) => {
+          const slot = document.createElement("span");
+          slot.className = key.split("-").at(-1);
+          slot.dataset.key = key;
+          parent.append(slot);
+          values[key] = slot;
+        });
+        const partLabel = document.createElement("span");
+        partLabel.className = "name";
+        partLabel.textContent = partName;
+        part.append(partLabel);
+        slots(part, keys);
+        const popup = document.createElement("div");
+        popup.className = "alloc-popup";
+        if (max) {
+          const maxLine = document.createElement("div");
+          maxLine.className = "max";
+          const maxLabel = document.createElement("span");
+          maxLabel.className = "name";
+          maxLabel.textContent = "Max";
+          maxLine.append(maxLabel);
+          slots(maxLine, max);
+          maxLine.append(`  ${maxAbout}`);
+          popup.append(maxLine);
+        }
+        const line = document.createElement("div");
+        line.className = "about";
+        popup.append(line);
+        part.append(popup);
+        part.addEventListener("pointerover", (event) => {
+          hovered = { popup, line, about, key: event.target.closest("[data-key]")?.dataset.key };
+          showAbout();
+        });
+        part.addEventListener("pointerleave", () => { hovered = null; });
+        partsBox.append(part);
+      }
+      return (shown) => {
+        for (const [key, [text, about]] of Object.entries(shown)) {
+          if (values[key].textContent !== text) values[key].textContent = text;
+          abouts[key] = about;
+        }
+        showAbout();
+      };
+    };
+
+    const allocStats = document.getElementById("alloc-stats");
+    const showAllocValues = statsColumn(allocStats, "CPU", "The memory allocated by the example", [
+      ["Total", "Since the example started", ["total-count", "total-bytes", "total-reallocs"]],
+      ["Active", "Allocated and not freed yet", ["active-count", "active-bytes"], ["active-max-count", "active-max-bytes"], "since the example started"],
+      ["/s", "During the last second", ["second-count", "second-bytes", "second-reallocs"], ["second-max-count", "second-max-bytes"], "in one second, since the panel opened"],
+      ["/frame", "Average of the frames of the last second", ["frame-count", "frame-bytes", "frame-reallocs"], ["frame-max-count", "frame-max-bytes"], "average over one second, since the panel opened"],
+    ]);
+    const allocRates = rates(["total_allocations", "total_bytes", "total_reallocations"]);
     const refreshAlloc = () => {
       let stats = null;
       try { stats = JSON.parse(run.contentWindow?.hexga_alloc_stats?.() ?? "null"); } catch {}
       allocStats.hidden = !stats?.total_allocations;
       if (allocStats.hidden) return;
-      const time = performance.now() / 1000;
-      let rate = null, perFrame = null;
-      // Not after a restart of the example: its totals start again.
-      if (allocLast && stats.total_allocations >= allocLast.allocations && time > allocLast.time) {
-        const elapsed = time - allocLast.time;
-        rate = [
-          Math.round((stats.total_allocations - allocLast.allocations) / elapsed),
-          (stats.total_bytes - allocLast.bytes) / elapsed,
-          Math.round(((stats.total_reallocations ?? 0) - allocLast.reallocations) / elapsed),
-        ];
-        // None when nothing was drawn (paused).
-        const frames = (stats.total_frames ?? 0) - allocLast.frames;
-        if (frames > 0) perFrame = {
-          frames,
-          allocations: (stats.total_allocations - allocLast.allocations) / frames,
-          bytes: (stats.total_bytes - allocLast.bytes) / frames,
-          reallocations: ((stats.total_reallocations ?? 0) - allocLast.reallocations) / frames,
-        };
-      }
-      if (perFrame) frameMax = { allocations: Math.max(frameMax?.allocations ?? 0, perFrame.allocations), bytes: Math.max(frameMax?.bytes ?? 0, perFrame.bytes) };
-      else if (allocLast && !rate) frameMax = null;
-      if (rate) allocMax = { allocations: Math.max(allocMax?.allocations ?? 0, rate[0]), bytes: Math.max(allocMax?.bytes ?? 0, rate[1]) };
-      else if (allocLast) allocMax = null;
-      allocLast = { time, allocations: stats.total_allocations, bytes: stats.total_bytes, reallocations: stats.total_reallocations ?? 0, frames: stats.total_frames ?? 0 };
-      // Few per frame: with a decimal.
-      const few = (value) => count(value < 100 ? Math.round(value * 10) / 10 : Math.round(value));
-      const percent = (part, whole) => whole ? `${(100 * part / whole).toFixed(1)}%` : "…";
+      const { second, frame, maxSecond, maxFrame } = allocRates(stats);
       const reallocations = stats.total_reallocations ?? 0;
       showAllocValues({
-        "total-count": [count(stats.total_allocations), "Allocations made since the example started"],
-        "total-bytes": [bytes(stats.total_bytes), "Bytes allocated since the example started (a reallocation that grows counts its growth)"],
-        "total-reallocs": [percent(reallocations, stats.total_allocations),
+        "total-count": [short(stats.total_allocations), `${count(stats.total_allocations)} allocations made since the example started`],
+        "total-bytes": [size(stats.total_bytes), `${bytes(stats.total_bytes)} allocated since the example started (a reallocation that grows counts its growth)`],
+        "total-reallocs": [ratio(reallocations, stats.total_allocations),
           `${count(reallocations)} reallocations since the example started: ${percent(reallocations, stats.total_allocations)} of the ${count(stats.total_allocations)} allocations (reallocations / allocations). A reallocation grows or shrinks an allocation`],
-        "active-count": [count(stats.active_allocations), "Allocations not freed yet"],
-        "active-bytes": [bytes(stats.active_bytes), "Bytes allocated and not freed yet"],
-        "active-max-count": [count(stats.peak_active_allocations ?? 0)],
-        "active-max-bytes": [bytes(stats.peak_active_bytes ?? 0)],
-        "second-count": [rate ? count(rate[0]) : "…", "Allocations made during the last second"],
-        "second-bytes": [rate ? bytes(rate[1]) : "…", "Bytes allocated during the last second"],
-        "second-reallocs": [rate ? percent(rate[2], rate[0]) : "…",
-          rate ? `${count(rate[2])} reallocations during the last second: ${percent(rate[2], rate[0])} of the ${count(rate[0])} allocations (reallocations / allocations)` : "Reallocations during the last second, for 100 allocations"],
-        "second-max-count": [allocMax ? count(allocMax.allocations) : "…"],
-        "second-max-bytes": [allocMax ? bytes(allocMax.bytes) : "…"],
-        "frame-count": [perFrame ? few(perFrame.allocations) : "…", perFrame ? `Allocations made per frame: the average of the ${count(perFrame.frames)} frames of the last second` : "Allocations made per frame: no frame was drawn during the last second"],
-        "frame-bytes": [perFrame ? bytes(perFrame.bytes) : "…", "Bytes allocated per frame: the average of the last second"],
-        "frame-reallocs": [perFrame ? percent(perFrame.reallocations, perFrame.allocations) : "…",
-          perFrame ? `${few(perFrame.reallocations)} reallocations per frame: ${percent(perFrame.reallocations, perFrame.allocations)} of the ${few(perFrame.allocations)} allocations (reallocations / allocations)` : "Reallocations per frame, for 100 allocations"],
-        "frame-max-count": [frameMax ? few(frameMax.allocations) : "…"],
-        "frame-max-bytes": [frameMax ? bytes(frameMax.bytes) : "…"],
+        "active-count": [short(stats.active_allocations), `${count(stats.active_allocations)} allocations not freed yet`],
+        "active-bytes": [size(stats.active_bytes), `${bytes(stats.active_bytes)} allocated and not freed yet`],
+        "active-max-count": [short(stats.peak_active_allocations ?? 0)],
+        "active-max-bytes": [size(stats.peak_active_bytes ?? 0)],
+        "second-count": [second ? short(second.total_allocations) : "…", second ? `${whole(second.total_allocations)} allocations made during the last second` : "Allocations made during the last second"],
+        "second-bytes": [second ? size(second.total_bytes) : "…", second ? `${bytes(second.total_bytes)} allocated during the last second` : "Bytes allocated during the last second"],
+        "second-reallocs": [second ? ratio(second.total_reallocations, second.total_allocations) : "…",
+          second ? `${whole(second.total_reallocations)} reallocations during the last second: ${percent(second.total_reallocations, second.total_allocations)} of the ${whole(second.total_allocations)} allocations (reallocations / allocations)` : "Reallocations during the last second, for 100 allocations"],
+        "second-max-count": [maxSecond ? short(maxSecond.total_allocations) : "…"],
+        "second-max-bytes": [maxSecond ? size(maxSecond.total_bytes) : "…"],
+        "frame-count": [frame ? short(frame.total_allocations) : "…", frame ? `${few(frame.total_allocations)} allocations made per frame: the average of the ${count(frame.frames)} frames of the last second` : "Allocations made per frame: no frame was drawn during the last second"],
+        "frame-bytes": [frame ? size(frame.total_bytes) : "…", frame ? `${bytes(frame.total_bytes)} allocated per frame: the average of the last second` : "Bytes allocated per frame"],
+        "frame-reallocs": [frame ? ratio(frame.total_reallocations, frame.total_allocations) : "…",
+          frame ? `${few(frame.total_reallocations)} reallocations per frame: ${percent(frame.total_reallocations, frame.total_allocations)} of the ${few(frame.total_allocations)} allocations (reallocations / allocations)` : "Reallocations per frame, for 100 allocations"],
+        "frame-max-count": [maxFrame ? short(maxFrame.total_allocations) : "…"],
+        "frame-max-bytes": [maxFrame ? size(maxFrame.total_bytes) : "…"],
       });
     };
-    // The parts, made once: only their texts change after (a part replaced each second would lose its tooltip while
-    // hovered). Each part and each number says what it is when hovered, in the popup of the part; all but Total
-    // also show their maximum. Not a `title`: the browser closes and opens it again each time its text changes.
-    const allocParts = [
-      ["Total", "Since the example started", ["total-count", "total-bytes", "total-reallocs"]],
-      ["Active", "Allocated and not freed yet", ["active-count", "active-bytes"], ["active-max-count", "active-max-bytes"], "since the example started"],
-      ["Per second", "During the last second", ["second-count", "second-bytes", "second-reallocs"], ["second-max-count", "second-max-bytes"], "in one second, since the panel opened"],
-      ["Per frame", "Average of the frames of the last second", ["frame-count", "frame-bytes", "frame-reallocs"], ["frame-max-count", "frame-max-bytes"], "average over one second, since the panel opened"],
-    ];
-    const allocValues = {}, allocAbout = {};
-    // What is hovered, and where its description is shown.
-    let allocHovered = null;
-    const showAllocAbout = () => {
-      if (!allocHovered) return;
-      const { popup, line, key, about } = allocHovered;
-      const text = allocAbout[key] ?? about;
-      if (line.textContent !== text) line.textContent = text;
-      // Kept inside the dock.
-      popup.style.marginLeft = "0";
-      popup.style.marginLeft = Math.min(0, dock.getBoundingClientRect().right - 8 - popup.getBoundingClientRect().right) + "px";
-    };
-    for (const [name, about, values, max, maxAbout] of allocParts) {
-      const part = document.createElement("span");
-      part.className = "alloc-stat";
-      const slots = (parent, keys) => keys.forEach((key) => {
-        const slot = document.createElement("span");
-        slot.className = key.split("-").at(-1);
-        slot.dataset.key = key;
-        parent.append(slot);
-        allocValues[key] = slot;
+
+    // The buffers and textures of the example on the gpu, and the bytes sent to it (`↑`).
+    const gpuStats = document.getElementById("gpu-stats");
+    const showGpuValues = statsColumn(gpuStats, "GPU", "The buffers and textures of the example on the gpu, and the bytes sent to it (↑)", [
+      ["Total", "Since the example started", ["total-count", "total-bytes", "total-sent"]],
+      ["Active", "On the gpu and not freed yet", ["active-count", "active-bytes"], ["active-max-count", "active-max-bytes"], "since the example started"],
+      ["/s", "During the last second", ["second-count", "second-bytes", "second-sent"], ["second-max-count", "second-max-bytes", "second-max-sent"], "in one second, since the panel opened"],
+      ["/frame", "Average of the frames of the last second", ["frame-count", "frame-bytes", "frame-sent"], ["frame-max-count", "frame-max-bytes", "frame-max-sent"], "average over one second, since the panel opened"],
+    ]);
+    const gpuRates = rates(["total_allocations", "total_bytes", "total_uploads", "total_uploaded_bytes"]);
+    const refreshGpu = () => {
+      let stats = null;
+      try { stats = JSON.parse(run.contentWindow?.hexga_gpu_stats?.() ?? "null"); } catch {}
+      gpuStats.hidden = !stats;
+      if (!stats) return;
+      const { second, frame, maxSecond, maxFrame } = gpuRates(stats);
+      const sent = (value) => `↑ ${size(value)}`;
+      // The buffers and the textures, apart: `when` is `total` or `active`.
+      const kinds = (when) => ["buffers", "textures"].map((kind) => `${count(stats[kind]?.[`${when}_allocations`] ?? 0)} ${kind} (${bytes(stats[kind]?.[`${when}_bytes`] ?? 0)})`).join(" and ");
+      const estimated = "The bytes of a texture are estimated from its size and format";
+      showGpuValues({
+        "total-count": [short(stats.total_allocations), `${count(stats.total_allocations)} buffers and textures created on the gpu since the example started: ${kinds("total")}. ${count(stats.total_reallocations ?? 0)} buffers grew (reallocations)`],
+        "total-bytes": [size(stats.total_bytes), `${bytes(stats.total_bytes)} of buffers and textures created on the gpu since the example started (a buffer that grows counts its growth). ${estimated}`],
+        "total-sent": [sent(stats.total_uploaded_bytes), `${bytes(stats.total_uploaded_bytes)} sent to the gpu since the example started, in ${count(stats.total_uploads)} writes (buffers created with their elements, updates of buffers, pixels written in textures). ${bytes(stats.total_downloaded_bytes ?? 0)} read back from the gpu, in ${count(stats.total_downloads ?? 0)} reads`],
+        "active-count": [short(stats.active_allocations), `Buffers and textures on the gpu: ${kinds("active")}`],
+        "active-bytes": [size(stats.active_bytes), `${bytes(stats.active_bytes)} on the gpu: ${kinds("active")}. ${estimated}`],
+        "active-max-count": [short(stats.peak_active_allocations ?? 0)],
+        "active-max-bytes": [size(stats.peak_active_bytes ?? 0)],
+        "second-count": [second ? short(second.total_allocations) : "…", second ? `${whole(second.total_allocations)} buffers and textures created during the last second` : "Buffers and textures created during the last second"],
+        "second-bytes": [second ? size(second.total_bytes) : "…", second ? `${bytes(second.total_bytes)} of buffers and textures created during the last second` : "Bytes of the buffers and textures created during the last second"],
+        "second-sent": [second ? sent(second.total_uploaded_bytes) : "…", second ? `${bytes(second.total_uploaded_bytes)} sent to the gpu during the last second, in ${whole(second.total_uploads)} writes` : "Bytes sent to the gpu during the last second"],
+        "second-max-count": [maxSecond ? short(maxSecond.total_allocations) : "…"],
+        "second-max-bytes": [maxSecond ? size(maxSecond.total_bytes) : "…"],
+        "second-max-sent": [maxSecond ? sent(maxSecond.total_uploaded_bytes) : "…"],
+        "frame-count": [frame ? short(frame.total_allocations) : "…", frame ? `${few(frame.total_allocations)} buffers and textures created per frame: the average of the ${count(frame.frames)} frames of the last second` : "Buffers and textures created per frame: no frame was drawn during the last second"],
+        "frame-bytes": [frame ? size(frame.total_bytes) : "…", frame ? `${bytes(frame.total_bytes)} of buffers and textures created per frame: the average of the last second` : "Bytes of the buffers and textures created per frame"],
+        "frame-sent": [frame ? sent(frame.total_uploaded_bytes) : "…", frame ? `${bytes(frame.total_uploaded_bytes)} sent to the gpu per frame, in ${few(frame.total_uploads)} writes: the average of the last second` : "Bytes sent to the gpu per frame"],
+        "frame-max-count": [maxFrame ? short(maxFrame.total_allocations) : "…"],
+        "frame-max-bytes": [maxFrame ? size(maxFrame.total_bytes) : "…"],
+        "frame-max-sent": [maxFrame ? sent(maxFrame.total_uploaded_bytes) : "…"],
       });
-      const label = document.createElement("span");
-      label.className = "name";
-      label.textContent = name;
-      part.append(label);
-      slots(part, values);
-      const popup = document.createElement("div");
-      popup.className = "alloc-popup";
-      if (max) {
-        const maxLine = document.createElement("div");
-        maxLine.className = "max";
-        const maxLabel = document.createElement("span");
-        maxLabel.className = "name";
-        maxLabel.textContent = "Max";
-        maxLine.append(maxLabel);
-        slots(maxLine, max);
-        maxLine.append(`  ${maxAbout}`);
-        popup.append(maxLine);
-      }
-      const line = document.createElement("div");
-      line.className = "about";
-      popup.append(line);
-      part.append(popup);
-      part.addEventListener("pointerover", (event) => {
-        allocHovered = { popup, line, about, key: event.target.closest("[data-key]")?.dataset.key };
-        showAllocAbout();
-      });
-      part.addEventListener("pointerleave", () => { allocHovered = null; });
-      allocStats.append(part);
-    }
-    const showAllocValues = (values) => {
-      for (const [key, [text, about]] of Object.entries(values)) {
-        if (allocValues[key].textContent !== text) allocValues[key].textContent = text;
-        allocAbout[key] = about;
-      }
-      showAllocAbout();
     };
-    // Shown or not, kept between pages: shown by default.
+
+    // Each column shown or not, kept between pages: shown by default.
     const allocShow = document.getElementById("profiler-alloc-stats");
-    allocShow.checked = localStorage.getItem("hexga-alloc-stats") !== "false";
-    // The total: hidden by default.
+    allocShow.checked = localStorage.getItem("hexga-cpu-stats") !== "false";
+    const gpuShow = document.getElementById("profiler-gpu-stats");
+    gpuShow.checked = localStorage.getItem("hexga-gpu-stats") !== "false";
+    // The totals: hidden by default.
     const allocTotal = document.getElementById("profiler-alloc-total");
     allocTotal.checked = localStorage.getItem("hexga-alloc-total") === "true";
     const showAllocStats = () => {
       allocStats.classList.toggle("off", !allocShow.checked);
-      allocStats.classList.toggle("total", allocTotal.checked);
-      allocTotal.disabled = !allocShow.checked;
+      gpuStats.classList.toggle("off", !gpuShow.checked);
+      for (const column of [allocStats, gpuStats]) column.classList.toggle("total", allocTotal.checked);
+      allocTotal.disabled = !allocShow.checked && !gpuShow.checked;
+      markLineStarts();
     };
     allocTotal.addEventListener("change", () => {
       localStorage.setItem("hexga-alloc-total", allocTotal.checked);
       showAllocStats();
     });
     allocShow.addEventListener("change", () => {
-      localStorage.setItem("hexga-alloc-stats", allocShow.checked);
+      localStorage.setItem("hexga-cpu-stats", allocShow.checked);
+      showAllocStats();
+    });
+    gpuShow.addEventListener("change", () => {
+      localStorage.setItem("hexga-gpu-stats", gpuShow.checked);
       showAllocStats();
     });
     showAllocStats();
-    setInterval(() => { if (!profilerPanel.hidden) refreshAlloc(); }, 1000);
+    // A column that shows or hides changes the width of the other one, like the panel that changes its size.
+    new ResizeObserver(markLineStarts).observe(allocStats.parentElement);
+    for (const column of [allocStats, gpuStats]) new ResizeObserver(markLineStarts).observe(column);
+    setInterval(() => {
+      if (profilerPanel.hidden) return;
+      refreshAlloc();
+      refreshGpu();
+      markLineStarts();
+    }, 1000);
 
     // A page made by the example, in a panel (its files: `hexga_fs_html`, its textures: `hexga_texture_packer_html` in
     // `hexga_engine`). Made once when the panel opens, then it only gets the new data (`json`, given to its `update`) every

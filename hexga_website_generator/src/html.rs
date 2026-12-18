@@ -301,7 +301,7 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     body += &format!(
         r#"<section class="hero"><h1>{}{}</h1><p class="lead">{} crates · {} examples · {} lines of code</p></section>
 <div class="tag-filter" id="tag-filter" hidden>Crates tagged <span class="tag" id="tag-filter-name"></span><span id="tag-filter-count"></span><a class="button small" href="./">✕ Show all the crates</a></div>
-<div class="sort-bar" id="sort-bar"><span>Sort by</span><button class="button small active" data-sort="loc">Lines of code</button><button class="button small" data-sort="examples">Examples</button><button class="button small" data-sort="name">Name</button><button class="button small" data-sort="random" title="Click again to shuffle again">Random</button><button class="button small" id="sort-direction" title="Ascending or descending">↓ Descending</button></div>"#,
+<div class="sort-bar" id="sort-bar"><span>Sort by</span><button class="button small active" data-sort="examples">Examples</button><button class="button small" data-sort="locDeps" title="With the lines of the hexga crates it uses">Lines of code with dependencies</button><button class="button small" data-sort="loc">Lines of code</button><button class="button small" data-sort="name">Name</button><button class="button small" data-sort="random" title="Click again to shuffle again">Random</button><button class="button small" id="sort-direction" title="Ascending or descending">↓ Descending</button></div>"#,
         escape(config::SITE_TITLE),
         status_badge(),
         crates.len(),
@@ -309,37 +309,46 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
         format_count(total_loc),
     );
 
-    for (group, mut list) in groups(crates) {
-        // The default order, also without JavaScript: the biggest first (see `site.js` for the others).
-        list.sort_by(|a, b| b.krate.loc.cmp(&a.krate.loc).then_with(|| a.krate.name.cmp(&b.krate.name)));
-        body += &format!(r#"<details class="fold" data-fold="{0}" open><summary class="group-title"><h2>{0}</h2></summary><div class="grid sortable">"#, escape(group));
-        for view in list {
-            let krate = view.krate;
-            // Its icon first (on its color), else the first screenshot of its examples, else its name on its color.
-            let thumb = match view.cover().filter(|_| krate.icon.is_none()) {
-                Some(cover) => format!(r#"<img class="thumb" src="{}/{cover}" alt="" loading="lazy">"#, krate.name),
-                None => format!(
-                    r#"<div class="thumb thumb-name"{}><span>{}</span>{}</div>"#,
-                    krate.keywords.first().map_or(String::new(), |tag| hue_style(tag)),
-                    escape(krate.name.trim_start_matches("hexga_")),
-                    if krate.icon.is_some() { format!(r#"<img class="crate-icon" src="{}/icon.png" alt="" loading="lazy">"#, krate.name) } else { String::new() },
-                ),
-            };
-            body += &format!(
-                r#"<a class="card" href="{name}/" title="{name}: {description}" data-name="{name}" data-loc="{loc}" data-examples="{examples}" data-tags="{tags}">{thumb}<div class="card-body"><h3>{name}</h3><p>{description}</p><div class="meta">v{version}{beta} · {examples} example{s}<br>{loc_text}</div></div></a>"#,
-                name = escape(&krate.name),
-                loc = krate.loc,
-                tags = escape(&krate.keywords.join("|")),
-                loc_text = loc_text(krate.loc),
-                description = escape(&krate.description),
-                version = escape(&krate.version),
-                beta = beta_badge(&krate.version),
-                examples = view.examples.len(),
-                s = if view.examples.len() == 1 { "" } else { "s" },
-            );
-        }
-        body += "</div></details>";
+    // All the crates in one section, the experimental ones too. The default order, also without JavaScript: the most
+    // examples first (see `site.js` for the others).
+    let mut list: Vec<(&CrateView, (usize, usize))> = crates.iter().map(|view| (view, loc_with_dependencies(workspace, view.krate))).collect();
+    list.sort_by(|(a, _), (b, _)| b.examples.len().cmp(&a.examples.len()).then_with(|| a.krate.name.cmp(&b.krate.name)));
+    body += r#"<details class="fold" data-fold="Crates" open><summary class="group-title"><h2>Crates</h2></summary><div class="grid sortable">"#;
+    for (view, (loc_deps, used)) in list {
+        let krate = view.krate;
+        // Its icon first (on its color), else the first screenshot of its examples, else its name on its color.
+        let thumb = match view.cover().filter(|_| krate.icon.is_none()) {
+            Some(cover) => format!(r#"<img class="thumb" src="{}/{cover}" alt="" loading="lazy">"#, krate.name),
+            None => format!(
+                r#"<div class="thumb thumb-name"{}><span>{}</span>{}</div>"#,
+                krate.keywords.first().map_or(String::new(), |tag| hue_style(tag)),
+                escape(krate.name.trim_start_matches("hexga_")),
+                if krate.icon.is_some() { format!(r#"<img class="crate-icon" src="{}/icon.png" alt="" loading="lazy">"#, krate.name) } else { String::new() },
+            ),
+        };
+        body += &format!(
+            r#"<a class="card" href="{name}/" title="{name}: {description}" data-name="{name}" data-loc="{loc}" data-loc-deps="{loc_deps}" data-examples="{examples}" data-tags="{tags}">{thumb}<div class="card-body"><h3>{name}</h3><p>{description}</p><div class="meta">v{version}{beta} · {examples} example{s}<br>{loc_text}{loc_deps_text}</div></div></a>"#,
+            name = escape(&krate.name),
+            loc = krate.loc,
+            loc_deps_text = if used == 0 {
+                String::new()
+            } else {
+                format!(
+                    r#" · <span class="loc" title="{loc_deps} lines of Rust code, with the ones of the {used} hexga crate{s} it uses">{} with dependencies</span>"#,
+                    format_count(loc_deps),
+                    s = if used == 1 { "" } else { "s" },
+                )
+            },
+            tags = escape(&krate.keywords.join("|")),
+            loc_text = loc_text(krate.loc),
+            description = escape(&krate.description),
+            version = escape(&krate.version),
+            beta = beta_badge(&krate.version),
+            examples = view.examples.len(),
+            s = if view.examples.len() == 1 { "" } else { "s" },
+        );
     }
+    body += "</div></details>";
 
     body += &format!(
         r#"<details class="fold relations-graph" id="graph" data-fold="graph" open><summary class="group-title"><h2>Dependency</h2></summary><p class="muted">Each crate uses the crates below it (without its <code>[dev-dependencies]</code>, and without the dependencies implied by another one). Point at a crate to see <span class="legend-uses">what it uses</span> and <span class="legend-used">what uses it</span>.</p><label class="graph-option"><input type="checkbox" id="graph-external-toggle"> Show the external dependencies (<code>serde</code>, <code>wgpu</code>...)</label><div class="graph-scroll">{}</div><template id="graph-external">{}</template></details>"#,
@@ -406,6 +415,26 @@ fn url_encode(text: &str) -> String {
 }
 
 /// The lines of code of a crate, rounded (`12K LoC`), with the exact count as a tooltip.
+/// The lines of code of a crate, with the ones of the crates of the website it uses (not its `[dev-dependencies]`), also
+/// through another one, each counted once. And how many crates it uses.
+fn loc_with_dependencies<'a>(workspace: &'a Workspace, krate: &'a Crate) -> (usize, usize) {
+    let mut seen = vec![krate.name.as_str()];
+    let mut stack = vec![krate];
+    let mut loc = 0;
+    while let Some(krate) = stack.pop() {
+        loc += krate.loc;
+        for dependency in krate.dependencies.iter().filter(|dependency| !dependency.dev) {
+            if let Some(other) = workspace.get(&dependency.name)
+                && !seen.contains(&other.name.as_str())
+            {
+                seen.push(&other.name);
+                stack.push(other);
+            }
+        }
+    }
+    (loc, seen.len() - 1)
+}
+
 fn loc_text(loc: usize) -> String {
     format!(r#"<span class="loc" title="{loc} lines of Rust code, without the blank lines and the comments">{} LoC</span>"#, format_count(loc))
 }
@@ -613,7 +642,7 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
             r#"<div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="{}" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div>
 <div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
 <div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
-<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="alloc-stats" id="alloc-stats" hidden></span><span class="spacer"></span><label class="panel-check" title="Show the allocations of the example beside the title"><input type="checkbox" id="profiler-alloc-stats" checked> Alloc stats</label><label class="panel-check" title="Also show the allocations made since the example started"><input type="checkbox" id="profiler-alloc-total"> Total</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-note">ⓘ These figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Also show the allocations made since the example started"><input type="checkbox" id="profiler-alloc-total"> Total</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
 {files}
 {textures}
 </div>"#,

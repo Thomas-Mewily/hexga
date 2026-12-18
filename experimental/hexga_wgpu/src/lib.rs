@@ -33,6 +33,9 @@ pub use gpu::*;
 mod context;
 pub use context::*;
 
+mod stats;
+pub use stats::*;
+
 use prelude::*;
 
 pub mod prelude {

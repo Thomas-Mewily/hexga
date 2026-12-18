@@ -7,7 +7,7 @@ use super::*;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RenderTarget {
     texture: GpuTexture,
-    depth: wgpu::TextureView,
+    depth: GpuTexture,
 }
 impl CloneHandle for RenderTarget {}
 
@@ -31,12 +31,13 @@ impl RenderTarget {
         &self.texture
     }
     pub fn lib_wgpu_depth_view(&self) -> &wgpu::TextureView {
-        &self.depth
+        self.depth.lib_wgpu_view()
     }
 
-    /// The depth needed to draw on a color of this size.
-    pub fn create_depth(size: Vec2i) -> wgpu::TextureView {
-        Self::create(size, Self::DEPTH_FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT).create_view(&Default::default())
+    /// The depth needed to draw on a color of this size: to draw with its [`GpuTexture::lib_wgpu_view`]. Counted by
+    /// [`GpuMemory::Textures`], like the color.
+    pub fn create_depth(size: Vec2i) -> GpuTexture {
+        GpuTexture::from(Self::create(size, Self::DEPTH_FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT))
     }
 
     fn create(size: Vec2i, format: wgpu::TextureFormat, usage: wgpu::TextureUsages) -> wgpu::Texture {

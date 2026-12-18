@@ -334,7 +334,8 @@ pub struct AppShortcut {
     pub reload: Option<KeyShortcut>,
     /// Default: `Control + F5`
     pub hot_reload: Option<KeyShortcut>,
-    /// Default: `F11`
+    /// Default: `F11`. Asks for [`WindowEvent::ToggleFullScreen`], even when the app consumes the key: the engine switches
+    /// its window.
     pub fullscreen: Option<KeyShortcut>,
     /// Default: `Control + C`
     pub copy: Option<KeyShortcut>,
@@ -739,11 +740,15 @@ where
                         _ => {}
                     }
                     k.modifiers = self.state.key_modifiers;
-                    // Before the app: always available, even when the app consumes the key.
+                    // Before the app: always available, even when the app consumes the key (the async `main` of the
+                    // engine keeps them all).
                     if k.is_down() && k.is_not_repeated() && self.param.shortcut.export_profiler.is_requested_in(&*k) {
                         for export in ProfilerEvent::ALL {
                             let _ = self.send_event(AppEventAction::Profiler(export));
                         }
+                    }
+                    if k.is_down() && k.is_not_repeated() && self.param.shortcut.fullscreen.is_requested_in(&*k) {
+                        let _ = self.send_event(AppEventAction::Window(WindowEvent::ToggleFullScreen));
                     }
                 }
                 AppEventAction::Window(WindowEvent::Close) => {
@@ -780,9 +785,6 @@ where
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::HotReload));
                         } else if self.param.shortcut.reload.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Reload));
-                        }
-                        if self.param.shortcut.fullscreen.is_requested_in(&k) {
-                            let _ = self.send_event(AppEventAction::Window(WindowEvent::ToggleFullScreen));
                         }
                         if self.param.shortcut.open.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Open));

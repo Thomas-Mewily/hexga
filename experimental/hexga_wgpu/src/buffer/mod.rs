@@ -190,7 +190,7 @@ where
                 .slice(..)
                 .get_mapped_range_mut()
                 .copy_from_slice(&buffer.slice(..).get_mapped_range());
-            *buffer = Arc::new(replacement);
+            *buffer = Arc::new(buffer::TrackedBuffer::new(replacement));
         }
 
         unsafe { GSliceMutWrite::from_wgpu(buffer.slice(..).get_mapped_range_mut()) }

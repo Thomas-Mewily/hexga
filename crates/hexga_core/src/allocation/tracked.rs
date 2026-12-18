@@ -1,12 +1,9 @@
 //! Tracking wrappers for a process global allocator.
-use super::Memory;
+use super::{AllocationCounter, AllocationStats, AllocationTracker, Memory};
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,
-    sync::{
-        OnceLock,
-        atomic::{AtomicUsize, Ordering},
-    },
+    sync::{OnceLock, atomic::Ordering},
 };
 
 /*
@@ -16,16 +13,11 @@ Maybe for profiling some specific area Backtrace can be enable ?
 
 pub type AllocDefault = System;
 
-static TOTAL_ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
-static TOTAL_BYTES: AtomicUsize = AtomicUsize::new(0);
-static ACTIVE_ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
-static ACTIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
-static TOTAL_REALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
+/// What [`AllocTrackBytes`] counts, for [`Memory`].
+static COUNTER: AllocationCounter = AllocationCounter::new();
 static HOOK: OnceLock<fn(&'static str, usize, usize)> = OnceLock::new();
 static ZONES: OnceLock<(fn(AllocationAction) -> bool, fn())> = OnceLock::new();
 static ZONES_ON: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
-static PEAK_ACTIVE_ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
-static PEAK_ACTIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
 thread_local!(static BUSY: Cell<bool> = const { Cell::new(false) });
 
 fn record<T>(action: impl FnOnce() -> T) -> Option<T> {
@@ -101,34 +93,13 @@ impl Memory {
     pub fn allocation_zones_enabled(self) -> bool {
         ZONES_ON.load(Ordering::Relaxed)
     }
-    /// Number of successful allocations since the process started tracking: only grows.
-    pub fn total_allocations(self) -> usize {
-        TOTAL_ALLOCATIONS.load(Ordering::Relaxed)
-    }
-    /// Sum of bytes requested from successful allocations and growth reallocations: only grows.
-    pub fn total_bytes(self) -> usize {
-        TOTAL_BYTES.load(Ordering::Relaxed)
-    }
-    /// Number of successful reallocations (each one that grows or shrinks an allocation): only grows. Not in
-    /// [`Memory::total_allocations`].
-    pub fn total_reallocations(self) -> usize {
-        TOTAL_REALLOCATIONS.load(Ordering::Relaxed)
-    }
-    /// Number of tracked allocations not freed yet.
-    pub fn active_allocations(self) -> usize {
-        ACTIVE_ALLOCATIONS.load(Ordering::Relaxed)
-    }
-    /// Bytes currently held by tracked allocations.
-    pub fn active_bytes(self) -> usize {
-        ACTIVE_BYTES.load(Ordering::Relaxed)
-    }
-    /// The most allocations there were at the same time (see [`Memory::active_allocations`]).
-    pub fn peak_active_allocations(self) -> usize {
-        PEAK_ACTIVE_ALLOCATIONS.load(Ordering::Relaxed)
-    }
-    /// The most bytes allocated at the same time (see [`Memory::active_bytes`]).
-    pub fn peak_active_bytes(self) -> usize {
-        PEAK_ACTIVE_BYTES.load(Ordering::Relaxed)
+}
+
+/// The allocations of the process since it started tracking them: only with [`AllocTrackBytes`] as the global allocator
+/// (else everything is `0`), ex: [`AllocDebug`].
+impl AllocationTracker for Memory {
+    fn allocation_stats(&self) -> AllocationStats {
+        COUNTER.allocation_stats()
     }
 }
 
@@ -143,10 +114,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for AllocTrackBytes<A> {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let ptr = zone(AllocationAction::Alloc, || unsafe { self.0.alloc(layout) });
         if !ptr.is_null() {
-            TOTAL_ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
-            PEAK_ACTIVE_ALLOCATIONS.fetch_max(ACTIVE_ALLOCATIONS.fetch_add(1, Ordering::Relaxed) + 1, Ordering::Relaxed);
-            TOTAL_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
-            PEAK_ACTIVE_BYTES.fetch_max(ACTIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed) + layout.size(), Ordering::Relaxed);
+            COUNTER.alloc(layout.size());
             emit("alloc", ptr as usize, layout.size());
         }
         ptr
@@ -154,31 +122,20 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for AllocTrackBytes<A> {
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         let ptr = zone(AllocationAction::AllocZeroed, || unsafe { self.0.alloc_zeroed(layout) });
         if !ptr.is_null() {
-            TOTAL_ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
-            PEAK_ACTIVE_ALLOCATIONS.fetch_max(ACTIVE_ALLOCATIONS.fetch_add(1, Ordering::Relaxed) + 1, Ordering::Relaxed);
-            TOTAL_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
-            PEAK_ACTIVE_BYTES.fetch_max(ACTIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed) + layout.size(), Ordering::Relaxed);
+            COUNTER.alloc(layout.size());
             emit("alloc_zeroed", ptr as usize, layout.size());
         }
         ptr
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         zone(AllocationAction::Dealloc, || unsafe { self.0.dealloc(ptr, layout) });
-        ACTIVE_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
-        ACTIVE_ALLOCATIONS.fetch_sub(1, Ordering::Relaxed);
+        COUNTER.dealloc(layout.size());
         emit("dealloc", ptr as usize, layout.size());
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         let new_ptr = zone(AllocationAction::Realloc, || unsafe { self.0.realloc(ptr, layout, new_size) });
         if !new_ptr.is_null() {
-            TOTAL_REALLOCATIONS.fetch_add(1, Ordering::Relaxed);
-            if new_size >= layout.size() {
-                let growth = new_size - layout.size();
-                TOTAL_BYTES.fetch_add(growth, Ordering::Relaxed);
-                PEAK_ACTIVE_BYTES.fetch_max(ACTIVE_BYTES.fetch_add(growth, Ordering::Relaxed) + growth, Ordering::Relaxed);
-            } else {
-                ACTIVE_BYTES.fetch_sub(layout.size() - new_size, Ordering::Relaxed);
-            }
+            COUNTER.realloc(layout.size(), new_size);
             emit("realloc", new_ptr as usize, new_size);
         }
         new_ptr
@@ -240,7 +197,8 @@ pub type AllocPrint<A = AllocDefault> = AllocWrite<PrintAlloc, A>;
 pub type AllocLog<A = AllocDefault> = AllocWrite<LogAlloc, A>;
 pub type AllocDebug = AllocTrackBytes;
 
-/// Built with `--cfg hexga_global_alloc_debug`: [`AllocDebug`] is the global allocator, for the statistics of [`Memory`].
+/// Built with `--cfg hexga_global_alloc_debug`: [`AllocDebug`] is the global allocator, for the statistics of [`Memory`] (see
+/// [`AllocationTracker`]).
 /// The website builds its examples for the browser with it, unless they have their own `#[global_allocator]`.
 #[cfg(hexga_global_alloc_debug)]
 #[global_allocator]

@@ -259,11 +259,12 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .panel[hidden] { display: none }
 .panel .spacer { flex: 1 }
 .panel-head .button { text-transform: none; letter-spacing: normal }
-/* The profiler without its timeline: only its header (and the dock too, without the log). The maximums go above it. */
+/* The profiler without its timeline: only its header (and the dock too, when no other panel is shown: they keep the height of
+   the dock, and its handle). The maximums go above it. */
 .no-timeline #profiler-frame, .no-timeline #profiler-live, .no-timeline #profiler-open { display: none }
 .no-timeline .alloc-stat .alloc-popup { top: auto; bottom: calc(100% + 4px) }
-.dock:has(#log-panel[hidden]):has(.no-timeline) { height: auto }
-.dock:has(#log-panel[hidden]):has(.no-timeline) .dock-resize { display: none }
+.dock:has(#profiler-panel.no-timeline:not([hidden])):not(:has(#log-panel:not([hidden]), .viewer-panel:not([hidden]))) { height: auto }
+.dock:has(#profiler-panel.no-timeline:not([hidden])):not(:has(#log-panel:not([hidden]), .viewer-panel:not([hidden]))) .dock-resize { display: none }
 /* The background of the profiler timeline, while it loads */
 .panel iframe { flex: 1; width: 100%; border: 0; background: #16181d }
 .log { flex: 1; overflow: auto; padding: 8px 14px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word }
@@ -377,32 +378,43 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
   .search { order: 3; flex-basis: 100%; max-width: none; margin: 0 }
   .site-header { height: auto; flex-wrap: wrap; gap: 8px; padding: 8px 16px }
 }
-/* The allocations of the example, beside the title of the profiler */
-/* Beside the title; each number in a slot of fixed width, aligned on the right: they don't move. */
-/* The space left by the buttons; too narrow, the parts go on the next line, not cut. */
-.alloc-stats { flex: 1 1 0; display: flex; flex-wrap: wrap; row-gap: 2px; min-width: 0; padding: 3px 0; margin-left: 14px; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: normal; white-space: pre }
+/* The allocations of the example, under the title of the profiler: the cpu (its memory) on the left, the gpu on the right,
+   sharing the width. One under the other when the panel is too narrow for both, the whole width for one alone. */
+.alloc-columns { flex: none; container-type: inline-size; display: flex; flex-wrap: wrap; column-gap: 12px; padding: 2px 14px; border-bottom: 1px solid var(--border); background: var(--bg) }
+.alloc-columns:not(:has(> .alloc-stats:not([hidden]):not(.off))) { display: none }
+/* A column: its label, then its parts on as few lines as its width allows (too narrow, they go on the next line, not cut). */
+.alloc-stats { flex: 1 1 0; min-width: min(100%, 330px); display: flex; align-items: baseline; padding: 3px 0; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: normal; white-space: pre }
 .alloc-stats[hidden], .alloc-stats.off { display: none }
-.alloc-stats:not([hidden]):not(.off) + .spacer { display: none }
-/* The parts separated by a vertical line; the maximum of a part below it, when hovered. */
-.alloc-stat { position: relative; flex: none; padding: 0 14px; border-left: 2px solid var(--border-strong); cursor: help }
-.alloc-stat:first-child { border-left: 0; padding-left: 0 }
+/* Side by side: a line between the two. */
+@container (min-width: 672px) {
+  .alloc-stats:not([hidden]):not(.off) + .alloc-stats:not([hidden]):not(.off) { padding-left: 12px; border-left: 2px solid var(--border-strong) }
+}
+.alloc-label { flex: none; width: 4ch; color: var(--accent); font-weight: 600; cursor: help }
+.alloc-parts { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; row-gap: 2px }
+/* The parts separated by a vertical line, but not the first one of a line (see `markLineStarts`); the maximum of a part
+   below it, when hovered. */
+.alloc-stat { position: relative; flex: none; padding: 0 10px; border-left: 1px solid var(--border-strong); cursor: help }
+.alloc-stat.line-start { border-left: 0; padding-left: 0 }
 .alloc-stat:hover { color: var(--text-strong) }
 .alloc-stat .name { color: var(--text-soft) }
 .alloc-popup { display: none; position: absolute; z-index: 20; top: calc(100% + 4px); left: 8px; padding: 3px 8px; border: 1px solid var(--accent-strong); border-radius: 4px; background: var(--bg); box-shadow: 0 6px 18px #0008 }
 .alloc-stat:hover .alloc-popup { display: block }
 /* The total: only when asked. */
 .alloc-stats:not(.total) .alloc-stat:first-child { display: none }
-.alloc-stats:not(.total) .alloc-stat:nth-child(2) { border-left: 0; padding-left: 0 }
 /* What the timeline costs: only while it is refreshed, beside the figures it changes. */
 .alloc-note { flex: none; padding: 3px 14px; border-bottom: 1px solid var(--border); color: var(--text-soft) }
-.no-timeline .alloc-note, .panel:has(.alloc-stats:is([hidden], .off)) .alloc-note, .panel:has(#profiler-live:not(.active)) .alloc-note { display: none }
+.no-timeline .alloc-note, .panel:has(#alloc-stats:is([hidden], .off)) .alloc-note, .panel:has(#profiler-live:not(.active)) .alloc-note { display: none }
 /* It can cover another part (on the next line), which is still hovered through it. */
 .alloc-popup { pointer-events: none }
 .alloc-popup .about { width: max-content; max-width: 52ch; white-space: normal }
 .alloc-popup .max { white-space: pre }
-.alloc-stat .count { display: inline-block; width: 11ch; text-align: right; font-variant-numeric: tabular-nums }
-.alloc-stat .bytes { display: inline-block; width: 10ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--accent) }
-.alloc-stat .reallocs { display: inline-block; width: 7ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }
+/* Each number in a slot of fixed width, aligned on the right: they don't move. Short (`11.5k`, `30.8 MB`): the exact ones are
+   in their description. */
+.alloc-stat .count { display: inline-block; width: 5ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums }
+.alloc-stat .bytes { display: inline-block; width: 7ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--accent) }
+.alloc-stat .reallocs { display: inline-block; width: 5ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }
+/* The bytes sent to the gpu. */
+.alloc-stat .sent { display: inline-block; width: 9ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-soft) }
 .panel-check { display: inline-flex; align-items: center; gap: 4px; color: var(--text-soft); font-weight: 400; text-transform: none; letter-spacing: normal; font-size: 12px; cursor: pointer; white-space: nowrap }
 
 /* Not for a console example */

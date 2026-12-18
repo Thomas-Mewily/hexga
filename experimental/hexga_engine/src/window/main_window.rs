@@ -62,6 +62,15 @@ impl Windowable for CurrentWindow {
         self
     }
 
+    fn is_fullscreen(&self) -> bool {
+        WINDOW.get_mut().is_fullscreen()
+    }
+
+    fn set_fullscreen(&mut self, fullscreen: bool) -> &mut Self {
+        WINDOW.get_mut().set_fullscreen(fullscreen);
+        self
+    }
+
     fn set_cursor(&mut self, cursor: impl Into<crate::event_loop::window::Cursor>) -> &mut Self {
         WINDOW.get_mut().set_cursor(cursor);
         self

@@ -55,6 +55,19 @@ pub trait Windowable {
     fn is_minimised(&self) -> Option<bool>;
     fn set_minimised(&mut self, minimized: bool) -> &mut Self;
 
+    /// Whether the window covers its whole screen (see [`set_fullscreen`](Self::set_fullscreen)).
+    fn is_fullscreen(&self) -> bool;
+    /// Covers the whole screen the window is on, without its borders, or gives the window back its size.
+    ///
+    /// By default `F11` switches it (see [`AppShortcut::fullscreen`](crate::app::AppShortcut::fullscreen)).
+    ///
+    /// ## Platform-specific
+    ///
+    /// - **Web:** the canvas covers the screen, only when asked during a key press or a click. The browser leaves it with
+    ///   `Escape`.
+    /// - **iOS / Android / Orbital:** Unsupported.
+    fn set_fullscreen(&mut self, fullscreen: bool) -> &mut Self;
+
     /// Returns the list of all the monitors available on the system.
     fn available_monitors(&self) -> impl Iterator<Item = Monitor>;
 
@@ -331,6 +344,15 @@ impl<Surface> Windowable for Window<Surface> {
 
     fn set_minimised(&mut self, minimized: bool) -> &mut Self {
         self.window.set_minimized(minimized);
+        self
+    }
+
+    fn is_fullscreen(&self) -> bool {
+        self.window.fullscreen().is_some()
+    }
+
+    fn set_fullscreen(&mut self, fullscreen: bool) -> &mut Self {
+        self.window.set_fullscreen(fullscreen.then_some(winit::window::Fullscreen::Borderless(None)));
         self
     }
 

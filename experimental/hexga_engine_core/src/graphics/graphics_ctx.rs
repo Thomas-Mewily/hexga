@@ -15,7 +15,7 @@ pub struct Graphics {
     //pub(crate) background_color : Option<Color>,
 
     /// The depth of the window, and its size: kept while the surface has the same size.
-    depth: Option<(Vec2i, wgpu::TextureView)>,
+    depth: Option<(Vec2i, GpuTexture)>,
 
     /// See [`Graphics::capture_next_frame`].
     capture: FrameCapture,
@@ -118,7 +118,7 @@ impl Graphics {
         if self.depth.as_ref().is_none_or(|(size, _)| *size != surface_size) {
             self.depth = Some((surface_size, RenderTarget::create_depth(surface_size)));
         }
-        let surface_depth = self.depth.as_ref().unwrap().1.clone();
+        let surface_depth = self.depth.as_ref().unwrap().1.lib_wgpu_view().clone();
 
         self.render_frame(&Window { color: &surface_view, format: surface.lib_wgpu_format(), depth: &surface_depth, size: surface.size(), origin: surface.frame_origin() });
         if matches!(self.capture, FrameCapture::Requested) {

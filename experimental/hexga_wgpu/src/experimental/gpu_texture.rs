@@ -4,25 +4,51 @@ use hexga::image::ImageBaseOf;
 /// A texture on the gpu, and its view: to read it with a sampler, see [`Sampled`].
 ///
 /// Cheap to clone: it only holds handles. Two are equal when they are the same gpu texture.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+///
+/// Counted by [`GpuMemory::Textures`] until its last clone is dropped.
+#[derive(Debug, Clone)]
 pub struct GpuTexture {
     pub lib_wgpu: wgpu::Texture,
     /// On the whole texture, created with it: used to bind it.
     view: wgpu::TextureView,
+    /// Shared by the clones.
+    allocation: Arc<GpuAllocation>,
 }
 impl CloneHandle for GpuTexture {}
+impl PartialEq for GpuTexture {
+    fn eq(&self, other: &Self) -> bool {
+        self.lib_wgpu == other.lib_wgpu
+    }
+}
+impl Eq for GpuTexture {}
+impl std::hash::Hash for GpuTexture {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.lib_wgpu.hash(state);
+    }
+}
 impl GpuTexture {
     /// The view on the whole texture, to bind it with a sampler.
     pub fn lib_wgpu_view(&self) -> &wgpu::TextureView {
         &self.view
     }
+
+    /// The bytes of the texture on the gpu, estimated from its size, format, mip levels and samples (the gpu can pad it):
+    /// what [`GpuMemory::Textures`] counts for it.
+    pub fn gpu_bytes(&self) -> u64 {
+        self.allocation.bytes() as u64
+    }
 }
+/// The texture is counted by [`GpuMemory::Textures`] from then on, even when it was made before: a texture of the window
+/// read back this way is counted while it is read.
 impl From<wgpu::Texture> for GpuTexture {
     fn from(wgpu: wgpu::Texture) -> Self {
         let view = wgpu.create_view(&wgpu::TextureViewDescriptor::default());
-        Self { lib_wgpu: wgpu, view }
+        let allocation = Arc::new(GpuAllocation::new(GpuMemory::Textures, stats::texture_bytes(&wgpu)));
+        Self { lib_wgpu: wgpu, view, allocation }
     }
 }
+/// The texture is no longer counted by [`GpuMemory::Textures`] once its last [`GpuTexture`] is dropped, even if the wgpu
+/// texture lives on.
 impl From<GpuTexture> for wgpu::Texture {
     fn from(value: GpuTexture) -> Self {
         value.lib_wgpu
@@ -101,6 +127,7 @@ impl GpuTexture {
             return true;
         }
         let (width, height) = (rect.size.x as u32, rect.size.y as u32);
+        count_upload(core::mem::size_of_val(texels));
         Gpu.queue().write_texture(
             wgpu::TexelCopyTextureInfo {
                 aspect: wgpu::TextureAspect::All,
@@ -158,16 +185,18 @@ impl GpuTexture {
             height: dimensions_u32.y,
             depth_or_array_layers: 1,
         };
-        let texture = Self::new(dimensions.map_into(|v| v.to_u32() as int), format).lib_wgpu;
+        let texture = Self::new(dimensions.map_into(|v| v.to_u32() as int), format);
 
+        let pixels = bit::transmute_slice(value.pixels());
+        count_upload(pixels.len());
         Gpu.queue().write_texture(
             wgpu::TexelCopyTextureInfo {
                 aspect: wgpu::TextureAspect::All,
-                texture: &texture,
+                texture: &texture.lib_wgpu,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
             },
-            bit::transmute_slice(value.pixels()),
+            pixels,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(4 * dimensions_u32.x),
@@ -175,7 +204,7 @@ impl GpuTexture {
             },
             size,
         );
-        Self::from(texture)
+        texture
     }
 }
 
@@ -193,10 +222,15 @@ where
 
 /// Reads the pixels back from the gpu (blocking): the texture needs [`wgpu::TextureUsages::COPY_SRC`], and an 8 bits rgba
 /// or bgra format. The pixels are the stored bytes: not converted between linear and sRGB.
+///
+/// Always an error in a browser: its page can't wait for the gpu (it would wait forever).
 impl TryFrom<&GpuTexture> for Image {
     type Error = EncodeError;
 
     fn try_from(texture: &GpuTexture) -> Result<Self, Self::Error> {
+        if cfg!(target_arch = "wasm32") {
+            return Err(EncodeError::custom("the pixels of a texture can't be read back in a browser: its page can't wait for the gpu"));
+        }
         if Gpu::is_not_init() {
             return Err(EncodeError::custom("The Gpu was not initialized"));
         }
@@ -257,6 +291,7 @@ impl TryFrom<&GpuTexture> for Image {
             .map_err(|e| EncodeError::custom(e.to_string()))?;
 
         let mapped = buffer.slice(..).get_mapped_range();
+        count_download(mapped.len());
         let mut pixels = Vec::with_capacity(width as usize * height as usize);
         for row in mapped.chunks_exact(padded_row_bytes as usize) {
             for p in row[..row_bytes as usize].chunks_exact(4) {

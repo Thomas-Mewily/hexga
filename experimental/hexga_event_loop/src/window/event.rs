@@ -13,7 +13,8 @@ pub enum WindowEvent {
     Close,
     /// The window has been destroyed
     Destroy,
-    /// Toggle the window fullscreen
+    /// Toggle the window fullscreen: asked by [`AppShortcut::fullscreen`](crate::app::AppShortcut::fullscreen) (`F11`), and
+    /// done by the engine, which has the window (see [`Windowable::set_fullscreen`](crate::window::Windowable::set_fullscreen)).
     ToggleFullScreen,
     /// The window gain/lose focus
     Focus(bool),

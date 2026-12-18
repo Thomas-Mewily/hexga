@@ -31,11 +31,11 @@ impl TexturePage {
 
     /// The bytes it takes on the gpu.
     pub fn gpu_bytes(&self) -> u64 {
-        let texel = wgpu::TextureFormat::from(self.format).block_copy_size(None).unwrap_or(4) as u64;
-        Ord::max(self.size().area(), 0) as u64 * texel
+        self.raw.gpu_bytes()
     }
 
-    /// Its pixels, read back from the gpu (it waits for the gpu): only for the 8 bits formats (see [`Image::try_from`]).
+    /// Its pixels, read back from the gpu (it waits for the gpu, so never in a browser): only for the 8 bits formats (see
+    /// [`Image::try_from`]).
     pub fn to_image(&self) -> EncodeResult<Image> {
         Image::try_from(&self.raw)
     }

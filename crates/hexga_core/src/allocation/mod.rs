@@ -27,6 +27,7 @@ pub mod traits {
         DeallocFromLayoutRaw, //MemoryAlloc,MemoryRealloc,MemoryDealloc,
     };
     pub use super::layout::FromAllocLayout;
+    pub use super::stats::AllocationTracker;
 }
 
 mod alloc;
@@ -42,3 +43,6 @@ pub use layout::*;
 
 mod block;
 pub use block::*;
+
+mod stats;
+pub use stats::*;

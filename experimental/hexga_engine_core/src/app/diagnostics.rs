@@ -1,9 +1,12 @@
 //! The data of the diagnostics of an app. They are measured by `hexga_engine`.
+use hexga::allocation::AllocationStats;
 use hexga::math::prelude::*;
 use hexga::time::Time;
+use hexga_graphics::gpu::GpuTransferStats;
 use std::fmt;
 
-/// Where the time of the frames goes, over the last second: see `AppLoop.frame_stats()` in `hexga_engine`.
+/// Where the time of the frames goes, and what they allocate, over the last second: see `AppLoop.frame_stats()` in
+/// `hexga_engine`.
 ///
 /// Displayed like `60 FPS (draw 1.20 ms) | 60 UPS (update 0.30 ms) | event 0.10 ms | engine 0.50 ms | used 13%`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -28,6 +31,13 @@ pub struct FrameStats {
     pub interval: Duration,
     /// The time a frame can take to follow the refresh rate of the screen.
     pub budget: Duration,
+    /// What the memory allocated during the second (see [`AllocationStats::since`]): only with a global allocator that
+    /// tracks the allocations, like `AllocDebug` (else everything is `0`). Divided by [`Self::fps`]: per frame.
+    pub memory: AllocationStats,
+    /// What the gpu allocated during the second (see `GpuMemory` and [`AllocationStats::since`]).
+    pub gpu: AllocationStats,
+    /// What was sent to the gpu and read back from it during the second (see [`GpuTransferStats::since`]).
+    pub gpu_transfers: GpuTransferStats,
 }
 
 impl FrameStats {

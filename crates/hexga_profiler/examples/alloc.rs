@@ -1,5 +1,5 @@
 //! Tracks allocations and shows how many there are and their size.
-use hexga_core::allocation::{AllocDebug, AllocTrackBytes, Memory};
+use hexga_core::allocation::{AllocDebug, AllocTrackBytes, AllocationTracker, Memory};
 
 #[global_allocator]
 static ALLOCATOR: AllocDebug = AllocTrackBytes::new(std::alloc::System);

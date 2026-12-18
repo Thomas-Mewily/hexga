@@ -23,7 +23,16 @@ If you do not need gamepad input, disable the `gamepad` feature.
 ## Diagnostics
 
 `Profiler.frame_stats()` gives the FPS, the UPS and the average time to draw and update over the
-last second, displayed like `60 FPS (draw 1.20 ms) | 60 UPS (update 0.30 ms)`.
+last second, displayed like `60 FPS (draw 1.20 ms) | 60 UPS (update 0.30 ms)`, and what was
+allocated during that second: in memory (`memory`), on the gpu (`gpu`) and sent to the gpu
+(`gpu_transfers`).
+
+The allocations are counted like the ones of the memory (`Memory`, with the global allocator
+`AllocDebug`): both are an `AllocationTracker` (`total_bytes()`, `active_bytes()`,
+`peak_active_bytes()`...). `Gpu.active_bytes()` counts the buffers and the textures on the gpu,
+`GpuMemory::Textures.active_bytes()` only the textures, and `Gpu.transfer_stats()` what was sent
+to the gpu and read back from it. `AllocationStats::since` gives what was allocated between two
+moments.
 
 `Control + Shift + F12` sends a `ProfilerEvent` for each profiler (`ProfilerEvent::ALL`), and
 each is exported in a new directory named after the time (in UTC, ex: `2026-12-12_14-03-22`),
@@ -31,7 +40,8 @@ in the app's working directory. Open the `.html` pages in a browser:
 
 - `diagnostics/profiler/`: the zones, separators and logs of the profiler, `timeline.html`,
   and the raw `samples.tsv`.
-- `diagnostics/alloc/`: the counts of the allocations, `summary.txt`.
+- `diagnostics/alloc/`: the counts of the allocations of the memory and of the gpu, and what was
+  sent to the gpu, `summary.txt`.
 - `diagnostics/file_system/`: what the file system has under its current directory,
   `file_system.html` (with the content of the small files) and `file_system.json`.
 - `diagnostics/texture_packer/`: the textures on the gpu and how they are packed,
@@ -43,7 +53,8 @@ one page of the texture packer (the valid ones: `TexturePacker.page_ids()`).
 The shortcut can be changed through `WithAppShortcut`.
 
 On the website, the examples have the same views live: the **Profiler**, **Files** and
-**Textures** buttons.
+**Textures** buttons. The Profiler shows the allocations of the cpu (memory) and of the gpu
+under its title: active, per second and per frame.
 
 The default native logger writes messages to `diagnostics/logs/<launch>.log` in the
 same directory (`Path::log_path()`, see `PathDiagnostics` in `hexga_io`).

@@ -2,6 +2,8 @@
 use super::*;
 use hexga::io::{FileSystemFreePath, FileSystemProfile, FileSystemWrite, Fs, FsSnapshotLimit, IoError, IoErrorKind, IoResult, Path, PathBuf, PathDiagnostics};
 use hexga_graphics::texture::{TexturePacker, TexturePackerExt, TexturePackerSnapshot, TexturePageId};
+use hexga::allocation::{AllocationStats, AllocationTracker, Memory};
+use hexga_graphics::gpu::{Gpu, GpuMemory, GpuTransferStats};
 use hexga::singleton::SingletonMutex;
 use hexga::time::{SinceLaunch, Time};
 use hexga_profiler::{Profiler, ProfilerExport, ProfilerZones, Duration};
@@ -59,7 +61,8 @@ fn file_system_root() -> PathBuf {
 }
 
 /// The rgba bytes of a page of the [`TexturePacker`], its top row first: `None` when it doesn't exist, or can't be read
-/// back (see [`TexturePage::to_image`](hexga_graphics::texture::TexturePage::to_image)).
+/// back (see [`TexturePage::to_image`](hexga_graphics::texture::TexturePage::to_image)). For now always `None`: a browser
+/// can't wait for the gpu, so the page of the textures only shows where they are.
 #[cfg(target_arch = "wasm32")]
 fn texture_page_rgba(id: TexturePageId) -> Option<Vec<u8>> {
     let image = TexturePacker.page(id)?.to_image().ok()?;
@@ -84,23 +87,15 @@ fn expose_profiler_to_javascript() {
     });
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_profiler_json"), data.as_ref());
     data.forget();
-    let allocations = Closure::<dyn Fn() -> String>::new(|| {
-        let memory = hexga::allocation::Memory;
-        // Named: the page doesn't depend on their order.
-        format!(
-            r#"{{"total_allocations":{},"total_bytes":{},"total_reallocations":{},"active_allocations":{},"active_bytes":{},"peak_active_allocations":{},"peak_active_bytes":{},"total_frames":{}}}"#,
-            memory.total_allocations(),
-            memory.total_bytes(),
-            memory.total_reallocations(),
-            memory.active_allocations(),
-            memory.active_bytes(),
-            memory.peak_active_allocations(),
-            memory.peak_active_bytes(),
-            FRAME_COUNTER.try_get_mut().map_or(0, |counter| counter.total_frames)
-        )
-    });
+    // The allocations of the memory (`hexga_alloc_stats()`) and of the gpu (`hexga_gpu_stats()`), in json: see `memory_stats_json`
+    // and `gpu_stats_json`.
+    let total_frames = || FRAME_COUNTER.try_get_mut().map_or(0, |counter| counter.total_frames);
+    let allocations = Closure::<dyn Fn() -> String>::new(move || memory_stats_json(total_frames()));
     let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_alloc_stats"), allocations.as_ref());
     allocations.forget();
+    let gpu = Closure::<dyn Fn() -> String>::new(move || gpu_stats_json(total_frames()));
+    let _ = js_sys::Reflect::set(&js_sys::global(), &JsValue::from_str("hexga_gpu_stats"), gpu.as_ref());
+    gpu.forget();
 
     // The file system: `hexga_fs_html(contents)` gives its page (see `FsSnapshot::to_html`), with the content of the small files
     // if `contents` (for a page that can't read them later), `hexga_fs_json()` its new data, without the content of the files:
@@ -136,6 +131,44 @@ fn expose_profiler_to_javascript() {
     let page_rgba = Closure::<dyn Fn(f64) -> Option<Vec<u8>>>::new(|id: f64| texture_page_rgba(id as TexturePageId));
     set("hexga_texture_page_rgba", page_rgba.as_ref());
     page_rgba.forget();
+}
+
+/// The counts of an [`AllocationTracker`], as the fields of a json object. Named: the page of the website doesn't depend on
+/// their order.
+fn allocation_json_fields(stats: &AllocationStats) -> String {
+    format!(
+        r#""total_allocations":{},"total_bytes":{},"total_reallocations":{},"active_allocations":{},"active_bytes":{},"peak_active_allocations":{},"peak_active_bytes":{}"#,
+        stats.total_allocations,
+        stats.total_bytes,
+        stats.total_reallocations,
+        stats.active_allocations,
+        stats.active_bytes,
+        stats.peak_active_allocations,
+        stats.peak_active_bytes,
+    )
+}
+
+/// The allocations of the [`Memory`] in json, with the frames drawn (for the allocations per frame): what the website shows.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn memory_stats_json(total_frames: usize) -> String {
+    format!("{{{},\"total_frames\":{total_frames}}}", allocation_json_fields(&Memory.allocation_stats()))
+}
+
+/// The allocations of the gpu in json (all of them, then the `buffers` and the `textures`, see [`GpuMemory`]), what was
+/// sent to it and read back from it (see [`Gpu::transfer_stats`]), and the frames drawn: what the website shows.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn gpu_stats_json(total_frames: usize) -> String {
+    let transfers = Gpu.transfer_stats();
+    format!(
+        r#"{{{},"buffers":{{{}}},"textures":{{{}}},"total_uploads":{},"total_uploaded_bytes":{},"total_downloads":{},"total_downloaded_bytes":{},"total_frames":{total_frames}}}"#,
+        allocation_json_fields(&Gpu.allocation_stats()),
+        allocation_json_fields(&GpuMemory::Buffers.allocation_stats()),
+        allocation_json_fields(&GpuMemory::Textures.allocation_stats()),
+        transfers.total_uploads,
+        transfers.total_uploaded_bytes,
+        transfers.total_downloads,
+        transfers.total_downloaded_bytes,
+    )
 }
 
 /// Exports what a profiler recorded (see [`ProfilerEvent`]), in a new directory of [`PathDiagnostics::diagnostics_dir`].
@@ -270,10 +303,51 @@ struct FrameCounter {
     intervals: usize,
     /// The frames drawn since the app started.
     total_frames: usize,
+    /// What was counted when the current second began.
+    second_counts: Option<AllocationCounts>,
+}
+
+/// What the memory and the gpu counted at one moment: see [`FrameStats::memory`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct AllocationCounts {
+    memory: AllocationStats,
+    gpu: AllocationStats,
+    gpu_transfers: GpuTransferStats,
+}
+
+impl AllocationCounts {
+    fn now() -> Self {
+        Self { memory: Memory.allocation_stats(), gpu: Gpu.allocation_stats(), gpu_transfers: Gpu.transfer_stats() }
+    }
+
+    /// What was counted between `begin` and `self`, `elapsed` seconds apart, for one second.
+    fn per_second(self, begin: Self, elapsed: float) -> Self {
+        let scale = |count: usize| (count as f64 / elapsed as f64).round() as usize;
+        let allocations = |now: AllocationStats, begin| {
+            let between = now.since(begin);
+            AllocationStats {
+                total_allocations: scale(between.total_allocations),
+                total_bytes: scale(between.total_bytes),
+                total_reallocations: scale(between.total_reallocations),
+                ..between
+            }
+        };
+        let transfers = self.gpu_transfers.since(begin.gpu_transfers);
+        Self {
+            memory: allocations(self.memory, begin.memory),
+            gpu: allocations(self.gpu, begin.gpu),
+            gpu_transfers: GpuTransferStats {
+                total_uploads: scale(transfers.total_uploads),
+                total_uploaded_bytes: scale(transfers.total_uploaded_bytes),
+                total_downloads: scale(transfers.total_downloads),
+                total_downloaded_bytes: scale(transfers.total_downloaded_bytes),
+            },
+        }
+    }
 }
 
 impl FrameCounter {
-    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0, total_frames: 0 };
+    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0, total_frames: 0, second_counts: None };
 
     fn draw_begins(&mut self, now: Time) {
         self.total_frames += 1;
@@ -299,10 +373,20 @@ impl FrameCounter {
     }
 
     fn record(&mut self, record: FrameRecord, now: Time, duration: Time) {
+        self.record_with(record, now, duration, AllocationCounts::now);
+    }
+
+    /// [`Self::record`], with what the memory and the gpu count now.
+    fn record_with(&mut self, record: FrameRecord, now: Time, duration: Time, counts: impl Fn() -> AllocationCounts) {
+        if self.second_begin.is_none() {
+            self.second_counts = Some(counts());
+        }
         let second_begin = *self.second_begin.get_or_insert(now);
         let elapsed = (now - second_begin).secs();
         if elapsed >= 1.0 {
             let sums = self.sums.take().unwrap_or_default();
+            let counts = counts();
+            let second = counts.per_second(self.second_counts.replace(counts).unwrap_or(counts), elapsed);
             let frames = Ord::max(sums.fps, 1) as float;
             self.last = Some(FrameStats {
                 fps: (sums.fps as float / elapsed).round() as usize,
@@ -315,6 +399,9 @@ impl FrameCounter {
                 budget: Time::default(),
                 interval: sums.interval / Ord::max(std::mem::take(&mut self.intervals), 1) as float,
                 total: (sums.draw + sums.update + sums.event + sums.engine) / frames,
+                memory: second.memory,
+                gpu: second.gpu,
+                gpu_transfers: second.gpu_transfers,
             });
             self.second_begin = Some(now);
         }
@@ -324,27 +411,43 @@ impl FrameCounter {
 
 static FRAME_COUNTER: SingletonMutex<FrameCounter> = SingletonMutex::new(FrameCounter::NEW);
 
-/// Writes the counts of [`Memory`](hexga::allocation::Memory) in `summary.txt`, in a new directory of
-/// [`PathDiagnostics::alloc_dir`] named after the time. Returns the directory.
+/// Writes the counts of the allocations in `summary.txt`, in a new directory of [`PathDiagnostics::alloc_dir`] named after
+/// the time: the ones of the [`Memory`], then the ones of the gpu, starting with `gpu ` (see [`GpuMemory`] and
+/// [`Gpu::transfer_stats`]). Returns the directory.
 pub fn export_allocations() -> IoResult<PathBuf> {
     write_allocations(&Fs, Path::alloc_dir())
 }
 
 fn write_allocations(fs: &impl FileSystemWrite, directory: &Path) -> IoResult<PathBuf> {
-    use hexga::allocation::Memory;
     let export = fs.free_path_now_at(directory, "")?;
-    let summary = format!(
-        "total allocations\t{}\ntotal bytes\t{}\ntotal reallocations\t{}\nactive allocations\t{}\nactive bytes\t{}\npeak active allocations\t{}\npeak active bytes\t{}\n",
-        Memory.total_allocations(),
-        Memory.total_bytes(),
-        Memory.total_reallocations(),
-        Memory.active_allocations(),
-        Memory.active_bytes(),
-        Memory.peak_active_allocations(),
-        Memory.peak_active_bytes(),
-    );
+    let mut summary = String::new();
+    allocation_lines(&mut summary, "", &Memory.allocation_stats());
+    allocation_lines(&mut summary, "gpu ", &Gpu.allocation_stats());
+    allocation_lines(&mut summary, "gpu buffers ", &GpuMemory::Buffers.allocation_stats());
+    allocation_lines(&mut summary, "gpu textures ", &GpuMemory::Textures.allocation_stats());
+    let transfers = Gpu.transfer_stats();
+    summary.push_str(&format!(
+        "gpu total uploads\t{}\ngpu total uploaded bytes\t{}\ngpu total downloads\t{}\ngpu total downloaded bytes\t{}\n",
+        transfers.total_uploads, transfers.total_uploaded_bytes, transfers.total_downloads, transfers.total_downloaded_bytes
+    ));
     fs.write_bytes_at(export.join("summary.txt"), summary.into_bytes())?;
     Ok(export)
+}
+
+/// The counts of an [`AllocationTracker`], one per line (`<prefix><name>\t<count>`).
+fn allocation_lines(summary: &mut String, prefix: &str, stats: &AllocationStats) {
+    let lines = [
+        ("total allocations", stats.total_allocations),
+        ("total bytes", stats.total_bytes),
+        ("total reallocations", stats.total_reallocations),
+        ("active allocations", stats.active_allocations),
+        ("active bytes", stats.active_bytes),
+        ("peak active allocations", stats.peak_active_allocations),
+        ("peak active bytes", stats.peak_active_bytes),
+    ];
+    for (name, count) in lines {
+        summary.push_str(&format!("{prefix}{name}\t{count}\n"));
+    }
 }
 
 /// Writes the export of [`ProfilerEngineExtension::export_files`] in a new directory of `directory`, named after the launch:
@@ -501,6 +604,48 @@ mod tests {
         stats.budget = ms(10.0);
         assert!(near(stats.remaining_budget(), 5.0) && (stats.used_coef().value - 0.5).abs() < 1e-3);
         assert!(stats.to_string().starts_with("60 FPS (draw 2.00 ms) | 60 UPS (update 1.00 ms)"));
+    }
+
+    #[test]
+    fn frame_stats_have_what_was_allocated_during_the_second() {
+        let mut counter = FrameCounter::NEW;
+        let counts = |bytes: usize, uploaded: usize| AllocationCounts {
+            memory: AllocationStats { total_allocations: bytes / 10, total_bytes: bytes, active_bytes: bytes, ..Default::default() },
+            gpu: AllocationStats { total_bytes: bytes * 2, active_bytes: 7, ..Default::default() },
+            gpu_transfers: GpuTransferStats { total_uploads: uploaded / 100, total_uploaded_bytes: uploaded, ..Default::default() },
+        };
+        counter.record_with(DRAW, Time::from_secs(0.0), Time::from_secs(0.001), || counts(1_000, 500));
+        // Two seconds: what was counted is halved, for one second.
+        counter.record_with(DRAW, Time::from_secs(2.0), Time::from_secs(0.001), || counts(5_000, 4_500));
+        let stats = counter.last.expect("a complete second");
+        assert_eq!((stats.memory.total_allocations, stats.memory.total_bytes, stats.memory.active_bytes), (200, 2_000, 5_000));
+        assert_eq!((stats.gpu.total_bytes, stats.gpu.active_bytes), (4_000, 7));
+        assert_eq!((stats.gpu_transfers.total_uploads, stats.gpu_transfers.total_uploaded_bytes), (20, 2_000));
+    }
+
+    #[test]
+    fn the_website_gets_the_allocations_of_the_memory_and_of_the_gpu() {
+        let memory = memory_stats_json(3);
+        assert!(memory.starts_with("{\"total_allocations\":") && memory.ends_with(",\"total_frames\":3}"));
+        let gpu = gpu_stats_json(4);
+        for key in ["\"peak_active_bytes\":", "\"buffers\":{\"total_allocations\":", "\"textures\":{\"total_allocations\":", "\"total_uploaded_bytes\":", "\"total_downloads\":"] {
+            assert!(str::contains(&gpu, key), "{key} in {gpu}");
+        }
+        assert!(gpu.ends_with(",\"total_frames\":4}"));
+        assert_eq!(gpu.matches('{').count(), gpu.matches('}').count());
+    }
+
+    #[test]
+    fn the_allocations_of_the_gpu_are_exported_after_the_ones_of_the_memory() {
+        let fs = FsMemory::default();
+        let export = write_allocations(&fs, Path::new("diagnostics")).unwrap();
+        let summary = String::from_utf8(fs.read_bytes_at(export.join("summary.txt")).unwrap().into_owned()).unwrap();
+        let names: Vec<_> = summary.lines().map(|line| line.split('\t').next().unwrap()).collect();
+        assert_eq!(names[0], "total allocations");
+        assert_eq!(names[7], "gpu total allocations");
+        assert_eq!(names[14], "gpu buffers total allocations");
+        assert_eq!(names[21], "gpu textures total allocations");
+        assert_eq!(names[28..], ["gpu total uploads", "gpu total uploaded bytes", "gpu total downloads", "gpu total downloaded bytes"]);
     }
 
     #[test]

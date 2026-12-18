@@ -154,7 +154,7 @@ fn render(draw: impl FnOnce(&mut Graphics)) -> Option<Vec<RgbaU8>> {
     graphics.immediate.set_viewport(Viewport { area: SIZE.to_rect().to_float(), ..Default::default() });
     graphics.immediate.set_scissor(SIZE.to_rect());
     draw(&mut graphics);
-    graphics.render_frame(&Window { color: &view, format: wgpu::TextureFormat::Rgba8UnormSrgb, depth: &depth, size: SIZE, origin: Vec2i::ZERO });
+    graphics.render_frame(&Window { color: &view, format: wgpu::TextureFormat::Rgba8UnormSrgb, depth: depth.lib_wgpu_view(), size: SIZE, origin: Vec2i::ZERO });
     Some(read(&color))
 }
 

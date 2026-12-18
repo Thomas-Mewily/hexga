@@ -63,7 +63,8 @@ pub enum ProfilerEvent {
     /// The timeline of the profiler (its zones, separators and logs), only between `begin` and `end`, in seconds since the app
     /// started (`None`: no limit). The recorded times are the `time_range` of `ProfilerExport` (`hexga_profiler`).
     Timeline { begin: Option<Duration>, end: Option<Duration> },
-    /// The counts of the allocations.
+    /// The counts of the allocations: of the memory (`Memory` of `hexga`) and of the gpu (`GpuMemory` of `hexga_wgpu`), and
+    /// what was sent to the gpu.
     Allocations,
     /// What the file system has under `dir` (`None`: its current directory), and the content of the small files.
     FileSystem { dir: Option<PathBuf> },

@@ -230,6 +230,7 @@ where
         }
 
         Gpu.queue().write_buffer(&self.buffer.buffer, write_byte_offset, write_bytes);
+        count_upload(write_bytes.len());
 
         if required_len > self.len {
             self.len = required_len;
@@ -277,7 +278,8 @@ where
             Gpu.wait();
         }
 
-        self.buffer.buffer = Arc::new(new_wgpu_buffer);
+        // Like a `Vec`: a reallocation, unless the buffer was shared (it stays with its other owners).
+        TrackedBuffer::replace(&mut self.buffer.buffer, new_wgpu_buffer);
 
         Ok(())
     }

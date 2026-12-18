@@ -17,11 +17,49 @@ pub struct GBuffer<T>
 where
     T: GBufferElement,
 {
-    pub(crate) buffer: Arc<WgpuBuffer>,
+    pub(crate) buffer: Arc<TrackedBuffer>,
     typed: PhantomData<T>,
 }
 
 impl<T> CloneHandle for GBuffer<T> where T: GBufferElement {}
+
+/// A wgpu buffer, counted by [`GpuMemory::Buffers`] while it lives.
+pub(crate) struct TrackedBuffer {
+    raw: WgpuBuffer,
+    allocation: GpuAllocation,
+}
+
+impl TrackedBuffer {
+    pub(crate) fn new(raw: WgpuBuffer) -> Self {
+        let allocation = GpuAllocation::new(GpuMemory::Buffers, raw.size());
+        Self { raw, allocation }
+    }
+
+    /// `raw` replaces the buffer of `this`: a reallocation when `this` is its only owner, else a new allocation (the old
+    /// buffer stays with its other owners).
+    pub(crate) fn replace(this: &mut Arc<Self>, raw: WgpuBuffer) {
+        match Arc::get_mut(this) {
+            Some(buffer) => {
+                buffer.allocation.realloc(raw.size());
+                buffer.raw = raw;
+            }
+            None => *this = Arc::new(Self::new(raw)),
+        }
+    }
+}
+
+impl Deref for TrackedBuffer {
+    type Target = WgpuBuffer;
+    fn deref(&self) -> &WgpuBuffer {
+        &self.raw
+    }
+}
+
+impl Debug for TrackedBuffer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        self.raw.fmt(f)
+    }
+}
 
 impl<T> Debug for GBuffer<T>
 where
@@ -73,7 +111,7 @@ where
         };
 
         Self {
-            buffer: Arc::new(<WgpuBuffer as GpuBufferNew<T>>::new(value, usage)),
+            buffer: Arc::new(TrackedBuffer::new(<WgpuBuffer as GpuBufferNew<T>>::new(value, usage))),
             typed: PhantomData,
         }
     }
@@ -90,7 +128,7 @@ where
     type Param = GBufferUsageFlags;
     fn with_capacity_and_param(capacity: usize, usage: Self::Param) -> Self {
         Self {
-            buffer: Arc::new(<WgpuBuffer as GpuBufferNew<T>>::with_capacity(capacity, usage)),
+            buffer: Arc::new(TrackedBuffer::new(<WgpuBuffer as GpuBufferNew<T>>::with_capacity(capacity, usage))),
             typed: PhantomData,
         }
     }
@@ -177,7 +215,7 @@ pub(crate) mod tests {
         raw.slice(..).get_mapped_range_mut()[..10].copy_from_slice(bit::transmute_slice(&[10u16, 20, 30, 40, 50]));
 
         GBuffer {
-            buffer: Arc::new(raw),
+            buffer: Arc::new(TrackedBuffer::new(raw)),
             typed: PhantomData,
         }
     }

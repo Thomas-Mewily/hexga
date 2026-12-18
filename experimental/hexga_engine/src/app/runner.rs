@@ -290,6 +290,13 @@ where
             // Redraw right away: while the window is dragged, the platform may not wake the loop for anything else.
             window.request_draw();
         }
+        // Asked by the fullscreen shortcut (`F11`): the window is here. The event is still sent to the app.
+        if matches!(ev, AppEventAction::Window(WindowEvent::ToggleFullScreen))
+            && let Ok(mut window) = WINDOW.try_get_mut()
+        {
+            let fullscreen = window.is_fullscreen();
+            window.set_fullscreen(!fullscreen);
+        }
         // Reload all the loaded assets. The event is still sent to the app.
         if matches!(ev, AppEventAction::Action(ActionEvent::HotReload)) {
             use hexga::asset::HotReload;

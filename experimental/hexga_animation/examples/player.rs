@@ -29,7 +29,9 @@
 #![recursion_limit = "256"]
 use hexga_engine::prelude::*;
 
-const PACK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/asset/player");
+/// The pack: in the folder of the crate, from any working directory. On the web, at `asset/player`, where it is embedded (see
+/// `main`): the folder of the crate on the computer that built it is not a path of every platform (`D:\...` on Windows).
+const PACK: &str = if cfg!(target_arch = "wasm32") { "asset/player" } else { concat!(env!("CARGO_MANIFEST_DIR"), "/asset/player") };
 /// The size of the frames, in pixels.
 const FRAME: float = 32.;
 // The speeds are in pixels of the sprite, by second.
@@ -178,9 +180,9 @@ fn draw_frame(frame: &TextureRegion, rect: Rect2, mirrored: bool) {
 
 #[hexga_engine::main]
 async fn main() {
-    // On the web there is no disk: the assets are embedded in the binary, at the path they are loaded from (elsewhere, they
-    // are read from the disk). All of `asset`: the pack uses `asset/larry.png`, outside of its folder.
-    wasm_embbed_dir!("asset", concat!(env!("CARGO_MANIFEST_DIR"), "/asset"));
+    // On the web there is no disk: the assets are embedded in the binary, at `asset` (elsewhere, they are read from the
+    // disk). All of `asset`: the pack uses `asset/larry.png`, outside of its folder.
+    wasm_embbed_dir!("asset");
     let mut larry = SpriteAnimation::load(PACK).expect("failed to load the folder of Larry");
 
     // One preview for each animation, sharing the loaded pack (an asset).
