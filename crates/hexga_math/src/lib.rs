@@ -81,6 +81,8 @@ pub mod bijection;
 //pub mod convert;
 pub mod derive;
 pub mod integration;
+mod pow_trig;
+pub use pow_trig::PowTrig;
 pub mod map_on;
 //pub mod range;
 
@@ -104,6 +106,7 @@ pub mod prelude {
     pub use super::derive::prelude::*;
     pub use super::geometry::_prelude::*;
     pub use super::integration::prelude::*;
+    pub use super::PowTrig;
     pub use super::map_on::prelude::*;
     pub use hexga_number::prelude::*;
     //pub use super::range::*;

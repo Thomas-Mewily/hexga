@@ -1626,8 +1626,17 @@ name = "hexga_graphics"
 version = "0.0.12-beta.2"
 dependencies = [
  "hexga",
+ "hexga_graphics_macro",
  "hexga_wgpu",
  "serde",
+]
+
+[[package]]
+name = "hexga_graphics_macro"
+version = "0.0.12-beta.2"
+dependencies = [
+ "quote",
+ "syn",
 ]
 
 [[package]]

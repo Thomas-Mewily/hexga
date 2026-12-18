@@ -53,6 +53,7 @@ gpu_wgsl = ["hexga_wgpu/gpu_wgsl"]
 
 [dependencies]
 hexga.workspace = true
+hexga_graphics_macro.workspace = true
 hexga_wgpu = { workspace = true }
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 

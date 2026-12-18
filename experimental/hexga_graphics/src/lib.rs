@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 pub use hexga_wgpu as gpu;
 pub use hexga_wgpu::wgpu;
+pub use hexga_graphics_macro::{wgsl, wgsl_shader};
 
 //#[cfg(feature = "gpu")]
 //pub use hexga_wgpu::wgpu;
@@ -54,6 +55,7 @@ pub(crate) use shader::*;
 
 
 pub mod prelude {
+    pub use super::{wgsl, wgsl_shader};
     pub use super::typedef::*;
 
     pub use super::traits::*;

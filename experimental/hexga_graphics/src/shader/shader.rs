@@ -134,6 +134,29 @@ impl Default for Shader {
 mod tests {
     use super::*;
 
+    #[crate::wgsl_shader]
+    fn fragment(input: Fragment) -> GVec4 {
+        gvec4(input.uv0.x, input.uv0.y, 0.5, 1.0)
+    }
+
+    #[test]
+    fn attribute_shader_compiles_as_wgsl() {
+        Shader::compile(ShaderLanguage::Wgsl, fragment()).expect("attribute shader should compile as WGSL");
+    }
+
+    #[test]
+    fn rust_syntax_shader_compiles_as_wgsl() {
+        let source = crate::wgsl! {
+            fn fragment(input: Fragment) -> GVec4 {
+                let uv: GVec2 = input.uv0;
+                let wave: Gfloat = (uv.x * 18.0 + time() * 2.0).pow_sin(2.0);
+                let band: Gfloat = (uv.y * 12.0 - time()).pow_cos(3.0);
+                gvec4(0.5 + wave * 0.5, 0.5 + band * 0.5, 0.7, 1.0) * input.color
+            }
+        };
+        Shader::compile(ShaderLanguage::Wgsl, source).expect("Rust syntax shader should compile as WGSL");
+    }
+
     #[test]
     fn the_language_is_wgsl_by_default() {
         assert_eq!(ShaderLanguage::default(), ShaderLanguage::Wgsl);

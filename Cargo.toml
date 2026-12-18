@@ -74,6 +74,7 @@ hexga                  = { path = "./crates/hexga",                      version
 
 hexga_wgpu             = { path = "./experimental/hexga_wgpu",           version = "0.0.12-beta.2", default-features = false }
 hexga_graphics         = { path = "./experimental/hexga_graphics",       version = "0.0.12-beta.2", default-features = false }
+hexga_graphics_macro   = { path = "./experimental/hexga_graphics_macro", version = "0.0.12-beta.2" }
 hexga_event_loop       = { path = "./experimental/hexga_event_loop",     version = "0.0.12-beta.2", default-features = false }
 hexga_engine_macro     = { path = "./experimental/hexga_engine_macro",   version = "0.0.12-beta.2", default-features = false }
 hexga_engine_core      = { path = "./experimental/hexga_engine_core",    version = "0.0.12-beta.2", default-features = false }

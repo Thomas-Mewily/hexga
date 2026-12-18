@@ -71,6 +71,7 @@ struct Fragment {
     @location(2) uv1: vec2<f32>,
     @location(3) uv2: vec2<f32>,
     @location(4) uv3: vec2<f32>,
+    @location(5) time: f32,
 };
 
 @vertex
@@ -82,6 +83,7 @@ fn vs_main(model: VertexInput) -> Fragment {
     out.uv1 = model.uv1;
     out.uv2 = model.uv2;
     out.uv3 = model.uv3;
+    out.time = time();
     return out;
 }
 

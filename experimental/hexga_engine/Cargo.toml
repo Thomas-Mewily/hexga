@@ -147,6 +147,10 @@ name = "shader"
 path = "examples/shader_effect/shader.rs"
 
 [[example]]
+name = "rust_wgsl"
+path = "examples/shader_effect/rust_wgsl.rs"
+
+[[example]]
 name = "shader_effects"
 path = "examples/shader_effect/shader_effects.rs"
 

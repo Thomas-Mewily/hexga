@@ -8,6 +8,36 @@ Use it at your own risk, and keep in mind that the API may change in future vers
 
 Rendering abstraction on top of wgpu.
 
+## Rust syntax fragment shaders
+
+`wgsl!` translates a small Rust-like fragment function into WGSL for `Shader::wgsl`:
+
+```rust,ignore
+const SOURCE: &str = wgsl! {
+    fn fragment(input: Fragment) -> GVec4 {
+        let wave: Gfloat = (input.uv0.x * 12.0 + time()).pow_sin(2.0);
+        gvec4(0.5 + wave * 0.5, 0.3, 0.8, 1.0) * input.color
+    }
+};
+let shader = Shader::wgsl(SOURCE)?;
+```
+
+For a standalone function, use `#[wgsl_shader]` on the same fragment body.
+It generates a zero-argument function returning the WGSL source:
+
+```rust,ignore
+#[wgsl_shader]
+fn fragment(input: Fragment) -> GVec4 {
+    gvec4(input.uv0.x, input.uv0.y, 0.5, 1.0)
+}
+let shader = Shader::wgsl(fragment())?;
+```
+
+The macro accepts Hexga GPU float and vector type names, simple bindings,
+arithmetic, field access, constructors, and supported shader functions. It
+reports unsupported Rust expressions at compile time. See the `rust_wgsl`
+engine example for a runnable shader.
+
 ~~Cpu based rendering structure and trait. Can enable the wgpu backend using the "wgpu" flag.~~
 
 ## Main Hexga crate
