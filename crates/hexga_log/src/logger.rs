@@ -351,7 +351,20 @@ impl log::Log for Facade
 {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool { active().allows(metadata.level().into(), metadata.target()) }
 
-    fn log(&self, record: &Record<'_>) { log_lazy(record.level(), record.target(), || record.args().to_string()); }
+    fn log(&self, record: &Record<'_>)
+    {
+        // `tracing` logs span activity under `tracing::span`, even for spans from winit.
+        // Use the originating module so target filters such as `winit=off` still apply.
+        let target = if record.target().starts_with("tracing::span")
+        {
+            record.module_path().unwrap_or(record.target())
+        }
+        else
+        {
+            record.target()
+        };
+        log_lazy(record.level(), target, || record.args().to_string());
+    }
 
     fn flush(&self) {}
 }

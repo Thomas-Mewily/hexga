@@ -1,6 +1,6 @@
 //! [`Wobble`]: the scene waves, like seen under water. It uses `time()`, given to every shader.
 //!
-//! - The mouse from left to right: from still to strong waves.
+//! - Move the mouse left to right for 0 to 4 pixels of amplitude, bottom to top for the wave exponent (rounder to sharper peaks).
 //! - Scroll: the number of waves.
 //! - Hold Space: without the effect.
 //!
@@ -42,20 +42,26 @@ async fn main() {
             pen.clear_target(Color::BLACK);
             draw_scene(&guard, time);
         });
-        frequency = (frequency + Input.mouse_wheel().y * 0.5).clamp(1., 16.);
+        frequency = (frequency + Input.mouse_wheel().y * 0.5).clamp(0., 48.);
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
         DrawQuad::new(focused.got, Color::BLACK).draw();
         let rect = focused.expected;
-        let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
-        let amplitude = if Input.is_mouse_inside() { mouse.x.clamp(0., 1.) * 0.03 } else { 0.008 };
+        let mouse = Input.mouse_pos();
+        let window = CurrentWindow.size();
+        let width = std::cmp::max(window.x, 1) as float;
+        let height = std::cmp::max(window.y, 1) as float;
+        let amplitude_pixels = if Input.is_mouse_inside() { remap(mouse.x, 0. .. width, 0. .. 16.) } else { 2. };
+        // Wobble takes an amplitude in UV; scale the desired pixel movement to the current window.
+        let amplitude = amplitude_pixels / height;
+        let exponent = if Input.is_mouse_inside() { remap(mouse.y, 0. .. height, 2. .. 0.0) } else { 2. };
 
         let wobble = match Input.is_down(KeyCode::Space) {
             true => Wobble::default(),
-            false => Wobble { amplitude, frequency, ..___() },
+            false => Wobble { amplitude, frequency, exponent, ..___() },
         };
         Draw.set_effects(wobble);
         DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
-        CurrentWindow.set_title(format!("Wobble: amplitude {amplitude:.3}, {frequency} waves | mouse x: amplitude, scroll: waves, Space: without"));
+        CurrentWindow.set_title(format!("Wobble: amplitude {amplitude_pixels:.1} px, {frequency} waves, exponent {exponent:.2} | mouse x: amplitude, mouse y: exponent, scroll: waves, Space: without"));
     }
 }

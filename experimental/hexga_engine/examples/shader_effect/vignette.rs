@@ -4,6 +4,7 @@
 //! - The center follows the mouse, scroll to change the radius.
 //! - Left click: black, red (like a hit in a game), or white.
 //! - Right click: a circle, or an ellipse that follows the shape of the scene.
+//! - The boundary ripples; its amplitude is stronger on one side and changes with the angle.
 //! - Hold Space: without the effect.
 //!
 //! Run with `cargo run -p hexga_engine --example vignette`.
@@ -56,7 +57,15 @@ async fn main() {
         let vignette = match Input.is_down(KeyCode::Space) {
             true => Vignette::default(),
             // The radius is in the uv of the scene, 16 by 9: `y` is longer for a circle.
-            false => Vignette { center, radius: vec2(radius, if circle { radius * 16. / 9. } else { radius }), color: colors[color], strength: 1., ..___() },
+            false => Vignette {
+                center,
+                radius: vec2(radius, if circle { radius * 16. / 9. } else { radius }),
+                color: colors[color],
+                strength: 1.,
+                exponent: 1.5,
+                wave_offset: time * 0.7,
+                ..___()
+            },
         };
         Draw.set_effects(vignette);
         DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();

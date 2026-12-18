@@ -39,8 +39,14 @@ impl Wave {
     /// Its radius grows, its strength fades.
     fn effect(&self, time: float) -> Shockwave {
         let age = time - self.start;
-        Shockwave { center: self.center, radius: age * 0.8, width: 0.08 + age * 0.06, strength: 0.06 * (1. - age / WAVE_DURATION).max(0.) }
+        Shockwave { center: self.center, radius: age * 0.8, width: 0.08 + age * 0.06, strength: 0.06 * (1. - age / WAVE_DURATION).max(0.), exponent: 2. }
     }
+}
+
+fn start_wave(waves: &mut Vec<Wave>, center: Vec2, time: float, source: &str) {
+    let wave = Wave { center, start: time };
+    info!("New shockwave ({source}): {:?}", wave.effect(time));
+    waves.push(wave);
 }
 
 #[hexga_engine::main]
@@ -66,10 +72,10 @@ async fn main() {
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         if Input.is_pressed(MouseButton::Left) {
-            waves.push(Wave { center: vec2(mouse.x, 1. - mouse.y), start: time });
+            start_wave(&mut waves, vec2(mouse.x, 1. - mouse.y), time, "mouse");
             clicked = true;
         } else if !clicked && time - last_auto > 2.5 {
-            waves.push(Wave { center: vec2(0.5, 0.5), start: time });
+            start_wave(&mut waves, vec2(0.5, 0.5), time, "automatic");
             last_auto = time;
         }
         waves.retain(|wave| time - wave.start < WAVE_DURATION);
