@@ -1,6 +1,7 @@
 use super::*;
 
-const VORONOI_WGSL: &str = "
+/// WGSL fragment source used by [`Voronoi`]. It expects the effect parameters and the shared effect helpers.
+pub const VORONOI_WGSL: &str = "
 // param(0): scale (cells over the height), speed, border (part of a cell), random color. param(1): border color.
 // param(2).x: strength.
 fn fragment(in: Fragment) -> vec4<f32> {

@@ -44,6 +44,17 @@ fn param(index: u32) -> vec4<f32> { return draw_uniform.params[index]; }
 // The time in seconds since the app started, for what moves: the same for every draw call of a frame.
 fn time() -> f32 { return draw_uniform.uv_addresses[1].x; }
 
+// Sign-preserving powers of cosine and sine. The exponent should be nonnegative.
+fn pow_cos(x: f32, exponent: f32) -> f32 {
+    let value = cos(x);
+    return sign(value) * pow(abs(value), exponent);
+}
+
+fn pow_sin(x: f32, exponent: f32) -> f32 {
+    let value = sin(x);
+    return sign(value) * pow(abs(value), exponent);
+}
+
 struct VertexInput {
     @location(0) position: vec3<f32>,
     @location(1) color: vec4<f32>,

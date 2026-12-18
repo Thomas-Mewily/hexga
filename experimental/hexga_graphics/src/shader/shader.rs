@@ -14,6 +14,7 @@ pub type ShaderStr = hexga::intern::InternedStr;
 ///   outside of it follows the address of its sampler (repeat, mirror...): use them, not a direct read of `texture_0`...
 /// - `param(0)` to `param(3)`: the [`ShaderParams`].
 /// - `time()`: the time in seconds since the app started, the same for every draw call of a frame, for what moves.
+/// - `pow_cos(x, exponent)` and `pow_sin(x, exponent)`: sign-preserving powers of cosine and sine.
 ///
 /// ```ignore
 /// // Mixes two textures.
@@ -142,6 +143,12 @@ mod tests {
             panic!("the default shader is in WGSL");
         };
         assert!(wgsl.starts_with(Shader::DEFAULT_WGSL));
+    }
+
+    #[test]
+    fn powered_trigonometry_is_available_to_custom_shaders() {
+        let source = "fn fragment(in: Fragment) -> vec4<f32> { let wave = pow_cos(in.uv0.x, 2.0) + pow_sin(in.uv0.y, 0.5); return vec4<f32>(wave, wave, wave, 1.0); }";
+        assert!(Shader::compile(ShaderLanguage::Wgsl, source).is_ok());
     }
 
     #[test]
