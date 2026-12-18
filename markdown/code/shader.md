@@ -25,16 +25,18 @@ underwater wobble :  already here example: shader.rs ?
 Time: the shader base has no time value, which every animated effect needs. It could take one of the 4 params, but ShaderEffect already uses all 4.
 I agree shader need a time value passed in a universal way.
 
+Edge detection: neon lines on black (to similar with outline?)
+
+Translucency ? / frosted glass.
+Toon / Cell shader
+Glow ? To similar with color shift ?
+
 ## Maybe latter
 
 
 Depth of field / tilt-shift
 
-Edge detection: neon lines on black (to similar with outline?)
 Cross-hatch / sketch
-Translucency ? / frosted glass:
-Glow
-Toon / Cell shader
 
 
 

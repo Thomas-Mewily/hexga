@@ -245,6 +245,28 @@ where
     }
 }
 
+/// A [`Triangle`] or any convex polygon in 3D (a face of a box...), filled with the current color, and seen from both sides. An
+/// [`Edge`] isn't drawn: a line has no width in 3D.
+impl<T, const N: usize> Drawable for Geometry<Vector<T, 3>, N>
+where
+    T: Number,
+    float: CastFrom<T>,
+{
+    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+        if N < 3 {
+            return;
+        }
+        let color = drawer.color();
+        let vertices = self.points.map(|pos| Vertex::new().with_position(vec3(float::cast_from(pos.x), float::cast_from(pos.y), float::cast_from(pos.z))).with_color(color));
+        // A triangle fan around the first point, on each side.
+        let mut indices = Vec::with_capacity((N - 2) * 6);
+        for i in 2..N as VertexIndex {
+            indices.extend([0, i - 1, i, i, i - 1, 0]);
+        }
+        drawer.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &indices);
+    }
+}
+
 /// A shape with a closed outline, see [`DrawOutline`].
 pub trait Outline {
     /// The points of the outline, in order. The last one is linked to the first one.

@@ -38,7 +38,11 @@ pub mod prelude {
         BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState, SampledTextures, SampledTexturesRef,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
-        shader::{Blur, ColorShift, Fisheye, MAX_SHADER_PARAMS, Pixelate, Shader, ShaderEffect, ShaderError, ShaderLanguage, ShaderParams, ShaderResult, ShaderState},
+        shader::{
+            Bloom, Blur, ChromaticAberration, ColorGrade, ColorShift, Dither, EdgeDetect, FilmGrain, Fisheye, FrostedGlass, Glow, GradientMap, Halftone,
+            Hologram, Holographic, LightRays, MAX_SHADER_PARAMS, Pixelate, Posterize, Shader, ShaderEffect, ShaderError, ShaderLanguage, ShaderParams, ShaderResult, ShaderState, ShaderStr, Shockwave,
+            Toon, Vignette, Voronoi, Wireframe, Wobble,
+        },
     };
 }
 
@@ -64,7 +68,7 @@ pub mod traits {
         SetRenderState,
 
         shader::{
-            ClearRenderTarget, GetOptionalShader, GetRenderTarget, SetOptionalShader, SetRenderTarget, ShaderLanguageExt, ShaderStackDup, ShaderStackExtension,
+            ClearRenderTarget, GetOptionalShader, GetRenderTarget, IShaderEffect, SetOptionalShader, SetRenderTarget, ShaderLanguageExt, ShaderStackDup, ShaderStackExtension,
             ShaderStackPop, ShaderStackPush,
         },
     };

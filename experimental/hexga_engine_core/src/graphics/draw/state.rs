@@ -18,7 +18,7 @@ use std::marker::PhantomData;
 /// Something that has a current value in the renderer, with a stack: see [`DrawPush`], [`DrawPop`], [`DrawDup`], [`DrawSet`] and [`DrawWith`].
 ///
 /// Implemented for every color, [`LineThickness`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], the shader ([`ShaderState`], [`Shader`]
-/// and the built-in effects: [`ShaderEffect`], [`ColorShift`], [`Fisheye`], [`Pixelate`]), and tuples of them.
+/// and the built-in effects: [`ShaderEffect`], [`Vignette`], [`Bloom`]... see [`IShaderEffect`]), and tuples of them.
 pub trait DrawState {
     /// What the stack contains: every color is converted to [`Color`].
     type Value;
@@ -112,7 +112,10 @@ macro_rules! impl_effect_state {
         )*
     };
 }
-impl_effect_state!(ShaderEffect, ColorShift, Fisheye, Pixelate, Blur);
+impl_effect_state!(
+    ShaderEffect, ColorShift, Fisheye, Pixelate, Blur, Bloom, ChromaticAberration, ColorGrade, Dither, EdgeDetect, FilmGrain, FrostedGlass, Glow,
+    GradientMap, Halftone, Hologram, Holographic, LightRays, Posterize, Shockwave, Toon, Vignette, Voronoi, Wireframe, Wobble
+);
 
 macro_rules! impl_tuple_state {
     ($($name:ident $index:tt),*) => {

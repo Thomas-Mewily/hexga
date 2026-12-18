@@ -21,7 +21,7 @@ pub(crate) use gpu_render::*;
 pub mod prelude {
     pub use super::draw::{
         DashDirection, DashedLine, DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTransformed, DrawTriangle,
-        DrawWith, PowWarp,
+        DrawWireframe, DrawWith, PowWarp,
     };
     pub use super::traits::*;
     pub use super::ui_number::{RectUi, RectUiOf, UiNumber, UiScale, VecUi, VecUiOf};

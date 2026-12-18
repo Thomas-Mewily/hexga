@@ -83,6 +83,10 @@ code, pre { font-family: var(--mono); font-size: 13px }
 .button.reveal .when-paused, .button.reveal.active .when-running { display: none }
 .button.reveal.active .when-paused { display: inline-flex }
 .button.primary.active { background: var(--accent-strong); color: #fff }
+/* Can't be pressed (ex: no next example): faded, and it doesn't react when hovered, but still shows its tooltip */
+.button[aria-disabled="true"] { cursor: not-allowed; border-style: dashed }
+.button[aria-disabled="true"] svg { opacity: .3 }
+.button[aria-disabled="true"]:hover { background: var(--bg-soft); border-color: var(--border-strong); color: var(--text) }
 .separator { width: 1px; height: 22px; margin: 0 4px; background: var(--border-strong) }
 
 .command { display: flex; align-items: center; gap: 10px; margin: 16px 0; padding: 6px 6px 6px 14px; border: 1px solid var(--border); background: var(--code-bg) }

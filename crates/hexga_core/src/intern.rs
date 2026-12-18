@@ -95,13 +95,16 @@ where
 /// The interned bytes, with their reference count.
 ///
 /// Private: removing an entry while an [`Interned`] still point to it would be a use after free.
+///
+/// An entry is only removed under the write lock, when its count goes from 1 to 0: an [`Interned`] keeps its count above 0, so
+/// it can change it without the lock.
 static INTERNER: SingletonLazyRw<Interner> = SingletonLazyRw::default();
 
 #[derive(Debug, Default)]
 struct Interner
 {
-    /// The keys are never mutated, so their heap buffer never move: [`Interned`] can point to it.
-    values: HashMap<Vec<u8>, AtomicUsize>,
+    /// The keys are never mutated, so their heap buffer never move: [`Interned`] can point to it. The same for the boxed count.
+    values: HashMap<Vec<u8>, Box<AtomicUsize>>,
 }
 
 /// The counts are atomic: the interner is never left in an invalid state while it is locked.
@@ -119,6 +122,8 @@ pub struct Interned<T: ?Sized>
 {
     /// Point to the key of the interner.
     id: NonNull<[u8]>,
+    /// Point to the reference count of the key: cloning and dropping it don't need to look for it in the interner.
+    count: NonNull<AtomicUsize>,
     phantom: PhantomData<T>,
 }
 
@@ -142,7 +147,7 @@ impl<T: ?Sized> Interned<T>
         if let Some((key, count)) = read_interner().values.get_key_value(bytes.as_ref())
         {
             count.fetch_add(1, AtomicOrdering::Relaxed);
-            return Self::new(NonNull::from(key.as_slice()));
+            return Self::new(NonNull::from(key.as_slice()), NonNull::from(&**count));
         }
 
         let mut interner = write_interner();
@@ -150,18 +155,22 @@ impl<T: ?Sized> Interned<T>
         if let Some((key, count)) = interner.values.get_key_value(bytes.as_ref())
         {
             count.fetch_add(1, AtomicOrdering::Relaxed);
-            return Self::new(NonNull::from(key.as_slice()));
+            return Self::new(NonNull::from(key.as_slice()), NonNull::from(&**count));
         }
 
-        // Moving the key into the map don't move its heap buffer
+        // Moving the key and the box into the map don't move their heap buffer
         let key: Vec<u8> = bytes.into();
-        let id = NonNull::from(key.as_slice());
-        interner.values.insert(key, AtomicUsize::new(1));
-        Self::new(id)
+        let count = Box::new(AtomicUsize::new(1));
+        let this = Self::new(NonNull::from(key.as_slice()), NonNull::from(&*count));
+        interner.values.insert(key, count);
+        this
     }
 
-    /// `id` must point to a key of the interner, whose count was already incremented.
-    fn new(id: NonNull<[u8]>) -> Self { Self { id, phantom: PhantomData } }
+    /// `id` must point to a key of the interner and `count` to its count, which was already incremented.
+    fn new(id: NonNull<[u8]>, count: NonNull<AtomicUsize>) -> Self { Self { id, count, phantom: PhantomData } }
+
+    /// The reference count: alive as long as `self` is.
+    fn count(&self) -> &AtomicUsize { unsafe { self.count.as_ref() } }
 
     /// Change the type, without changing the bytes or the reference count.
     ///
@@ -170,9 +179,9 @@ impl<T: ?Sized> Interned<T>
     /// The bytes must be a valid `U` (see [`Internable::from_interned_bytes`]).
     unsafe fn cast<U: ?Sized>(self) -> Interned<U>
     {
-        let id = self.id;
+        let (id, count) = (self.id, self.count);
         std::mem::forget(self);
-        Interned::new(id)
+        Interned::new(id, count)
     }
 }
 
@@ -358,40 +367,38 @@ impl<T: ?Sized> Clone for Interned<T>
 {
     fn clone(&self) -> Self
     {
-        // The entry exist: `self` keep it alive
-        read_interner().values[self.as_bytes()].fetch_add(1, AtomicOrdering::Relaxed);
-        Self::new(self.id)
+        // The entry exist: `self` keep it alive. No lock: only a count going from 1 to 0 removes it.
+        self.count().fetch_add(1, AtomicOrdering::Relaxed);
+        Self::new(self.id, self.count)
     }
 }
 
-/// Cloning it only increment its reference count.
+/// Cloning it only increment its reference count, without lock.
 impl<T: ?Sized> CloneHandle for Interned<T> {}
 
 impl<T: ?Sized> Drop for Interned<T>
 {
     fn drop(&mut self)
     {
-        // Not the last one: only decrement, under the read lock.
+        // Not the last one: only decrement, without lock.
         // Never decrement to 0 here: another thread could intern it again before it is removed.
+        // Release: what this thread did with the bytes happens before their removal (the acquire below).
+        let count = self.count();
+        let mut current = count.load(AtomicOrdering::Relaxed);
+        while current > 1
         {
-            let interner = read_interner();
-            let count = &interner.values[self.as_bytes()];
-            let mut current = count.load(AtomicOrdering::Relaxed);
-            while current > 1
+            match count.compare_exchange_weak(current, current - 1, AtomicOrdering::Release, AtomicOrdering::Relaxed)
             {
-                match count.compare_exchange_weak(current, current - 1, AtomicOrdering::Relaxed, AtomicOrdering::Relaxed)
-                {
-                    Ok(_) => return,
-                    Err(actual) => current = actual,
-                }
+                Ok(_) => return,
+                Err(actual) => current = actual,
             }
         }
 
         // Maybe the last one: decrement and remove under the write lock,
-        // so no other thread can intern or clone it in between.
+        // so no other thread can intern it in between (cloning it needs another `Interned`: the count would be above 1).
         let mut interner = write_interner();
         let key: &[u8] = self.as_bytes();
-        if interner.values[key].fetch_sub(1, AtomicOrdering::Relaxed) == 1
+        if self.count().fetch_sub(1, AtomicOrdering::AcqRel) == 1
         {
             interner.values.remove(key);
         }

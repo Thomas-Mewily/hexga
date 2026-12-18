@@ -403,11 +403,15 @@ if (document.body.classList.contains("example-page")) {
   document.getElementById("close-example")?.addEventListener("click", () => (embedded ? toParent({ type: "close" }) : (location.href = "../../")));
   addEventListener("keydown", (event) => event.key === "Escape" && embedded && toParent({ type: "close" }));
 
-  document.getElementById("example-select")?.addEventListener("change", (event) => {
-    const name = event.target.value;
+  const openExample = (name) => {
     if (embedded) toParent({ type: "example", name });
     else location.href = "../" + encodeURIComponent(name) + "/";
-  });
+  };
+  document.getElementById("example-select")?.addEventListener("change", (event) => openExample(event.target.value));
+  // The previous and the next example: disabled (`aria-disabled`, so its tooltip still shows) when there is none.
+  for (const button of document.querySelectorAll(".nav-example")) {
+    button.addEventListener("click", () => button.dataset.example && openExample(button.dataset.example));
+  }
 
   // The sections of the home page fold: click their title. Kept between visits.
   for (const section of document.querySelectorAll("details.fold[data-fold]")) {

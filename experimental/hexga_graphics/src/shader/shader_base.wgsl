@@ -8,6 +8,7 @@ struct DrawUniform {
     uv_rects: mat4x4<f32>,
     // How each texture is read outside of its uv from 0 to 1, in the first column: 0 clamp to the edge, 1 repeat, 2 mirror.
     // It is done here and not by the sampler (that clamps), because the texture is a part of the gpu texture.
+    // The time is the first value of the second column (see `time`).
     uv_addresses: mat4x4<f32>,
 };
 @group(1) @binding(0)
@@ -39,6 +40,9 @@ fn sample_3(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_3, sample
 
 // The parameter `index` of the draw call, from 0 to 3.
 fn param(index: u32) -> vec4<f32> { return draw_uniform.params[index]; }
+
+// The time in seconds since the app started, for what moves: the same for every draw call of a frame.
+fn time() -> f32 { return draw_uniform.uv_addresses[1].x; }
 
 struct VertexInput {
     @location(0) position: vec3<f32>,

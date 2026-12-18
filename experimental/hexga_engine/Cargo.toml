@@ -87,7 +87,7 @@ wasm-bindgen = "0.2"
 
 [[example]]
 name = "blur"
-path = "examples/shader/blur.rs"
+path = "examples/shader_effect/blur.rs"
 
 [[example]]
 name = "crab_mark"
@@ -124,7 +124,7 @@ path = "examples/basic/next_event.rs"
 
 [[example]]
 name = "normal_map"
-path = "examples/shader/normal_map.rs"
+path = "examples/shader_effect/normal_map.rs"
 
 [[example]]
 name = "paint"
@@ -144,19 +144,99 @@ path = "examples/rendering/retain_geometry.rs"
 
 [[example]]
 name = "shader"
-path = "examples/shader/shader.rs"
+path = "examples/shader_effect/shader.rs"
 
 [[example]]
 name = "shader_effects"
-path = "examples/shader/shader_effects.rs"
+path = "examples/shader_effect/shader_effects.rs"
 
 [[example]]
 name = "shader_line"
-path = "examples/shader/shader_line.rs"
+path = "examples/shader_effect/shader_line.rs"
 
 [[example]]
 name = "shader_warp"
-path = "examples/shader/shader_warp.rs"
+path = "examples/shader_effect/shader_warp.rs"
+
+[[example]]
+name = "bloom"
+path = "examples/shader_effect/bloom.rs"
+
+[[example]]
+name = "chromatic_aberration"
+path = "examples/shader_effect/chromatic_aberration.rs"
+
+[[example]]
+name = "color_grade"
+path = "examples/shader_effect/color_grade.rs"
+
+[[example]]
+name = "dither"
+path = "examples/shader_effect/dither.rs"
+
+[[example]]
+name = "edge_detect"
+path = "examples/shader_effect/edge_detect.rs"
+
+[[example]]
+name = "film_grain"
+path = "examples/shader_effect/film_grain.rs"
+
+[[example]]
+name = "frosted_glass"
+path = "examples/shader_effect/frosted_glass.rs"
+
+[[example]]
+name = "glow"
+path = "examples/shader_effect/glow.rs"
+
+[[example]]
+name = "gradient_map"
+path = "examples/shader_effect/gradient_map.rs"
+
+[[example]]
+name = "halftone"
+path = "examples/shader_effect/halftone.rs"
+
+[[example]]
+name = "hologram"
+path = "examples/shader_effect/hologram.rs"
+
+[[example]]
+name = "holographic"
+path = "examples/shader_effect/holographic.rs"
+
+[[example]]
+name = "light_rays"
+path = "examples/shader_effect/light_rays.rs"
+
+[[example]]
+name = "posterize"
+path = "examples/shader_effect/posterize.rs"
+
+[[example]]
+name = "shockwave"
+path = "examples/shader_effect/shockwave.rs"
+
+[[example]]
+name = "toon"
+path = "examples/shader_effect/toon.rs"
+
+[[example]]
+name = "vignette"
+path = "examples/shader_effect/vignette.rs"
+
+[[example]]
+name = "voronoi"
+path = "examples/shader_effect/voronoi.rs"
+
+[[example]]
+name = "wireframe"
+path = "examples/shader_effect/wireframe.rs"
+
+[[example]]
+name = "wobble"
+path = "examples/shader_effect/wobble.rs"
 
 [[example]]
 name = "shapes"

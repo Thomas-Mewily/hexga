@@ -206,3 +206,30 @@ fn a_transformed_drawable_is_cut_and_moved() {
     let has = |pos: Vec2| drawn.iter().any(|(drawn, _)| (*drawn - pos).length() < 1e-4);
     assert!(has(vec2(1., 1.)) && has(vec2(2.25, 0.25)) && has(vec2(4., 0.)));
 }
+
+#[test]
+fn a_wireframe_hides_the_edges_inside_a_face() {
+    // The number of triangles drawn, and of their hidden edges: a barycentric coordinate that is at least 1 on each corner.
+    let wire = |drawable: &dyn Fn(&mut ImmediateRenderBuilder)| {
+        let mut builder = ImmediateRenderBuilder::default();
+        drawable(&mut builder);
+        let vertices = builder.render.geometry.vertices();
+        assert_eq!(builder.render.geometry.indices().len(), vertices.len());
+        let hidden = vertices
+            .chunks_exact(3)
+            .map(|corners| {
+                let coordinates = corners.iter().map(|vertex| [vertex.uv[3].x, vertex.uv[3].y, vertex.uv[2].x]).collect::<Vec<_>>();
+                (0..3).filter(|&i| coordinates.iter().all(|coordinate| coordinate[i] >= 1.)).count()
+            })
+            .sum::<usize>();
+        (vertices.len() / 3, hidden)
+    };
+    let square = rect2(0., 0., 2., 2.);
+    // The diagonal of the square is hidden on its two triangles.
+    assert_eq!(wire(&|builder| DrawWireframe::new(square).draw_in(builder)), (2, 2));
+    assert_eq!(wire(&|builder| DrawWireframe::new(square).with_triangles(true).draw_in(builder)), (2, 0));
+
+    // A face in 3D is drawn on both sides: each side has its diagonal hidden, not its edges.
+    let face = Face::<Vec3> { points: [vec3(0., 0., 0.), vec3(1., 0., 0.), vec3(1., 1., 0.), vec3(0., 1., 0.)] };
+    assert_eq!(wire(&|builder| DrawWireframe::new(face).draw_in(builder)), (4, 4));
+}

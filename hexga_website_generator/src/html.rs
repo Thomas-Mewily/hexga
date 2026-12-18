@@ -600,6 +600,9 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         ("", "")
     };
     let (tools, run_actions) = run_actions;
+    let index = view.examples.iter().position(|other| other.example.name == example.name);
+    let neighbor = |offset: isize| index.and_then(|index| index.checked_add_signed(offset)).and_then(|index| view.examples.get(index));
+    let navigation = [example_nav_button(neighbor(-1), false), example_nav_button(neighbor(1), true)].concat();
     // Everything a console example writes is in its terminal, and it has no profiler to ask.
     let tools = if example_view.runs_as_console {
         ["log-toggle", "profiler-toggle", "files-toggle", "textures-toggle"].iter().fold(tools.to_owned(), |tools, id| tools.replace(&format!(r#"id="{id}""#), &format!(r#"id="{id}" hidden"#)))
@@ -610,7 +613,7 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
         r##"<header class="topbar">
 <nav class="crumbs"><a href="../../../" target="_top">{site}</a><span>/</span><a href="../../" target="_top">{krate}</a><span>/</span><select id="example-select" aria-label="Example">{options}</select></nav>
 {search}
-{tools}<div class="actions">{run_actions}<a class="button" href="{source}" target="_blank" rel="noopener">Source on GitHub</a>{theme}<button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+{tools}<div class="actions">{run_actions}<a class="button" href="{source}" target="_blank" rel="noopener">Source on GitHub</a>{navigation}{theme}<button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
 </header>
 <main class="split" id="split"><section class="pane code-pane">"##,
         site = escape(config::SITE_TITLE),
@@ -673,6 +676,22 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
     let image = example_view.has_cover.then(|| format!("{path}{COVER}"));
     let preview = Preview { description: &description, path, image };
     page(&format!("{} · {} · {}", example.name, krate.name, config::SITE_TITLE), "../../../", "example-page", &preview, &body)
+}
+
+/// The button going to the previous or the next example of the crate, in the order of its page. Still there without one, but
+/// disabled.
+fn example_nav_button(other: Option<&ExampleView<'_>>, next: bool) -> String {
+    let (id, direction, arrow) = match next {
+        true => ("next-example", "next", "M9 5l7 7-7 7"),
+        false => ("previous-example", "previous", "M15 5l-7 7 7 7"),
+    };
+    let (target, label, disabled) = match other {
+        Some(other) => (format!(r#" data-example="{}""#, escape(&other.example.name)), format!("Go to the {direction} example: {}", escape(&other.example.name)), ""),
+        None => (String::new(), format!("No {direction} example"), r#" aria-disabled="true""#),
+    };
+    format!(
+        r#"<button class="button reveal nav-example" id="{id}"{target}{disabled} aria-label="{label}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{arrow}"/></svg><span class="label">{label}</span></button>"#
+    )
 }
 
 /// A panel of the dock showing a page made by the example (its files, its textures), see `viewer` in `site.js`.

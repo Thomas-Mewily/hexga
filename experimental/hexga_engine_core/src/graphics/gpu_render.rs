@@ -209,8 +209,10 @@ impl GpuRender {
     pub(crate) fn write_draw_uniforms(&mut self, draw_calls: &[DrawCall]) {
         let mut data = std::mem::take(&mut self.draw_uniforms_data);
         data.clear();
+        // The same time for every draw call of the frame.
+        let time = TimeOf::<f64>::since_launch().secs() as Gfloat;
         for dc in draw_calls {
-            data.extend(self.draw_uniform_matrices(dc));
+            data.extend(self.draw_uniform_matrices(dc, time));
             data.resize(data.len().next_multiple_of(self.draw_uniform_stride), GMat4::ZERO);
         }
         self.draw_uniforms.reset(&data);
@@ -238,8 +240,8 @@ impl GpuRender {
     }
 
     /// The uniform of a draw call (group 1): its camera, the parameters of its shader, then where each texture is in its gpu
-    /// texture, and how it is read outside of it (the shader does it, see `shader_base.wgsl`).
-    fn draw_uniform_matrices(&self, dc: &DrawCall) -> [GMat4; 4] {
+    /// texture, how it is read outside of it (the shader does it, see `shader_base.wgsl`), and the time (`time()` in a shader).
+    fn draw_uniform_matrices(&self, dc: &DrawCall, time: Gfloat) -> [GMat4; 4] {
         let bound = self.bound_textures(&dc.textures, dc.sampler);
         let rects: [GVec4; MAX_TEXTURES] = std::array::from_fn(|i| {
             let rect = bound[i].uv_rect();
@@ -252,7 +254,7 @@ impl GpuRender {
         });
         let params = GMat4::from_col(dc.shader_params.into());
         let uv_rects = GMat4::from_col(rects.into());
-        let uv_addresses = GMat4::from_col([gvec4(addresses[0], addresses[1], addresses[2], addresses[3]), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO].into());
+        let uv_addresses = GMat4::from_col([gvec4(addresses[0], addresses[1], addresses[2], addresses[3]), gvec4(time, 0., 0., 0.), GVec4::ZERO, GVec4::ZERO].into());
         // A distinct uniform per draw preserves each camera when several views share a frame.
         [dc.camera.matrix, params, uv_rects, uv_addresses]
     }

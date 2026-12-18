@@ -37,5 +37,8 @@ pub use dashed::*;
 mod transformed;
 pub use transformed::*;
 
+mod wireframe;
+pub use wireframe::*;
+
 #[cfg(test)]
 mod tests;
