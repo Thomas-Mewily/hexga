@@ -24,7 +24,7 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Posterize<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.levels, T::ZERO, T::ZERO, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.levels, T::ZERO, T::ZERO, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
     fn is_neutral(&self) -> bool {
         self.levels < T::TWO

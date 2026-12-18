@@ -85,6 +85,8 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Voronoi<T> {
             effect_color(self.border_color),
             effect_param(self.strength, T::ZERO, T::ZERO, T::ZERO),
             GVec4::ZERO,
+            GVec4::ZERO,
+            GVec4::ZERO,
         ]
     }
 }

@@ -172,7 +172,7 @@ mod tests {
         };
         triangle(&mut builder);
         triangle(&mut builder);
-        builder.set_shader_params([GVec4::ONE, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]);
+        builder.set_shader_params([GVec4::ONE, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]);
         triangle(&mut builder);
 
         let stats = builder.render.draw_stats();

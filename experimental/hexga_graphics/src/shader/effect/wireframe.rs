@@ -44,7 +44,7 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Wireframe<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_color(self.color), effect_param(self.thickness, self.fill, T::ZERO, T::ZERO), GVec4::ZERO, GVec4::ZERO]
+        [effect_color(self.color), effect_param(self.thickness, self.fill, T::ZERO, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
     /// Never: the lines are drawn even with the default value.
     fn is_neutral(&self) -> bool {

@@ -43,6 +43,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Toon<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.bands, self.edge, self.edge_width, T::ZERO), effect_color(self.edge_color), GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.bands, self.edge, self.edge_width, T::ZERO), effect_color(self.edge_color), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

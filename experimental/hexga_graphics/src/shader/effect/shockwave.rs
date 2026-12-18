@@ -42,6 +42,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Shockwave<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.center.x, self.center.y, self.radius, self.width), effect_param(self.strength, self.exponent, T::ZERO, T::ZERO), GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.center.x, self.center.y, self.radius, self.width), effect_param(self.strength, self.exponent, T::ZERO, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

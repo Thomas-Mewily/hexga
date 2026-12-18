@@ -64,6 +64,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Halftone<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.size, self.angle.radian(), self.strength, T::ZERO), effect_color(self.paper), effect_color(self.ink), GVec4::ZERO]
+        [effect_param(self.size, self.angle.radian(), self.strength, T::ZERO), effect_color(self.paper), effect_color(self.ink), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

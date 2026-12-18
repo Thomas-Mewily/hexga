@@ -54,6 +54,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Hologram<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.strength, self.speed, self.scanlines, T::ZERO), effect_color(self.tint), GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.strength, self.speed, self.scanlines, T::ZERO), effect_color(self.tint), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

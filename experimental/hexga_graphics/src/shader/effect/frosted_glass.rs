@@ -46,6 +46,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for FrostedGlass<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.blur, self.distortion, self.size, T::ZERO), effect_color(self.tint), GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.blur, self.distortion, self.size, T::ZERO), effect_color(self.tint), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

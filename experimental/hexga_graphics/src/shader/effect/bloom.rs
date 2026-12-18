@@ -56,6 +56,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Bloom<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.threshold, self.intensity, self.radius, self.softness), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.threshold, self.intensity, self.radius, self.softness), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

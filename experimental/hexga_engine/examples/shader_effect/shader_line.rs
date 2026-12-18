@@ -37,7 +37,7 @@ fn flow_line(shader: &Shader, segment: Segment2, time: float, speed: float, chev
 fn flow_line_at(shader: &Shader, segment: Segment2, anchor: float, time: float, speed: float, chevron: float, color: Color) {
     let g = |value: float| value as Gfloat;
     let anchor_distance = segment.direction().length() * anchor;
-    let params = [gvec4(g(time), g(speed), g(chevron), g(anchor_distance)), gvec4(g(color.r), g(color.g), g(color.b), 1.), gvec4(0.01, 0.01, 0.02, 0.9), GVec4::ZERO];
+    let params = [gvec4(g(time), g(speed), g(chevron), g(anchor_distance)), gvec4(g(color.r), g(color.g), g(color.b), 1.), gvec4(0.01, 0.01, 0.02, 0.9), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO];
     Draw.with_shader(shader.clone(), params, |_| segment.draw());
 }
 

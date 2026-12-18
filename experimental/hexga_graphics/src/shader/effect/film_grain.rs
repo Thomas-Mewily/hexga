@@ -39,6 +39,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for FilmGrain<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.strength, self.size, self.speed, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.strength, self.size, self.speed, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

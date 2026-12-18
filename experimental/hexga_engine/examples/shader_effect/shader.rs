@@ -9,14 +9,14 @@
 //! Run with `cargo run -p hexga_engine --example shader`.
 use hexga_engine::prelude::*;
 
-/// `param(0).xy` is the mouse, in the uv of the quad.
+/// `param(0).xy` is the mouse, in the uv of the quad. `param(4).x` shapes the wave, `param(5).x` shifts its color.
 const PLASMA_WGSL: &str = "
 fn fragment(in: Fragment) -> vec4<f32> {
     let time = time();
     let uv = in.uv0 * 6.0;
     let mouse = param(0).xy * 6.0;
     let wave = sin(uv.x + time) + sin(uv.y * 1.3 - time * 0.7) + sin(length(uv - mouse) * 2.5 - time * 3.0);
-    let color = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.1, 4.2) + wave * 1.6);
+    let color = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.1, 4.2) + wave * param(4).x + param(5).x);
     // The window is in sRGB: the colors computed here are linear.
     return vec4<f32>(color * color, 1.0) * in.color;
 }";
@@ -45,7 +45,7 @@ async fn main() {
         // The uv of the quad goes from 0 (its top left corner) to 1: so does the mouse.
         let left = rect2(0.5, 0.5, 7., 8.);
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - left.pos) / left.size;
-        let params = [gvec4(mouse.x as Gfloat, 1. - mouse.y as Gfloat, 0., 0.), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO];
+        let params = [gvec4(mouse.x as Gfloat, 1. - mouse.y as Gfloat, 0., 0.), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, gvec4(1.6, 0., 0., 0.), gvec4(0.1, 0., 0., 0.)];
         Draw.with_shader(plasma.clone(), params, |pen| pen.quad(DrawQuad::new(left, Color::WHITE)));
 
         // The same with the shader stack: pushed before the quad, popped after it.

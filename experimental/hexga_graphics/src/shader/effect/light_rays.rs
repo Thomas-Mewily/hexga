@@ -66,6 +66,8 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for LightRays<T> {
             effect_param(self.threshold, self.strength, T::ZERO, T::ZERO),
             effect_color(self.color),
             GVec4::ZERO,
+            GVec4::ZERO,
+            GVec4::ZERO,
         ]
     }
 }

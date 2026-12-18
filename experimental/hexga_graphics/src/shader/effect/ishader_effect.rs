@@ -23,7 +23,7 @@ const EFFECT_BASE_WGSL: &str = include_str!("effect_base.wgsl");
 ///         .into()
 ///     }
 ///     fn effect_params(&self) -> ShaderParams {
-///         [gvec4(self.strength, 0., 0., 0.), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
+///         [gvec4(self.strength, 0., 0., 0.), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
 ///     }
 /// }
 /// ```
@@ -40,7 +40,7 @@ pub trait IShaderEffect: PartialEq + Default {
     /// The effects of the same source share their shader.
     fn wgsl() -> ShaderStr;
 
-    /// `param(0)` to `param(3)` in [`Self::wgsl`].
+    /// `param(0)` to `param(5)` in [`Self::wgsl`].
     fn effect_params(&self) -> ShaderParams;
 
     /// When it changes nothing, it has no shader. By default, when it is its default value.

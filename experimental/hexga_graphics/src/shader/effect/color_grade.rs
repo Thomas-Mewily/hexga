@@ -49,6 +49,8 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for ColorGrade<T> {
             effect_param(self.temperature, T::ZERO, T::ZERO, T::ZERO),
             GVec4::ZERO,
             GVec4::ZERO,
+            GVec4::ZERO,
+            GVec4::ZERO,
         ]
     }
 }

@@ -58,6 +58,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Glow<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_color(self.color), effect_param(self.radius, self.softness, self.strength, T::ZERO), GVec4::ZERO, GVec4::ZERO]
+        [effect_color(self.color), effect_param(self.radius, self.softness, self.strength, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

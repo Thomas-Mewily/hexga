@@ -2,7 +2,7 @@
 
 struct DrawUniform {
     camera: mat4x4<f32>,
-    params: mat4x4<f32>,
+    params: array<mat4x4<f32>, 2>,
     // The part of its gpu texture that each texture is (it can share it with other ones: an atlas), as the column `i`:
     // `(x, y, width, height)` from 0 to 1, from the top left corner.
     uv_rects: mat4x4<f32>,
@@ -38,8 +38,8 @@ fn sample_1(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_1, sample
 fn sample_2(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_2, sampler_2, texture_uv(draw_uniform.uv_rects[2], draw_uniform.uv_addresses[0][2], uv)); }
 fn sample_3(uv: vec2<f32>) -> vec4<f32> { return textureSample(texture_3, sampler_3, texture_uv(draw_uniform.uv_rects[3], draw_uniform.uv_addresses[0][3], uv)); }
 
-// The parameter `index` of the draw call, from 0 to 3.
-fn param(index: u32) -> vec4<f32> { return draw_uniform.params[index]; }
+// The parameter `index` of the draw call, from 0 to 5. The last two columns are padding.
+fn param(index: u32) -> vec4<f32> { return draw_uniform.params[index / 4u][index % 4u]; }
 
 // The time in seconds since the app started, for what moves: the same for every draw call of a frame.
 fn time() -> f32 { return draw_uniform.uv_addresses[1].x; }

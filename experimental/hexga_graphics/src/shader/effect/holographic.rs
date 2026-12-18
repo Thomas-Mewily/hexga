@@ -81,6 +81,8 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Holographic<T> {
             effect_param(self.shine, self.shine_width, self.sparkle, self.speed),
             GVec4::ZERO,
             GVec4::ZERO,
+            GVec4::ZERO,
+            GVec4::ZERO,
         ]
     }
 }

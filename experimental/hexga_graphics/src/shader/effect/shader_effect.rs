@@ -118,6 +118,8 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for ShaderEffect<T> {
             effect_param(color.invert, pixelate.size.x, pixelate.size.y, fisheye.strength),
             effect_param(fisheye.center.x, fisheye.center.y, fisheye.radius.x, fisheye.radius.y),
             effect_param(blur.radius, T::ZERO, T::ZERO, T::ZERO),
+            GVec4::ZERO,
+            GVec4::ZERO,
         ]
     }
 }

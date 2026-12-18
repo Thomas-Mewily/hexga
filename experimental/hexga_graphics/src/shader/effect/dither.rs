@@ -42,7 +42,7 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Dither<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.levels, self.size, self.gray, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.levels, self.size, self.gray, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
     fn is_neutral(&self) -> bool {
         self.levels < T::TWO

@@ -42,6 +42,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for GradientMap<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_color(self.dark), effect_color(self.middle), effect_color(self.light), effect_param(self.strength, T::ZERO, T::ZERO, T::ZERO)]
+        [effect_color(self.dark), effect_color(self.middle), effect_color(self.light), effect_param(self.strength, T::ZERO, T::ZERO, T::ZERO), GVec4::ZERO, GVec4::ZERO]
     }
 }

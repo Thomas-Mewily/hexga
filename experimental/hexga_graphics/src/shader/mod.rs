@@ -7,7 +7,7 @@ mod effect;
 pub use effect::*;
 
 /// The number of `vec4` given to a [`Shader`] by each draw call.
-pub const MAX_SHADER_PARAMS: usize = 4;
+pub const MAX_SHADER_PARAMS: usize = 6;
 pub type ShaderParams = [GVec4; MAX_SHADER_PARAMS];
 
 /// The language a [`Shader`] is written in.
@@ -72,7 +72,7 @@ pub trait GetOptionalShader {
 pub struct ShaderState {
     /// `None` uses [`Shader::default`].
     pub shader: Option<Shader>,
-    /// `param(0)` to `param(3)` in the shader.
+    /// `param(0)` to `param(5)` in the shader.
     pub params: ShaderParams,
 }
 impl GetOptionalShader for ShaderState {
@@ -137,7 +137,7 @@ pub trait ShaderStackExtension: ShaderStackPush + ShaderStackDup + ShaderStackPo
 impl<T> ShaderStackExtension for T where T: ShaderStackPush + ShaderStackDup + ShaderStackPop {}
 pub trait SetOptionalShader {
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self;
-    /// `param(0)` to `param(3)` in the shader.
+    /// `param(0)` to `param(5)` in the shader.
     fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self;
 
     /// Draws the next draws with an effect (see [`IShaderEffect`]: [`Vignette`], [`Bloom`]...), a [`Shader`] or a [`ShaderState`]:

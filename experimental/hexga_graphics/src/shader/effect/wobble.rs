@@ -40,6 +40,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Wobble<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.amplitude, self.frequency, self.speed, self.exponent), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.amplitude, self.frequency, self.speed, self.exponent), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

@@ -45,6 +45,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for EdgeDetect<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_color(self.color), effect_color(self.background), effect_param(self.threshold, self.width, self.strength, T::ZERO), GVec4::ZERO]
+        [effect_color(self.color), effect_color(self.background), effect_param(self.threshold, self.width, self.strength, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }

@@ -69,6 +69,8 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Vignette<T> {
             effect_color(self.color),
             effect_param(self.strength, self.softness, self.exponent, self.wave_amplitude),
             effect_param(self.wave_count, self.wave_offset, self.amplitude_lobes, self.amplitude_variation),
+            GVec4::ZERO,
+            GVec4::ZERO,
         ]
     }
 }

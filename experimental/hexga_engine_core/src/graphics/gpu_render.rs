@@ -2,8 +2,30 @@ use hexga_graphics::gpu::{GpuSampler, experimental::WgpuSliceable};
 
 use super::*;
 
-/// The size of the uniform of a draw call, in bytes: 4 matrices (see [`GpuRender::draw_uniform_matrices`]).
-const DRAW_UNIFORM_SIZE: u64 = 4 * size_of::<GMat4>() as u64;
+/// The size of the uniform of a draw call, in bytes: 5 matrices (see [`GpuRender::draw_uniform_matrices`]).
+const DRAW_UNIFORM_SIZE: u64 = 5 * size_of::<GMat4>() as u64;
+
+fn shader_param_matrices(params: ShaderParams) -> [GMat4; 2] {
+    let [p0, p1, p2, p3, p4, p5] = params;
+    [
+        GMat4::from_col([p0, p1, p2, p3].into()),
+        GMat4::from_col([p4, p5, GVec4::ZERO, GVec4::ZERO].into()),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn six_params_fill_two_matrices_with_zero_padding() {
+        let params = std::array::from_fn(|i| GVec4::splat(i as Gfloat));
+        let [first, second] = shader_param_matrices(params);
+        assert_eq!(first, GMat4::from_col([params[0], params[1], params[2], params[3]].into()));
+        assert_eq!(second, GMat4::from_col([params[4], params[5], GVec4::ZERO, GVec4::ZERO].into()));
+        assert_eq!(DRAW_UNIFORM_SIZE, 5 * size_of::<GMat4>() as u64);
+    }
+}
 
 /// The textures of a draw call, with the ones it doesn't have replaced by a white pixel, each with the sampler used to read it.
 type BoundTextures = [TextureSampled; MAX_TEXTURES];
@@ -241,7 +263,7 @@ impl GpuRender {
 
     /// The uniform of a draw call (group 1): its camera, the parameters of its shader, then where each texture is in its gpu
     /// texture, how it is read outside of it (the shader does it, see `shader_base.wgsl`), and the time (`time()` in a shader).
-    fn draw_uniform_matrices(&self, dc: &DrawCall, time: Gfloat) -> [GMat4; 4] {
+    fn draw_uniform_matrices(&self, dc: &DrawCall, time: Gfloat) -> [GMat4; 5] {
         let bound = self.bound_textures(&dc.textures, dc.sampler);
         let rects: [GVec4; MAX_TEXTURES] = std::array::from_fn(|i| {
             let rect = bound[i].uv_rect();
@@ -252,11 +274,11 @@ impl GpuRender {
             SamplerAddress::Repeat => 1.,
             SamplerAddress::MirrorRepeat => 2.,
         });
-        let params = GMat4::from_col(dc.shader_params.into());
+        let [params_0, params_1] = shader_param_matrices(dc.shader_params);
         let uv_rects = GMat4::from_col(rects.into());
         let uv_addresses = GMat4::from_col([gvec4(addresses[0], addresses[1], addresses[2], addresses[3]), gvec4(time, 0., 0., 0.), GVec4::ZERO, GVec4::ZERO].into());
         // A distinct uniform per draw preserves each camera when several views share a frame.
-        [dc.camera.matrix, params, uv_rects, uv_addresses]
+        [dc.camera.matrix, params_0, params_1, uv_rects, uv_addresses]
     }
 
     fn create_texture_bind_group(layout: &wgpu::BindGroupLayout, textures: &BoundGpuTextures) -> wgpu::BindGroup {

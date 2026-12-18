@@ -44,7 +44,7 @@ impl Scene {
             .with_uv_at(0, Rect2::new(Vec2::ZERO, size / 800.))
             .with_uv_at(1, Rect2::new(Vec2::ZERO, size / 500.));
 
-        let params = [gvec4(light.x, light.y, 120., 0.), gvec4(size.x, size.y, 0., 0.), gvec4(1., 0.85, 0.6, 0.), GVec4::ZERO];
+        let params = [gvec4(light.x, light.y, 120., 0.), gvec4(size.x, size.y, 0., 0.), gvec4(1., 0.85, 0.6, 0.), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO];
         Draw.with_sampler(Sampler::LINEAR.with_address(SamplerAddress::Repeat), |pen| {
             pen.with_shader(self.shader.clone(), params, |pen| pen.quad(quad));
         });

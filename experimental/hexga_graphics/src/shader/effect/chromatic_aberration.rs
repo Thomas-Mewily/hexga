@@ -35,6 +35,6 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for ChromaticAberration<T> {
     }
 
     fn effect_params(&self) -> ShaderParams {
-        [effect_param(self.center.x, self.center.y, self.strength, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
+        [effect_param(self.center.x, self.center.y, self.strength, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]
     }
 }
