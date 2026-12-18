@@ -86,6 +86,9 @@ pub fn map_on_dir(input: TokenStream) -> TokenStream {
 /// The first path is relative to the folder of the crate (its `Cargo.toml`). The second one is where it is written
 /// in `Fs` (the first one by default). Not resolved: they have their extension.
 /// The bytes are borrowed: an `FsMemory` (the `Fs` of the web) doesn't copy them.
+///
+/// A path of Windows, like `env!("CARGO_MANIFEST_DIR")` in a binary built on Windows, is the same path on every
+/// platform: `D:\game\asset` is written at `/game/asset`, where the `FsMemory` of the web reads `D:\game\asset` back.
 #[proc_macro]
 pub fn embbed_file(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as FsWrite);
@@ -97,7 +100,7 @@ pub fn embbed_file(input: TokenStream) -> TokenStream {
     let at = input.at();
     let bytes = include_bytes(&path, input.path.span());
     quote! {
-        #io::FileSystemWrite::write_bytes_at(&#io::Fs, #at, ::std::borrow::Cow::Borrowed(&#bytes[..]))
+        #io::FileSystemWrite::write_bytes_at(&#io::Fs, #io::embedded_path(::core::convert::AsRef::<::std::path::Path>::as_ref(&#at)), ::std::borrow::Cow::Borrowed(&#bytes[..]))
     }
     .into()
 }
@@ -133,7 +136,7 @@ pub fn embbed_dir(input: TokenStream) -> TokenStream {
     quote! {
         (|| -> #io::IoResult {
             let __hexga_dir = #at;
-            let __hexga_dir: &::std::path::Path = ::core::convert::AsRef::as_ref(&__hexga_dir);
+            let __hexga_dir = #io::embedded_path(::core::convert::AsRef::<::std::path::Path>::as_ref(&__hexga_dir));
             #(#writes)*
             ::core::result::Result::Ok(())
         })()

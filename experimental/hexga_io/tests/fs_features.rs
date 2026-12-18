@@ -5,7 +5,7 @@
 use hexga_io::{FsGlobal, FsMemory, prelude::*};
 use std::{borrow::Cow, fs, io::Write};
 
-/// A fresh, empty directory for one test, relative to the current directory (short: see `CROSSPLATFORM_PATH_MAX_LEN`).
+/// A fresh, empty directory for one test, relative to the current directory (short: see `Path::CROSSPLATFORM_MAX_LEN`).
 fn test_dir(name: &str) -> PathBuf {
     let dir = PathBuf::from("_tmp").join("hexga_io_fs_tests").join(name);
     let _ = fs::remove_dir_all(&dir);
@@ -40,11 +40,11 @@ fn the_constants() {
     for name in [TMP_DIR_NAME, CORRUPTED_DIR_NAME, RESERVED_DIR_MARKER_NAME] {
         assert!(name.is_crossplatform_name(), "{name}");
     }
-    for reserved in hexga_io::CROSSPLATFORM_RESERVED_NAMES {
+    for reserved in Path::CROSSPLATFORM_RESERVED_NAMES {
         assert!(!reserved.is_crossplatform_name(), "{reserved}");
         assert!(!format!("{}.txt", reserved.to_lowercase()).is_crossplatform_name(), "{reserved}");
     }
-    for invalid in hexga_io::CROSSPLATFORM_INVALID_CHARS {
+    for invalid in Path::CROSSPLATFORM_INVALID_CHARS {
         assert!(!format!("a{invalid}b").is_crossplatform_name(), "{invalid}");
     }
 }
@@ -110,7 +110,7 @@ fn valid_names_are_written() {
 #[test]
 fn a_path_too_long_is_refused() {
     let fs = FsMemory::default();
-    let max = hexga_io::CROSSPLATFORM_PATH_MAX_LEN;
+    let max = Path::CROSSPLATFORM_MAX_LEN;
     // 2 bytes for `a/`
     let longest = format!("a/{}", "b".repeat(max - 2));
     fs.write_bytes_at(&longest, b"x".as_slice()).unwrap();

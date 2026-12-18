@@ -170,8 +170,11 @@ fn a_pow_warp_is_the_formula() {
     assert_eq!(square.transform_point(center + vec2(0.5, -2.)), center + vec2(0.25, -4.));
     assert_eq!(square.transform_point(center), center);
     // From the center: only the distance changes.
-    let radial = square.with_kind(PowWarpKind::Radial);
+    let radial = square.with_kind(1.);
     assert_eq!(radial.transform_point(center + vec2(3., 4.)), center + vec2(15., 20.));
+    // In between: the distance on each axis (3 and 4) and from the center (5), mixed.
+    assert_eq!(square.transform_point(center + vec2(3., 4.)), center + vec2(9., 16.));
+    assert_eq!(square.with_kind(0.5).transform_point(center + vec2(3., 4.)), center + vec2(12., 18.));
     // The points at the radius don't move.
     let wide = square.with_radius(2.);
     assert_eq!(wide.transform_point(center + vec2(2., -2.)), center + vec2(2., -2.));

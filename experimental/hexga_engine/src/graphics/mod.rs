@@ -22,7 +22,7 @@ pub mod prelude {
     pub(crate) use hexga_engine_core::graphics::Graphics;
     pub use super::draw_ext::{
         DashDirection, DashedLine, DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTransformed, DrawTriangle,
-        DrawWith, PowWarp, PowWarpKind,
+        DrawWith, PowWarp,
     };
     pub use super::draw::Draw;
     pub use super::focus::FocusScope;

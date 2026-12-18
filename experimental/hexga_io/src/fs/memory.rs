@@ -550,6 +550,9 @@ impl Drop for MemoryFile {
 }
 
 /// The path relative to the root: `a`, `/a` and `./a` are the same. Fail if a `..` goes above the root.
+///
+/// A path of Windows is the same on every platform: `C:\a\b` is `a/b`, also on the web, where `\` is not a separator
+/// (see [`embedded_path`]).
 fn key(path: &Path) -> IoResult<PathBuf> {
     let mut key = PathBuf::new();
     for component in path.components() {
@@ -560,10 +563,33 @@ fn key(path: &Path) -> IoResult<PathBuf> {
                     return Err(NormalizeError.into());
                 }
             }
+            // On Windows, `components` already splits it.
+            #[cfg(not(windows))]
+            Component::Normal(name) if name.to_str().is_some_and(|name| name.contains('\\') || is_windows_drive(name)) => {
+                push_windows_names(&mut key, name.to_str().unwrap_or_default())?
+            }
             Component::Normal(name) => key.push(name),
         }
     }
     Ok(key)
+}
+
+/// Pushes the names of a path of Windows (`\` separated): a drive (`C:`) is the root.
+#[cfg_attr(windows, allow(dead_code))]
+fn push_windows_names(key: &mut PathBuf, path: &str) -> IoResult {
+    for name in path.split('\\') {
+        match name {
+            "" | "." => {}
+            ".." => {
+                if !key.pop() {
+                    return Err(NormalizeError.into());
+                }
+            }
+            name if is_windows_drive(name) => *key = PathBuf::new(),
+            name => key.push(name),
+        }
+    }
+    Ok(())
 }
 
 /// The path from the root, `/` separated (ex: `/dir/a.txt`).
@@ -591,6 +617,20 @@ fn now() -> Option<SystemTime> {
 mod tests {
     use super::*;
     use hexga_time::prelude::*;
+
+    #[test]
+    fn a_path_of_windows_has_its_names_on_every_platform() {
+        let mut key = PathBuf::from("web");
+        push_windows_names(&mut key, r"game\asset\..\larry.png").unwrap();
+        assert_eq!(key, Path::new("web/game/larry.png"));
+        push_windows_names(&mut key, r"D:\game\asset").unwrap();
+        assert_eq!(key, Path::new("game/asset"));
+        assert!(push_windows_names(&mut PathBuf::new(), r"..\a").is_err());
+
+        let fs = FsMemory::default();
+        fs.dyn_write_bytes_at(Path::new("/game/asset/larry.png"), Cow::Borrowed(b"larry")).unwrap();
+        assert_eq!(&*fs.dyn_read_bytes_at(Path::new(r"D:\game\asset\larry.png")).unwrap(), b"larry");
+    }
 
     #[test]
     fn free_path_never_replaces_a_file() {

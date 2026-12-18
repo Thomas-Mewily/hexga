@@ -9,18 +9,19 @@
 
 use super::*;
 
-/// How [`PowWarp`] measures the distance to its center.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
-pub enum PowWarpKind {
-    /// On each axis apart: `center + sign(d) * |d|^exponent`, for each component of `d = point - center`. The lines along the
-    /// axes stay straight, like a grid.
-    #[default]
-    Axis,
-    /// From the center: the points stay on their line from the center, and only their distance changes. The circles around the
-    /// center stay circles.
-    Radial,
-}
+// Replaced by `PowWarp::kind`, a coefficient between the two.
+// /// How [`PowWarp`] measures the distance to its center.
+// #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+// #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
+// pub enum PowWarpKind {
+//     /// On each axis apart: `center + sign(d) * |d|^exponent`, for each component of `d = point - center`. The lines along the
+//     /// axes stay straight, like a grid.
+//     #[default]
+//     Axis,
+//     /// From the center: the points stay on their line from the center, and only their distance changes. The circles around the
+//     /// center stay circles.
+//     Radial,
+// }
 
 /// A non-linear transformation of the points: `target = (point - center)^exponent + center`.
 ///
@@ -37,24 +38,32 @@ pub struct PowWarp {
     pub radius: Vec2,
     /// On each axis. `1` changes nothing.
     pub exponent: Vec2,
-    pub kind: PowWarpKind,
+    /// How the distance to the center is measured, from `0` to `1` (`0` by default):
+    ///
+    /// - `0`: on each axis apart, `center + sign(d) * |d|^exponent` for each component of `d = point - center`. The lines
+    ///   along the axes stay straight, like a grid.
+    /// - `1`: from the center. The points stay on their line from the center, and only their distance changes: the circles
+    ///   around the center stay circles.
+    /// - In between: the distance is a mix of the two (lerped).
+    pub kind: float,
 }
 impl PowWarp {
-    /// The same exponent on both axes, with a radius of 1, on each axis apart ([`PowWarpKind::Axis`]).
+    /// The same exponent on both axes, with a radius of 1, on each axis apart (a [`kind`](Self::kind) of 0).
     pub fn new(center: Vec2, exponent: float) -> Self {
         Self { center, exponent: Vec2::splat(exponent), ..___() }
     }
     pub fn with_radius(self, radius: float) -> Self {
         Self { radius: Vec2::splat(radius), ..self }
     }
-    pub fn with_kind(self, kind: PowWarpKind) -> Self {
+    /// See [`Self::kind`]: from `0` (on each axis apart) to `1` (from the center).
+    pub fn with_kind(self, kind: float) -> Self {
         Self { kind, ..self }
     }
 }
 impl Default for PowWarp {
     /// Changes nothing.
     fn default() -> Self {
-        Self { center: Vec2::ZERO, radius: Vec2::ONE, exponent: Vec2::ONE, kind: ___() }
+        Self { center: Vec2::ZERO, radius: Vec2::ONE, exponent: Vec2::ONE, kind: 0. }
     }
 }
 
@@ -67,10 +76,7 @@ impl TransformPoint<float, 2> for PowWarp {
         let normalized = vector / self.radius;
         let radial = normalized.x.hypot(normalized.y);
         let axis = |i: usize| {
-            let distance = match self.kind {
-                PowWarpKind::Axis => normalized[i].abs(),
-                PowWarpKind::Radial => radial,
-            };
+            let distance = normalized[i].abs() + (radial - normalized[i].abs()) * self.kind;
             // The center doesn't move, whatever the exponent.
             if distance == 0. { 0. } else { vector[i] * distance.powf(self.exponent[i] - 1.) }
         };
