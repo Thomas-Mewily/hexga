@@ -6,7 +6,7 @@ Use it at your own risk, and keep in mind that the API may change in future vers
 
 ## HexGa Io
 
-Io file traits abstraction to allow read/write bytes from a file, and iterating over directory.
+Io file system traits abstraction to allow read/write bytes from a file, and iterating over directory.
 
 ## Main Hexga crate
 

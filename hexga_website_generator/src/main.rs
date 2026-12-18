@@ -64,7 +64,14 @@ impl Args {
     }
 }
 
-fn main() -> Result {
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("Error: {error}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result {
     let start = std::time::Instant::now();
     let args = Args::parse()?;
     let workspace = Workspace::load()?;

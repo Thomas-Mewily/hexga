@@ -90,7 +90,7 @@ impl Default for FsMemory {
 /// Share the same memory.
 impl<FS: FileSystemDyn> Clone for FsMemory<FS> {
     fn clone(&self) -> Self {
-        Self { inner: self.inner.clone() }
+        Self { inner: self.inner.clone_handle() }
     }
 }
 impl<FS: FileSystemDyn> CloneHandle for FsMemory<FS> {}
@@ -170,7 +170,7 @@ impl<FS: FileSystemDyn> FileSystemDynWrite for FsMemory<FS> {
     fn dyn_create_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         let key = key(path)?;
         self.state_mut().set_file(&key, Bytes::from(Vec::new()))?;
-        Ok(Box::new(MemoryFile::new(self.inner.memory.clone(), key, Vec::new(), false)))
+        Ok(Box::new(MemoryFile::new(self.inner.memory.clone_handle(), key, Vec::new(), false)))
     }
     fn dyn_append_file_at(&self, path: &Path) -> IoResult<IoWriteFile> {
         let key = key(path)?;
@@ -183,7 +183,7 @@ impl<FS: FileSystemDyn> FileSystemDynWrite for FsMemory<FS> {
             }
         };
         drop(state);
-        Ok(Box::new(MemoryFile::new(self.inner.memory.clone(), key, bytes, true)))
+        Ok(Box::new(MemoryFile::new(self.inner.memory.clone_handle(), key, bytes, true)))
     }
     fn dyn_write_bytes_at(&self, path: &Path, value: Cow<'static, [u8]>) -> IoResult {
         let key = key(path)?;

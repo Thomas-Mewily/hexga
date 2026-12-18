@@ -96,7 +96,6 @@ pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path)
                 let dir = example_dir(out, krate, example);
                 std::fs::create_dir_all(&dir)?;
                 let cover = dir.join(COVER);
-                let _ = std::fs::remove_file(&cover);
 
                 let capture = match built.get(&example.src_path).and_then(|artifact| artifact.executable.as_deref()) {
                     Some(executable) => {
@@ -200,8 +199,7 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
         return Ok(());
     }
     if !Command::new("wasm-bindgen").arg("--version").stdout(Stdio::null()).status().is_ok_and(|status| status.success()) {
-        eprintln!("warning: `wasm-bindgen` was not found: the examples won't run in the browser (see `experimental/hexga_engine/how_to_compile_for_web_wasm.md`)");
-        return Ok(());
+        return Err("`wasm-bindgen` is required to build visual examples for the browser. Install it, then rerun the generator:\n\n```sh\ncargo install --locked wasm-bindgen-cli --version 0.2.125\n```\n\nTo generate screenshot-only pages instead:\n\n```sh\ncargo run -p hexga_website_generator --release -- --no-wasm\n```".into());
     }
 
     // The examples without their own `#[global_allocator]` get `AllocDebug` (see `HEXGA_GLOBAL_ALLOCATOR` in `hexga_core`),

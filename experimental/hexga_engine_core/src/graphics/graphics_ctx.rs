@@ -150,7 +150,7 @@ impl Graphics {
                 Some(target) => (target.texture().lib_wgpu_view(), target.lib_wgpu_depth_view(), target.size(), zero(), RenderTarget::FORMAT),
                 None => (window.color, window.depth, window.size, window.origin, window.format),
             };
-            let first_pass = drawn.insert(target.clone());
+            let first_pass = drawn.insert(target.clone_handle());
             let max_scissor = size.to_rect();
             let max_viewport = max_scissor.to_float();
 
@@ -238,7 +238,7 @@ impl Graphics {
             let Some(dc) = draw_calls.get(next) else {
                 break;
             };
-            target = dc.target.clone();
+            target = dc.target.clone_handle();
             clear = None;
             if let DrawGeometry::Clear(color) = dc.geometry {
                 clear = Some(color);

@@ -82,14 +82,14 @@ fn effect_shader(wgsl: ShaderStr) -> Option<Shader> {
     }
     SHADERS.with_borrow_mut(|shaders| {
         if let Some(shader) = shaders.get(&wgsl) {
-            return shader.clone();
+            return shader.clone_handle();
         }
         let shader = match Shader::wgsl(effect_source(&wgsl)) {
             Ok(shader) => Some(shader),
             Err(ShaderError::GpuNotInit) => return None,
             Err(_) => None,
         };
-        shaders.insert(wgsl, shader.clone());
+        shaders.insert(wgsl, shader.clone_handle());
         shader
     })
 }

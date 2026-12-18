@@ -50,7 +50,7 @@ cargo run -p hexga_website_generator --release -- --publish --force
 
 Building for the browser needs `wasm32-unknown-unknown` and `wasm-bindgen-cli` (see
 [`how_to_compile_for_web_wasm.md`](../experimental/hexga_engine/how_to_compile_for_web_wasm.md)). Without them, the
-visual examples only show their screenshot.
+visual examples cannot be built. Install both before generating the site, or use `--no-wasm` to generate screenshot-only pages.
 
 ## Console examples in the browser
 

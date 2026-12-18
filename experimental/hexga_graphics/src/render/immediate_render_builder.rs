@@ -310,7 +310,7 @@ impl<F: Float, const N: usize> SetOptionalSampler for ImmediateRenderBuilder<F, 
 
 impl<F: Float, const N: usize> GetOptionalTexture for ImmediateRenderBuilder<F, N> {
     fn textures(&self) -> SampledTextures {
-        self.params.textures.clone()
+        self.params.textures.each_ref().map(CloneHandle::clone_handle)
     }
 }
 /// The textures don't mark the parameters as changed: the next geometry compares them with the ones of the last draw call.
@@ -327,7 +327,7 @@ impl<F: Float, const N: usize> SetOptionalTexture for ImmediateRenderBuilder<F, 
 
 impl<F: Float, const N: usize> GetOptionalShader for ImmediateRenderBuilder<F, N> {
     fn shader(&self) -> Option<Shader> {
-        self.stacks.shader.shader.clone()
+        self.stacks.shader.shader.clone_handle()
     }
     fn shader_params(&self) -> ShaderParams {
         self.stacks.shader.params
@@ -346,7 +346,7 @@ impl<F: Float, const N: usize> SetOptionalShader for ImmediateRenderBuilder<F, N
 
 impl<F: Float, const N: usize> GetRenderTarget for ImmediateRenderBuilder<F, N> {
     fn render_target(&self) -> Option<RenderTarget> {
-        self.params.target.clone()
+        self.params.target.clone_handle()
     }
 }
 impl<F: Float, const N: usize> SetRenderTarget for ImmediateRenderBuilder<F, N> {
@@ -395,7 +395,7 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
             viewport: *stacks.viewport,
             scissor: *stacks.scissor,
             sampler: *stacks.sampler,
-            shader: shader.shader.clone(),
+            shader: shader.shader.clone_handle(),
             shader_params: shader.params,
             ..self.params.clone()
         }

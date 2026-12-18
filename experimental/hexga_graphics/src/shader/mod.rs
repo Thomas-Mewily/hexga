@@ -77,7 +77,7 @@ pub struct ShaderState {
 }
 impl GetOptionalShader for ShaderState {
     fn shader(&self) -> Option<Shader> {
-        self.shader.clone()
+        self.shader.clone_handle()
     }
     fn shader_params(&self) -> ShaderParams {
         self.params
@@ -157,7 +157,7 @@ pub trait SetOptionalShader {
 }
 impl<F: Float> GetOptionalShader for DrawParam<F> {
     fn shader(&self) -> Option<Shader> {
-        self.shader.clone()
+        self.shader.clone_handle()
     }
     fn shader_params(&self) -> ShaderParams {
         self.shader_params
@@ -190,7 +190,7 @@ pub trait ClearRenderTarget {
 }
 impl<F: Float> GetRenderTarget for DrawParam<F> {
     fn render_target(&self) -> Option<RenderTarget> {
-        self.target.clone()
+        self.target.clone_handle()
     }
 }
 /// Only changes the target: the size of the window isn't known here.

@@ -65,8 +65,6 @@ pub struct Crate {
     pub keywords: Vec<String>,
     /// From the root of the workspace, with `/`: `crates/hexga_math`.
     pub rel_dir: String,
-    /// The folder the crate is in (`crates`, `experimental`...), to group the crates.
-    pub group: String,
     pub readme: Option<String>,
     /// `website.md`: shown on the website only.
     pub website: Option<String>,
@@ -255,12 +253,6 @@ impl Crate {
     fn new(package: &Package, root: &Path) -> Result<Self> {
         let dir = package.manifest_path.parent().ok_or("a manifest has no folder")?;
         let rel_dir = relative(root, dir);
-        let group = rel_dir.split('/').next().filter(|_| rel_dir.contains('/')).unwrap_or("Crates");
-        let mut group: Vec<char> = group.replace('_', " ").chars().collect();
-        if let Some(first) = group.first_mut() {
-            *first = first.to_ascii_uppercase();
-        }
-
         let mut examples = Vec::new();
         for target in package.targets.iter().filter(|target| target.kind.iter().any(|kind| kind == "example")) {
             let source = std::fs::read_to_string(&target.src_path)?;
@@ -280,7 +272,6 @@ impl Crate {
             version: package.version.clone(),
             description: package.description.clone().unwrap_or_default(),
             keywords: package.keywords.clone(),
-            group: group.into_iter().collect(),
             readme: read_file_ignoring_case(dir, "readme.md"),
             website: read_file_ignoring_case(dir, "website.md"),
             icon: Some(dir.join("icon.png")).filter(|icon| icon.is_file()),

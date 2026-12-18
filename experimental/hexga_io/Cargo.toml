@@ -8,7 +8,7 @@ repository.workspace = true
 edition.workspace = true
 readme = "README.md"
 
-description = "io file traits abstraction to allow read/write bytes from a file, and iterating over directory"
+description = "io file system traits abstraction to allow read/write bytes from a file, and iterating over directory"
 categories = ["filesystem", "encoding"]
 
 [features]

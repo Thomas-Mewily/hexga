@@ -218,7 +218,7 @@ impl<F: Float> SetScissor for DrawParam<F> {
 }
 impl<F: Float> GetOptionalTexture for DrawParam<F> {
     fn textures(&self) -> SampledTextures {
-        self.textures.clone()
+        self.textures.each_ref().map(CloneHandle::clone_handle)
     }
 }
 impl<F: Float> SetOptionalTexture for DrawParam<F> {
@@ -383,7 +383,7 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     /// Draws with the texture inside `f`, then restores the previous texture.
     ///
     /// ```ignore
-    /// Draw.with_texture(texture.clone(), |pen| pen.geometry_indexed(&quad, &[0, 1, 2, 0, 2, 3]));
+    /// Draw.with_texture(texture.clone_handle(), |pen| pen.geometry_indexed(&quad, &[0, 1, 2, 0, 2, 3]));
     /// ```
     fn with_texture<O>(&mut self, texture: impl Into<Option<TextureSampled>>, f: impl FnOnce(&mut Self) -> O) -> O {
         let previous = self.texture();
@@ -424,7 +424,7 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     ///
     /// ```ignore
     /// let target = RenderTarget::new(vec2i(256, 256));
-    /// Draw.with_render_target(target.clone(), |pen| {
+    /// Draw.with_render_target(target.clone_handle(), |pen| {
     ///     pen.clear_target(Color::BLACK);
     ///     pen.circle(DrawCircle::new(vec2(0., 0.), 0.5, Color::RED));
     /// });

@@ -105,8 +105,8 @@ impl GpuRender {
 
     /// Creates a pipeline only when a draw uses a new combination of states.
     pub(crate) fn pipeline(&mut self, state: RenderState, shader: Option<&Shader>, format: wgpu::TextureFormat) -> RenderPipeline {
-        let shader = shader.unwrap_or(&self.default_shader).clone();
-        let key = (state, shader.clone(), format);
+        let shader = shader.unwrap_or(&self.default_shader).clone_handle();
+        let key = (state, shader.clone_handle(), format);
         if let Some(pipeline) = self.pipelines.get(&key) {
             return pipeline.clone();
         }
@@ -180,7 +180,7 @@ impl GpuRender {
     /// present.
     fn bound_textures(&self, textures: &SampledTextures, sampler: Option<Sampler>) -> BoundTextures {
         std::array::from_fn(|i| {
-            let texture = textures[i].as_ref().unwrap_or(&self.white_pixel).clone();
+            let texture = textures[i].as_ref().unwrap_or(&self.white_pixel).clone_handle();
             match sampler {
                 Some(sampler) => texture.with_sampler(sampler),
                 None => texture,

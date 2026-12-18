@@ -264,18 +264,6 @@ fn copy_command(command: &str) -> String {
     format!(r#"<div class="command"><code>{0}</code><button class="button small" data-copy="{0}">Copy</button></div>"#, escape(command))
 }
 
-/// The crates, in their groups, in the order of their first crate.
-fn groups<'a>(crates: &'a [CrateView<'a>]) -> Vec<(&'a str, Vec<&'a CrateView<'a>>)> {
-    let mut groups: Vec<(&str, Vec<&CrateView>)> = Vec::new();
-    for view in crates {
-        match groups.iter_mut().find(|(group, _)| *group == view.krate.group) {
-            Some((_, list)) => list.push(view),
-            None => groups.push((&view.krate.group, vec![view])),
-        }
-    }
-    groups
-}
-
 /// A link to a crate or an example of the website, from the page at `root` (or `None`).
 fn local_link(workspace: &Workspace, root: &str, path: &str) -> Option<String> {
     let path = path.trim_end_matches('/');
@@ -443,14 +431,14 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
     let krate = view.krate;
     let mut body = header("../", &crate_links(workspace, krate));
     body += r#"<div class="layout"><aside class="sidebar">"#;
-    for (group, list) in groups(crates) {
-        body += &format!("<h4>{}</h4><ul>", escape(group));
-        for other in list {
-            let current = if other.krate.name == krate.name { r#" class="current""# } else { "" };
-            body += &format!(r#"<li><a href="../{0}/"{current}>{0}</a></li>"#, escape(&other.krate.name));
-        }
-        body += "</ul>";
+    body += "<h4>Crates</h4><ul>";
+    let mut sidebar_crates: Vec<_> = crates.iter().collect();
+    sidebar_crates.sort_by(|a, b| b.examples.len().cmp(&a.examples.len()).then_with(|| a.krate.name.cmp(&b.krate.name)));
+    for other in sidebar_crates {
+        let current = if other.krate.name == krate.name { r#" class="current""# } else { "" };
+        body += &format!(r#"<li><a href="../{0}/"{current}>{0}</a></li>"#, escape(&other.krate.name));
     }
+    body += "</ul>";
     body += r#"</aside><main class="content">"#;
 
     // The head: what it is, where to find it.

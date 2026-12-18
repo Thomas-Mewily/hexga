@@ -152,8 +152,8 @@ where
 {
     fn clone(&self) -> Self {
         Self { source: match &self.source {
-            Source::Composite(asset) => Source::Composite(asset.clone()),
-            Source::File(asset) => Source::File(asset.clone()),
+            Source::Composite(asset) => Source::Composite(asset.clone_handle()),
+            Source::File(asset) => Source::File(asset.clone_handle()),
         }, index: self.index.clone(), value: self.value.clone(), marker: PhantomData }
     }
 }
