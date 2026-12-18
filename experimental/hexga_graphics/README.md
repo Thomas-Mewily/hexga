@@ -23,14 +23,15 @@ let shader = Shader::wgsl(SOURCE)?;
 ```
 
 For a standalone function, use `#[wgsl_shader]` on the same fragment body.
-It generates a zero-argument function returning the WGSL source:
+It keeps the Rust function for CPU calls and generates a companion source function:
 
 ```rust,ignore
 #[wgsl_shader]
 fn fragment(input: Fragment) -> GVec4 {
-    gvec4(input.uv0.x, input.uv0.y, 0.5, 1.0)
+    gvec4(input.uv0.x + input.time, input.uv0.y, 0.5, 1.0)
 }
-let shader = Shader::wgsl(fragment())?;
+let cpu_color = fragment(Fragment::new(gvec2(0.5, 0.5), GVec4::ONE, 0.0));
+let shader = Shader::wgsl(fragment_wgsl())?;
 ```
 
 The macro accepts Hexga GPU float and vector type names, simple bindings,

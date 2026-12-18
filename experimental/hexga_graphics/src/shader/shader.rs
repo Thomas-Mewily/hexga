@@ -136,12 +136,15 @@ mod tests {
 
     #[crate::wgsl_shader]
     fn fragment(input: Fragment) -> GVec4 {
-        gvec4(input.uv0.x, input.uv0.y, 0.5, 1.0)
+        let wave: Gfloat = (input.uv0.x + input.time).pow_sin(2.0);
+        gvec4(wave, input.uv0.y, 0.5, 1.0)
     }
 
     #[test]
     fn attribute_shader_compiles_as_wgsl() {
-        Shader::compile(ShaderLanguage::Wgsl, fragment()).expect("attribute shader should compile as WGSL");
+        let cpu_color = fragment(Fragment::new(gvec2(0.5, 0.5), GVec4::ONE, 0.0));
+        assert_eq!(cpu_color.z, 0.5);
+        Shader::compile(ShaderLanguage::Wgsl, fragment_wgsl()).expect("attribute shader should compile as WGSL");
     }
 
     #[test]
