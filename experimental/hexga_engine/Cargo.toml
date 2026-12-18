@@ -179,6 +179,10 @@ name = "edge_detect"
 path = "examples/shader_effect/edge_detect.rs"
 
 [[example]]
+name = "effect_stack"
+path = "examples/shader_effect/effect_stack.rs"
+
+[[example]]
 name = "film_grain"
 path = "examples/shader_effect/film_grain.rs"
 

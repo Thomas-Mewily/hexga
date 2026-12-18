@@ -33,8 +33,8 @@
   <div class="controls">
     <label>Format <select id="format"><option value="">All</option></select></label>
     <label>Show <select id="kind"><option value="" selected>All the gpu textures</option><option value="atlas">The pages of the atlases</option><option value="own">The textures not in an atlas</option></select></label>
-    <label><input type="checkbox" id="rects" checked> Places of the textures</label>
     <label><input type="checkbox" id="pixels" checked> Pixels</label>
+    <label title="The rectangle of each texture in its page. Always shown while the pixels are not known"><input type="checkbox" id="rects"> Places of the textures</label>
     <label>Size <select id="scale"><option value="256">Small</option><option value="512" selected>Medium</option><option value="1024">Large</option></select></label>
     <button id="reload" title="Read the pixels of the pages again" hidden>Reload pixels</button>
     <span class="help">Hover: a texture · Click: zoom · The places include the margin of 1 pixel of each texture</span>
@@ -173,7 +173,8 @@ function render() {
       ctx.imageSmoothingEnabled = scale < 1;
       const image = showPixels.checked ? pixels.get(page.id) : null;
       if (image) ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      if (!showRects.checked || !page.atlased) return;
+      // Without pixels, the places are all there is to see.
+      if (!page.atlased || (!showRects.checked && image)) return;
       ctx.lineWidth = 1;
       for (const [x, y, w, h] of page.textures) {
         // y goes up in the places, down on the canvas.

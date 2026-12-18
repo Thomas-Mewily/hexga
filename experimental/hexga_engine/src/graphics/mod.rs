@@ -14,6 +14,9 @@ pub use focus::*;
 mod shader_scope;
 pub use shader_scope::*;
 
+mod effect_stack;
+pub use effect_stack::*;
+
 mod ui_number;
 pub use ui_number::*;
 pub use hexga_engine_core::graphics::{RectUi, RectUiOf, UiConvert, UiNumber, UiScale, VecUi, VecUiOf};
@@ -30,6 +33,7 @@ pub mod prelude {
     pub use super::draw::Draw;
     pub use super::focus::FocusScope;
     pub use super::shader_scope::ShaderScope;
+    pub use super::effect_stack::EffectStack;
     pub use super::traits::*;
     pub use hexga_engine_core::graphics::{RectUi, RectUiOf, UiNumber, UiScale, VecUi, VecUiOf};
     pub use hexga_graphics::prelude::*;
