@@ -1,0 +1,6 @@
+{
+  "status": "failure",
+  "exit_code": 101,
+  "output": "\nthread 'main' (27408) panicked at crates\\hexga_generational\\examples\\3_array_vec.rs:21:14:\nArrayVec is at full capacity\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+  "seconds": 0.1211277
+}

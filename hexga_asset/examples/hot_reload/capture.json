@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[start]  hello / bye\n[edit]   hello / bye (not reloaded yet)\n[asset]  hi / bye\n[type]   hey / see you\n[all]    hey / goodbye\n[unsave] hey (dirty: false)\n[error]  goodbye (kept), error: Os { code: 2, kind: NotFound, message: \"Le fichier spécifié est introuvable.\" } at \"_tmp/hot_reload\\\\farewell.txt\"",
+  "seconds": 0.1861081
+}

@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Loaded 858 mappings.\nCPU shader sample: (0.5849208, 0.9426034, 0.7, 1.0)\nscreenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_engine\\examples\\rust_wgsl\\cover.png",
+  "seconds": 10.2346184
+}

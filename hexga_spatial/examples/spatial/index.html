@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spatial · hexga_spatial · Hexga</title>
+<meta name="description" content="Entities with a rectangle: Spatial for the ones that don&#39;t move, Spatial for the ones that move often.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="spatial · hexga_spatial · Hexga">
+<meta property="og:description" content="Entities with a rectangle: Spatial for the ones that don&#39;t move, Spatial for the ones that move often.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/spatial/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/spatial/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f30d0aa0">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_spatial</a><span>/</span><select id="example-select" aria-label="Example"><option value="grid">grid</option><option value="infinite_grid">infinite_grid</option><option value="spatial" selected>spatial</option><option value="visual_int_float">visual_int_float</option><option value="visual_layers">visual_layers</option><option value="visual_no_overlap">visual_no_overlap</option><option value="visual_platformer">visual_platformer</option><option value="visual_shapes">visual_shapes</option><option value="visual_spatial">visual_spatial</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions"><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/spatial.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="infinite_grid" aria-label="Go to the previous example: infinite_grid"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: infinite_grid</span></button><button class="button reveal nav-example" id="next-example" data-example="visual_int_float" aria-label="Go to the next example: visual_int_float"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: visual_int_float</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>Entities with a rectangle: <code>Spatial</code> for the ones that don't move, <code>Spatial</code> for the ones that move often.</p>
+<p><code>cargo run -p hexga_spatial --example spatial</code></p>
+</div><div class="command"><code>cargo run -p hexga_spatial --example spatial</code><button class="button small" data-copy="cargo run -p hexga_spatial --example spatial">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/spatial.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! Entities with a rectangle: `Spatial` for the ones that don&#39;t move, `Spatial` for the ones that move often.
+//!
+//! `cargo run -p hexga_spatial --example spatial`
+use hexga_core::prelude::*;
+use hexga_math::prelude::*;
+use hexga_spatial::prelude::*;
+use hexga_spatial::SpatialNearestSearch;
+
+/// Works with every spatial data structure, grids included.
+fn count_in&lt;S, K, V, H&gt;(spatial: &amp;S, rect: Rect2) -&gt; usize
+where
+    S: ISpatialGetView&lt;K, V, H, float, 2&gt;,
+    K: SpatialKey,
+    H: SpatialHitbox&lt;float, 2&gt;,
+{
+    let mut view = spatial.view();
+    view.crop(rect);
+    // Only counted: the order doesn&#39;t matter.
+    view.iter_non_determinist().count()
+}
+
+fn main() {
+    // The walls of the level: they never move.
+    let mut walls = Spatial2::&lt;String&gt;::new();
+    walls.insert(rect2(10., -5., 1., 10.), &quot;east wall&quot;.to_owned());
+    walls.insert(rect2(-11., -5., 1., 10.), &quot;west wall&quot;.to_owned());
+    walls.insert(rect2(-10., 4., 20., 1.), &quot;roof&quot;.to_owned());
+
+    // Bullets, with their velocity as value. They move every frame.
+    let mut bullets = Spatial2::&lt;Vec2&gt;::new();
+    for (i, velocity) in [vec2(12., 0.), vec2(-8., 1.), vec2(3., 9.), vec2(0.5, 0.)].into_iter().enumerate() {
+        bullets.insert(rect2(0., i as float * 0.5, 0.2, 0.2), velocity);
+    }
+    let level = rect2(-11., -5., 22., 10.);
+    println!(&quot;in the level: {} walls, {} bullets&quot;, count_in(&amp;walls, level), count_in(&amp;bullets, level));
+
+    let dt: float = 1. / 60.;
+    for frame in 1..=180 {
+        // One bullet at a time: a bullet whose rectangle changed is moved in the index when its entry is dropped.
+        bullets.for_each_move(|mut bullet| {
+            let pos = bullet.pos() + *bullet.value() * dt;
+            bullet.set_pos(pos);
+        });
+
+        // A bullet touching a wall is removed.
+        // Sorted by key: the same hits, in the same order, at every run.
+        let hits: Vec&lt;_&gt; = bullets.view().iter()
+            .filter_map(|bullet| {
+                let mut view = walls.view();
+                view.crop(bullet.bounding_box());
+                view.iter().next().map(|wall| (bullet.key(), wall.value().to_owned()))
+            })
+            .collect();
+        for (id, wall) in hits {
+            let bullet = bullets.remove(id).unwrap();
+            println!(&quot;frame {frame:3}: a bullet hit the {wall} at {:?}&quot;, bullet.rect.pos);
+        }
+    }
+    println!(&quot;still flying: {:?}&quot;, bullets.view().iter().map(|bullet| bullet.bounding_box().pos).collect::&lt;Vec&lt;_&gt;&gt;());
+
+    // Many nearest searches: one buffer, so its allocations are reused.
+    let mut buffer = SpatialNearestSearch::default();
+    for from in [vec2(-10., 0.), vec2(10., 0.)] {
+        if let Some(wall) = walls.view().iter_nearest_in(&amp;mut buffer, SpatialNearest::new(from)).next() {
+            println!(&quot;the wall nearest to {from:?}: {}&quot;, wall.value());
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_core::prelude::*;
+use hexga_math::prelude::*;
+use hexga_spatial::prelude::*;
+use hexga_spatial::SpatialNearestSearch;
+
+/// Works with every spatial data structure, grids included.
+fn count_in&lt;S, K, V, H&gt;(spatial: &amp;S, rect: Rect2) -&gt; usize
+where
+    S: ISpatialGetView&lt;K, V, H, float, 2&gt;,
+    K: SpatialKey,
+    H: SpatialHitbox&lt;float, 2&gt;,
+{
+    let mut view = spatial.view();
+    view.crop(rect);
+    // Only counted: the order doesn&#39;t matter.
+    view.iter_non_determinist().count()
+}
+
+fn main() {
+    // The walls of the level: they never move.
+    let mut walls = Spatial2::&lt;String&gt;::new();
+    walls.insert(rect2(10., -5., 1., 10.), &quot;east wall&quot;.to_owned());
+    walls.insert(rect2(-11., -5., 1., 10.), &quot;west wall&quot;.to_owned());
+    walls.insert(rect2(-10., 4., 20., 1.), &quot;roof&quot;.to_owned());
+
+    // Bullets, with their velocity as value. They move every frame.
+    let mut bullets = Spatial2::&lt;Vec2&gt;::new();
+    for (i, velocity) in [vec2(12., 0.), vec2(-8., 1.), vec2(3., 9.), vec2(0.5, 0.)].into_iter().enumerate() {
+        bullets.insert(rect2(0., i as float * 0.5, 0.2, 0.2), velocity);
+    }
+    let level = rect2(-11., -5., 22., 10.);
+    println!(&quot;in the level: {} walls, {} bullets&quot;, count_in(&amp;walls, level), count_in(&amp;bullets, level));
+
+    let dt: float = 1. / 60.;
+    for frame in 1..=180 {
+        // One bullet at a time: a bullet whose rectangle changed is moved in the index when its entry is dropped.
+        bullets.for_each_move(|mut bullet| {
+            let pos = bullet.pos() + *bullet.value() * dt;
+            bullet.set_pos(pos);
+        });
+
+        // A bullet touching a wall is removed.
+        // Sorted by key: the same hits, in the same order, at every run.
+        let hits: Vec&lt;_&gt; = bullets.view().iter()
+            .filter_map(|bullet| {
+                let mut view = walls.view();
+                view.crop(bullet.bounding_box());
+                view.iter().next().map(|wall| (bullet.key(), wall.value().to_owned()))
+            })
+            .collect();
+        for (id, wall) in hits {
+            let bullet = bullets.remove(id).unwrap();
+            println!(&quot;frame {frame:3}: a bullet hit the {wall} at {:?}&quot;, bullet.rect.pos);
+        }
+    }
+    println!(&quot;still flying: {:?}&quot;, bullets.view().iter().map(|bullet| bullet.bounding_box().pos).collect::&lt;Vec&lt;_&gt;&gt;());
+
+    // Many nearest searches: one buffer, so its allocations are reused.
+    let mut buffer = SpatialNearestSearch::default();
+    for from in [vec2(-10., 0.), vec2(10., 0.)] {
+        if let Some(wall) = walls.view().iter_nearest_in(&amp;mut buffer, SpatialNearest::new(from)).next() {
+            println!(&quot;the wall nearest to {from:?}: {}&quot;, wall.value());
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="console"><div class="console-head"><span>Console output</span><span>Finished in 0.1s</span></div><pre>in the level: 3 walls, 4 bullets
+frame  19: a bullet hit the roof at (0.95000017, 3.850001)
+frame  50: a bullet hit the east wall at (9.999995, 0.0)
+frame  76: a bullet hit the west wall at (-10.133329, 1.7666655)
+still flying: [(1.4999989, 1.5)]
+the wall nearest to (-10.0, 0.0): west wall
+the wall nearest to (10.0, 0.0): east wall</pre></div></section></main>
+<script src="../../../search-index.js?v=f30d0aa0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f30d0aa0"></script>
+</body>
+</html>

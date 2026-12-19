@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[experimental\\hexga_arena\\examples\\ub.rs:5:5] &arena = Arena {\n    used: 0,\n    capacity: 16384,\n    used %: 0.0%,\n    nb_entry: 1,\n}\n[experimental\\hexga_arena\\examples\\ub.rs:9:5] &a = 10\n[experimental\\hexga_arena\\examples\\ub.rs:10:5] &b = 20\n[experimental\\hexga_arena\\examples\\ub.rs:13:5] &a = -1678638768",
+  "seconds": 0.1822421
+}

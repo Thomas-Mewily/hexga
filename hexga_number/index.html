@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_number · Hexga</title>
+<meta name="description" content="Basic trait and constant for number, and the macro map_on! for number, integer, float... !">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_number · Hexga">
+<meta property="og:description" content="Basic trait and constant for number, and the macro map_on! for number, integer, float... !">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_number/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_number/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f30d0aa0">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_number">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_number">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/crates/hexga_number">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/" class="current">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation2/">hexga_animation2</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><h1>hexga_number  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="4456 lines of Rust code, without the blank lines and the comments">4.5K LoC</span></span></h1><p class="lead">Basic trait and constant for number, and the macro map_on! for number, integer, float... !</p>
+<div class="crate-get"><div class="command"><code>cargo add hexga_number</code><button class="button small" data-copy="cargo add hexga_number">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_number" target="_blank" rel="noopener" title="The documentation of hexga_number on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_number" target="_blank" rel="noopener" title="hexga_number on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="math" style="--hue: 340" title="The other crates tagged math">math<span class="count">3</span></button><button class="tag" type="button" data-tag="number" style="--hue: 250" title="The other crates tagged number">number<span class="count">2</span></button></div><div class="tag-panel" data-tag-panel="math" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">math</span></span><a href="../?tag=math">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_math/"><b>hexga_math</b><span class="loc" title="8994 lines of Rust code, without the blank lines and the comments">9.0K LoC</span><span class="description">Math related crate that define number and casting, and support array programming...</span></a><a class="tag-crate" href="../hexga_spatial/"><b>hexga_spatial</b><span class="loc" title="18393 lines of Rust code, without the blank lines and the comments">18K LoC</span><span class="description">Spatial containers like N-dimensional grids, with a customizable memory layout, formatting and encoding</span></a><a class="tag-crate" href="../hexga_typedef/"><b>hexga_typedef</b><span class="loc" title="105 lines of Rust code, without the blank lines and the comments">105 LoC</span><span class="description">Provide a common typedef for `float`, `int` and `uint`. The precision can be changed with feature flags and can be easily shared across multiple crates.</span></a></div></div><div class="tag-panel" data-tag-panel="number" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">number</span></span><a href="../?tag=number">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_math/"><b>hexga_math</b><span class="loc" title="8994 lines of Rust code, without the blank lines and the comments">9.0K LoC</span><span class="description">Math related crate that define number and casting, and support array programming...</span></a><a class="tag-crate" href="../hexga_typedef/"><b>hexga_typedef</b><span class="loc" title="105 lines of Rust code, without the blank lines and the comments">105 LoC</span><span class="description">Provide a common typedef for `float`, `int` and `uint`. The precision can be changed with feature flags and can be easily shared across multiple crates.</span></a></div></div></div><nav class="tabs"><a href="#examples">Examples (1)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=cast"><pre class="thumb thumb-console">[crates\hexga_number\examples\cast.rs:18:5] cast::&lt;_, u8&gt;(-1f32) = 0
+[crates\hexga_number\examples\cast.rs:19:5] cast::&lt;_, u8&gt;(-0.5f32) = 0
+[crates\hexga_number\examples\cast.rs:20:5] cast::&lt;_, u8&gt;(0f32) = 0
+[crates\hexga_number\examples\cast.rs:21:5] cast::&lt;_, u8&gt;(0.5f32) = 0
+[crates\hexga_number\examples\cast.rs:22:5] cast::&lt;_, u8&gt;(1f32) = 1</pre><div class="card-body"><h3>cast</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><h2>HexGa Number</h2>
+<p>Provide basic number functionality, like</p>
+<ul>
+<li>
+<p>Some constant in trait : <code>Zero</code> <code>One</code> <code>Half</code>, <code>MaxValue</code>, <code>MinValue</code>, <code>NaNValue</code>,</p>
+</li>
+<li>
+<p>Some trait that regroup multiple operation :</p>
+<ul>
+<li>
+<p>Type of operations</p>
+<ul>
+<li><code>BitArithmetic</code> : For every type that support bit based operation (and <code>&amp;</code>, or <code>|</code>, xor <code>^</code>, not <code>!</code>, shift <code>&lt;&lt;</code> / <code>&gt;&gt;</code>...).</li>
+<li><code>UnitArithmetic</code> : +, -, 0</li>
+<li><code>NumberArithmetic</code> : +, -, *, /, %, 0 - <code>ArithmeticNegative</code> : same as NumberArithmetic + Neg operator,</li>
+<li><code>Number</code> : +, -, *, /, %, 0, 1, ==, &gt;=, min val, max val,</li>
+<li><code>NumberNegative</code> same as Number + Neg operator,</li>
+</ul>
+</li>
+<li>
+<p>Float and Int related : <code>Floating</code>, <code>Integer</code>, <code>IntegerUnsigned</code>, <code>IntegerSigned</code></p>
+</li>
+</ul>
+</li>
+<li>
+<p>Useful macro : <code>map_on_integer</code>, <code>map_on_integer_unsigned</code>, <code>map_on_integer_signed</code>, <code>map_on_float</code>, <code>map_on_number</code></p>
+</li>
+</ul>
+<h2>Example using a map_on! macro</h2>
+<pre><code class="language-rust"># use hexga_number::map_on_number;
+/// Define the `0` representation : The absorbing element of the multiplication such that `x * X::ZERO = X::ZERO`
+pub trait Zero : Sized
+{
+    /// The absorbing element of the multiplication such that `x * X::ZERO = X::ZERO`
+    const ZERO : Self;
+}
+
+map_on_number!(
+    ($name:ident) =&gt;
+    {
+        impl Zero for $name
+        {
+            const ZERO : Self = 0 as Self;
+        }
+    }
+);
+// and tada! Zero is now implemented for : (`i8`, `i16`, `i32`, `i64`, `isize`) + (`u8`, `u16`, `u32`, `u64`, `usize`) + (`f32`, `f64`)
+</code></pre>
+<h2>Main Hexga crate</h2>
+<p>Check <code>hexga</code> : <a href="https://crates.io/crates/hexga">https://crates.io/crates/hexga</a> if you are interested in a quick start, it regroup multiple hexga crates.</p>
+</section><section id="relations"><h2>Relations</h2><h3>Uses <span class="count">2</span></h3><p class="muted">The crates of Hexga it depends on.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_core/"><span><b>hexga_core</b></span><span class="loc" title="7778 lines of Rust code, without the blank lines and the comments">7.8K LoC</span><span class="description">Basic set of functionalities common to all hexga crate</span></a><a class="tag-crate" href="../hexga_map_on/" style="--hue: 215"><span><b>hexga_map_on</b></span><span class="loc" title="515 lines of Rust code, without the blank lines and the comments">515 LoC</span><span class="description">Define the map_on! macro that can be used to impl a lot of trait quickly using macros.</span></a></div><h3>Used by <span class="count">7</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_bit_set/" style="--hue: 250"><span><b>hexga_bit_set</b></span><span class="loc" title="785 lines of Rust code, without the blank lines and the comments">785 LoC</span><span class="description">Collections for bit oriented data like BitSet, BitArray</span></a><a class="tag-crate" href="../hexga_easing/" style="--hue: 0"><span><b>hexga_easing</b></span><span class="loc" title="748 lines of Rust code, without the blank lines and the comments">748 LoC</span><span class="description">Easing functions (quad, cubic, elastic, bounce...), generic over the float, and an Easing enum to store them</span></a><a class="tag-crate" href="../hexga_generational/" style="--hue: 45"><span><b>hexga_generational</b></span><span class="loc" title="5583 lines of Rust code, without the blank lines and the comments">5.6K LoC</span><span class="description">GenVec, ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.</span></a><a class="tag-crate" href="../hexga_math/" style="--hue: 340"><span><b>hexga_math</b></span><span class="loc" title="8994 lines of Rust code, without the blank lines and the comments">9.0K LoC</span><span class="description">Math related crate that define number and casting, and support array programming...</span></a><a class="tag-crate" href="../hexga_time/" style="--hue: 140"><span><b>hexga_time</b></span><span class="loc" title="650 lines of Rust code, without the blank lines and the comments">650 LoC</span><span class="description">Time and duration unit type, with conversion to seconds, minutes, days...</span></a><a class="tag-crate" href="../hexga_animation_core/" style="--hue: 285"><span><b>hexga_animation_core</b></span><span class="loc" title="942 lines of Rust code, without the blank lines and the comments">942 LoC</span><span class="description">Animations of any value: keyframes, interpolation and players. No rendering: see hexga_animation</span></a><a class="tag-crate" href="../hexga_calendar/" style="--hue: 215"><span><b>hexga_calendar</b></span><span class="loc" title="981 lines of Rust code, without the blank lines and the comments">981 LoC</span><span class="description">A Calendar singleton: the local date and time, and named periods (xmas, night, weekend...) to check them</span></a></div><p><a href="../?graph=hexga_number#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-19 from <a href="https://github.com/Thomas-Mewily/hexga/commit/94a39035343f490d1c9b80969f324eac8513f1c9"><code>94a39035</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f30d0aa0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f30d0aa0"></script>
+</body>
+</html>

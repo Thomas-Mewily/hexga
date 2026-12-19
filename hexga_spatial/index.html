@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_spatial · Hexga</title>
+<meta name="description" content="Spatial containers like N-dimensional grids, with a customizable memory layout, formatting and encoding">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_spatial · Hexga">
+<meta property="og:description" content="Spatial containers like N-dimensional grids, with a customizable memory layout, formatting and encoding">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_spatial/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_spatial/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_int_float/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_int_float/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f30d0aa0">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_spatial">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_spatial">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/crates/hexga_spatial">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/" class="current">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation2/">hexga_animation2</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><h1>hexga_spatial  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="18393 lines of Rust code, without the blank lines and the comments">18K LoC</span></span></h1><p class="lead">Spatial containers like N-dimensional grids, with a customizable memory layout, formatting and encoding</p>
+<div class="crate-get"><div class="command"><code>cargo add hexga_spatial</code><button class="button small" data-copy="cargo add hexga_spatial">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_spatial" target="_blank" rel="noopener" title="The documentation of hexga_spatial on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_spatial" target="_blank" rel="noopener" title="hexga_spatial on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="grid" style="--hue: 25" title="The other crates tagged grid">grid<span class="count">0</span></button><button class="tag" type="button" data-tag="spatial" style="--hue: 90" title="The other crates tagged spatial">spatial<span class="count">0</span></button><button class="tag" type="button" data-tag="math" style="--hue: 340" title="The other crates tagged math">math<span class="count">3</span></button></div><div class="tag-panel" data-tag-panel="grid" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">grid</span></span><a href="../?tag=grid">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="spatial" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">spatial</span></span><a href="../?tag=spatial">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="math" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">math</span></span><a href="../?tag=math">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_math/"><b>hexga_math</b><span class="loc" title="8994 lines of Rust code, without the blank lines and the comments">9.0K LoC</span><span class="description">Math related crate that define number and casting, and support array programming...</span></a><a class="tag-crate" href="../hexga_number/"><b>hexga_number</b><span class="loc" title="4456 lines of Rust code, without the blank lines and the comments">4.5K LoC</span><span class="description">Basic trait and constant for number, and the macro map_on! for number, integer, float... !</span></a><a class="tag-crate" href="../hexga_typedef/"><b>hexga_typedef</b><span class="loc" title="105 lines of Rust code, without the blank lines and the comments">105 LoC</span><span class="description">Provide a common typedef for `float`, `int` and `uint`. The precision can be changed with feature flags and can be easily shared across multiple crates.</span></a></div></div></div><nav class="tabs"><a href="#examples">Examples (9)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=grid"><pre class="thumb thumb-console">
+# # # # # # # # # # 
+# . . . . . . . . # 
+# . @ . . . . . . # 
+# . . . . . . . . # 
+# # # # # # # # # # 
+size: (10, 5)
+
+walls around the player: 13
+
+# # # # # # # # # # 
+# . . . . . . . . # 
+# . @ . . ~ ~ ~ . # 
+# . . . . ~ ~ ~ . # </pre><div class="card-body"><h3>grid</h3><p>A dense grid: a value for each cell of its rectangle.</p><div class="meta"><span class="badge console">Console</span></div></div></a><a class="card" href="#example=infinite_grid"><pre class="thumb thumb-console">11 values, bounding box: Some(((-4, -300), (1000005, 303)))
+
+  = = = = = = = = =   
+                      
+          @     o     
+                      
+size: (11, 4)
+
+
+  @ = = = = = = = =   
+                      
+          =     o     
+                      
+size: (11, 4)</pre><div class="card-body"><h3>infinite_grid</h3><p>An infinite grid: a value at any position, stored with the storage chosen by a zero sized marker.</p><div class="meta"><span class="badge console">Console</span></div></div></a><a class="card" href="#example=spatial"><pre class="thumb thumb-console">in the level: 3 walls, 4 bullets
+frame  19: a bullet hit the roof at (0.95000017, 3.850001)
+frame  50: a bullet hit the east wall at (9.999995, 0.0)
+frame  76: a bullet hit the west wall at (-10.133329, 1.7666655)
+still flying: [(1.4999989, 1.5)]
+the wall nearest to (-10.0, 0.0): west wall
+the wall nearest to (10.0, 0.0): east wall</pre><div class="card-body"><h3>spatial</h3><p>Entities with a rectangle: Spatial for the ones that don&#39;t move, Spatial for the ones that move often.</p><div class="meta"><span class="badge console">Console</span></div></div></a><a class="card" href="#example=visual_int_float"><img class="thumb" src="examples/visual_int_float/cover.png" alt="" loading="lazy"><div class="card-body"><h3>visual_int_float</h3><p>Integer tiles and float entities, each one with its own acceleration, seen as one spatial: SpatialIntFloatWorld.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=visual_layers"><img class="thumb" src="examples/visual_layers/cover.png" alt="" loading="lazy"><div class="card-body"><h3>visual_layers</h3><p>Several spatials seen as one: SpatialLayers. Each layer has its own acceleration structure, and stays usable on its own.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=visual_no_overlap"><img class="thumb" src="examples/visual_no_overlap/cover.png" alt="" loading="lazy"><div class="card-body"><h3>visual_no_overlap</h3><p>Squares that can&#39;t overlap: a SpatialWorld whose policy refuses every move onto another square (SpatialPolicyNoOverlap), and counts the moves itself.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=visual_platformer"><img class="thumb" src="examples/visual_platformer/cover.png" alt="" loading="lazy"><div class="card-body"><h3>visual_platformer</h3><p>A platformer without player: entities inside entities, where each one is placed relatively to its parent.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=visual_shapes"><img class="thumb" src="examples/visual_shapes/cover.png" alt="" loading="lazy"><div class="card-body"><h3>visual_shapes</h3><p>The distance between the Shapes: 3 points, 3 rectangles, 3 ellipses (circles at first) and 3 lines (a segment, a ray and a line, with a thickness that can differ at its two ends), of 3 different sizes.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=visual_spatial"><img class="thumb" src="examples/visual_spatial/cover.png" alt="" loading="lazy"><div class="card-body"><h3>visual_spatial</h3><p>Compares the accelerations of a Spatial (SpatialAcceleration): walls, and rectangles bouncing on the walls and on each other.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><p>🚧 <strong>Warning: Experimental Crate!</strong> 🚧</p>
+<p>This crate is currently in <strong>beta</strong> and <strong>experimental</strong>.
+It is subject to <strong>breaking changes</strong> in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.</p>
+<h1>HexGa Spatial</h1>
+<p>Spatial containers in N dimensions (2d, 3d, 4d, ... nd):</p>
+<ul>
+<li><code>Grid</code>: a value for each cell of a rectangle, stored in a vector.</li>
+<li><code>InfiniteGrid</code>: a value at any position (an empty position has none), stored in chunks by default
+(<code>InfiniteStorageChunk</code>, <code>InfiniteStorageHashMap</code>, <code>InfiniteStorageSpanningFromOrigin</code>).</li>
+<li><code>Spatial</code>: entities (a rectangle and a value) with an id, quickly found in a rectangle.</li>
+<li><code>SpatialLayers</code> (or <code>SpatialLayersOf</code> with any container: a <code>Vec</code>, an array, a <code>HashMap</code>...): several spatials seen as one.</li>
+<li><code>SpatialIntFloat</code>: a spatial with integer coordinates and one with float coordinates, seen as one.</li>
+</ul>
+<p>They share the same interface: a query is a view, cropped to a rectangle (<code>Crop</code>), then iterated (<code>IntoIterator</code>).
+<code>ISpatialGetView</code> gives a read only view, <code>ISpatialGetViewMut</code> a view whose values can change, and <code>ISpatialGetViewMove</code>
+(the entities only, a grid cell can't move) a view whose hitboxes can change too: a moved entity is updated in the index
+when its entry is dropped. A value comes as a <code>SpatialEntry</code>: its key (a position, an id), its hitbox, its bounding box, and the value.
+See the examples: <code>cargo run -p hexga_spatial --example grid</code> (or <code>infinite_grid</code>, <code>spatial</code>), and the ones with a window:
+<code>visual_spatial</code>, <code>visual_layers</code>, <code>visual_int_float</code>, <code>visual_platformer</code> (spatials inside spatials)...</p>
+<pre><code class="language-rust">use hexga_math::prelude::*;
+use hexga_spatial::prelude::*;
+
+let grid = Grid2::from_fn(vec2i(3, 2), |p| p.x + 10 * p.y);
+assert_eq!(grid[vec2i(2, 1)], 12);
+
+// The common functions of `hexga_math` (`min`, `max`, `abs`, `clamp`...) work on grids, component wise
+let max = grid.max(Grid2::new_uniform(vec2i(3, 2), 11));
+assert_eq!(max[vec2i(0, 0)], 11);
+assert_eq!(max[vec2i(2, 1)], 12);
+</code></pre>
+<p>A grid implements the <code>Map</code> / <code>MapInto</code> / <code>MapZip</code> / <code>MapZipInto</code> traits of <code>hexga_math</code>,
+so the same common functions work on grids, vectors, colors...</p>
+<h2>Quick start with the prelude</h2>
+<ul>
+<li><code>Grid1</code>, <code>Grid2</code>, <code>Grid3</code> and <code>Grid4</code> (or <code>Grid&lt;T, N&gt;</code>) are indexed by vectors of <code>int</code> (<code>Vec2i</code>, <code>Vec3i</code>...) by default.</li>
+</ul>
+<h2>More advanced type</h2>
+<p>If you need more control, the grid has a more generic base type: <code>GridOf&lt;T, Idx, N, B, F, S, A&gt;</code>.</p>
+<ul>
+<li><code>Idx</code>: the indexing precision (<code>int</code> for <code>Grid</code>).</li>
+<li><code>A</code>: the allocator.</li>
+</ul>
+<p>The memory layout, the formatting and the encoding are customizable with zero-sized marker types, that are not stored:</p>
+<ul>
+<li><code>B</code>: the bijection between a position and the index of its value in memory (<code>BijectionVectorToUsize</code> by default, <code>RowMajorYDown</code> for images).</li>
+<li><code>F</code>: how the grid is formatted (<code>Debug</code>, <code>Display</code>...).</li>
+<li><code>S</code>: how the grid is serialized, saved and loaded.</li>
+</ul>
+<h2>Main Hexga crate</h2>
+<p>Check <code>hexga</code> : <a href="https://crates.io/crates/hexga">https://crates.io/crates/hexga</a> if you are interested in a quick start, it regroup multiple hexga crates.</p>
+</section><section id="relations"><h2>Relations</h2><h3>Uses <span class="count">7</span></h3><p class="muted">The crates of Hexga it depends on.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_bit_set/" style="--hue: 250"><span><b>hexga_bit_set</b></span><span class="loc" title="785 lines of Rust code, without the blank lines and the comments">785 LoC</span><span class="description">Collections for bit oriented data like BitSet, BitArray</span></a><a class="tag-crate" href="../hexga_compress/" style="--hue: 45"><span><b>hexga_compress</b></span><span class="loc" title="669 lines of Rust code, without the blank lines and the comments">669 LoC</span><span class="description">Serde strategies to serialize a slice: as is, or indexed with a palette of its unique values</span></a><a class="tag-crate" href="../hexga_core/"><span><b>hexga_core</b></span><span class="loc" title="7778 lines of Rust code, without the blank lines and the comments">7.8K LoC</span><span class="description">Basic set of functionalities common to all hexga crate</span></a><a class="tag-crate" href="../hexga_encoding/" style="--hue: 250"><span><b>hexga_encoding</b></span><span class="loc" title="2998 lines of Rust code, without the blank lines and the comments">3.0K LoC</span><span class="description">Encoding and I/O abstraction for loading, saving, and converting data with custom extensions and media types, with optional Serde integration.</span></a><a class="tag-crate" href="../hexga_generational/" style="--hue: 45"><span><b>hexga_generational</b></span><span class="loc" title="5583 lines of Rust code, without the blank lines and the comments">5.6K LoC</span><span class="description">GenVec, ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.</span></a><a class="tag-crate" href="../hexga_math/" style="--hue: 340"><span><b>hexga_math</b></span><span class="loc" title="8994 lines of Rust code, without the blank lines and the comments">9.0K LoC</span><span class="description">Math related crate that define number and casting, and support array programming...</span></a><a class="tag-crate" href="../hexga_utils/"><span><b>hexga_utils</b></span><span class="loc" title="4807 lines of Rust code, without the blank lines and the comments">4.8K LoC</span><span class="description">miscellaneous stuff, when somethings will be too big it will be on a separate crate</span></a></div><h3>Used by <span class="count">5</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga/"><span><b>hexga</b></span><span class="loc" title="291 lines of Rust code, without the blank lines and the comments">291 LoC</span><span class="description">include all other console hexga crate in one !</span></a><a class="tag-crate" href="../hexga_animation/" style="--hue: 250"><span><b>hexga_animation</b></span><span class="loc" title="2272 lines of Rust code, without the blank lines and the comments">2.3K LoC</span><span class="description">Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder</span></a><a class="tag-crate" href="../hexga_animation2/" style="--hue: 250"><span><b>hexga_animation2</b></span><span class="loc" title="21 lines of Rust code, without the blank lines and the comments">21 LoC</span><span class="description">Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder</span></a><a class="tag-crate" href="../hexga_event_loop/" style="--hue: 45"><span><b>hexga_event_loop</b></span><span class="loc" title="6849 lines of Rust code, without the blank lines and the comments">6.8K LoC</span><span class="description">winit crate wrapper to handle the event loop</span></a><a class="tag-crate" href="../hexga_image/" style="--hue: 250"><span><b>hexga_image</b></span><span class="loc" title="2019 lines of Rust code, without the blank lines and the comments">2.0K LoC</span><span class="description">A crate to handle graphics stuff like loading / saving image</span></a></div><h3>Uses in its examples and tests <span class="count">1</span></h3><p class="muted">Its <code>[dev-dependencies]</code>.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_engine/" style="--hue: 340"><span><b>hexga_engine</b></span><span class="loc" title="4897 lines of Rust code, without the blank lines and the comments">4.9K LoC</span><span class="description">A multimedia game and software engine for handling graphics, audio, and input.</span></a></div><p><a href="../?graph=hexga_spatial#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-19 from <a href="https://github.com/Thomas-Mewily/hexga/commit/94a39035343f490d1c9b80969f324eac8513f1c9"><code>94a39035</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f30d0aa0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f30d0aa0"></script>
+</body>
+</html>

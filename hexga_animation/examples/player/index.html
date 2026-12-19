@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>player · hexga_animation · Hexga</title>
+<meta name="description" content="A player: Larry, moved with the keyboard. All its animations come from one sprite sheet, asset/larry.png.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="player · hexga_animation · Hexga">
+<meta property="og:description" content="A player: Larry, moved with the keyboard. All its animations come from one sprite sheet, asset/larry.png.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_animation/examples/player/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_animation/examples/player/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_animation/examples/player/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_animation/examples/player/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f30d0aa0">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_animation</a><span>/</span><select id="example-select" aria-label="Example"><option value="player" selected>player</option><option value="player_assets">player_assets</option><option value="values">values</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_animation/examples/player.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" aria-disabled="true" aria-label="No previous example"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">No previous example</span></button><button class="button reveal nav-example" id="next-example" data-example="player_assets" aria-label="Go to the next example: player_assets"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: player_assets</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>A player: Larry, moved with the keyboard. All its animations come from one sprite sheet, <code>asset/larry.png</code>.</p>
+<p>The folder <code>asset/player</code> is a pack, which mixes the formats it can load: gifs, Aseprite files, images, sprite sheets
+(<code>.ron</code> and <code>.json</code>), made of <code>larry.png</code> by the <code>player_assets</code> example. Its <code>animations.ron</code> cuts the other ones
+from <code>larry.png</code> directly, and the one of the sub folder <code>small</code> does it for every animation of the small Larry
+(<code>small/walk</code>...).</p>
+<p>The example only changes the name of the animation played, depending on what Larry does, whatever its format. The
+window title says which file it comes from.</p>
+<p>The animations of the current size are all shown below, the one played with a lighter background.</p>
+<table><thead><tr><th>Key</th><th></th></tr></thead><tbody>
+<tr><td>Left / Right, A / D</td><td>walk (turning while walking skids)</td></tr>
+<tr><td>Space, Up, W</td><td>jump</td></tr>
+<tr><td>Down, S</td><td>squat</td></tr>
+<tr><td>H</td><td>hold something, or not</td></tr>
+<tr><td>K</td><td>kick</td></tr>
+<tr><td>T</td><td>spin, or stop</td></tr>
+<tr><td>L</td><td>lose, lose differently (big only), play again</td></tr>
+<tr><td>C</td><td>climb (then Up / Down), or stop</td></tr>
+<tr><td>M</td><td>small, or big</td></tr>
+</tbody></table>
+<p>Larry is by Thomas / Mewily, under the CC BY-SA 4.0 license.</p>
+<p>Run with <code>cargo run -p hexga_animation --example player</code></p>
+</div><div class="command"><code>cargo run -p hexga_animation --example player</code><button class="button small" data-copy="cargo run -p hexga_animation --example player">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_animation/examples/player.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! A player: Larry, moved with the keyboard. All its animations come from one sprite sheet, `asset/larry.png`.
+//!
+//! The folder `asset/player` is a pack, which mixes the formats it can load: gifs, Aseprite files, images, sprite sheets
+//! (`.ron` and `.json`), made of `larry.png` by the `player_assets` example. Its `animations.ron` cuts the other ones
+//! from `larry.png` directly, and the one of the sub folder `small` does it for every animation of the small Larry
+//! (`small/walk`...).
+//!
+//! The example only changes the name of the animation played, depending on what Larry does, whatever its format. The
+//! window title says which file it comes from.
+//!
+//! The animations of the current size are all shown below, the one played with a lighter background.
+//!
+//! | Key | |
+//! |---|---|
+//! | Left / Right, A / D | walk (turning while walking skids) |
+//! | Space, Up, W | jump |
+//! | Down, S | squat |
+//! | H | hold something, or not |
+//! | K | kick |
+//! | T | spin, or stop |
+//! | L | lose, lose differently (big only), play again |
+//! | C | climb (then Up / Down), or stop |
+//! | M | small, or big |
+//!
+//! Larry is by Thomas / Mewily, under the CC BY-SA 4.0 license.
+//!
+//! Run with `cargo run -p hexga_animation --example player`
+// The gpu types (wgpu) are deep: checking that they are `Sync` goes past the default recursion limit (128).
+#![recursion_limit = &quot;256&quot;]
+use hexga_engine::prelude::*;
+
+const PACK: &amp;str = concat!(env!(&quot;CARGO_MANIFEST_DIR&quot;), &quot;/asset/player&quot;);
+/// The size of the frames, in pixels.
+const FRAME: float = 32.;
+// The speeds are in pixels of the sprite, by second.
+const WALK: float = 60.;
+const CLIMB: float = 40.;
+const JUMP: float = 170.;
+const GRAVITY: float = 450.;
+/// How long the skid and the kick last, in seconds.
+const TURN: float = 0.15;
+const KICK: float = 0.3;
+
+#[derive(Default)]
+struct Player {
+    /// In pixels of the sprite: from the middle of the window, and above the ground.
+    pos: Vec2,
+    speed_y: float,
+    facing_left: bool,
+    walking: bool,
+    holding: bool,
+    climbing: bool,
+    spinning: bool,
+    small: bool,
+    /// 0: playing, then the animations of losing.
+    lost: u8,
+    /// The time left to skid and to kick.
+    turn: float,
+    kick: float,
+}
+
+/// What is shown of the player.
+struct Pose {
+    animation: &amp;&#39;static str,
+    mirrored: bool,
+    /// `false`: stays on its frame.
+    moving: bool,
+}
+
+impl Player {
+    /// Moves it with the keyboard. `half_width`: how far it can go from the middle.
+    fn update(&amp;mut self, dt: float, half_width: float) -&gt; Pose {
+        if Input.is_pressed(KeyCode::M) {
+            self.small = !self.small;
+        }
+        if Input.is_pressed(KeyCode::L) {
+            // The small one has a single way to lose.
+            self.lost = (self.lost + 1) % if self.small { 2 } else { 3 };
+        }
+        if Input.is_pressed(KeyCode::H) {
+            self.holding = !self.holding;
+        }
+        if Input.is_pressed(KeyCode::T) {
+            self.spinning = !self.spinning;
+        }
+        if Input.is_pressed(KeyCode::C) {
+            self.climbing = !self.climbing;
+            self.speed_y = 0.;
+        }
+        if Input.is_pressed(KeyCode::K) {
+            self.kick = KICK;
+        }
+        self.turn -= dt;
+        self.kick -= dt;
+
+        let lost = Ord::min(self.lost, if self.small { 1 } else { 2 });
+        let up = Input.is_down(KeyCode::Up | KeyCode::W);
+        let down = Input.is_down(KeyCode::Down | KeyCode::S);
+        let squat = down &amp;&amp; !self.climbing &amp;&amp; self.pos.y &lt;= 0.;
+        let mut direction = 0.;
+        if lost == 0 &amp;&amp; !squat {
+            if Input.is_down(KeyCode::Left | KeyCode::A) {
+                direction -= 1.;
+            }
+            if Input.is_down(KeyCode::Right | KeyCode::D) {
+                direction += 1.;
+            }
+        }
+        if direction != 0. {
+            let left = direction &lt; 0.;
+            if left != self.facing_left &amp;&amp; self.walking &amp;&amp; self.pos.y &lt;= 0. {
+                self.turn = TURN;
+            }
+            self.facing_left = left;
+        }
+        self.walking = direction != 0.;
+        self.pos.x = (self.pos.x + direction * WALK * dt).clamp(-half_width, half_width);
+
+        if self.climbing {
+            let climb = (up as i32 - down as i32) as float;
+            self.pos.y = (self.pos.y + climb * CLIMB * dt).clamp(0., 80.);
+        } else {
+            if lost == 0 &amp;&amp; self.pos.y &lt;= 0. &amp;&amp; Input.is_pressed(KeyCode::Space | KeyCode::Up | KeyCode::W) {
+                self.speed_y = JUMP;
+            }
+            self.speed_y -= GRAVITY * dt;
+            self.pos.y += self.speed_y * dt;
+            if self.pos.y &lt;= 0. {
+                self.pos.y = 0.;
+                self.speed_y = 0.;
+            }
+        }
+
+        // Which way it faces: the sheet faces right, and only the skid faces left.
+        let pose = |animation| Pose { animation, mirrored: self.facing_left, moving: true };
+        // From the front or the back: not mirrored.
+        let front = |animation| Pose { animation, mirrored: false, moving: true };
+        let held = |held: &amp;&#39;static str, free: &amp;&#39;static str| if self.holding { held } else { free };
+        match lost {
+            1 =&gt; front(&quot;lose&quot;),
+            2 =&gt; front(&quot;lose2&quot;),
+            _ if self.spinning =&gt; front(&quot;spin&quot;),
+            _ if self.climbing =&gt; Pose { moving: up || down || direction != 0., ..front(&quot;climb&quot;) },
+            _ if self.kick &gt; 0. =&gt; pose(&quot;kick&quot;),
+            _ if self.pos.y &gt; 0. &amp;&amp; self.speed_y &gt; 0. =&gt; pose(held(&quot;jump_hold&quot;, &quot;jump&quot;)),
+            _ if self.pos.y &gt; 0. =&gt; pose(held(&quot;fall_hold&quot;, &quot;fall&quot;)),
+            _ if squat =&gt; pose(held(&quot;squat_hold&quot;, &quot;squat&quot;)),
+            _ if self.turn &gt; 0. =&gt; Pose { mirrored: !self.facing_left, ..pose(&quot;revert&quot;) },
+            _ if self.walking =&gt; pose(held(&quot;walk_hold&quot;, &quot;walk&quot;)),
+            _ =&gt; pose(&quot;base&quot;),
+        }
+    }
+
+    /// The name, in the pack, of this animation for its size.
+    fn name_of(&amp;self, animation: &amp;str) -&gt; String {
+        match self.small {
+            true =&gt; format!(&quot;small/{animation}&quot;),
+            false =&gt; animation.to_owned(),
+        }
+    }
+}
+
+/// A rectangle of the window (from `-1` to `1` on each axis), of `pixels` pixels, its bottom middle at `bottom`.
+fn pixel_rect(bottom: Vec2, pixels: Vec2, window: Vec2) -&gt; Rect2 {
+    let size = vec2(2. * pixels.x / window.x.max(1.), 2. * pixels.y / window.y.max(1.));
+    Rect2::new(bottom - vec2(size.x / 2., 0.), size)
+}
+
+/// Draws a frame on a rectangle, from right to left if `mirrored`.
+fn draw_frame(frame: &amp;TextureRegion, rect: Rect2, mirrored: bool) {
+    let mut uv = frame.texture_uv();
+    if mirrored {
+        uv.pos.x += uv.size.x;
+        uv.size.x = -uv.size.x;
+    }
+    Draw.quad(DrawQuad::new(rect, Color::WHITE).with_texture_region(frame).with_uv(uv));
+}
+
+#[hexga_engine::main]
+async fn main() {
+    // On the web there is no disk: the assets are embedded in the binary, at the path they are loaded from (elsewhere, they
+    // are read from the disk). All of `asset`: the pack uses `asset/larry.png`, outside of its folder.
+    wasm_embbed_dir!(&quot;asset&quot;, concat!(env!(&quot;CARGO_MANIFEST_DIR&quot;), &quot;/asset&quot;));
+    let mut larry = SpriteAnimation::load(PACK).expect(&quot;failed to load the folder of Larry&quot;);
+
+    // One preview for each animation, sharing the loaded pack (an asset).
+    let mut previews: Vec&lt;(String, SpriteAnimation)&gt; = larry
+        .model
+        .value()
+        .names()
+        .map(|name| {
+            let mut preview = SpriteAnimation::from(larry.model.clone_handle());
+            preview.play(name);
+            (name.to_owned(), preview)
+        })
+        .collect();
+
+    let mut player = Player::default();
+    let mut title = String::new();
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs();
+        let window = CurrentWindow.size().to_float();
+        // Pixel art: each pixel of the sprite is a square of pixels of the window.
+        let scale = (window.y * 0.4 / FRAME).floor().max(1.);
+
+        let pose = player.update(dt, (window.x / scale - FRAME).max(0.) / 2.);
+        let name = player.name_of(pose.animation);
+        // Does nothing if it is already the one played.
+        larry.transition_to(&amp;name);
+        larry.player.paused = !pose.moving;
+
+        // Updating and drawing are separated: update with the time of the frame, then draw the current frame.
+        larry.update(frame.dt);
+        for (_, preview) in &amp;mut previews {
+            preview.update(frame.dt);
+        }
+
+        // The animations without a file of their own are written in `animations.ron`.
+        let file = larry.model.value().file_of(&amp;name).map_or_else(|| &quot;animations.ron&quot;.to_owned(), |file| file.display().to_string());
+        let new_title = format!(
+            &quot;Larry : {name}{}, from {file} | Left/Right walk, Space jump, Down squat, H hold, K kick, T spin, L lose, C climb, M small&quot;,
+            if player.holding { &quot; (holding)&quot; } else { &quot;&quot; },
+        );
+        if new_title != title {
+            CurrentWindow.set_title(new_title.clone());
+            title = new_title;
+        }
+
+        Draw.set_sampler(Sampler::NEAREST);
+
+        // The sky, and the ground under Larry.
+        let ground = -0.35;
+        Draw.quad(DrawQuad::new(Rect2::new(vec2(-1., -1.), vec2(2., 2.)), Color::rgb(0.45, 0.65, 0.85)));
+        Draw.quad(DrawQuad::new(Rect2::new(vec2(-1., -1.), vec2(2., 1. + ground)), Color::rgb(0.35, 0.25, 0.2)));
+        let pixel = vec2(2. * scale / window.x.max(1.), 2. * scale / window.y.max(1.));
+        let feet = vec2(player.pos.x.round() * pixel.x, ground + player.pos.y.round() * pixel.y);
+        if let Some(value) = larry.value() {
+            draw_frame(&amp;value, pixel_rect(feet, Vec2::splat(FRAME * scale), window), pose.mirrored);
+        }
+
+        // The animations of the current size, in a row at the bottom.
+        let shown: Vec&lt;_&gt; = previews.iter().filter(|(name, _)| name.starts_with(&quot;small/&quot;) == player.small).collect();
+        let count = (shown.len() as float).max(1.);
+        let small = (window.x * 0.95 / (count * FRAME)).min(window.y * 0.2 / FRAME).floor().max(1.);
+        let cell = 2. * FRAME * small / window.x.max(1.);
+        for (index, (preview_name, preview)) in shown.into_iter().enumerate() {
+            let x = (index as float - (count - 1.) / 2.) * cell;
+            let rect = pixel_rect(vec2(x, -0.9), Vec2::splat(FRAME * small), window);
+            if *preview_name == name {
+                Draw.quad(DrawQuad::new(rect, Color::rgb(0.55, 0.42, 0.34)));
+            }
+            if let Some(value) = preview.value() {
+                draw_frame(&amp;value, rect, false);
+            }
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">// The gpu types (wgpu) are deep: checking that they are `Sync` goes past the default recursion limit (128).
+#![recursion_limit = &quot;256&quot;]
+use hexga_engine::prelude::*;
+
+const PACK: &amp;str = concat!(env!(&quot;CARGO_MANIFEST_DIR&quot;), &quot;/asset/player&quot;);
+/// The size of the frames, in pixels.
+const FRAME: float = 32.;
+// The speeds are in pixels of the sprite, by second.
+const WALK: float = 60.;
+const CLIMB: float = 40.;
+const JUMP: float = 170.;
+const GRAVITY: float = 450.;
+/// How long the skid and the kick last, in seconds.
+const TURN: float = 0.15;
+const KICK: float = 0.3;
+
+#[derive(Default)]
+struct Player {
+    /// In pixels of the sprite: from the middle of the window, and above the ground.
+    pos: Vec2,
+    speed_y: float,
+    facing_left: bool,
+    walking: bool,
+    holding: bool,
+    climbing: bool,
+    spinning: bool,
+    small: bool,
+    /// 0: playing, then the animations of losing.
+    lost: u8,
+    /// The time left to skid and to kick.
+    turn: float,
+    kick: float,
+}
+
+/// What is shown of the player.
+struct Pose {
+    animation: &amp;&#39;static str,
+    mirrored: bool,
+    /// `false`: stays on its frame.
+    moving: bool,
+}
+
+impl Player {
+    /// Moves it with the keyboard. `half_width`: how far it can go from the middle.
+    fn update(&amp;mut self, dt: float, half_width: float) -&gt; Pose {
+        if Input.is_pressed(KeyCode::M) {
+            self.small = !self.small;
+        }
+        if Input.is_pressed(KeyCode::L) {
+            // The small one has a single way to lose.
+            self.lost = (self.lost + 1) % if self.small { 2 } else { 3 };
+        }
+        if Input.is_pressed(KeyCode::H) {
+            self.holding = !self.holding;
+        }
+        if Input.is_pressed(KeyCode::T) {
+            self.spinning = !self.spinning;
+        }
+        if Input.is_pressed(KeyCode::C) {
+            self.climbing = !self.climbing;
+            self.speed_y = 0.;
+        }
+        if Input.is_pressed(KeyCode::K) {
+            self.kick = KICK;
+        }
+        self.turn -= dt;
+        self.kick -= dt;
+
+        let lost = Ord::min(self.lost, if self.small { 1 } else { 2 });
+        let up = Input.is_down(KeyCode::Up | KeyCode::W);
+        let down = Input.is_down(KeyCode::Down | KeyCode::S);
+        let squat = down &amp;&amp; !self.climbing &amp;&amp; self.pos.y &lt;= 0.;
+        let mut direction = 0.;
+        if lost == 0 &amp;&amp; !squat {
+            if Input.is_down(KeyCode::Left | KeyCode::A) {
+                direction -= 1.;
+            }
+            if Input.is_down(KeyCode::Right | KeyCode::D) {
+                direction += 1.;
+            }
+        }
+        if direction != 0. {
+            let left = direction &lt; 0.;
+            if left != self.facing_left &amp;&amp; self.walking &amp;&amp; self.pos.y &lt;= 0. {
+                self.turn = TURN;
+            }
+            self.facing_left = left;
+        }
+        self.walking = direction != 0.;
+        self.pos.x = (self.pos.x + direction * WALK * dt).clamp(-half_width, half_width);
+
+        if self.climbing {
+            let climb = (up as i32 - down as i32) as float;
+            self.pos.y = (self.pos.y + climb * CLIMB * dt).clamp(0., 80.);
+        } else {
+            if lost == 0 &amp;&amp; self.pos.y &lt;= 0. &amp;&amp; Input.is_pressed(KeyCode::Space | KeyCode::Up | KeyCode::W) {
+                self.speed_y = JUMP;
+            }
+            self.speed_y -= GRAVITY * dt;
+            self.pos.y += self.speed_y * dt;
+            if self.pos.y &lt;= 0. {
+                self.pos.y = 0.;
+                self.speed_y = 0.;
+            }
+        }
+
+        // Which way it faces: the sheet faces right, and only the skid faces left.
+        let pose = |animation| Pose { animation, mirrored: self.facing_left, moving: true };
+        // From the front or the back: not mirrored.
+        let front = |animation| Pose { animation, mirrored: false, moving: true };
+        let held = |held: &amp;&#39;static str, free: &amp;&#39;static str| if self.holding { held } else { free };
+        match lost {
+            1 =&gt; front(&quot;lose&quot;),
+            2 =&gt; front(&quot;lose2&quot;),
+            _ if self.spinning =&gt; front(&quot;spin&quot;),
+            _ if self.climbing =&gt; Pose { moving: up || down || direction != 0., ..front(&quot;climb&quot;) },
+            _ if self.kick &gt; 0. =&gt; pose(&quot;kick&quot;),
+            _ if self.pos.y &gt; 0. &amp;&amp; self.speed_y &gt; 0. =&gt; pose(held(&quot;jump_hold&quot;, &quot;jump&quot;)),
+            _ if self.pos.y &gt; 0. =&gt; pose(held(&quot;fall_hold&quot;, &quot;fall&quot;)),
+            _ if squat =&gt; pose(held(&quot;squat_hold&quot;, &quot;squat&quot;)),
+            _ if self.turn &gt; 0. =&gt; Pose { mirrored: !self.facing_left, ..pose(&quot;revert&quot;) },
+            _ if self.walking =&gt; pose(held(&quot;walk_hold&quot;, &quot;walk&quot;)),
+            _ =&gt; pose(&quot;base&quot;),
+        }
+    }
+
+    /// The name, in the pack, of this animation for its size.
+    fn name_of(&amp;self, animation: &amp;str) -&gt; String {
+        match self.small {
+            true =&gt; format!(&quot;small/{animation}&quot;),
+            false =&gt; animation.to_owned(),
+        }
+    }
+}
+
+/// A rectangle of the window (from `-1` to `1` on each axis), of `pixels` pixels, its bottom middle at `bottom`.
+fn pixel_rect(bottom: Vec2, pixels: Vec2, window: Vec2) -&gt; Rect2 {
+    let size = vec2(2. * pixels.x / window.x.max(1.), 2. * pixels.y / window.y.max(1.));
+    Rect2::new(bottom - vec2(size.x / 2., 0.), size)
+}
+
+/// Draws a frame on a rectangle, from right to left if `mirrored`.
+fn draw_frame(frame: &amp;TextureRegion, rect: Rect2, mirrored: bool) {
+    let mut uv = frame.texture_uv();
+    if mirrored {
+        uv.pos.x += uv.size.x;
+        uv.size.x = -uv.size.x;
+    }
+    Draw.quad(DrawQuad::new(rect, Color::WHITE).with_texture_region(frame).with_uv(uv));
+}
+
+#[hexga_engine::main]
+async fn main() {
+    // On the web there is no disk: the assets are embedded in the binary, at the path they are loaded from (elsewhere, they
+    // are read from the disk). All of `asset`: the pack uses `asset/larry.png`, outside of its folder.
+    wasm_embbed_dir!(&quot;asset&quot;, concat!(env!(&quot;CARGO_MANIFEST_DIR&quot;), &quot;/asset&quot;));
+    let mut larry = SpriteAnimation::load(PACK).expect(&quot;failed to load the folder of Larry&quot;);
+
+    // One preview for each animation, sharing the loaded pack (an asset).
+    let mut previews: Vec&lt;(String, SpriteAnimation)&gt; = larry
+        .model
+        .value()
+        .names()
+        .map(|name| {
+            let mut preview = SpriteAnimation::from(larry.model.clone_handle());
+            preview.play(name);
+            (name.to_owned(), preview)
+        })
+        .collect();
+
+    let mut player = Player::default();
+    let mut title = String::new();
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs();
+        let window = CurrentWindow.size().to_float();
+        // Pixel art: each pixel of the sprite is a square of pixels of the window.
+        let scale = (window.y * 0.4 / FRAME).floor().max(1.);
+
+        let pose = player.update(dt, (window.x / scale - FRAME).max(0.) / 2.);
+        let name = player.name_of(pose.animation);
+        // Does nothing if it is already the one played.
+        larry.transition_to(&amp;name);
+        larry.player.paused = !pose.moving;
+
+        // Updating and drawing are separated: update with the time of the frame, then draw the current frame.
+        larry.update(frame.dt);
+        for (_, preview) in &amp;mut previews {
+            preview.update(frame.dt);
+        }
+
+        // The animations without a file of their own are written in `animations.ron`.
+        let file = larry.model.value().file_of(&amp;name).map_or_else(|| &quot;animations.ron&quot;.to_owned(), |file| file.display().to_string());
+        let new_title = format!(
+            &quot;Larry : {name}{}, from {file} | Left/Right walk, Space jump, Down squat, H hold, K kick, T spin, L lose, C climb, M small&quot;,
+            if player.holding { &quot; (holding)&quot; } else { &quot;&quot; },
+        );
+        if new_title != title {
+            CurrentWindow.set_title(new_title.clone());
+            title = new_title;
+        }
+
+        Draw.set_sampler(Sampler::NEAREST);
+
+        // The sky, and the ground under Larry.
+        let ground = -0.35;
+        Draw.quad(DrawQuad::new(Rect2::new(vec2(-1., -1.), vec2(2., 2.)), Color::rgb(0.45, 0.65, 0.85)));
+        Draw.quad(DrawQuad::new(Rect2::new(vec2(-1., -1.), vec2(2., 1. + ground)), Color::rgb(0.35, 0.25, 0.2)));
+        let pixel = vec2(2. * scale / window.x.max(1.), 2. * scale / window.y.max(1.));
+        let feet = vec2(player.pos.x.round() * pixel.x, ground + player.pos.y.round() * pixel.y);
+        if let Some(value) = larry.value() {
+            draw_frame(&amp;value, pixel_rect(feet, Vec2::splat(FRAME * scale), window), pose.mirrored);
+        }
+
+        // The animations of the current size, in a row at the bottom.
+        let shown: Vec&lt;_&gt; = previews.iter().filter(|(name, _)| name.starts_with(&quot;small/&quot;) == player.small).collect();
+        let count = (shown.len() as float).max(1.);
+        let small = (window.x * 0.95 / (count * FRAME)).min(window.y * 0.2 / FRAME).floor().max(1.);
+        let cell = 2. * FRAME * small / window.x.max(1.);
+        for (index, (preview_name, preview)) in shown.into_iter().enumerate() {
+            let x = (index as float - (count - 1.) / 2.) * cell;
+            let rect = pixel_rect(vec2(x, -0.9), Vec2::splat(FRAME * small), window);
+            if *preview_name == name {
+                Draw.quad(DrawQuad::new(rect, Color::rgb(0.55, 0.42, 0.34)));
+            }
+            if let Some(value) = preview.value() {
+                draw_frame(&amp;value, rect, false);
+            }
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="player" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f30d0aa0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f30d0aa0"></script>
+</body>
+</html>

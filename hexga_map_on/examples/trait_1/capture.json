@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "This example impl the One trait for a lot of type with ease\n[crates\\hexga_map_on\\examples\\trait_1.rs:32:5] i16::ONE = 1",
+  "seconds": 0.1453385
+}

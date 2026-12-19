@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_generational · Hexga</title>
+<meta name="description" content="GenVec, ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_generational · Hexga">
+<meta property="og:description" content="GenVec, ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_generational/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_generational/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f30d0aa0">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_generational">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_generational">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/crates/hexga_generational">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/" class="current">hexga_generational</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation2/">hexga_animation2</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><h1>hexga_generational  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="5583 lines of Rust code, without the blank lines and the comments">5.6K LoC</span></span></h1><p class="lead">GenVec, ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.</p>
+<div class="crate-get"><div class="command"><code>cargo add hexga_generational</code><button class="button small" data-copy="cargo add hexga_generational">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_generational" target="_blank" rel="noopener" title="The documentation of hexga_generational on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_generational" target="_blank" rel="noopener" title="hexga_generational on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="generational" style="--hue: 45" title="The other crates tagged generational">generational<span class="count">0</span></button><button class="tag" type="button" data-tag="genvec" style="--hue: 170" title="The other crates tagged genvec">genvec<span class="count">0</span></button><button class="tag" type="button" data-tag="slotmap" style="--hue: 285" title="The other crates tagged slotmap">slotmap<span class="count">0</span></button><button class="tag" type="button" data-tag="multi-agent-system" style="--hue: 250" title="The other crates tagged multi-agent-system">multi-agent-system<span class="count">0</span></button></div><div class="tag-panel" data-tag-panel="generational" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">generational</span></span><a href="../?tag=generational">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="genvec" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">genvec</span></span><a href="../?tag=genvec">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="slotmap" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">slotmap</span></span><a href="../?tag=slotmap">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="multi-agent-system" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">multi-agent-system</span></span><a href="../?tag=multi-agent-system">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div></div><nav class="tabs"><a href="#examples">Examples (6)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=0_game"><pre class="thumb thumb-console">(0, #1) =&gt; slime
+(1, #0) =&gt; skeleton</pre><div class="card-body"><h3>0_game</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=1_self_referencing"><pre class="thumb thumb-console">(0, #0) =&gt; name: zombie, target: NULL
+(1, #0) =&gt; name: slime, target: (2, #0)
+(2, #0) =&gt; name: Ouroboros, target: (2, #0)</pre><div class="card-body"><h3>1_self_referencing</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=2_view"><pre class="thumb thumb-console">[(Entity { hp: 42 }, #0), (Entity { hp: 99 }, #0)]
+[(Entity { hp: 43 }, #0), (Entity { hp: 100 }, #0)]</pre><div class="card-body"><h3>2_view</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=3_array_vec"><pre class="thumb thumb-console">
+thread &#39;main&#39; (27408) panicked at crates\hexga_generational\examples\3_array_vec.rs:21:14:
+ArrayVec is at full capacity
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</pre><div class="card-body"><h3>3_array_vec</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=4_gen_map"><pre class="thumb thumb-console">[crates\hexga_generational\examples\4_gen_map.rs:7:5] map = {
+    (
+        (
+            0,
+            #0,
+        ),
+        (
+            &quot;abc&quot;,
+            2,
+        ),
+    ),
+}
+[crates\hexga_generational\examples\4_gen_map.rs:12:5] map = {
+    (</pre><div class="card-body"><h3>4_gen_map</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=5_gen_set"><pre class="thumb thumb-console">(no output)</pre><div class="card-body"><h3>5_gen_set</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><p>🚧 <strong>Warning: Experimental Crate!</strong> 🚧</p>
+<p>This crate is currently in <strong>beta</strong> and <strong>experimental</strong>.
+It is subject to <strong>breaking changes</strong> in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.</p>
+<h2>Inspiration</h2>
+<p>This crate was mainly inspired by</p>
+<ul>
+<li>RustConf 2018 - Closing Keynote - Using Rust For Game Development by Catherine West <a href="https://youtu.be/aKLntZcp27M">https://youtu.be/aKLntZcp27M</a></li>
+<li>The SlotMap data structure <a href="https://crates.io/crates/slotmap">https://crates.io/crates/slotmap</a>. If you're looking for a more widely used and established crate in the Rust ecosystem, you may want to check it out as well.</li>
+</ul>
+<h2>HexGa Generational</h2>
+<p>Provides <code>GenVec</code>, a generational index-based vector for efficient element storage and retrieval, ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.</p>
+<p>Provides a stable <code>GenID</code> for each inserted element.</p>
+<ul>
+<li><code>insert()</code> in O(1)</li>
+<li><code>get()</code>/<code>get_mut()</code> in O(1), (no hashing)</li>
+<li><code>remove()</code> in O(1)</li>
+<li>iteration over elements O(&lt;max_slot_capacity&gt;) &gt;= O(N).</li>
+</ul>
+<p>A <code>GenID</code> is just a pair of integer <code>(index : usize, generation : Gen)</code>, where you choose the precision of the Generation.</p>
+<p>By default <code>GenVec&lt;T&gt;</code> and <code>GenID&lt;T&gt;</code> use a <code>u32</code> generation, but you can change it by using the full types <code>GenSeq&lt;T, Gen&gt;</code> and <code>GenIDOf&lt;T, Gen&gt;</code>.</p>
+<p>Contrary to <a href="https://crates.io/crates/slotmap">slotmap</a>,
+once the generation reach the max value, the slot of a <code>GenVec&lt;T&gt;</code> will be saturated and can't be reused by default.
+(Read the <code>#Choose your policy !</code> for more information!)</p>
+<h2>Example</h2>
+<pre><code class="language-rust">use hexga_core::prelude::*;         // `enemy.get(&amp;entities)` comes from the `IndexID` trait
+use hexga_generational::prelude::*; // or `use hexga::prelude::*;` with the `hexga` crate
+
+let mut entities = GenVec::new();
+let enemy = entities.insert("zombie");
+
+assert_eq!(enemy.get(&amp;entities), Some(&amp;"zombie"));
+assert_eq!(entities.get(enemy), Some(&amp;"zombie"));
+assert_eq!(entities[enemy], "zombie");
+
+entities.remove(enemy); // the key is no longer valid
+assert!(entities.get(enemy).is_none()); // the value doesn't exist
+
+entities.insert("slime");
+entities.insert("skeleton");
+
+for (id, entity) in entities
+{
+    println!("{:?} =&gt; {}", id, entity)
+}
+</code></pre>
+<h2>Choose your policy !</h2>
+<p>By default, slots have a saturated behavior. This means that once the generation reaches the maximum index, the slot becomes invalid and will not be reused.</p>
+<p>Inside this crate, <code>GenVec&lt;T&gt;</code> is a type alias for <code>GenSeq&lt;T, u32&gt;</code>, stored in a <code>Vec</code>. To modify the policy, you can use the more general type, <code>GenSeq&lt;T, Gen&gt;</code>, with <code>GenIDOf&lt;T, Gen&gt;</code> for its keys:</p>
+<ul>
+<li><code>GenSeq::&lt;T, u32&gt;</code> for a saturating generation approach (by default, the same type as <code>GenVec&lt;T&gt;</code>)</li>
+<li><code>GenSeq::&lt;T, Wrapping&lt;u8&gt;&gt;</code> for a wrapping generation approach (This means that after many insertions and deletions, there is a small chance that an invalid key could become valid again and point to an unintended element. (<code>u8::MAX</code> in this case))</li>
+</ul>
+<pre><code class="language-rust">use hexga_generational::{gen_id::GenIDOf, gen_seq::GenSeq};
+use std::num::Wrapping;
+
+let mut particles = GenSeq::&lt;&amp;str, Wrapping&lt;u8&gt;&gt;::new();
+let spark: GenIDOf&lt;&amp;str, Wrapping&lt;u8&gt;&gt; = particles.insert("spark");
+assert_eq!(particles[spark], "spark");
+</code></pre>
+<p><code>GenSeq&lt;T, Gen, C&gt;</code> is also generic over its storage <code>C</code>: <code>GenVec&lt;T&gt;</code> uses a <code>Vec</code>, <code>GenView&lt;'a, T&gt;</code> and <code>GenViewMut&lt;'a, T&gt;</code> borrow a slice, and <code>GenArrayVec&lt;T, N&gt;</code> uses a fixed capacity array (no heap allocation).</p>
+<h2>Use case</h2>
+<p>GenVec are ideal for MAS (Multi-Agent System), where each agent can be removed at any time and has references to other agents.</p>
+<p>This is great for stuff like simulation, video game, ECS...</p>
+<h2>Main Hexga crate</h2>
+<p>Check <code>hexga</code> : <a href="https://crates.io/crates/hexga">https://crates.io/crates/hexga</a> if you are interested in a quick start, it regroup multiple hexga crates.</p>
+</section><section id="relations"><h2>Relations</h2><h3>Uses <span class="count">3</span></h3><p class="muted">The crates of Hexga it depends on.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_array_vec/" style="--hue: 340"><span><b>hexga_array_vec</b></span><span class="loc" title="826 lines of Rust code, without the blank lines and the comments">826 LoC</span><span class="description">A vector with fixed capacity, backed by an array based on arrayvec</span></a><a class="tag-crate" href="../hexga_core/"><span><b>hexga_core</b></span><span class="loc" title="7778 lines of Rust code, without the blank lines and the comments">7.8K LoC</span><span class="description">Basic set of functionalities common to all hexga crate</span></a><a class="tag-crate" href="../hexga_number/" style="--hue: 340"><span><b>hexga_number</b></span><span class="loc" title="4456 lines of Rust code, without the blank lines and the comments">4.5K LoC</span><span class="description">Basic trait and constant for number, and the macro map_on! for number, integer, float... !</span></a></div><h3>Used by <span class="count">4</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga/"><span><b>hexga</b></span><span class="loc" title="291 lines of Rust code, without the blank lines and the comments">291 LoC</span><span class="description">include all other console hexga crate in one !</span></a><a class="tag-crate" href="../hexga_packing/" style="--hue: 250"><span><b>hexga_packing</b></span><span class="loc" title="853 lines of Rust code, without the blank lines and the comments">853 LoC</span><span class="description">Rectangle packing: find, in a bigger rectangle, a place for smaller ones (texture atlas...), with a customizable policy</span></a><a class="tag-crate" href="../hexga_spatial/" style="--hue: 25"><span><b>hexga_spatial</b></span><span class="loc" title="18393 lines of Rust code, without the blank lines and the comments">18K LoC</span><span class="description">Spatial containers like N-dimensional grids, with a customizable memory layout, formatting and encoding</span></a><a class="tag-crate" href="../hexga_image/" style="--hue: 250"><span><b>hexga_image</b></span><span class="loc" title="2019 lines of Rust code, without the blank lines and the comments">2.0K LoC</span><span class="description">A crate to handle graphics stuff like loading / saving image</span></a></div><p><a href="../?graph=hexga_generational#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-19 from <a href="https://github.com/Thomas-Mewily/hexga/commit/94a39035343f490d1c9b80969f324eac8513f1c9"><code>94a39035</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f30d0aa0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f30d0aa0"></script>
+</body>
+</html>

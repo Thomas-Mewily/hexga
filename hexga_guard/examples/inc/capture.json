@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "std::sync::poison::mutex::Mutex<i32> = 43\nstd::sync::poison::mutex::Mutex<i32> = 44\nstd::sync::poison::rwlock::RwLock<i32> = 65\nstd::sync::poison::rwlock::RwLock<i32> = 66",
+  "seconds": 0.2101023
+}

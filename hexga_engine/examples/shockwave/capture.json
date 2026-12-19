@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Loaded 858 mappings.\nNew shockwave (automatic): Shockwave { center: (0.5, 0.5), radius: 0.0, width: 0.08, strength: 0.06, exponent: 2.0 }\nscreenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_engine\\examples\\shockwave\\cover.png",
+  "seconds": 7.9803277
+}

@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Ready\nsome info\n[request 42] Accepted\n[request 42/database] Saved\n[request 42] Completed\nIdle",
+  "seconds": 0.2643299
+}

@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[crates\\hexga_bit\\examples\\bit_zero.rs:10:5] v.value = 0",
+  "seconds": 0.0579261
+}

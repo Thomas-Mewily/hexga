@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "--- create the file\nfs: remove \"_tmp/print_fs\" -> ok\nfs: write_bytes \"_tmp/print_fs/hello.txt\" (5 bytes) -> ok\n--- load it\nfs: metadata \"_tmp/print_fs/hello.txt\" -> Some(File), 5 bytes\nfs: canonicalize \"_tmp/print_fs/hello.txt\" -> \"D:/Me/Dev/Progra/Rust/Hexga/Hexga/_tmp/print_fs/hello.txt\"\nfs: read_bytes \"_tmp/print_fs\\hello.txt\" -> 5 bytes\n--- load the same path again: already loaded, the file is not read\nfs: metadata \"_tmp/print_fs/hello.txt\" -> Some(File), 5 bytes\nfs: canonicalize \"_tmp/print_fs/hello.txt\" -> \"D:/Me/Dev/Progra/Rust/Hexga/Hexga/_tmp/print_fs/hello.txt\"\nsame asset: true, value: hello, loaded: 1\n--- drop the 2 handles\nfirst dropped, loaded: 1\nsecond dropped, loaded: 0",
+  "seconds": 0.2210838
+}

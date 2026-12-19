@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[(Entity { hp: 42 }, #0), (Entity { hp: 99 }, #0)]\n[(Entity { hp: 43 }, #0), (Entity { hp: 100 }, #0)]",
+  "seconds": 0.1234534
+}

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_animation · Hexga</title>
+<meta name="description" content="Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_animation · Hexga">
+<meta property="og:description" content="Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_animation/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_animation/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_animation/examples/player/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_animation/examples/player/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f30d0aa0">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_animation">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_animation">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/experimental/hexga_animation">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/" class="current">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation2/">hexga_animation2</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><h1>hexga_animation  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="2272 lines of Rust code, without the blank lines and the comments">2.3K LoC</span></span></h1><p class="lead">Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder</p>
+<div class="crate-get"><div class="command"><code>cargo add hexga_animation</code><button class="button small" data-copy="cargo add hexga_animation">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_animation" target="_blank" rel="noopener" title="The documentation of hexga_animation on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_animation" target="_blank" rel="noopener" title="hexga_animation on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="graphics" style="--hue: 250" title="The other crates tagged graphics">graphics<span class="count">6</span></button><button class="tag" type="button" data-tag="animation" style="--hue: 285" title="The other crates tagged animation">animation<span class="count">3</span></button><button class="tag" type="button" data-tag="keyframe" style="--hue: 25" title="The other crates tagged keyframe">keyframe<span class="count">2</span></button><button class="tag" type="button" data-tag="sprite" style="--hue: 140" title="The other crates tagged sprite">sprite<span class="count">1</span></button></div><div class="tag-panel" data-tag-panel="graphics" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">graphics</span></span><a href="../?tag=graphics">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_animation2/"><b>hexga_animation2</b><span class="loc" title="21 lines of Rust code, without the blank lines and the comments">21 LoC</span><span class="description">Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder</span></a><a class="tag-crate" href="../hexga_engine/"><b>hexga_engine</b><span class="loc" title="4897 lines of Rust code, without the blank lines and the comments">4.9K LoC</span><span class="description">A multimedia game and software engine for handling graphics, audio, and input.</span></a><a class="tag-crate" href="../hexga_engine_core/"><b>hexga_engine_core</b><span class="loc" title="4592 lines of Rust code, without the blank lines and the comments">4.6K LoC</span><span class="description">The non-singleton part of hexga_engine: app parameters, the immediate renderer state and the shapes to draw.</span></a><a class="tag-crate" href="../hexga_graphics/"><b>hexga_graphics</b><span class="loc" title="5516 lines of Rust code, without the blank lines and the comments">5.5K LoC</span><span class="description">The default graphic renderer of hexga_event_loop.</span></a><a class="tag-crate" href="../hexga_image/"><b>hexga_image</b><span class="loc" title="2019 lines of Rust code, without the blank lines and the comments">2.0K LoC</span><span class="description">A crate to handle graphics stuff like loading / saving image</span></a><a class="tag-crate" href="../hexga_wgpu/"><b>hexga_wgpu</b><span class="loc" title="3639 lines of Rust code, without the blank lines and the comments">3.6K LoC</span><span class="description">wgpu wrapped for hexga</span></a></div></div><div class="tag-panel" data-tag-panel="animation" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">animation</span></span><a href="../?tag=animation">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_easing/"><b>hexga_easing</b><span class="loc" title="748 lines of Rust code, without the blank lines and the comments">748 LoC</span><span class="description">Easing functions (quad, cubic, elastic, bounce...), generic over the float, and an Easing enum to store them</span></a><a class="tag-crate" href="../hexga_animation2/"><b>hexga_animation2</b><span class="loc" title="21 lines of Rust code, without the blank lines and the comments">21 LoC</span><span class="description">Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder</span></a><a class="tag-crate" href="../hexga_animation_core/"><b>hexga_animation_core</b><span class="loc" title="942 lines of Rust code, without the blank lines and the comments">942 LoC</span><span class="description">Animations of any value: keyframes, interpolation and players. No rendering: see hexga_animation</span></a></div></div><div class="tag-panel" data-tag-panel="keyframe" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">keyframe</span></span><a href="../?tag=keyframe">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_animation2/"><b>hexga_animation2</b><span class="loc" title="21 lines of Rust code, without the blank lines and the comments">21 LoC</span><span class="description">Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder</span></a><a class="tag-crate" href="../hexga_animation_core/"><b>hexga_animation_core</b><span class="loc" title="942 lines of Rust code, without the blank lines and the comments">942 LoC</span><span class="description">Animations of any value: keyframes, interpolation and players. No rendering: see hexga_animation</span></a></div></div><div class="tag-panel" data-tag-panel="sprite" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">sprite</span></span><a href="../?tag=sprite">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_animation2/"><b>hexga_animation2</b><span class="loc" title="21 lines of Rust code, without the blank lines and the comments">21 LoC</span><span class="description">Animations of any value (images, colors, positions...): keyframes, interpolation, players, and packs of named animations loaded from a folder</span></a></div></div></div><nav class="tabs"><a href="#examples">Examples (3)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=player"><img class="thumb" src="examples/player/cover.png" alt="" loading="lazy"><div class="card-body"><h3>player</h3><p>A player: Larry, moved with the keyboard. All its animations come from one sprite sheet, asset/larry.png.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=player_assets"><pre class="thumb thumb-console">The files are in D:\Me\Dev\Progra\Rust\Hexga\Hexga\experimental\hexga_animation/asset/player</pre><div class="card-body"><h3>player_assets</h3><p>Cuts asset/larry.png into files of each format a pack loads, in the folder of the player example:</p><div class="meta"><span class="badge console">Console</span></div></div></a><a class="card" href="#example=values"><img class="thumb" src="examples/values/cover.png" alt="" loading="lazy"><div class="card-body"><h3>values</h3><p>Animations of any value (positions, colors, sizes, your own types), and the ways to combine them.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><h1>hexga_animation</h1>
+<p>Animations of any value: images, textures, colors, positions, drawing commands...</p>
+<p>The pieces, from the data to what plays it:</p>
+<ul>
+<li><strong>A model</strong> ([<code>IAnimationModel</code>]): a single animation, stateless and shared. It gives the value at a time.
+<ul>
+<li>[<code>AnimationModel&lt;T, I&gt;</code>]: keyframes (a value and its duration), and how the values between them are computed
+([<code>Step</code>], or [<code>Interpolation</code>]: step, lerp with an easing, bezier).</li>
+<li>[<code>Gif</code>]: images, saved and loaded as a <code>.gif</code>. [<code>Aseprite</code>]: loaded from an <code>.aseprite</code> file.</li>
+<li><code>Rc</code>, <code>Arc</code>, <code>Box</code>, <code>&amp;</code>, <a href="https://docs.rs/hexga_asset/latest/hexga_asset/?search=Asset"><code>Asset</code></a> and <a href="https://docs.rs/hexga_asset/latest/hexga_asset/?search=File"><code>File</code></a> of a model are models too.</li>
+</ul>
+</li>
+<li><strong>A player</strong> ([<code>IAnimationPlayer</code>]): the playback state of a model (time, speed, pause).
+<ul>
+<li>[<code>AnimationPlayer</code>]: plays one model.</li>
+<li><a href="https://docs.rs/hexga_utils/latest/hexga_utils/?search=NonEmptyStack"><code>NonEmptyStack</code></a> of players: an interruption is pushed, and popped when it ends.</li>
+<li><a href="https://docs.rs/hexga_utils/latest/hexga_utils/?search=NonEmptyVecDeque"><code>NonEmptyVecDeque</code></a> of players: animations queued one after the other.</li>
+<li>[<code>AnimationsPlayer</code>]: plays the named animations of a pack.</li>
+</ul>
+</li>
+<li><strong>An animation</strong> ([<code>IAnimation</code>]): what is updated and displayed.
+<ul>
+<li>[<code>Animation&lt;M, P&gt;</code>]: a model and its player. [<code>Crossfade</code>]: blends to the next animation.</li>
+<li>Updating ([<code>Update::update</code>]) consumes the time, and returns what was not used (when it finished).
+Displaying is separated: [<code>IAnimation::value</code>] is the current value.</li>
+</ul>
+</li>
+<li><strong>A pack</strong> ([<code>Animations</code>]): named animations, made of models, or of the other animations
+(one after the other, picked at random, depending on the <a href="https://docs.rs/hexga_calendar/latest/hexga_calendar/?search=Calendar"><code>Calendar</code></a>...), with
+the transitions between them. Loaded from a folder.</li>
+</ul>
+<pre><code class="language-rust">use hexga_animation::prelude::*;
+use hexga_math::prelude::*;
+
+// A position going through 3 points, smoothly.
+let path = AnimationModel::from_values([vec2(0., 0.), vec2(1., 1.), vec2(2., 0.)], Duration::from_secs(1.))
+    .with_interpolation(Interpolation::BEZIER);
+let mut animation = Animation::new(path);
+
+animation.update(Duration::from_secs(0.5));
+let position = animation.value().unwrap();
+assert!(position.x &gt; 0. &amp;&amp; position.x &lt; 1.);
+</code></pre>
+<h2>A pack in a folder</h2>
+<pre><code class="language-text">slime/
+├── animations.ron     the animations made of other ones (optional)
+├── idle.gif           an animation (named `idle`), one file each
+├── idle_night.gif
+├── jump_start.gif
+├── jump_loop.gif
+├── blink_a.gif
+├── blink_b.gif
+└── xmas/
+    └── idle.gif       named `xmas/idle`
+</code></pre>
+<p>Every file is an animation, named after its path in the folder, without the extension. Files with the same name are one
+animation: a data file (<code>.ron</code>, <code>.json</code>...) is the animation, and the others are the files it refers to (like the
+texture of a sprite sheet). <code>animations.ron</code> describes the other animations:</p>
+<pre><code class="language-ron">(
+    // Played first.
+    default: "main",
+    animations: {
+        // One after the other: the last one keeps on repeating (if it repeats).
+        "jump": sequence(["jump_start", "jump_loop"]),
+        // One of them, picked at random with a weight (1 by default), each time it repeats.
+        "blink": random([("blink_a", 3.0), "blink_b"]),
+        // The first one whose period is now (see `hexga_calendar`), checked each time it repeats.
+        "main": calendar([("xmas", "xmas/idle"), ("night", "idle_night"), "idle"]),
+    },
+    // Played between two animations (`from` and `to` can be omitted: any).
+    transitions: [
+        (from: "main", to: "jump", play: "blink"),
+    ],
+)
+</code></pre>
+<p>In a sub folder, <code>animations.ron</code> names its animations from the sub folder (<code>xmas/animations.ron</code> defining <code>party</code>
+defines <code>xmas/party</code>), and refers to the animations of the sub folder first.</p>
+<h2>With <code>hexga_engine</code></h2>
+<p>The animations of textures are <code>TextureAnimation</code> (a gif, an image, a sprite sheet, an Aseprite file), and
+<code>SpriteAnimation</code> (a pack of them, loaded from a folder). Their value is a <code>TextureRegion</code> (a part of a texture), drawn
+with <code>DrawQuad::with_texture_region</code>:</p>
+<pre><code class="language-rust,ignore">let mut larry = SpriteAnimation::load("asset/player")?;
+// each frame
+larry.transition_to("jump");
+larry.update(dt);
+if let Some(frame) = larry.value() {
+    Draw.quad(DrawQuad::new(rect, Color::WHITE).with_texture_region(&amp;frame));
+}
+</code></pre>
+<h3>Sprite sheets</h3>
+<p>The data file (<code>.ron</code>, <code>.json</code>...) lists the frames, or places them on a grid: from left to right, then on the next
+line. A duration is in seconds (<code>0.1</code>), or in frames at a given fps (<code>(2, 60)</code>).</p>
+<pre><code class="language-ron">(frames: [(rect: ((0, 0), (24, 24)), duration: 0.1), (rect: ((24, 0), (24, 24)), duration: (6, 60))])
+</code></pre>
+<pre><code class="language-ron">(grid: (size: (24, 24), duration: (8, 60), count: 7, layout: (4, 2), origin: (1, 1), padding: 2))
+</code></pre>
+<p>Only the <code>size</code> and the <code>duration</code> of a grid are required. A rect is in pixels from the bottom left of the image; the
+<code>origin</code> of a grid is from its top left.</p>
+<p>Each frame gets its own texture, with its edge pixels repeated around it: a sheet needs no space between its frames to
+avoid seeing the neighbor ones.</p>
+<p><code>TextureAnimation::converted</code> changes the format of an animation (gif, first frame only, sprite sheet), and saving to a
+<code>.ron</code> or <code>.json</code> file writes a sprite sheet and its image.</p>
+<p>The examples (their files are in <code>asset/</code>):</p>
+<ul>
+<li><code>values</code>: positions and colors with each interpolation, a crossfade, interruptions (a stack) and a queue of
+animations. <code>cargo run -p hexga_animation --example values</code></li>
+<li><code>player</code>: Larry, a player moved with the keyboard. His folder mixes gifs, Aseprite files, images and sprite sheets.
+<code>cargo run -p hexga_animation --example player</code></li>
+<li><code>player_assets</code>: cuts <code>larry.png</code> into those files. <code>cargo run -p hexga_animation --example player_assets</code></li>
+</ul>
+</section><section id="relations"><h2>Relations</h2><h3>Uses <span class="count">12</span></h3><p class="muted">The crates of Hexga it depends on.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_animation_core/" style="--hue: 285"><span><b>hexga_animation_core</b></span><span class="loc" title="942 lines of Rust code, without the blank lines and the comments">942 LoC</span><span class="description">Animations of any value: keyframes, interpolation and players. No rendering: see hexga_animation</span></a><a class="tag-crate" href="../hexga_asset/"><span><b>hexga_asset</b></span><span class="loc" title="3440 lines of Rust code, without the blank lines and the comments">3.4K LoC</span><span class="description">A crossplatform way to load file, and factorize them into asset, and hot reload them.</span></a><a class="tag-crate" href="../hexga_calendar/" style="--hue: 215"><span><b>hexga_calendar</b></span><span class="loc" title="981 lines of Rust code, without the blank lines and the comments">981 LoC</span><span class="description">A Calendar singleton: the local date and time, and named periods (xmas, night, weekend...) to check them</span></a><a class="tag-crate" href="../hexga_core/"><span><b>hexga_core</b></span><span class="loc" title="7778 lines of Rust code, without the blank lines and the comments">7.8K LoC</span><span class="description">Basic set of functionalities common to all hexga crate</span></a><a class="tag-crate" href="../hexga_easing/" style="--hue: 0"><span><b>hexga_easing</b></span><span class="loc" title="748 lines of Rust code, without the blank lines and the comments">748 LoC</span><span class="description">Easing functions (quad, cubic, elastic, bounce...), generic over the float, and an Easing enum to store them</span></a><a class="tag-crate" href="../hexga_encoding/" style="--hue: 250"><span><b>hexga_encoding</b></span><span class="loc" title="2998 lines of Rust code, without the blank lines and the comments">3.0K LoC</span><span class="description">Encoding and I/O abstraction for loading, saving, and converting data with custom extensions and media types, with optional Serde integration.</span></a><a class="tag-crate" href="../hexga_image/" style="--hue: 250"><span><b>hexga_image</b></span><span class="loc" title="2019 lines of Rust code, without the blank lines and the comments">2.0K LoC</span><span class="description">A crate to handle graphics stuff like loading / saving image</span></a><a class="tag-crate" href="../hexga_io/"><span><b>hexga_io</b></span><span class="loc" title="4428 lines of Rust code, without the blank lines and the comments">4.4K LoC</span><span class="description">io file system traits abstraction to allow read/write bytes from a file, and iterating over directory</span></a><a class="tag-crate" href="../hexga_math/" style="--hue: 340"><span><b>hexga_math</b></span><span class="loc" title="8994 lines of Rust code, without the blank lines and the comments">9.0K LoC</span><span class="description">Math related crate that define number and casting, and support array programming...</span></a><a class="tag-crate" href="../hexga_random/" style="--hue: 45"><span><b>hexga_random</b></span><span class="loc" title="115 lines of Rust code, without the blank lines and the comments">115 LoC</span><span class="description">Random generators implementing the random traits of hexga_core</span></a><a class="tag-crate" href="../hexga_spatial/" style="--hue: 25"><span><b>hexga_spatial</b></span><span class="loc" title="18393 lines of Rust code, without the blank lines and the comments">18K LoC</span><span class="description">Spatial containers like N-dimensional grids, with a customizable memory layout, formatting and encoding</span></a><a class="tag-crate" href="../hexga_utils/"><span><b>hexga_utils</b></span><span class="loc" title="4807 lines of Rust code, without the blank lines and the comments">4.8K LoC</span><span class="description">miscellaneous stuff, when somethings will be too big it will be on a separate crate</span></a></div><h3>Used by <span class="count">1</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga/"><span><b>hexga</b></span><span class="loc" title="291 lines of Rust code, without the blank lines and the comments">291 LoC</span><span class="description">include all other console hexga crate in one !</span></a></div><h3>Uses in its examples and tests <span class="count">1</span></h3><p class="muted">Its <code>[dev-dependencies]</code>.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_engine/" style="--hue: 340"><span><b>hexga_engine</b></span><span class="loc" title="4897 lines of Rust code, without the blank lines and the comments">4.9K LoC</span><span class="description">A multimedia game and software engine for handling graphics, audio, and input.</span></a></div><p><a href="../?graph=hexga_animation#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-19 from <a href="https://github.com/Thomas-Mewily/hexga/commit/94a39035343f490d1c9b80969f324eac8513f1c9"><code>94a39035</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f30d0aa0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f30d0aa0"></script>
+</body>
+</html>

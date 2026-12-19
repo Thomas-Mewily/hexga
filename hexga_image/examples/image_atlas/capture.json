@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "--- composite ---\n[load]  grass: 16x16, average color [45, 150, 45], in the region \"grass\" of the atlas D:/Me/Dev/Progra/Rust/Hexga/Hexga/experimental/hexga_image/examples/image_atlas/composite/texture\n[save]  grass: average color [150, 150, 45], stone: average color [112, 112, 112]\n[grow]  stone: 24x24, not saved in the atlas: \"image is bigger than its atlas region\"\n--- flatten ---\n[load]  grass: 16x16, average color [45, 150, 45], in its own file D:/Me/Dev/Progra/Rust/Hexga/Hexga/experimental/hexga_image/examples/image_atlas/flatten/texture/grass\n[save]  grass: average color [150, 150, 45], stone: average color [112, 112, 112]\n[grow]  stone: 24x24, saved in its own file\n--- the atlas ---\ntexture.png: 32x16, texture.ron: NamedRectanglePacker { rectangle: ((0, 0), (32, 16)), regions: {((0, #0), (\"grass\", ((0, 0), (16, 16)))), ((1, #0), (\"stone\", ((16, 0), (16, 16))))} }",
+  "seconds": 0.6193627
+}

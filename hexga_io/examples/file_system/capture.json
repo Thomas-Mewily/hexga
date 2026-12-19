@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[read]     buy milk\n[resolve]  notes -> notes.txt\n[dir]      archive contains notes.txt\n[modified] 60 min ago\n[missing]  NotFound",
+  "seconds": 0.710745
+}

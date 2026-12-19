@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[load]     a brick wall at ../textures/wall (from \\levels)\n[denied]   Custom { kind: PermissionDenied, error: \"The path is outside of the sandbox\" }\n )\n[nested]   The first level: a brick wall\n[explicit] a brick wall at textures/wall\n[identity] the same file in another sandbox is another asset",
+  "seconds": 0.2654326
+}

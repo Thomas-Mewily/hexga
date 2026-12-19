@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[crates\\hexga_generational\\examples\\4_gen_map.rs:7:5] map = {\n    (\n        (\n            0,\n            #0,\n        ),\n        (\n            \"abc\",\n            2,\n        ),\n    ),\n}\n[crates\\hexga_generational\\examples\\4_gen_map.rs:12:5] map = {\n    (\n        (\n            0,\n            #0,\n        ),\n        (\n            \"abc\",\n            2,\n        ),\n    ),\n}",
+  "seconds": 0.4018179
+}

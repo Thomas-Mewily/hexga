@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[crates\\hexga_map_on\\examples\\trait_operator.rs:20:5] &x = X(\n    15,\n)",
+  "seconds": 0.1228815
+}

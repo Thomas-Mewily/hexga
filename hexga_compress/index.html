@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_compress · Hexga</title>
+<meta name="description" content="Serde strategies to serialize a slice: as is, or indexed with a palette of its unique values">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_compress · Hexga">
+<meta property="og:description" content="Serde strategies to serialize a slice: as is, or indexed with a palette of its unique values">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_compress/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_compress/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f30d0aa0">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_compress">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_compress">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/crates/hexga_compress">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation2/">hexga_animation2</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/" class="current">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><h1>hexga_compress  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="669 lines of Rust code, without the blank lines and the comments">669 LoC</span></span></h1><p class="lead">Serde strategies to serialize a slice: as is, or indexed with a palette of its unique values</p>
+<div class="crate-get"><div class="command"><code>cargo add hexga_compress</code><button class="button small" data-copy="cargo add hexga_compress">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_compress" target="_blank" rel="noopener" title="The documentation of hexga_compress on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_compress" target="_blank" rel="noopener" title="hexga_compress on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="serde" style="--hue: 45" title="The other crates tagged serde">serde<span class="count">1</span></button><button class="tag" type="button" data-tag="compression" style="--hue: 285" title="The other crates tagged compression">compression<span class="count">0</span></button><button class="tag" type="button" data-tag="palette" style="--hue: 0" title="The other crates tagged palette">palette<span class="count">0</span></button></div><div class="tag-panel" data-tag-panel="serde" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">serde</span></span><a href="../?tag=serde">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_encoding/"><b>hexga_encoding</b><span class="loc" title="2998 lines of Rust code, without the blank lines and the comments">3.0K LoC</span><span class="description">Encoding and I/O abstraction for loading, saving, and converting data with custom extensions and media types, with optional Serde integration.</span></a></div></div><div class="tag-panel" data-tag-panel="compression" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">compression</span></span><a href="../?tag=compression">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="palette" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">palette</span></span><a href="../?tag=palette">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div></div><nav class="tabs"><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="readme" class="markdown"><p>🚧 <strong>Warning: Experimental Crate!</strong> 🚧</p>
+<p>This crate is currently in <strong>beta</strong> and <strong>experimental</strong>.
+It is subject to <strong>breaking changes</strong> in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.</p>
+<h1>HexGa Compress</h1>
+<p>Serde strategies to serialize an iterator or a slice, chosen with a zero sized marker:</p>
+<ul>
+<li><code>CompressNone</code>: as is, a sequence of the values, uncompressed.</li>
+<li>Indexed with a palette of the unique values, <code>{ values, indices }</code>: smaller when the values repeat (the tiles of a map, the cells of a grid...).
+For images, prefer <code>hexga_image</code>.
+Each index is written with the smallest unsigned integer that fits the palette: <code>u8</code>, <code>u16</code>, <code>u32</code> or <code>u64</code>.
+The indexed strategies only differ by how they find the unique values, so they share the same format:
+(<code>n</code> values, <code>k</code> unique ones)
+<ul>
+<li><code>CompressIndexedHash</code>: <code>Eq + Hash</code>, a hash map, <code>O(n)</code> on average.</li>
+<li><code>CompressIndexedOrd</code>: <code>Ord</code>, a binary search, <code>O(n * log(k) + k^2)</code>.</li>
+<li><code>CompressIndexedPartialOrd</code>: <code>PartialOrd</code>, a binary search that also works for floats, <code>O(n * log(k) + k^2)</code>, a good compromise to support as many type while having a good performance.</li>
+<li><code>CompressIndexedEq</code>: <code>PartialEq</code> only, a linear search, <code>O(n * k)</code> (the slowest).</li>
+</ul>
+</li>
+</ul>
+<pre><code class="language-rust">use hexga_compress::*;
+
+let tiles = vec![0u32, 0, 0, 7, 7, 0, 0, 0];
+let json = serde_json::to_string(&amp;Compressed::&lt;_, CompressIndexedHash&gt;::new(&amp;tiles)).unwrap();
+assert_eq!(json, r#"{"values":[0,7],"indices":[0,0,0,1,1,0,0,0]}"#);
+
+let back: Decompressed&lt;u32, CompressIndexedHash&gt; = serde_json::from_str(&amp;json).unwrap();
+assert_eq!(back.values, tiles);
+</code></pre>
+</section><section id="relations"><h2>Relations</h2><h3>Used by <span class="count">2</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga/"><span><b>hexga</b></span><span class="loc" title="291 lines of Rust code, without the blank lines and the comments">291 LoC</span><span class="description">include all other console hexga crate in one !</span></a><a class="tag-crate" href="../hexga_spatial/" style="--hue: 25"><span><b>hexga_spatial</b></span><span class="loc" title="18393 lines of Rust code, without the blank lines and the comments">18K LoC</span><span class="description">Spatial containers like N-dimensional grids, with a customizable memory layout, formatting and encoding</span></a></div><h3>Uses in its examples and tests <span class="count">1</span></h3><p class="muted">Its <code>[dev-dependencies]</code>.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_encoding/" style="--hue: 250"><span><b>hexga_encoding</b></span><span class="loc" title="2998 lines of Rust code, without the blank lines and the comments">3.0K LoC</span><span class="description">Encoding and I/O abstraction for loading, saving, and converting data with custom extensions and media types, with optional Serde integration.</span></a></div><p><a href="../?graph=hexga_compress#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-19 from <a href="https://github.com/Thomas-Mewily/hexga/commit/94a39035343f490d1c9b80969f324eac8513f1c9"><code>94a39035</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f30d0aa0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f30d0aa0"></script>
+</body>
+</html>

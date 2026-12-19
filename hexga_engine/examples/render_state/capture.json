@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Loaded 858 mappings.\nTop: alpha / additive blend. Middle: depth on / off. Bottom: back cull / no cull.\nscreenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_engine\\examples\\render_state\\cover.png",
+  "seconds": 9.3014781
+}

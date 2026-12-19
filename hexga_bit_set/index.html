@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_bit_set · Hexga</title>
+<meta name="description" content="Collections for bit oriented data like BitSet, BitArray">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_bit_set · Hexga">
+<meta property="og:description" content="Collections for bit oriented data like BitSet, BitArray">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_bit_set/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_bit_set/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f30d0aa0">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_bit_set">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_bit_set">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/crates/hexga_bit_set">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_bit_set/" class="current">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation2/">hexga_animation2</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><h1>hexga_bit_set  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="785 lines of Rust code, without the blank lines and the comments">785 LoC</span></span></h1><p class="lead">Collections for bit oriented data like BitSet, BitArray</p>
+<div class="crate-get"><div class="command"><code>cargo add hexga_bit_set</code><button class="button small" data-copy="cargo add hexga_bit_set">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_bit_set" target="_blank" rel="noopener" title="The documentation of hexga_bit_set on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_bit_set" target="_blank" rel="noopener" title="hexga_bit_set on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="bit" style="--hue: 250" title="The other crates tagged bit">bit<span class="count">0</span></button><button class="tag" type="button" data-tag="collection" style="--hue: 25" title="The other crates tagged collection">collection<span class="count">0</span></button></div><div class="tag-panel" data-tag-panel="bit" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">bit</span></span><a href="../?tag=bit">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="collection" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">collection</span></span><a href="../?tag=collection">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div></div><nav class="tabs"><a href="#examples">Examples (5)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=array"><pre class="thumb thumb-console">Pressed keys: [32, 65] (2 of 256)</pre><div class="card-body"><h3>array</h3><p>A bit set stored in an array of integers: a fixed number of bits, without allocation.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=as_ref"><pre class="thumb thumb-console">integer: 64 bits, 4 set: [0, 20, 40, 60]
+  array: 128 bits, 3 set: [0, 50, 100]
+ vector: 192 bits, 3 set: [0, 70, 140]
+  slice: 256 bits, 3 set: [0, 100, 200]</pre><div class="card-body"><h3>as_ref</h3><p>Every bit set can be borrowed as a BitSet&lt;W&gt;, the bits of a slice of words, like a PathBuf as a Path: a function taking an impl AsRef&lt;BitSet&lt;W&gt;&gt; (or an impl AsMut&lt;BitSet&lt;W&gt;&gt;) works with every storage.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=permissions"><pre class="thumb thumb-console">Permissions: 00000101
+Enabled bit indices: [0, 2]</pre><div class="card-body"><h3>permissions</h3><p>For the same permissions example with named flags, run cargo run -p hexga_bit_flags --example permission_flags.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=slice"><pre class="thumb thumb-console">...##...
+..####..
+.######.
+########
+
+...##...
+..####..
+#......#
+........</pre><div class="card-body"><h3>slice</h3><p>A bit set stored in a slice (&amp;W) or in a mutable slice (&amp;mut W): it reads or changes the bits of something else, without copying them.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=vec"><pre class="thumb thumb-console">25 primes below 100: [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97]
+1000000 bits in 125000 bytes</pre><div class="card-body"><h3>vec</h3><p>A bit set stored in a Vec of integers: as many bits as needed, chosen at runtime.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><p>🚧 <strong>Warning: Experimental Crate!</strong> 🚧</p>
+<p>This crate is currently in <strong>beta</strong> and <strong>experimental</strong>.
+It is subject to <strong>breaking changes</strong> in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.</p>
+<h1>Hexga Bit Set</h1>
+<p><code>BitSet&lt;S&gt;</code>: a set of bits, stored in</p>
+<ul>
+<li>an integer: <code>BitSet(0b0011u8)</code>, 8 bits,</li>
+<li>an array of integers: <code>BitSet([0u64; 4])</code>, 256 bits, without allocation,</li>
+<li>a vector of integers: <code>BitSet::&lt;Vec&lt;u64&gt;&gt;::with_capacity(1000)</code>, as many bits as needed,</li>
+<li>a slice or a mutable slice of integers: <code>BitSet(&amp;words[..])</code>, <code>BitSet(&amp;mut words[..])</code>, to read or change the bits of something else.</li>
+</ul>
+<p>They all have the same API: the collection traits of <code>hexga_core</code> (<code>get</code>, <code>get_mut</code>, <code>set</code>, <code>bits[i]</code>, <code>len</code>, <code>capacity</code>, <code>clear</code>...),
+<code>iter</code>, <code>iter_mut</code>, <code>iter_ones</code> and <code>iter_zeros</code>.</p>
+<pre><code class="language-rust">use hexga_bit_set::prelude::*;
+use hexga_core::prelude::*;
+
+let mut seen = BitSet::&lt;Vec&lt;u64&gt;&gt;::with_capacity(1000); // all 0
+seen.set(700, true);
+assert!(seen[700]);
+assert_eq!(seen.len(), 1); // the number of bits with value 1
+assert_eq!(seen.iter_ones().collect::&lt;Vec&lt;_&gt;&gt;(), [700]);
+
+let mut words = [0u8; 2];
+BitSet(&amp;mut words[..]).set(9, true); // changes the bits of `words`
+assert_eq!(words, [0, 0b10]);
+</code></pre>
+<p>Every bit set can also be borrowed as a <code>BitSet&lt;[W]&gt;</code>, the bits of a slice of words, with <code>as_ref()</code> and <code>as_mut()</code>
+(like a <code>PathBuf</code> as a <code>Path</code>): a function taking an <code>impl AsRef&lt;BitSet&lt;[u64]&gt;&gt;</code> works with every storage of <code>u64</code>.</p>
+<pre><code class="language-rust">use hexga_bit_set::prelude::*;
+use hexga_core::prelude::*;
+
+fn count(bits: &amp;impl AsRef&lt;BitSet&lt;[u64]&gt;&gt;) -&gt; usize {
+    bits.as_ref().len()
+}
+assert_eq!(count(&amp;BitSet(0b11u64)), 2);
+assert_eq!(count(&amp;BitSet([0b1u64, 0b1])), 2);
+assert_eq!(count(&amp;BitSet(vec![u64::MAX])), 64);
+</code></pre>
+<h2>Examples</h2>
+<ul>
+<li><code>cargo run -p hexga_bit_set --example permissions</code>: in an integer.</li>
+<li><code>cargo run -p hexga_bit_set --example array</code>: in an array, the keys of a keyboard.</li>
+<li><code>cargo run -p hexga_bit_set --example vec</code>: in a vector, the sieve of Eratosthenes.</li>
+<li><code>cargo run -p hexga_bit_set --example slice</code>: in a slice and a mutable slice, the pixels of a sprite.</li>
+<li><code>cargo run -p hexga_bit_set --example as_ref</code>: one function for every storage.</li>
+</ul>
+<h2>Main Hexga crate</h2>
+<p>Check <code>hexga</code> : <a href="https://crates.io/crates/hexga">https://crates.io/crates/hexga</a> if you are interested in a quick start, it regroup multiple hexga crates.</p>
+</section><section id="relations"><h2>Relations</h2><h3>Uses <span class="count">2</span></h3><p class="muted">The crates of Hexga it depends on.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_core/"><span><b>hexga_core</b></span><span class="loc" title="7778 lines of Rust code, without the blank lines and the comments">7.8K LoC</span><span class="description">Basic set of functionalities common to all hexga crate</span></a><a class="tag-crate" href="../hexga_number/" style="--hue: 340"><span><b>hexga_number</b></span><span class="loc" title="4456 lines of Rust code, without the blank lines and the comments">4.5K LoC</span><span class="description">Basic trait and constant for number, and the macro map_on! for number, integer, float... !</span></a></div><h3>Used by <span class="count">4</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga/"><span><b>hexga</b></span><span class="loc" title="291 lines of Rust code, without the blank lines and the comments">291 LoC</span><span class="description">include all other console hexga crate in one !</span></a><a class="tag-crate" href="../hexga_spatial/" style="--hue: 25"><span><b>hexga_spatial</b></span><span class="loc" title="18393 lines of Rust code, without the blank lines and the comments">18K LoC</span><span class="description">Spatial containers like N-dimensional grids, with a customizable memory layout, formatting and encoding</span></a><a class="tag-crate" href="../hexga_calendar/" style="--hue: 215"><span><b>hexga_calendar</b></span><span class="loc" title="981 lines of Rust code, without the blank lines and the comments">981 LoC</span><span class="description">A Calendar singleton: the local date and time, and named periods (xmas, night, weekend...) to check them</span></a><a class="tag-crate" href="../hexga_event_loop/" style="--hue: 45"><span><b>hexga_event_loop</b></span><span class="loc" title="6849 lines of Rust code, without the blank lines and the comments">6.8K LoC</span><span class="description">winit crate wrapper to handle the event loop</span></a></div><h3>Used in the examples and tests of <span class="count">1</span></h3><p class="muted">The crates that have it in their <code>[dev-dependencies]</code>.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_bit_flags/" style="--hue: 215"><span><b>hexga_bit_flags</b></span><span class="loc" title="1263 lines of Rust code, without the blank lines and the comments">1.3K LoC</span><span class="description">Bitflags utilities</span></a></div><p><a href="../?graph=hexga_bit_set#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-19 from <a href="https://github.com/Thomas-Mewily/hexga/commit/94a39035343f490d1c9b80969f324eac8513f1c9"><code>94a39035</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f30d0aa0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f30d0aa0"></script>
+</body>
+</html>
