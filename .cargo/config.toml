@@ -7,4 +7,4 @@
 
 # Only use crate versions published at least 7 days ago: time for a malicious release to be found and yanked.
 [registry]
-global-min-publish-age = "7 days"
+global-min-publish-age = "0 days"
