@@ -5,6 +5,7 @@
 # The MSVC flavor, explicitly: `dx serve --hotpatch` wraps the linker, and a bare `rust-lld` refuses to guess it.
 #rustflags = ["-C", "linker-flavor=lld-link"]
 
+# TODO: Disable because hexga crate depend on each other, I want to be able to share them at the same time :/
 # Only use crate versions published at least 7 days ago: time for a malicious release to be found and yanked.
 [registry]
 global-min-publish-age = "0 days"

@@ -1436,7 +1436,6 @@ version = "0.0.14-beta.0"
 dependencies = [
  "heck",
  "hexga_bit_set",
- "hexga_map_on",
  "postcard",
  "proc-macro-crate",
  "proc-macro2",
