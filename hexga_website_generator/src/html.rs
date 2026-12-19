@@ -444,7 +444,7 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
     // The head: what it is, where to find it.
     body += &format!(
         r#"<div class="crate-head"><h1>{name} {beta}<span class="version">v{version}<br>{loc}</span></h1><p class="lead">{description}</p>
-{add}"#,
+<div class="crate-get">{add}<a class="button primary crate-link" href="https://docs.rs/{name}" target="_blank" rel="noopener" title="The documentation of {name} on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/{name}" target="_blank" rel="noopener" title="{name} on crates.io: its versions and downloads">crates.io ↗</a></div>"#,
         name = escape(&krate.name),
         version = escape(&krate.version),
         beta = beta_badge(&krate.version),

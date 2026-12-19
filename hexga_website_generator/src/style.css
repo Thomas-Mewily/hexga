@@ -184,7 +184,11 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .crate-head h1 { margin: 0; font: 700 30px var(--mono) }
 .version { display: inline-block; font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text-soft); vertical-align: middle }
 .crate-head .actions { margin-top: 16px }
-.crate-head .command { max-width: 520px }
+/* How to get the crate: the command to add it, and its documentation and page on docs.rs and crates.io, on one row (they
+   go under it when too narrow). */
+.crate-get { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin: 16px 0 }
+.crate-get .command { flex: 0 1 520px; min-width: 0; margin: 0 }
+.crate-get .crate-link { height: auto; min-height: 40px; padding: 0 18px; font-size: 14px; font-weight: 600 }
 .tabs { position: sticky; top: var(--header); z-index: 5; display: flex; gap: 2px; margin: 24px 0 8px; padding: 6px 0; border-bottom: 1px solid var(--border); background: var(--bg) }
 .tabs a { padding: 5px 12px; color: var(--text-soft); font-weight: 500; font-size: 14px }
 .tabs a:hover { background: var(--bg-hover); color: var(--text-strong); text-decoration: none }
