@@ -22,6 +22,9 @@
   .page canvas { display: block; cursor: zoom-in; image-rendering: pixelated;
                  background: repeating-conic-gradient(#2b2f38 0 25%, #22252d 0 50%) 0 0 / 16px 16px; }
   .page.zoomed canvas { cursor: zoom-out; }
+  /* The places of the textures, over the pixels of the page, at the resolution of the screen: a line of one pixel. */
+  .page .view { position: relative; width: fit-content; }
+  .page canvas.places { position: absolute; inset: 0; pointer-events: none; background: none; image-rendering: auto; }
   #tip { position: fixed; pointer-events: none; background: #0d0e11ee; border: 1px solid #3a3f4b; padding: 6px 8px; z-index: 3;
          border-radius: 4px; white-space: pre; display: none; font: 12px ui-monospace, monospace; }
   #empty { padding: 24px; color: #8b93a3; }
@@ -171,24 +174,38 @@ function render() {
     canvas.style.width = Math.max(1, Math.round(page.size[0] * scale)) + "px";
     canvas.style.height = Math.max(1, Math.round(page.size[1] * scale)) + "px";
     canvas.style.imageRendering = scale < 1 ? "auto" : "pixelated";
+    // The places are drawn over it, on a canvas with the pixels of the screen: scaled with the page, a line would be as
+    // wide as a pixel of the page when zoomed, and blurred when not.
+    const places = document.createElement("canvas");
+    places.className = "places";
+    const [cssWidth, cssHeight] = [parseInt(canvas.style.width), parseInt(canvas.style.height)];
+    const dpr = window.devicePixelRatio || 1;
+    places.width = Math.round(cssWidth * dpr);
+    places.height = Math.round(cssHeight * dpr);
+    places.style.width = cssWidth + "px";
+    places.style.height = cssHeight + "px";
     const draw = () => {
       const ctx = canvas.getContext("2d");
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingEnabled = false;
       const image = showPixels.checked ? pixels.get(page.id) : null;
       if (image) ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const over = places.getContext("2d");
+      over.clearRect(0, 0, places.width, places.height);
       // Without pixels, the places are all there is to see.
       if (!page.atlased || (!showRects.checked && image)) return;
-      // One pixel of the screen, in pixels of the page.
-      const line = 1 / scale;
-      ctx.lineWidth = line;
+      // On whole pixels of the screen: crisp lines of one pixel (of the css, so not too thin on a dense screen).
+      const [sx, sy] = [places.width / page.size[0], places.height / page.size[1]];
+      const line = Math.max(1, Math.round(dpr));
+      over.lineWidth = line;
       for (const [x, y, w, h] of page.textures) {
         // y goes up in the places, down on the canvas.
-        const left = x, top = page.size[1] - y - h;
-        ctx.fillStyle = image ? "#7c3aed22" : "#7c3aed55";
-        ctx.fillRect(left, top, w, h);
-        ctx.strokeStyle = "#c4a5ff";
-        ctx.strokeRect(left + line / 2, top + line / 2, Math.max(0, w - line), Math.max(0, h - line));
+        const left = Math.round(x * sx), right = Math.round((x + w) * sx);
+        const top = Math.round((page.size[1] - y - h) * sy), bottom = Math.round((page.size[1] - y) * sy);
+        over.fillStyle = image ? "#7c3aed22" : "#7c3aed55";
+        over.fillRect(left, top, right - left, bottom - top);
+        over.strokeStyle = "#c4a5ff";
+        over.strokeRect(left + line / 2, top + line / 2, Math.max(0, right - left - line), Math.max(0, bottom - top - line));
       }
     };
     if (showPixels.checked) loadPixels(page, draw);
@@ -206,7 +223,10 @@ function render() {
       tip.style.top = event.clientY + 14 + "px";
     };
     canvas.onmouseleave = () => { tip.style.display = "none"; };
-    card.append(canvas);
+    const view = document.createElement("div");
+    view.className = "view";
+    view.append(canvas, places);
+    card.append(view);
     pagesView.append(card);
   }
 }
