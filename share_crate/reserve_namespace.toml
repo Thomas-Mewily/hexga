@@ -4,4 +4,4 @@
 # Names already on crates.io are skipped.
 namespace = "hexga_"
 authors = ["Mewily <thomas.mewily@gmail.com>"]
-crates_file = "name_2_share.md"
+crates_file = "name_2_reserve.md"

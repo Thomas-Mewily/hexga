@@ -8,3 +8,5 @@ cargo publish --workspace
   --exclude hexga_website_generator
   --exclude hexga_animation2
   --dry-run
+
+Don't work because too many request

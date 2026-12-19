@@ -5,6 +5,7 @@ members = [
     "experimental/*",
     "tmp/*",
     "hexga_website_generator",
+    "share_crate",
     ]
 
 
