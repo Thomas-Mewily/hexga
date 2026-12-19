@@ -1329,12 +1329,10 @@ dependencies = [
 name = "hexga_animation2"
 version = "0.0.14-beta.0"
 dependencies = [
- "asefile",
  "gif",
  "hexga_asset",
  "hexga_calendar",
  "hexga_core",
- "hexga_easing",
  "hexga_encoding",
  "hexga_engine",
  "hexga_image",
@@ -1724,7 +1722,6 @@ dependencies = [
 name = "hexga_number"
 version = "0.0.14-beta.0"
 dependencies = [
- "hexga_array",
  "hexga_core",
  "hexga_map_on",
  "rayon",
