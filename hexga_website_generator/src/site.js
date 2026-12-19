@@ -523,6 +523,15 @@ if (document.body.classList.contains("example-page")) {
       };
       fpsToggle.addEventListener("click", () => setFps(fpsStats.hidden));
       setFps(!fpsToggle.hidden && localStorage.getItem("hexga-fps") === "1");
+      // In fullscreen (the frame of the example, see `fullscreen`), the bar of the tools is not shown: the fps go over the
+      // example meanwhile, then back in the bar.
+      const fpsPlace = [fpsStats.parentElement, fpsStats.nextSibling];
+      document.addEventListener("fullscreenchange", () => {
+        const fullscreen = !!runFrame && document.fullscreenElement === runFrame;
+        if (fullscreen) runFrame.append(fpsStats);
+        else fpsPlace[0].insertBefore(fpsStats, fpsPlace[1]);
+        fpsStats.classList.toggle("over-example", fullscreen);
+      });
       setInterval(refreshFps, 500);
     }
     const pause = document.getElementById("pause");
@@ -595,7 +604,8 @@ if (document.body.classList.contains("example-page")) {
       run.focus();
     });
     document.getElementById("restart").addEventListener("click", () => run.contentWindow.location.reload());
-    document.getElementById("fullscreen").addEventListener("click", () => run.requestFullscreen().then(() => run.focus()));
+    // The frame of the example, not only the example: what goes over it (the fps) is shown too.
+    document.getElementById("fullscreen").addEventListener("click", () => (runFrame ?? run).requestFullscreen().then(() => run.focus()));
 
     logToggle.addEventListener("click", () => showPanel(logPanel, logPanel.hidden));
     document.getElementById("log-clear").addEventListener("click", () => {

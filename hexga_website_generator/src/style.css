@@ -92,6 +92,12 @@ code, pre { font-family: var(--mono); font-size: 13px }
 /* The frames per second, next to their button */
 .fps-stats { align-self: center; padding: 0 4px; font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--text-soft); white-space: nowrap; cursor: help }
 .fps-stats.slow { color: #f59e0b }
+/* Over the example in fullscreen (see `fullscreenchange`): its top right corner, readable on any image. */
+.fps-stats.over-example { position: absolute; top: 6px; right: 6px; z-index: 6; padding: 2px 6px; border-radius: 4px; background: #000a; color: #ddd; pointer-events: none }
+.fps-stats.over-example.slow { color: #f59e0b }
+/* The frame of the example in fullscreen: the whole screen, without the corner to resize it. */
+.run-frame:fullscreen { background: #000 }
+.run-frame:fullscreen .run-resize { display: none }
 .separator { width: 1px; height: 22px; margin: 0 4px; background: var(--border-strong) }
 
 .command { display: flex; align-items: center; gap: 10px; margin: 16px 0; padding: 6px 6px 6px 14px; border: 1px solid var(--border); background: var(--code-bg) }
