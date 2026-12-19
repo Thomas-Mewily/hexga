@@ -20,6 +20,6 @@ fn main()
     let mut v = Vec2::ONE;
     v.y = 10.;
 
-    let x = &v.x;
+    let _x = &v.x;
     //map_on!(i32, );
 }
