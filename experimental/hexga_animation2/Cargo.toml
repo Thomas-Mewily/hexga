@@ -91,5 +91,5 @@ asefile = { version = "0.3.8", optional = true }
 
 [dev-dependencies]
 postcard = { version = "1.1.3", features = ["use-std"] }
-# The examples draw the animations with the engine.
-hexga_engine = { workspace = true, features = ["default"] }
+# The examples draw the animations with the engine. Path only, no version: `cargo publish` strips it (hexga_engine depends on this crate, so it can't be published first).
+hexga_engine = { path = "../hexga_engine", features = ["default"] }
