@@ -76,6 +76,34 @@ impl<C: GpuPixel> Clone for Texture<C> {
 }
 impl<C: GpuPixel> CloneHandle for Texture<C> {}
 
+impl Texture {
+    /// A single opaque white pixel, in the atlas: what is drawn without a texture. Made the first time it is asked, then shared.
+    pub fn white_pixel() -> Self {
+        Self::shared_pixel(&WHITE_PIXEL, RgbaU8::new(255, 255, 255, 255))
+    }
+    /// A single transparent pixel, in the atlas: draws nothing (ex: the texture of a [`Glyph`](crate::font::Glyph) without ink).
+    /// Made the first time it is asked, then shared.
+    pub fn transparent_pixel() -> Self {
+        Self::shared_pixel(&TRANSPARENT_PIXEL, RgbaU8::new(255, 255, 255, 0))
+    }
+
+    fn shared_pixel(cell: &'static std::thread::LocalKey<std::cell::OnceCell<Texture>>, pixel: RgbaU8) -> Self {
+        cell.with(|cell| {
+            cell.get_or_init(|| {
+                let texture = Texture::new(Vec2i::ONE);
+                texture.write_pixels(Rect2i::new(Vec2i::ZERO, Vec2i::ONE), &[pixel]);
+                texture
+            })
+            .clone_handle()
+        })
+    }
+}
+// A texture holds a gpu texture, which isn't `Send` on every target (ex: the web): one for each thread.
+thread_local! {
+    static WHITE_PIXEL: std::cell::OnceCell<Texture> = const { std::cell::OnceCell::new() };
+    static TRANSPARENT_PIXEL: std::cell::OnceCell<Texture> = const { std::cell::OnceCell::new() };
+}
+
 impl<C: GpuPixel> Texture<C> {
     /// The format of its gpu texture: the one of the texel of the pixel.
     pub const FORMAT: TextureFormat = <C::Texel as GpuTexel>::FORMAT;

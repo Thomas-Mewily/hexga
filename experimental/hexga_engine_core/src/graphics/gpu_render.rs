@@ -121,7 +121,7 @@ impl GpuRender {
             texture_bind_group_layout,
             texture_bind_groups: ___(),
             last_texture_bind_groups: ___(),
-            white_pixel: TextureSampled::from(Texture::from(&Image::sized_one(ColorU8::WHITE))),
+            white_pixel: TextureSampled::from(Texture::white_pixel()),
         }
     }
 

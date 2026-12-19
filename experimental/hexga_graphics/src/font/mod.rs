@@ -191,7 +191,7 @@ pub trait FontStackExtension: FontStackPush + FontStackDup + FontStackPop {}
 impl<T> FontStackExtension for T where T: FontStackPush + FontStackDup + FontStackPop {}
 
 pub mod prelude {
-    pub use super::ttf::{Font, Glyph, InvalidFont, RasterSize};
+    pub use super::ttf::{Font, FontSize, Glyph, InvalidFont, RasterSize};
     pub use super::{FontMetrics, GlyphMeasure, GlyphMetrics, TextMeasure};
 }
 
