@@ -16,7 +16,7 @@ pub struct TexturePage {
     pub format: TextureFormat,
     /// A page of an atlas: else, the own gpu texture of a texture.
     pub atlased: bool,
-    /// The places of the textures in it, their margin included (see [`Texture`]), sorted from the bottom left. Like the
+    /// The places of the textures in it, their margin included (see [`Texture`]), sorted from the top left, like they are packed. Like the
     /// position of an image, y goes up. The whole gpu texture when it is not [`Self::atlased`].
     pub textures: Vec<Rect2i>,
     pub raw: GpuTexture,

@@ -90,12 +90,22 @@ impl TextureAtlas {
         Ok(())
     }
 
+    /// The position in a page of `page_size` of a rectangle of `size` at `pos` in its packer, or the other way around.
+    ///
+    /// The packers fill their pages from their position `0`: it is the top of the page, so that the textures are packed from
+    /// the top left corner, left to right then top to bottom (like text). The position of a texture is the one of an image:
+    /// y goes up, from the bottom of the page.
+    fn flip_y(pos: Vec2i, size: Vec2i, page_size: Vec2i) -> Vec2i {
+        vec2i(pos.x, page_size.y - pos.y - size.y)
+    }
+
     /// A place for `layout`, in a page of its format: the page is made when there is none with room.
     pub(crate) fn alloc(&mut self, layout: TextureLayout) -> Result<PackedTexture, PackError> {
         let page_size = self.page_size();
         let atlas = self.atlases.entry(layout.format).or_insert_with(|| TextureAtlasOf { packers: Packers::with_size_policy(page_size), pages: Vec::new() });
 
-        let packed = atlas.packers.alloc_layout(layout.size)?;
+        let mut packed = atlas.packers.alloc_layout(layout.size)?;
+        packed.rect.pos = Self::flip_y(packed.rect.pos, packed.rect.size, page_size);
         if atlas.pages.len() <= packed.packer {
             atlas.pages.resize_with(packed.packer + 1, || None);
         }
@@ -113,8 +123,9 @@ impl TextureAtlas {
 
     /// Gives back the place of `layout`. The page is returned when it was the last texture in it: to drop it without the lock.
     pub(crate) fn dealloc(&mut self, ptr: PackID, layout: TextureLayout) -> Result<Option<GpuTexture>, PackError> {
+        let page_size = self.page_size();
         let atlas = self.atlases.get_mut(&layout.format).ok_or(PackError::NotAllocated)?;
-        atlas.packers.dealloc_layout(ptr, layout.size)?;
+        atlas.packers.dealloc_layout(PackID { pos: Self::flip_y(ptr.pos, layout.size, page_size), ..ptr }, layout.size)?;
         self.live -= 1;
         if let Some(Some(page)) = atlas.pages.get_mut(ptr.packer) {
             page.rects.remove(&ptr.pos);
@@ -145,7 +156,8 @@ impl TextureAtlas {
             .flat_map(|(&format, atlas)| {
                 atlas.pages.iter().flatten().map(move |page| {
                     let mut textures: Vec<Rect2i> = page.rects.iter().map(|(&pos, &size)| Rect2i::new(pos, size)).collect();
-                    textures.sort_by_key(|rect| (rect.pos.y, rect.pos.x));
+                    // From the top left, like they are packed.
+                    textures.sort_by_key(|rect| (std::cmp::Reverse(rect.pos.y + rect.size.y), rect.pos.x));
                     TexturePage { id: page.id, format, atlased: true, textures, raw: page.raw.clone_handle() }
                 })
             })

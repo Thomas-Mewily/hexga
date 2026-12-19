@@ -155,8 +155,10 @@ fn shelf_gives_back_the_free_shelves() {
 fn realloc_gives_another_place_or_keeps_the_old_one() {
     let mut a = GuillotineAllocator::<int>::from(vec2i(8, 4));
     let small = a.alloc_layout(vec2i(2, 2)).unwrap();
-    let bigger = a.realloc_layout(small.id(), small.rect.size, vec2i(6, 4)).unwrap();
-    assert_eq!(bigger.rect.size, vec2i(6, 4));
+    let bigger = a.realloc_layout(small.id(), small.rect.size, vec2i(8, 2)).unwrap();
+    assert_eq!(bigger.rect.size, vec2i(8, 2));
+    // Moved to the row below: the small one was still allocated while looking for a place.
+    assert_eq!(bigger.rect.pos, vec2i(0, 2));
     // Too big for what is left: the old rectangle is still allocated.
     assert!(a.realloc_layout(bigger.id(), bigger.rect.size, vec2i(8, 4)).is_err());
     free(&mut a, bigger).unwrap();

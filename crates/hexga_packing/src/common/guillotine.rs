@@ -1,12 +1,12 @@
 use super::*;
-use std::cmp::Ordering;
 
 type Rect<T, const N: usize> = Rectangle<Vector<T, N>>;
 
 /// Splits the free rectangles (or boxes) each time one is used, and merges the neighbors back when one is freed.
 ///
-/// A good default for rectangles of different sizes: the free rectangle with the smallest leftover is picked, and cut along its
-/// shortest leftover sides first, so the longest one stays in one piece. Works in any dimension, with integers or floats.
+/// A good default for rectangles of different sizes: the free rectangle with the smallest leftover is picked (the closest to
+/// the origin between two as good), and cut along the first axis first: in 2D, the rectangles fill rows from the origin, like
+/// text, what is left on the right of a rectangle staying on its row. Works in any dimension, with integers or floats.
 ///
 /// # Credits
 ///
@@ -85,7 +85,10 @@ unsafe impl<T: Number, const N: usize> AllocFromLayout<Vector<T, N>> for Guillot
         if !(0..N).all(|i| size.0[i] > T::ZERO) {
             return Err(PackError::Empty);
         }
-        // Best short side fit: the smallest leftover.
+        // Best short side fit: the smallest leftover. Between two that fit as well, the one the closest to the origin, by its
+        // last axis first: in 2D, the rectangles fill the rows from the origin one by one (like text), whatever the order of
+        // the free rectangles.
+        let before = |a: &Vector<T, N>, b: &Vector<T, N>| (0..N).rev().find(|&i| a.0[i] != b.0[i]).is_some_and(|i| a.0[i] < b.0[i]);
         let mut best: Option<(usize, (T, T))> = None;
         for (index, free) in self.free.iter().enumerate() {
             if !(0..N).all(|i| free.size.0[i] >= size.0[i]) {
@@ -98,7 +101,7 @@ unsafe impl<T: Number, const N: usize> AllocFromLayout<Vector<T, N>> for Guillot
                 longest = bigger(longest, left);
             }
             let key = (shortest, longest);
-            if best.is_none_or(|(_, best_key)| key < best_key) {
+            if best.is_none_or(|(best_index, best_key)| key < best_key || (key == best_key && before(&free.pos, &self.free[best_index].pos))) {
                 best = Some((index, key));
             }
         }
@@ -108,19 +111,17 @@ unsafe impl<T: Number, const N: usize> AllocFromLayout<Vector<T, N>> for Guillot
         };
         let free = self.free.swap_remove(index);
 
-        // Cut along the shortest leftover sides first: for each axis, in this order, what is left on the axis is a rectangle
-        // as large as the free one on the axes already cut, and as large as the new one on the others.
-        let left: [T; N] = core::array::from_fn(|i| free.size.0[i] - size.0[i]);
-        let mut order: [usize; N] = core::array::from_fn(|i| i);
-        order.sort_by(|a, b| left[*a].partial_cmp(&left[*b]).unwrap_or(Ordering::Equal));
-        for (k, axis) in order.iter().copied().enumerate() {
+        // Cut along the first axis first: for each axis, in order, what is left on the axis is a rectangle as large as the
+        // free one on the axes already cut, and as large as the new one on the others. In 2D: what is left on the right of
+        // the new rectangle stays on its row (as high as it), and what is below it takes the whole width, for the next rows.
+        for axis in 0..N {
             let mut pos = free.pos;
             pos.0[axis] = free.pos.0[axis] + size.0[axis];
             let mut remainder = size;
-            for earlier in &order[..k] {
-                remainder.0[*earlier] = free.size.0[*earlier];
+            for earlier in 0..axis {
+                remainder.0[earlier] = free.size.0[earlier];
             }
-            remainder.0[axis] = left[axis];
+            remainder.0[axis] = free.size.0[axis] - size.0[axis];
             self.push_free(Rectangle::new(pos, remainder));
         }
 

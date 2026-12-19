@@ -517,6 +517,22 @@ mod tests {
     }
 
     #[test]
+    fn textures_are_packed_from_the_top_left_like_text() {
+        init_gpu();
+        let mut atlas = TextureAtlas::new();
+        atlas.set_page_size(|_| 32).unwrap();
+        let layout = TextureLayout { size: vec2i(8, 8), format: TextureFormat::RgbaU8Srgb };
+        let packed: Vec<_> = (0..6).map(|_| atlas.alloc(layout).unwrap()).collect();
+        let positions: Vec<_> = packed.iter().map(|packed| packed.packed.rect.pos).collect();
+        // Left to right on the top row (y goes up: its bottom is at 32 - 8), then the row below.
+        assert_eq!(positions, [vec2i(0, 24), vec2i(8, 24), vec2i(16, 24), vec2i(24, 24), vec2i(0, 16), vec2i(8, 16)]);
+        // Given back with the same positions.
+        for packed in packed.iter().rev() {
+            assert!(atlas.dealloc(packed.id(), layout).is_ok());
+        }
+    }
+
+    #[test]
     fn the_page_size_is_asked_once_and_only_when_needed() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
