@@ -12,12 +12,12 @@ use core::{
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct AllocationStats {
     /// Successful allocations: only grows.
-    pub total_allocations: usize,
+    pub cumulative_allocations: usize,
     /// Bytes of the successful allocations, and growth of the reallocations: only grows.
-    pub total_bytes: usize,
+    pub cumulative_bytes: usize,
     /// Successful reallocations (each one that grows or shrinks an allocation): only grows. Not in
-    /// [`Self::total_allocations`].
-    pub total_reallocations: usize,
+    /// [`Self::cumulative_allocations`].
+    pub cumulative_reallocations: usize,
     /// Allocations not freed yet.
     pub active_allocations: usize,
     /// Bytes held by the allocations not freed yet.
@@ -29,27 +29,27 @@ pub struct AllocationStats {
 }
 
 impl AllocationStats {
-    /// What was allocated between `earlier` and `self`, two stats of the same tracker: the totals are the ones made in
+    /// What was allocated between `earlier` and `self`, two stats of the same tracker: the cumulative counts are the ones made in
     /// between (ex: the allocations per second, with stats one second apart), the active and peak counts the ones of `self`.
     ///
-    /// The totals are `0` when `earlier` comes after `self`.
+    /// The cumulative counts are `0` when `earlier` comes after `self`.
     pub fn since(self, earlier: Self) -> Self {
         Self {
-            total_allocations: self.total_allocations.saturating_sub(earlier.total_allocations),
-            total_bytes: self.total_bytes.saturating_sub(earlier.total_bytes),
-            total_reallocations: self.total_reallocations.saturating_sub(earlier.total_reallocations),
+            cumulative_allocations: self.cumulative_allocations.saturating_sub(earlier.cumulative_allocations),
+            cumulative_bytes: self.cumulative_bytes.saturating_sub(earlier.cumulative_bytes),
+            cumulative_reallocations: self.cumulative_reallocations.saturating_sub(earlier.cumulative_reallocations),
             ..self
         }
     }
 }
 
-/// Like `3 active allocations (1024 bytes, peak 4096 bytes) | 10 allocations (8192 bytes) and 2 reallocations in total`.
+/// Like `3 active allocations (1024 bytes, peak 4096 bytes) | cumulative: 10 allocations (8192 bytes), 2 reallocations`.
 impl fmt::Display for AllocationStats {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{} active allocations ({} bytes, peak {} bytes) | {} allocations ({} bytes) and {} reallocations in total",
-            self.active_allocations, self.active_bytes, self.peak_active_bytes, self.total_allocations, self.total_bytes, self.total_reallocations
+            "{} active allocations ({} bytes, peak {} bytes) | cumulative: {} allocations ({} bytes), {} reallocations",
+            self.active_allocations, self.active_bytes, self.peak_active_bytes, self.cumulative_allocations, self.cumulative_bytes, self.cumulative_reallocations
         )
     }
 }
@@ -63,17 +63,17 @@ pub trait AllocationTracker {
     /// thread allocates meanwhile.
     fn allocation_stats(&self) -> AllocationStats;
 
-    /// See [`AllocationStats::total_allocations`].
-    fn total_allocations(&self) -> usize {
-        self.allocation_stats().total_allocations
+    /// See [`AllocationStats::cumulative_allocations`].
+    fn cumulative_allocations(&self) -> usize {
+        self.allocation_stats().cumulative_allocations
     }
-    /// See [`AllocationStats::total_bytes`].
-    fn total_bytes(&self) -> usize {
-        self.allocation_stats().total_bytes
+    /// See [`AllocationStats::cumulative_bytes`].
+    fn cumulative_bytes(&self) -> usize {
+        self.allocation_stats().cumulative_bytes
     }
-    /// See [`AllocationStats::total_reallocations`].
-    fn total_reallocations(&self) -> usize {
-        self.allocation_stats().total_reallocations
+    /// See [`AllocationStats::cumulative_reallocations`].
+    fn cumulative_reallocations(&self) -> usize {
+        self.allocation_stats().cumulative_reallocations
     }
     /// See [`AllocationStats::active_allocations`].
     fn active_allocations(&self) -> usize {
@@ -100,9 +100,9 @@ pub trait AllocationTracker {
 /// Counts allocations, frees and reallocations without a lock, for an [`AllocationTracker`]: can be a `static`.
 #[derive(Debug, Default)]
 pub struct AllocationCounter {
-    total_allocations: AtomicUsize,
-    total_bytes: AtomicUsize,
-    total_reallocations: AtomicUsize,
+    cumulative_allocations: AtomicUsize,
+    cumulative_bytes: AtomicUsize,
+    cumulative_reallocations: AtomicUsize,
     active_allocations: AtomicUsize,
     active_bytes: AtomicUsize,
     peak_active_allocations: AtomicUsize,
@@ -112,9 +112,9 @@ pub struct AllocationCounter {
 impl AllocationCounter {
     pub const fn new() -> Self {
         Self {
-            total_allocations: AtomicUsize::new(0),
-            total_bytes: AtomicUsize::new(0),
-            total_reallocations: AtomicUsize::new(0),
+            cumulative_allocations: AtomicUsize::new(0),
+            cumulative_bytes: AtomicUsize::new(0),
+            cumulative_reallocations: AtomicUsize::new(0),
             active_allocations: AtomicUsize::new(0),
             active_bytes: AtomicUsize::new(0),
             peak_active_allocations: AtomicUsize::new(0),
@@ -124,14 +124,14 @@ impl AllocationCounter {
 
     /// Adds `bytes` to the active bytes, and keeps the peak.
     fn grow(&self, bytes: usize) {
-        self.total_bytes.fetch_add(bytes, Ordering::Relaxed);
+        self.cumulative_bytes.fetch_add(bytes, Ordering::Relaxed);
         self.peak_active_bytes
             .fetch_max(self.active_bytes.fetch_add(bytes, Ordering::Relaxed) + bytes, Ordering::Relaxed);
     }
 
     /// An allocation of `bytes` was made.
     pub fn alloc(&self, bytes: usize) {
-        self.total_allocations.fetch_add(1, Ordering::Relaxed);
+        self.cumulative_allocations.fetch_add(1, Ordering::Relaxed);
         self.peak_active_allocations
             .fetch_max(self.active_allocations.fetch_add(1, Ordering::Relaxed) + 1, Ordering::Relaxed);
         self.grow(bytes);
@@ -143,9 +143,9 @@ impl AllocationCounter {
         self.active_allocations.fetch_sub(1, Ordering::Relaxed);
     }
 
-    /// An allocation of `old_bytes` now has `new_bytes`: only its growth counts in the total bytes.
+    /// An allocation of `old_bytes` now has `new_bytes`: only its growth counts in the cumulative bytes.
     pub fn realloc(&self, old_bytes: usize, new_bytes: usize) {
-        self.total_reallocations.fetch_add(1, Ordering::Relaxed);
+        self.cumulative_reallocations.fetch_add(1, Ordering::Relaxed);
         if new_bytes >= old_bytes {
             self.grow(new_bytes - old_bytes);
         } else {
@@ -158,9 +158,9 @@ impl AllocationTracker for AllocationCounter {
     fn allocation_stats(&self) -> AllocationStats {
         let load = |count: &AtomicUsize| count.load(Ordering::Relaxed);
         AllocationStats {
-            total_allocations: load(&self.total_allocations),
-            total_bytes: load(&self.total_bytes),
-            total_reallocations: load(&self.total_reallocations),
+            cumulative_allocations: load(&self.cumulative_allocations),
+            cumulative_bytes: load(&self.cumulative_bytes),
+            cumulative_reallocations: load(&self.cumulative_reallocations),
             active_allocations: load(&self.active_allocations),
             active_bytes: load(&self.active_bytes),
             peak_active_allocations: load(&self.peak_active_allocations),
@@ -184,9 +184,9 @@ mod tests {
         assert_eq!(
             counter.allocation_stats(),
             AllocationStats {
-                total_allocations: 2,
-                total_bytes: 350,
-                total_reallocations: 2,
+                cumulative_allocations: 2,
+                cumulative_bytes: 350,
+                cumulative_reallocations: 2,
                 active_allocations: 1,
                 active_bytes: 200,
                 peak_active_allocations: 2,
@@ -205,9 +205,9 @@ mod tests {
         counter.alloc(20);
         counter.realloc(20, 30);
         let between = counter.allocations_since(earlier);
-        assert_eq!((between.total_allocations, between.total_bytes, between.total_reallocations), (1, 30, 1));
+        assert_eq!((between.cumulative_allocations, between.cumulative_bytes, between.cumulative_reallocations), (1, 30, 1));
         assert_eq!((between.active_allocations, between.active_bytes), (2, 40));
         // Not negative.
-        assert_eq!(earlier.since(counter.allocation_stats()).total_bytes, 0);
+        assert_eq!(earlier.since(counter.allocation_stats()).cumulative_bytes, 0);
     }
 }

@@ -109,23 +109,23 @@ pub(crate) fn count_download(bytes: usize) {
 pub struct GpuTransferStats {
     /// The writes to the gpu: a buffer created with its elements ([`GBuffer`], [`GVec`]...), an update of a [`GVec`], a
     /// write in a texture ([`GpuTexture::write_texels`], a texture made from an image...). Only grows.
-    pub total_uploads: usize,
-    /// The bytes of [`Self::total_uploads`]. Only grows.
-    pub total_uploaded_bytes: usize,
+    pub cumulative_uploads: usize,
+    /// The bytes of [`Self::cumulative_uploads`]. Only grows.
+    pub cumulative_uploaded_bytes: usize,
     /// The reads back from the gpu: the pixels of a texture ([`Image::try_from`] a [`GpuTexture`]). Only grows.
-    pub total_downloads: usize,
-    /// The bytes of [`Self::total_downloads`], with the padding of the rows. Only grows.
-    pub total_downloaded_bytes: usize,
+    pub cumulative_downloads: usize,
+    /// The bytes of [`Self::cumulative_downloads`], with the padding of the rows. Only grows.
+    pub cumulative_downloaded_bytes: usize,
 }
 
 impl GpuTransferStats {
     /// What was transferred between `earlier` and `self`: like [`AllocationStats::since`]. `0` when `earlier` comes after.
     pub fn since(self, earlier: Self) -> Self {
         Self {
-            total_uploads: self.total_uploads.saturating_sub(earlier.total_uploads),
-            total_uploaded_bytes: self.total_uploaded_bytes.saturating_sub(earlier.total_uploaded_bytes),
-            total_downloads: self.total_downloads.saturating_sub(earlier.total_downloads),
-            total_downloaded_bytes: self.total_downloaded_bytes.saturating_sub(earlier.total_downloaded_bytes),
+            cumulative_uploads: self.cumulative_uploads.saturating_sub(earlier.cumulative_uploads),
+            cumulative_uploaded_bytes: self.cumulative_uploaded_bytes.saturating_sub(earlier.cumulative_uploaded_bytes),
+            cumulative_downloads: self.cumulative_downloads.saturating_sub(earlier.cumulative_downloads),
+            cumulative_downloaded_bytes: self.cumulative_downloaded_bytes.saturating_sub(earlier.cumulative_downloaded_bytes),
         }
     }
 }
@@ -137,12 +137,12 @@ impl std::fmt::Display for GpuTransferStats {
         write!(
             f,
             "{} upload{} ({} bytes) | {} download{} ({} bytes)",
-            self.total_uploads,
-            plural(self.total_uploads),
-            self.total_uploaded_bytes,
-            self.total_downloads,
-            plural(self.total_downloads),
-            self.total_downloaded_bytes
+            self.cumulative_uploads,
+            plural(self.cumulative_uploads),
+            self.cumulative_uploaded_bytes,
+            self.cumulative_downloads,
+            plural(self.cumulative_downloads),
+            self.cumulative_downloaded_bytes
         )
     }
 }
@@ -153,10 +153,10 @@ impl Gpu {
     pub fn transfer_stats(&self) -> GpuTransferStats {
         let load = |count: &AtomicUsize| count.load(Ordering::Relaxed);
         GpuTransferStats {
-            total_uploads: load(&UPLOADS),
-            total_uploaded_bytes: load(&UPLOADED_BYTES),
-            total_downloads: load(&DOWNLOADS),
-            total_downloaded_bytes: load(&DOWNLOADED_BYTES),
+            cumulative_uploads: load(&UPLOADS),
+            cumulative_uploaded_bytes: load(&UPLOADED_BYTES),
+            cumulative_downloads: load(&DOWNLOADS),
+            cumulative_downloaded_bytes: load(&DOWNLOADED_BYTES),
         }
     }
 }

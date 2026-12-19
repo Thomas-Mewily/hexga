@@ -190,10 +190,10 @@ fn expose_profiler_to_javascript() {
 /// their order.
 fn allocation_json_fields(stats: &AllocationStats) -> String {
     format!(
-        r#""total_allocations":{},"total_bytes":{},"total_reallocations":{},"active_allocations":{},"active_bytes":{},"peak_active_allocations":{},"peak_active_bytes":{}"#,
-        stats.total_allocations,
-        stats.total_bytes,
-        stats.total_reallocations,
+        r#""cumulative_allocations":{},"cumulative_bytes":{},"cumulative_reallocations":{},"active_allocations":{},"active_bytes":{},"peak_active_allocations":{},"peak_active_bytes":{}"#,
+        stats.cumulative_allocations,
+        stats.cumulative_bytes,
+        stats.cumulative_reallocations,
         stats.active_allocations,
         stats.active_bytes,
         stats.peak_active_allocations,
@@ -257,14 +257,14 @@ fn memory_stats_json(total_frames: usize) -> String {
 fn gpu_stats_json(total_frames: usize) -> String {
     let transfers = Gpu.transfer_stats();
     format!(
-        r#"{{{},"buffers":{{{}}},"textures":{{{}}},"total_uploads":{},"total_uploaded_bytes":{},"total_downloads":{},"total_downloaded_bytes":{},"total_frames":{total_frames}}}"#,
+        r#"{{{},"buffers":{{{}}},"textures":{{{}}},"cumulative_uploads":{},"cumulative_uploaded_bytes":{},"cumulative_downloads":{},"cumulative_downloaded_bytes":{},"total_frames":{total_frames}}}"#,
         allocation_json_fields(&Gpu.allocation_stats()),
         allocation_json_fields(&GpuMemory::Buffers.allocation_stats()),
         allocation_json_fields(&GpuMemory::Textures.allocation_stats()),
-        transfers.total_uploads,
-        transfers.total_uploaded_bytes,
-        transfers.total_downloads,
-        transfers.total_downloaded_bytes,
+        transfers.cumulative_uploads,
+        transfers.cumulative_uploaded_bytes,
+        transfers.cumulative_downloads,
+        transfers.cumulative_downloaded_bytes,
     )
 }
 
@@ -441,9 +441,9 @@ impl AllocationCounts {
         let allocations = |now: AllocationStats, begin| {
             let between = now.since(begin);
             AllocationStats {
-                total_allocations: scale(between.total_allocations),
-                total_bytes: scale(between.total_bytes),
-                total_reallocations: scale(between.total_reallocations),
+                cumulative_allocations: scale(between.cumulative_allocations),
+                cumulative_bytes: scale(between.cumulative_bytes),
+                cumulative_reallocations: scale(between.cumulative_reallocations),
                 ..between
             }
         };
@@ -452,10 +452,10 @@ impl AllocationCounts {
             memory: allocations(self.memory, begin.memory),
             gpu: allocations(self.gpu, begin.gpu),
             gpu_transfers: GpuTransferStats {
-                total_uploads: scale(transfers.total_uploads),
-                total_uploaded_bytes: scale(transfers.total_uploaded_bytes),
-                total_downloads: scale(transfers.total_downloads),
-                total_downloaded_bytes: scale(transfers.total_downloaded_bytes),
+                cumulative_uploads: scale(transfers.cumulative_uploads),
+                cumulative_uploaded_bytes: scale(transfers.cumulative_uploaded_bytes),
+                cumulative_downloads: scale(transfers.cumulative_downloads),
+                cumulative_downloaded_bytes: scale(transfers.cumulative_downloaded_bytes),
             },
         }
     }
@@ -543,8 +543,8 @@ fn write_allocations(fs: &impl FileSystemWrite, directory: &Path) -> IoResult<Pa
     allocation_lines(&mut summary, "gpu textures ", &GpuMemory::Textures.allocation_stats());
     let transfers = Gpu.transfer_stats();
     summary.push_str(&format!(
-        "gpu total uploads\t{}\ngpu total uploaded bytes\t{}\ngpu total downloads\t{}\ngpu total downloaded bytes\t{}\n",
-        transfers.total_uploads, transfers.total_uploaded_bytes, transfers.total_downloads, transfers.total_downloaded_bytes
+        "gpu cumulative uploads\t{}\ngpu cumulative uploaded bytes\t{}\ngpu cumulative downloads\t{}\ngpu cumulative downloaded bytes\t{}\n",
+        transfers.cumulative_uploads, transfers.cumulative_uploaded_bytes, transfers.cumulative_downloads, transfers.cumulative_downloaded_bytes
     ));
     fs.write_bytes_at(export.join("summary.txt"), summary.into_bytes())?;
     Ok(export)
@@ -553,9 +553,9 @@ fn write_allocations(fs: &impl FileSystemWrite, directory: &Path) -> IoResult<Pa
 /// The counts of an [`AllocationTracker`], one per line (`<prefix><name>\t<count>`).
 fn allocation_lines(summary: &mut String, prefix: &str, stats: &AllocationStats) {
     let lines = [
-        ("total allocations", stats.total_allocations),
-        ("total bytes", stats.total_bytes),
-        ("total reallocations", stats.total_reallocations),
+        ("cumulative allocations", stats.cumulative_allocations),
+        ("cumulative bytes", stats.cumulative_bytes),
+        ("cumulative reallocations", stats.cumulative_reallocations),
         ("active allocations", stats.active_allocations),
         ("active bytes", stats.active_bytes),
         ("peak active allocations", stats.peak_active_allocations),
@@ -726,25 +726,25 @@ mod tests {
     fn frame_stats_have_what_was_allocated_during_the_second() {
         let mut counter = FrameCounter::NEW;
         let counts = |bytes: usize, uploaded: usize| AllocationCounts {
-            memory: AllocationStats { total_allocations: bytes / 10, total_bytes: bytes, active_bytes: bytes, ..Default::default() },
-            gpu: AllocationStats { total_bytes: bytes * 2, active_bytes: 7, ..Default::default() },
-            gpu_transfers: GpuTransferStats { total_uploads: uploaded / 100, total_uploaded_bytes: uploaded, ..Default::default() },
+            memory: AllocationStats { cumulative_allocations: bytes / 10, cumulative_bytes: bytes, active_bytes: bytes, ..Default::default() },
+            gpu: AllocationStats { cumulative_bytes: bytes * 2, active_bytes: 7, ..Default::default() },
+            gpu_transfers: GpuTransferStats { cumulative_uploads: uploaded / 100, cumulative_uploaded_bytes: uploaded, ..Default::default() },
         };
         counter.record_with(DRAW, Time::from_secs(0.0), Time::from_secs(0.001), || counts(1_000, 500));
         // Two seconds: what was counted is halved, for one second.
         counter.record_with(DRAW, Time::from_secs(2.0), Time::from_secs(0.001), || counts(5_000, 4_500));
         let stats = counter.last.expect("a complete second");
-        assert_eq!((stats.memory.total_allocations, stats.memory.total_bytes, stats.memory.active_bytes), (200, 2_000, 5_000));
-        assert_eq!((stats.gpu.total_bytes, stats.gpu.active_bytes), (4_000, 7));
-        assert_eq!((stats.gpu_transfers.total_uploads, stats.gpu_transfers.total_uploaded_bytes), (20, 2_000));
+        assert_eq!((stats.memory.cumulative_allocations, stats.memory.cumulative_bytes, stats.memory.active_bytes), (200, 2_000, 5_000));
+        assert_eq!((stats.gpu.cumulative_bytes, stats.gpu.active_bytes), (4_000, 7));
+        assert_eq!((stats.gpu_transfers.cumulative_uploads, stats.gpu_transfers.cumulative_uploaded_bytes), (20, 2_000));
     }
 
     #[test]
     fn the_website_gets_the_allocations_of_the_memory_and_of_the_gpu() {
         let memory = memory_stats_json(3);
-        assert!(memory.starts_with("{\"total_allocations\":") && memory.ends_with(",\"total_frames\":3}"));
+        assert!(memory.starts_with("{\"cumulative_allocations\":") && memory.ends_with(",\"total_frames\":3}"));
         let gpu = gpu_stats_json(4);
-        for key in ["\"peak_active_bytes\":", "\"buffers\":{\"total_allocations\":", "\"textures\":{\"total_allocations\":", "\"total_uploaded_bytes\":", "\"total_downloads\":"] {
+        for key in ["\"peak_active_bytes\":", "\"buffers\":{\"cumulative_allocations\":", "\"textures\":{\"cumulative_allocations\":", "\"cumulative_uploaded_bytes\":", "\"cumulative_downloads\":"] {
             assert!(str::contains(&gpu, key), "{key} in {gpu}");
         }
         assert!(gpu.ends_with(",\"total_frames\":4}"));
@@ -757,11 +757,11 @@ mod tests {
         let export = write_allocations(&fs, Path::new("diagnostics")).unwrap();
         let summary = String::from_utf8(fs.read_bytes_at(export.join("summary.txt")).unwrap().into_owned()).unwrap();
         let names: Vec<_> = summary.lines().map(|line| line.split('\t').next().unwrap()).collect();
-        assert_eq!(names[0], "total allocations");
-        assert_eq!(names[7], "gpu total allocations");
-        assert_eq!(names[14], "gpu buffers total allocations");
-        assert_eq!(names[21], "gpu textures total allocations");
-        assert_eq!(names[28..], ["gpu total uploads", "gpu total uploaded bytes", "gpu total downloads", "gpu total downloaded bytes"]);
+        assert_eq!(names[0], "cumulative allocations");
+        assert_eq!(names[7], "gpu cumulative allocations");
+        assert_eq!(names[14], "gpu buffers cumulative allocations");
+        assert_eq!(names[21], "gpu textures cumulative allocations");
+        assert_eq!(names[28..], ["gpu cumulative uploads", "gpu cumulative uploaded bytes", "gpu cumulative downloads", "gpu cumulative downloaded bytes"]);
     }
 
     #[test]

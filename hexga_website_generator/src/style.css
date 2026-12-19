@@ -387,17 +387,16 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
   .search { order: 3; flex-basis: 100%; max-width: none; margin: 0 }
   .site-header { height: auto; flex-wrap: wrap; gap: 8px; padding: 8px 16px }
 }
-/* The allocations of the example, under the title of the profiler: the cpu (its memory) on the left, the gpu on the right,
-   sharing the width. One under the other when the panel is too narrow for both, the whole width for one alone. */
-.alloc-columns { flex: none; container-type: inline-size; display: flex; flex-wrap: wrap; column-gap: 12px; padding: 2px 14px; border-bottom: 1px solid var(--border); background: var(--bg) }
+/* The stats of the example, under the title of the profiler: the cpu (its memory), the gpu, and what it draws. The columns
+   shown share the width equally (the whole width for one alone); when the panel is too narrow for all of them on one row,
+   the next ones go on the next row, in columns of the same width. */
+.alloc-columns { flex: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); column-gap: 12px; padding: 2px 14px; border-bottom: 1px solid var(--border); background: var(--bg) }
 .alloc-columns:not(:has(> .alloc-stats:not([hidden]):not(.off))) { display: none }
 /* A column: its label, then its parts on as few lines as its width allows (too narrow, they go on the next line, not cut). */
-.alloc-stats { flex: 1 1 0; min-width: min(100%, 330px); display: flex; align-items: baseline; padding: 3px 0; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: normal; white-space: pre }
+.alloc-stats { min-width: 0; display: flex; align-items: baseline; padding: 3px 0; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: normal; white-space: pre }
 .alloc-stats[hidden], .alloc-stats.off { display: none }
-/* Side by side: a line between the two. */
-@container (min-width: 672px) {
-  .alloc-stats:not([hidden]):not(.off) + .alloc-stats:not([hidden]):not(.off) { padding-left: 12px; border-left: 2px solid var(--border-strong) }
-}
+/* A line between the columns of a row, but not before the first one of a row (see `markLineStarts`). */
+.alloc-stats:not(.line-start) { margin-left: -7px; padding-left: 5px; border-left: 2px solid var(--border-strong) }
 .alloc-label { flex: none; min-width: 4ch; padding-right: 1ch; color: var(--accent); font-weight: 600; cursor: help }
 .alloc-parts { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; row-gap: 2px }
 /* The parts separated by a vertical line, but not the first one of a line (see `markLineStarts`); the maximum of a part
@@ -408,15 +407,17 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .alloc-stat .name { color: var(--text-soft) }
 .alloc-popup { display: none; position: absolute; z-index: 20; top: calc(100% + 4px); left: 8px; padding: 3px 8px; border: 1px solid var(--accent-strong); border-radius: 4px; background: var(--bg); box-shadow: 0 6px 18px #0008 }
 .alloc-stat:hover .alloc-popup { display: block }
-/* The total: only when asked. */
-.alloc-stats:not(.total) .alloc-stat:first-child { display: none }
+/* The cumulative counts: only when asked. */
+.alloc-stats:not(.show-cumulative) .alloc-stat[data-part="cumulative"] { display: none }
 /* What the timeline costs: only while it is refreshed, beside the figures it changes. */
 .alloc-note { flex: none; padding: 3px 14px; border-bottom: 1px solid var(--border); color: var(--text-soft) }
 .no-timeline .alloc-note, .panel:has(#alloc-stats:is([hidden], .off)) .alloc-note, .panel:has(#profiler-live:not(.active)) .alloc-note { display: none }
 /* It can cover another part (on the next line), which is still hovered through it. */
 .alloc-popup { pointer-events: none }
+/* What the part (or the hovered number) is, what each of its numbers is, then its maximum at the bottom. */
 .alloc-popup .about { width: max-content; max-width: 52ch; white-space: normal }
-.alloc-popup .max { white-space: pre }
+.alloc-popup .legend { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); white-space: pre; color: var(--text-soft) }
+.alloc-popup .max { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); white-space: pre }
 /* Each number in a slot of fixed width, aligned on the right: they don't move. Short (`11.5k`, `30.8 MB`): the exact ones are
    in their description. */
 .alloc-stat .count { display: inline-block; width: 5ch; margin-left: 1ch; text-align: right; font-variant-numeric: tabular-nums }
