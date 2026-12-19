@@ -97,3 +97,39 @@ fn rate_limit_delay(log: &str) -> Duration {
     let fallback = if log.contains("new crates") { NEW_CRATE_DELAY } else { NEW_VERSION_DELAY };
     until_retry.unwrap_or(fallback) + EXTRA_DELAY
 }
+
+/// Reads the unix time of "Please try again after Sat, 19 Dec 2026 08:01:06 GMT".
+fn retry_after_unix(log: &str) -> Option<u64> {
+    let date = log.split("try again after ").nth(1)?.split(" GMT").next()?;
+    // "Sat, 19 Dec 2026 08:01:06"
+    let mut parts = date.split_whitespace().skip(1);
+    let day: u64 = parts.next()?.parse().ok()?;
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let month_name = parts.next()?;
+    let month = MONTHS.iter().position(|m| *m == month_name)? as u64 + 1;
+    let year: u64 = parts.next()?.parse().ok()?;
+    let mut time = parts.next()?.split(':').map(|n| n.parse::<u64>().ok());
+    let (hour, minute, second) = (time.next()??, time.next()??, time.next()??);
+
+    // Days since 1970-01-01 of a civil date (Howard Hinnant's `days_from_civil`).
+    let (y, m) = if month <= 2 { (year - 1, month + 9) } else { (year, month - 3) };
+    let era = y / 400;
+    let year_of_era = y - era * 400;
+    let day_of_year = (153 * m + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146097 + day_of_era - 719468;
+
+    Some(days * 86400 + hour * 3600 + minute * 60 + second)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_retry_after_date() {
+        let log = "error (status 429 Too Many Requests): You have published too many new crates in a short period of time. Please try again after Sat, 19 Dec 2026 08:01:06 GMT and see https://crates.io/docs/rate-limits";
+        assert_eq!(retry_after_unix(log), Some(1797667266));
+        assert_eq!(retry_after_unix("no date"), None);
+    }
+}
