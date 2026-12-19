@@ -63,4 +63,5 @@ rayon = { version = "1.10.0", optional = true }
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 
 [dev-dependencies]
-hexga_engine = { workspace = true, default-features = true }
+# Only for the examples. Path only, no version: `cargo publish` strips it (hexga_engine depends on hexga_spatial, so it can't be published first).
+hexga_engine = { path = "../../experimental/hexga_engine", default-features = true }
