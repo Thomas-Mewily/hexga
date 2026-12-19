@@ -839,7 +839,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "engine_test"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_engine",
 ]
@@ -1268,7 +1268,7 @@ checksum = "dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df"
 
 [[package]]
 name = "hexga"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_animation",
  "hexga_ansi_color",
@@ -1299,11 +1299,11 @@ dependencies = [
 
 [[package]]
 name = "hexga_action"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 
 [[package]]
 name = "hexga_animation"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "asefile",
  "gif",
@@ -1327,7 +1327,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_animation2"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "asefile",
  "gif",
@@ -1350,7 +1350,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_animation_core"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_asset",
  "hexga_core",
@@ -1367,14 +1367,14 @@ dependencies = [
 
 [[package]]
 name = "hexga_ansi_color"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "hexga_arena"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "serde",
@@ -1382,14 +1382,14 @@ dependencies = [
 
 [[package]]
 name = "hexga_array"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_map_on",
 ]
 
 [[package]]
 name = "hexga_array_vec"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "serde",
@@ -1397,7 +1397,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_asset"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "hexga_encoding",
@@ -1409,7 +1409,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_async"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "smol",
@@ -1418,7 +1418,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_bit"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_bit_derive",
  "hexga_map_on",
@@ -1426,7 +1426,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_bit_derive"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1435,7 +1435,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_bit_flags"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "heck",
  "hexga_bit_set",
@@ -1452,7 +1452,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_bit_set"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "hexga_number",
@@ -1461,7 +1461,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_calendar"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "chrono",
  "hexga_bit_flags",
@@ -1476,7 +1476,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_compress"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "bincode",
  "hexga_encoding",
@@ -1487,7 +1487,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_core"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_bit",
  "hexga_core_utils",
@@ -1500,11 +1500,11 @@ dependencies = [
 
 [[package]]
 name = "hexga_core_utils"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 
 [[package]]
 name = "hexga_easing"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "hexga_number",
@@ -1516,7 +1516,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_encoding"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "base64",
  "bincode",
@@ -1531,7 +1531,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_encoding_derive"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1540,7 +1540,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_engine"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga",
  "hexga_engine_core",
@@ -1555,7 +1555,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_engine_core"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga",
  "hexga_event_loop",
@@ -1566,7 +1566,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_engine_macro"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1576,11 +1576,11 @@ dependencies = [
 
 [[package]]
 name = "hexga_event"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 
 [[package]]
 name = "hexga_event_loop"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "console_error_panic_hook",
  "copypasta",
@@ -1606,14 +1606,14 @@ dependencies = [
 
 [[package]]
 name = "hexga_event_loop_test"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_event_loop",
 ]
 
 [[package]]
 name = "hexga_generational"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_array_vec",
  "hexga_core",
@@ -1623,7 +1623,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_graphics"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga",
  "hexga_graphics_macro",
@@ -1633,7 +1633,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_graphics_macro"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "quote",
  "syn",
@@ -1641,14 +1641,14 @@ dependencies = [
 
 [[package]]
 name = "hexga_guard"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core_utils",
 ]
 
 [[package]]
 name = "hexga_image"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_asset",
  "hexga_core",
@@ -1664,7 +1664,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_io"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "hexga_io_macro",
@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_io_macro"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1684,7 +1684,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_log"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "env_logger",
  "hexga_core_utils",
@@ -1696,11 +1696,11 @@ dependencies = [
 
 [[package]]
 name = "hexga_map_on"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 
 [[package]]
 name = "hexga_math"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_array",
  "hexga_core",
@@ -1716,7 +1716,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_math_derive"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1727,7 +1727,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_number"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_array",
  "hexga_core",
@@ -1738,7 +1738,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_packing"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "hexga_generational",
@@ -1748,7 +1748,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_profiler"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "hexga_guard",
@@ -1758,14 +1758,14 @@ dependencies = [
 
 [[package]]
 name = "hexga_random"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
 ]
 
 [[package]]
 name = "hexga_singleton"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core_utils",
  "hexga_guard",
@@ -1773,7 +1773,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_spatial"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_bit_set",
  "hexga_compress",
@@ -1789,7 +1789,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_time"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_number",
  "hexga_typedef",
@@ -1799,11 +1799,11 @@ dependencies = [
 
 [[package]]
 name = "hexga_typedef"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 
 [[package]]
 name = "hexga_utils"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga_core",
  "hexga_encoding",
@@ -1814,7 +1814,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_website_generator"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "pulldown-cmark",
  "rayon",
@@ -1824,7 +1824,7 @@ dependencies = [
 
 [[package]]
 name = "hexga_wgpu"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga",
  "serde",
@@ -1943,7 +1943,7 @@ dependencies = [
 
 [[package]]
 name = "io_test"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga",
 ]
@@ -2159,7 +2159,7 @@ dependencies = [
 
 [[package]]
 name = "math_test"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga",
  "hexga_core",
@@ -2169,7 +2169,7 @@ dependencies = [
 
 [[package]]
 name = "math_tmp"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga",
 ]
@@ -3266,7 +3266,7 @@ dependencies = [
 
 [[package]]
 name = "some_test"
-version = "0.0.12-beta.2"
+version = "0.0.2-beta.0"
 dependencies = [
  "hexga",
 ]

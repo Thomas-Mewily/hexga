@@ -63,8 +63,9 @@ pub(crate) struct GpuRender {
     /// Bind group of the textures of each draw call of the last frame, moved to [`Self::texture_bind_groups`] when drawn again.
     last_texture_bind_groups: HashMap<BoundGpuTextures, wgpu::BindGroup>,
 
-    /// Used by the draw calls without texture: sampling it gives the vertex color. It has its own gpu texture, not a place in the
-    /// atlas: the size of the pages of the atlas can still change.
+    /// A single white pixel, in the atlas.
+    /// Used by the draw calls without texture: sampling it gives the vertex color. Being in the atlas, the draws without
+    /// texture can share their bind group with the textured draws of the same page.
     pub(crate) white_pixel: TextureSampled,
 }
 
@@ -120,7 +121,7 @@ impl GpuRender {
             texture_bind_group_layout,
             texture_bind_groups: ___(),
             last_texture_bind_groups: ___(),
-            white_pixel: TextureSampled::from(Texture::from(GpuTexture::from(&Image::sized_one(ColorU8::WHITE)))),
+            white_pixel: TextureSampled::from(Texture::from(&Image::sized_one(ColorU8::WHITE))),
         }
     }
 

@@ -17,5 +17,9 @@ fn main()
 
     let _ : [T;N] = [];
 
+    let mut v = Vec2::ONE;
+    v.y = 10.;
+
+    let x = &v.x;
     //map_on!(i32, );
 }
