@@ -533,7 +533,37 @@ mod tests {
     }
 
     #[test]
-    fn the_page_size_is_asked_once_and_only_when_needed() {
+    fn a_new_page_size_is_only_for_the_pages_made_after() {
+        use std::sync::{Arc, atomic::{AtomicI64, Ordering}};
+        init_gpu();
+        // Like `TexturePacker::set_texture_page_size`, without changing it for the other tests.
+        let side = Arc::new(AtomicI64::new(32));
+        let mut atlas = TextureAtlas::new();
+        let read = side.clone();
+        atlas.set_page_size(move |_| read.load(Ordering::Relaxed) as int).unwrap();
+        let small = TextureLayout { size: vec2i(8, 8), format: TextureFormat::RgbaU8Srgb };
+        let a = atlas.alloc(small).unwrap();
+        assert_eq!(a.raw.size(), Vec2i::splat(32));
+
+        side.store(64, Ordering::Relaxed);
+        assert_eq!(atlas.page_size(), Vec2i::splat(64));
+        // Still room in the old page: it keeps its size.
+        let b = atlas.alloc(small).unwrap();
+        assert_eq!((b.raw.size(), b.packed.rect.pos), (Vec2i::splat(32), vec2i(8, 24)));
+        // Too big for what is left of it: a new page, of the new size, packed from its own top left.
+        let big = TextureLayout { size: vec2i(32, 32), format: TextureFormat::RgbaU8Srgb };
+        let c = atlas.alloc(big).unwrap();
+        assert_eq!((c.raw.size(), c.packed.rect.pos), (Vec2i::splat(64), vec2i(0, 32)));
+        assert_eq!(atlas.page_len(), 2);
+
+        // Each is given back with the size of its own page.
+        for (packed, layout) in [(&a, small), (&b, small), (&c, big)] {
+            assert!(atlas.dealloc(packed.id(), layout).is_ok());
+        }
+    }
+
+    #[test]
+    fn the_page_size_is_asked_only_when_needed() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         init_gpu();
@@ -550,7 +580,8 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 0);
         assert_eq!(atlas.page_size(), Vec2i::splat(128));
         assert_eq!(atlas.alloc(TextureLayout { size: Vec2i::ONE, format: TextureFormat::RgbaU8Srgb }).unwrap().raw.size(), Vec2i::splat(128));
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        // Asked again each time: the pages made from now on follow it (see `TexturePacker::set_texture_page_size`).
+        assert!(calls.load(Ordering::SeqCst) >= 1);
     }
 
     #[test]

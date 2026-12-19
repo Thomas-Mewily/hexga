@@ -322,3 +322,20 @@ fn packers_are_pages_of_the_size_of_a_packer() {
     let fixed = Packers::<int, 2, GuillotineAllocator, Square<64>>::default();
     assert_eq!(pages(&fixed), (vec2i(64, 64), 0));
 }
+
+#[test]
+fn a_new_size_is_only_for_the_packers_created_after() {
+    let mut a = Packers::<int, 2>::from(vec2i(8, 8));
+    let small = a.alloc_layout(vec2i(4, 4)).unwrap();
+    a.set_size_policy(vec2i(16, 16));
+    assert_eq!((a.page_size(), a.max_rect_size()), (vec2i(16, 16), vec2i(8, 8)));
+    // Still room in the old packer: it keeps its size.
+    let beside = a.alloc_layout(vec2i(4, 4)).unwrap();
+    assert_eq!(beside.packer, small.packer);
+    // Too big for the old one: a new packer, of the new size.
+    let big = a.alloc_layout(vec2i(8, 8)).unwrap();
+    assert_ne!(big.packer, small.packer);
+    assert!(a.alloc_layout(vec2i(8, 8)).is_ok(), "the new packer is 16 x 16");
+    free(&mut a, small).unwrap();
+    free(&mut a, beside).unwrap();
+}

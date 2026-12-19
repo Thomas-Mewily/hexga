@@ -65,7 +65,8 @@ impl<const SIDE: int, const N: usize> PackerSize<int, N> for Square<SIDE> {
     }
 }
 
-/// Several packers of the same size, `A` being the policy of each: another one is added when the others are full.
+/// Several packers, `A` being the policy of each: another one is added when the others are full. They have the same size,
+/// unless it was changed meanwhile (see [`Self::set_size_policy`]): a packer keeps the size it was created with.
 /// It is a [`RectAllocator`] itself (with a [`Default`] policy): the packer is in the [`Packed`] and the [`PackID`].
 ///
 /// An allocation tries the newest packer first, then the older ones, and adds a new one at the end when none has room. A
@@ -109,6 +110,13 @@ impl<T: Number, const N: usize, A: RectAllocator<T, N>, S: PackerSize<T, N>> Pac
         &self.size
     }
 
+    /// Changes the size of the packers created from now on: the ones that exist keep theirs, and so do their rectangles.
+    /// [`Self::max_rect_size`] becomes half of the new size, the default (see [`Self::with_max_rect_size`]).
+    pub fn set_size_policy(&mut self, size: S) {
+        self.max_rect_size = Vector(core::array::from_fn(|i| PackerSize::size(&size).0[i] / T::TWO));
+        self.size = size;
+    }
+
     pub fn max_rect_size(&self) -> Vector<T, N> {
         self.max_rect_size
     }
@@ -144,7 +152,8 @@ impl<T: Number, const N: usize, A: RectAllocator<T, N>, S: PackerSize<T, N>> Get
     }
 }
 
-/// A page is a packer: the size of the packers, and how many exist now (the ones that are removed don't count).
+/// A page is a packer: the size of the packers created from now on (see [`Packers::set_size_policy`]), and how many exist now
+/// (the ones that are removed don't count).
 impl<T: Number, const N: usize, A: RectAllocator<T, N>, S: PackerSize<T, N>> Pages<T, N> for Packers<T, N, A, S> {
     fn page_size(&self) -> Vector<T, N> {
         self.size()

@@ -1,10 +1,9 @@
 //! The atlas behind the [`TexturePacker`], for what needs more than it shows: where the pages are, and how many.
 use super::*;
-use core::cell::OnceCell;
 use hexga::packing::{PackError, PackID, Packers, Pages};
 use std::collections::{BTreeMap, HashMap};
 
-/// Created the first time it is used. It doesn't need the gpu to exist: the size of its pages is chosen when the first page is
+/// Created the first time it is used. It doesn't need the gpu to exist: the size of its pages is chosen when a page is
 /// made (see [`TextureAtlas::set_page_size`]), so it can be set up before the gpu is initialized.
 ///
 /// Locked by [`TexturePacker`] for each allocation: don't keep its guard while making a [`Texture`], it would never end.
@@ -31,6 +30,7 @@ struct AtlasPage {
     rects: HashMap<Vec2i, Vec2i>,
 }
 
+/// The size of its pages made from now on: the ones made before keep theirs (see [`TexturePackerExt::set_texture_page_size`]).
 impl Pages for TextureAtlasOf {
     fn page_size(&self) -> Vec2i {
         self.packers.page_size()
@@ -48,8 +48,6 @@ impl Pages for TextureAtlasOf {
 pub struct TextureAtlas {
     /// The side of a page, from the largest side of a texture that the gpu can make.
     side: Box<dyn Fn(int) -> int + Send>,
-    /// What [`Self::side`] gave, once the gpu is known. The pages have this size.
-    page_size: OnceCell<Vec2i>,
     atlases: HashMap<TextureFormat, TextureAtlasOf>,
     /// The textures that have a place in a page.
     live: usize,
@@ -60,24 +58,23 @@ pub struct TextureAtlas {
 }
 
 impl TextureAtlas {
-    /// The [`TexturePackerExt::texture_size`] when it is not set: big enough for many small textures, small enough for every
+    /// The [`TexturePackerExt::texture_page_size`] when it is not set: big enough for many small textures, small enough for every
     /// gpu. Smaller on the web and on mobile, where the memory of the gpu is shared and scarcer: 2048 there, 4096 elsewhere.
     pub const DEFAULT_TEXTURE_SIZE: int = if cfg!(any(target_arch = "wasm32", target_os = "android", target_os = "ios")) { 2048 } else { 4096 };
 
     pub(crate) fn new() -> Self {
-        Self { side: Box::new(Self::default_page_side), page_size: OnceCell::new(), atlases: HashMap::new(), live: 0, next_id: 1, own: BTreeMap::new() }
+        Self { side: Box::new(Self::default_page_side), atlases: HashMap::new(), live: 0, next_id: 1, own: BTreeMap::new() }
     }
 
     fn default_page_side(max_texture_dimension_2d: int) -> int {
-        use hexga::singleton::SingletonOnceable;
-        let max_page_side = super::packer::TEXTURE_SIZE.init_from_fn(|| Self::DEFAULT_TEXTURE_SIZE).ok().copied().unwrap_or(Self::DEFAULT_TEXTURE_SIZE);
-        std::cmp::min(max_page_side, max_texture_dimension_2d)
+        std::cmp::min(<TexturePacker as TexturePackerExt>::texture_page_size(), max_texture_dimension_2d)
     }
 
     /// Changes the size of the pages: they are square, and `side` gives the side from the largest side of a texture that the gpu
     /// can make (`max_texture_dimension_2d`), whatever it returns is kept between `1` and this largest side. A texture bigger than
-    /// half a page, on any axis, doesn't go in the atlas: it has its own gpu texture. `side` is called when the size is
-    /// needed for the first time, with the gpu initialized (not before): so it can be set up before the gpu exists.
+    /// half a page, on any axis, doesn't go in the atlas: it has its own gpu texture. `side` is called each time a page is
+    /// made, with the gpu initialized (not before): so it can be set up before the gpu exists. By default, it is
+    /// [`TexturePackerExt::texture_page_size`], unless the gpu can't make it.
     ///
     /// Fails with [`AtlasInUse`] while a texture has a place in a page: they have the old size. Without any, the pages that are
     /// kept (the last one of each format) are dropped.
@@ -88,7 +85,6 @@ impl TextureAtlas {
             return Err(AtlasInUse);
         }
         self.side = Box::new(side);
-        self.page_size = OnceCell::new();
         self.atlases.clear();
         Ok(())
     }
@@ -102,16 +98,23 @@ impl TextureAtlas {
         vec2i(pos.x, page_size.y - pos.y - size.y)
     }
 
-    /// A place for `layout`, in a page of its format: the page is made when there is none with room.
+    /// A place for `layout`, in a page of its format: the page is made when there is none with room, of the size the pages
+    /// have now (see [`Pages::page_size`]). The pages made before keep theirs.
     pub(crate) fn alloc(&mut self, layout: TextureLayout) -> Result<PackedTexture, PackError> {
-        let page_size = self.page_size();
-        let atlas = self.atlases.entry(layout.format).or_insert_with(|| TextureAtlasOf { packers: Packers::with_size_policy(page_size), pages: Vec::new() });
+        let new_page_size = self.page_size();
+        let atlas = self.atlases.entry(layout.format).or_insert_with(|| TextureAtlasOf { packers: Packers::with_size_policy(new_page_size), pages: Vec::new() });
+        // Only for the pages made from now on.
+        if atlas.packers.page_size() != new_page_size {
+            atlas.packers.set_size_policy(new_page_size);
+        }
 
         let mut packed = atlas.packers.alloc_layout(layout.size)?;
-        packed.rect.pos = Self::flip_y(packed.rect.pos, packed.rect.size, page_size);
         if atlas.pages.len() <= packed.packer {
             atlas.pages.resize_with(packed.packer + 1, || None);
         }
+        // The size of its page: an existing one, or a new one.
+        let page_size = atlas.pages[packed.packer].as_ref().map_or(new_page_size, |page| page.raw.size());
+        packed.rect.pos = Self::flip_y(packed.rect.pos, packed.rect.size, page_size);
         let next_id = &mut self.next_id;
         let page = atlas.pages[packed.packer].get_or_insert_with(|| {
             let id = *next_id;
@@ -126,8 +129,9 @@ impl TextureAtlas {
 
     /// Gives back the place of `layout`. The page is returned when it was the last texture in it: to drop it without the lock.
     pub(crate) fn dealloc(&mut self, ptr: PackID, layout: TextureLayout) -> Result<Option<GpuTexture>, PackError> {
-        let page_size = self.page_size();
         let atlas = self.atlases.get_mut(&layout.format).ok_or(PackError::NotAllocated)?;
+        // The pages can have different sizes (see `alloc`).
+        let page_size = atlas.pages.get(ptr.packer).and_then(Option::as_ref).ok_or(PackError::NotAllocated)?.raw.size();
         atlas.packers.dealloc_layout(PackID { pos: Self::flip_y(ptr.pos, layout.size, page_size), ..ptr }, layout.size)?;
         self.live -= 1;
         if let Some(Some(page)) = atlas.pages.get_mut(ptr.packer) {
@@ -174,14 +178,13 @@ impl TextureAtlas {
     }
 }
 
-/// The size of a page, the same for all the formats. It needs the gpu: the size is chosen from its limits the first time, so
-/// the gpu must be initialized (check it before locking the atlas: a panic with the lock held poisons it).
+/// The size of the pages made from now on, the same for all the formats (the pages made before keep theirs). It needs the
+/// gpu: the size is chosen from its limits, so the gpu must be initialized (check it before locking the atlas: a panic with
+/// the lock held poisons it).
 impl Pages for TextureAtlas {
     fn page_size(&self) -> Vec2i {
-        *self.page_size.get_or_init(|| {
-            let max = std::cmp::max(Gpu.device().limits().max_texture_dimension_2d as int, 1);
-            Vec2i::splat(Ord::clamp((self.side)(max), 1, max))
-        })
+        let max = std::cmp::max(Gpu.device().limits().max_texture_dimension_2d as int, 1);
+        Vec2i::splat(Ord::clamp((self.side)(max), 1, max))
     }
 
     /// All the pages of all the formats.
@@ -210,6 +213,6 @@ impl Get<TextureFormat> for TextureAtlas {
 
 impl std::fmt::Debug for TextureAtlas {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("TextureAtlas").field("page_size", &self.page_size.get()).field("live", &self.live).field("atlases", &self.atlases).finish()
+        f.debug_struct("TextureAtlas").field("live", &self.live).field("atlases", &self.atlases).finish()
     }
 }
