@@ -247,6 +247,10 @@ name = "wobble"
 path = "examples/shader_effect/wobble.rs"
 
 [[example]]
+name = "pixel_font"
+path = "examples/text/pixel_font.rs"
+
+[[example]]
 name = "shapes"
 path = "examples/rendering/shapes.rs"
 

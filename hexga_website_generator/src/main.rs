@@ -6,6 +6,7 @@
 //! CRATE...    Only runs the examples of these crates: the others keep what was captured before.
 //! --no-run    Runs no example: only writes the pages again, with what was captured before.
 //! --no-wasm   Doesn't build the examples for the browser (faster).
+//! --edited    Only runs the examples whose file changed since they were last run (or never run).
 //! --out DIR   Where to write the website, from the root of the workspace (default: `docs`).
 //! --publish   Then pushes it to the branch `gh-pages` of GitHub, replacing it (see [`publish`]).
 //! --force     With --publish: replaces the branch even if it is not a website published by this generator.
@@ -27,6 +28,7 @@ pub type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error + Sen
 struct Args {
     run: bool,
     wasm: bool,
+    edited: bool,
     out: String,
     publish: bool,
     force: bool,
@@ -39,6 +41,7 @@ impl Args {
         let mut args = Args {
             run: true,
             wasm: true,
+            edited: false,
             out: config::OUTPUT_DIR.to_owned(),
             publish: false,
             force: false,
@@ -49,11 +52,12 @@ impl Args {
             match arg.as_str() {
                 "--no-run" => args.run = false,
                 "--no-wasm" => args.wasm = false,
+                "--edited" => args.edited = true,
                 "--out" => args.out = iter.next().ok_or("--out needs a folder")?,
                 "--publish" => args.publish = true,
                 "--force" => args.force = true,
                 "-h" | "--help" => {
-                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--out DIR] [--publish [--force]] [CRATE...]]");
+                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--edited] [--out DIR] [--publish [--force]] [CRATE...]]");
                     std::process::exit(0);
                 }
                 arg if arg.starts_with('-') => return Err(format!("unknown option `{arg}`").into()),
@@ -86,7 +90,11 @@ fn run() -> Result {
         if to_run.is_empty() {
             to_run = workspace.crates.iter().collect();
         }
-        let browser = run::run_examples(&workspace, &to_run, &out)?;
+        let mut examples: Vec<_> = to_run.iter().flat_map(|&krate| krate.examples.iter().map(move |example| (krate, example))).collect();
+        if args.edited {
+            examples.retain(|&(krate, example)| run::is_edited(&out, krate, example));
+        }
+        let browser = run::run_examples(&workspace, &examples, &out)?;
         if args.wasm {
             run::build_wasm(&workspace, &browser.visual, &out)?;
             run::build_console(&workspace, &browser.console, &out)?;
@@ -134,6 +142,9 @@ fn write_site(workspace: &Workspace, out: &Path) -> Result {
         std::fs::write(out.join(name), content)?;
     }
     std::fs::write(out.join("favicon.svg"), html::FAVICON)?;
+    let secret = out.join(html::SECRET_PAGE);
+    std::fs::create_dir_all(&secret)?;
+    std::fs::write(secret.join("index.html"), html::secret_page())?;
     std::fs::write(out.join("style.css"), style)?;
     std::fs::write(out.join("site.js"), script)?;
     std::fs::write(out.join("search-index.js"), &search_index)?;

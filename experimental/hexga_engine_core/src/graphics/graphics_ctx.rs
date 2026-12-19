@@ -534,6 +534,17 @@ impl SetLineThickness for Graphics {
         self
     }
 }
+impl GetFont for Graphics {
+    fn font(&self) -> Font {
+        self.immediate.font()
+    }
+}
+impl SetFont for Graphics {
+    fn set_font(&mut self, font: Font) -> &mut Self {
+        self.immediate.set_font(font);
+        self
+    }
+}
 
 /// The draw calls of the current frame so far.
 impl GetDrawStats for Graphics {

@@ -140,12 +140,63 @@ pub trait GetFontMetricsExt: GetFontMetrics {
 }
 impl<F: GetFontMetrics + ?Sized> GetFontMetricsExt for F {}
 
+mod ttf;
+pub use ttf::*;
+
+/// The font of the next texts drawn without their own font: [`Font::default`] at the beginning of a frame.
+pub trait GetFont {
+    fn font(&self) -> Font;
+}
+pub trait SetFont {
+    /// Replaces the current font (the last one of the stack).
+    fn set_font(&mut self, font: Font) -> &mut Self;
+
+    /// Draws with the font inside `f`, then restores the previous one.
+    fn with_font<O>(&mut self, font: Font, f: impl FnOnce(&mut Self) -> O) -> O
+    where
+        Self: GetFont,
+    {
+        let previous = self.font();
+        self.set_font(font);
+        let output = f(self);
+        self.set_font(previous);
+        output
+    }
+}
+
+/// The font stack: `Draw.push_font(font)`, then `Draw.pop_font()`. Changing the font never splits a draw call.
+pub trait FontStackPush: Push<Font> {
+    fn push_font(&mut self, font: Font) -> Self::Output {
+        Push::push(self, font)
+    }
+}
+impl<T> FontStackPush for T where T: Push<Font> {}
+
+pub trait FontStackDup: Dup<Font> {
+    fn dup_font(&mut self) -> bool {
+        self.dup()
+    }
+}
+impl<T> FontStackDup for T where T: Dup<Font> {}
+
+pub trait FontStackPop: Pop<Font> {
+    /// The removed font, `None` when the stack has only its first one.
+    fn pop_font(&mut self) -> Option<Font> {
+        Pop::pop(self)
+    }
+}
+impl<T> FontStackPop for T where T: Pop<Font> {}
+
+pub trait FontStackExtension: FontStackPush + FontStackDup + FontStackPop {}
+impl<T> FontStackExtension for T where T: FontStackPush + FontStackDup + FontStackPop {}
+
 pub mod prelude {
+    pub use super::ttf::{Font, Glyph, InvalidFont, RasterSize};
     pub use super::{FontMetrics, GlyphMeasure, GlyphMetrics, TextMeasure};
 }
 
 pub mod traits {
-    pub use super::{GetFontMetrics, GetFontMetricsExt};
+    pub use super::{FontStackDup, FontStackExtension, FontStackPop, FontStackPush, GetFont, GetFontMetrics, GetFontMetricsExt, SetFont};
 }
 
 #[cfg(test)]

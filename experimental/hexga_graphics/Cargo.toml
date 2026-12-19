@@ -55,5 +55,6 @@ gpu_wgsl = ["hexga_wgpu/gpu_wgsl"]
 hexga.workspace = true
 hexga_graphics_macro.workspace = true
 hexga_wgpu = { workspace = true }
+ab_glyph = "0.2"
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 

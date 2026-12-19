@@ -17,7 +17,7 @@ use std::marker::PhantomData;
 
 /// Something that has a current value in the renderer, with a stack: see [`DrawPush`], [`DrawPop`], [`DrawDup`], [`DrawSet`] and [`DrawWith`].
 ///
-/// Implemented for every color, [`LineThickness`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], the shader ([`ShaderState`], [`Shader`]
+/// Implemented for every color, [`LineThickness`], [`Font`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], the shader ([`ShaderState`], [`Shader`]
 /// and the built-in effects: [`ShaderEffect`], [`Vignette`], [`Bloom`]... see [`IShaderEffect`]), and tuples of them.
 pub trait DrawState {
     /// What the stack contains: every color is converted to [`Color`].
@@ -72,6 +72,9 @@ where
 }
 impl DrawState for LineThickness {
     draw_state_stack!(LineThickness, |this| *this, |drawer, thickness| drawer.set_thickness(thickness.0));
+}
+impl DrawState for Font {
+    draw_state_stack!(Font, |this| this.clone_handle(), |drawer, font| drawer.set_font(font));
 }
 impl DrawState for Sampler {
     draw_state_stack!(Option<Sampler>, |this| Some(*this), |drawer, sampler| drawer.set_sampler(sampler));

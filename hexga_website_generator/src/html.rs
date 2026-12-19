@@ -180,7 +180,8 @@ fn page(title: &str, root: &str, body_class: &str, preview: &Preview<'_>, body: 
 }
 
 /// At the bottom of a page: the license, and when and from what the website was built.
-fn footer(license: Option<&str>) -> String {
+/// `root`: the path to the root of the website from the page.
+fn footer(root: &str, license: Option<&str>) -> String {
     let site = site();
     let build = &site.build;
     let mut parts = Vec::new();
@@ -199,8 +200,87 @@ fn footer(license: Option<&str>) -> String {
     }
     parts.push(built);
     parts.push(format!(r#"<a href="{}/tree/{}/hexga_website_generator">Made by hexga_website_generator</a>"#, escape(&site.repository), config::BRANCH));
-    let parts: Vec<String> = parts.into_iter().map(|part| format!("<span>{part}</span>")).collect();
+    let mut parts: Vec<String> = parts.into_iter().map(|part| format!("<span>{part}</span>")).collect();
+    // The secret page (see `secret_page`).
+    parts.push(format!(r#"<a class="lenny" href="{root}{}/" title="?">( ͡° ͜ʖ ͡°)</a>"#, SECRET_PAGE));
     format!(r#"<footer class="site-footer">{}</footer>"#, parts.join(r#"<span class="dot">·</span>"#))
+}
+
+/// The folder of the secret page, from the root of the website.
+pub const SECRET_PAGE: &str = "test_subject_sample_focus";
+
+/// A secret page: it looks like a test of the engine, with a button to start it. Its click is the interaction that browsers
+/// need before a sound: the video, loaded hidden behind, then plays with the sound, the whole window.
+pub fn secret_page() -> String {
+    r#"<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Test subject · sample focus · Hexga</title>
+<link rel="icon" href="../favicon.svg">
+<style>
+html, body { margin: 0; height: 100%; background: #181818; color: #ccc; font: 14px/1.5 system-ui, sans-serif }
+main { display: grid; place-items: center; height: 100% }
+.card { width: min(440px, 90vw); padding: 28px; border: 1px solid #3c3c3c; background: #1f1f1f }
+h1 { margin: 0 0 4px; font-size: 18px; color: #fff }
+.id { margin: 0 0 18px; color: #888; font: 12px monospace }
+ul { margin: 0 0 22px; padding-left: 18px; color: #aaa }
+button { width: 100%; padding: 10px; border: 0; background: #8a5cf5; color: #fff; font: inherit; font-weight: 700; cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='30' viewBox='0 0 24 30'%3E%3Cg fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M11 3Q11 1 13 1Q15 1 15 3L15 10Q15 9 17 9Q19 9 19 11L19 12Q19 11 20.5 11Q22 11 22 13L22 20Q22 24 19 26L19 29L9 29L9 26Q6 24 4 19L2.5 16Q2 14 3.5 14Q5 14 6 16L7 18L7 11Q7 9 9 9Q11 9 11 11Z'/%3E%3Cpath fill='none' d='M11 11L11 15M15 10L15 15M19 12L19 16'/%3E%3C/g%3E%3C/svg%3E") 13 1, pointer }
+button:hover { background: #9d74ff }
+button:disabled { background: #3c3c3c; color: #888; cursor: wait }
+.note { margin: 12px 0 0; color: #777; font-size: 12px; text-align: center }
+#player, #player iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden }
+body.playing #player, body.playing #player iframe { visibility: visible }
+body.playing main { display: none }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Sample focus test</h1>
+    <p class="id">subject #<span id="subject">0000</span><br>game_engine: hexga_engine · renderer: wgpu · window: winit · audio: on</p>
+    <ul>
+      <li>Calibrates the render loop and the audio latency.</li>
+      <li>Takes about 1 minute. Keep the window focused.</li>
+    </ul>
+    <button id="start" disabled>Loading…</button>
+    <p class="note">Your results stay in your browser. No data is stored or saved.</p>
+  </div>
+</main>
+<div id="player"></div>
+<script>
+document.getElementById("subject").textContent = String(Math.floor(Math.random() * 9000) + 1000);
+const start = document.getElementById("start");
+let player;
+// Loaded hidden and paused: the click only has to play it, while it is still an interaction of the visitor.
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("player", {
+    host: "https://www.youtube-nocookie.com",
+    videoId: "dQw4w9WgXcQ",
+    playerVars: { controls: 0, loop: 1, playlist: "dQw4w9WgXcQ", rel: 0, playsinline: 1 },
+    events: {
+      onReady: () => {
+        start.disabled = false;
+        start.textContent = "Run the example";
+      },
+    },
+  });
+}
+start.addEventListener("click", () => {
+  player.unMute();
+  player.setVolume(100);
+  player.playVideo();
+  document.body.classList.add("playing");
+  document.documentElement.requestFullscreen?.().catch(() => {});
+});
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
+"#
+    .to_owned()
 }
 
 /// `links`: the buttons at the top right (label, url), before the theme button.
@@ -350,7 +430,7 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
         body += &format!(r#"<section class="markdown readme">{}</section>"#, to_html(readme, &links));
     }
     body += "</main>";
-    body += &footer(None);
+    body += &footer("", None);
     let description = workspace.get(config::CRATE_PREFIX).map_or(String::new(), |krate| krate.description.clone());
     let description = format!("{} crates, {} examples. {description}", crates.len(), example_count);
     let image = crates.iter().find_map(|view| view.cover().map(|cover| format!("{}/{cover}", view.krate.name)));
@@ -521,7 +601,7 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
     if !krate.dependencies.is_empty() || !dependents.is_empty() {
         body += &relations(workspace, krate, &dependents);
     }
-    body += &footer(krate.license.as_deref());
+    body += &footer("../", krate.license.as_deref());
     body += "</main></div>";
 
     // The page of an example, opened over this one (see `site.js`).

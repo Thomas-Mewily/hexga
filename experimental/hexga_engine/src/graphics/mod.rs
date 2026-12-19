@@ -27,7 +27,7 @@ pub use draw_ext::*;
 pub mod prelude {
     pub(crate) use hexga_engine_core::graphics::Graphics;
     pub use super::draw_ext::{
-        DashDirection, DashedLine, DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTransformed, DrawTriangle,
+        DashDirection, DashedLine, DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawText, DrawTransformed, DrawTriangle,
         DrawWireframe, DrawWith, PowWarp,
     };
     pub use super::draw::Draw;
@@ -40,7 +40,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::draw_ext::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawQuadExt, DrawState, DrawTriangleExt, Outline, Drawable, DrawableExt, DrawableInRect, DrawableInRectExt, Drawer, UpdateAndDraw};
+    pub use super::draw_ext::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawQuadExt, DrawState, DrawTextExt, DrawTriangleExt, Outline, Drawable, DrawableExt, DrawableInRect, DrawableInRectExt, Drawer, UpdateAndDraw};
     pub use super::ui_number::UiConvertExt;
     pub use hexga_engine_core::graphics::UiConvert;
     pub use hexga_graphics::traits::*;

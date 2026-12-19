@@ -75,8 +75,8 @@ pub trait SetLineThickness<F: Float = float> {
 }
 
 /// Reads and changes the style of the next shapes.
-pub trait DrawStyle<F: Float = float>: GetDrawColor + SetDrawColor + GetLineThickness<F> + SetLineThickness<F> {}
-impl<T, F: Float> DrawStyle<F> for T where T: GetDrawColor + SetDrawColor + GetLineThickness<F> + SetLineThickness<F> {}
+pub trait DrawStyle<F: Float = float>: GetDrawColor + SetDrawColor + GetLineThickness<F> + SetLineThickness<F> + GetFont + SetFont {}
+impl<T, F: Float> DrawStyle<F> for T where T: GetDrawColor + SetDrawColor + GetLineThickness<F> + SetLineThickness<F> + GetFont + SetFont {}
 
 pub trait ColorStackPush: Push<Color> {
     fn push_color(&mut self, color: Color) -> Self::Output {

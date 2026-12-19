@@ -74,20 +74,39 @@ pub fn example_dir(out: &Path, krate: &Crate, example: &Example) -> PathBuf {
     out.join(&krate.name).join("examples").join(&example.name)
 }
 
-/// Builds and runs all the examples of the crates. Returns the examples that can run in a browser.
-pub fn run_examples<'a>(workspace: &Workspace, crates: &[&'a Crate], out: &Path) -> Result<BrowserExamples<'a>> {
-    if crates.is_empty() {
+/// Whether the source of the example changed since it was last run (or it was never run): its file is newer than its
+/// capture. Only its own file counts, not the crates it uses.
+pub fn is_edited(out: &Path, krate: &Crate, example: &Example) -> bool {
+    let modified = |path: &Path| std::fs::metadata(path).and_then(|metadata| metadata.modified()).ok();
+    match (modified(&example.src_path), modified(&example_dir(out, krate, example).join(CAPTURE))) {
+        (Some(source), Some(capture)) => source > capture,
+        _ => true,
+    }
+}
+
+/// Builds and runs the examples. Returns the ones that can run in a browser.
+pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Example)], out: &Path) -> Result<BrowserExamples<'a>> {
+    if examples.is_empty() {
+        println!("No example to run");
         return Ok(BrowserExamples::default());
     }
-    println!("Building the examples of {} crate(s)...", crates.len());
-    let mut args: Vec<String> = vec!["--examples".into()];
-    for krate in crates {
-        args.extend(["-p".into(), krate.name.clone()]);
+    println!("Building {} example(s)...", examples.len());
+    let mut built = HashMap::new();
+    for batch in batches(examples, |_| true) {
+        let mut args: Vec<String> = Vec::new();
+        let mut packages: Vec<&str> = batch.iter().map(|(krate, _)| krate.name.as_str()).collect();
+        packages.dedup();
+        for package in packages {
+            args.extend(["-p".into(), package.to_owned()]);
+        }
+        for (_, example) in &batch {
+            args.extend(["--example".into(), example.name.clone()]);
+        }
+        built.extend(cargo_build(&workspace.root, &args, &[])?);
     }
-    let built = cargo_build(&workspace.root, &args, &[])?;
 
     // All the examples run at the same time (see [`config::PARALLEL_EXAMPLES`]), each in its own process
-    let examples: Vec<(&'a Crate, &'a Example)> = crates.iter().flat_map(|&krate| krate.examples.iter().map(move |example| (krate, example))).collect();
+    let examples = examples.to_vec();
     println!("Running {} example(s)...", examples.len());
     let results: Vec<Result<(bool, bool)>> = pool()?.install(|| {
         examples

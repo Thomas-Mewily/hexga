@@ -37,6 +37,9 @@ pub use dashed::*;
 mod transformed;
 pub use transformed::*;
 
+mod text;
+pub use text::*;
+
 mod wireframe;
 pub use wireframe::*;
 

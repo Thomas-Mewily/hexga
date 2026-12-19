@@ -1618,6 +1618,7 @@ dependencies = [
 name = "hexga_graphics"
 version = "0.0.14-beta.0"
 dependencies = [
+ "ab_glyph",
  "hexga",
  "hexga_graphics_macro",
  "hexga_wgpu",

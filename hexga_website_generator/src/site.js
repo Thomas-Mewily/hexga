@@ -1146,3 +1146,13 @@ for (const section of document.querySelectorAll("details.fold[data-fold]")) {
     });
   }
 }
+
+// --- Footer: the link to the secret page shows a random face ---
+{
+  const faces = ["( ͡° ͜ʖ ͡°)", "˙𐃷˙", "(¬ᴗ ´¬ )", "👀", "💀", "(☞ ͡° ͜ʖ ͡°)☞", "🗿", "( ≖‿  ≖ )", "ಥoಥ", "ദ്ദി(˵ •̀ ᴗ - ˵ ) ✧",
+    "(˶ˆᗜˆ˵)", "(˶˃𐃷˂˶)", "(≖⩊≖)", "ʰᵘʰ (ꐦ○_○）✧", "ヽ(°〇°)ﾉ", "( ˶°ㅁ°) !!", "(ᵕ • ᴗ •)", "ඞා", "▶︎ •၊၊||၊|။|||||||• 0:10",
+    "⎛⎝ ≽  >  ⩊   < ≼ ⎠⎞", "⎛⎝( ` ᢍ ´ )⎠⎞ᵐᵘʰᵃʰᵃ", "🦀"];
+  for (const link of document.querySelectorAll(".site-footer a.lenny")) {
+    link.textContent = faces[Math.floor(Math.random() * faces.length)];
+  }
+}

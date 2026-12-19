@@ -202,7 +202,7 @@ macro_rules! impl_dup {
         )*
     };
 }
-impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, Color, LineThickness);
+impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, Color, LineThickness, Font);
 
 impl<T> Pop<T> for Draw
 where
@@ -331,6 +331,19 @@ impl SetLineThickness for Draw {
     fn set_thickness(&mut self, thickness: float) -> &mut Self {
         Self::with(|g| {
             g.set_thickness(thickness);
+        });
+        self
+    }
+}
+impl GetFont for Draw {
+    fn font(&self) -> Font {
+        Self::with(|g| g.font())
+    }
+}
+impl SetFont for Draw {
+    fn set_font(&mut self, font: Font) -> &mut Self {
+        Self::with(|g| {
+            g.set_font(font);
         });
         self
     }

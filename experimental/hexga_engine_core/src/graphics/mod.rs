@@ -20,7 +20,7 @@ pub(crate) use gpu_render::*;
 
 pub mod prelude {
     pub use super::draw::{
-        DashDirection, DashedLine, DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTransformed, DrawTriangle,
+        DashDirection, DashedLine, DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawText, DrawTransformed, DrawTriangle,
         DrawWireframe, DrawWith, PowWarp,
     };
     pub use super::traits::*;
@@ -29,7 +29,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawQuadExt, DrawState, DrawTriangleExt, Outline, Drawable, DrawableInRect, Drawer};
+    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawQuadExt, DrawState, DrawTextExt, DrawTriangleExt, Outline, Drawable, DrawableInRect, Drawer};
     pub use super::ui_number::UiConvert;
     pub use hexga_graphics::traits::*;
 }

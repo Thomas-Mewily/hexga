@@ -11,8 +11,8 @@ browser, its screenshot or its output; the console ones run in a terminal), a se
 ## Commands
 
 ```bash
-# Local. Generate everything: builds and runs every example (screenshots, browser builds)
-cargo run -p hexga_website_generator --release
+# Local. Generate everything: builds and runs every edited example (screenshots, browser builds)
+cargo run -p hexga_website_generator --release -- --edited
 
 # Publish: Generate everything, then publish it on GitHub Pages (pushes the `gh-pages` branch)
 cargo run -p hexga_website_generator --release -- --publish
@@ -29,6 +29,9 @@ cargo run -p hexga_website_generator --release -- --no-run
 # Only run the examples of some crates (the others keep their last capture)
 cargo run -p hexga_website_generator --release -- hexga_engine hexga_io
 
+# Only rebuild and run the examples edited since their last run (or never run), the others keep their last capture
+cargo run -p hexga_website_generator --release -- --edited
+
 # Faster: don't build the examples for the browser
 cargo run -p hexga_website_generator --release -- --no-wasm
 
@@ -44,6 +47,7 @@ cargo run -p hexga_website_generator --release -- --publish --force
 | `CRATE...` | Only runs the examples of these crates, the others keep what was captured before. |
 | `--no-run` | Runs nothing: only writes the pages again (after changing a readme or the style). |
 | `--no-wasm` | Doesn't build the examples for the browser (faster). |
+| `--edited` | Only rebuilds and runs the examples whose file is newer than their last capture (or that were never run). Only the example's own file counts: after changing a crate it uses, run it without `--edited`. Combines with `CRATE...`. |
 | `--out DIR` | Writes the website elsewhere than `docs/`. |
 | `--publish` | Then pushes it to the `gh-pages` branch of GitHub, replacing it (see below). |
 | `--force` | With `--publish`: replaces the branch even if it is not a website published by the generator. |

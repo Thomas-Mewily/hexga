@@ -351,6 +351,7 @@ pub trait DrawStackExt<F: Float = float>:
     + LineThicknessStackExtension<F>
     + SamplerStackExtension
     + ShaderStackExtension
+    + FontStackExtension
 {
 }
 impl<T, F: Float> DrawStackExt<F> for T where
@@ -361,6 +362,7 @@ impl<T, F: Float> DrawStackExt<F> for T where
         + LineThicknessStackExtension<F>
         + SamplerStackExtension
         + ShaderStackExtension
+        + FontStackExtension
 {
 }
 
@@ -461,7 +463,7 @@ pub trait MeshRenderer<F: Float = float, const N: usize = 3>: ImmediateRendering
     /// Camera, texture, shader and other parameters are chosen when [`Self::draw_mesh`] is called.
     fn capture_mesh(&mut self, draw: impl FnOnce(&mut ImmediateRenderBuilder<F, N>)) -> GMesh<N> {
         let mut builder = ImmediateRenderBuilder::default();
-        builder.set_matrix(self.matrix()).set_color(self.color()).set_thickness(self.thickness());
+        builder.set_matrix(self.matrix()).set_color(self.color()).set_thickness(self.thickness()).set_font(self.font());
         draw(&mut builder);
         GMesh::from(&builder.render.geometry)
     }

@@ -30,6 +30,8 @@ struct DrawStacks<F: Float> {
     /// The color and the thickness of the next shapes: they don't change the draw call.
     color: NonEmptyStack<Color>,
     thickness: NonEmptyStack<LineThickness<F>>,
+    /// The font of the next texts: it doesn't change the draw call.
+    font: NonEmptyStack<Font>,
 }
 impl<F: Float> Default for DrawStacks<F> {
     /// The values of [`DrawParam::default`], white, and [`LineThickness::default`].
@@ -43,6 +45,7 @@ impl<F: Float> Default for DrawStacks<F> {
             shader: NonEmptyStack::new(param.shader_state()),
             color: NonEmptyStack::new(Color::WHITE),
             thickness: ___(),
+            font: NonEmptyStack::new(Font::default()),
         }
     }
 }
@@ -123,6 +126,7 @@ impl_stack!(Option<Sampler>, sampler, true);
 impl_stack!(ShaderState, shader, true);
 impl_stack!(Color, color, false);
 impl_stack!(LineThickness<F>, thickness, false);
+impl_stack!(Font, font, false);
 
 impl<F: Float, const N: usize> GetDrawColor for ImmediateRenderBuilder<F, N> {
     fn color(&self) -> Color {
@@ -143,6 +147,17 @@ impl<F: Float, const N: usize> GetLineThickness<F> for ImmediateRenderBuilder<F,
 impl<F: Float, const N: usize> SetLineThickness<F> for ImmediateRenderBuilder<F, N> {
     fn set_thickness(&mut self, thickness: F) -> &mut Self {
         *self.stacks.thickness = LineThickness(thickness);
+        self
+    }
+}
+impl<F: Float, const N: usize> GetFont for ImmediateRenderBuilder<F, N> {
+    fn font(&self) -> Font {
+        self.stacks.font.last().clone_handle()
+    }
+}
+impl<F: Float, const N: usize> SetFont for ImmediateRenderBuilder<F, N> {
+    fn set_font(&mut self, font: Font) -> &mut Self {
+        *self.stacks.font.last_mut() = font;
         self
     }
 }
