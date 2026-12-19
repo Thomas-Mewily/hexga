@@ -1383,9 +1383,6 @@ dependencies = [
 [[package]]
 name = "hexga_array"
 version = "0.0.14-beta.0"
-dependencies = [
- "hexga_map_on",
-]
 
 [[package]]
 name = "hexga_array_vec"
