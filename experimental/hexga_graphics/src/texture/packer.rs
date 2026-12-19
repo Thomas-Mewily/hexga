@@ -57,6 +57,23 @@ impl std::fmt::Display for AtlasInUse {
 }
 impl std::error::Error for AtlasInUse {}
 
+/// What [`TexturePackerExt::texture_size`] gives, once set (by [`TexturePackerExt::set_texture_size`], or with the default
+/// size when the first page is made): only once, it can't change after.
+pub(crate) static TEXTURE_SIZE: hexga::singleton::SingletonOnceRw<int> = hexga::singleton::SingletonOnceRw::new();
+
+/// The [`TexturePackerExt::texture_size`] of the [`TexturePacker`] is already chosen (set before, or the default
+/// one, kept when the first page was made): it can't change. `size` is the one it has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TextureSizeAlreadySet {
+    pub size: int,
+}
+impl std::fmt::Display for TextureSizeAlreadySet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the texture size of the texture packer is already {}: it can only be set once, before the first texture", self.size)
+    }
+}
+impl std::error::Error for TextureSizeAlreadySet {}
+
 unsafe impl AllocFromLayout<TextureLayout> for TexturePacker {
     type Output = PackedTexture;
     type Error = PackError;
@@ -121,6 +138,19 @@ pub trait TexturePackerExt {
     /// ```
     fn set_page_size(self, side: impl Fn(int) -> int + Send + 'static) -> Result<(), AtlasInUse>;
 
+    /// The side of the pages, unless the gpu can't make it: the one set by [`Self::set_texture_size`], or
+    /// [`TextureAtlas::DEFAULT_TEXTURE_SIZE`](experimental::TextureAtlas::DEFAULT_TEXTURE_SIZE) while it is not set (2048 on
+    /// the web and on mobile, 4096 elsewhere). See [`Pages::page_size`] for the size the pages really have.
+    fn texture_size(self) -> int;
+
+    /// Sets [`Self::texture_size`]. Only once, before the first texture: it fails with [`TextureSizeAlreadySet`] once it is
+    /// set, or once the first page was made with the default one (setting the same size again is fine). Doesn't need the gpu:
+    ///
+    /// ```ignore
+    /// TexturePacker.set_texture_size(1024).unwrap();
+    /// ```
+    fn set_texture_size(self, size: int) -> Result<(), TextureSizeAlreadySet>;
+
     /// Every gpu texture of the textures, now: the pages of the atlases, and the own gpu textures of the textures that are
     /// not in one (see [`TexturePage`]), by id. To see how they are packed (ex: [`TexturePackerSnapshot::to_html`]).
     fn snapshot(self) -> TexturePackerSnapshot;
@@ -134,6 +164,17 @@ pub trait TexturePackerExt {
 impl TexturePackerExt for TexturePacker {
     fn set_page_size(self, side: impl Fn(int) -> int + Send + 'static) -> Result<(), AtlasInUse> {
         TEXTURE_PACKER.get_mut().set_page_size(side)
+    }
+
+    fn texture_size(self) -> int {
+        TEXTURE_SIZE.try_get().ok().copied().unwrap_or(experimental::TextureAtlas::DEFAULT_TEXTURE_SIZE)
+    }
+
+    fn set_texture_size(self, size: int) -> Result<(), TextureSizeAlreadySet> {
+        use hexga::singleton::SingletonOnceable;
+        // The one it has: the new one, unless it was already set.
+        let kept = TEXTURE_SIZE.init(size).map_or(size, |kept| *kept);
+        if kept == size { Ok(()) } else { Err(TextureSizeAlreadySet { size: kept }) }
     }
 
     fn snapshot(self) -> TexturePackerSnapshot {

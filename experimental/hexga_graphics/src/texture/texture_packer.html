@@ -24,7 +24,8 @@
   .page.zoomed canvas { cursor: zoom-out; }
   /* The places of the textures, over the pixels of the page, at the resolution of the screen: a line of one pixel. */
   .page .view { position: relative; width: fit-content; }
-  .page canvas.places { position: absolute; inset: 0; pointer-events: none; background: none; image-rendering: auto; }
+  /* One pixel of the canvas for each pixel of the screen, never smoothed: put on whole pixels of the screen (see `snap`). */
+  .page canvas.places { position: absolute; left: 0; top: 0; pointer-events: none; background: none; image-rendering: pixelated; }
   #tip { position: fixed; pointer-events: none; background: #0d0e11ee; border: 1px solid #3a3f4b; padding: 6px 8px; z-index: 3;
          border-radius: 4px; white-space: pre; display: none; font: 12px ui-monospace, monospace; }
   #empty { padding: 24px; color: #8b93a3; }
@@ -182,8 +183,9 @@ function render() {
     const dpr = window.devicePixelRatio || 1;
     places.width = Math.round(cssWidth * dpr);
     places.height = Math.round(cssHeight * dpr);
-    places.style.width = cssWidth + "px";
-    places.style.height = cssHeight + "px";
+    // Exactly its pixels, in pixels of the screen (a css pixel is `dpr` of them).
+    places.style.width = places.width / dpr + "px";
+    places.style.height = places.height / dpr + "px";
     const draw = () => {
       const ctx = canvas.getContext("2d");
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -229,7 +231,22 @@ function render() {
     card.append(view);
     pagesView.append(card);
   }
+  snapPlaces();
 }
+
+// The canvases of the places on whole pixels of the screen: where the layout puts them can fall between two (a scale of
+// the screen of 125%, a centered page...), and the browser would then blur their lines of one pixel.
+function snapPlaces() {
+  const dpr = window.devicePixelRatio || 1;
+  for (const places of pagesView.querySelectorAll("canvas.places")) {
+    places.style.transform = "";
+    const bounds = places.getBoundingClientRect();
+    const dx = Math.round(bounds.left * dpr) / dpr - bounds.left, dy = Math.round(bounds.top * dpr) / dpr - bounds.top;
+    if (dx || dy) places.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+}
+window.addEventListener("resize", snapPlaces);
+window.addEventListener("scroll", snapPlaces, { passive: true });
 
 formatSelect.onchange = kindSelect.onchange = showRects.onchange = showPixels.onchange = scaleSelect.onchange = () => render();
 reload.onclick = () => { pixels.clear(); waiting.clear(); render(); };

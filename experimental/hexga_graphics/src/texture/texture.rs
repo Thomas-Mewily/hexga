@@ -489,7 +489,7 @@ mod tests {
         init_gpu();
         let max = Gpu.device().limits().max_texture_dimension_2d as int;
         let mut atlas = TextureAtlas::new();
-        assert_eq!(atlas.page_size(), Vec2i::splat(std::cmp::min(TextureAtlas::MAX_PAGE_SIDE, max)));
+        assert_eq!(atlas.page_size(), Vec2i::splat(std::cmp::min(TextureAtlas::DEFAULT_TEXTURE_SIZE, max)));
 
         // Another size, kept between one and the largest side the gpu can make.
         assert_eq!(atlas.set_page_size(|_| 64), Ok(()));
@@ -558,7 +558,7 @@ mod tests {
         init_gpu();
         let max = Gpu.device().limits().max_texture_dimension_2d as int;
         // The size of the pages is only set to something else before the first texture: not by the tests.
-        assert_eq!(TexturePacker.page_size(), Vec2i::splat(std::cmp::min(TextureAtlas::MAX_PAGE_SIDE, max)));
+        assert_eq!(TexturePacker.page_size(), Vec2i::splat(std::cmp::min(TextureAtlas::DEFAULT_TEXTURE_SIZE, max)));
         let texture = Texture::<RgbaU8>::new(vec2i(2, 2));
         assert!(TexturePacker.page_len() >= 1);
         assert_eq!(texture.raw().size(), TexturePacker.page_size());

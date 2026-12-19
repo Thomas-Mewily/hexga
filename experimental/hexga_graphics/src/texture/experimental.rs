@@ -60,15 +60,18 @@ pub struct TextureAtlas {
 }
 
 impl TextureAtlas {
-    /// The side of a page, unless the gpu can't make it: big enough for many small textures, small enough for every gpu.
-    pub const MAX_PAGE_SIDE: int = 4096;
+    /// The [`TexturePackerExt::texture_size`] when it is not set: big enough for many small textures, small enough for every
+    /// gpu. Smaller on the web and on mobile, where the memory of the gpu is shared and scarcer: 2048 there, 4096 elsewhere.
+    pub const DEFAULT_TEXTURE_SIZE: int = if cfg!(any(target_arch = "wasm32", target_os = "android", target_os = "ios")) { 2048 } else { 4096 };
 
     pub(crate) fn new() -> Self {
         Self { side: Box::new(Self::default_page_side), page_size: OnceCell::new(), atlases: HashMap::new(), live: 0, next_id: 1, own: BTreeMap::new() }
     }
 
     fn default_page_side(max_texture_dimension_2d: int) -> int {
-        std::cmp::min(Self::MAX_PAGE_SIDE, max_texture_dimension_2d)
+        use hexga::singleton::SingletonOnceable;
+        let max_page_side = super::packer::TEXTURE_SIZE.init_from_fn(|| Self::DEFAULT_TEXTURE_SIZE).ok().copied().unwrap_or(Self::DEFAULT_TEXTURE_SIZE);
+        std::cmp::min(max_page_side, max_texture_dimension_2d)
     }
 
     /// Changes the size of the pages: they are square, and `side` gives the side from the largest side of a texture that the gpu
