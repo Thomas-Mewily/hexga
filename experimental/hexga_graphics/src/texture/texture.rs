@@ -19,7 +19,7 @@ struct Inner<C> {
     rect: Rect2i,
     /// `None` when the texture has its own gpu texture.
     slot: Option<Slot>,
-    /// The id of its own gpu texture, known by the [`TexturePacker`] to see it (see [`TexturePackerExt::pages`]).
+    /// The id of its own gpu texture, known by the [`TexturePacker`] to see it (see [`TexturePackerExt::snapshot`]).
     own: Option<TexturePageId>,
     pixel: PhantomData<fn() -> C>,
 }
@@ -31,7 +31,7 @@ impl<C> Drop for Inner<C> {
         }
         // Never panic in a drop. The gpu texture is dropped outside of the lock.
         if let Some(id) = self.own
-            && let Ok(mut atlas) = super::experimental::TEXTURE_PACKER.try_get_mut()
+            && let Ok(mut atlas) = super::atlas::TEXTURE_PACKER.try_get_mut()
         {
             let forgotten = atlas.forget_own(id);
             drop(atlas);
@@ -99,7 +99,7 @@ impl<C: GpuPixel> Texture<C> {
             // Too big for the atlas.
             Err(_) => {
                 let raw = GpuTexture::new(size, Self::FORMAT);
-                let own = super::experimental::TEXTURE_PACKER.get_mut().remember_own(&raw);
+                let own = super::atlas::TEXTURE_PACKER.get_mut().remember_own(&raw);
                 (raw, Rect2i::new(Vec2i::ZERO, size), None, Some(own))
             }
         };
@@ -218,8 +218,8 @@ impl<C: GpuPixel> std::fmt::Debug for Texture<C> {
 impl<C: GpuPixel> From<GpuTexture> for Texture<C> {
     fn from(raw: GpuTexture) -> Self {
         let rect = Rect2i::new(Vec2i::ZERO, raw.size());
-        // Seen with the pages of the atlas (see `TexturePackerExt::pages`).
-        let own = Some(super::experimental::TEXTURE_PACKER.get_mut().remember_own(&raw));
+        // Seen with the pages of the atlas (see `TexturePackerExt::snapshot`).
+        let own = Some(super::atlas::TEXTURE_PACKER.get_mut().remember_own(&raw));
         Self { inner: Arc::new(Inner { raw, rect, slot: None, own, pixel: PhantomData }) }
     }
 }
@@ -353,7 +353,7 @@ mod margin_tests {
 
 #[cfg(all(test, feature = "gpu_backend_noop"))]
 mod tests {
-    use super::experimental::{TEXTURE_PACKER, TextureAtlas};
+    use super::atlas::{TEXTURE_PACKER, TextureAtlas};
     use super::*;
     use hexga::image::ImageOf;
     use hexga::packing::PackError;
@@ -489,7 +489,7 @@ mod tests {
         init_gpu();
         let max = Gpu.device().limits().max_texture_dimension_2d as int;
         let mut atlas = TextureAtlas::new();
-        assert_eq!(atlas.page_size(), Vec2i::splat(std::cmp::min(TextureAtlas::DEFAULT_TEXTURE_SIZE, max)));
+        assert_eq!(atlas.page_size(), Vec2i::splat(std::cmp::min(TexturePacker::DEFAULT_TEXTURE_PAGE_SIZE, max)));
 
         // Another size, kept between one and the largest side the gpu can make.
         assert_eq!(atlas.set_page_size(|_| 64), Ok(()));
@@ -589,7 +589,7 @@ mod tests {
         init_gpu();
         let max = Gpu.device().limits().max_texture_dimension_2d as int;
         // The size of the pages is only set to something else before the first texture: not by the tests.
-        assert_eq!(TexturePacker.page_size(), Vec2i::splat(std::cmp::min(TextureAtlas::DEFAULT_TEXTURE_SIZE, max)));
+        assert_eq!(TexturePacker.page_size(), Vec2i::splat(std::cmp::min(TexturePacker::DEFAULT_TEXTURE_PAGE_SIZE, max)));
         let texture = Texture::<RgbaU8>::new(vec2i(2, 2));
         assert!(TexturePacker.page_len() >= 1);
         assert_eq!(texture.raw().size(), TexturePacker.page_size());

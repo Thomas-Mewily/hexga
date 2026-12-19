@@ -9,7 +9,7 @@ const TEXTURE_PACKER_HTML: &str = include_str!("texture_packer.html");
 pub type TexturePageId = u64;
 
 /// A gpu texture known by the [`TexturePacker`]: a page of an atlas, shared by textures, or the own gpu texture of a
-/// [`Texture`] that is not in the atlas (too big, or made from a [`GpuTexture`]). See [`TexturePackerExt::pages`].
+/// [`Texture`] that is not in the atlas (too big, or made from a [`GpuTexture`]). See [`TexturePackerExt::snapshot`].
 #[derive(Clone, Debug)]
 pub struct TexturePage {
     pub id: TexturePageId,

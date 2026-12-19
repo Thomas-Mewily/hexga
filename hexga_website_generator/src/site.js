@@ -413,15 +413,6 @@ if (document.body.classList.contains("example-page")) {
     button.addEventListener("click", () => button.dataset.example && openExample(button.dataset.example));
   }
 
-  // The sections of the home page fold: click their title. Kept between visits.
-  for (const section of document.querySelectorAll("details.fold[data-fold]")) {
-    // Selecting the text of the title doesn't fold the section.
-    section.querySelector(":scope > summary")?.addEventListener("click", (event) => { if (String(getSelection())) event.preventDefault(); });
-    const key = "hexga-fold-" + section.dataset.fold;
-    if (localStorage.getItem(key) === "closed") section.open = false;
-    section.addEventListener("toggle", () => localStorage.setItem(key, section.open ? "open" : "closed"));
-  }
-
   // The splitter between the source and the example: drag it to resize the example.
   const split = document.getElementById("split");
   const splitter = document.getElementById("splitter");
@@ -1131,6 +1122,15 @@ if (document.body.classList.contains("example-page")) {
     dockResize.addEventListener("dblclick", () => setDockHeight(null));
     document.querySelectorAll("[data-close-panel]").forEach((button) => button.addEventListener("click", () => showPanel(button.closest(".panel"), false)));
   }
+}
+
+// --- The sections that fold (home page, groups of examples of a crate page): click their title. Kept between visits ---
+for (const section of document.querySelectorAll("details.fold[data-fold]")) {
+  // Selecting the text of the title doesn't fold the section.
+  section.querySelector(":scope > summary")?.addEventListener("click", (event) => { if (String(getSelection())) event.preventDefault(); });
+  const key = "hexga-fold-" + section.dataset.fold;
+  if (localStorage.getItem(key) === "closed") section.open = false;
+  section.addEventListener("toggle", () => localStorage.setItem(key, section.open ? "open" : "closed"));
 }
 
 // --- Example: copy its whole code (the file, with its doc) ---

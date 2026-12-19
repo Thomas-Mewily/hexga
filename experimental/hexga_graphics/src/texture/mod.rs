@@ -6,7 +6,7 @@ pub use hexga_wgpu::{
     GetGpuTexture, GpuImage, GpuPixel, GpuTexel, RenderTarget, Sampled, Sampler, SamplerAddress, SamplerAddressExt, SamplerFilter, SamplerFilterExt, TextureFormat,
 };
 
-pub mod experimental;
+mod atlas;
 
 mod packer;
 pub use packer::*;

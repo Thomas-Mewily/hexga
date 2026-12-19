@@ -235,8 +235,8 @@ fn docs_rs_search(krate: &Crate, item: &str) -> String {
 
 /// The search of the crates, examples, mods, traits, types and functions (see `site.js` and `search-index.js`).
 const SEARCH: &str = r#"<div class="search" id="search">
-<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions…" autocomplete="off" spellcheck="false" aria-label="Search">
-<kbd class="search-key">/</kbd>
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
 <div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
 </div>"#;
 
@@ -477,25 +477,34 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
 
     if !view.examples.is_empty() {
         body += r#"<section id="examples"><h2>Examples</h2>"#;
-        let mut current_group = String::new();
-        let mut grid_open = false;
+        // The examples of a folder are a group, which folds: click its title. Kept between visits (see `site.js`).
+        let close = |body: &mut String, group: &str| {
+            *body += "</div>";
+            if !group.is_empty() {
+                *body += "</details>";
+            }
+        };
+        let mut current_group: Option<String> = None;
         for example in &view.examples {
             let group = example.example.rel_src.rsplit_once("/examples/").and_then(|(_, path)| path.split_once('/')).map(|(folder, _)| folder).unwrap_or("");
-            if !grid_open || group != current_group {
-                if grid_open {
-                    body += "</div>";
+            if current_group.as_deref() != Some(group) {
+                if let Some(previous) = &current_group {
+                    close(&mut body, previous);
                 }
-                current_group = group.to_owned();
                 if !group.is_empty() {
-                    body += &format!("<h3>{}</h3>", escape(group));
+                    body += &format!(
+                        r#"<details class="fold" data-fold="{}" open><summary class="group-title"><h3>{}</h3></summary>"#,
+                        escape(&format!("examples-{}-{group}", krate.name)),
+                        escape(group)
+                    );
                 }
                 body += r#"<div class="grid">"#;
-                grid_open = true;
+                current_group = Some(group.to_owned());
             }
             body += &example_card(example);
         }
-        if grid_open {
-            body += "</div>";
+        if let Some(previous) = &current_group {
+            close(&mut body, previous);
         }
         body += "</section>";
     }

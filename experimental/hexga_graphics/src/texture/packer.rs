@@ -1,4 +1,4 @@
-use super::experimental::TEXTURE_PACKER;
+use super::atlas::TEXTURE_PACKER;
 use super::*;
 use hexga::packing::{PackError, PackID, Packed, Pages};
 
@@ -15,9 +15,16 @@ singleton_zst!(
     /// without being a [`Texture`]. The gpu must be initialized.
     ///
     /// Its pages are [`Pages`]: their size (see [`TexturePackerExt::set_page_size`] to change it) and how many there are now.
-    /// The atlas itself, with the pages of each format, is [`TEXTURE_PACKER`](experimental::TEXTURE_PACKER).
+    /// What is in its pages: [`TexturePackerExt::snapshot`].
     pub struct TexturePacker;
 );
+
+impl TexturePacker {
+    /// The [`TexturePackerExt::texture_page_size`] when it is not set: big enough for many small textures, small enough for
+    /// every gpu. Smaller on the web and on mobile, where the memory of the gpu is shared and scarcer: 2048 there, 4096
+    /// elsewhere.
+    pub const DEFAULT_TEXTURE_PAGE_SIZE: int = if cfg!(any(target_arch = "wasm32", target_os = "android", target_os = "ios")) { 2048 } else { 4096 };
+}
 
 impl std::fmt::Debug for TexturePacker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -106,7 +113,7 @@ impl Pages for TexturePacker {
         TEXTURE_PACKER.get_mut().page_size()
     }
 
-    /// How many pages (gpu textures) the atlases have now. The ones of a format are in [`TEXTURE_PACKER`].
+    /// How many pages (gpu textures) the atlases have now, for all the formats (see [`TexturePackerExt::snapshot`]).
     fn page_len(&self) -> usize {
         TEXTURE_PACKER.get_mut().page_len()
     }
@@ -114,11 +121,14 @@ impl Pages for TexturePacker {
 
 /// What to set up for the [`TexturePacker`].
 pub trait TexturePackerExt {
-    /// Changes the size of the pages, see [`TextureAtlas::set_page_size`](experimental::TextureAtlas::set_page_size): `side`
-    /// gives the side of a (square) page from the largest side of a texture that the gpu can make.
+    /// Changes how the size of the pages is chosen: they are square, and `side` gives the side from the largest side of a
+    /// texture that the gpu can make (`max_texture_dimension_2d`), whatever it returns is kept between `1` and this largest
+    /// side. `side` is called each time a page is made, with the gpu initialized. By default, it is
+    /// [`Self::texture_page_size`], unless the gpu can't make it: prefer [`Self::set_texture_page_size`] for a fixed size.
     ///
     /// It can be called before the gpu is initialized. It fails with [`AtlasInUse`] once a texture is in the atlas, so do it at
-    /// the start:
+    /// the start (without any, the pages that are kept, the last one of each format, are dropped). `side` must not panic: it
+    /// is called with the atlas locked.
     ///
     /// ```ignore
     /// TexturePacker.set_page_size(|max_texture_dimension_2d| std::cmp::min(max_texture_dimension_2d, 1024)).unwrap();
@@ -126,7 +136,7 @@ pub trait TexturePackerExt {
     fn set_page_size(self, side: impl Fn(int) -> int + Send + 'static) -> Result<(), AtlasInUse>;
 
     /// The side of the pages made from now on, unless the gpu can't make it: the one set by [`Self::set_texture_page_size`],
-    /// or [`TextureAtlas::DEFAULT_TEXTURE_SIZE`](experimental::TextureAtlas::DEFAULT_TEXTURE_SIZE) while it is not set (2048
+    /// or [`TexturePacker::DEFAULT_TEXTURE_PAGE_SIZE`] while it is not set (2048
     /// on the web and on mobile, 4096 elsewhere). See [`Pages::page_size`] for the size the next pages will really have.
     fn texture_page_size() -> int;
 
@@ -155,7 +165,7 @@ impl TexturePackerExt for TexturePacker {
 
     fn texture_page_size() -> int {
         match TEXTURE_PAGE_SIZE.load(std::sync::atomic::Ordering::Relaxed) {
-            0 => experimental::TextureAtlas::DEFAULT_TEXTURE_SIZE,
+            0 => TexturePacker::DEFAULT_TEXTURE_PAGE_SIZE,
             size => size as int,
         }
     }

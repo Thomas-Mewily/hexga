@@ -1,4 +1,4 @@
-//! The atlas behind the [`TexturePacker`], for what needs more than it shows: where the pages are, and how many.
+//! The atlas behind the [`TexturePacker`]: internal, everything it does is used through [`TexturePacker`] and [`TexturePackerExt`].
 use super::*;
 use hexga::packing::{PackError, PackID, Packers, Pages};
 use std::collections::{BTreeMap, HashMap};
@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 /// made (see [`TextureAtlas::set_page_size`]), so it can be set up before the gpu is initialized.
 ///
 /// Locked by [`TexturePacker`] for each allocation: don't keep its guard while making a [`Texture`], it would never end.
-pub static TEXTURE_PACKER: SingletonLazyMutex<TextureAtlas> = SingletonLazyMutex::new(TextureAtlas::new);
+pub(crate) static TEXTURE_PACKER: SingletonLazyMutex<TextureAtlas> = SingletonLazyMutex::new(TextureAtlas::new);
 
 /// The pages of one texture format ([`TextureFormat`]): gpu textures, created when needed and dropped when the last texture in
 /// them is dropped (the last page is kept). The place of each texture in the pages is found by [`Packers`] (a
@@ -15,13 +15,13 @@ pub static TEXTURE_PACKER: SingletonLazyMutex<TextureAtlas> = SingletonLazyMutex
 ///
 /// A page is a gpu texture: [`Pages::page_len`] says how many there are.
 #[derive(Debug)]
-pub struct TextureAtlasOf {
+pub(crate) struct TextureAtlasOf {
     packers: Packers,
     // Indexed like the packers.
     pages: Vec<Option<AtlasPage>>,
 }
 
-/// A page of a [`TextureAtlasOf`], and what is in it: to see it (see [`TexturePackerExt::pages`]).
+/// A page of a [`TextureAtlasOf`], and what is in it: to see it (see [`TexturePackerExt::snapshot`]).
 #[derive(Debug)]
 struct AtlasPage {
     id: TexturePageId,
@@ -45,7 +45,7 @@ impl Pages for TextureAtlasOf {
 ///
 /// A page is a gpu texture: [`Pages::page_len`] says how many there are for all the formats, and [`Get`] gives the atlas of a
 /// format ([`TextureAtlasOf`]) when it has one.
-pub struct TextureAtlas {
+pub(crate) struct TextureAtlas {
     /// The side of a page, from the largest side of a texture that the gpu can make.
     side: Box<dyn Fn(int) -> int + Send>,
     atlases: HashMap<TextureFormat, TextureAtlasOf>,
@@ -58,10 +58,6 @@ pub struct TextureAtlas {
 }
 
 impl TextureAtlas {
-    /// The [`TexturePackerExt::texture_page_size`] when it is not set: big enough for many small textures, small enough for every
-    /// gpu. Smaller on the web and on mobile, where the memory of the gpu is shared and scarcer: 2048 there, 4096 elsewhere.
-    pub const DEFAULT_TEXTURE_SIZE: int = if cfg!(any(target_arch = "wasm32", target_os = "android", target_os = "ios")) { 2048 } else { 4096 };
-
     pub(crate) fn new() -> Self {
         Self { side: Box::new(Self::default_page_side), atlases: HashMap::new(), live: 0, next_id: 1, own: BTreeMap::new() }
     }
