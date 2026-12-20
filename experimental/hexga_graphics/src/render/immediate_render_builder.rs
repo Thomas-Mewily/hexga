@@ -369,7 +369,7 @@ impl<F: Float, const N: usize> SetRenderTarget for ImmediateRenderBuilder<F, N> 
         let target = target.into();
         let area = target.as_ref().map_or(self.window_size, RenderTarget::size).to_rect();
         self.set_param(|p| &mut p.target, target);
-        self.set_viewport(Viewport { area: Rectangle2::new(area.pos.map_into(F::cast_from), area.size.map_into(F::cast_from)), ..___() });
+        self.set_viewport(Viewport { rect: Rectangle2::new(area.pos.map_into(F::cast_from), area.size.map_into(F::cast_from)), ..___() });
         self.set_scissor(area)
     }
 }

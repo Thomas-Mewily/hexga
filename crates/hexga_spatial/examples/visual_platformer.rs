@@ -813,7 +813,7 @@ async fn main() {
         let dt = frame.dt.secs().clamp(1e-4, 1. / 30.);
 
         // What the user saw when clicking.
-        let visible = camera.focus().focus_in(Draw.viewport().area);
+        let visible = camera.focus().focus_in(Draw.viewport().rect);
         let cursor = visible.pixel_to_world(Input.mouse_pos());
         let root = scene.root;
         // The node held by the cursor doesn't hide the one behind.

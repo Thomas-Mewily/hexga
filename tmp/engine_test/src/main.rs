@@ -77,7 +77,7 @@ impl MyApp {
         let viewports: Vec<Viewport> = if self.split_screen { screen.split_x(2.).collect() } else { vec![screen] };
         for viewport in viewports {
             Draw.set_viewport(viewport);
-            self.draw_scene(viewport.area.size.x / viewport.area.size.y);
+            self.draw_scene(viewport.rect.size.x / viewport.rect.size.y);
         }
         Draw.set_viewport(screen);
 
@@ -117,7 +117,7 @@ impl MyApp {
         if !Input.is_mouse_inside() {
             return;
         }
-        let size = screen.area.size;
+        let size = screen.rect.size;
         let pos = Input.mouse_pos();
         // From pixels (y down) to normalized device coordinates (y up).
         let center = vec2(pos.x / size.x * 2.0 - 1.0, 1.0 - pos.y / size.y * 2.0);

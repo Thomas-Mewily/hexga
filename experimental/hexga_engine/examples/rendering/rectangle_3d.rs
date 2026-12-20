@@ -9,7 +9,7 @@ async fn main() {
     let colors = [Color::RED, Color::CYAN, Color::GREEN, Color::BLUE, Color::YELLOW, Color::MAGENTA];
     loop {
         let frame = AppLoop.next_frame().await;
-        controls.update(frame.dt, Draw.viewport().area.size);
+        controls.update(frame.dt, Draw.viewport().rect.size);
         Draw.set_camera(controls.camera());
         for (face, color) in box_rect.faces().zip(colors) {
             let vertices = face.points.map(|position| Vertex::new().with_position(position).with_color(color));

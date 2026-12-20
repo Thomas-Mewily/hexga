@@ -1,15 +1,17 @@
 use super::*;
 
+pub type ViewportRect<F:Float=float> = Rectangle2<F>;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Viewport<F: Float = float> {
-    pub area: Rectangle2<F>,
+    pub rect: ViewportRect<F>,
     pub depth: Range<F>,
 }
 
 impl<F: Float> Default for Viewport<F> {
     fn default() -> Self {
         Self {
-            area: ___(),
+            rect: ___(),
             depth: Range { start: F::ZERO, end: F::ONE },
         }
     }
@@ -26,27 +28,27 @@ impl<F: Float> Default for Viewport<F> {
 // ```
 impl<F: Float> GetPosition<F, 2> for Viewport<F> {
     fn pos(&self) -> Vector2<F> {
-        self.area.pos
+        self.rect.pos
     }
 }
 impl<F: Float> GetSize<F, 2> for Viewport<F> {
     fn size(&self) -> Vector2<F> {
-        self.area.size
+        self.rect.size
     }
 }
 impl<F: Float> SetPosition<F, 2> for Viewport<F> {
     fn set_pos(&mut self, pos: Vector2<F>) -> bool {
-        self.area.set_pos(pos)
+        self.rect.set_pos(pos)
     }
 }
 impl<F: Float> SetSize<F, 2> for Viewport<F> {
     fn set_size(&mut self, size: Vector2<F>) -> bool {
-        self.area.set_size(size)
+        self.rect.set_size(size)
     }
 }
 impl<F: Float> SetRectangle<F, 2> for Viewport<F> {
     fn set_rect(&mut self, rect: Rectangle2<F>) -> bool {
-        self.area.set_rect(rect)
+        self.rect.set_rect(rect)
     }
 }
 impl<F: Float> RectangleSplit<F, 2> for Viewport<F> {}
@@ -58,17 +60,17 @@ mod tests {
     #[test]
     fn split_covers_the_whole_area_with_nb_parts() {
         let viewport = Viewport {
-            area: Rect2::new(vec2(0., 0.), vec2(800., 600.)),
+            rect: Rect2::new(vec2(0., 0.), vec2(800., 600.)),
             depth: Range { start: 0.25, end: 0.75 },
         };
         let columns: Vec<_> = viewport.split_x(3.).collect();
         assert_eq!(columns.len(), 3);
-        assert_eq!(columns[0].area.pos.x, 0.);
-        assert_eq!(columns[2].area.pos.x + columns[2].area.size.x, 800.);
-        assert!(columns.iter().all(|v| v.area.size.y == 600. && v.depth == viewport.depth));
+        assert_eq!(columns[0].rect.pos.x, 0.);
+        assert_eq!(columns[2].rect.pos.x + columns[2].rect.size.x, 800.);
+        assert!(columns.iter().all(|v| v.rect.size.y == 600. && v.depth == viewport.depth));
 
         let rows: Vec<_> = viewport.split_y(2.).collect();
-        assert_eq!(rows[1].area.pos.y, 300.);
+        assert_eq!(rows[1].rect.pos.y, 300.);
         assert_eq!(viewport.split_x(0.).count(), 0);
     }
 }

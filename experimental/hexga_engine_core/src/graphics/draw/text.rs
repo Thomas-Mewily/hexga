@@ -80,7 +80,7 @@ impl Drawable for DrawText {
 fn screen_pixels<R: Drawer>(renderer: &R, size: float) -> float {
     // The matrix goes to `-1..1` on each axis of the viewport.
     let up = renderer.matrix() * vec4(0., size, 0., 0.);
-    let viewport = renderer.viewport().area.size;
+    let viewport = renderer.viewport().rect.size;
     let pixels = vec2(up.x * viewport.x, up.y * viewport.y) / 2.;
     (pixels.x * pixels.x + pixels.y * pixels.y).sqrt()
 }

@@ -39,8 +39,8 @@ impl Draw {
     /// }
     /// ```
     pub fn focus_in(&mut self, viewport: Viewport, focus: impl Into<FocusRect>) -> FocusScope {
-        let scope = FocusScope { focused: focus.into().focus_in(viewport.area), old_camera: self.camera(), old_viewport: self.viewport() };
-        self.set_viewport(Viewport { area: scope.focused.viewport, depth: viewport.depth });
+        let scope = FocusScope { focused: focus.into().focus_in(viewport.rect), old_camera: self.camera(), old_viewport: self.viewport() };
+        self.set_viewport(Viewport { rect: scope.focused.viewport, depth: viewport.depth });
         self.set_camera(scope.focused.camera());
         scope
     }

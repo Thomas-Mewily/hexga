@@ -500,7 +500,7 @@ mod tests {
     fn parameter_changes_preserve_state_and_split_draw_calls() {
         let mut builder = <ImmediateRenderBuilder>::default();
         let viewport = Viewport {
-            area: vec2(640., 480.).to_rect(),
+            rect: vec2(640., 480.).to_rect(),
             ..Default::default()
         };
         let scissor = Vec2i::new(320, 240).to_rect();

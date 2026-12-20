@@ -21,7 +21,7 @@ async fn main() {
 
     loop {
         let frame = AppLoop.next_frame().await;
-        controls.update(frame.dt, Draw.viewport().area.size);
+        controls.update(frame.dt, Draw.viewport().rect.size);
         Draw.clear_target(Color::rgb(0.01, 0.01, 0.02));
         Draw.set_camera(controls.camera());
         faces ^= Input.is_pressed(KeyCode::F);

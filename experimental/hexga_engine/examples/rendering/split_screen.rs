@@ -94,7 +94,7 @@ async fn main() {
         Draw.quad(DrawQuad::new(Rect2::NDC, Color::BLACK));
 
         for (mut viewport, size) in split_screen(Draw.viewport(), nb).into_iter().zip(SIZES) {
-            viewport.area = viewport.area.expand(-GAP / 2.);
+            viewport.rect = viewport.rect.expand(-GAP / 2.);
             focus.asked = Rect2::new_centered(Vec2::ZERO, size);
             Draw.focus_scope_in(viewport, focus, |focused| draw_scene(focused, time));
         }

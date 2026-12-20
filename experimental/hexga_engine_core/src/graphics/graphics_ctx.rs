@@ -87,7 +87,7 @@ impl Graphics {
 
         let area = surface.size().to_rect();
         self.immediate.set_viewport(Viewport {
-            area: area.to_float(),
+            rect: area.to_float(),
             ..Default::default()
         });
         self.immediate.set_scissor(area);
@@ -188,7 +188,7 @@ impl Graphics {
                 let uniform = next;
                 next += 1;
 
-                let viewport = max_viewport.intersect_or_empty(dc.viewport.area);
+                let viewport = max_viewport.intersect_or_empty(dc.viewport.rect);
                 let scissor = max_scissor.intersect_or_empty(dc.scissor);
                 if viewport.size.is_empty() || scissor.size.is_empty() {
                     continue;

@@ -1,5 +1,5 @@
 
-The default render matrix should be pixel coordinates identity, but (0, 0) is the center of the window. X positive is right, Y positive is Up (not down)
+The default render matrix should be pixel coordinates identity, but (0, 0) is the center of the window/current surface target. X positive is right, Y positive is Up (not down)
 
 
 User should use 
@@ -10,13 +10,6 @@ pub fn focus(&mut self, focus: impl Into<FocusRect>) -> FocusScope.
 
 Viewport : Rect2f // the portion of the screen where to draw. // Coordinate Mapping
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct ViewportRect<F: Float = float> {
-    /// The portion of the current render target
-    pub render_target: Rectangle2<F>,
-    /// How source coordinate remap to the current rectangle
-    pub remapped : Rectangle2<F>,
-}
 
 pub struct ViewportOption
 {
