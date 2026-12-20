@@ -365,14 +365,12 @@ where
         }
         drop(engine);
         let lock_draw = self.param.gpu.lock_draw;
+        let lock_window = self.param.window.lock_window;
         let result = {
             let _frame = diagnostics::FrameGuard::new(diagnostics::DRAW);
             let event = AppEvent::Flow(AppFlow::Draw(dt));
-            if lock_draw {
-                Draw.batch(|_| self.send(event))
-            } else {
-                self.send(event)
-            }
+            let send = || if lock_draw { Draw.batch(|_| self.send(event)) } else { self.send(event) };
+            if lock_window { CurrentWindow.batch(|_| send()) } else { send() }
         };
         diagnostics::record_draw_stats(Draw.draw_stats());
         // The draw calls are sent to the gpu, and the frame is presented (it can wait for the screen).

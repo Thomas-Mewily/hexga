@@ -724,6 +724,10 @@ pub struct WindowParam {
     pub active: bool,
     pub icon: Option<Image>,
     pub theme: Option<Theme>,
+    /// Locks the window once for the whole draw of a frame, instead of once for each access. `true` by default.
+    ///
+    /// The other threads that use the window then need to wait for the end of the frame.
+    pub lock_window: bool,
     //pub cursor_visible: bool,
 }
 impl Default for WindowParam {
@@ -742,6 +746,7 @@ impl Default for WindowParam {
             active: true,
             icon: None,
             theme: ___(),
+            lock_window: true,
             //cursor_visible: true,
         }
     }
@@ -881,6 +886,8 @@ impl From<WindowParam> for WinitWindowAttributes {
             active,
             icon,
             theme,
+            // For the engine that draws in it, not for winit.
+            lock_window: _,
         } = value;
 
         let mut attr = winit::window::Window::default_attributes();

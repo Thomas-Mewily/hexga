@@ -31,51 +31,19 @@ pub trait DrawableInRect<D> {
 mod drawer;
 pub use drawer::*;
 
-pub mod typedef;
-pub use typedef::*;
-
-pub mod vertex;
-pub use vertex::*;
-
-pub mod mesh;
-pub use mesh::*;
-
-pub mod style;
-pub use style::*;
-
-pub mod viewport;
-pub use viewport::*;
-
-pub mod scissor;
-pub use scissor::*;
-
-pub mod ui;
-pub use ui::*;
+mod geometry;
+pub use geometry::*;
 
 mod state;
 pub use state::*;
 
-mod texture;
-pub use texture::*;
-
-mod collection;
-
-mod basic;
-pub use basic::*;
-
-mod shape;
+pub mod shape;
 pub use shape::*;
 
-#[cfg(feature = "hexga_time")]
-mod dashed;
-#[cfg(feature = "hexga_time")]
-pub use dashed::*;
+pub mod ui;
+pub use ui::*;
 
-#[cfg(feature = "hexga_asset")]
-mod asset;
-
-#[cfg(feature = "hexga_animation")]
-mod animation;
+mod drawable;
 
 #[cfg(test)]
 mod tests;
@@ -84,7 +52,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTexture, DrawTextures, DrawTriangle, DrawWith, Textured,
-        style::prelude::*, typedef::*, vertex::prelude::*, viewport::prelude::*, scissor::prelude::*, ui::prelude::*,
+        state::style::prelude::*, geometry::typedef::*, geometry::vertex::prelude::*, state::viewport::prelude::*, state::scissor::prelude::*, ui::prelude::*,
     };
     #[cfg(feature = "hexga_time")]
     pub use super::{DashDirection, DashedLine};
@@ -94,7 +62,7 @@ pub mod traits {
     pub use super::{
         DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawPolygonExt, DrawQuadExt, DrawShape, DrawStack, DrawState, DrawTriangleExt, Drawable, DrawableInRect, Drawer, DrawerCore, DrawerGet, DrawerSet, DrawerMesh, DrawerStack, DrawerState, IntoDrawTexture, TexturedMeshExtend, Outline,
         StackState,
-        mesh::{MeshExtend, MeshExtendTriangle},
-        style::traits::*, viewport::traits::*, scissor::traits::*, ui::traits::*,
+        geometry::mesh::{MeshExtend, MeshExtendTriangle},
+        state::style::traits::*, state::viewport::traits::*, state::scissor::traits::*, ui::traits::*,
     };
 }

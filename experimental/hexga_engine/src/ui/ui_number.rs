@@ -6,10 +6,8 @@ impl GetUiScale for Draw {
     /// Without a monitor (ex: in a browser that doesn't say it), the window is used instead.
     fn ui_scale(&self) -> UiScale {
         let viewport = self.viewport().rect.size;
-        let (window, monitor) = match WINDOW.try_get_mut() {
-            Ok(window) => (window.size().to_float(), window.current_monitor().map(|monitor| monitor.size().to_float())),
-            Err(_) => (viewport, None),
-        };
+        let (window, monitor) = CurrentWindow::try_with(|window| (window.size().to_float(), window.current_monitor().map(|monitor| monitor.size().to_float())))
+            .unwrap_or((viewport, None));
         UiScale::new(monitor, window, viewport, &self.matrix())
     }
 }
