@@ -2,6 +2,8 @@ make a new mod ui in the engine for immediate ui. Make the base traits and commo
 
 Make a really dumb for now stuff to show.
 
+Some stuff may have a fixed size (like checkbox) and don't need to occupy the whole space, while other stuff may occupy the whole space (list)
+
 # Include: 
 - Automatic layout (but user can force a layout, there an option for the next layout)
 - Lazy display over iterated (each element got a fixed size)
@@ -12,6 +14,7 @@ Make a really dumb for now stuff to show.
     - separator
     - list/iterator
     - progress bar (rectangle)
-
+    - button
+...
 
 https://m3.material.io/components

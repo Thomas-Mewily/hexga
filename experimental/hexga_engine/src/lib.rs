@@ -21,6 +21,7 @@ pub mod app;
 pub mod experimental;
 pub mod graphics;
 pub mod input;
+pub mod ui;
 pub mod window;
 pub mod quick;
 
@@ -28,7 +29,7 @@ use prelude::*;
 pub mod prelude {
     pub(crate) use super::experimental::*;
     pub use super::traits::*;
-    pub use super::{app::prelude::*, graphics::prelude::*, input::prelude::*, window::prelude::*};
+    pub use super::{app::prelude::*, graphics::prelude::*, input::prelude::*, ui::prelude::*, window::prelude::*};
     pub use hexga::prelude::*;
     // The animations of textures: `SpriteAnimation`, `TextureAnimation`...
     pub use hexga_engine_core::animation::prelude::*;
@@ -38,5 +39,6 @@ pub mod prelude {
 pub mod traits {
     pub use super::app::traits::*;
     pub use super::input::traits::*;
+    pub use super::ui::traits::*;
     pub use hexga::traits::*;
 }

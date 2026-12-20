@@ -14,10 +14,6 @@ pub use focus::*;
 mod effect_stack;
 pub use effect_stack::*;
 
-mod ui_number;
-pub use ui_number::*;
-pub use hexga_engine_core::graphics::{RectUi, RectUiOf, UiConvert, UiNumber, UiScale, VecUi, VecUiOf};
-
 mod draw_ext;
 pub use draw_ext::*;
 
@@ -31,14 +27,11 @@ pub mod prelude {
     pub use super::focus::FocusScope;
     pub use super::effect_stack::EffectStack;
     pub use super::traits::*;
-    pub use hexga_engine_core::graphics::{RectUi, RectUiOf, UiNumber, UiScale, VecUi, VecUiOf};
     pub use hexga_graphics::prelude::*;
 }
 
 pub mod traits {
     pub use super::draw_ext::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawQuadExt, DrawState, DrawTextExt, DrawTriangleExt, DrawWithExt, DrawShape, Outline, Drawable, DrawableExt, DrawableInRect, DrawableInRectExt, Drawer, UpdateAndDraw};
-    pub use super::ui_number::UiConvertExt;
-    pub use hexga_engine_core::graphics::UiConvert;
     pub use hexga_graphics::traits::*;
 }
 pub(crate) use prelude::*;

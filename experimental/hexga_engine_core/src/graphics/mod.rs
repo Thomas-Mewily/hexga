@@ -7,9 +7,6 @@ use hexga_graphics::{vertex, vertex::WgpuVertexDesc, wgpu::RenderPipeline};
 pub mod draw;
 pub use draw::*;
 
-mod ui_number;
-pub use ui_number::*;
-
 mod graphics_ctx;
 #[cfg(test)]
 pub(crate) use graphics_ctx::tests::init_gpu;
@@ -27,12 +24,10 @@ pub mod prelude {
         DrawWireframe, DrawWith, PowWarp,
     };
     pub use super::traits::*;
-    pub use super::ui_number::{RectUi, RectUiOf, UiNumber, UiScale, VecUi, VecUiOf};
     pub use hexga_graphics::prelude::*;
 }
 
 pub mod traits {
     pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawQuadExt, DrawState, DrawTextExt, DrawTriangleExt, DrawWithExt, DrawShape, Outline, Drawable, DrawableInRect, Drawer};
-    pub use super::ui_number::UiConvert;
     pub use hexga_graphics::traits::*;
 }

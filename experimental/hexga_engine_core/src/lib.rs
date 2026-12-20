@@ -16,16 +16,17 @@ pub mod app;
 pub mod cursor;
 pub mod graphics;
 pub mod window;
+pub mod ui;
 
 use prelude::*;
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{animation::prelude::*, app::*, cursor::prelude::*, graphics::prelude::*, window::*};
+    pub use super::{animation::prelude::*, app::*, cursor::prelude::*, graphics::prelude::*, window::*, ui::prelude::*};
     pub use hexga::prelude::*;
 }
 
 pub mod traits {
-    pub use super::app::{AppMainOutput, IntoAppParam, WithAppParam, WithAppShortcut};
-    pub use super::graphics::traits::*;
+    pub use super::app::traits::*;
+    pub use super::{graphics::traits::*, ui::traits::*};
     pub use hexga::traits::*;
 }
