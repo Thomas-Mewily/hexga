@@ -17,9 +17,9 @@ impl<R: MeshRenderer + MeshExtendTextured + DrawStackExt> Drawer for R {}
 /// ```
 pub trait Drawable {
     /// Draws with any renderer: `Draw` (in `hexga_engine`), an `ImmediateRenderBuilder`...
-    fn draw_in<R>(&self, drawer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer;
+        D: Drawer;
 }
 
 pub mod common;

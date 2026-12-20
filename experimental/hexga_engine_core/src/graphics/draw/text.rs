@@ -56,13 +56,13 @@ impl<T> Drawable for DrawText<T>
 where
     T: Deref<Target = str>,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
-        let font = self.font.as_ref().map(|font| font.clone_handle()).unwrap_or_else(|| renderer.font());
-        let color = renderer.color();
-        let pixels = screen_pixels(renderer, self.size);
+        let font = self.font.as_ref().map(|font| font.clone_handle()).unwrap_or_else(|| drawer.font());
+        let color = drawer.color();
+        let pixels = screen_pixels(drawer, self.size);
         for placed in font.glyphs(self.text.chars(), self.size) {
             // `\n`, `\t`...: no ink, even if the font has a glyph for them.
             if placed.char.is_control() {
@@ -83,7 +83,7 @@ where
                 Some(sampler) => TextureSampled::new(glyph.texture, sampler),
                 None => TextureSampled::from(glyph.texture),
             };
-            rect.with_texture(texture).with(color).draw_in(renderer);
+            rect.with_texture(texture).with(color).draw_in(drawer);
         }
     }
 }

@@ -20,20 +20,20 @@ use std::collections::HashMap;
 /// The value is drawn with the current matrix, color and thickness. It keeps its textures, but not the other parameters it
 /// changes itself (its shader...), nor its stored meshes (see [`MeshRenderer::draw_mesh`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DrawWireframe<D, T: Float = GpuFloat> {
-    pub value: D,
+pub struct DrawWireframe<V, T: Float = GpuFloat> {
+    pub value: V,
     pub wire: Wireframe<T>,
     /// Draws the edges between two triangles in the same plane too.
     pub triangles: bool,
 }
-impl<D> DrawWireframe<D> {
+impl<V> DrawWireframe<V> {
     /// With the default [`Wireframe`]: white lines, without the faces.
-    pub fn new(value: D) -> Self {
+    pub fn new(value: V) -> Self {
         Self { value, wire: ___(), triangles: false }
     }
 }
-impl<D, T: Float> DrawWireframe<D, T> {
-    pub fn with_wire<W: Float>(self, wire: Wireframe<W>) -> DrawWireframe<D, W> {
+impl<V, T: Float> DrawWireframe<V, T> {
+    pub fn with_wire<W: Float>(self, wire: Wireframe<W>) -> DrawWireframe<V, W> {
         DrawWireframe { value: self.value, wire, triangles: self.triangles }
     }
     pub fn with_triangles(self, triangles: bool) -> Self {
@@ -41,12 +41,12 @@ impl<D, T: Float> DrawWireframe<D, T> {
     }
 }
 
-impl<D, T> Drawable for DrawWireframe<D, T>
+impl<V, T> Drawable for DrawWireframe<V, T>
 where
-    D: Drawable,
+    V: Drawable,
     T: Float + CastInto<GpuFloat>,
 {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         let mut builder = ImmediateRenderBuilder::default();
         builder.set_matrix(drawer.matrix()).set_color(drawer.color()).set_color_mix(drawer.color_mix()).set_thickness(drawer.thickness());
         self.value.draw_in(&mut builder);

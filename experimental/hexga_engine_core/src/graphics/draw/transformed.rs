@@ -92,17 +92,17 @@ impl TransformPoint<float, 2> for PowWarp {
 /// The value is drawn with the current matrix, color and thickness. It keeps its textures, but not the other parameters it
 /// changes itself (its shader...), nor its stored meshes (see [`MeshRenderer::draw_mesh`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DrawTransformed<T, D> {
+pub struct DrawTransformed<T, V> {
     pub transform: T,
-    pub value: D,
+    pub value: V,
     /// At least 1: what a linear transformation (a matrix) needs.
     pub subdivisions: usize,
 }
-impl<T, D> DrawTransformed<T, D> {
+impl<T, V> DrawTransformed<T, V> {
     pub const DEFAULT_SUBDIVISIONS: usize = 16;
 
     /// With [`Self::DEFAULT_SUBDIVISIONS`].
-    pub const fn new(transform: T, value: D) -> Self {
+    pub const fn new(transform: T, value: V) -> Self {
         Self { transform, value, subdivisions: Self::DEFAULT_SUBDIVISIONS }
     }
     pub fn with_subdivisions(self, subdivisions: usize) -> Self {
@@ -110,12 +110,12 @@ impl<T, D> DrawTransformed<T, D> {
     }
 }
 
-impl<T, D> Drawable for DrawTransformed<T, D>
+impl<T, V> Drawable for DrawTransformed<T, V>
 where
     T: TransformPoint<float, 2>,
-    D: Drawable,
+    V: Drawable,
 {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         let mut builder = ImmediateRenderBuilder::default();
         builder.set_matrix(drawer.matrix()).set_color(drawer.color()).set_color_mix(drawer.color_mix()).set_thickness(drawer.thickness());
         self.value.draw_in(&mut builder);

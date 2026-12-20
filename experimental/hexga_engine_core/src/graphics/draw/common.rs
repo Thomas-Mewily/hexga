@@ -10,12 +10,12 @@ impl<T> Drawable for [T]
 where
     T: Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         for value in self.iter() {
-            value.draw_in(renderer);
+            value.draw_in(drawer);
         }
     }
 }
@@ -25,11 +25,11 @@ impl<T, const N: usize> Drawable for [T; N]
 where
     T: Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
-        self.as_slice().draw_in(renderer);
+        self.as_slice().draw_in(drawer);
     }
 }
 /// Draws every value, in order.
@@ -37,11 +37,11 @@ impl<T> Drawable for Vec<T>
 where
     T: Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
-        self.as_slice().draw_in(renderer);
+        self.as_slice().draw_in(drawer);
     }
 }
 /// Draws every value, in order.
@@ -49,13 +49,13 @@ impl<T> Drawable for std::collections::VecDeque<T>
 where
     T: Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         let (front, back) = self.as_slices();
-        front.draw_in(renderer);
-        back.draw_in(renderer);
+        front.draw_in(drawer);
+        back.draw_in(drawer);
     }
 }
 /// Draws every value, in order.
@@ -63,12 +63,12 @@ impl<T> Drawable for std::collections::LinkedList<T>
 where
     T: Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         for value in self.iter() {
-            value.draw_in(renderer);
+            value.draw_in(drawer);
         }
     }
 }
@@ -79,12 +79,12 @@ impl<T> Drawable for std::collections::BTreeSet<T>
 where
     T: Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         for value in self.iter() {
-            value.draw_in(renderer);
+            value.draw_in(drawer);
         }
     }
 }
@@ -97,11 +97,11 @@ macro_rules! impl_drawable_deref {
             impl<$($generics)*> Drawable for $ty
             {
                 #[inline(always)]
-                fn draw_in<R>(&self, renderer: &mut R)
+                fn draw_in<D>(&self, drawer: &mut D)
                 where
-                    R: Drawer,
+                    D: Drawer,
                 {
-                    T::draw_in(self, renderer);
+                    T::draw_in(self, drawer);
                 }
             }
         )*
@@ -121,35 +121,35 @@ macro_rules! impl_drawable_tuple {
         /// Draws every value, in order.
         impl<$($name: Drawable),*> Drawable for ($($name,)*) {
             #[allow(non_snake_case)]
-            fn draw_in<Renderer>(&self, renderer: &mut Renderer)
+            fn draw_in<D>(&self, drawer: &mut D)
             where
-                Renderer: Drawer,
+                D: Drawer,
             {
                 let ($($name,)*) = self;
-                $($name.draw_in(renderer);)*
+                $($name.draw_in(drawer);)*
             }
         }
     };
 }
-impl_drawable_tuple!(A);
-impl_drawable_tuple!(A B);
-impl_drawable_tuple!(A B C);
-impl_drawable_tuple!(A B C D);
-impl_drawable_tuple!(A B C D E);
-impl_drawable_tuple!(A B C D E F);
-impl_drawable_tuple!(A B C D E F G);
-impl_drawable_tuple!(A B C D E F G H);
+impl_drawable_tuple!(T0);
+impl_drawable_tuple!(T0 T1);
+impl_drawable_tuple!(T0 T1 T2);
+impl_drawable_tuple!(T0 T1 T2 T3);
+impl_drawable_tuple!(T0 T1 T2 T3 T4);
+impl_drawable_tuple!(T0 T1 T2 T3 T4 T5);
+impl_drawable_tuple!(T0 T1 T2 T3 T4 T5 T6);
+impl_drawable_tuple!(T0 T1 T2 T3 T4 T5 T6 T7);
 
 impl<T> Drawable for Option<T>
 where
     T: Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         if let Some(value) = self {
-            value.draw_in(renderer);
+            value.draw_in(drawer);
         }
     }
 }
@@ -160,23 +160,23 @@ where
     T: Drawable,
     E: std::error::Error
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         if let Ok(value) = self {
-            value.draw_in(renderer);
+            value.draw_in(drawer);
         }
     }
 }
 
 /// Draws a stored GPU mesh with the current draw parameters.
 impl Drawable for GMesh {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
-        renderer.draw_mesh(self.clone_handle());
+        drawer.draw_mesh(self.clone_handle());
     }
 }
 
@@ -190,12 +190,12 @@ where
     C: IColor<ToRgba<u8> = RgbaU8>,
     u8: CastRangeFrom<C::Component>,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         let rect = Rect2::new(self.pos().to_float(), self.size().to_float());
-        rect.with_texture(Texture::from(self.gpu_texture())).draw_in(renderer);
+        rect.with_texture(Texture::from(self.gpu_texture())).draw_in(drawer);
     }
 }
 
@@ -205,45 +205,45 @@ where
     C: IColor<ToRgba<u8> = RgbaU8>,
     u8: CastRangeFrom<C::Component>,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         let rect = Rect2::new(self.pos().to_float(), self.size().to_float());
-        rect.with_texture(TextureSampled::new(Texture::from(self.value.gpu_texture()), self.sampler)).draw_in(renderer);
+        rect.with_texture(TextureSampled::new(Texture::from(self.value.gpu_texture()), self.sampler)).draw_in(drawer);
     }
 }
 
 /// Draws the gpu texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin, read with its sampler.
 impl Drawable for Sampled<GpuTexture> {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         let rect = Rect2::new(Vec2::ZERO, self.size().to_float());
-        rect.with_texture(TextureSampled::new(Texture::from(self.value.clone_handle()), self.sampler)).draw_in(renderer);
+        rect.with_texture(TextureSampled::new(Texture::from(self.value.clone_handle()), self.sampler)).draw_in(drawer);
     }
 }
 
 /// Draws the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin, read with its sampler.
 impl Drawable for TextureSampled {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         let rect = Rect2::new(Vec2::ZERO, self.size().to_float());
-        rect.with_texture(self.clone_handle()).draw_in(renderer);
+        rect.with_texture(self.clone_handle()).draw_in(drawer);
     }
 }
 
 /// Draws the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin, read with the default
 /// sampler: see [`Sampled`] to choose it. To place it elsewhere, draw it with a [`DrawQuad`].
 impl Drawable for Texture {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
-        TextureSampled::from(self).draw_in(renderer);
+        TextureSampled::from(self).draw_in(drawer);
     }
 }
 
@@ -254,12 +254,12 @@ where
     T: ITexture,
     Q: ITextureRect,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         let rect = Rect2::new(Vec2::ZERO, self.rect.to_pixel_rect().size);
-        rect.with_texture(self).draw_in(renderer);
+        rect.with_texture(self).draw_in(drawer);
     }
 }
 
@@ -312,11 +312,11 @@ impl<T> Drawable for File<T>
 where
     T: Load + Save + Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
-        self.value().draw_in(renderer);
+        self.value().draw_in(drawer);
     }
 }
 
@@ -325,11 +325,11 @@ impl<T> Drawable for Asset<T>
 where
     T: Load + Save + Async + Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
-        self.value().draw_in(renderer);
+        self.value().draw_in(drawer);
     }
 }
 
@@ -339,12 +339,12 @@ where
     P: IAnimationPlayer<M>,
     P::Value: Drawable,
 {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
         if let Some(frame) = self.value() {
-            frame.draw_in(renderer);
+            frame.draw_in(drawer);
         }
     }
 }
@@ -449,11 +449,11 @@ where
     R: EllipseRadius<F>,
     float: CastFrom<F>,
 {
-    fn draw_in<D>(&self, renderer: &mut D)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
         D: Drawer,
     {
-        self.draw_textured_in(&NO_TEXTURES, renderer);
+        self.draw_textured_in(&NO_TEXTURES, drawer);
     }
 }
 impl<F, R> DrawShape for DrawEllipse<F, R>
@@ -556,11 +556,11 @@ where
     F: Float,
     float: CastFrom<F>,
 {
-    fn draw_in<D>(&self, renderer: &mut D)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
         D: Drawer,
     {
-        self.draw_textured_in(&NO_TEXTURES, renderer);
+        self.draw_textured_in(&NO_TEXTURES, drawer);
     }
 }
 impl<F> DrawShape for DrawLine<F>
@@ -649,11 +649,11 @@ impl<S> Textured<S> {
     }
 }
 impl<S: DrawShape> Drawable for Textured<S> {
-    fn draw_in<R>(&self, renderer: &mut R)
+    fn draw_in<D>(&self, drawer: &mut D)
     where
-        R: Drawer,
+        D: Drawer,
     {
-        self.shape.draw_textured_in(&self.textures, renderer);
+        self.shape.draw_textured_in(&self.textures, drawer);
     }
 }
 

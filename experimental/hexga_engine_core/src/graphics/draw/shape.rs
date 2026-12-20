@@ -146,7 +146,7 @@ macro_rules! impl_line {
                 T: Number,
                 float: CastFrom<T>,
             {
-                fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+                fn draw_in<D: Drawer>(&self, drawer: &mut D) {
                     let thickness = drawer.thickness();
                     if let Some(segment) = drawn_segment(to_line_range2(*self), thickness, drawer) {
                         DrawLine::from_segment(segment).with_thickness(thickness).draw_in(drawer);
@@ -159,7 +159,7 @@ macro_rules! impl_line {
                 T: Number,
                 float: CastFrom<T>,
             {
-                fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+                fn draw_in<D: Drawer>(&self, drawer: &mut D) {
                     DrawWith::new(LineThickness(float::cast_from(self.radius) * 2.), self.value).draw_in(drawer);
                 }
             }
@@ -183,7 +183,7 @@ where
     T: Number,
     float: CastFrom<T>,
 {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         let circle = Circle::new(to_vec2(self.pos()), drawer.thickness() * 2.);
         match self.is_included() {
             true => circle.draw_in(drawer),
@@ -200,7 +200,7 @@ where
     T: Number,
     float: CastFrom<T>,
 {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         Rect2::new(to_vec2(self.pos), to_vec2(self.size)).draw_textured_in(&DrawTextures::default(), drawer);
     }
 }
@@ -212,7 +212,7 @@ where
     T: Number,
     float: CastFrom<T>,
 {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         DrawCircle::new(to_vec2(self.value), float::cast_from(self.radius)).draw_in(drawer);
     }
 }
@@ -224,7 +224,7 @@ where
     T: Number,
     float: CastFrom<T>,
 {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         DrawEllipse::new(to_vec2(self.value), to_vec2(self.radius)).draw_in(drawer);
     }
 }
@@ -236,7 +236,7 @@ where
     T: Number,
     float: CastFrom<T>,
 {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         let points = self.points.map(to_vec2);
         match points[..] {
             [from, to] => Segment2::new(from, to).draw_in(drawer),
@@ -252,7 +252,7 @@ where
     T: Number,
     float: CastFrom<T>,
 {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         if N < 3 {
             return;
         }
@@ -342,7 +342,7 @@ impl<S> DrawOutline<S> {
     }
 }
 impl<S: Outline> Drawable for DrawOutline<S> {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         let color = drawer.color_mix().apply(self.color.unwrap_or_else(|| drawer.color()));
         let thickness = self.thickness.unwrap_or_else(|| drawer.thickness());
         stroke_polygon(&self.shape.outline(), thickness, color, drawer);
@@ -367,7 +367,7 @@ impl DrawTriangle {
     }
 }
 impl Drawable for DrawTriangle {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         fill_polygon(&self.triangle.points, drawer.color_mix().apply(self.color), drawer);
     }
 }

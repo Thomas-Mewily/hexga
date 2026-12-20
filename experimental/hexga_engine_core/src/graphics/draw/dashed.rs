@@ -108,7 +108,7 @@ impl DashedLine {
 }
 
 impl Drawable for DashedLine {
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         let color = self.color.unwrap_or_else(|| drawer.color());
         let thickness = self.thickness.unwrap_or_else(|| drawer.thickness());
         let (from, to) = (self.line.from_pos(), self.line.to_pos());

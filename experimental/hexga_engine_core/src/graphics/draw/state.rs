@@ -163,7 +163,7 @@ macro_rules! impl_effect_state {
             /// Drawing an effect makes it the one of the next draws: it replaces the last shader of the stack.
             impl<T: Float + CastInto<GpuFloat>> Drawable for $effect<T> {
                 #[inline]
-                fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+                fn draw_in<D: Drawer>(&self, drawer: &mut D) {
                     self.replace_in(drawer);
                 }
             }
@@ -222,7 +222,7 @@ where
     Self: DrawState,
 {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         self.replace_in(drawer);
     }
 }
@@ -232,28 +232,28 @@ where
     Self: DrawState,
 {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         self.replace_in(drawer);
     }
 }
 /// Drawing a blend mode makes it the one of the next draws: it replaces the last one of the stack.
 impl Drawable for BlendMode {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         self.replace_in(drawer);
     }
 }
 /// Drawing a mix makes it the one of the next shapes: it replaces the last one of the stack.
 impl Drawable for ColorMix {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         self.replace_in(drawer);
     }
 }
 /// Drawing a thickness makes it the one of the next lines: it replaces the last one of the stack.
 impl Drawable for LineThickness {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         self.replace_in(drawer);
     }
 }
@@ -262,7 +262,7 @@ impl Drawable for LineThickness {
 /// To use the sampler of each texture again: `DrawSet(None::<Sampler>)`.
 impl Drawable for Sampler {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         self.replace_in(drawer);
     }
 }
@@ -272,7 +272,7 @@ impl Drawable for Sampler {
 pub struct DrawSet<T>(pub T);
 impl<T: DrawState> Drawable for DrawSet<T> {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         self.0.replace_in(drawer);
     }
 }
@@ -282,7 +282,7 @@ impl<T: DrawState> Drawable for DrawSet<T> {
 pub struct DrawPush<T>(pub T);
 impl<T: DrawState> Drawable for DrawPush<T> {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         self.0.push_in(drawer);
     }
 }
@@ -314,7 +314,7 @@ macro_rules! impl_draw_marker {
         }
         impl<T: DrawState> Drawable for $name<T> {
             #[inline]
-            fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+            fn draw_in<D: Drawer>(&self, drawer: &mut D) {
                 T::$method(drawer);
             }
         }
@@ -331,19 +331,19 @@ impl_draw_marker!(
 
 /// Draws a value with a state, then restores the previous one, ex: `DrawWith::new(Color::RED, segment)`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct DrawWith<T, D> {
+pub struct DrawWith<T, V> {
     pub state: T,
-    pub value: D,
+    pub value: V,
 }
-impl<T, D> DrawWith<T, D> {
+impl<T, V> DrawWith<T, V> {
     #[inline]
-    pub const fn new(state: T, value: D) -> Self {
+    pub const fn new(state: T, value: V) -> Self {
         Self { state, value }
     }
 }
-impl<T: DrawState, D: Drawable> Drawable for DrawWith<T, D> {
+impl<T: DrawState, V: Drawable> Drawable for DrawWith<T, V> {
     #[inline]
-    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
         let old = self.state.mix_in(drawer);
         self.value.draw_in(drawer);
         T::restore_in(old, drawer);
