@@ -7,6 +7,7 @@
 //! --no-run    Runs no example: only writes the pages again, with what was captured before.
 //! --no-wasm   Doesn't build the examples for the browser (faster).
 //! --edited    Only runs the examples whose file changed since they were last run (or never run).
+//! --example NAME  Only runs the examples with this name, the others keep what was captured before. Can be repeated.
 //! --out DIR   Where to write the website, from the root of the workspace (default: `docs`).
 //! --publish   Then pushes it to the branch `gh-pages` of GitHub, replacing it (see [`publish`]).
 //! --force     With --publish: replaces the branch even if it is not a website published by this generator.
@@ -34,6 +35,8 @@ struct Args {
     force: bool,
     /// The crates whose examples are run. Empty: all of them.
     crates: Vec<String>,
+    /// The names of the examples to run. Empty: all the ones of the crates.
+    examples: Vec<String>,
 }
 
 impl Args {
@@ -46,6 +49,7 @@ impl Args {
             publish: false,
             force: false,
             crates: Vec::new(),
+            examples: Vec::new(),
         };
         let mut iter = std::env::args().skip(1);
         while let Some(arg) = iter.next() {
@@ -53,11 +57,12 @@ impl Args {
                 "--no-run" => args.run = false,
                 "--no-wasm" => args.wasm = false,
                 "--edited" => args.edited = true,
+                "--example" => args.examples.push(iter.next().ok_or("--example needs a name")?),
                 "--out" => args.out = iter.next().ok_or("--out needs a folder")?,
                 "--publish" => args.publish = true,
                 "--force" => args.force = true,
                 "-h" | "--help" => {
-                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--edited] [--out DIR] [--publish [--force]] [CRATE...]]");
+                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--edited] [--example NAME] [--out DIR] [--publish [--force]] [CRATE...]]");
                     std::process::exit(0);
                 }
                 arg if arg.starts_with('-') => return Err(format!("unknown option `{arg}`").into()),
@@ -91,6 +96,12 @@ fn run() -> Result {
             to_run = workspace.crates.iter().collect();
         }
         let mut examples: Vec<_> = to_run.iter().flat_map(|&krate| krate.examples.iter().map(move |example| (krate, example))).collect();
+        if let Some(name) = args.examples.iter().find(|name| !examples.iter().any(|(_, example)| example.name == **name)) {
+            return Err(format!("no example is named `{name}`").into());
+        }
+        if !args.examples.is_empty() {
+            examples.retain(|(_, example)| args.examples.contains(&example.name));
+        }
         if args.edited {
             examples.retain(|&(krate, example)| run::is_edited(&out, krate, example));
         }
