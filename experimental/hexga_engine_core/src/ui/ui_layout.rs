@@ -21,18 +21,13 @@ pub trait UiLayout
     fn list<I,Item>(&mut self, items: I) where I: IntoIterator<Item = Item>;
 }
 */
-
-pub trait UiDrawer
-{
-    
-}
-
-pub trait UiElement
+/*
+pub trait UiDrawable
 {
     type Param;
-    fn draw(&mut self,)
+    fn draw(&mut self);
 }
-
+*/
 pub type SeparatorAxisIndex = u8;
 
 pub enum SeparatorAxis
@@ -50,3 +45,8 @@ pub struct UiButton
     pub state: ButtonStateEvolution,
     pub hover: bool,
 }
+
+
+/*
+margin
+*/
