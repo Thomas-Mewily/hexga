@@ -106,7 +106,10 @@ impl<F: Float> ColorMix<F> {
 
     /// The color drawn for `color`.
     #[inline]
-    pub fn apply(self, color: Rgba<F>) -> Rgba<F> {
+    pub fn apply(self, color: Rgba<F>) -> Rgba<F>
+    where
+        F: CastRangeFrom<F>,
+    {
         let mut color = multiply(color, self.tint);
         if self.hue != AngleOf::ZERO {
             color = shift_hue(color, self.hue);
@@ -123,7 +126,7 @@ impl<F: Float> ColorMix<F> {
 fn multiply<F: Float>(a: Rgba<F>, b: Rgba<F>) -> Rgba<F> {
     Rgba::rgba(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a)
 }
-fn shift_hue<F: Float>(color: Rgba<F>, shift: AngleOf<F>) -> Rgba<F> {
+fn shift_hue<F: Float + CastRangeFrom<F>>(color: Rgba<F>, shift: AngleOf<F>) -> Rgba<F> {
     let mut hsla = color.to_hsla_of::<F>();
     let hue = hsla.h + shift.turn();
     hsla.h = hue - hue.floor();

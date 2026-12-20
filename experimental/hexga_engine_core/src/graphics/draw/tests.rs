@@ -113,7 +113,7 @@ fn the_color_mix_changes_the_drawn_color_and_not_the_wished_one() {
     assert_drawn(&mut builder, rect.with_black(0.5), Color::rgba(0.5, 0., 0., 1.));
     assert_drawn(&mut builder, rect.with_color(Color::WHITE).with_tint(Color::rgba(0., 1., 0., 0.5)), Color::rgba(0., 1., 0., 0.5));
 
-    let (a, b) = (ColorMix::white(0.5).with_hue(30.degree()), ColorMix::white(0.5).with_black(0.25).with_opacity(0.5));
+    let (a, b): (ColorMix, ColorMix) = (ColorMix::white(0.5).with_hue(30.degree()), ColorMix::white(0.5).with_black(0.25).with_opacity(0.5));
     assert_eq!(a.mix(b), b.mix(a));
     assert_eq!(a.mix(b).white, 0.75);
     assert_eq!(a.mix(ColorMix::IDENTITY), a);
