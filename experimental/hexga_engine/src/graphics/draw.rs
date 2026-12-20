@@ -64,6 +64,7 @@ impl Draw {
 }
 
 impl SingletonIsInit for Draw {
+    #[inline]
     fn is_init() -> bool {
         // Locked by this thread when it is in a batch.
         BATCH.with_borrow(Option::is_some) || GRAPHICS.try_get_mut().is_ok()
@@ -71,21 +72,25 @@ impl SingletonIsInit for Draw {
 }
 
 impl MeshExtend for Draw {
+    #[inline]
     fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
         Self::with(|g| g.extend_indexed(vertex, index))
     }
+    #[inline]
     fn geometry_indexed(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) {
         Self::with(|g| g.geometry_indexed(vertex, index))
     }
 }
 
 impl MeshExtendTextured for Draw {
+    #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         Self::with(|g| g.geometry_indexed_with_textures(textures, vertex, index))
     }
 }
 
 impl MeshRenderer for Draw {
+    #[inline]
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
         Self::with(|g| {
             g.draw_mesh(mesh);
@@ -95,6 +100,7 @@ impl MeshRenderer for Draw {
 }
 
 impl SetDrawParam for Draw {
+    #[inline]
     fn set_draw_param(&mut self, param: DrawParam) -> &mut Self {
         Self::with(|g| {
             g.set_draw_param(param);
@@ -103,17 +109,20 @@ impl SetDrawParam for Draw {
     }
 }
 impl GetDrawParam for Draw {
+    #[inline]
     fn draw_param(&self) -> DrawParam {
         Self::with(|g| g.draw_param())
     }
 }
 
 impl GetMatrix<float, 4, 4> for Draw {
+    #[inline]
     fn matrix(&self) -> Matrix<float, 4, 4> {
         Self::with(|g| g.matrix())
     }
 }
 impl SetMatrix<float, 4, 4> for Draw {
+    #[inline]
     fn set_matrix(&mut self, matrix: Matrix<float, 4, 4>) -> &mut Self {
         Self::with(|g| {
             g.set_matrix(matrix);
@@ -123,11 +132,13 @@ impl SetMatrix<float, 4, 4> for Draw {
 }
 
 impl GetCamera for Draw {
+    #[inline]
     fn have_depth(&self) -> bool {
         Self::with(|g| g.have_depth())
     }
 }
 impl SetCamera for Draw {
+    #[inline]
     fn set_camera(&mut self, camera: Camera) -> &mut Self {
         Self::with(|g| {
             g.set_camera(camera);
@@ -137,21 +148,25 @@ impl SetCamera for Draw {
 }
 
 impl GetPosition for Draw {
+    #[inline]
     fn pos(&self) -> Vec3 {
         Self::with(|g| g.pos())
     }
 }
 impl SetPosition for Draw {
+    #[inline]
     fn set_pos(&mut self, pos: Vec3) -> bool {
         Self::with(|g| g.set_pos(pos))
     }
 }
 impl GetScale for Draw {
+    #[inline]
     fn scale(&self) -> Vec3 {
         Self::with(|g| g.scale())
     }
 }
 impl SetScale for Draw {
+    #[inline]
     fn set_scale(&mut self, scale: Vec3) -> &mut Self {
         Self::with(|g| {
             g.set_scale(scale);
@@ -165,9 +180,11 @@ where
     Graphics: Push<T>,
 {
     type Output = <Graphics as Push<T>>::Output;
+    #[inline]
     fn push(&mut self, value: T) -> Self::Output {
         Self::with(|g| g.push(value))
     }
+    #[inline]
     fn push_dup(&mut self, copy: T) -> Self::Output {
         Self::with(|g| g.push_dup(copy))
     }
@@ -198,6 +215,7 @@ macro_rules! impl_dup {
     ($($value:ty),* $(,)?) => {
         $(
             impl Dup<$value> for Draw {
+                #[inline]
                 fn dup(&mut self) -> bool {
                     Self::with(|g| Dup::<$value>::dup(g))
                 }
@@ -211,12 +229,14 @@ impl<T> Pop<T> for Draw
 where
     Graphics: Pop<T>,
 {
+    #[inline]
     fn pop(&mut self) -> Option<T> {
         Self::with(|g| g.pop())
     }
 }
 
 impl RotateX for Draw {
+    #[inline]
     fn rotate_x(&mut self, angle: Angle) -> &mut Self {
         Self::with(|g| {
             g.rotate_x(angle);
@@ -225,6 +245,7 @@ impl RotateX for Draw {
     }
 }
 impl RotateY for Draw {
+    #[inline]
     fn rotate_y(&mut self, angle: Angle) -> &mut Self {
         Self::with(|g| {
             g.rotate_y(angle);
@@ -233,6 +254,7 @@ impl RotateY for Draw {
     }
 }
 impl RotateZ for Draw {
+    #[inline]
     fn rotate_z(&mut self, angle: Angle) -> &mut Self {
         Self::with(|g| {
             g.rotate_z(angle);
@@ -242,11 +264,13 @@ impl RotateZ for Draw {
 }
 
 impl GetViewport for Draw {
+    #[inline]
     fn viewport(&self) -> Viewport {
         Self::with(|g| g.viewport())
     }
 }
 impl SetViewport for Draw {
+    #[inline]
     fn set_viewport(&mut self, viewport: Viewport) -> &mut Self {
         Self::with(|g| {
             g.set_viewport(viewport);
@@ -255,11 +279,13 @@ impl SetViewport for Draw {
     }
 }
 impl GetScissor for Draw {
+    #[inline]
     fn scissor(&self) -> Scissor {
         Self::with(|g| g.scissor())
     }
 }
 impl SetScissor for Draw {
+    #[inline]
     fn set_scissor(&mut self, scissor: Scissor) -> &mut Self {
         Self::with(|g| {
             g.set_scissor(scissor);
@@ -268,17 +294,20 @@ impl SetScissor for Draw {
     }
 }
 impl GetOptionalTexture for Draw {
+    #[inline]
     fn textures(&self) -> SampledTextures {
         Self::with(|g| g.textures())
     }
 }
 impl SetOptionalTexture for Draw {
+    #[inline]
     fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
         Self::with(|g| {
             g.set_textures(textures);
         });
         self
     }
+    #[inline]
     fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
         Self::with(|g| {
             g.set_texture_at(index, texture);
@@ -290,6 +319,7 @@ impl SetOptionalTexture for Draw {
 /*
 impl SetBackgroundColor for Draw
 {
+    #[inline]
     fn set_background_color(&mut self, color: Color) -> &mut Self
     {
         GRAPHICS.get_mut().set_background_color(color);
@@ -299,11 +329,13 @@ impl SetBackgroundColor for Draw
 */
 
 impl GetOptionalSampler for Draw {
+    #[inline]
     fn sampler(&self) -> Option<Sampler> {
         Self::with(|g| g.sampler())
     }
 }
 impl SetOptionalSampler for Draw {
+    #[inline]
     fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
         Self::with(|g| {
             g.set_sampler(sampler);
@@ -313,11 +345,13 @@ impl SetOptionalSampler for Draw {
 }
 
 impl GetDrawColor for Draw {
+    #[inline]
     fn color(&self) -> Color {
         Self::with(|g| g.color())
     }
 }
 impl SetDrawColor for Draw {
+    #[inline]
     fn set_color(&mut self, color: Color) -> &mut Self {
         Self::with(|g| {
             g.set_color(color);
@@ -326,11 +360,13 @@ impl SetDrawColor for Draw {
     }
 }
 impl GetColorMix for Draw {
+    #[inline]
     fn color_mix(&self) -> ColorMix {
         Self::with(|g| g.color_mix())
     }
 }
 impl SetColorMix for Draw {
+    #[inline]
     fn set_color_mix(&mut self, mix: ColorMix) -> &mut Self {
         Self::with(|g| {
             g.set_color_mix(mix);
@@ -339,11 +375,13 @@ impl SetColorMix for Draw {
     }
 }
 impl GetLineThickness for Draw {
+    #[inline]
     fn thickness(&self) -> float {
         Self::with(|g| g.thickness())
     }
 }
 impl SetLineThickness for Draw {
+    #[inline]
     fn set_thickness(&mut self, thickness: float) -> &mut Self {
         Self::with(|g| {
             g.set_thickness(thickness);
@@ -352,11 +390,13 @@ impl SetLineThickness for Draw {
     }
 }
 impl GetFont for Draw {
+    #[inline]
     fn font(&self) -> Font {
         Self::with(|g| g.font())
     }
 }
 impl SetFont for Draw {
+    #[inline]
     fn set_font(&mut self, font: Font) -> &mut Self {
         Self::with(|g| {
             g.set_font(font);
@@ -367,26 +407,31 @@ impl SetFont for Draw {
 
 /// The draw calls of the current frame so far: see [`crate::app::last_frame_draw_stats`] for the whole last frame.
 impl GetDrawStats for Draw {
+    #[inline]
     fn draw_stats(&self) -> DrawStats {
         Self::with(|g| g.draw_stats())
     }
 }
 
 impl GetOptionalShader for Draw {
+    #[inline]
     fn shader(&self) -> Option<Shader> {
         Self::with(|g| g.shader())
     }
+    #[inline]
     fn shader_params(&self) -> ShaderParams {
         Self::with(|g| g.shader_params())
     }
 }
 impl SetOptionalShader for Draw {
+    #[inline]
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
         Self::with(|g| {
             g.set_shader(shader);
         });
         self
     }
+    #[inline]
     fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
         Self::with(|g| {
             g.set_shader_params(params);
@@ -396,11 +441,13 @@ impl SetOptionalShader for Draw {
 }
 
 impl GetRenderTarget for Draw {
+    #[inline]
     fn render_target(&self) -> Option<RenderTarget> {
         Self::with(|g| g.render_target())
     }
 }
 impl SetRenderTarget for Draw {
+    #[inline]
     fn set_render_target(&mut self, target: impl Into<Option<RenderTarget>>) -> &mut Self {
         Self::with(|g| {
             g.set_render_target(target);
@@ -409,6 +456,7 @@ impl SetRenderTarget for Draw {
     }
 }
 impl ClearRenderTarget for Draw {
+    #[inline]
     fn clear_target(&mut self, color: Color) -> &mut Self {
         Self::with(|g| {
             g.clear_target(color);
@@ -418,29 +466,34 @@ impl ClearRenderTarget for Draw {
 }
 
 impl GetRenderState for Draw {
+    #[inline]
     fn render_state(&self) -> RenderState {
         Self::with(|g| g.render_state())
     }
 }
 impl SetRenderState for Draw {
+    #[inline]
     fn set_render_state(&mut self, state: RenderState) -> &mut Self {
         Self::with(|g| {
             g.set_render_state(state);
         });
         self
     }
+    #[inline]
     fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self {
         Self::with(|g| {
             g.set_blend_mode(mode);
         });
         self
     }
+    #[inline]
     fn set_depth_test(&mut self, test: DepthTest) -> &mut Self {
         Self::with(|g| {
             g.set_depth_test(test);
         });
         self
     }
+    #[inline]
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self {
         Self::with(|g| {
             g.set_cull_mode(mode);
@@ -463,6 +516,7 @@ where
     where
         Self: 'a;
 
+    #[inline]
     fn scope_with(&mut self, value: &T) -> Self::Scope<'_> {
         ScopePush::new(Draw, value.clone())
     }

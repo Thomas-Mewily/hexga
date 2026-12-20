@@ -21,6 +21,7 @@ pub struct Rgba<T=float> {
 
 #[allow(dead_code)]
 impl<T> Rgba<T> {
+    #[inline]
     pub const fn new(red: T, green: T, blue: T, alpha: T) -> Self {
         Self {
             r: red,
@@ -30,10 +31,12 @@ impl<T> Rgba<T> {
         }
     }
 
+    #[inline]
     pub const fn rgba(red: T, green: T, blue: T, alpha: T) -> Self {
         Self::new(red, green, blue, alpha)
     }
     /// Alpha is at max
+    #[inline]
     pub const fn rgb(red: T, green: T, blue: T) -> Self
     where
         T: RangeDefault,
@@ -41,6 +44,7 @@ impl<T> Rgba<T> {
         Self::rgba(red, green, blue, T::RANGE_MAX)
     }
     /// Alpha is at max
+    #[inline]
     pub const fn gray(rgb: T) -> Self
     where
         T: RangeDefault + Copy,
@@ -48,6 +52,7 @@ impl<T> Rgba<T> {
         Self::rgb(rgb, rgb, rgb)
     }
 
+    #[inline]
     pub const fn splat_rgba(rgba: T) -> Self
     where
         T: Copy,
@@ -55,12 +60,14 @@ impl<T> Rgba<T> {
         Self::new(rgba, rgba, rgba, rgba)
     }
     /// Alpha is at max
+    #[inline]
     pub const fn splat_rgb(rgb: T) -> Self
     where
         T: Copy + RangeDefault,
     {
         Self::splat_rgb_with_a(rgb, T::RANGE_MAX)
     }
+    #[inline]
     pub const fn splat_rgb_with_a(rgb: T, a: T) -> Self
     where
         T: Copy,
@@ -68,17 +75,21 @@ impl<T> Rgba<T> {
         Self::new(rgb, rgb, rgb, a)
     }
 
+    #[inline]
     pub fn rgba_ref(&self) -> &[T; 4] {
         self.as_array()
     }
+    #[inline]
     pub fn rgba_mut(&mut self) -> &mut [T; 4] {
         self.as_array_mut()
     }
 
+    #[inline]
     pub fn rgb_ref(&self) -> &[T; 3] {
         // SAFETY: ColorRGBAOf<T> always has at least 3 fields, and they are laid out contiguously.
         unsafe { &*(self.as_array().as_ptr() as *const [T; 3]) }
     }
+    #[inline]
     pub fn rgb_mut(&mut self) -> &mut [T; 3] {
         // SAFETY: ColorRGBAOf<T> always has at least 3 fields, and they are laid out contiguously.
         unsafe { &mut *(self.as_array_mut().as_mut_ptr() as *mut [T; 3]) }
@@ -87,6 +98,7 @@ impl<T> Rgba<T> {
     /// Red
     pub const R_INDEX: usize = 0;
     /// Red
+    #[inline]
     pub fn r(&self) -> T
     where
         T: Copy,
@@ -94,6 +106,7 @@ impl<T> Rgba<T> {
         self.r
     }
     /// Red
+    #[inline]
     pub fn with_r(mut self, r: T) -> Self
     where
         T: Copy,
@@ -102,11 +115,13 @@ impl<T> Rgba<T> {
         self
     }
     /// Red
+    #[inline]
     pub fn set_r(&mut self, r: T) -> &mut Self {
         self.r = r;
         self
     }
     /// Red
+    #[inline]
     pub fn replace_r(mut self, r: T) -> T {
         self.replace_or_panic(Self::R_INDEX, r)
     }
@@ -114,6 +129,7 @@ impl<T> Rgba<T> {
     /// Green
     pub const G_INDEX: usize = 1;
     /// Green
+    #[inline]
     pub fn g(&self) -> T
     where
         T: Copy,
@@ -121,6 +137,7 @@ impl<T> Rgba<T> {
         self.g
     }
     /// Green
+    #[inline]
     pub fn with_g(mut self, g: T) -> Self
     where
         T: Copy,
@@ -129,11 +146,13 @@ impl<T> Rgba<T> {
         self
     }
     /// Green
+    #[inline]
     pub fn set_g(&mut self, g: T) -> &mut Self {
         self.g = g;
         self
     }
     /// Green
+    #[inline]
     pub fn replace_g(mut self, g: T) -> T {
         self.replace_or_panic(Self::G_INDEX, g)
     }
@@ -141,6 +160,7 @@ impl<T> Rgba<T> {
     /// Blue
     pub const B_INDEX: usize = 2;
     /// Blue
+    #[inline]
     pub fn b(&self) -> T
     where
         T: Copy,
@@ -148,6 +168,7 @@ impl<T> Rgba<T> {
         self.b
     }
     /// Blue
+    #[inline]
     pub fn with_b(mut self, b: T) -> Self
     where
         T: Copy,
@@ -156,11 +177,13 @@ impl<T> Rgba<T> {
         self
     }
     /// Blue
+    #[inline]
     pub fn set_b(&mut self, b: T) -> &mut Self {
         self.b = b;
         self
     }
     /// Blue
+    #[inline]
     pub fn replace_b(mut self, b: T) -> T {
         self.replace_or_panic(Self::B_INDEX, b)
     }
@@ -168,6 +191,7 @@ impl<T> Rgba<T> {
     /// Alpha
     pub const A_INDEX: usize = 3;
     /// Alpha
+    #[inline]
     pub fn a(&self) -> T
     where
         T: Copy,
@@ -175,6 +199,7 @@ impl<T> Rgba<T> {
         self.a
     }
     /// Alpha
+    #[inline]
     pub fn with_a(mut self, a: T) -> Self
     where
         T: Copy,
@@ -183,11 +208,13 @@ impl<T> Rgba<T> {
         self
     }
     /// Alpha
+    #[inline]
     pub fn set_a(&mut self, a: T) -> &mut Self {
         self.a = a;
         self
     }
     /// Alpha
+    #[inline]
     pub fn replace_a(mut self, a: T) -> T {
         self.replace_or_panic(Self::A_INDEX, a)
     }
@@ -280,6 +307,7 @@ impl<T> Rgba<T>
 where
     T: Primitive,
 {
+    #[inline]
     pub fn to_rgba_of<R>(self) -> Rgba<R>
     where
         R: Primitive + CastRangeFrom<T>,
@@ -287,6 +315,7 @@ where
         self.cast_range_into()
     }
 
+    #[inline]
     pub fn to_hsla_of<R>(self) -> HslaOf<R>
     where
         R: Float + CastRangeFrom<T>,
@@ -381,6 +410,7 @@ where
     const PINK: Self = Self::rgb(T::RANGE_MAX, T::RANGE_HALF, T::RANGE_MAX);
     const GLACE: Self = Self::rgb(T::RANGE_HALF, T::RANGE_MAX, T::RANGE_MAX);
 
+    #[inline]
     fn to_rgba_of<R>(self) -> Rgba<R>
     where
         R: Primitive + CastRangeFrom<Self::Component>,
@@ -388,6 +418,7 @@ where
         self.to_rgba_of()
     }
 
+    #[inline]
     fn to_hsla_of<R>(self) -> HslaOf<R>
     where
         R: Float + CastRangeFrom<Self::Component>,
@@ -395,18 +426,23 @@ where
         self.to_hsla_of()
     }
 
+    #[inline]
     fn from_rgba_u8(rgba: RgbaU8) -> Self {
         rgba.to_rgba_of()
     }
+    #[inline]
     fn from_rgba_u16(rgba: RgbaU16) -> Self {
         rgba.to_rgba_of()
     }
+    #[inline]
     fn from_rgba_f32(rgba: Rgba<f32>) -> Self {
         rgba.to_rgba_of()
     }
+    #[inline]
     fn from_rgba_f64(rgba: Rgba<f64>) -> Self {
         rgba.to_rgba_of()
     }
+    #[inline]
     fn from_rgba_float(rgba: RgbaFloat) -> Self {
         rgba.to_rgba_of()
     }

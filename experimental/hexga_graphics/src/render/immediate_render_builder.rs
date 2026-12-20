@@ -88,6 +88,7 @@ macro_rules! impl_stack {
         }
         /// The current value.
         impl<F: Float, const N: usize> Last<$value> for ImmediateRenderBuilder<F, N> {
+            #[inline]
             fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
             where
                 Self::Output: 'a,
@@ -97,6 +98,7 @@ macro_rules! impl_stack {
         }
         /// The current value.
         impl<F: Float, const N: usize> LastMut<$value> for ImmediateRenderBuilder<F, N> {
+            #[inline]
             fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
             where
                 Self::OutputMut: 'a,
@@ -108,11 +110,13 @@ macro_rules! impl_stack {
         /// The value becomes the current one, until it is popped.
         impl<F: Float, const N: usize> Push<$value> for ImmediateRenderBuilder<F, N> {
             type Output = ();
+            #[inline]
             fn push(&mut self, value: $value) {
                 self.param_changed |= $draw_call;
                 let value = self.$mix(value);
                 self.stacks.$stack.push(value);
             }
+            #[inline]
             fn push_dup(&mut self, copy: $value) {
                 debug_assert!(
                     is_same(self.stacks.$stack.last(), &copy),
@@ -121,11 +125,13 @@ macro_rules! impl_stack {
                 self.param_changed |= $draw_call;
                 self.stacks.$stack.push(copy);
             }
+            #[inline]
             fn push_or_replace(&mut self, value: $value) -> Option<$value> {
                 self.param_changed |= $draw_call;
                 let value = self.$mix(value);
                 self.stacks.$stack.push_or_replace(value)
             }
+            #[inline]
             fn pop_or_restore(&mut self, replaced: Option<$value>) {
                 self.param_changed |= $draw_call;
                 self.stacks.$stack.pop_or_restore(replaced);
@@ -133,6 +139,7 @@ macro_rules! impl_stack {
         }
         /// Removes the current value and restores the previous one. `None` (and nothing changes) when only the first one is left.
         impl<F: Float, const N: usize> Pop<$value> for ImmediateRenderBuilder<F, N> {
+            #[inline]
             fn pop(&mut self) -> Option<$value> {
                 let value = self.stacks.$stack.pop()?;
                 self.param_changed |= $draw_call;
@@ -169,44 +176,52 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> GetColorMix for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn color_mix(&self) -> ColorMix {
         *self.stacks.color_mix
     }
 }
 impl<F: Float, const N: usize> SetColorMix for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_color_mix(&mut self, mix: ColorMix) -> &mut Self {
         *self.stacks.color_mix = mix;
         self
     }
 }
 impl<F: Float, const N: usize> GetDrawColor for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn color(&self) -> Color {
         *self.stacks.color
     }
 }
 impl<F: Float, const N: usize> SetDrawColor for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_color(&mut self, color: Color) -> &mut Self {
         *self.stacks.color = color;
         self
     }
 }
 impl<F: Float, const N: usize> GetLineThickness<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn thickness(&self) -> F {
         self.stacks.thickness.0
     }
 }
 impl<F: Float, const N: usize> SetLineThickness<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_thickness(&mut self, thickness: F) -> &mut Self {
         *self.stacks.thickness = LineThickness(thickness);
         self
     }
 }
 impl<F: Float, const N: usize> GetFont for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn font(&self) -> Font {
         self.stacks.font.last().clone_handle()
     }
 }
 impl<F: Float, const N: usize> SetFont for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_font(&mut self, font: Font) -> &mut Self {
         *self.stacks.font.last_mut() = font;
         self
@@ -214,6 +229,7 @@ impl<F: Float, const N: usize> SetFont for ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> Default for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn default() -> Self {
         Self {
             render: ___(),
@@ -226,11 +242,13 @@ impl<F: Float, const N: usize> Default for ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> MeshExtend<N> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = VertexOf<N>>, index: impl IntoIterator<Item = VertexIndex>) {
         self.ensure_immediate_draw_call(None);
         self.render.geometry.extend_indexed(vertex, index);
         self.update_last_draw_call();
     }
+    #[inline]
     fn geometry_indexed(&mut self, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
         self.ensure_immediate_draw_call(None);
         self.render.geometry.geometry_indexed(vertex, index);
@@ -239,6 +257,7 @@ impl<F: Float, const N: usize> MeshExtend<N> for ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> MeshExtendTextured<N> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
         self.ensure_immediate_draw_call(Some(textures));
         self.render.geometry.geometry_indexed(vertex, index);
@@ -247,11 +266,13 @@ impl<F: Float, const N: usize> MeshExtendTextured<N> for ImmediateRenderBuilder<
 }
 
 impl<F: Float, const N: usize> GetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn matrix(&self) -> Matrix<F, 4, 4> {
         *self.stacks.matrix
     }
 }
 impl<F: Float, const N: usize> SetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_matrix(&mut self, matrix: Matrix<F, 4, 4>) -> &mut Self {
         self.set_top(|s| s.matrix.last_mut(), matrix);
         self
@@ -259,11 +280,13 @@ impl<F: Float, const N: usize> SetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, 
 }
 
 impl<F: Float, const N: usize> GetCamera<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn have_depth(&self) -> bool {
         self.params.camera.depth
     }
 }
 impl<F: Float, const N: usize> SetCamera<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_camera(&mut self, camera: Camera<F>) -> &mut Self {
         self.change_camera(|c| *c = camera);
         self
@@ -271,21 +294,25 @@ impl<F: Float, const N: usize> SetCamera<F> for ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> GetPosition<F, 3> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn pos(&self) -> Vector3<F> {
         self.stacks.matrix.pos()
     }
 }
 impl<F: Float, const N: usize> SetPosition<F, 3> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_pos(&mut self, pos: Vector3<F>) -> bool {
         self.change_camera(|c| c.set_pos(pos))
     }
 }
 impl<F: Float, const N: usize> GetScale<F, 3> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn scale(&self) -> Vector3<F> {
         self.stacks.matrix.scale()
     }
 }
 impl<F: Float, const N: usize> SetScale<F, 3> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_scale(&mut self, scale: Vector3<F>) -> &mut Self {
         self.change_camera(|c| {
             c.set_scale(scale);
@@ -294,6 +321,7 @@ impl<F: Float, const N: usize> SetScale<F, 3> for ImmediateRenderBuilder<F, N> {
     }
 }
 impl<F: Float, const N: usize> RotateX<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn rotate_x(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.change_camera(|c| {
             c.rotate_x(angle);
@@ -302,6 +330,7 @@ impl<F: Float, const N: usize> RotateX<F> for ImmediateRenderBuilder<F, N> {
     }
 }
 impl<F: Float, const N: usize> RotateY<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn rotate_y(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.change_camera(|c| {
             c.rotate_y(angle);
@@ -310,6 +339,7 @@ impl<F: Float, const N: usize> RotateY<F> for ImmediateRenderBuilder<F, N> {
     }
 }
 impl<F: Float, const N: usize> RotateZ<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn rotate_z(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.change_camera(|c| {
             c.rotate_z(angle);
@@ -319,43 +349,52 @@ impl<F: Float, const N: usize> RotateZ<F> for ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> GetViewport<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn viewport(&self) -> Viewport<F> {
         *self.stacks.viewport
     }
 }
 impl<F: Float, const N: usize> SetViewport<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self {
         self.set_top(|s| s.viewport.last_mut(), viewport);
         self
     }
 }
 impl<F: Float, const N: usize> GetScissor for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn scissor(&self) -> Rect2i {
         *self.stacks.scissor
     }
 }
 impl<F: Float, const N: usize> SetScissor for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_scissor(&mut self, scissor: Rect2i) -> &mut Self {
         self.set_top(|s| s.scissor.last_mut(), scissor);
         self
     }
 }
 impl<F: Float, const N: usize> GetRenderState for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn render_state(&self) -> RenderState { self.params.render_state }
 }
 impl<F: Float, const N: usize> SetRenderState for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_render_state(&mut self, state: RenderState) -> &mut Self {
         self.set_param(|p| &mut p.render_state, state);
         self
     }
+    #[inline]
     fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self {
         self.set_param(|p| &mut p.render_state.blend_mode, mode);
         self
     }
+    #[inline]
     fn set_depth_test(&mut self, test: DepthTest) -> &mut Self {
         self.set_param(|p| &mut p.render_state.depth_test, test);
         self
     }
+    #[inline]
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self {
         self.set_param(|p| &mut p.render_state.cull_mode, mode);
         self
@@ -363,11 +402,13 @@ impl<F: Float, const N: usize> SetRenderState for ImmediateRenderBuilder<F, N> {
 }
 
 impl<F: Float, const N: usize> GetOptionalSampler for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn sampler(&self) -> Option<Sampler> {
         *self.stacks.sampler
     }
 }
 impl<F: Float, const N: usize> SetOptionalSampler for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
         self.set_top(|s| s.sampler.last_mut(), sampler.into());
         self
@@ -375,16 +416,19 @@ impl<F: Float, const N: usize> SetOptionalSampler for ImmediateRenderBuilder<F, 
 }
 
 impl<F: Float, const N: usize> GetOptionalTexture for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn textures(&self) -> SampledTextures {
         self.params.textures.each_ref().map(CloneHandle::clone_handle)
     }
 }
 /// The textures don't mark the parameters as changed: the next geometry compares them with the ones of the last draw call.
 impl<F: Float, const N: usize> SetOptionalTexture for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
         self.params.textures = textures;
         self
     }
+    #[inline]
     fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
         self.params.textures[index] = texture.into();
         self
@@ -392,18 +436,22 @@ impl<F: Float, const N: usize> SetOptionalTexture for ImmediateRenderBuilder<F, 
 }
 
 impl<F: Float, const N: usize> GetOptionalShader for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn shader(&self) -> Option<Shader> {
         self.stacks.shader.shader.clone_handle()
     }
+    #[inline]
     fn shader_params(&self) -> ShaderParams {
         self.stacks.shader.params
     }
 }
 impl<F: Float, const N: usize> SetOptionalShader for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
         self.set_top(|s| &mut s.shader.last_mut().shader, shader.into());
         self
     }
+    #[inline]
     fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
         self.set_top(|s| &mut s.shader.last_mut().params, params);
         self
@@ -411,11 +459,13 @@ impl<F: Float, const N: usize> SetOptionalShader for ImmediateRenderBuilder<F, N
 }
 
 impl<F: Float, const N: usize> GetRenderTarget for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn render_target(&self) -> Option<RenderTarget> {
         self.params.target.clone_handle()
     }
 }
 impl<F: Float, const N: usize> SetRenderTarget for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_render_target(&mut self, target: impl Into<Option<RenderTarget>>) -> &mut Self {
         let target = target.into();
         let area = target.as_ref().map_or(self.window_size, RenderTarget::size).to_rect();
@@ -425,12 +475,14 @@ impl<F: Float, const N: usize> SetRenderTarget for ImmediateRenderBuilder<F, N> 
     }
 }
 impl<F: Float, const N: usize> ClearRenderTarget for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn clear_target(&mut self, color: Color) -> &mut Self {
         self.push_draw_call(DrawGeometry::Clear(color))
     }
 }
 
 impl<F: Float, const N: usize> SetDrawParam<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn set_draw_param(&mut self, param: DrawParam<F>) -> &mut Self {
         if self.param() != param {
             let stacks = &mut self.stacks;
@@ -446,6 +498,7 @@ impl<F: Float, const N: usize> SetDrawParam<F> for ImmediateRenderBuilder<F, N> 
     }
 }
 impl<F: Float, const N: usize> GetDrawParam<F> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn draw_param(&self) -> DrawParam<F> {
         self.param()
     }
@@ -584,6 +637,7 @@ fn same_textures(textures: &SampledTextures, other: SampledTexturesRef<'_>) -> b
 
 
 impl<F: Float, const N: usize> MeshRenderer<F, N> for ImmediateRenderBuilder<F, N> {
+    #[inline]
     fn draw_mesh(&mut self, mesh: GMesh<N>) -> &mut Self {
         self.push_draw_call(DrawGeometry::Retain(mesh))
     }
@@ -653,6 +707,7 @@ where
     where
         Self: 'a;
 
+    #[inline]
     fn scope_with(&mut self, value: &T) -> Self::Scope<'_> {
         ScopePush::new(self, value.clone())
     }

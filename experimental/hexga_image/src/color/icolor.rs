@@ -121,6 +121,7 @@ where
         = Rgba<R>
     where
         R: Primitive;
+    #[inline]
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
     where
         R: Primitive + CastRangeFrom<P>,
@@ -132,6 +133,7 @@ where
         = HslaOf<R>
     where
         R: Float;
+    #[inline]
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
     where
         R: Float + CastRangeFrom<P>,
@@ -147,6 +149,7 @@ where
         = Rgba<R>
     where
         R: Primitive;
+    #[inline]
     fn to_rgba_of<R>(&self) -> Self::ToRgba<R>
     where
         R: Primitive + CastRangeFrom<T>,
@@ -158,6 +161,7 @@ where
         = HslaOf<R>
     where
         R: Float;
+    #[inline]
     fn to_hsla_of<R>(&self) -> Self::ToHsla<R>
     where
         R: Float + CastRangeFrom<T>,
@@ -374,9 +378,11 @@ impl<T> ToColor<T> for RgbaOf<T> where T: Primitive
 {
     type ToRgba<R> = RgbaOf<R> where R: Primitive ;
 
+    #[inline]
     fn to_rgba_of<R>(self) -> Self::ToRgba<R> where R: Primitive + CastRangeFrom<T> { self.cast_range_into() }
 
     type ToHsla<R> = HslaOf<R> where R: Float;
+    #[inline]
     fn to_hsla_of<R>(self) -> Self::ToHsla<R> where R: Float + CastRangeFrom<T> {
         // Thank to MacroQuad, the following code was copied and edited the code from the MacroQuad crate
         let [r, g, b, a] = self.to_array4().map(|v| R::cast_range_from(v));
@@ -421,6 +427,7 @@ impl<T> ToColor<T> for RgbaOf<T> where T: Primitive
 impl<T> ToColor<T> for HslaOf<T> where T: Float
 {
     type ToRgba<R> = RgbaOf<R> where R: Primitive ;
+    #[inline]
     fn to_rgba_of<R>(self) -> Self::ToRgba<R> where R: Primitive + CastRangeFrom<T> {
         // Thank to MacroQuad, the following code was copied and edited from the MacroQuad crate
         let r;
@@ -430,6 +437,7 @@ impl<T> ToColor<T> for HslaOf<T> where T: Float
         if self.s == T::ZERO {  r = self.l; g = self.l; b = self.l; }
         else
         {
+            #[inline]
             fn hue_to_rgb<T>(p: T, q: T, mut t: T) -> T where T: Float {
                 if t < T::ZERO { t += T::ONE }
                 if t > T::ONE { t -= T::ONE }
@@ -453,6 +461,7 @@ impl<T> ToColor<T> for HslaOf<T> where T: Float
     }
 
     type ToHsla<R> = HslaOf<R> where R: Float;
+    #[inline]
     fn to_hsla_of<R>(self) -> Self::ToHsla<R> where R: Float + CastRangeFrom<T> { self.cast_range_into() }
 }
 */

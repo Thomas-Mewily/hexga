@@ -265,21 +265,25 @@ struct Window<'a> {
 }
 
 impl MeshExtend for Graphics {
+    #[inline]
     fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
         self.immediate.extend_indexed(vertex, index);
     }
+    #[inline]
     fn geometry_indexed(&mut self, vertex: &[vertex::VertexOf<3>], index: &[VertexIndex]) {
         self.immediate.geometry_indexed(vertex, index);
     }
 }
 
 impl MeshExtendTextured for Graphics {
+    #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         self.immediate.geometry_indexed_with_textures(textures, vertex, index);
     }
 }
 
 impl MeshRenderer for Graphics {
+    #[inline]
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
         self.immediate.draw_mesh(mesh);
         self
@@ -290,27 +294,32 @@ impl SetDrawParam for Graphics {}
 impl GetDrawParam for Graphics {}
 
 impl SetOptionalTexture for Graphics {
+    #[inline]
     fn set_textures(&mut self, textures: SampledTextures) -> &mut Self {
         self.immediate.set_textures(textures);
         self
     }
+    #[inline]
     fn set_texture_at(&mut self, index: usize, texture: impl Into<Option<TextureSampled>>) -> &mut Self {
         self.immediate.set_texture_at(index, texture);
         self
     }
 }
 impl GetOptionalTexture for Graphics {
+    #[inline]
     fn textures(&self) -> SampledTextures {
         self.immediate.textures()
     }
 }
 
 impl GetViewport for Graphics {
+    #[inline]
     fn viewport(&self) -> Viewport {
         self.immediate.viewport()
     }
 }
 impl SetViewport for Graphics {
+    #[inline]
     fn set_viewport(&mut self, viewport: Viewport) -> &mut Self {
         self.immediate.set_viewport(viewport);
         self
@@ -318,11 +327,13 @@ impl SetViewport for Graphics {
 }
 
 impl GetScissor for Graphics {
+    #[inline]
     fn scissor(&self) -> Scissor {
         self.immediate.scissor()
     }
 }
 impl SetScissor for Graphics {
+    #[inline]
     fn set_scissor(&mut self, scissor: Scissor) -> &mut Self {
         self.immediate.set_scissor(scissor);
         self
@@ -330,11 +341,13 @@ impl SetScissor for Graphics {
 }
 
 impl GetMatrix<float, 4, 4> for Graphics {
+    #[inline]
     fn matrix(&self) -> Matrix<float, 4, 4> {
         self.immediate.matrix()
     }
 }
 impl SetMatrix<float, 4, 4> for Graphics {
+    #[inline]
     fn set_matrix(&mut self, matrix: Matrix<float, 4, 4>) -> &mut Self {
         self.immediate.set_matrix(matrix);
         self
@@ -342,11 +355,13 @@ impl SetMatrix<float, 4, 4> for Graphics {
 }
 
 impl GetCamera for Graphics {
+    #[inline]
     fn have_depth(&self) -> bool {
         self.immediate.have_depth()
     }
 }
 impl SetCamera for Graphics {
+    #[inline]
     fn set_camera(&mut self, camera: Camera) -> &mut Self {
         self.immediate.set_camera(camera);
         self
@@ -354,39 +369,46 @@ impl SetCamera for Graphics {
 }
 
 impl GetPosition for Graphics {
+    #[inline]
     fn pos(&self) -> Vec3 {
         self.immediate.pos()
     }
 }
 impl SetPosition for Graphics {
+    #[inline]
     fn set_pos(&mut self, pos: Vec3) -> bool {
         self.immediate.set_pos(pos)
     }
 }
 impl GetScale for Graphics {
+    #[inline]
     fn scale(&self) -> Vec3 {
         self.immediate.scale()
     }
 }
 impl SetScale for Graphics {
+    #[inline]
     fn set_scale(&mut self, scale: Vec3) -> &mut Self {
         self.immediate.set_scale(scale);
         self
     }
 }
 impl RotateX for Graphics {
+    #[inline]
     fn rotate_x(&mut self, angle: Angle) -> &mut Self {
         self.immediate.rotate_x(angle);
         self
     }
 }
 impl RotateY for Graphics {
+    #[inline]
     fn rotate_y(&mut self, angle: Angle) -> &mut Self {
         self.immediate.rotate_y(angle);
         self
     }
 }
 impl RotateZ for Graphics {
+    #[inline]
     fn rotate_z(&mut self, angle: Angle) -> &mut Self {
         self.immediate.rotate_z(angle);
         self
@@ -440,6 +462,7 @@ impl<Idx> Last<Idx> for Graphics
 where
     ImmediateRenderBuilder: Last<Idx>,
 {
+    #[inline]
     fn last<'a>(&'a self) -> Option<Self::Ref<'a>>
     where
         Self::Output: 'a,
@@ -451,6 +474,7 @@ impl<Idx> LastMut<Idx> for Graphics
 where
     ImmediateRenderBuilder: LastMut<Idx>,
 {
+    #[inline]
     fn last_mut<'a>(&'a mut self) -> Option<Self::RefMut<'a>>
     where
         Self::OutputMut: 'a,
@@ -463,9 +487,11 @@ where
     ImmediateRenderBuilder: Push<T>,
 {
     type Output = <ImmediateRenderBuilder as Push<T>>::Output;
+    #[inline]
     fn push(&mut self, value: T) -> Self::Output {
         Push::push(&mut self.immediate, value)
     }
+    #[inline]
     fn push_dup(&mut self, copy: T) -> Self::Output {
         Push::push_dup(&mut self.immediate, copy)
     }
@@ -474,6 +500,7 @@ impl<T> Pop<T> for Graphics
 where
     ImmediateRenderBuilder: Pop<T>,
 {
+    #[inline]
     fn pop(&mut self) -> Option<T> {
         Pop::pop(&mut self.immediate)
     }
@@ -481,6 +508,7 @@ where
 /*
 impl SetBackgroundColor for Graphics
 {
+    #[inline]
     fn set_background_color(&mut self, color: Color) -> &mut Self
     {
         self.background_color = color;
@@ -504,11 +532,13 @@ where
 }
 
 impl GetOptionalSampler for Graphics {
+    #[inline]
     fn sampler(&self) -> Option<Sampler> {
         self.immediate.sampler()
     }
 }
 impl SetOptionalSampler for Graphics {
+    #[inline]
     fn set_sampler(&mut self, sampler: impl Into<Option<Sampler>>) -> &mut Self {
         self.immediate.set_sampler(sampler);
         self
@@ -516,44 +546,52 @@ impl SetOptionalSampler for Graphics {
 }
 
 impl GetDrawColor for Graphics {
+    #[inline]
     fn color(&self) -> Color {
         self.immediate.color()
     }
 }
 impl SetDrawColor for Graphics {
+    #[inline]
     fn set_color(&mut self, color: Color) -> &mut Self {
         self.immediate.set_color(color);
         self
     }
 }
 impl GetColorMix for Graphics {
+    #[inline]
     fn color_mix(&self) -> ColorMix {
         self.immediate.color_mix()
     }
 }
 impl SetColorMix for Graphics {
+    #[inline]
     fn set_color_mix(&mut self, mix: ColorMix) -> &mut Self {
         self.immediate.set_color_mix(mix);
         self
     }
 }
 impl GetLineThickness for Graphics {
+    #[inline]
     fn thickness(&self) -> float {
         self.immediate.thickness()
     }
 }
 impl SetLineThickness for Graphics {
+    #[inline]
     fn set_thickness(&mut self, thickness: float) -> &mut Self {
         self.immediate.set_thickness(thickness);
         self
     }
 }
 impl GetFont for Graphics {
+    #[inline]
     fn font(&self) -> Font {
         self.immediate.font()
     }
 }
 impl SetFont for Graphics {
+    #[inline]
     fn set_font(&mut self, font: Font) -> &mut Self {
         self.immediate.set_font(font);
         self
@@ -562,24 +600,29 @@ impl SetFont for Graphics {
 
 /// The draw calls of the current frame so far.
 impl GetDrawStats for Graphics {
+    #[inline]
     fn draw_stats(&self) -> DrawStats {
         self.immediate.draw_stats()
     }
 }
 
 impl GetOptionalShader for Graphics {
+    #[inline]
     fn shader(&self) -> Option<Shader> {
         self.immediate.shader()
     }
+    #[inline]
     fn shader_params(&self) -> ShaderParams {
         self.immediate.shader_params()
     }
 }
 impl SetOptionalShader for Graphics {
+    #[inline]
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self {
         self.immediate.set_shader(shader);
         self
     }
+    #[inline]
     fn set_shader_params(&mut self, params: ShaderParams) -> &mut Self {
         self.immediate.set_shader_params(params);
         self
@@ -587,17 +630,20 @@ impl SetOptionalShader for Graphics {
 }
 
 impl GetRenderTarget for Graphics {
+    #[inline]
     fn render_target(&self) -> Option<RenderTarget> {
         self.immediate.render_target()
     }
 }
 impl SetRenderTarget for Graphics {
+    #[inline]
     fn set_render_target(&mut self, target: impl Into<Option<RenderTarget>>) -> &mut Self {
         self.immediate.set_render_target(target);
         self
     }
 }
 impl ClearRenderTarget for Graphics {
+    #[inline]
     fn clear_target(&mut self, color: Color) -> &mut Self {
         self.immediate.clear_target(color);
         self
@@ -605,12 +651,17 @@ impl ClearRenderTarget for Graphics {
 }
 
 impl GetRenderState for Graphics {
+    #[inline]
     fn render_state(&self) -> RenderState { self.immediate.render_state() }
 }
 impl SetRenderState for Graphics {
+    #[inline]
     fn set_render_state(&mut self, state: RenderState) -> &mut Self { self.immediate.set_render_state(state); self }
+    #[inline]
     fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self { self.immediate.set_blend_mode(mode); self }
+    #[inline]
     fn set_depth_test(&mut self, test: DepthTest) -> &mut Self { self.immediate.set_depth_test(test); self }
+    #[inline]
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { self.immediate.set_cull_mode(mode); self }
 }
 
@@ -624,6 +675,7 @@ where
     where
         Self: 'a;
 
+    #[inline]
     fn scope_with(&mut self, value: &T) -> Self::Scope<'_> {
         ScopePush::new(self, value.clone())
     }

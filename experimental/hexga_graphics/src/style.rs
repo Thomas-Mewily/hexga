@@ -36,6 +36,7 @@ pub enum ColorMix {
 }
 impl ColorMix {
     /// The color that becomes the current one when `pushed` is pushed on `current`.
+    #[inline]
     pub fn mix(self, current: Color, pushed: Color) -> Color {
         match self {
             Self::Replace => pushed,
