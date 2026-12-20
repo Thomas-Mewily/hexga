@@ -21,49 +21,50 @@ pub enum DashDirection {
 /// DashedLine::new(Segment2::new(vec2(0., 0.), vec2(4., 0.))).with_center(0.5).moving(DashDirection::Outward, 0.5).draw();
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DashedLine {
+pub struct DashedLine<F: Float = float, const N: usize = 2> {
     /// A line or a ray goes up to the sides of the viewport.
-    pub line: LineRange2,
+    pub line: LineRange<F, N>,
     /// `None` for the current color.
     pub color: Option<Color>,
     /// `None` for the current thickness.
-    pub thickness: Option<float>,
+    pub thickness: Option<F>,
     /// The length of a dash.
-    pub dash: float,
+    pub dash: F,
     /// The length between two dashes.
-    pub gap: float,
+    pub gap: F,
     /// Where the dashes are centered: there is a dash in the middle of it when they don't move. `0` is `from` and `1` is `to`.
-    pub center: float,
+    pub center: F,
     pub direction: DashDirection,
     /// How much the dashes move each second, in the direction.
-    pub speed: float,
+    pub speed: F,
     /// How long the dashes have been moving. `None` for the time since the launch of the app.
     pub time: Option<Time>,
 }
 
-impl DashedLine {
+impl<F: Float, const N: usize> DashedLine<F, N> {
     /// With more dashes than that (ex: zoomed out a lot), the line is drawn without gap.
     pub const MAX_DASHES: usize = 4096;
 
-    pub fn new(line: impl Into<LineRange2>) -> Self {
-        Self { line: line.into(), color: None, thickness: None, dash: 0.1, gap: 0.1, center: 0., direction: ___(), speed: 0., time: None }
+    pub fn new(line: impl Into<LineRange<F, N>>) -> Self {
+        let dash = F::cast_from(0.1);
+        Self { line: line.into(), color: None, thickness: None, dash, gap: dash, center: F::ZERO, direction: ___(), speed: F::ZERO, time: None }
     }
     pub fn with_color(self, color: impl Into<Option<Color>>) -> Self {
         Self { color: color.into(), ..self }
     }
-    pub fn with_thickness(self, thickness: impl Into<Option<float>>) -> Self {
+    pub fn with_thickness(self, thickness: impl Into<Option<F>>) -> Self {
         Self { thickness: thickness.into(), ..self }
     }
     /// The length of a dash, and the length between two dashes.
-    pub fn with_dash(self, dash: float, gap: float) -> Self {
+    pub fn with_dash(self, dash: F, gap: F) -> Self {
         Self { dash, gap, ..self }
     }
     /// See [`Self::center`].
-    pub fn with_center(self, center: float) -> Self {
+    pub fn with_center(self, center: F) -> Self {
         Self { center, ..self }
     }
     /// The direction of the dashes, and how much they move each second.
-    pub fn moving(self, direction: DashDirection, speed: float) -> Self {
+    pub fn moving(self, direction: DashDirection, speed: F) -> Self {
         Self { direction, speed, ..self }
     }
     /// The dashes at this time, instead of the time since the launch of the app: to pause them, or to slow them down.
@@ -72,14 +73,18 @@ impl DashedLine {
     }
 
     /// The dashes between `min` and `max`, two distances from the center. `None` if there are too many of them.
-    fn dashes(&self, min: float, max: float) -> Option<Vec<(float, float)>> {
-        let period = self.dash + self.gap;
-        if !(self.dash > 0. && self.gap > 0. && (max - min) / period <= Self::MAX_DASHES as float) {
+    fn dashes(&self, min: float, max: float) -> Option<Vec<(float, float)>>
+    where
+        float: CastFrom<F>,
+    {
+        let [dash, gap, speed] = [self.dash, self.gap, self.speed].map(float::cast_from);
+        let period = dash + gap;
+        if !(dash > 0. && gap > 0. && (max - min) / period <= Self::MAX_DASHES as float) {
             return None;
         }
         // In `f64`: the offset stays precise when the time is long.
-        let seconds = if self.speed == 0. { 0. } else { self.time.map_or_else(|| TimeOf::<f64>::since_launch().secs(), |time| time.secs() as f64) };
-        let offset = (seconds * self.speed as f64).rem_euclid(period as f64) as float;
+        let seconds = if speed == 0. { 0. } else { self.time.map_or_else(|| TimeOf::<f64>::since_launch().secs(), |time| time.secs() as f64) };
+        let offset = (seconds * speed as f64).rem_euclid(period as f64) as float;
 
         let mut dashes = Vec::new();
         let mut add = |offset: float, min: float, max: float, mirrored: bool| {
@@ -87,7 +92,7 @@ impl DashedLine {
             let last = ((max - offset) / period + 0.5).ceil() as i64;
             for i in first..=last {
                 let middle = offset + i as float * period;
-                let (from, to) = (float::max(middle - self.dash / 2., min), float::min(middle + self.dash / 2., max));
+                let (from, to) = (float::max(middle - dash / 2., min), float::min(middle + dash / 2., max));
                 if from < to {
                     dashes.push(if mirrored { (-to, -from) } else { (from, to) });
                 }
@@ -107,12 +112,16 @@ impl DashedLine {
     }
 }
 
-impl Drawable for DashedLine {
-    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
+impl<D: Drawer, F> Drawable<D> for DashedLine<F>
+where
+    F: Float,
+    float: CastFrom<F>,
+{
+    fn draw_in(&self, drawer: &mut D) {
         let color = self.color.unwrap_or_else(|| drawer.color());
-        let thickness = self.thickness.unwrap_or_else(|| drawer.thickness());
-        let (from, to) = (self.line.from_pos(), self.line.to_pos());
-        let length = (to - from).x.hypot((to - from).y);
+        let thickness = self.thickness.map_or_else(|| drawer.thickness(), float::cast_from);
+        let (from, to): (Vec2, Vec2) = (self.line.from_pos().cast_into(), self.line.to_pos().cast_into());
+        let length = (to - from).length();
         if length == 0. {
             return;
         }
@@ -121,18 +130,19 @@ impl Drawable for DashedLine {
         let mut min = if self.line.start_bound().is_included() { 0. } else { float::NEG_INFINITY };
         let mut max = if self.line.end_bound().is_included() { length } else { float::INFINITY };
         // A short segment is drawn completely: it can be captured in a mesh, then drawn with another camera.
-        let is_short = (max - min) / (self.dash + self.gap) <= 256.;
+        let is_short = (max - min) / float::cast_from(self.dash + self.gap) <= 256.;
         if !is_short {
-            let Some(visible) = visible_part(&drawer.matrix(), from, direction, thickness, min, max) else {
+            let Some(visible) = drawer.visible_part(from, direction, thickness, min, max) else {
                 return;
             };
             (min, max) = visible;
         }
 
-        let center = length * self.center;
+        let center = length * float::cast_from(self.center);
         let dashes = self.dashes(min - center, max - center).unwrap_or_else(|| vec![(min - center, max - center)]);
         for (start, end) in dashes {
-            DrawLine::new(from + direction * (center + start), from + direction * (center + end)).with_thickness(thickness).with(color).draw_in(drawer);
+            let dash = DrawLine::new(from + direction * (center + start), from + direction * (center + end));
+            DrawWith::new((color, LineThickness(thickness)), dash).draw_in(drawer);
         }
     }
 }
@@ -166,6 +176,13 @@ mod tests {
         assert_dashes(at(DashDirection::Backward), 0., 6., &[(2., 4.)]);
         assert_dashes(at(DashDirection::Outward), -3., 6., &[(0., 2.), (4., 6.), (-2., 0.)]);
         assert_dashes(at(DashDirection::Inward), -3., 6., &[(2., 4.), (-3., -2.)]);
+    }
+
+    #[test]
+    fn the_number_can_be_chosen() {
+        let segment = Segment::new(Vector2::<f64>::new(0., 0.), Vector2::<f64>::new(10., 0.));
+        let line: DashedLine<f64> = DashedLine::new(segment).with_dash(2., 1.);
+        assert_eq!(line.dashes(0., 6.).unwrap(), [(0., 1.), (2., 4.), (5., 6.)]);
     }
 
     #[test]

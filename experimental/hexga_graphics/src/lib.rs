@@ -29,7 +29,7 @@ pub(crate) use camera::*;
 pub mod mesh;
 pub(crate) use mesh::*;
 
-pub mod vertex;
+pub use hexga_draw::vertex;
 pub(crate) use vertex::*;
 
 pub mod typedef;
@@ -53,14 +53,17 @@ pub(crate) use font::*;
 pub mod shader;
 pub(crate) use shader::*;
 
+pub mod draw;
+pub(crate) use draw::prelude::*;
+
 pub mod prelude {
     pub use super::{wgsl, wgsl_shader};
     pub use super::typedef::*;
 
     pub use super::traits::*;
-    pub use super::{camera::prelude::*, font::prelude::*, mesh::prelude::*, render::prelude::*, scissor::prelude::*, style::prelude::*, texture::prelude::*, vertex::prelude::*, viewport::prelude::*};
+    pub use super::{camera::prelude::*, draw::prelude::*, font::prelude::*, mesh::prelude::*, render::prelude::*, scissor::prelude::*, style::prelude::*, texture::prelude::*, vertex::prelude::*, viewport::prelude::*};
 }
 
 pub mod traits {
-    pub use super::{camera::traits::*, font::traits::*, mesh::traits::*, render::traits::*, scissor::traits::*, style::traits::*, texture::traits::*, vertex::traits::*, viewport::traits::*};
+    pub use super::{camera::traits::*, draw::traits::*, font::traits::*, mesh::traits::*, render::traits::*, scissor::traits::*, style::traits::*, texture::traits::*, viewport::traits::*};
 }

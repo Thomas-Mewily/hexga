@@ -1,0 +1,246 @@
+//! The basic shapes: a quad, an ellipse, a circle, a line.
+//!
+//! Shapes use normalized device coordinates, with `(-1, -1)` at the bottom left
+//! and `(1, 1)` at the top right of the viewport.
+
+use super::*;
+
+/// A filled rectangle, in the current color: a [`Rect2`].
+///
+/// With a texture stretched on it, in another color: `rect.with_texture(&texture).with(Color::RED)`, see [`Textured`]
+/// and [`DrawWith`].
+pub type DrawQuad = Rect2;
+
+/// One call to the renderer: the quad joins the last draw call while its textures (and the other parameters) don't change.
+impl<F> DrawShape for Rectangle2<F>
+where
+    F: Float,
+    Gfloat: CastFrom<F>,
+{
+    fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
+        /// The two triangles of the corners, counterclockwise.
+        const INDICES: [VertexIndex; 6] = [0, 1, 2, 0, 2, 3];
+        let (min, size): (GVec2, GVec2) = (self.pos.cast_into(), self.size.cast_into());
+        let max = min + size;
+        let color = renderer.mixed_color().cast_into();
+        // The uv (0, 0) is the top left corner.
+        let vertex = |x: Gfloat, y: Gfloat, u: Gfloat, v: Gfloat| Vertex {
+            pos: GVec3::new(x, y, 0.),
+            color,
+            uv: std::array::from_fn(|i| textures[i].uv_of(UV::new(u, v))),
+        };
+        let vertices = [vertex(min.x, min.y, 0., 1.), vertex(max.x, min.y, 1., 1.), vertex(max.x, max.y, 1., 0.), vertex(min.x, max.y, 0., 0.)];
+        renderer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &INDICES);
+    }
+}
+
+/// The radius of a [`DrawEllipse`]: one for each axis (a vector), or the same for both (a circle).
+pub trait EllipseRadius<F>: Copy {
+    /// The radius along each axis.
+    fn radius_xy(self) -> Vector2<F>;
+}
+impl<F: Float> EllipseRadius<F> for F {
+    fn radius_xy(self) -> Vector2<F> {
+        Vector2::splat(self)
+    }
+}
+impl<F: Float> EllipseRadius<F> for Vector2<F> {
+    fn radius_xy(self) -> Vector2<F> {
+        self
+    }
+}
+
+/// A filled ellipse, made of `segments` triangles, in the current color. A texture is stretched on its bounding box, see [`Textured`].
+///
+/// `R` is the radius (see [`EllipseRadius`]): a vector for an ellipse, the same for both axes for a [`DrawCircle`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawEllipse<F: Float = float, R = Vector2<F>> {
+    /// The center and the radius.
+    pub ellipse: Tickness<Vector2<F>, R>,
+    /// The number of triangles. At least 3.
+    pub segments: usize, // Todo: a policy depending on the radius / the size on the screen ?
+}
+
+/// A filled circle, made of `segments` triangles: a [`DrawEllipse`] with the same radius on both axes.
+///
+/// In normalized device coordinates, a circle is stretched like the viewport: use a [`DrawEllipse`] to correct it.
+pub type DrawCircle<F = float> = DrawEllipse<F, F>;
+
+impl<F: Float, R> DrawEllipse<F, R> {
+    pub const DEFAULT_SEGMENTS: usize = 32;
+
+    pub fn new(center: Vector2<F>, radius: R) -> Self {
+        Self::from_ellipse(Tickness::new(center, radius))
+    }
+    /// From an [`Ellipse`] or a [`Circle`].
+    pub fn from_ellipse(ellipse: Tickness<Vector2<F>, R>) -> Self {
+        Self { ellipse, segments: Self::DEFAULT_SEGMENTS }
+    }
+    pub fn with_segments(self, segments: usize) -> Self {
+        Self { segments, ..self }
+    }
+}
+/// A circle as an ellipse.
+impl<F: Float> From<DrawCircle<F>> for DrawEllipse<F> {
+    fn from(circle: DrawCircle<F>) -> Self {
+        DrawEllipse::new(circle.ellipse.value, circle.ellipse.radius.radius_xy()).with_segments(circle.segments)
+    }
+}
+
+impl<D: Drawer, F, R> Drawable<D> for DrawEllipse<F, R>
+where
+    F: Float,
+    R: EllipseRadius<F>,
+    Gfloat: CastFrom<F>,
+{
+    fn draw_in(&self, drawer: &mut D) {
+        self.draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], drawer);
+    }
+}
+impl<F, R> DrawShape for DrawEllipse<F, R>
+where
+    F: Float,
+    R: EllipseRadius<F>,
+    Gfloat: CastFrom<F>,
+{
+    fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
+        let segments = Ord::max(self.segments, 3);
+        let color = renderer.mixed_color().cast_into();
+        let (center, radius): (GVec2, GVec2) = (self.ellipse.value.cast_into(), self.ellipse.radius.radius_xy().cast_into());
+        let vertex = |pos: GVec2| {
+            // From the top left corner of the bounding box.
+            let local = |offset: Gfloat, radius: Gfloat| if radius == 0. { 0.5 } else { offset / radius / 2. + 0.5 };
+            let local = UV::new(local(pos.x - center.x, radius.x), 1. - local(pos.y - center.y, radius.y));
+            let mut vertex = Vertex::new().with_position(pos.with_z(0.)).with_color(color);
+            vertex.uv = std::array::from_fn(|i| textures[i].uv_of(local));
+            vertex
+        };
+
+        // A triangle fan around the center, counterclockwise.
+        let mut vertices = Vec::with_capacity(segments + 1);
+        vertices.push(vertex(center));
+        for i in 0..segments {
+            let angle = std::f64::consts::TAU as Gfloat * (i as Gfloat / segments as Gfloat);
+            vertices.push(vertex(center + gvec2(angle.cos() * radius.x, angle.sin() * radius.y)));
+        }
+
+        let mut indices = Vec::with_capacity(segments * 3);
+        for i in 0..segments {
+            indices.extend([0, (i + 1) as VertexIndex, ((i + 1) % segments + 1) as VertexIndex]);
+        }
+        renderer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &indices);
+    }
+}
+
+/// A [`DrawEllipse`] with the default number of segments.
+impl<F> DrawShape for Ellipse<F, 2>
+where
+    F: Float,
+    Gfloat: CastFrom<F>,
+{
+    fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
+        DrawEllipse::from_ellipse(*self).draw_textured_in(textures, renderer)
+    }
+}
+/// A [`DrawCircle`] with the default number of segments.
+impl<F> DrawShape for Circle<F, 2>
+where
+    F: Float,
+    Gfloat: CastFrom<F>,
+{
+    fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
+        DrawCircle::from_ellipse(*self).draw_textured_in(textures, renderer)
+    }
+}
+
+/// A line between two points, with the current color and thickness: a [`Segment`]. Only drawn in 2D: a line has no width in 3D.
+///
+/// With another color and thickness: `DrawLine::new(from, to).with_thickness(0.1).with_color(Color::RED)`, see [`DrawWith`].
+///
+/// For a texture or a shader, its vertices have two uv:
+/// - `uv0`: from `0` to `1` along the line (from `from` to `to`), and across it (`0` on its left side), in the part
+///   of the first texture (see [`Textured`]).
+/// - `uv1`: the distance along the line from `from`, and from its middle (positive on its left side), in units of the world:
+///   a pattern that keeps its size whatever the length of the line (see the `shader_line` example).
+pub type DrawLine<F = float, const N: usize = 2> = Segment<F, N>;
+
+impl<F> DrawShape for Segment<F, 2>
+where
+    F: Float,
+    Gfloat: CastFrom<F>,
+{
+    fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
+        let (from, to): (GVec2, GVec2) = (self.from.cast_into(), self.to.cast_into());
+        let direction = to - from;
+        let length = direction.length();
+        if length == 0. {
+            return;
+        }
+        // Half of the thickness, on the left of the direction.
+        let half = renderer.thickness() as Gfloat / 2.;
+        let normal = gvec2(-direction.y, direction.x) * (half / length);
+        // `along` from 0 to 1, `side` 1 on the left and -1 on the right.
+        let (color, texture) = (renderer.mixed_color().cast_into(), &textures[0]);
+        let vertex = |pos: GVec2, along: Gfloat, side: Gfloat| {
+            let mut vertex = Vertex::new().with_position(pos.with_z(0.)).with_color(color);
+            vertex.uv[0] = texture.uv_of(UV::new(along, 0.5 - side / 2.));
+            vertex.uv[1] = UV::new(along * length, side * half);
+            vertex
+        };
+        // Counterclockwise: along the right side, then back along the left side.
+        let vertices = [vertex(from - normal, 0., -1.), vertex(to - normal, 1., -1.), vertex(to + normal, 1., 1.), vertex(from + normal, 0., 1.)];
+        renderer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &[0, 1, 2, 0, 2, 3]);
+    }
+}
+
+/// Draws a [`DrawQuad`] with any [`Drawer`]: `Draw.quad(rect)`.
+pub trait DrawQuadExt: Drawer + Sized {
+    #[inline(always)]
+    fn quad<F>(&mut self, rect: Rectangle2<F>)
+    where
+        F: Float,
+        Gfloat: CastFrom<F>,
+    {
+        rect.draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], self);
+    }
+}
+impl<R: Drawer> DrawQuadExt for R {}
+
+/// Draws a [`DrawEllipse`] with any [`Drawer`]: `Draw.ellipse(center, radius)`.
+pub trait DrawEllipseExt: Drawer + Sized {
+    #[inline(always)]
+    fn ellipse<F>(&mut self, center: Vector2<F>, radius: Vector2<F>)
+    where
+        F: Float,
+        Gfloat: CastFrom<F>,
+    {
+        DrawEllipse::new(center, radius).draw_in(self);
+    }
+}
+impl<R: Drawer> DrawEllipseExt for R {}
+
+/// Draws a [`DrawCircle`] with any [`Drawer`]: `Draw.circle(center, radius)`.
+pub trait DrawCircleExt: Drawer + Sized {
+    #[inline(always)]
+    fn circle<F>(&mut self, center: Vector2<F>, radius: F)
+    where
+        F: Float,
+        Gfloat: CastFrom<F>,
+    {
+        DrawCircle::new(center, radius).draw_in(self);
+    }
+}
+impl<R: Drawer> DrawCircleExt for R {}
+
+/// Draws a [`DrawLine`] with any [`Drawer`]: `Draw.line(from, to)`, with the current color and thickness.
+pub trait DrawLineExt: Drawer + Sized {
+    #[inline(always)]
+    fn line<F>(&mut self, from: Vector2<F>, to: Vector2<F>)
+    where
+        F: Float,
+        Gfloat: CastFrom<F>,
+    {
+        DrawLine::new(from, to).draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], self);
+    }
+}
+impl<R: Drawer> DrawLineExt for R {}

@@ -275,18 +275,34 @@ impl MeshExtend for Graphics {
     }
 }
 
-impl MeshExtendTextured for Graphics {
+impl Drawer for Graphics {
+    type Texture = TextureSampled;
+    type Sampler = Option<Sampler>;
+    type Shader = ShaderState;
+    type Mesh = GMesh;
+    type Font = Font;
+
     #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         self.immediate.geometry_indexed_with_textures(textures, vertex, index);
     }
-}
-
-impl MeshRenderer for Graphics {
     #[inline]
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
         self.immediate.draw_mesh(mesh);
         self
+    }
+}
+impl<T> DrawStack<T> for Graphics
+where
+    ImmediateRenderBuilder: DrawStack<T>,
+    Self: Push<T, Output = ()> + Pop<T> + Dup<T>,
+{
+    #[inline]
+    fn update_current<F>(&mut self, f: F) -> T
+    where
+        F: FnOnce(&T) -> T,
+    {
+        self.immediate.update_current(f)
     }
 }
 

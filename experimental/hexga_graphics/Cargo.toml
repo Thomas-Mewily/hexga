@@ -22,18 +22,18 @@ default = [
             "gpu_strict_asserts", "gpu_wgsl"
           ]
 
-int_are_8_bits    = ["hexga/int_are_8_bits", "hexga_wgpu/int_are_8_bits"]
-int_are_16_bits   = ["hexga/int_are_16_bits", "hexga_wgpu/int_are_16_bits"]
-int_are_32_bits   = ["hexga/int_are_32_bits", "hexga_wgpu/int_are_32_bits"]
-int_are_64_bits   = ["hexga/int_are_64_bits", "hexga_wgpu/int_are_64_bits"]
-int_are_size_bits = ["hexga/int_are_size_bits", "hexga_wgpu/int_are_size_bits"]
+int_are_8_bits    = ["hexga/int_are_8_bits", "hexga_draw/int_are_8_bits", "hexga_wgpu/int_are_8_bits"]
+int_are_16_bits   = ["hexga/int_are_16_bits", "hexga_draw/int_are_16_bits", "hexga_wgpu/int_are_16_bits"]
+int_are_32_bits   = ["hexga/int_are_32_bits", "hexga_draw/int_are_32_bits", "hexga_wgpu/int_are_32_bits"]
+int_are_64_bits   = ["hexga/int_are_64_bits", "hexga_draw/int_are_64_bits", "hexga_wgpu/int_are_64_bits"]
+int_are_size_bits = ["hexga/int_are_size_bits", "hexga_draw/int_are_size_bits", "hexga_wgpu/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga/float_are_32_bits", "hexga_wgpu/float_are_32_bits"]
-float_are_64_bits   = ["hexga/float_are_64_bits", "hexga_wgpu/float_are_64_bits"]
-float_are_size_bits = ["hexga/float_are_size_bits", "hexga_wgpu/float_are_size_bits"]
+float_are_32_bits   = ["hexga/float_are_32_bits", "hexga_draw/float_are_32_bits", "hexga_wgpu/float_are_32_bits"]
+float_are_64_bits   = ["hexga/float_are_64_bits", "hexga_draw/float_are_64_bits", "hexga_wgpu/float_are_64_bits"]
+float_are_size_bits = ["hexga/float_are_size_bits", "hexga_draw/float_are_size_bits", "hexga_wgpu/float_are_size_bits"]
 
-serde = ["dep:serde", "hexga/serde", "hexga_wgpu/serde"]
-serde_rc = ["serde/rc", "hexga/serde_rc", "hexga_wgpu/serde_rc"]
+serde = ["dep:serde", "hexga/serde", "hexga_draw/serde", "hexga_wgpu/serde"]
+serde_rc = ["serde/rc", "hexga/serde_rc", "hexga_draw/serde_rc", "hexga_wgpu/serde_rc"]
 
 hexga_encoding_derive = ["hexga/hexga_encoding_derive", "hexga_wgpu/hexga_encoding_derive"]
 
@@ -53,6 +53,7 @@ gpu_wgsl = ["hexga_wgpu/gpu_wgsl"]
 
 [dependencies]
 hexga.workspace = true
+hexga_draw = { workspace = true, features = ["hexga_all"] }
 hexga_graphics_macro.workspace = true
 hexga_wgpu = { workspace = true }
 ab_glyph = "0.2"

@@ -306,11 +306,8 @@ struct DrawConvex {
     color: Color,
 }
 
-impl Drawable for DrawConvex {
-    fn draw_in<D>(&self, drawer: &mut D)
-    where
-        D: Drawer,
-    {
+impl<D: GraphicsDrawer> Drawable<D> for DrawConvex {
+    fn draw_in(&self, drawer: &mut D) {
         if self.points.len() < 3 {
             return;
         }

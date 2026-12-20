@@ -18,7 +18,7 @@ use std::collections::HashMap;
 /// draws them all.
 ///
 /// The value is drawn with the current matrix, color and thickness. It keeps its textures, but not the other parameters it
-/// changes itself (its shader...), nor its stored meshes (see [`MeshRenderer::draw_mesh`]).
+/// changes itself (its shader...), nor its stored meshes (see [`Drawer::draw_mesh`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawWireframe<V, T: Float = GpuFloat> {
     pub value: V,
@@ -41,12 +41,12 @@ impl<V, T: Float> DrawWireframe<V, T> {
     }
 }
 
-impl<V, T> Drawable for DrawWireframe<V, T>
+impl<D: GraphicsDrawer, V, T> Drawable<D> for DrawWireframe<V, T>
 where
-    V: Drawable,
+    V: Drawable<ImmediateRenderBuilder>,
     T: Float + CastInto<GpuFloat>,
 {
-    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
+    fn draw_in(&self, drawer: &mut D) {
         let mut builder = ImmediateRenderBuilder::default();
         builder.set_matrix(drawer.matrix()).set_color(drawer.color()).set_color_mix(drawer.color_mix()).set_thickness(drawer.thickness());
         self.value.draw_in(&mut builder);
@@ -65,7 +65,7 @@ where
             let textures = call.param.textures.each_ref().map(Option::as_ref);
             drawer.geometry_indexed_with_textures(textures, &vertices, &indices);
         }
-        Wireframe::<T>::pop_in(drawer);
+        drawer.pop_shader();
     }
 }
 
@@ -93,10 +93,11 @@ fn wireframe_vertices(all: &[Vertex], indices: &[VertexIndex], triangles: bool, 
 /// `k`. A triangle drawn twice (both sides of a face) isn't its own neighbor.
 fn hide_inner_edges(corners: &[[Vertex; 3]], hidden: &mut [[bool; 3]]) {
     // The same position has the same key (`+ 0.` makes `-0.` and `0.` equal).
-    let key = |vertex: &Vertex| [vertex.pos.x, vertex.pos.y, vertex.pos.z].map(|value| (value + 0.).to_bits());
-    let normals: Vec<Option<[Gfloat; 3]>> = corners.iter().map(triangle_normal).collect();
+    let key = |vertex: &Vertex| [vertex.pos.x, vertex.pos.y, vertex.pos.z].map(|value| (value + 0.).to_bits() as u64);
+    // Zero for a flat triangle: it is in the plane of no other one.
+    let normals: Vec<GVec3> = corners.iter().map(|corners| Triangle::from_array(corners.map(|vertex| vertex.pos)).normal()).collect();
 
-    let mut edges: HashMap<[[u32; 3]; 2], Vec<(usize, usize)>> = HashMap::new();
+    let mut edges: HashMap<[[u64; 3]; 2], Vec<(usize, usize)>> = HashMap::new();
     for (t, triangle) in corners.iter().enumerate() {
         for k in 0..3 {
             let (a, b) = (key(&triangle[(k + 1) % 3]), key(&triangle[(k + 2) % 3]));
@@ -106,10 +107,7 @@ fn hide_inner_edges(corners: &[[Vertex; 3]], hidden: &mut [[bool; 3]]) {
     for sharing in edges.values() {
         for (i, &(t, k)) in sharing.iter().enumerate() {
             for &(other, other_k) in &sharing[i + 1..] {
-                let (Some(normal), Some(other_normal)) = (normals[t], normals[other]) else {
-                    continue;
-                };
-                let same_plane = (0..3).map(|i| normal[i] * other_normal[i]).sum::<Gfloat>().abs() > 0.9999;
+                let same_plane = normals[t].dot(normals[other]).abs() > 0.9999;
                 let neighbor = key(&corners[t][k]) != key(&corners[other][other_k]);
                 if same_plane && neighbor {
                     hidden[t][k] = true;
@@ -120,11 +118,3 @@ fn hide_inner_edges(corners: &[[Vertex; 3]], hidden: &mut [[bool; 3]]) {
     }
 }
 
-/// `None` for a flat triangle.
-fn triangle_normal(triangle: &[Vertex; 3]) -> Option<[Gfloat; 3]> {
-    let [a, b, c] = triangle.map(|vertex| [vertex.pos.x, vertex.pos.y, vertex.pos.z]);
-    let (u, v) = ([0, 1, 2].map(|i| b[i] - a[i]), [0, 1, 2].map(|i| c[i] - a[i]));
-    let normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    let length = normal.iter().map(|value| value * value).sum::<Gfloat>().sqrt();
-    (length > 0.).then(|| normal.map(|value| value / length))
-}

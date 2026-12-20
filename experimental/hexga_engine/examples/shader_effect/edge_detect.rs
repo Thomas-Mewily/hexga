@@ -20,7 +20,7 @@ fn draw_scene(ferris: &Texture, guard: &Texture, time: float) {
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
         DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
     }
-    DrawTriangle::new(vec2(1., 1.), vec2(3.5, 1.), vec2(2.25, 3.), Color::rgb(0.9, 0.9, 0.2)).draw();
+    DrawTriangle::new(vec2(1., 1.), vec2(3.5, 1.), vec2(2.25, 3.)).with_color(Color::rgb(0.9, 0.9, 0.2)).draw();
     let size = guard.size().to_float();
     (Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
     let size = ferris.size().to_float();

@@ -2,10 +2,9 @@
 use super::*;
 use hexga_graphics::gpu::experimental::prelude::*;
 use hexga::math;
-use hexga_graphics::{vertex, vertex::WgpuVertexDesc, wgpu::RenderPipeline};
+use hexga_graphics::wgpu::RenderPipeline;
 
-pub mod draw;
-pub use draw::*;
+pub use hexga_graphics::draw::{self, *};
 
 mod graphics_ctx;
 #[cfg(test)]
@@ -19,15 +18,10 @@ mod gpu_render;
 pub(crate) use gpu_render::*;
 
 pub mod prelude {
-    pub use super::draw::{
-        DashDirection, DashedLine, DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, Textured, DrawSet, DrawText, DrawTransformed, DrawTriangle,
-        DrawWireframe, DrawWith, PowWarp,
-    };
     pub use super::traits::*;
     pub use hexga_graphics::prelude::*;
 }
 
 pub mod traits {
-    pub use super::draw::{DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawQuadExt, DrawState, DrawTextExt, DrawTriangleExt, DrawWithExt, DrawShape, Outline, Drawable, DrawableInRect, Drawer};
     pub use hexga_graphics::traits::*;
 }

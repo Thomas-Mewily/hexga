@@ -1,0 +1,52 @@
+[package]
+name = "hexga_draw"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+description = "The Drawable and Drawer traits, the shapes and their states, without any rendering api (see hexga_graphics for one)."
+keywords = ["multimedia", "graphics"]
+categories = ["game-development", "graphics"]
+
+[features]
+default = [
+            "int_are_32_bits", "float_are_32_bits",
+            "serde", "serde_rc"
+          ]
+
+# What the other hexga crates draw, off by default: a crate enables the ones it needs. There is no rendering api here: `hexga_graphics` is the one that depends on this crate.
+
+# All the next ones
+hexga_all = ["hexga_time", "hexga_asset", "hexga_animation"]
+# `DashedLine`: its dashes move with the time.
+hexga_time = ["dep:hexga_time"]
+# `Asset` and `File`
+hexga_asset = ["dep:hexga_asset", "dep:hexga_encoding"]
+# `Animation`
+hexga_animation = ["dep:hexga_animation"]
+
+int_are_8_bits = ["hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_time?/int_are_8_bits", "hexga_asset?/int_are_8_bits", "hexga_animation?/int_are_8_bits"]
+int_are_16_bits = ["hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_time?/int_are_16_bits", "hexga_asset?/int_are_16_bits", "hexga_animation?/int_are_16_bits"]
+int_are_32_bits = ["hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_time?/int_are_32_bits", "hexga_asset?/int_are_32_bits", "hexga_animation?/int_are_32_bits"]
+int_are_64_bits = ["hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_time?/int_are_64_bits", "hexga_asset?/int_are_64_bits", "hexga_animation?/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_time?/int_are_size_bits", "hexga_asset?/int_are_size_bits", "hexga_animation?/int_are_size_bits"]
+float_are_32_bits = ["hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_time?/float_are_32_bits", "hexga_asset?/float_are_32_bits", "hexga_animation?/float_are_32_bits"]
+float_are_64_bits = ["hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_time?/float_are_64_bits", "hexga_asset?/float_are_64_bits", "hexga_animation?/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_time?/float_are_size_bits", "hexga_asset?/float_are_size_bits", "hexga_animation?/float_are_size_bits"]
+
+serde = ["dep:serde", "hexga_core/serde", "hexga_math/serde", "hexga_image/serde", "hexga_time?/serde", "hexga_asset?/serde", "hexga_encoding?/serde", "hexga_animation?/serde"]
+serde_rc = ["serde/rc", "hexga_core/serde_rc", "hexga_math/serde_rc", "hexga_image/serde_rc", "hexga_time?/serde_rc", "hexga_asset?/serde_rc", "hexga_encoding?/serde_rc", "hexga_animation?/serde_rc"]
+
+[dependencies]
+hexga_core = { workspace = true, features = ["std"] }
+hexga_math.workspace = true
+hexga_image.workspace = true
+hexga_time = { workspace = true, optional = true }
+hexga_asset = { workspace = true, optional = true }
+hexga_encoding = { workspace = true, optional = true }
+hexga_animation = { workspace = true, optional = true }
+serde = { version = "1.0.0", features = ["derive"], optional = true }

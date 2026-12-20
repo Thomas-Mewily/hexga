@@ -1,10 +1,9 @@
+//! What a [`Drawer`] draws: triangles of vertices, with a position, a color and the uv of each texture.
 use super::*;
 
 pub mod prelude {
-    pub use super::{MAX_TEXTURES, UV, UVRect, Vertex, VertexIndex, traits::*};
+    pub use super::{MAX_TEXTURES, UV, UVRect, Vertex, VertexIndex};
 }
-
-pub mod traits {}
 
 pub type VertexIndex = u32;
 
@@ -25,53 +24,6 @@ pub struct VertexOf<const N: usize = 3> {
     pub color: GColor,
     /// The uv of each texture of the draw call.
     pub uv: [UV; MAX_TEXTURES],
-}
-
-pub trait WgpuVertexDesc {
-    fn lib_wgpu_vertex_description() -> wgpu::VertexBufferLayout<'static>;
-}
-impl<const N: usize> WgpuVertexDesc for VertexOf<N>
-where
-    GVector<N>: WgpuVertex,
-{
-    fn lib_wgpu_vertex_description() -> wgpu::VertexBufferLayout<'static> {
-        wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<Self>() as wgpu::BufferAddress,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &[
-                wgpu::VertexAttribute {
-                    offset: std::mem::offset_of!(Self, pos) as wgpu::BufferAddress,
-                    shader_location: 0,
-                    format: GVector::<N>::VERTEX_FORMAT,
-                },
-                wgpu::VertexAttribute {
-                    offset: std::mem::offset_of!(Self, color) as wgpu::BufferAddress,
-                    shader_location: 1,
-                    format: GColor::VERTEX_FORMAT,
-                },
-                wgpu::VertexAttribute {
-                    offset: (std::mem::offset_of!(Self, uv) + 0 * std::mem::size_of::<UV>()) as wgpu::BufferAddress,
-                    shader_location: 2,
-                    format: UV::VERTEX_FORMAT,
-                },
-                wgpu::VertexAttribute {
-                    offset: (std::mem::offset_of!(Self, uv) + 1 * std::mem::size_of::<UV>()) as wgpu::BufferAddress,
-                    shader_location: 3,
-                    format: UV::VERTEX_FORMAT,
-                },
-                wgpu::VertexAttribute {
-                    offset: (std::mem::offset_of!(Self, uv) + 2 * std::mem::size_of::<UV>()) as wgpu::BufferAddress,
-                    shader_location: 4,
-                    format: UV::VERTEX_FORMAT,
-                },
-                wgpu::VertexAttribute {
-                    offset: (std::mem::offset_of!(Self, uv) + 3 * std::mem::size_of::<UV>()) as wgpu::BufferAddress,
-                    shader_location: 5,
-                    format: UV::VERTEX_FORMAT,
-                },
-            ],
-        }
-    }
 }
 
 // + no padding

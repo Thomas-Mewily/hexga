@@ -74,7 +74,7 @@ impl TransformPoint<float, 2> for PowWarp {
     /// The vector from the center: moved like the point `center + vector`.
     fn transform_vector(&self, vector: Vector<float, 2>) -> Vector<float, 2> {
         let normalized = vector / self.radius;
-        let radial = normalized.x.hypot(normalized.y);
+        let radial = normalized.length();
         let axis = |i: usize| {
             let distance = normalized[i].abs() + (radial - normalized[i].abs()) * self.kind;
             // The center doesn't move, whatever the exponent.
@@ -90,7 +90,7 @@ impl TransformPoint<float, 2> for PowWarp {
 /// positions move: the colors and the uv follow, so a texture bends with them.
 ///
 /// The value is drawn with the current matrix, color and thickness. It keeps its textures, but not the other parameters it
-/// changes itself (its shader...), nor its stored meshes (see [`MeshRenderer::draw_mesh`]).
+/// changes itself (its shader...), nor its stored meshes (see [`Drawer::draw_mesh`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawTransformed<T, V> {
     pub transform: T,
@@ -110,12 +110,12 @@ impl<T, V> DrawTransformed<T, V> {
     }
 }
 
-impl<T, V> Drawable for DrawTransformed<T, V>
+impl<D: GraphicsDrawer, T, V> Drawable<D> for DrawTransformed<T, V>
 where
     T: TransformPoint<float, 2>,
-    V: Drawable,
+    V: Drawable<ImmediateRenderBuilder>,
 {
-    fn draw_in<D: Drawer>(&self, drawer: &mut D) {
+    fn draw_in(&self, drawer: &mut D) {
         let mut builder = ImmediateRenderBuilder::default();
         builder.set_matrix(drawer.matrix()).set_color(drawer.color()).set_color_mix(drawer.color_mix()).set_thickness(drawer.thickness());
         self.value.draw_in(&mut builder);

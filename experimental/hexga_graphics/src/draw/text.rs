@@ -50,19 +50,22 @@ where
     pub fn with_font_size(self, font_size: FontSize) -> Self {
         Self { font_size: Some(font_size), ..self }
     }
+    /// How many pixels of the viewport its size covers vertically, with the current matrix: its height on the screen.
+    fn screen_pixels(&self, drawer: &impl GraphicsDrawer) -> float {
+        // The matrix goes to `-1..1` on each axis of the viewport.
+        let up = drawer.matrix() * vec4(0., self.size, 0., 0.);
+        (vec2(up.x, up.y) * drawer.viewport().rect.size / 2.).length()
+    }
 }
 
-impl<T> Drawable for DrawText<T>
+impl<D: GraphicsDrawer, T> Drawable<D> for DrawText<T>
 where
     T: Deref<Target = str>,
 {
-    fn draw_in<D>(&self, drawer: &mut D)
-    where
-        D: Drawer,
-    {
+    fn draw_in(&self, drawer: &mut D) {
         let font = self.font.as_ref().map(|font| font.clone_handle()).unwrap_or_else(|| drawer.font());
         let color = drawer.color();
-        let pixels = screen_pixels(drawer, self.size);
+        let pixels = self.screen_pixels(drawer);
         for placed in font.glyphs(self.text.chars(), self.size) {
             // `\n`, `\t`...: no ink, even if the font has a glyph for them.
             if placed.char.is_control() {
@@ -88,17 +91,8 @@ where
     }
 }
 
-/// How many pixels of the viewport `size` covers vertically, with the current matrix: the height of a text on the screen.
-fn screen_pixels<R: Drawer>(renderer: &R, size: float) -> float {
-    // The matrix goes to `-1..1` on each axis of the viewport.
-    let up = renderer.matrix() * vec4(0., size, 0., 0.);
-    let viewport = renderer.viewport().rect.size;
-    let pixels = vec2(up.x * viewport.x, up.y * viewport.y) / 2.;
-    (pixels.x * pixels.x + pixels.y * pixels.y).sqrt()
-}
-
-/// Draws a [`DrawText`] with any [`Drawer`]: `Draw.text(DrawText::new(...))`.
-pub trait DrawTextExt: Drawer + Sized {
+/// Draws a [`DrawText`] with any [`GraphicsDrawer`]: `Draw.text(DrawText::new(...))`.
+pub trait DrawTextExt: GraphicsDrawer + Sized {
     fn text<T>(&mut self, text: DrawText<T>)
     where
         T: Deref<Target = str>,
@@ -106,4 +100,4 @@ pub trait DrawTextExt: Drawer + Sized {
         text.draw_in(self);
     }
 }
-impl<R: Drawer> DrawTextExt for R {}
+impl<R: GraphicsDrawer> DrawTextExt for R {}

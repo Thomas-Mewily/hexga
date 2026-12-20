@@ -21,18 +21,18 @@ default = [
             "gpu_strict_asserts", "gpu_wgsl"
           ]
 
-int_are_8_bits    = ["hexga/int_are_8_bits"]
-int_are_16_bits   = ["hexga/int_are_16_bits"]
-int_are_32_bits   = ["hexga/int_are_32_bits"]
-int_are_64_bits   = ["hexga/int_are_64_bits"]
-int_are_size_bits = ["hexga/int_are_size_bits"]
+int_are_8_bits    = ["hexga/int_are_8_bits", "hexga_draw/int_are_8_bits"]
+int_are_16_bits   = ["hexga/int_are_16_bits", "hexga_draw/int_are_16_bits"]
+int_are_32_bits   = ["hexga/int_are_32_bits", "hexga_draw/int_are_32_bits"]
+int_are_64_bits   = ["hexga/int_are_64_bits", "hexga_draw/int_are_64_bits"]
+int_are_size_bits = ["hexga/int_are_size_bits", "hexga_draw/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga/float_are_32_bits"]
-float_are_64_bits   = ["hexga/float_are_64_bits"]
-float_are_size_bits = ["hexga/float_are_size_bits"]
+float_are_32_bits   = ["hexga/float_are_32_bits", "hexga_draw/float_are_32_bits"]
+float_are_64_bits   = ["hexga/float_are_64_bits", "hexga_draw/float_are_64_bits"]
+float_are_size_bits = ["hexga/float_are_size_bits", "hexga_draw/float_are_size_bits"]
 
-serde = ["dep:serde", "hexga/serde"]
-serde_rc = ["serde/rc", "hexga/serde_rc"]
+serde = ["dep:serde", "hexga/serde", "hexga_draw/serde"]
+serde_rc = ["serde/rc", "hexga/serde_rc", "hexga_draw/serde_rc"]
 
 hexga_encoding_derive = ["hexga/hexga_encoding_derive"]
 
@@ -49,6 +49,8 @@ gpu_wgsl = ["wgpu/wgsl"]
 
 [dependencies]
 hexga.workspace = true
+# No rendering api in it: only the traits, for what this crate draws.
+hexga_draw.workspace = true
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 wgpu = { version = "25.0.1", default-features = false }
 

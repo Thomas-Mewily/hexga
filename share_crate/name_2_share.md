@@ -60,6 +60,7 @@ hexga_animation
 hexga_event_loop
 
 hexga
+hexga_draw
 hexga_wgpu
 hexga_graphics
 hexga_engine_core

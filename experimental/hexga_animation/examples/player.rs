@@ -173,7 +173,7 @@ fn draw_frame(frame: &TextureRegion, rect: Rect2, mirrored: bool) {
         uv.pos.x += uv.size.x;
         uv.size.x = -uv.size.x;
     }
-    rect.with_texture(DrawTexture::from_texture(&frame).with_uv(uv)).draw();
+    rect.with_texture(DrawTexture::new(frame).with_uv(uv)).draw();
 }
 
 #[hexga_engine::main]

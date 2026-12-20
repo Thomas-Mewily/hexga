@@ -15,12 +15,9 @@ pub use draw_stats::*;
 mod blend;
 pub use blend::{BlendComponent, BlendFactor, BlendMode, BlendOperation};
 
-mod draw_texture;
-pub use draw_texture::{DrawTexture, DrawTextures, draw_textures};
-
 /// The textures of a draw call. The default shader only uses the first one.
 pub type SampledTextures = [Option<TextureSampled>; MAX_TEXTURES];
-/// The textures of some geometry, borrowed: see [`MeshExtendTextured`].
+/// The textures of some geometry, borrowed: see [`Drawer::geometry_indexed_with_textures`].
 pub type SampledTexturesRef<'a> = [Option<&'a TextureSampled>; MAX_TEXTURES];
 
 stack_extension! {
@@ -80,7 +77,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         BlendComponent, BlendFactor, BlendMode, BlendOperation, CullMode, DepthTest, DrawCall, DrawParam, RenderState,
-        draw_stats::DrawStats, SampledTextures, SampledTexturesRef, DrawTexture, DrawTextures, draw_textures,
+        draw_stats::DrawStats, SampledTextures, SampledTexturesRef,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
         shader::{
@@ -106,7 +103,6 @@ pub mod traits {
         GetRenderState,
         ImmediateRendering,
         ImmediateStackableRendering,
-        MeshExtendTextured,
         MeshRenderer,
 
         SetDrawParam,
@@ -542,33 +538,18 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
 }
 impl<T, F: Float, const N: usize> ImmediateRendering<F, N> for T where T: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {}
 
-/// Adds geometry drawn with its own textures, without changing the textures of the next draws.
-///
-/// The same as [`ImmediateRendering::with_textures`] around [`MeshExtend::geometry_indexed`], in one call: a sprite drawn
-/// for each frame (ex: a quad of `hexga_engine`) joins the last draw call while the textures and the other parameters don't change.
-///
-/// ```ignore
-/// Draw.geometry_indexed_with_textures([Some(&texture), None, None, None], &quad, &[0, 1, 2, 0, 2, 3]);
-/// ```
-pub trait MeshExtendTextured<const N: usize = 3>: MeshExtend<N> {
-    /// `None` for a texture that isn't used (the default shader only uses the first one).
-    fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[VertexOf<N>], index: &[VertexIndex]);
-}
-
-/// Builds a reusable GPU mesh and draws it with the current draw parameters.
-pub trait MeshRenderer<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> + DrawStyle<F> {
+/// Builds a reusable GPU mesh, to draw with [`Drawer::draw_mesh`].
+pub trait MeshRenderer: GraphicsDrawer {
     /// Captures only the vertices and indices drawn inside `draw`, which starts with the current matrix, color (and its [`ColorMix`]) and thickness.
-    /// Camera, texture, shader and other parameters are chosen when [`Self::draw_mesh`] is called.
-    fn capture_mesh(&mut self, draw: impl FnOnce(&mut ImmediateRenderBuilder<F, N>)) -> GMesh<N> {
+    /// Camera, texture, shader and other parameters are chosen when [`Drawer::draw_mesh`] is called.
+    fn capture_mesh(&mut self, draw: impl FnOnce(&mut ImmediateRenderBuilder)) -> GMesh {
         let mut builder = ImmediateRenderBuilder::default();
         builder.set_matrix(self.matrix()).set_color(self.color()).set_color_mix(self.color_mix()).set_thickness(self.thickness()).set_font(self.font());
         draw(&mut builder);
         GMesh::from(&builder.render.geometry)
     }
-
-    /// Adds `mesh` to the current frame. Clone its handle to draw it again later.
-    fn draw_mesh(&mut self, mesh: GMesh<N>) -> &mut Self;
 }
+impl<D: GraphicsDrawer> MeshRenderer for D {}
 
 /// Immediate rendering with support for scoped draw parameter changes.
 pub trait ImmediateStackableRendering<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> + DrawStackExt<F> {}

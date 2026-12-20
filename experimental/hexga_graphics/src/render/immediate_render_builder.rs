@@ -139,6 +139,18 @@ macro_rules! impl_stack {
                 self.stacks.$stack.pop_or_restore(replaced);
             }
         }
+        impl<F: Float, const N: usize> DrawStack<$value> for ImmediateRenderBuilder<F, N> {
+            #[inline]
+            fn update_current<Func>(&mut self, f: Func) -> $value
+            where
+                Func: FnOnce(&$value) -> $value,
+            {
+                self.param_changed |= $draw_call;
+                let current = self.stacks.$stack.last_mut();
+                let value = f(current);
+                std::mem::replace(current, value)
+            }
+        }
         /// Removes the current value and restores the previous one. `None` (and nothing changes) when only the first one is left.
         impl<F: Float, const N: usize> Pop<$value> for ImmediateRenderBuilder<F, N> {
             #[inline]
@@ -259,12 +271,22 @@ impl<F: Float, const N: usize> MeshExtend<N> for ImmediateRenderBuilder<F, N> {
     }
 }
 
-impl<F: Float, const N: usize> MeshExtendTextured<N> for ImmediateRenderBuilder<F, N> {
+impl Drawer for ImmediateRenderBuilder {
+    type Texture = TextureSampled;
+    type Sampler = Option<Sampler>;
+    type Shader = ShaderState;
+    type Mesh = GMesh;
+    type Font = Font;
+
     #[inline]
-    fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[VertexOf<N>], index: &[VertexIndex]) {
+    fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         self.ensure_immediate_draw_call(Some(textures));
         self.render.geometry.geometry_indexed(vertex, index);
         self.update_last_draw_call();
+    }
+    #[inline]
+    fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
+        self.push_draw_call(DrawGeometry::Retain(mesh))
     }
 }
 
@@ -642,13 +664,6 @@ fn same_textures(textures: &SampledTextures, other: SampledTexturesRef<'_>) -> b
     textures.iter().zip(other).all(|(texture, other)| texture.as_ref() == other)
 }
 
-
-impl<F: Float, const N: usize> MeshRenderer<F, N> for ImmediateRenderBuilder<F, N> {
-    #[inline]
-    fn draw_mesh(&mut self, mesh: GMesh<N>) -> &mut Self {
-        self.push_draw_call(DrawGeometry::Retain(mesh))
-    }
-}
 
 /*
 impl<const N: usize> DrawCallBuilder<N> for ImmediateRenderBuilder<N>

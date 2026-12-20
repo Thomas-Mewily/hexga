@@ -126,6 +126,7 @@ A crate only depends on crates of its own layer or below. Nothing points up.
  multimedia (experimental)   hexga_engine (+ hexga_engine_macro)
                              ├── hexga_event_loop   (winit: window, input, clipboard)
                              └── hexga_graphics ── hexga_wgpu   (wgpu)
+                                 └── hexga_draw   (no rendering api: Drawable, Drawer)
 
  front door                  hexga   (re-exports everything below, one prelude)
 
@@ -182,6 +183,7 @@ a dependency visible, and it avoids cycles.
 | `hexga_arena`, `hexga_action` | Arena allocators; undo / redo actions (a commented draft). |
 | `hexga_event_loop` | A `winit` wrapper: window, input, clipboard, app runner. Knows nothing about graphics. |
 | `hexga_wgpu`, `hexga_graphics` | `wgpu` behind a singleton, and a rendering layer on top of it. |
+| `hexga_draw` | `Drawable<D>` (what can be drawn) and `Drawer` (what draws it, with its own texture, shader, mesh and font types), and the shapes. No rendering api: `hexga_graphics` is one. |
 | `hexga_engine` (+macro) | Glue: `Draw`, `Input`, `#[hexga_engine::main]`. "Definitely not usable right now." |
 
 ### 2.4 `hexga_core`: a std facade and a shared vocabulary
@@ -572,7 +574,7 @@ Write the scalar logic once, and every shape gets it, including user types that 
 impl<T: Update<P>, P: Clone> Update<P> for [T] {
     fn update(&mut self, dt: P) { for value in self.iter_mut() { value.update(dt.clone()); } }
 }
-impl<T: Drawable> Drawable for Option<T> { /* draws only if Some */ }
+impl<D, T: Drawable<D>> Drawable<D> for Option<T> { /* draws only if Some */ }
 
 // hexga_asset: HotReload and AutoSave exist for one Asset<T>, for all AssetsOfType<T>, and for all Assets.
 self.enemies.update(dt);
@@ -1028,10 +1030,8 @@ Thread-local, so parallel tests and threads don't see each other's context.
 **What.** The convenient method uses the singleton. Another method takes the target explicitly.
 
 ```rust
-pub trait Drawable {
-    fn draw(&mut self) { self.draw_in(&mut Draw) }                       // easy
-    fn draw_in<D: ImmediateRendering>(&mut self, drawer: &mut D);      // explicit, what you implement
-}
+pub trait Drawable<D> { fn draw_in(&self, drawer: &mut D); }              // explicit, what you implement
+pub trait DrawableExt: Drawable<Draw> { fn draw(&self) { Draw.draw(self); } } // easy
 // The same for files: `save("a.ron")` uses `Fs`, but `save_to_writer(..)` / `save_to_bytes()` don't need it.
 ```
 

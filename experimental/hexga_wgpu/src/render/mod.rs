@@ -21,6 +21,9 @@ pub use pixel::*;
 mod gpu_image;
 pub use gpu_image::*;
 
+mod draw;
+pub use draw::*;
+
 pub mod prelude {
     pub use super::sampler::{Sampler, SamplerAddress, SamplerFilter};
     pub use super::gpu_image::GpuImage;
@@ -32,6 +35,7 @@ pub mod prelude {
 }
 
 pub mod traits {
+    pub use super::draw::AsTexture;
     pub use super::gpu_image::GetGpuTexture;
     pub use super::pixel::{GpuPixel, GpuTexel};
     pub use super::sampler::{SamplerAddressExt, SamplerFilterExt};

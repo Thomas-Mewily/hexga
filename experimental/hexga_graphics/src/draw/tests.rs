@@ -1,7 +1,7 @@
 use super::*;
 
 /// The position and the color of the vertices drawn by `drawable`.
-fn vertices(builder: &mut ImmediateRenderBuilder, drawable: impl Drawable) -> Vec<(Vec2, Color)> {
+fn vertices(builder: &mut ImmediateRenderBuilder, drawable: impl Drawable<ImmediateRenderBuilder>) -> Vec<(Vec2, Color)> {
     let before = builder.render.geometry.vertices().len();
     drawable.draw_in(builder);
     builder.render.geometry.vertices()[before..].iter().map(|vertex| (vec2(vertex.pos.x, vertex.pos.y), vertex.color)).collect()
@@ -74,7 +74,7 @@ fn the_color_mix_changes_the_drawn_color_and_not_the_wished_one() {
     let rect = rect2(0., 0., 1., 1.);
     let red = |alpha: float| Color::rgba(1., 0., 0., alpha);
     #[track_caller]
-    fn assert_drawn(pen: &mut ImmediateRenderBuilder, drawable: impl Drawable, expected: Color) {
+    fn assert_drawn(pen: &mut ImmediateRenderBuilder, drawable: impl Drawable<ImmediateRenderBuilder>, expected: Color) {
         for (_, color) in vertices(pen, drawable) {
             let near = |a: float, b: float| (a - b).abs() < 1e-4;
             assert!(near(color.r, expected.r) && near(color.g, expected.g) && near(color.b, expected.b) && near(color.a, expected.a), "{color:?} instead of {expected:?}");
@@ -97,7 +97,7 @@ fn the_color_mix_changes_the_drawn_color_and_not_the_wished_one() {
         // Applied once to every shape, with or without its own color.
         assert_drawn(pen, rect.with_color(Color::RED).with_opacity(0.5), red(0.25));
         assert_drawn(pen, DrawOutline::new(rect).with_thickness(0.1).with_color(Color::RED), red(0.5));
-        assert_drawn(pen, DrawTriangle::new(vec2(0., 0.), vec2(1., 0.), vec2(0., 1.), Color::RED), red(0.5));
+        assert_drawn(pen, DrawTriangle::new(vec2(0., 0.), vec2(1., 0.), vec2(0., 1.)).with_color(Color::RED), red(0.5));
         assert_drawn(pen, DashedLine::new(Segment2::new(vec2(0., 0.), vec2(1., 0.))), red(0.5));
         assert_drawn(pen, DrawTransformed::new(Mat3::IDENTITY, rect), red(0.5));
 
@@ -190,7 +190,7 @@ fn an_outline_is_centered_on_the_edges_with_sharp_corners() {
 fn a_polygon_is_visible_whatever_its_winding() {
     let mut builder = ImmediateRenderBuilder::default();
     let [a, b, c] = [vec2(0., 0.), vec2(1., 0.), vec2(0., 1.)];
-    Drawable::draw_in(&(Triangle::<Vec2>::new(a, b, c), DrawTriangle::new(a, c, b, Color::RED)), &mut builder);
+    Drawable::draw_in(&(Triangle::<Vec2>::new(a, b, c), DrawTriangle::new(a, c, b).with_color(Color::RED)), &mut builder);
     let vertices = builder.render.geometry.vertices();
     for triangle in builder.render.geometry.indices().chunks(3) {
         let [a, b, c] = [0, 1, 2].map(|i| vertices[triangle[i] as usize].pos);
@@ -340,4 +340,16 @@ fn a_nan_can_be_duplicated() {
     let mut builder: ImmediateRenderBuilder = ImmediateRenderBuilder::default();
     builder.push(LineThickness(float::NAN));
     assert!(Dup::<LineThickness<float>>::dup(&mut builder));
+}
+
+#[test]
+fn a_line_has_the_current_thickness_or_its_own() {
+    let mut builder = ImmediateRenderBuilder::default();
+    let line = DrawLine::new(vec2(0., 0.), vec2(1., 0.));
+    builder.set_thickness(0.5);
+    assert_near(bounds(&vertices(&mut builder, line)), [0., -0.25, 1., 0.25]);
+    let red = vertices(&mut builder, line.with_thickness(0.2).with_color(Color::RED));
+    assert_near(bounds(&red), [0., -0.1, 1., 0.1]);
+    assert!(red.iter().all(|(_, color)| *color == Color::RED));
+    assert_eq!(builder.thickness(), 0.5);
 }

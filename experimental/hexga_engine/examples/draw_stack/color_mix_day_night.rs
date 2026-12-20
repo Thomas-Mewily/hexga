@@ -42,7 +42,7 @@ fn draw_landscape() {
         DrawCircle::new(vec2(x, y + 1.2), 0.65).with_color(Color::rgb(0.05, 0.3, 0.05)).draw();
     }
     rect2(6., 2.2, 3., 1.8).with_color(Color::rgb(0.75, 0.55, 0.35)).draw();
-    DrawTriangle::new(vec2(5.6, 4.), vec2(9.4, 4.), vec2(7.5, 5.4), Color::rgb(0.6, 0.08, 0.05)).draw();
+    DrawTriangle::new(vec2(5.6, 4.), vec2(9.4, 4.), vec2(7.5, 5.4)).with_color(Color::rgb(0.6, 0.08, 0.05)).draw();
 }
 
 /// `night`: how bright they are.

@@ -56,6 +56,27 @@ impl<'a, T, const N: usize> IntoIterator for &'a mut Geometry<T, N> {
 pub type Edge<P> = Geometry<P, 2>;
 /// Three values in winding order, such as positions, mesh vertices, or indices.
 pub type Triangle<P> = Geometry<P, 3>;
+impl<T> Triangle<Vector3<T>>
+where
+    T: Float,
+{
+    /// The direction the triangle faces, with a length of one: the side from which its points are counterclockwise. Zero if
+    /// the triangle is flat.
+    ///
+    /// ```rust
+    /// use hexga_math::prelude::*;
+    /// let triangle = Triangle::new(vec3(0., 0., 0.), vec3(2., 0., 0.), vec3(0., 2., 0.));
+    /// assert_eq!(triangle.normal(), vec3(0., 0., 1.));
+    ///
+    /// let flat = Triangle::new(vec3(0., 0., 0.), vec3(1., 0., 0.), vec3(2., 0., 0.));
+    /// assert_eq!(flat.normal(), Vec3::ZERO);
+    /// ```
+    #[inline]
+    pub fn normal(self) -> Vector3<T> {
+        let [a, b, c] = self.points;
+        (b - a).cross(c - a).normalized()
+    }
+}
 /// Four values in winding order.
 pub type Face<P> = Geometry<P, 4>;
 impl<T> Geometry<T, 4> {

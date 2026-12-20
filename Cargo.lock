@@ -1496,6 +1496,20 @@ name = "hexga_core_utils"
 version = "0.0.14-beta.0"
 
 [[package]]
+name = "hexga_draw"
+version = "0.0.14-beta.0"
+dependencies = [
+ "hexga_animation",
+ "hexga_asset",
+ "hexga_core",
+ "hexga_encoding",
+ "hexga_image",
+ "hexga_math",
+ "hexga_time",
+ "serde",
+]
+
+[[package]]
 name = "hexga_easing"
 version = "0.0.14-beta.0"
 dependencies = [
@@ -1620,6 +1634,7 @@ version = "0.0.14-beta.0"
 dependencies = [
  "ab_glyph",
  "hexga",
+ "hexga_draw",
  "hexga_graphics_macro",
  "hexga_wgpu",
  "serde",
@@ -1820,6 +1835,7 @@ name = "hexga_wgpu"
 version = "0.0.14-beta.0"
 dependencies = [
  "hexga",
+ "hexga_draw",
  "serde",
  "wgpu",
 ]

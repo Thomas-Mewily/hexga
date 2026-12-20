@@ -15,12 +15,13 @@ type GraphicsGuard = <SingletonOptionMutex<Graphics> as GuardedMut<Graphics>>::G
 
 thread_local! {
     /// The graphics locked by the [`Draw::batch`] running on this thread: the [`Draw`] calls of this thread use them.
+    /// It's much read it to query this than to lock a mutex for each operation.
     static BATCH: RefCell<Option<GraphicsGuard>> = const { RefCell::new(None) };
 }
 
 impl Draw {
     /// Draws a value using the current immediate renderer, in a [`Self::batch`]: the graphics are locked once.
-    pub fn draw<D: Drawable + ?Sized>(&mut self, drawable: &D) {
+    pub fn draw<T: Drawable<Draw> + ?Sized>(&mut self, drawable: &T) {
         self.batch(|draw| drawable.draw_in(draw));
     }
 
@@ -82,20 +83,36 @@ impl MeshExtend for Draw {
     }
 }
 
-impl MeshExtendTextured for Draw {
+impl Drawer for Draw {
+    type Texture = TextureSampled;
+    type Sampler = Option<Sampler>;
+    type Shader = ShaderState;
+    type Mesh = GMesh;
+    type Font = Font;
+
     #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         Self::with(|g| g.geometry_indexed_with_textures(textures, vertex, index))
     }
-}
-
-impl MeshRenderer for Draw {
     #[inline]
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
         Self::with(|g| {
             g.draw_mesh(mesh);
         });
         self
+    }
+}
+impl<T> DrawStack<T> for Draw
+where
+    Graphics: DrawStack<T>,
+    Self: Push<T, Output = ()> + Pop<T> + Dup<T>,
+{
+    #[inline]
+    fn update_current<F>(&mut self, f: F) -> T
+    where
+        F: FnOnce(&T) -> T,
+    {
+        Self::with(|g| g.update_current(f))
     }
 }
 

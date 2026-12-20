@@ -3,11 +3,7 @@ use super::*;
 mod mesh_builder;
 pub use mesh_builder::*;
 
-mod extend;
-pub use extend::*;
-
-mod mesh_geometry;
-pub use mesh_geometry::*;
+pub use hexga_draw::mesh::*;
 
 mod gmesh;
 pub use gmesh::*;
@@ -23,5 +19,5 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::extend::*;
+    pub use hexga_draw::mesh::{MeshExtend, MeshExtendTriangle};
 }

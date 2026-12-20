@@ -10,7 +10,7 @@ use super::*;
 pub struct DrawStats {
     /// The draw calls, the clears of a target included.
     pub draw_calls: usize,
-    /// The draw calls of a retained mesh (see [`MeshRenderer::draw_mesh`]).
+    /// The draw calls of a retained mesh (see [`Drawer::draw_mesh`]).
     pub mesh_draws: usize,
     /// The clears of a target (see [`ClearRenderTarget::clear_target`]).
     pub clears: usize,

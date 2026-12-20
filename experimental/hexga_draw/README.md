@@ -1,0 +1,49 @@
+🚧 **Warning: Experimental Crate!** 🚧
+
+This crate is currently in **beta** and **experimental**.
+It is subject to **breaking changes** in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.
+
+## HexGa Draw
+
+What can be drawn, and what it is drawn with. There is no rendering api in this crate: `hexga_graphics` (based on wgpu) is one.
+
+- `Drawable<D>`: something that draws itself with the drawer `D`. The shapes of `hexga_math`, and the collections, the pointers and the tuples of drawables.
+- `Drawer`: what draws them. It chooses its own types: `Drawer::Texture`, `Sampler`, `Shader`, `Mesh` and `Font`.
+- `DrawState`: the color, the thickness, the matrix... of what is drawn: `DrawWith::new(Color::RED, rect)`.
+
+```rust
+use hexga_draw::prelude::*;
+use hexga_image::prelude::*;
+use hexga_math::prelude::*;
+
+/// A house: it can be drawn with any drawer.
+struct House {
+    pos: Vec2,
+}
+impl<D: Drawer> Drawable<D> for House {
+    fn draw_in(&self, drawer: &mut D) {
+        let walls = Rect2::new(self.pos, vec2(2., 1.));
+        let roof = Triangle::new(self.pos + vec2(0., 1.), self.pos + vec2(2., 1.), self.pos + vec2(1., 2.));
+        (Color::WHITE, walls, DrawWith::new(Color::RED, roof)).draw_in(drawer);
+    }
+}
+```
+
+## The types of a rendering api
+
+A rendering api implements `Drawer`, and `Drawable` for its own types, with the drawers that have them:
+
+```rust,ignore
+impl<D: Drawer<Texture = MyTexture>> Drawable<D> for MyTexture { .. }
+```
+
+A type that draws itself with a texture asks for the same. With `hexga_graphics`, `GraphicsDrawer` is the bound with all its types.
+
+## Features
+
+What is drawn from the other hexga crates. They are off by default, enable the ones you need or `hexga_all` for all of them (like `hexga_graphics`):
+
+- `hexga_asset`: `Asset` and `File`.
+- `hexga_animation`: `Animation`.
+- `hexga_time`: `DashedLine`, whose dashes move.
