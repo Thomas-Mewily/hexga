@@ -63,12 +63,12 @@ impl EffectStack {
                 let _focus = Draw.focus(world);
                 let blend = Draw.blend_mode();
                 Draw.set_blend_mode(BlendMode::Opaque);
-                Draw.shader_fn((*effect).clone(), || world.with_texture(source).draw());
+                Draw.scope_shader_fn((*effect).clone(), |_| world.with_texture(source).draw());
                 Draw.set_blend_mode(blend);
             });
             source = Texture::from(target);
         }
-        Draw.shader_fn((*last).clone(), || rect.with_texture(source).draw());
+        Draw.scope_shader_fn((*last).clone(), |_| rect.with_texture(source).draw());
     }
 }
 

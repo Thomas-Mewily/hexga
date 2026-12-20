@@ -8,6 +8,21 @@ Use it at your own risk, and keep in mind that the API may change in future vers
 
 Rendering abstraction on top of wgpu.
 
+## Draw stacks
+
+The matrix, viewport, scissor, sampler, shader, color, line thickness and font of the next draws are each on a stack, with the same methods.
+For the color: `push_color`, `pop_color`, `dup_color`, `set_color`, `scope_color` (a guard, popped when dropped)
+and `scope_color_fn` (popped after a function). See `DrawStackExt` for the whole list.
+
+```rust,ignore
+{
+    let _red = Draw.scope_color(Color::RED);
+    Draw.circle(vec2(0., 0.), 0.5); // red
+} // popped here
+
+Draw.scope_color_fn(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
+```
+
 ## Rust syntax fragment shaders
 
 `wgsl!` translates a small Rust-like fragment function into WGSL for `Shader::wgsl`:

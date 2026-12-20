@@ -18,7 +18,7 @@ async fn main() {
 
             // Half of the rock, moving: the circle rolls. The repeating sampler wraps it around.
             let uv = Rect2::new(vec2(time * 0.1, 0.), vec2(0.5, 0.5));
-            Draw.with_sampler(Sampler::LINEAR.with_address(SamplerAddress::Repeat), |_| {
+            Draw.scope_sampler_fn(Sampler::LINEAR.with_address(SamplerAddress::Repeat), |_| {
                 DrawCircle::new(vec2(11., 6.), 2.).with_texture(DrawTexture::new(&rock).with_uv(uv)).draw();
             });
 

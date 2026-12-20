@@ -58,7 +58,7 @@ async fn main() {
             let focused = Draw.focus_in(viewport, rect2(0., 0., 16., 9.));
             focused.got.with(Color::rgb(0.02, 0.02, 0.03)).draw();
             let quad = focused.expected.expand(-0.15).with_texture(Texture::from(&scene));
-            let _effect = Draw.shader_scope(grade);
+            let _effect = Draw.scope_shader(grade);
             quad.draw();
         }
     }

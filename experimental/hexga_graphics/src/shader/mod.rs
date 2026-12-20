@@ -109,32 +109,26 @@ impl From<Option<Shader>> for ShaderState {
     }
 }
 
-pub trait ShaderStackPush: Push<ShaderState> {
-    /// A [`Shader`], an `Option<Shader>`, a [`ShaderState`] or an effect (see [`IShaderEffect`]).
-    fn push_shader(&mut self, shader: impl Into<ShaderState>) -> Self::Output {
-        Push::push(self, shader.into())
+stack_extension! {
+    /// The stack of the shader and of its parameters (see [`SetOptionalShader`]).
+    /// 
+    /// It takes a [`Shader`], an `Option<Shader>`, a [`ShaderState`] or an effect ([`Vignette`], [`Bloom`]... see [`IShaderEffect`]).
+    /// 
+    /// ```ignore
+    /// {
+    ///     let _effect = Draw.scope_shader(Vignette { strength: 0.8, ..___() });
+    ///     rect.with_texture(Texture::from(&scene)).draw();
+    /// } // The previous shader is back.
+    /// ```
+    pub stack(ShaderState) {
+        ShaderStackPush::push_shader(shader: impl Into<ShaderState> => shader.into());
+        ShaderStackDup::dup_shader;
+        ShaderStackPop::pop_shader -> ShaderState;
+        ShaderStackScope::{scope_shader, scope_shader_fn};
+        ShaderStackExtension;
     }
 }
-impl<T> ShaderStackPush for T where T: Push<ShaderState> {}
 
-pub trait ShaderStackDup: Dup<ShaderState> {
-    fn dup_shader(&mut self) -> bool {
-        self.dup()
-    }
-}
-impl<T> ShaderStackDup for T where T: Dup<ShaderState> {}
-
-pub trait ShaderStackPop: Pop<ShaderState> {
-    /// The removed shader, `None` when the stack has only its first one.
-    fn pop_shader(&mut self) -> Option<ShaderState> {
-        Pop::pop(self)
-    }
-}
-impl<T> ShaderStackPop for T where T: Pop<ShaderState> {}
-
-/// The stack of the shader and of its parameters (see [`SetOptionalShader`]).
-pub trait ShaderStackExtension: ShaderStackPush + ShaderStackDup + ShaderStackPop {}
-impl<T> ShaderStackExtension for T where T: ShaderStackPush + ShaderStackDup + ShaderStackPop {}
 pub trait SetOptionalShader {
     fn set_shader(&mut self, shader: impl Into<Option<Shader>>) -> &mut Self;
     /// `param(0)` to `param(5)` in the shader.

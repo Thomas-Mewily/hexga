@@ -9,36 +9,21 @@ pub trait SetScissor {
     fn set_scissor(&mut self, scissor: Scissor) -> &mut Self;
 }
 
-pub trait ScissorStackPush: Push<Scissor> {
-    fn push_scissor(&mut self, scissor: Scissor) -> Self::Output {
-        Push::push(self, scissor)
+stack_extension! {
+    /// The stack of the scissor of the next draw calls.
+    pub stack(Scissor) {
+        ScissorStackPush::push_scissor(scissor: Scissor => scissor);
+        ScissorStackDup::dup_scissor;
+        ScissorStackPop::pop_scissor -> Scissor;
+        ScissorStackScope::{scope_scissor, scope_scissor_fn};
+        ScissorStackExtension;
     }
 }
-
-impl<T> ScissorStackPush for T where T: Push<Scissor> {}
-
-pub trait ScissorStackDup: Dup<Scissor> {
-    fn dup_scissor(&mut self) -> bool {
-        self.dup()
-    }
-}
-impl<T> ScissorStackDup for T where T: Dup<Scissor> {}
-
-pub trait ScissorStackPop: Pop<Scissor> {
-    fn pop_scissor(&mut self) -> Option<Scissor> {
-        Pop::pop(self)
-    }
-}
-
-impl<T> ScissorStackPop for T where T: Pop<Scissor> {}
-
-pub trait ScissorStackExtension: ScissorStackPush + ScissorStackDup + ScissorStackPop {}
-impl<T> ScissorStackExtension for T where T: ScissorStackPush + ScissorStackDup + ScissorStackPop {}
 
 pub mod prelude {
     pub use super::Scissor;
     pub use super::traits::*;
 }
 pub mod traits {
-    pub use super::{GetScissor, ScissorStackDup, ScissorStackExtension, ScissorStackPop, ScissorStackPush, SetScissor};
+    pub use super::{GetScissor, ScissorStackDup, ScissorStackExtension, ScissorStackPop, ScissorStackPush, ScissorStackScope, SetScissor};
 }

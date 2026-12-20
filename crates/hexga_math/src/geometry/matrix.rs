@@ -6,7 +6,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{MatrixStackDup, MatrixStackExt, MatrixStackPop, MatrixStackPush};
+    pub use super::{MatrixStackDup, MatrixStackExt, MatrixStackPop, MatrixStackPush, MatrixStackScope};
 }
 
 /// 1x1 matrix
@@ -1364,32 +1364,16 @@ impl<T> Matrix4<T> {
     }
 }
 
-pub trait MatrixStackPush<F = float, const N: usize = 4>: Push<MatrixSquare<F, N>> {
-    fn push_matrix(&mut self, matrix: MatrixSquare<F, N>) -> Self::Output {
-        Push::push(self, matrix)
+stack_extension! {
+    /// The stack of the matrix of the next draw calls.
+    pub stack<F = float; const N: usize = 4>(MatrixSquare<F, N>) {
+        MatrixStackPush::push_matrix(matrix: MatrixSquare<F, N> => matrix);
+        MatrixStackDup::dup_matrix;
+        MatrixStackPop::pop_matrix -> MatrixSquare<F, N>;
+        MatrixStackScope::{scope_matrix, scope_matrix_fn};
+        MatrixStackExt;
     }
 }
-
-impl<T, F, const N: usize> MatrixStackPush<F, N> for T where T: Push<MatrixSquare<F, N>> {}
-
-pub trait MatrixStackDup<F = float, const N: usize = 4>: Dup<MatrixSquare<F, N>> {
-    fn dup_matrix(&mut self) -> bool {
-        self.dup()
-    }
-}
-
-impl<T, F, const N: usize> MatrixStackDup<F, N> for T where T: Dup<MatrixSquare<F, N>> {}
-
-pub trait MatrixStackPop<F = float, const N: usize = 4>: Pop<MatrixSquare<F, N>> {
-    fn pop_matrix(&mut self) -> Option<MatrixSquare<F, N>> {
-        Pop::pop(self)
-    }
-}
-
-impl<T, F, const N: usize> MatrixStackPop<F, N> for T where T: Pop<MatrixSquare<F, N>> {}
-
-pub trait MatrixStackExt<F = float, const N: usize = 4>: MatrixStackPush<F, N> + MatrixStackDup<F, N> + MatrixStackPop<F, N> {}
-impl<T, F, const N: usize> MatrixStackExt<F, N> for T where T: MatrixStackPush<F, N> + MatrixStackDup<F, N> + MatrixStackPop<F, N> {}
 
 #[cfg(test)]
 mod test_matrix {

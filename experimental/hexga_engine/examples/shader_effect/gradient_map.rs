@@ -57,7 +57,7 @@ async fn main() {
             focused.got.with(Color::rgb(0.02, 0.02, 0.03)).draw();
             let map = if Input.is_down(KeyCode::Space) { GradientMap::default() } else { map };
             let quad = focused.expected.expand(-0.15).with_texture(Texture::from(&scene));
-            let _effect = Draw.shader_scope(map);
+            let _effect = Draw.scope_shader(map);
             quad.draw();
         }
     }

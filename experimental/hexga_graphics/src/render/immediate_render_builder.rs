@@ -28,6 +28,7 @@ struct DrawStacks<F: Float> {
     sampler: NonEmptyStack<Option<Sampler>>,
     shader: NonEmptyStack<ShaderState>,
     /// The color and the thickness of the next shapes: they don't change the draw call.
+    /// TODO: make a policy about how to mix the push color with the prev one (ex: additive)
     color: NonEmptyStack<Color>,
     thickness: NonEmptyStack<LineThickness<F>>,
     /// The font of the next texts: it doesn't change the draw call.

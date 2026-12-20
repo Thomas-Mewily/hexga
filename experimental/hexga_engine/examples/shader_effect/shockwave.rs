@@ -92,7 +92,7 @@ async fn main() {
                     // The world of the scene: 16 by 9, like the target, so it fills it.
                     let world = rect2(0., 0., 16., 9.);
                     let _focus = Draw.focus(world);
-                    Draw.shader_fn(wave.effect(time), || world.with_texture(bent).draw());
+                    Draw.scope_shader_fn(wave.effect(time), |_| world.with_texture(bent).draw());
                 });
                 bent = Texture::from(target);
             }

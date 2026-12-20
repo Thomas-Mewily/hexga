@@ -7,7 +7,7 @@ pub use identity::{Identity, identity};
 mod double_deref;
 pub use double_deref::*;
 
-mod scope;
+pub mod scope;
 pub use scope::*;
 
 mod on_wasm;
@@ -23,7 +23,8 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{Enable, EnableExt, Scope, ScopeWith, SetEnable, SetEnableExt};
+    pub use super::{Enable, EnableExt, SetEnable, SetEnableExt};
+    pub use super::scope::traits::*;
 }
 mod zst;
 

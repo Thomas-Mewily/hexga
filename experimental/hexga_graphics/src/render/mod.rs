@@ -77,7 +77,7 @@ pub mod traits {
 
         shader::{
             ClearRenderTarget, GetOptionalShader, GetRenderTarget, IShaderEffect, SetOptionalShader, SetRenderTarget, ShaderLanguageExt, ShaderStackDup, ShaderStackExtension,
-            ShaderStackPop, ShaderStackPush,
+            ShaderStackPop, ShaderStackPush, ShaderStackScope,
         },
     };
 }
@@ -346,6 +346,60 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 
 /// Every stack of an immediate renderer. The last value of each one is the current one, used by the next draws:
 /// pushing a value makes it the current one, and popping it restores the previous one.
+///
+/// # The stacks
+///
+/// | Stack | Value | Current | Replace | Push | Pop | Duplicate | Guard | Function | New draw call |
+/// |---|---|---|---|---|---|---|---|---|---|
+/// | Matrix | [`Matrix<F, 4, 4>`](Matrix) | `matrix()` | `set_matrix` | `push_matrix` | `pop_matrix` | `dup_matrix` | `scope_matrix` | `scope_matrix_fn` | yes |
+/// | Viewport | [`Viewport`] | `viewport()` | `set_viewport` | `push_viewport` | `pop_viewport` | `dup_viewport` | `scope_viewport` | `scope_viewport_fn` | yes |
+/// | Scissor | [`Scissor`] | `scissor()` | `set_scissor` | `push_scissor` | `pop_scissor` | `dup_scissor` | `scope_scissor` | `scope_scissor_fn` | yes |
+/// | Sampler | [`Option<Sampler>`](Sampler) | `sampler()` | `set_sampler` | `push_sampler` | `pop_sampler` | `dup_sampler` | `scope_sampler` | `scope_sampler_fn` | yes |
+/// | Shader, with its parameters | [`ShaderState`] | `shader()` | `set_shader` | `push_shader` | `pop_shader` | `dup_shader` | `scope_shader` | `scope_shader_fn` | yes |
+/// | Color | [`Color`] | `color()` | `set_color` | `push_color` | `pop_color` | `dup_color` | `scope_color` | `scope_color_fn` | no |
+/// | Line thickness | [`LineThickness`] | `thickness()` | `set_thickness` | `push_thickness` | `pop_thickness` | `dup_thickness` | `scope_thickness` | `scope_thickness_fn` | no |
+/// | Font | [`Font`] | `font()` | `set_font` | `push_font` | `pop_font` | `dup_font` | `scope_font` | `scope_font_fn` | no |
+///
+/// New draw call: changing the value may split the draw call in two. The color, the thickness and the font don't, so they are
+/// cheap to change for each shape.
+///
+/// # The methods
+///
+/// For the color, the same for every stack:
+///
+/// - `push_color(color)`: the color becomes the current one, until it is popped.
+/// - `pop_color()`: removes the current color and returns it. The first value of a stack is never removed: `None`.
+/// - `dup_color()`: pushes a copy of the current color, to change it with `set_color` and pop it after.
+/// - `set_color(color)`: replaces the current color, without pushing.
+/// - `scope_color(color)`: pushes the color, popped when the returned guard is dropped. The guard derefs to the renderer.
+/// - `scope_color_fn(color, |pen| ..)`: pushes the color during the function.
+///
+/// Prefer the scopes: they always pop, even after a `return`, a `?` or a panic.
+///
+/// ```ignore
+/// // Pushed and popped by hand
+/// Draw.push_color(Color::RED);
+/// Draw.circle(vec2(0., 0.), 0.5); // red
+/// Draw.pop_color();
+///
+/// // With a guard
+/// {
+///     let _red = Draw.scope_color(Color::RED);
+///     let _moved = Draw.scope_matrix(Draw.matrix() * local);
+///     Draw.circle(vec2(0., 0.), 0.5); // red, and moved
+/// } // both are popped here
+///
+/// // With a function
+/// Draw.scope_color_fn(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
+/// ```
+///
+/// The value gives the stack, so the general traits also work on any of them: [`Push`], [`Pop`], [`Dup`] and `ScopeWith`
+/// (ex: `Draw.push(Color::RED)`, `Draw.scope_with(&Color::RED)`).
+///
+/// # Not on a stack
+///
+/// The textures ([`ImmediateRendering::with_texture`]), the render target ([`ImmediateRendering::with_render_target`]) and the
+/// [`RenderState`] (blend mode, depth test, cull mode: [`SetRenderState`]).
 pub trait DrawStackExt<F: Float = float>:
     MatrixStackExt<F>
     + ViewportStackExtension<F>
@@ -376,15 +430,6 @@ impl<T, F: Float> DrawStackExt<F> for T where
 /// [`SetOptionalSampler::set_sampler`] overrides the texture's sampler for subsequent draw calls.
 /// Passing `None` restores the use of each texture's sampler. The engine resets draw state each frame.
 pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N> + GetDrawParam<F> + SetDrawParam<F> {
-    /// Draws with the sampler override inside `f`, then restores the previous override.
-    fn with_sampler<O>(&mut self, sampler: impl Into<Option<Sampler>>, f: impl FnOnce(&mut Self) -> O) -> O {
-        let previous = self.sampler();
-        self.set_sampler(sampler);
-        let output = f(self);
-        self.set_sampler(previous);
-        output
-    }
-
     /// Draws with the texture inside `f`, then restores the previous texture.
     ///
     /// ```ignore
@@ -624,7 +669,7 @@ mod tests {
         assert_eq!((builder.color(), builder.thickness()), (Color::RED, 0.5));
 
         builder.set_color(Color::BLUE);
-        builder.with_color(Color::GREEN, |b| assert_eq!(b.color(), Color::GREEN));
+        builder.scope_color_fn(Color::GREEN, |b| assert_eq!(b.color(), Color::GREEN));
         // A guard pops when dropped, and derefs to the builder.
         {
             let mut pen = builder.scope_color(Color::YELLOW);
@@ -634,6 +679,10 @@ mod tests {
         }
         // The same with a function: any stack.
         hexga::log::ScopeWith::scope_fn_with(&mut builder, Color::CYAN, |pen| assert_eq!(pen.color(), Color::CYAN));
+        builder.scope_color_fn(Color::CYAN, |pen| assert_eq!(pen.color(), Color::CYAN));
+        let scissor = builder.scissor();
+        builder.scope_scissor_fn(Rect2i::new(vector2(1, 2), vector2(3, 4)), |pen| assert_eq!(pen.scissor(), Rect2i::new(vector2(1, 2), vector2(3, 4))));
+        assert_eq!(builder.scissor(), scissor);
         assert_eq!((builder.color(), builder.thickness()), (Color::BLUE, 0.5));
         assert_eq!(builder.pop_color(), Some(Color::BLUE));
         assert_eq!(builder.pop_thickness(), Some(0.5));

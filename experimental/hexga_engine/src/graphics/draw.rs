@@ -18,35 +18,7 @@ thread_local! {
     static BATCH: RefCell<Option<GraphicsGuard>> = const { RefCell::new(None) };
 }
 
-/// Scoped stacks: the guard holds `Draw` itself (no borrow), so `let _red = Draw.scope_color(Color::RED);` lives until
-/// the end of the block.
 impl Draw {
-    /// Pushes a color until the guard is dropped. With a function instead: [`SetDrawColor::with_color`].
-    ///
-    /// ```ignore
-    /// {
-    ///     let _red = Draw.scope_color(Color::RED);
-    ///     Draw.circle(vec2(0., 0.), 0.5); // red
-    /// } // popped here
-    /// ```
-    #[must_use = "the color is popped when the guard is dropped"]
-    pub fn scope_color(self, color: Color) -> ScopePush<Draw, Draw, Color> {
-        ScopePush::new(self, color)
-    }
-    /// Pushes a thickness until the guard is dropped.
-    #[must_use = "the thickness is popped when the guard is dropped"]
-    pub fn scope_thickness(self, thickness: float) -> ScopePush<Draw, Draw, LineThickness> {
-        ScopePush::new(self, LineThickness(thickness))
-    }
-    /// Pushes a value of any stack (a matrix, a sampler, a font...) until the guard is dropped.
-    #[must_use = "the value is popped when the guard is dropped"]
-    pub fn push_scope<T>(self, value: T) -> ScopePush<Draw, Draw, T>
-    where
-        Graphics: Push<T> + Pop<T>,
-    {
-        ScopePush::new(self, value)
-    }
-
     /// Draws a value using the current immediate renderer, in a [`Self::batch`]: the graphics are locked once.
     pub fn draw<D: Drawable + ?Sized>(&mut self, drawable: &D) {
         self.batch(|draw| drawable.draw_in(draw));
@@ -462,7 +434,10 @@ impl SetRenderState for Draw {
 }
 
 /// Pushes a value of a stack (a color, a matrix, a [`LineThickness`]...) for the scope:
-/// `Draw.scope_fn_with(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5))`, or with a guard: [`Draw::push_scope`].
+/// `Draw.scope_fn_with(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5))`, or with a guard: `let _red = Draw.scope_with(&Color::RED);`.
+///
+/// The guard holds `Draw` itself (no borrow), so it can live until the end of the block. It is also the one of
+/// `Draw.scope_color(Color::RED)` (see [`ColorStackScope`]), `Draw.scope_matrix(..)`...
 impl<T: Clone> hexga_profiler::traits::ScopeWith<T> for Draw
 where
     Graphics: Push<T> + Pop<T>,

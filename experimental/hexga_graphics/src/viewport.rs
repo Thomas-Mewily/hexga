@@ -94,37 +94,21 @@ impl<F: Float> SetViewport<F> for DrawParam<F> {
     }
 }
 
-pub trait ViewportStackPush<F: Float = float>: Push<Viewport<F>> {
-    fn push_viewport(&mut self, viewport: Viewport<F>) -> Self::Output {
-        Push::push(self, viewport)
+stack_extension! {
+    /// The stack of the viewport of the next draw calls.
+    pub stack<F: Float = float>(Viewport<F>) {
+        ViewportStackPush::push_viewport(viewport: Viewport<F> => viewport);
+        ViewportStackDup::dup_viewport;
+        ViewportStackPop::pop_viewport -> Viewport<F>;
+        ViewportStackScope::{scope_viewport, scope_viewport_fn};
+        ViewportStackExtension;
     }
 }
-
-impl<T, F: Float> ViewportStackPush<F> for T where T: Push<Viewport<F>> {}
-
-pub trait ViewportStackDup<F: Float = float>: Dup<Viewport<F>> {
-    fn dup_viewport(&mut self) -> bool {
-        self.dup()
-    }
-}
-
-impl<T, F: Float> ViewportStackDup<F> for T where T: Dup<Viewport<F>> {}
-
-pub trait ViewportStackPop<F: Float = float>: Pop<Viewport<F>> {
-    fn pop_viewport(&mut self) -> Option<Viewport<F>> {
-        Pop::pop(self)
-    }
-}
-
-impl<T, F: Float> ViewportStackPop<F> for T where T: Pop<Viewport<F>> {}
-
-pub trait ViewportStackExtension<F: Float = float>: ViewportStackPush<F> + ViewportStackDup<F> + ViewportStackPop<F> {}
-impl<T, F: Float> ViewportStackExtension<F> for T where T: ViewportStackPush<F> + ViewportStackDup<F> + ViewportStackPop<F> {}
 
 pub mod prelude {
     pub use super::Viewport;
     pub use super::traits::*;
 }
 pub mod traits {
-    pub use super::{GetViewport, SetViewport, ViewportStackDup, ViewportStackExtension, ViewportStackPop, ViewportStackPush};
+    pub use super::{GetViewport, SetViewport, ViewportStackDup, ViewportStackExtension, ViewportStackPop, ViewportStackPush, ViewportStackScope};
 }

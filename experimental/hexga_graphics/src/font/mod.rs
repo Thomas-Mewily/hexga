@@ -150,45 +150,18 @@ pub trait GetFont {
 pub trait SetFont {
     /// Replaces the current font (the last one of the stack).
     fn set_font(&mut self, font: Font) -> &mut Self;
-
-    /// Draws with the font inside `f`, then restores the previous one.
-    fn with_font<O>(&mut self, font: Font, f: impl FnOnce(&mut Self) -> O) -> O
-    where
-        Self: GetFont,
-    {
-        let previous = self.font();
-        self.set_font(font);
-        let output = f(self);
-        self.set_font(previous);
-        output
-    }
 }
 
-/// The font stack: `Draw.push_font(font)`, then `Draw.pop_font()`. Changing the font never splits a draw call.
-pub trait FontStackPush: Push<Font> {
-    fn push_font(&mut self, font: Font) -> Self::Output {
-        Push::push(self, font)
+stack_extension! {
+    /// The stack of the font of the next texts: `Draw.push_font(font)`, then `Draw.pop_font()`. Changing the font never splits a draw call.
+    pub stack(Font) {
+        FontStackPush::push_font(font: Font => font);
+        FontStackDup::dup_font;
+        FontStackPop::pop_font -> Font;
+        FontStackScope::{scope_font, scope_font_fn};
+        FontStackExtension;
     }
 }
-impl<T> FontStackPush for T where T: Push<Font> {}
-
-pub trait FontStackDup: Dup<Font> {
-    fn dup_font(&mut self) -> bool {
-        self.dup()
-    }
-}
-impl<T> FontStackDup for T where T: Dup<Font> {}
-
-pub trait FontStackPop: Pop<Font> {
-    /// The removed font, `None` when the stack has only its first one.
-    fn pop_font(&mut self) -> Option<Font> {
-        Pop::pop(self)
-    }
-}
-impl<T> FontStackPop for T where T: Pop<Font> {}
-
-pub trait FontStackExtension: FontStackPush + FontStackDup + FontStackPop {}
-impl<T> FontStackExtension for T where T: FontStackPush + FontStackDup + FontStackPop {}
 
 pub mod prelude {
     pub use super::ttf::{Font, FontSize, Glyph, InvalidFont, RasterSize};
@@ -196,7 +169,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{FontStackDup, FontStackExtension, FontStackPop, FontStackPush, GetFont, GetFontMetrics, GetFontMetricsExt, SetFont};
+    pub use super::{FontStackDup, FontStackExtension, FontStackPop, FontStackPush, FontStackScope, GetFont, GetFontMetrics, GetFontMetricsExt, SetFont};
 }
 
 #[cfg(test)]

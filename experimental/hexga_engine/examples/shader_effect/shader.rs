@@ -53,6 +53,6 @@ async fn main() {
         let width = 7.;
         let right = Rect2::new(vec2(8.5, 4.5 - width * size.y / size.x / 2.), vec2(width, width * size.y / size.x));
         let shader = ShaderState::from(wave.clone());
-        Draw.shader_fn(shader, || right.with_texture(&ferris).draw());
+        Draw.scope_shader_fn(shader, |_| right.with_texture(&ferris).draw());
     }
 }
