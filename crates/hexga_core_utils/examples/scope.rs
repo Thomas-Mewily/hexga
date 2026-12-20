@@ -57,7 +57,9 @@ fn main() {
         b.scope_with("c", |c| println!("{:?}", c.as_slice())); // ["a", "b", "c"]
     });
     println!("{:?}", stack.as_slice()); // ["a"]
+    println!();
 
+    
     // With a scope
     {
         let mut b = stack.scope_guard_with(&"b");
@@ -68,13 +70,13 @@ fn main() {
             println!("{:?}", c.as_slice()); // ["a", "b", "c"]
         }
         println!("{:?}", b.as_slice()); // ["a", "b"]
+        println!();
 
         let d = b.scope_guard_with(&"d");
-        println!("{:?}", d.as_slice()); // ["a", "b", "e"]
+        println!("{:?}", d.as_slice()); // ["a", "b", "d"]
         drop(d); // or manually drop to avoid a new bloc of code
 
         // b is dropped here
     }
     println!("{:?}", stack.as_slice()); // ["a"]
-    println!();
 }
