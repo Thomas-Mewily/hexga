@@ -8,7 +8,7 @@ pub use focus::*;
 
 pub mod prelude {
     pub use super::camera::{Camera, Camera3D};
-    pub use super::focus::{FocusAspect, FocusRect, FocusedRect};
+    pub use super::focus::{Continuity, FocusAspect, FocusScaling, FocusRect, FocusedRect};
     pub use super::traits::*;
 }
 

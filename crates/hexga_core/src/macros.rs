@@ -2,11 +2,11 @@
 macro_rules! trait_marker {
     (
         $(#[$meta:meta])*
-        $name:ident : $($bounds:tt)+
+        $vis:vis trait $name:ident $(< $($gen:ident $(: $gen_bound:path)?),* $(,)? >)? : $($bounds:tt)+
     ) => {
         $(#[$meta])*
-        pub trait $name: $($bounds)+ {}
-        impl<T> $name for T where T: $($bounds)+ {}
+        $vis trait $name $(< $($gen $(: $gen_bound)?),* >)? : $($bounds)+ {}
+        impl<__T $(, $($gen $(: $gen_bound)?),*)?> $name $(< $($gen),* >)? for __T where __T: $($bounds)+ {}
     };
 }
 

@@ -77,14 +77,13 @@ where
     }
 
     /// The same with a direction of a length of one, see [`Self::normalize`].
-    fn normalized(&self) -> Self
+    fn normalized(mut self) -> Self
     where
         T: NumberSigned,
-        Self: Copy,
+        Self: Sized
     {
-        let mut s = *self;
-        s.normalize();
-        s
+        self.normalize();
+        self
     }
 
     /// Reflects the direction on a surface of this `normal`, like light on a mirror or a ball bouncing on a wall:

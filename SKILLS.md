@@ -310,7 +310,7 @@ currently has both brace styles.
 ```rust
 trait_marker!(
     /// +, -, 0
-    Additive: Sized + Copy + Add<Output = Self> + AddAssign + Sub<Output = Self> + SubAssign + Sum + Zero
+    pub trait Additive: Sized + Copy + Add<Output = Self> + AddAssign + Sub<Output = Self> + SubAssign + Sum + Zero
 );
 // expands to:
 pub trait Additive: Sized + Copy + Add<Output = Self> /* ... */ {}

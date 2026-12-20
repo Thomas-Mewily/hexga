@@ -474,7 +474,7 @@ pub trait FloatConst: Sized + One + MinusOne + Two + Half + MinusHalf + Infinity
 /// Generalized function and constant for floating point like `f32`, `f64`...
 ///
 /// The func impl and documentation are copied from the Rust std because those are the same function, generalized in this trait
-pub trait Float: FloatConst + PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, Output = Self> + ClampUnit + Lerp<Self> + Trigo<Self> {
+pub trait Float: FloatConst + Rounding + PrimitiveSigned + CastPrimitive + Half + NaNValue + Pow<Self, Output = Self> + ClampUnit + Lerp<Self> + Trigo<Self> {
     /// Archimedes' constant (π)
     const PI: Self;
 
@@ -730,24 +730,8 @@ pub trait Float: FloatConst + PrimitiveSigned + CastPrimitive + Half + NaNValue 
         self.min_partial(Self::ONE).max_partial(Self::ZERO)
     }
 
-    fn floor(self) -> Self;
-    fn round(self) -> Self;
-    fn ceil(self) -> Self;
-
-    fn trunc(self) -> Self;
-
     fn total_cmp(&self, other: &Self) -> ::std::cmp::Ordering;
 
-    fn round_toward_zero(self) -> Self
-    where
-        Self: PositiveOrNegative,
-    {
-        if self.is_positive_or_zero() {
-            self.floor()
-        } else {
-            self.ceil()
-        }
-    }
     fn round_away_from_zero(self) -> Self
     where
         Self: PositiveOrNegative,
@@ -1084,23 +1068,6 @@ macro_rules! impl_floating_number {
         }
 
         impl Float for $primitive_name {
-            #[inline(always)]
-            fn floor(self) -> Self {
-                Self::floor(self)
-            }
-            #[inline(always)]
-            fn ceil(self) -> Self {
-                Self::ceil(self)
-            }
-            #[inline(always)]
-            fn round(self) -> Self {
-                Self::round(self)
-            }
-            #[inline(always)]
-            fn trunc(self) -> Self {
-                Self::trunc(self)
-            }
-
             const PI: Self = std::$primitive_name::consts::PI;
             const TWO_PI: Self = Self::PI * 2.;
             const HALF_PI: Self = Self::PI * 0.5;

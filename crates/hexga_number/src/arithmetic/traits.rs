@@ -10,22 +10,22 @@ impl<S, Rhs> ShAssign<Rhs> for S where S: ShlAssign<Rhs> + ShrAssign<Rhs> {}
 
 trait_marker!(
     /// Shift by every primitive integer width and `self`.
-    ShAll: Sized + Sh<u8> + Sh<u16> + Sh<u32> + Sh<u64> + Sh<u128> + Sh<usize> + Sh<Self>
+    pub trait ShAll: Sized + Sh<u8> + Sh<u16> + Sh<u32> + Sh<u64> + Sh<u128> + Sh<usize> + Sh<Self>
 );
 
 trait_marker!(
     /// Shift assign by every primitive integer width and `self`.
-    ShAssignAll: Sized + ShAssign<u8> + ShAssign<u16> +  Sh<u32> + ShAssign<u64> + ShAssign<u128> + ShAssign<usize> + ShAssign<Self>
+    pub trait ShAssignAll: Sized + ShAssign<u8> + ShAssign<u16> +  Sh<u32> + ShAssign<u64> + ShAssign<u128> + ShAssign<usize> + ShAssign<Self>
 );
 
 trait_marker!(
     /// Shift and shift assign by every primitive integer width and `self`.
-    BitShift : ShAll + ShAssignAll
+    pub trait BitShift : ShAll + ShAssignAll
 );
 
 trait_marker!(
 /// For every type that support bit based operation (and `&`, or `|`, xor `^`, not `!`, shift `<<` / `>>`...)
-BitArithmetic:
+pub trait BitArithmetic:
         Sized + Copy +
 
         BitShift +
@@ -38,7 +38,7 @@ BitArithmetic:
 
 trait_marker!(
 /// +, -, 0
-Additive:
+pub trait Additive:
     Sized + Copy +
     Add<Self,Output = Self> + AddAssign<Self> + Sum +
     Sub<Self,Output = Self> + SubAssign<Self> +
@@ -48,7 +48,7 @@ Additive:
 
 trait_marker!(
 /// +, -, *, /, %, 0
-Arithmetic:
+pub trait Arithmetic:
     Additive +
     Mul<Self,Output = Self> + MulAssign<Self> + Product +
     Div<Self,Output = Self> + DivAssign<Self> +
@@ -56,64 +56,64 @@ Arithmetic:
 );
 
 trait_marker!(
-ArithmeticSigned:
+pub trait ArithmeticSigned:
     Arithmetic + Neg<Output = Self>
 );
 
 // TODO: harcoded float type
 trait_marker!(
     /// +, -, *, /, %, 0, ==, min, max, clamp, mix, abs
-    Numeric: Arithmetic + PartialEq + Debug + Min + Max + Clamp + Lerp<f32> + Lerp<f64> + Abs<Output=Self> + IsFinite
+    pub trait Numeric: Arithmetic + PartialEq + Debug + Min + Max + Clamp + Lerp<f32> + Lerp<f64> + Abs<Output=Self> + IsFinite
 );
 
 trait_marker!(
-    NumericSigned: Numeric + ArithmeticSigned
+    pub trait NumericSigned: Numeric + ArithmeticSigned
 );
 
 trait_marker!(
     /// 1, 2, +, -, *, /, %, 0, ==, min, max, clamp, mix, abs
-    NumericIdentity: Numeric + One + Two + HalfOrOne
+    pub trait NumericIdentity: Numeric + One + Two + HalfOrOne
 );
 
 trait_marker!(
-    NumericSignedIdentity: NumericSigned + One
+    pub trait NumericSignedIdentity: NumericSigned + One
 );
 
 trait_marker!(
     /// 1, +, -, *, /, %, 0, ==, >=, min, max, clamp, mix, abs, MIN, MAX, length of components, cast from and into any primitive number.
     ///
     /// Every primitive number (`uX`, `iX`, `fX`) is a [`Number`].
-    Number: NumericIdentity + PartialOrd + ComponentLength + MinValue + MaxValue + CastNumber + 'static
+    pub trait Number: NumericIdentity + PartialOrd + ComponentLength + MinValue + MaxValue + CastNumber + 'static
 );
 
 trait_marker!(
-    NumberSigned: Number + NumericSignedIdentity
+    pub trait NumberSigned: Number + NumericSignedIdentity
 );
 
 trait_marker!(
     // uX, iX, fX
-    Primitive:
+    pub trait Primitive:
         Number + RangeDefault + PrimitiveType + CastPrimitive + CastRangePrimitive + Default + RemEuclid + Pow + Unit<Precision = Self>
 );
 
 trait_marker!(
     // iX, fX
-    PrimitiveSigned: Primitive + NumericSignedIdentity
+    pub trait PrimitiveSigned: Primitive + NumericSignedIdentity
 );
 
 trait_marker!(
     // uX, iX
-    Integer: Primitive + Eq + Hash + Ord + BitArithmetic + BitManip + Increment + OverflowBehavior + fmt::Binary + fmt::Octal + fmt::LowerHex + fmt::UpperHex
+    pub trait Integer: Primitive + Eq + Hash + Ord + BitArithmetic + BitManip + Increment + OverflowBehavior + fmt::Binary + fmt::Octal + fmt::LowerHex + fmt::UpperHex
 );
 
 trait_marker!(
     // uX
-    IntegerUnsigned: Integer
+    pub trait IntegerUnsigned: Integer
 );
 
 trait_marker!(
     // iX
-    IntegerSigned: PrimitiveSigned + Integer
+    pub trait IntegerSigned: PrimitiveSigned + Integer
 );
 
 pub trait BitManip: Sized /*

@@ -12,7 +12,7 @@ pub mod traits {
     pub use super::{DirtyGeneration, DirtyHashCache, DirtyFlags, IsDirty, SetDirty, TimeLastUndirty};
 }
 
-trait_marker!(DirtyFlags : IsDirty + SetDirty);
+trait_marker!(pub trait DirtyFlags : IsDirty + SetDirty);
 
 pub trait IsDirty {
     fn is_dirty(&self) -> bool;

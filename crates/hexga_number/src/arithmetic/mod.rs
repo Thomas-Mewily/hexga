@@ -12,5 +12,8 @@ pub use traits::*;
 mod floating;
 pub use floating::*;
 
+mod rounding;
+pub use rounding::*;
+
 mod length;
 pub use length::*;

@@ -76,19 +76,21 @@ async fn main() {
             nb = Ord::max(nb - 1, 1);
         }
         if Input.is_pressed(KeyCode::Space) {
-            focus.aspect = match focus.aspect {
-                FocusAspect::Float => FocusAspect::Int,
-                FocusAspect::Int => FocusAspect::None,
-                FocusAspect::None => FocusAspect::Float,
-            };
+            focus.aspect = focus.aspect.with_aspect(match focus.aspect.aspect {
+                FocusAspect::Uniform => FocusAspect::Stretch,
+                FocusAspect::Stretch => FocusAspect::Uniform,
+            });
         }
         if Input.is_pressed(KeyCode::C) {
-            focus.clip = !focus.clip;
+            focus.aspect = focus.aspect.with_quantization(match focus.aspect.quantization {
+                Continuity::Continuous => Continuity::Discrete,
+                Continuity::Discrete => Continuity::Continuous,
+            });
         }
         // To go up, the extra space is put below.
         let margin = focus.center + Input.direction_float(dpad) * frame.dt.secs();
         focus.center = vec2(margin.x.clamp(0., 1.), margin.y.clamp(0., 1.));
-        CurrentWindow.set_title(format!("Split screen | aspect: {:?} (space) | clip: {} (c) | margin: {:.1}, {:.1} (wasd)", focus.aspect, focus.clip, focus.center.x, focus.center.y));
+        CurrentWindow.set_title(format!("Split screen | aspect: {:?} (space) | quantization: {:?} (c) | margin: {:.1}, {:.1} (wasd)", focus.aspect.aspect, focus.aspect.quantization, focus.center.x, focus.center.y));
 
         // The whole window, with the default camera: from -1 to 1.
         Draw.quad(DrawQuad::new(Rect2::NDC, Color::BLACK));

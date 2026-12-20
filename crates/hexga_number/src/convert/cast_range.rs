@@ -247,22 +247,22 @@ impl CastRangeFrom<bool> for bool {
 
 trait_marker!(
 /// fX
-CastRangeIntoFloat: CastRangeInto<f32> + CastRangeInto<f64>
+pub trait CastRangeIntoFloat: CastRangeInto<f32> + CastRangeInto<f64>
 );
 
 trait_marker!(
 /// fX
-CastRangeFromFloat: CastRangeFrom<f32> + CastRangeFrom<f64>
+pub trait CastRangeFromFloat: CastRangeFrom<f32> + CastRangeFrom<f64>
 );
 
 trait_marker!(
 /// fX
-CastRangeFloat: CastRangeIntoFloat + CastRangeFromFloat
+pub trait CastRangeFloat: CastRangeIntoFloat + CastRangeFromFloat
 );
 
 trait_marker!(
 /// uX
-CastRangeIntoIntegerUnsigned:
+pub trait CastRangeIntoIntegerUnsigned:
     CastRangeInto<u8 > +
     CastRangeInto<u16> +
     CastRangeInto<u32> +
@@ -272,7 +272,7 @@ CastRangeIntoIntegerUnsigned:
 
 trait_marker!(
 /// uX
-CastRangeFromIntegerUnsigned:
+pub trait CastRangeFromIntegerUnsigned:
     CastRangeFrom<u8 > +
     CastRangeFrom<u16> +
     CastRangeFrom<u32> +
@@ -282,12 +282,12 @@ CastRangeFromIntegerUnsigned:
 
 trait_marker!(
 /// uX
-CastRangeIntegerUnsigned: CastRangeFromIntegerUnsigned + CastRangeFromIntegerUnsigned
+pub trait CastRangeIntegerUnsigned: CastRangeFromIntegerUnsigned + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX
-CastRangeIntoIntegerSigned:
+pub trait CastRangeIntoIntegerSigned:
     CastRangeInto<i8 > +
     CastRangeInto<i16> +
     CastRangeInto<i32> +
@@ -297,7 +297,7 @@ CastRangeIntoIntegerSigned:
 
 trait_marker!(
 /// iX
-CastRangeFromIntegerSigned :
+pub trait CastRangeFromIntegerSigned :
     CastRangeFrom<i8 > +
     CastRangeFrom<i16> +
     CastRangeFrom<i32> +
@@ -307,67 +307,67 @@ CastRangeFromIntegerSigned :
 
 trait_marker!(
 /// iX
-CastRangeIntegerSigned: CastRangeFromIntegerSigned + CastRangeFromIntegerUnsigned
+pub trait CastRangeIntegerSigned: CastRangeFromIntegerSigned + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX
-CastRangeIntoInteger: CastRangeIntoIntegerSigned + CastRangeIntoIntegerUnsigned + CastRangeFromIntegerUnsigned
+pub trait CastRangeIntoInteger: CastRangeIntoIntegerSigned + CastRangeIntoIntegerUnsigned + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX
-CastRangeFromInteger: CastRangeFromIntegerSigned + CastRangeFromIntegerUnsigned + CastRangeFromIntegerUnsigned
+pub trait CastRangeFromInteger: CastRangeFromIntegerSigned + CastRangeFromIntegerUnsigned + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX
-CastRangeInteger: CastRangeIntoInteger + CastRangeFromInteger+ CastRangeFromIntegerUnsigned
+pub trait CastRangeInteger: CastRangeIntoInteger + CastRangeFromInteger+ CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// bool
-CastRangeIntoBool: CastRangeInto<bool> + CastRangeFromIntegerUnsigned
+pub trait CastRangeIntoBool: CastRangeInto<bool> + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// bool
-CastRangeFromBool: CastRangeFrom<bool> + CastRangeFromIntegerUnsigned
+pub trait CastRangeFromBool: CastRangeFrom<bool> + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// bool
-CastRangeBool: CastRangeIntoBool + CastRangeFromBool + CastRangeFromIntegerUnsigned
+pub trait CastRangeBool: CastRangeIntoBool + CastRangeFromBool + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX fX
-CastRangeIntoNumber: CastRangeIntoInteger + CastRangeIntoFloat + CastRangeFromIntegerUnsigned
+pub trait CastRangeIntoNumber: CastRangeIntoInteger + CastRangeIntoFloat + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX fX
-CastRangeFromNumber: CastRangeFromInteger + CastRangeFromFloat+ CastRangeFromIntegerUnsigned
+pub trait CastRangeFromNumber: CastRangeFromInteger + CastRangeFromFloat+ CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX fX
-CastRangeNumber: CastRangeInteger + CastRangeFloat + CastRangeFromIntegerUnsigned
+pub trait CastRangeNumber: CastRangeInteger + CastRangeFloat + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX fX bool
-CastRangeIntoPrimitive: CastRangeIntoNumber + CastRangeIntoBool + CastRangeFromIntegerUnsigned
+pub trait CastRangeIntoPrimitive: CastRangeIntoNumber + CastRangeIntoBool + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX fX bool
-CastRangeFromPrimitive: CastRangeFromNumber + CastRangeFromBool + CastRangeFromIntegerUnsigned
+pub trait CastRangeFromPrimitive: CastRangeFromNumber + CastRangeFromBool + CastRangeFromIntegerUnsigned
 );
 
 trait_marker!(
 /// iX uX fX bool
-CastRangePrimitive: CastRangeIntoPrimitive + CastRangeFromPrimitive + CastRangeFromIntegerUnsigned
+pub trait CastRangePrimitive: CastRangeIntoPrimitive + CastRangeFromPrimitive + CastRangeFromIntegerUnsigned
 );
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use super::*;
 
-pub type ViewportRect<F:Float=float> = Rectangle2<F>;
+pub type ViewportRect<F=float> = Rectangle2<F>;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Viewport<F: Float = float> {

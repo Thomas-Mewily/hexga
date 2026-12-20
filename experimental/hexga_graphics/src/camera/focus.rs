@@ -1,19 +1,109 @@
 //! [`FocusRect`]: a rectangle of the world a 2D camera must show, whatever the size of the viewport.
 use super::*;
 
-/// How a [`FocusRect`] is scaled when its aspect ratio isn't the one of the viewport.
+/// How the focus rect is scaled relative to the viewport.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
 pub enum FocusAspect {
-    /// Stretched to fill the viewport: each axis has its own scale, and there is nothing around.
-    None,
     /// The same scale on both axes: the biggest one that fits.
     #[default]
-    Float,
-    /// Like [`Self::Float`] with a whole number of pixels per unit, aligned on the pixels: for pixel art.
-    ///
-    /// If one pixel per unit is already too big, it is a whole number of units per pixel.
-    Int,
+    Uniform,
+    /// Each axis has its own scale; fills the viewport, nothing around.
+    Stretch,
+}
+
+// Todo: move it to another crate
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum Continuity {
+    /// Any float.
+    #[default]
+    Continuous,
+    /// Any int.
+    Discrete,
+}
+
+/// How a [`FocusRect`] is scaled when its aspect ratio isn't the one of the viewport.
+///
+/// [`Continuity::Discrete`] gives whole pixels per unit (or whole units per pixel when it's too small), and puts the
+/// rectangle on a whole pixel. With [`FocusAspect::Stretch`], each axis is quantized on its own (non square pixels).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct FocusScaling {
+    pub aspect: FocusAspect,
+    pub quantization: Continuity,
+}
+
+impl FocusScaling {
+    pub const UNIFORM: Self = Self::new(FocusAspect::Uniform, Continuity::Continuous);
+    pub const UNIFORM_DISCRETE: Self = Self::new(FocusAspect::Uniform, Continuity::Discrete);
+    pub const STRETCH: Self = Self::new(FocusAspect::Stretch, Continuity::Continuous);
+    pub const STRETCH_DISCRETE: Self = Self::new(FocusAspect::Stretch, Continuity::Discrete);
+
+    pub const fn new(aspect: FocusAspect, quantization: Continuity) -> Self {
+        Self { aspect, quantization }
+    }
+    pub const fn with_aspect(self, aspect: FocusAspect) -> Self {
+        Self { aspect, ..self }
+    }
+    pub const fn with_quantization(self, quantization: Continuity) -> Self {
+        Self { quantization, ..self }
+    }
+    pub const fn is_uniform(&self) -> bool {
+        matches!(self.aspect, FocusAspect::Uniform)
+    }
+    pub const fn is_discrete(&self) -> bool {
+        matches!(self.quantization, Continuity::Discrete)
+    }
+
+    /// Pixels per unit to show `asked` in `viewport`. An empty axis fits at any scale.
+    pub fn scale<F: Float>(&self, asked: Vector2<F>, viewport: Vector2<F>) -> Vector2<F> {
+        let fit = |axis: usize| (asked[axis] > F::ZERO).then(|| viewport[axis] / asked[axis]);
+        let (x, y) = (fit(0), fit(1));
+        let scale = match self.aspect {
+            FocusAspect::Stretch => Vector2::new(x.unwrap_or(F::ONE), y.unwrap_or(F::ONE)),
+            FocusAspect::Uniform => Vector2::splat(match (x, y) {
+                (Some(x), Some(y)) => if x < y { x } else { y },
+                (x, y) => x.or(y).unwrap_or(F::ONE),
+            }),
+        };
+        Vector2::new(self.quantize(scale.x), self.quantize(scale.y))
+    }
+
+    /// Whole pixels per unit to show `asked` in `viewport`, at least `1`: an integer can't be smaller.
+    /// An empty axis fits at any scale.
+    pub fn scale_int<I: Integer>(&self, asked: Vector2<I>, viewport: Vector2<I>) -> Vector2<I> {
+        let fit = |axis: usize| (asked[axis] > I::ZERO).then(|| viewport[axis] / asked[axis]);
+        let at_least_one = |v: I| if v < I::ONE { I::ONE } else { v };
+        let (x, y) = (fit(0), fit(1));
+        match self.aspect {
+            FocusAspect::Stretch => Vector2::new(at_least_one(x.unwrap_or(I::ONE)), at_least_one(y.unwrap_or(I::ONE))),
+            FocusAspect::Uniform => Vector2::splat(at_least_one(match (x, y) {
+                (Some(x), Some(y)) => if x < y { x } else { y },
+                (x, y) => x.or(y).unwrap_or(I::ONE),
+            })),
+        }
+    }
+
+    /// With [`Continuity::Discrete`]: whole pixels per unit, or whole units per pixel below `1`.
+    pub fn quantize<F: Float>(&self, scale: F) -> F {
+        match self.quantization {
+            Continuity::Discrete if scale >= F::ONE => scale.floor(),
+            Continuity::Discrete if scale > F::ZERO => F::ONE / (F::ONE / scale).ceil(),
+            _ => scale,
+        }
+    }
+
+    /// With [`Continuity::Discrete`]: rounded to a whole pixel.
+    pub fn snap<F: Float>(&self, pixel: Vector2<F>) -> Vector2<F> {
+        if self.is_discrete() { pixel.round() } else { pixel }
+    }
+}
+
+impl From<FocusAspect> for FocusScaling {
+    fn from(aspect: FocusAspect) -> Self {
+        Self { aspect, ..Self::default() }
+    }
 }
 
 /// A rectangle of the world to show entirely in a viewport, as big as possible.
@@ -33,47 +123,25 @@ pub enum FocusAspect {
 /// ```
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct FocusRect<F: Float = float> {
+pub struct FocusRect<F: Float = float> { 
     /// In the world, `y` going up.
     pub asked: Rectangle2<F>,
     /// The part of the extra space put on the left (`x`) and below (`y`), from `0` to `1`. Default: half, so the rectangle is centered.
     pub center: Vector2<F>,
-    pub aspect: FocusAspect,
-    /// Draws nothing outside of [`Self::asked`]: the viewport is reduced to it. Default: `false`, the extra space can be drawn too.
-    pub clip: bool,
+    pub aspect: FocusScaling,
+
+    // Only for the rectangle to rectangle mapping, no scissor, no clip
 }
 
 impl<F: Float> FocusRect<F> {
     pub const fn new(asked: Rectangle2<F>) -> Self {
-        Self { asked, center: Vector2::HALF, aspect: FocusAspect::Float, clip: false }
+        Self { asked, center: Vector2::HALF, aspect: FocusScaling::UNIFORM }
     }
     pub const fn with_margin(self, margin: Vector2<F>) -> Self {
         Self { center: margin, ..self }
     }
-    pub const fn with_aspect(self, aspect: FocusAspect) -> Self {
+    pub const fn with_aspect(self, aspect: FocusScaling) -> Self {
         Self { aspect, ..self }
-    }
-    pub const fn with_clip(self, clip: bool) -> Self {
-        Self { clip, ..self }
-    }
-
-    /// Pixels per unit.
-    fn scale(&self, viewport: Vector2<F>) -> Vector2<F> {
-        // An empty axis fits at any scale.
-        let fit = |axis: usize| (self.asked.size[axis] > F::ZERO).then(|| viewport[axis] / self.asked.size[axis]);
-        let (x, y) = (fit(0), fit(1));
-        if self.aspect == FocusAspect::None {
-            return Vector2::new(x.unwrap_or(F::ONE), y.unwrap_or(F::ONE));
-        }
-        let scale = match (x, y) {
-            (Some(x), Some(y)) => if x < y { x } else { y },
-            (x, y) => x.or(y).unwrap_or(F::ONE),
-        };
-        Vector2::splat(match self.aspect {
-            FocusAspect::Int if scale >= F::ONE => scale.floor(),
-            FocusAspect::Int if scale > F::ZERO => F::ONE / (F::ONE / scale).ceil(),
-            _ => scale,
-        })
     }
 
     /// Shows the rectangle in `viewport`, in pixels (`y` going down).
@@ -84,19 +152,11 @@ impl<F: Float> FocusRect<F> {
             return FocusedRect { got: expected, expected, bonus: Self::bonus(expected, expected), viewport };
         }
 
-        let scale = self.scale(viewport.size);
+        let scale = self.aspect.scale(expected.size, viewport.size);
         let size = expected.size * scale;
         // The top left corner of the asked rectangle, in pixels.
         let extra = viewport.size - size;
-        let mut pos = viewport.pos + extra * Vector2::new(self.center.x, F::ONE - self.center.y);
-        if self.aspect == FocusAspect::Int {
-            pos = Vector2::new(pos.x.round(), pos.y.round());
-        }
-
-        if self.clip {
-            let viewport = Rectangle2::new(pos, size);
-            return FocusedRect { got: expected, expected, bonus: Self::bonus(expected, expected), viewport };
-        }
+        let pos = self.aspect.snap(viewport.pos + extra * Vector2::new(self.center.x, F::ONE - self.center.y));
         let left = pos.x - viewport.pos.x;
         let below = viewport.size.y - size.y - (pos.y - viewport.pos.y);
         let got = Rectangle2::new(expected.pos - Vector2::new(left, below) / scale, viewport.size / scale);
@@ -200,28 +260,21 @@ mod tests {
 
     #[test]
     fn none_stretches() {
-        let focused = square().with_aspect(FocusAspect::None).focus_in(rect2(0., 0., 200., 100.));
+        let focused = square().with_aspect(FocusScaling::STRETCH).focus_in(rect2(0., 0., 200., 100.));
         assert_eq!(focused.got, focused.expected);
     }
 
     #[test]
     fn int_has_whole_pixels() {
-        let focused = square().with_aspect(FocusAspect::Int).focus_in(rect2(0.5, 0., 105., 39.));
+        let focused = square().with_aspect(FocusScaling::UNIFORM_DISCRETE).focus_in(rect2(0.5, 0., 105., 39.));
         // 3 pixels per unit, the corner on a whole pixel.
         assert_eq!(focused.got.size, vec2(35., 13.));
         let corner = focused.world_to_pixel(vec2(0., 10.));
         assert!((corner.x - corner.x.round()).abs() < 1e-3 && (corner.y - corner.y.round()).abs() < 1e-3);
         // Too small: 4 units per pixel.
-        assert_eq!(square().with_aspect(FocusAspect::Int).focus_in(rect2(0., 0., 3., 3.)).got.size, vec2(12., 12.));
+        assert_eq!(square().with_aspect(FocusScaling::UNIFORM_DISCRETE).focus_in(rect2(0., 0., 3., 3.)).got.size, vec2(12., 12.));
     }
 
-    #[test]
-    fn clip_reduces_the_viewport() {
-        let focused = square().with_clip(true).focus_in(rect2(0., 0., 200., 100.));
-        assert_eq!(focused.viewport, rect2(50., 0., 100., 100.));
-        assert_eq!(focused.got, focused.expected);
-        assert!(focused.bonus.left.is_empty() && focused.bonus.right.is_empty());
-    }
 
     #[test]
     fn the_camera_and_the_pixels_agree() {
@@ -238,11 +291,9 @@ mod tests {
     #[test]
     fn empty_sizes_stay_finite() {
         for (asked, viewport) in [(rect2(1., 1., 0., 0.), rect2(0., 0., 100., 50.)), (rect2(0., 0., 5., 0.), rect2(0., 0., 100., 50.)), (rect2(0., 0., 5., 5.), rect2(0., 0., 0., 0.))] {
-            for aspect in [FocusAspect::None, FocusAspect::Float, FocusAspect::Int] {
-                for clip in [false, true] {
-                    let focused = FocusRect::new(asked).with_aspect(aspect).with_clip(clip).focus_in(viewport);
-                    assert!(focused.matrix().is_finite(), "{focused:?}");
-                }
+            for aspect in [FocusScaling::STRETCH, FocusScaling::UNIFORM, FocusScaling::UNIFORM_DISCRETE] {
+                let focused = FocusRect::new(asked).with_aspect(aspect).focus_in(viewport);
+                assert!(focused.matrix().is_finite(), "{focused:?}");
             }
         }
     }
