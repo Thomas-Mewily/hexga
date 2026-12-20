@@ -55,13 +55,18 @@ pub struct UiButton
 
 
 
-pub trait UiDrawer : Drawer
+pub trait UiDrawer : Drawer + GetUiResolution
 {
     //pub fn reserve(&self)
 }
 /*
 margin
 */
+
+pub struct UiOutput<T>
+{
+    value: T,
+}
 
 
 
@@ -122,9 +127,9 @@ pub type VecUiOf<T = float> = Vector2<UiNumber<T>>;
 /// A size or a position in two dimensions, made of [`UiNumber`]s. Its `x` and its `y` can use different units.
 pub type VecUi = VecUiOf;
 /// A rectangle made of [`UiNumber`]s.
-pub type RectUiOf<T = float> = Rectangle<VecUiOf<T>>;
+pub type RectangleUi<T = float> = Rectangle<VecUiOf<T>>;
 /// A rectangle made of [`UiNumber`]s.
-pub type RectUi = RectUiOf;
+pub type RectUi = RectangleUi;
 
 macro_rules! map_fields {
     ($f:expr, $first:expr $(, $other:expr)*) => {

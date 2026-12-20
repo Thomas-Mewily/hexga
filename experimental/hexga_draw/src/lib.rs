@@ -19,8 +19,9 @@ use serde::{Deserialize, Serialize};
 /// }
 /// ```
 pub trait Drawable<D> {
+    type Output;
     /// Draws with the given drawer.
-    fn draw_in(&self, drawer: &mut D);
+    fn draw_in(&self, drawer: &mut D) -> Self::Output;
 }
 
 /// Drawn stretched on a rectangle: a texture, a part of one, or an animation of them.

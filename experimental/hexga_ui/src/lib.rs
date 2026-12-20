@@ -18,7 +18,7 @@ pub use ui_layout::*;
 pub mod prelude {
     pub use hexga_draw::ui::prelude::*;
     pub use super::traits::*;
-    pub use super::{RectUi, RectUiOf, UiNumber, VecUi, VecUiOf};
+    pub use super::{RectUi, RectangleUi, UiNumber, VecUi, VecUiOf};
 }
 
 pub mod traits {

@@ -62,7 +62,7 @@ where
         Vec2i::new(pixels(self.x, scale.pixel_per_unit.x), pixels(self.y, scale.pixel_per_unit.y))
     }
 }
-impl<F: Float> UiConvert<F> for RectUiOf<F>
+impl<F: Float> UiConvert<F> for RectangleUi<F>
 where
     int: CastFrom<F>,
 {
