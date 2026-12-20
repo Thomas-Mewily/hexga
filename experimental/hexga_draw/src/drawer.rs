@@ -4,30 +4,31 @@ use super::*;
 ///
 /// It doesn't depend on a rendering api: the one of the implementation gives its own types (the texture, the shader...).
 /// In `hexga_graphics`, they are the ones of `GraphicsDrawer`.
-pub trait Drawer:
-    MeshExtend
-    + GetMatrix
-    + SetMatrix
-    + MatrixStackExt
-    + GetDrawColor
-    + SetDrawColor
-    + ColorStackExtension
-    + GetColorMix
-    + SetColorMix
-    + ColorMixStackExtension
-    + GetLineThickness
-    + SetLineThickness
-    + LineThicknessStackExtension
-    + DrawStack<Mat4>
-    + DrawStack<Color>
-    + DrawStack<ColorMix>
-    + DrawStack<LineThickness>
-    + DrawStack<<Self as Drawer>::Sampler>
-    + DrawStack<<Self as Drawer>::Shader>
-    + DrawStack<<Self as Drawer>::Font>
-{
-    /// A texture ready to be drawn, with how it is read.
-    type Texture;
+///
+/// `F` is the number of its matrix, its thickness and its viewport.
+pub trait Drawer<F: Float = float>: DrawerCore<F> + DrawerStack<F> {
+    /// Adds `mesh` to the current frame. Clone its handle to draw it again later.
+    fn draw_mesh(&mut self, mesh: Self::Mesh) -> &mut Self;
+}
+
+/// What takes the geometry of a [`Drawer`]: with or without its own textures.
+pub trait DrawerMesh: MeshExtend + TexturedMeshExtend {}
+impl<T: MeshExtend + TexturedMeshExtend + ?Sized> DrawerMesh for T {}
+
+/// The getters of the current state of a [`Drawer`]: the matrix, the color, the color mix, the thickness, the viewport, the
+/// scissor, and the [`UiScale`].
+pub trait DrawerGet<F: Float = float>: GetMatrix<F> + GetDrawColor + GetColorMix + GetLineThickness<F> + GetViewport<F> + GetScissor + GetUiScale<F> {}
+impl<F: Float, T: GetMatrix<F> + GetDrawColor + GetColorMix + GetLineThickness<F> + GetViewport<F> + GetScissor + GetUiScale<F> + ?Sized> DrawerGet<F> for T {}
+
+/// The setters of the current state of a [`Drawer`]: they replace the current value, without pushing (see [`DrawerStack`]).
+pub trait DrawerSet<F: Float = float>: SetMatrix<F> + SetDrawColor + SetColorMix + SetLineThickness<F> + SetViewport<F> + SetScissor {}
+impl<F: Float, T: SetMatrix<F> + SetDrawColor + SetColorMix + SetLineThickness<F> + SetViewport<F> + SetScissor + ?Sized> DrawerSet<F> for T {}
+
+/// The current state of a [`Drawer`], with a getter and a setter for each part: the matrix, the color, the color mix, the
+/// thickness, the viewport and the scissor. See [`DrawerStack`] for their stacks.
+///
+/// It chooses the types of the rendering api (its sampler, its shader...): implement it for a drawer.
+pub trait DrawerState<F: Float = float>: DrawerGet<F> + DrawerSet<F> {
     /// How the textures are read: the value of its stack.
     type Sampler;
     /// The shader of the next draws, with its parameters: the value of its stack.
@@ -36,14 +37,63 @@ pub trait Drawer:
     type Mesh;
     /// The font of the next texts: the value of its stack.
     type Font;
+}
+
+/// A [`Drawer`] without the stacks: what takes the geometry ([`DrawerMesh`]), and its current state ([`DrawerState`]).
+pub trait DrawerCore<F: Float = float>: DrawerMesh + DrawerState<F> {}
+impl<F: Float, T: DrawerMesh + DrawerState<F> + ?Sized> DrawerCore<F> for T {}
+
+/// The stacks of the state of a [`Drawer`] ([`DrawerState`]): push, pop, dup and scope for each part, and the stacks of the
+/// types it chooses (its sampler, its shader, its font).
+pub trait DrawerStack<F: Float = float>:
+    DrawerState<F>
+    + MatrixStackExt<F>
+    + ColorStackExtension
+    + ColorMixStackExtension
+    + LineThicknessStackExtension<F>
+    + ViewportStackExtension<F>
+    + ScissorStackExtension
+    + DrawStack<Matrix4<F>>
+    + DrawStack<Color>
+    + DrawStack<ColorMix>
+    + DrawStack<LineThickness<F>>
+    + DrawStack<Viewport<F>>
+    + DrawStack<Scissor>
+    + DrawStack<<Self as DrawerState<F>>::Sampler>
+    + DrawStack<<Self as DrawerState<F>>::Shader>
+    + DrawStack<<Self as DrawerState<F>>::Font>
+{
+}
+impl<F: Float, T> DrawerStack<F> for T where
+    T: DrawerState<F>
+        + MatrixStackExt<F>
+        + ColorStackExtension
+        + ColorMixStackExtension
+        + LineThicknessStackExtension<F>
+        + ViewportStackExtension<F>
+        + ScissorStackExtension
+        + DrawStack<Matrix4<F>>
+        + DrawStack<Color>
+        + DrawStack<ColorMix>
+        + DrawStack<LineThickness<F>>
+        + DrawStack<Viewport<F>>
+        + DrawStack<Scissor>
+        + DrawStack<<T as DrawerState<F>>::Sampler>
+        + DrawStack<<T as DrawerState<F>>::Shader>
+        + DrawStack<<T as DrawerState<F>>::Font>
+        + ?Sized
+{
+}
+
+/// Takes geometry with its own textures: see [`MeshExtend`] for the one without.
+pub trait TexturedMeshExtend {
+    /// A texture ready to be drawn, with how it is read.
+    type Texture;
 
     /// Adds geometry drawn with its own textures, without changing the textures of the next draws.
     ///
     /// `None` for a texture that isn't used (the first one is stretched on the shapes, the other ones are for the shaders).
     fn geometry_indexed_with_textures(&mut self, textures: [Option<&Self::Texture>; MAX_TEXTURES], vertex: &[Vertex], index: &[VertexIndex]);
-
-    /// Adds `mesh` to the current frame. Clone its handle to draw it again later.
-    fn draw_mesh(&mut self, mesh: Self::Mesh) -> &mut Self;
 }
 
 /// A stack of the state of a drawer, one for each type `T` of value. The last value is the current one.

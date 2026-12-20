@@ -1,5 +1,4 @@
-//! [`UiNumber`]: a length that depends on the screen, and [`VecUi`].
-
+//! The units of a user interface that depend on the screen: [`UiNumber`], [`VecUi`] and [`RectUi`], converted with a [`UiScale`].
 use super::*;
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
@@ -10,7 +9,8 @@ use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssi
 /// Ex: a text with the same size on every screen, a margin of 10 pixels...
 ///
 /// ```
-/// use hexga_engine_core::prelude::*;
+/// use hexga_draw::prelude::*;
+/// use hexga_math::prelude::*;
 ///
 /// // 10% of the height of a 1920x1080 monitor, minus 8 pixels.
 /// let height = UiNumber::monitor_min(0.1) - UiNumber::pixel(8.);
@@ -180,7 +180,7 @@ impl<T: Zero + Add<Output = T>> std::iter::Sum for UiNumber<T> {
 
 /// What a [`UiNumber`] depends on, in pixels.
 ///
-/// The current one is given by `Draw.ui_scale()` in `hexga_engine`.
+/// The current one is given by [`GetUiScale`]: `Draw.ui_scale()` in `hexga_engine`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UiScale<F: Float = float> {
     pub monitor: Vector2<F>,
@@ -190,6 +190,21 @@ pub struct UiScale<F: Float = float> {
     pub pixel_per_unit: Vector2<F>,
 }
 impl<F: Float> UiScale<F> {
+    /// The scale of a monitor (or of the window without a monitor, ex: in a browser that doesn't say it), a window, and a
+    /// viewport of these sizes, drawn with this matrix.
+    pub fn new(monitor: Option<Vector2<F>>, window: Vector2<F>, viewport: Vector2<F>, matrix: &Matrix4<F>) -> Self {
+        Self {
+            monitor: monitor.filter(|size| size.x > F::ZERO && size.y > F::ZERO).unwrap_or(window),
+            window,
+            viewport,
+            pixel_per_unit: Self::pixel_per_unit(matrix, viewport),
+        }
+    }
+    /// For what only knows its viewport and its matrix: the window and the monitor are the size of the viewport.
+    pub fn from_viewport(viewport: Vector2<F>, matrix: &Matrix4<F>) -> Self {
+        Self::new(None, viewport, viewport, matrix)
+    }
+
     /// The size in pixels of one unit of the world, drawn with this matrix in a viewport of this size.
     ///
     /// For a 2D matrix: in perspective, it depends on the depth.
@@ -219,6 +234,16 @@ impl<F: Float> UiScale<F> {
     /// In the unit of the world, along an axis of the world. `0` when the world is flat along this axis.
     fn world(&self, number: UiNumber<F>, pixel_per_unit: F) -> F {
         if pixel_per_unit == F::ZERO { F::ZERO } else { self.pixels(number, pixel_per_unit) / pixel_per_unit }
+    }
+}
+
+/// Gives the current [`UiScale`]: what knows the monitor, the window, the viewport and the matrix (ex: `Draw` in `hexga_engine`).
+pub trait GetUiScale<F: Float = float> {
+    fn ui_scale(&self) -> UiScale<F>;
+}
+impl<F: Float> GetUiScale<F> for UiScale<F> {
+    fn ui_scale(&self) -> UiScale<F> {
+        *self
     }
 }
 
@@ -301,8 +326,18 @@ mod tests {
 
     #[test]
     fn the_scale_follows_the_matrix() {
-        let camera = FocusRect::new(rect2(10., 10., 16., 9.)).focus_in(rect2(0., 0., 1600., 900.)).camera();
-        let scale = UiScale::pixel_per_unit(&camera.matrix, vec2(1600., 900.));
+        // 16 by 9 units on a viewport of 1600 by 900 pixels.
+        let matrix = Mat4::from_scale(vec4(2. / 16., 2. / 9., 1., 1.));
+        let scale = UiScale::pixel_per_unit(&matrix, vec2(1600., 900.));
         assert!((scale - vec2(100., 100.)).x.abs() < 0.01 && (scale - vec2(100., 100.)).y.abs() < 0.01, "{scale:?}");
     }
+}
+
+pub mod prelude {
+    pub use super::traits::*;
+    pub use super::{RectUi, RectUiOf, UiNumber, UiScale, VecUi, VecUiOf};
+}
+
+pub mod traits {
+    pub use super::{GetUiScale, UiConvert};
 }

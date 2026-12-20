@@ -58,12 +58,14 @@ where
 
 impl<T> IntoDrawTexture for Sampled<T> {
     type Texture = Self;
+    #[inline]
     fn into_draw_texture(self) -> DrawTexture<Self> {
         DrawTexture::whole(self)
     }
 }
 impl<T: CloneHandle> IntoDrawTexture for &Sampled<T> {
     type Texture = Sampled<T>;
+    #[inline]
     fn into_draw_texture(self) -> DrawTexture<Sampled<T>> {
         DrawTexture::whole(self.clone_handle())
     }

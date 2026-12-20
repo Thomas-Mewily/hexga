@@ -35,13 +35,13 @@ pub(crate) use vertex::*;
 pub mod typedef;
 pub(crate) use typedef::*;
 
-pub mod scissor;
+pub use hexga_draw::scissor;
 pub(crate) use scissor::*;
 
 pub mod style;
 pub(crate) use style::*;
 
-pub mod viewport;
+pub use hexga_draw::viewport;
 pub(crate) use viewport::*;
 
 pub mod texture;

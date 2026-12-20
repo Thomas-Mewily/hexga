@@ -1,25 +1,20 @@
 use super::*;
 
-impl Draw {
+impl GetUiScale for Draw {
     /// What a [`UiNumber`] depends on: the current monitor, window, viewport and matrix.
     ///
     /// Without a monitor (ex: in a browser that doesn't say it), the window is used instead.
-    pub fn ui_scale(&self) -> UiScale {
+    fn ui_scale(&self) -> UiScale {
         let viewport = self.viewport().rect.size;
         let (window, monitor) = match WINDOW.try_get_mut() {
             Ok(window) => (window.size().to_float(), window.current_monitor().map(|monitor| monitor.size().to_float())),
             Err(_) => (viewport, None),
         };
-        UiScale {
-            monitor: monitor.filter(|size| size.x > 0. && size.y > 0.).unwrap_or(window),
-            window,
-            viewport,
-            pixel_per_unit: UiScale::pixel_per_unit(&self.matrix(), viewport),
-        }
+        UiScale::new(monitor, window, viewport, &self.matrix())
     }
 }
 
-/// Converts a [`UiNumber`], a [`VecUi`] or a [`RectUi`] with the current monitor, window, viewport and matrix.
+/// Converts a [`UiNumber`], a [`VecUi`] or a [`RectUi`] with the current monitor, window, viewport and matrix of [`Draw`].
 ///
 /// ```ignore
 /// // A square of 5% of the monitor, wherever the camera looks at.

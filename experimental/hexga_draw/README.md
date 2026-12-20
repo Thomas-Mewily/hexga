@@ -9,7 +9,7 @@ Use it at your own risk, and keep in mind that the API may change in future vers
 What can be drawn, and what it is drawn with. There is no rendering api in this crate: `hexga_graphics` (based on wgpu) is one.
 
 - `Drawable<D>`: something that draws itself with the drawer `D`. The shapes of `hexga_math`, and the collections, the pointers and the tuples of drawables.
-- `Drawer`: what draws them. It chooses its own types: `Drawer::Texture`, `Sampler`, `Shader`, `Mesh` and `Font`.
+- `Drawer`: what draws them, with a stack for each part of its state: the matrix, the viewport, the scissor, the color... It chooses its own types: the texture (`TexturedMeshExtend::Texture`), and the sampler, the shader, the mesh and the font (`DrawerState`). It is made of `DrawerMesh` (the geometry), `DrawerState` (the getters and setters) and `DrawerStack` (the stacks).
 - `DrawState`: the color, the thickness, the matrix... of what is drawn: `DrawWith::new(Color::RED, rect)`.
 
 ```rust

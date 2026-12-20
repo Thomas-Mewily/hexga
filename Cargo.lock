@@ -1567,6 +1567,7 @@ dependencies = [
  "hexga",
  "hexga_event_loop",
  "hexga_graphics",
+ "hexga_ui",
  "postcard",
  "serde",
 ]
@@ -1808,6 +1809,17 @@ dependencies = [
 [[package]]
 name = "hexga_typedef"
 version = "0.0.14-beta.0"
+
+[[package]]
+name = "hexga_ui"
+version = "0.0.14-beta.0"
+dependencies = [
+ "hexga_core",
+ "hexga_draw",
+ "hexga_math",
+ "hexga_utils",
+ "serde",
+]
 
 [[package]]
 name = "hexga_utils"

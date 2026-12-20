@@ -16,7 +16,7 @@ pub mod app;
 pub mod cursor;
 pub mod graphics;
 pub mod window;
-pub mod ui;
+pub use hexga_ui as ui;
 
 use prelude::*;
 pub mod prelude {

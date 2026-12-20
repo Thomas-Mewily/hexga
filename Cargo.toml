@@ -77,6 +77,7 @@ hexga_wgpu             = { path = "./experimental/hexga_wgpu",           version
 hexga_graphics         = { path = "./experimental/hexga_graphics",       version = "0.0.14-beta.0", default-features = false }
 hexga_graphics_macro   = { path = "./experimental/hexga_graphics_macro", version = "0.0.14-beta.0" }
 hexga_draw             = { path = "./experimental/hexga_draw",           version = "0.0.14-beta.0", default-features = false }
+hexga_ui               = { path = "./experimental/hexga_ui",             version = "0.0.14-beta.0", default-features = false }
 hexga_event_loop       = { path = "./experimental/hexga_event_loop",     version = "0.0.14-beta.0", default-features = false }
 hexga_engine_macro     = { path = "./experimental/hexga_engine_macro",   version = "0.0.14-beta.0", default-features = false }
 hexga_engine_core      = { path = "./experimental/hexga_engine_core",    version = "0.0.14-beta.0", default-features = false }

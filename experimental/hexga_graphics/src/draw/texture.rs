@@ -47,29 +47,34 @@ impl<D: Drawer<Texture = TextureSampled>, T: ITexture, Q: ITextureRect> Drawable
 
 /// The texture and the part of it of any [`ITexture`], to stretch it on a shape: for your own types, the textures and the
 /// regions are already [`IntoDrawTexture`].
+#[inline]
 pub fn draw_texture(texture: &impl ITexture) -> DrawTexture<TextureSampled> {
     DrawTexture::from_uv(texture.texture_sampled(), texture.texture_uv())
 }
 impl IntoDrawTexture for Texture {
     type Texture = TextureSampled;
+    #[inline]
     fn into_draw_texture(self) -> DrawTexture<TextureSampled> {
         DrawTexture::whole(TextureSampled::from(self))
     }
 }
 impl IntoDrawTexture for &Texture {
     type Texture = TextureSampled;
+    #[inline]
     fn into_draw_texture(self) -> DrawTexture<TextureSampled> {
         draw_texture(self)
     }
 }
 impl<T: ITexture, Q: ITextureRect> IntoDrawTexture for TextureRegion<T, Q> {
     type Texture = TextureSampled;
+    #[inline]
     fn into_draw_texture(self) -> DrawTexture<TextureSampled> {
         draw_texture(&self)
     }
 }
 impl<T: ITexture, Q: ITextureRect> IntoDrawTexture for &TextureRegion<T, Q> {
     type Texture = TextureSampled;
+    #[inline]
     fn into_draw_texture(self) -> DrawTexture<TextureSampled> {
         draw_texture(self)
     }

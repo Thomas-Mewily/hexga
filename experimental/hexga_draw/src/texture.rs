@@ -1,7 +1,7 @@
 //! The textures of a shape, with the part of each one stretched on it: [`DrawTexture`], [`Textured`].
 use super::*;
 
-/// A texture of a shape, and the part of it stretched on the shape. `T` is the [`Drawer::Texture`].
+/// A texture of a shape, and the part of it stretched on the shape. `T` is the [`TexturedMeshExtend::Texture`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawTexture<T> {
     pub texture: Option<T>,
@@ -26,7 +26,8 @@ impl<T> DrawTexture<T> {
         Self::from_uv(texture, UVRect::SIZED_ONE)
     }
     /// The whole texture, without its uv.
-    pub const fn texture(&self) -> Option<&T> {
+    #[inline]
+    pub fn texture(&self) -> Option<&T> {
         self.texture.as_ref()
     }
     pub fn with_uv(self, uv: UVRect) -> Self {
@@ -50,12 +51,13 @@ pub type DrawTextures<T> = [DrawTexture<T>; MAX_TEXTURES];
 
 /// What can be stretched on a shape (see [`DrawShape::with_texture`]): implemented by the textures of a rendering api.
 pub trait IntoDrawTexture {
-    /// The [`Drawer::Texture`] it becomes.
+    /// The [`TexturedMeshExtend::Texture`] it becomes.
     type Texture;
     fn into_draw_texture(self) -> DrawTexture<Self::Texture>;
 }
 impl<T> IntoDrawTexture for DrawTexture<T> {
     type Texture = T;
+    #[inline]
     fn into_draw_texture(self) -> Self {
         self
     }
@@ -68,11 +70,14 @@ pub trait DrawShape {
 
     /// With a texture stretched on it: a texture, a part of one (a frame of a sprite sheet...), a [`DrawTexture`] (to choose the
     /// part of it)...
+    #[inline]
     fn with_texture<T: IntoDrawTexture>(self, texture: T) -> Textured<Self, T::Texture>
     where
         Self: Sized,
     {
-        Textured::new(self).with_texture(texture)
+        // Built directly: called for each sprite.
+        let mut first = Some(texture.into_draw_texture());
+        Textured { shape: self, textures: std::array::from_fn(|i| if i == 0 { first.take().unwrap_or_default() } else { DrawTexture::NONE }) }
     }
     /// With several textures, for a shader: the default one only uses the first.
     fn with_textures<T>(self, textures: DrawTextures<T>) -> Textured<Self, T>
@@ -92,20 +97,24 @@ pub struct Textured<S, T> {
 }
 impl<S, T> Textured<S, T> {
     /// No texture yet.
+    #[inline]
     pub const fn new(shape: S) -> Self {
         Self { shape, textures: [DrawTexture::NONE; MAX_TEXTURES] }
     }
     /// Sets the first texture.
+    #[inline]
     pub fn with_texture(self, texture: impl IntoDrawTexture<Texture = T>) -> Self {
         self.with_texture_at(0, texture)
     }
     /// Sets one texture. Panics if `index` isn't less than [`MAX_TEXTURES`].
+    #[inline]
     pub fn with_texture_at(mut self, index: usize, texture: impl IntoDrawTexture<Texture = T>) -> Self {
         self.textures[index] = texture.into_draw_texture();
         self
     }
 }
 impl<S: DrawShape, D: Drawer> Drawable<D> for Textured<S, D::Texture> {
+    #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.shape.draw_textured_in(&self.textures, drawer);
     }

@@ -1,7 +1,9 @@
 use super::*;
+use hexga_core::range::Range;
 
 pub type ViewportRect<F=float> = Rectangle2<F>;
 
+/// The part of the target where the next draws go, and their depth.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Viewport<F: Float = float> {
     pub rect: ViewportRect<F>,
@@ -53,6 +55,32 @@ impl<F: Float> SetRectangle<F, 2> for Viewport<F> {
 }
 impl<F: Float> RectangleSplit<F, 2> for Viewport<F> {}
 
+pub trait GetViewport<F: Float = float> {
+    fn viewport(&self) -> Viewport<F>;
+}
+pub trait SetViewport<F: Float = float> {
+    fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self;
+}
+
+stack_extension! {
+    /// The stack of the viewport of the next draw calls.
+    pub stack<F: Float = float>(Viewport<F>) {
+        ViewportStackPush::push_viewport(viewport: Viewport<F> => viewport);
+        ViewportStackDup::dup_viewport;
+        ViewportStackPop::pop_viewport -> Viewport<F>;
+        ViewportStackScope::{scope_viewport, scope_viewport_fn};
+        ViewportStackExtension;
+    }
+}
+
+pub mod prelude {
+    pub use super::Viewport;
+    pub use super::traits::*;
+}
+pub mod traits {
+    pub use super::{GetViewport, SetViewport, ViewportStackDup, ViewportStackExtension, ViewportStackPop, ViewportStackPush, ViewportStackScope};
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,42 +101,4 @@ mod tests {
         assert_eq!(rows[1].rect.pos.y, 300.);
         assert_eq!(viewport.split_x(0.).count(), 0);
     }
-}
-
-pub trait GetViewport<F: Float = float> {
-    fn viewport(&self) -> Viewport<F>;
-}
-pub trait SetViewport<F: Float = float> {
-    fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self;
-}
-
-impl<F: Float> GetViewport<F> for DrawParam<F> {
-    fn viewport(&self) -> Viewport<F> {
-        self.viewport
-    }
-}
-impl<F: Float> SetViewport<F> for DrawParam<F> {
-    fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self {
-        self.viewport = viewport;
-        self
-    }
-}
-
-stack_extension! {
-    /// The stack of the viewport of the next draw calls.
-    pub stack<F: Float = float>(Viewport<F>) {
-        ViewportStackPush::push_viewport(viewport: Viewport<F> => viewport);
-        ViewportStackDup::dup_viewport;
-        ViewportStackPop::pop_viewport -> Viewport<F>;
-        ViewportStackScope::{scope_viewport, scope_viewport_fn};
-        ViewportStackExtension;
-    }
-}
-
-pub mod prelude {
-    pub use super::Viewport;
-    pub use super::traits::*;
-}
-pub mod traits {
-    pub use super::{GetViewport, SetViewport, ViewportStackDup, ViewportStackExtension, ViewportStackPop, ViewportStackPush, ViewportStackScope};
 }

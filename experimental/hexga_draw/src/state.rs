@@ -141,8 +141,14 @@ impl StackState for Mat4 {
         *self
     }
 }
-/// The scissor: the part of the target that can be drawn on, for a drawer that has one.
-impl StackState for Rect2i {
+impl StackState for Viewport {
+    type Value = Self;
+    #[inline]
+    fn stack_value(&self) -> Self {
+        *self
+    }
+}
+impl StackState for Scissor {
     type Value = Self;
     #[inline]
     fn stack_value(&self) -> Self {

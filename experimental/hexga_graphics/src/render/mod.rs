@@ -17,7 +17,7 @@ pub use blend::{BlendComponent, BlendFactor, BlendMode, BlendOperation};
 
 /// The textures of a draw call. The default shader only uses the first one.
 pub type SampledTextures = [Option<TextureSampled>; MAX_TEXTURES];
-/// The textures of some geometry, borrowed: see [`Drawer::geometry_indexed_with_textures`].
+/// The textures of some geometry, borrowed: see [`TexturedMeshExtend::geometry_indexed_with_textures`].
 pub type SampledTexturesRef<'a> = [Option<&'a TextureSampled>; MAX_TEXTURES];
 
 stack_extension! {
@@ -239,6 +239,18 @@ impl<F: Float> RotateY<F> for DrawParam<F> {
 impl<F: Float> RotateZ<F> for DrawParam<F> {
     fn rotate_z(&mut self, angle: AngleOf<F>) -> &mut Self {
         self.camera.rotate_z(angle);
+        self
+    }
+}
+
+impl<F: Float> GetViewport<F> for DrawParam<F> {
+    fn viewport(&self) -> Viewport<F> {
+        self.viewport
+    }
+}
+impl<F: Float> SetViewport<F> for DrawParam<F> {
+    fn set_viewport(&mut self, viewport: Viewport<F>) -> &mut Self {
+        self.viewport = viewport;
         self
     }
 }

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// Something that draws itself with the drawer `D`.
 ///
 /// `D` is a parameter of the trait, so each type asks for what it needs: any [`Drawer`] for a shape, a drawer with the right
-/// [`Drawer::Texture`] for a texture, and nothing for a collection.
+/// [`TexturedMeshExtend::Texture`] for a texture, and nothing for a collection.
 ///
 /// ```ignore
 /// impl<D: Drawer> Drawable<D> for House {
@@ -43,6 +43,15 @@ pub use mesh::*;
 pub mod style;
 pub use style::*;
 
+pub mod viewport;
+pub use viewport::*;
+
+pub mod scissor;
+pub use scissor::*;
+
+pub mod ui;
+pub use ui::*;
+
 mod state;
 pub use state::*;
 
@@ -75,7 +84,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTexture, DrawTextures, DrawTriangle, DrawWith, Textured,
-        style::prelude::*, typedef::*, vertex::prelude::*,
+        style::prelude::*, typedef::*, vertex::prelude::*, viewport::prelude::*, scissor::prelude::*, ui::prelude::*,
     };
     #[cfg(feature = "hexga_time")]
     pub use super::{DashDirection, DashedLine};
@@ -83,9 +92,9 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
-        DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawPolygonExt, DrawQuadExt, DrawShape, DrawStack, DrawState, DrawTriangleExt, Drawable, DrawableInRect, Drawer, IntoDrawTexture, Outline,
+        DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawPolygonExt, DrawQuadExt, DrawShape, DrawStack, DrawState, DrawTriangleExt, Drawable, DrawableInRect, Drawer, DrawerCore, DrawerGet, DrawerSet, DrawerMesh, DrawerStack, DrawerState, IntoDrawTexture, TexturedMeshExtend, Outline,
         StackState,
         mesh::{MeshExtend, MeshExtendTriangle},
-        style::traits::*,
+        style::traits::*, viewport::traits::*, scissor::traits::*, ui::traits::*,
     };
 }

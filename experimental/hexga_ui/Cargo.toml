@@ -1,0 +1,38 @@
+[package]
+name = "hexga_ui"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+description = "The units of a user interface that depend on the screen (UiNumber...), for any Drawer of hexga_draw."
+keywords = ["gui", "ui", "graphics"]
+categories = ["game-development", "gui"]
+
+[features]
+default = [
+            "int_are_32_bits", "float_are_32_bits",
+            "serde", "serde_rc"
+          ]
+
+int_are_8_bits = ["hexga_math/int_are_8_bits", "hexga_utils/int_are_8_bits", "hexga_draw/int_are_8_bits"]
+int_are_16_bits = ["hexga_math/int_are_16_bits", "hexga_utils/int_are_16_bits", "hexga_draw/int_are_16_bits"]
+int_are_32_bits = ["hexga_math/int_are_32_bits", "hexga_utils/int_are_32_bits", "hexga_draw/int_are_32_bits"]
+int_are_64_bits = ["hexga_math/int_are_64_bits", "hexga_utils/int_are_64_bits", "hexga_draw/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_utils/int_are_size_bits", "hexga_draw/int_are_size_bits"]
+float_are_32_bits = ["hexga_math/float_are_32_bits", "hexga_utils/float_are_32_bits", "hexga_draw/float_are_32_bits"]
+float_are_64_bits = ["hexga_math/float_are_64_bits", "hexga_utils/float_are_64_bits", "hexga_draw/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_utils/float_are_size_bits", "hexga_draw/float_are_size_bits"]
+
+serde = ["dep:serde", "hexga_core/serde", "hexga_math/serde", "hexga_utils/serde", "hexga_draw/serde"]
+serde_rc = ["serde/rc", "hexga_core/serde_rc", "hexga_math/serde_rc", "hexga_utils/serde_rc", "hexga_draw/serde_rc"]
+
+[dependencies]
+hexga_core = { workspace = true, features = ["std"] }
+hexga_math.workspace = true
+hexga_utils.workspace = true
+hexga_draw.workspace = true
+serde = { version = "1.0.0", features = ["derive"], optional = true }

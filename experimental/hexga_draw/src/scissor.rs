@@ -1,5 +1,6 @@
 use super::*;
 
+/// The part of the target that can be drawn on, in pixels: what is outside of it is not drawn.
 pub type Scissor = Rect2i;
 
 pub trait GetScissor {

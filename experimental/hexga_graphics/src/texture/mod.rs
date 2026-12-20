@@ -27,6 +27,7 @@ pub use profile::*;
 pub type TextureSampled = Sampled<Texture>;
 
 impl From<&Texture> for TextureSampled {
+    #[inline]
     fn from(texture: &Texture) -> Self {
         Self::from(texture.clone_handle())
     }

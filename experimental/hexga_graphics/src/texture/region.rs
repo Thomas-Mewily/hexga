@@ -13,9 +13,11 @@ pub trait ITexture {
 }
 
 impl ITexture for Texture {
+    #[inline]
     fn texture_sampled(&self) -> TextureSampled {
         TextureSampled::from(self)
     }
+    #[inline]
     fn texture_uv(&self) -> UVRect {
         UVRect::SIZED_ONE
     }
@@ -28,6 +30,7 @@ impl ITexture for TextureSampled {
     fn texture_sampled(&self) -> TextureSampled {
         self.clone_handle()
     }
+    #[inline]
     fn texture_uv(&self) -> UVRect {
         UVRect::SIZED_ONE
     }

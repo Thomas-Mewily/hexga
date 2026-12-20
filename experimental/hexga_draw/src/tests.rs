@@ -24,6 +24,8 @@ struct Recorder {
     sampler: Vec<FakeSampler>,
     shader: Vec<FakeShader>,
     font: Vec<FakeFont>,
+    viewport: Vec<Viewport>,
+    scissor: Vec<Scissor>,
 }
 impl Default for Recorder {
     fn default() -> Self {
@@ -38,6 +40,8 @@ impl Default for Recorder {
             sampler: vec![FakeSampler],
             shader: vec![FakeShader(0)],
             font: vec![FakeFont],
+            viewport: vec![Viewport::default()],
+            scissor: vec![Scissor::default()],
         }
     }
 }
@@ -73,7 +77,7 @@ macro_rules! impl_stack {
         )*
     };
 }
-impl_stack!(matrix: Mat4, color: Color, mix: ColorMix, thickness: LineThickness, sampler: FakeSampler, shader: FakeShader, font: FakeFont);
+impl_stack!(matrix: Mat4, color: Color, mix: ColorMix, thickness: LineThickness, sampler: FakeSampler, shader: FakeShader, font: FakeFont, viewport: Viewport, scissor: Scissor);
 
 impl<T: Clone> ScopeWith<T> for Recorder
 where
@@ -128,6 +132,33 @@ impl SetLineThickness for Recorder {
         self
     }
 }
+impl GetViewport for Recorder {
+    fn viewport(&self) -> Viewport {
+        *self.viewport.last().unwrap()
+    }
+}
+impl SetViewport for Recorder {
+    fn set_viewport(&mut self, viewport: Viewport) -> &mut Self {
+        self.update_current(|_| viewport);
+        self
+    }
+}
+impl GetScissor for Recorder {
+    fn scissor(&self) -> Scissor {
+        *self.scissor.last().unwrap()
+    }
+}
+impl SetScissor for Recorder {
+    fn set_scissor(&mut self, scissor: Scissor) -> &mut Self {
+        self.update_current(|_| scissor);
+        self
+    }
+}
+impl GetUiScale for Recorder {
+    fn ui_scale(&self) -> UiScale {
+        UiScale::from_viewport(self.viewport().rect.size, &self.matrix())
+    }
+}
 impl MeshExtend for Recorder {
     fn extend_indexed(&mut self, vertex: impl IntoIterator<Item = Vertex>, _index: impl IntoIterator<Item = VertexIndex>) {
         self.vertices.extend(vertex);
@@ -136,16 +167,20 @@ impl MeshExtend for Recorder {
         self.vertices.extend(vertex);
     }
 }
-impl Drawer for Recorder {
+impl TexturedMeshExtend for Recorder {
     type Texture = FakeTexture;
-    type Sampler = FakeSampler;
-    type Shader = FakeShader;
-    type Mesh = FakeMesh;
-    type Font = FakeFont;
     fn geometry_indexed_with_textures(&mut self, textures: [Option<&FakeTexture>; MAX_TEXTURES], vertex: &[Vertex], index: &[VertexIndex]) {
         self.textures.push(textures[0].copied());
         self.geometry_indexed(vertex, index);
     }
+}
+impl DrawerState for Recorder {
+    type Sampler = FakeSampler;
+    type Shader = FakeShader;
+    type Mesh = FakeMesh;
+    type Font = FakeFont;
+}
+impl Drawer for Recorder {
     fn draw_mesh(&mut self, _mesh: FakeMesh) -> &mut Self {
         self.meshes += 1;
         self
@@ -225,4 +260,30 @@ fn the_precision_and_the_dimension_can_be_chosen() {
     let thickness: f64 = 0.5;
     DrawOutline::new(Circle::new(Vector2::<f64>::new(0., 0.), 1.)).with_thickness(thickness).draw_in(&mut drawer);
     DrawOutline::new(Circle::new(Vector2::<i32>::new(0, 0), 1)).draw_in(&mut drawer);
+}
+
+#[test]
+fn any_drawer_has_a_viewport_and_a_scissor() {
+    /// Draws its content on the left half of the viewport, cut by a scissor.
+    struct LeftHalf<T>(T);
+    impl<D: Drawer, T: Drawable<D>> Drawable<D> for LeftHalf<T> {
+        fn draw_in(&self, drawer: &mut D) {
+            let left = drawer.viewport().split_x(2.).next().unwrap();
+            DrawWith::new((left, rect2i(1, 2, 3, 4)), &self.0).draw_in(drawer);
+        }
+    }
+    struct Check;
+    impl Drawable<Recorder> for Check {
+        fn draw_in(&self, drawer: &mut Recorder) {
+            assert_eq!(drawer.viewport().rect, rect2(0., 0., 400., 600.));
+            assert_eq!(drawer.scissor(), rect2i(1, 2, 3, 4));
+            drawer.meshes += 1;
+        }
+    }
+    let mut drawer = Recorder::default();
+    let whole = Viewport { rect: rect2(0., 0., 800., 600.), ..Default::default() };
+    drawer.set_viewport(whole);
+    LeftHalf(Check).draw_in(&mut drawer);
+    assert_eq!(drawer.meshes, 1);
+    assert_eq!((drawer.viewport(), drawer.scissor()), (whole, Scissor::default()));
 }

@@ -8,13 +8,6 @@ impl StackState for BlendMode {
         *self
     }
 }
-impl StackState for Viewport {
-    type Value = Self;
-    #[inline]
-    fn stack_value(&self) -> Self {
-        *self
-    }
-}
 impl StackState for Font {
     type Value = Self;
     #[inline]

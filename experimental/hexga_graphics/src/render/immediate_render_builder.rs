@@ -271,25 +271,34 @@ impl<F: Float, const N: usize> MeshExtend<N> for ImmediateRenderBuilder<F, N> {
     }
 }
 
-impl Drawer for ImmediateRenderBuilder {
+impl TexturedMeshExtend for ImmediateRenderBuilder {
     type Texture = TextureSampled;
-    type Sampler = Option<Sampler>;
-    type Shader = ShaderState;
-    type Mesh = GMesh;
-    type Font = Font;
-
     #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         self.ensure_immediate_draw_call(Some(textures));
         self.render.geometry.geometry_indexed(vertex, index);
         self.update_last_draw_call();
     }
+}
+impl DrawerState for ImmediateRenderBuilder {
+    type Sampler = Option<Sampler>;
+    type Shader = ShaderState;
+    type Mesh = GMesh;
+    type Font = Font;
+}
+impl Drawer for ImmediateRenderBuilder {
     #[inline]
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
         self.push_draw_call(DrawGeometry::Retain(mesh))
     }
 }
 
+/// Without a window: the window and the monitor are the size of the viewport.
+impl<F: Float, const N: usize> GetUiScale<F> for ImmediateRenderBuilder<F, N> {
+    fn ui_scale(&self) -> UiScale<F> {
+        UiScale::from_viewport(self.viewport().rect.size, &self.matrix())
+    }
+}
 impl<F: Float, const N: usize> GetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {
     #[inline]
     fn matrix(&self) -> Matrix<F, 4, 4> {

@@ -5,6 +5,8 @@ use hexga::math;
 use hexga_graphics::wgpu::RenderPipeline;
 
 pub use hexga_graphics::draw::{self, *};
+/// The units that depend on the screen: the same as `crate::ui`.
+pub use hexga_graphics::draw::ui;
 
 mod graphics_ctx;
 #[cfg(test)]

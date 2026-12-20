@@ -83,17 +83,20 @@ impl MeshExtend for Draw {
     }
 }
 
-impl Drawer for Draw {
+impl TexturedMeshExtend for Draw {
     type Texture = TextureSampled;
-    type Sampler = Option<Sampler>;
-    type Shader = ShaderState;
-    type Mesh = GMesh;
-    type Font = Font;
-
     #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         Self::with(|g| g.geometry_indexed_with_textures(textures, vertex, index))
     }
+}
+impl DrawerState for Draw {
+    type Sampler = Option<Sampler>;
+    type Shader = ShaderState;
+    type Mesh = GMesh;
+    type Font = Font;
+}
+impl Drawer for Draw {
     #[inline]
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
         Self::with(|g| {

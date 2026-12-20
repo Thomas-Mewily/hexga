@@ -275,17 +275,20 @@ impl MeshExtend for Graphics {
     }
 }
 
-impl Drawer for Graphics {
+impl TexturedMeshExtend for Graphics {
     type Texture = TextureSampled;
-    type Sampler = Option<Sampler>;
-    type Shader = ShaderState;
-    type Mesh = GMesh;
-    type Font = Font;
-
     #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         self.immediate.geometry_indexed_with_textures(textures, vertex, index);
     }
+}
+impl DrawerState for Graphics {
+    type Sampler = Option<Sampler>;
+    type Shader = ShaderState;
+    type Mesh = GMesh;
+    type Font = Font;
+}
+impl Drawer for Graphics {
     #[inline]
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
         self.immediate.draw_mesh(mesh);
@@ -328,6 +331,13 @@ impl GetOptionalTexture for Graphics {
     }
 }
 
+/// The one of its renderer: see `Draw` in `hexga_engine` for the one of the window.
+impl GetUiScale for Graphics {
+    #[inline]
+    fn ui_scale(&self) -> UiScale {
+        self.immediate.ui_scale()
+    }
+}
 impl GetViewport for Graphics {
     #[inline]
     fn viewport(&self) -> Viewport {

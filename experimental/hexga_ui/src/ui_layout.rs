@@ -1,5 +1,3 @@
-use std::ops::RangeBounds;
-
 use super::*;
 
 /*
@@ -17,7 +15,7 @@ pub trait UiLayout
     fn slider_mut<V,R>(&mut self, value: &mut V, range: &mut R)
         where R: RangeBounds<V>, V: UiLayout;
 
-    fn set_separator(&mut self, axis: SeparatorAxis);
+    fn set_separator(&mut self, axis: UiSeparatorAxis);
     fn list<I,Item>(&mut self, items: I) where I: IntoIterator<Item = Item>;
 }
 */
@@ -28,16 +26,20 @@ pub trait UiDrawable
     fn draw(&mut self);
 }
 */
-pub type SeparatorAxisIndex = u8;
+pub type UiSeparatorAxisIndex = u8;
 
-pub enum SeparatorAxis
+pub enum UiSeparatorAxis
 {
+    /// Split on the X axis
     X, 
+    /// Split on the Y axis
     Y,
     /// Max of the current viewport
     Max,
     /// Min of the current viewport
     Min,
+    /// Opposite of the current one
+    Opposite,
 }
 
 pub struct UiButton
