@@ -119,6 +119,10 @@ path = "examples/basic/gamepad.rs"
 required-features = ["gamepad"]
 
 [[example]]
+name = "touch_mouse_position_to_world"
+path = "examples/basic/touch_mouse_position_to_world.rs"
+
+[[example]]
 name = "next_event"
 path = "examples/basic/next_event.rs"
 

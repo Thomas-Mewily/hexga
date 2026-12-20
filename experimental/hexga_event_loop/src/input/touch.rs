@@ -2,9 +2,11 @@ use super::*;
 
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{Touch, Touchs, TouchEvent};
+    pub use super::{Touch, Touchs, TouchEvent, TouchID, TouchOrigin};
 }
-pub mod traits {}
+pub mod traits {
+    pub use super::{SetTouchOriginExt, TouchOriginExt};
+}
 
 /// Represents a touch event
 ///
@@ -56,25 +58,91 @@ hexga_core::wrap_id! {
     /// Unique identifier of a finger. The system can reuse it after the finger went up.
     pub struct TouchID(u64);
 }
+impl TouchID {
+    /// The one of the mouse ([`TouchOrigin::Mouse`]).
+    pub const MOUSE: Self = Self(u64::MAX);
+}
 
-/// The most fingers tracked at the same time. A finger that goes down while every slot is used is given back, not tracked.
+/// What touches the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
+pub enum TouchOrigin {
+    /// The mouse, down while its left button is down.
+    Mouse,
+    Finger,
+}
+
+/// For everything that has a [`TouchOrigin`].
+pub trait TouchOriginExt: Has<TouchOrigin> {
+    /// It is the mouse, not a finger.
+    fn is_mouse(&self) -> bool {
+        self.retrieve() == TouchOrigin::Mouse
+    }
+    /// It is a finger, not the mouse.
+    fn is_finger(&self) -> bool {
+        self.retrieve() == TouchOrigin::Finger
+    }
+}
+impl<T> TouchOriginExt for T where T: Has<TouchOrigin> {}
+
+/// For everything that has a [`TouchOrigin`] that can change.
+pub trait SetTouchOriginExt: HasMut<TouchOrigin> {
+    fn set_touch_origin(&mut self, touch_origin: TouchOrigin) -> &mut Self {
+        *self.retrive_mut() = touch_origin;
+        self
+    }
+    /// It becomes the mouse.
+    fn set_mouse(&mut self) -> &mut Self {
+        self.set_touch_origin(TouchOrigin::Mouse)
+    }
+    /// It becomes a finger.
+    fn set_finger(&mut self) -> &mut Self {
+        self.set_touch_origin(TouchOrigin::Finger)
+    }
+}
+impl<T> SetTouchOriginExt for T where T: HasMut<TouchOrigin> {}
+
+impl Has<TouchOrigin> for Touch {
+    fn retrieve(&self) -> TouchOrigin {
+        self.touch_origin
+    }
+}
+impl HasMut<TouchOrigin> for Touch {
+    fn retrive_mut(&mut self) -> &mut TouchOrigin {
+        &mut self.touch_origin
+    }
+}
+impl Has<TouchOrigin> for TouchID {
+    fn retrieve(&self) -> TouchOrigin {
+        if *self == Self::MOUSE { TouchOrigin::Mouse } else { TouchOrigin::Finger }
+    }
+}
+
+/// The most fingers tracked at the same time, without the mouse. A finger that goes down while every slot is used is given back, not tracked.
 pub const TOUCH_MAX: usize = 10;
 
-/// A finger on the screen, read from [`Touchs`].
+/// A finger on the screen, or the mouse while it is clicked, read from [`Touchs`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Touch {
     /// Position now, in pixels.
     pub pos: Vec2,
-    /// Where the finger went down, in pixels.
+    /// Where it went down, in pixels.
     pub origin: Vec2,
     /// Position at the end of the previous frame, or where the finger went down during this frame.
     pub old_pos: Vec2,
     /// `Begin` while it went down during the frame, `Move` while it is held, `End` or `Cancel` once it went up during the frame.
     /// Its slot is freed by [`EndFrame::end_frame`].
     pub phase: TouchPhase,
+    /// The mouse or a finger. Not a position, unlike [`Self::origin`].
+    pub touch_origin: TouchOrigin,
 }
 
 impl Touch {
+    /// Went down now, at `pos`.
+    fn begin(pos: Vec2, touch_origin: TouchOrigin) -> Self {
+        Self { pos, origin: pos, old_pos: pos, phase: TouchPhase::Begin, touch_origin }
+    }
+
     /// Moved during the frame, in pixels.
     pub fn delta(&self) -> Vec2 {
         self.pos - self.old_pos
@@ -99,21 +167,31 @@ impl Touch {
     }
 }
 
-/// The fingers on the screen, up to [`TOUCH_MAX`] at the same time. Fed with [`TouchEvent`] through [`EventHandler`].
+/// The fingers on the screen, up to [`TOUCH_MAX`] at the same time, and the mouse: an app made for one also works with the other.
+/// Fed with [`TouchEvent`] and [`MouseEvent`] through [`EventHandler`].
+///
+/// The mouse is always the first one: `get(0)`, or `get(TouchID::MOUSE)`. It is down while its left button is down, and only
+/// moves during this time: see [`MouseInput`] for its position without a click. [`Touch::touch_origin`] says which one it is.
 ///
 /// Read the fingers down now with [`FrameChanges::down`], and the ones that went down or up during the frame with [`FrameChanges::pressed`] and [`FrameChanges::released`].
 /// [`EndFrame::end_frame`] starts the next frame.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Touchs {
-    fingers: [Option<(TouchID, Touch)>; TOUCH_MAX],
+    /// The first one is only for the mouse.
+    fingers: [Option<(TouchID, Touch)>; Self::SLOTS],
+    /// The last position of the mouse, clicked or not.
+    mouse_pos: Vec2,
 }
 
 impl Touchs {
+    const MOUSE_INDEX: usize = 0;
+    const SLOTS: usize = TOUCH_MAX + 1;
+
     fn index_of(&self, id: TouchID) -> Option<usize> {
         self.fingers.iter().position(|slot| matches!(slot, Some((finger_id, _)) if *finger_id == id))
     }
     fn free_index(&self) -> Option<usize> {
-        self.fingers.iter().position(Option::is_none)
+        (Self::MOUSE_INDEX + 1..Self::SLOTS).find(|&index| self.fingers[index].is_none())
     }
     /// The slot of the finger with this id, if it is down.
     fn down_index(&self, id: TouchID) -> Option<usize> {
@@ -161,6 +239,24 @@ impl Get<TouchID> for Touchs {
         self.fingers[index].as_ref().map(|(_, touch)| touch)
     }
 }
+
+/// By place: `0` is always the mouse (`None` while it isn't clicked), then the fingers. A finger keeps its place until it goes up.
+impl CollectionIndex<usize> for Touchs {
+    type Output = Touch;
+    type Ref<'a>
+        = &'a Touch
+    where
+        Self: 'a,
+        Self::Output: 'a;
+}
+impl Get<usize> for Touchs {
+    fn get<'a>(&'a self, index: usize) -> Option<Self::Ref<'a>>
+    where
+        Self::Output: 'a,
+    {
+        self.fingers.get(index)?.as_ref().map(|(_, touch)| touch).filter(|touch| touch.is_down())
+    }
+}
 impl GetMut<TouchID> for Touchs {
     fn get_mut<'a>(&'a mut self, id: TouchID) -> Option<Self::RefMut<'a>>
     where
@@ -185,7 +281,7 @@ impl GetManyMut<TouchID> for Touchs {
     }
 }
 
-/// The fingers, read through [`FrameChanges`]. The down ones are the fingers on the screen now.
+/// The mouse then the fingers, read through [`FrameChanges`]. The down ones are the fingers on the screen now, and the mouse if it is clicked.
 impl FrameChanges for Touchs {
     type Item = (TouchID, Touch);
     fn down(&self) -> impl Iterator<Item = (TouchID, Touch)> + '_ {
@@ -199,7 +295,7 @@ impl FrameChanges for Touchs {
     }
 }
 
-/// How many fingers are down now.
+/// How many fingers are down now, the mouse included.
 impl Length for Touchs {
     fn len(&self) -> usize {
         self.down().count()
@@ -213,7 +309,7 @@ impl<'a> EventHandler<&'a TouchEvent> for Touchs {
         let handled = match ev.phase {
             TouchPhase::Begin => match self.index_of(ev.id).or_else(|| self.free_index()) {
                 Some(index) => {
-                    self.fingers[index] = Some((ev.id, Touch { pos: ev.pos, origin: ev.pos, old_pos: ev.pos, phase: TouchPhase::Begin }));
+                    self.fingers[index] = Some((ev.id, Touch::begin(ev.pos, TouchOrigin::Finger)));
                     true
                 }
                 None => false,
@@ -238,6 +334,47 @@ impl<'a> EventHandler<&'a TouchEvent> for Touchs {
     }
 }
 
+/// The left button is the mouse going down and up, and its moves in between are the ones of a finger. The other events are given
+/// back: they are not for a touch.
+impl<'a> EventHandler<&'a MouseEvent> for Touchs {
+    type Error = ();
+    fn handle_event(&mut self, ev: &'a MouseEvent) -> EventResult<&'a MouseEvent, Self::Error> {
+        match ev {
+            MouseEvent::Move(pos) => {
+                self.mouse_pos = *pos;
+                if let Some(mouse) = self.get_mut(TouchID::MOUSE) {
+                    mouse.pos = *pos;
+                }
+            }
+            MouseEvent::Click(MouseClick { button: MouseButton::Left, state, .. }) => {
+                let down = self.down_index(TouchID::MOUSE).is_some();
+                match state {
+                    ButtonState::Down if !down => {
+                        self.fingers[Self::MOUSE_INDEX] = Some((TouchID::MOUSE, Touch::begin(self.mouse_pos, TouchOrigin::Mouse)));
+                    }
+                    ButtonState::Up => {
+                        if let Some(mouse) = self.get_mut(TouchID::MOUSE) {
+                            mouse.phase = TouchPhase::End;
+                        }
+                    }
+                    ButtonState::Down => {}
+                }
+            }
+            _ => return Ok(Some(ev)),
+        }
+        Ok(None)
+    }
+}
+
+/// Cancels every finger, and the mouse.
+impl ButtonReleaseAll for Touchs {
+    fn release_all(&mut self) {
+        for (_, touch) in self.fingers.iter_mut().flatten().filter(|(_, touch)| touch.is_down()) {
+            touch.phase = TouchPhase::Cancel;
+        }
+    }
+}
+
 /// Starts the next frame: the fingers that went up are forgotten, and the fingers still down start their next frame.
 impl EndFrame for Touchs {
     fn end_frame(&mut self) {
@@ -254,10 +391,10 @@ impl EndFrame for Touchs {
     }
 }
 
-/// Forgets every finger, down or released.
+/// Forgets every finger and the click of the mouse, down or released. Keeps where the mouse is.
 impl Clear for Touchs {
     fn clear(&mut self) {
-        self.fingers = [None; TOUCH_MAX];
+        self.fingers = [None; Self::SLOTS];
     }
 }
 
@@ -319,6 +456,46 @@ mod tests {
 
         assert!(touch.get_many_mut([one, one]).is_none());
         assert!(touch.get_many_mut([one, missing]).is_none());
+    }
+
+    #[test]
+    fn the_mouse_is_the_first_touch_while_it_is_clicked() {
+        let click = |button, state| MouseEvent::Click(MouseClick { button, state, repeat: ButtonRepeat::NotRepeated });
+        let mut touch = Touchs::default();
+        for id in 0..TOUCH_MAX as u64 {
+            touch.handle_event(&ev(id, TouchPhase::Begin, 0.));
+        }
+        touch.handle_event(&MouseEvent::Move(vec2(1., 0.)));
+        assert!(touch.handle_event(&click(MouseButton::Right, ButtonState::Down)).unwrap().is_some());
+        assert!(touch.get(0).is_none());
+        assert!(touch.get(1).unwrap().is_finger() && !touch.get(1).unwrap().is_mouse());
+        let mut changed = *touch.get(1).unwrap();
+        assert!(changed.set_mouse().is_mouse());
+        assert!(changed.set_finger().is_finger());
+        assert!(TouchID::from(1).is_finger() && TouchID::MOUSE.is_mouse() && TouchOrigin::Mouse.is_mouse());
+
+        // There is always a place for it.
+        touch.handle_event(&click(MouseButton::Left, ButtonState::Down));
+        assert_eq!(touch.len(), TOUCH_MAX + 1);
+        assert_eq!(touch.down().next().unwrap().0, TouchID::MOUSE);
+        let mouse = *touch.get(0).unwrap();
+        assert!(mouse.is_mouse() && mouse.is_pressed());
+
+        touch.end_frame();
+        touch.handle_event(&MouseEvent::Move(vec2(5., 0.)));
+        let mouse = *touch.get(TouchID::MOUSE).unwrap();
+        assert_eq!((mouse.pos, mouse.old_pos, mouse.origin), (vec2(5., 0.), vec2(1., 0.), vec2(1., 0.)));
+        assert!(mouse.is_down() && !mouse.is_pressed());
+
+        touch.handle_event(&click(MouseButton::Left, ButtonState::Up));
+        assert!(touch.get(0).is_none());
+        assert_eq!(touch.released().next().unwrap().0, TouchID::MOUSE);
+        touch.end_frame();
+        assert_eq!(touch.released().count(), 0);
+
+        touch.handle_event(&click(MouseButton::Left, ButtonState::Down));
+        touch.release_all();
+        assert_eq!((touch.len(), touch.released().count()), (0, TOUCH_MAX + 1));
     }
 
     #[test]

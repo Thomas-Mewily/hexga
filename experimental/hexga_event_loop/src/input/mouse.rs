@@ -179,6 +179,9 @@ impl MouseInput for Mouse {
     fn mouse_pos(&self) -> Vec2 {
         self.pos
     }
+    fn mouse_old_pos(&self) -> Vec2 {
+        self.old_pos
+    }
     fn mouse_delta(&self) -> Vec2 {
         self.pos - self.old_pos
     }

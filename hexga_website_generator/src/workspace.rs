@@ -255,7 +255,15 @@ impl Crate {
         let rel_dir = relative(root, dir);
         let mut examples = Vec::new();
         for target in package.targets.iter().filter(|target| target.kind.iter().any(|kind| kind == "example")) {
-            let source = std::fs::read_to_string(&target.src_path)?;
+            let source = std::fs::read_to_string(&target.src_path).map_err(|error| {
+                format!(
+                    "can't read the example `{}` of `{}`: {error}\n  file: {}\n  Was it renamed or moved? Check its `[[example]]` (`name` and `path`) in {}",
+                    target.name,
+                    package.name,
+                    relative(root, &target.src_path),
+                    relative(root, &package.manifest_path),
+                )
+            })?;
             examples.push(Example {
                 name: target.name.clone(),
                 src_path: target.src_path.clone(),

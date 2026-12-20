@@ -59,6 +59,9 @@ pub use remove::*;
 mod push;
 pub use push::*;
 
+mod push_from_last;
+pub use push_from_last::*;
+
 mod insert;
 pub use insert::*;
 
@@ -112,6 +115,6 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
-        capacity::*, clear::*, collection::*, dup::*, get::*, index_id::*, insert::*, length::*, merge::*, peek::*, pop::*, push::*, remove::*, retain::*,
+        capacity::*, clear::*, collection::*, dup::*, get::*, index_id::*, insert::*, length::*, merge::*, peek::*, pop::*, push::*, push_from_last::*, remove::*, retain::*,
     };
 }

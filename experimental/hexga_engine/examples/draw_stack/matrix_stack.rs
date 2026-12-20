@@ -11,8 +11,9 @@ use hexga_engine::prelude::*;
 
 /// Moves, turns, then scales the current space: the next shapes are drawn in the new one.
 fn push_transform(pos: Vec2, angle: Angle, scale: float) {
-    let local = Mat4::from_translation(vec4(pos.x, pos.y, 0., 0.)) * Mat4::from_rotation_z(angle) * Mat4::from_scale(vec4(scale, scale, 1., 1.));
-    Draw.push_matrix(Draw.matrix() * local);
+    let local: Matrix<f32, 4, 4> = Mat4::from_translation(vec4(pos.x, pos.y, 0., 0.)) * Mat4::from_rotation_z(angle) * Mat4::from_scale(vec4(scale, scale, 1., 1.));
+    //Draw.push_matrix(Draw.matrix() * local);
+    Draw.push_mul(local);
 }
 
 fn hue(turn: float) -> Color {
@@ -26,6 +27,7 @@ async fn main() {
     loop {
         let frame = AppLoop.next_frame().await;
         time += frame.dt.secs();
+        //Draw.rot
         Draw.clear_target(Color::BLACK);
 
         let _focus = Draw.focus(Rect2::ASPECT_16_9);

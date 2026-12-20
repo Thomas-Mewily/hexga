@@ -75,7 +75,7 @@ async fn main() {
 
         let focused = Draw.focus(Rect2::new(-Vec2::ONE, size + Vec2::splat(2.)));
         (Color::rgb(0.005, 0.006, 0.012), focused.got).draw();
-        Draw.push_matrix(Draw.matrix() * Mat4::from_translation(vec4(origin.x as float, origin.y as float, 0., 0.)));
+        Draw.push_mul(Mat4::from_translation(vec4(origin.x as float, origin.y as float, 0., 0.)));
         (Color::rgb(0.012, 0.014, 0.025), Rect2::new(Vec2::ZERO, size)).draw();
 
         // The entries of both spatials, with the key of the spatial they are in.

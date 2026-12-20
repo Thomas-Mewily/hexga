@@ -315,6 +315,7 @@ impl<T> HslaOf<T>
 where
     T: Float,
 {
+    /// The hue wraps around: `1.25` and `-0.75` are the same as `0.25`.
     #[inline]
     pub fn to_rgba_of<R>(self) -> Rgba<R>
     where
@@ -349,6 +350,8 @@ where
                 p
             }
 
+            // `hue_to_rgb` only handles one turn too many.
+            let hue = self.h - self.h.floor();
             let q = if self.l < T::HALF {
                 self.l * (T::ONE + self.s)
             } else {
@@ -356,9 +359,9 @@ where
             };
             let p = T::TWO * self.l - q;
             (
-                hue_to_rgb(p, q, self.h + T::ONE / T::THREE),
-                hue_to_rgb(p, q, self.h),
-                hue_to_rgb(p, q, self.h - T::ONE / T::THREE),
+                hue_to_rgb(p, q, hue + T::ONE / T::THREE),
+                hue_to_rgb(p, q, hue),
+                hue_to_rgb(p, q, hue - T::ONE / T::THREE),
             )
         };
         Rgba::from_array([r, g, b, self.a].cast_range_into())

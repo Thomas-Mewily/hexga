@@ -635,6 +635,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_hue_wraps_around() {
+        for hue in [0., 0.125, 0.25, 0.5, 0.75, 0.875] {
+            let expected = hsla::<float>(hue, 0.8, 0.55, 1.).to_rgba();
+            for turns in [-3., -1., 1., 2., 10.] {
+                let color = hsla::<float>(hue + turns, 0.8, 0.55, 1.).to_rgba();
+                let delta = [color.r - expected.r, color.g - expected.g, color.b - expected.b];
+                assert!(delta.iter().all(|delta| delta.abs() < 1e-4), "{hue} + {turns}: {color:?} != {expected:?}");
+            }
+        }
+    }
+
+    #[test]
     fn to_rgba_converts_the_color_and_array_to_rgba_does_not() {
         let near = |a: Rgba<float>, b: Rgba<float>| [a.r - b.r, a.g - b.g, a.b - b.b, a.a - b.a].iter().all(|delta| delta.abs() < 1e-5);
         let green = HslaOf::<float>::GREEN;

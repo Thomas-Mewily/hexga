@@ -588,7 +588,7 @@ impl Scene {
     fn draw(&self, id: NodeId, area: Rect2) {
         let node = &self.nodes[id];
         let area = transform_rect(&inverse(&node.local), area);
-        Draw.push_matrix(Draw.matrix() * to_mat4(&node.local));
+        Draw.push_mul(to_mat4(&node.local));
         let color = node.layer.color(false);
         let found = self.query(id, area);
         for (_, rect) in found.iter().filter(|(item, _)| *item == Item::Tile) {
@@ -610,7 +610,7 @@ impl Scene {
     /// The spatial of the node and of everything inside it, each one in its own coordinates: they turn with their node.
     fn draw_spatials(&self, id: NodeId) {
         let node = &self.nodes[id];
-        Draw.push_matrix(Draw.matrix() * to_mat4(&node.local));
+        Draw.push_mul(to_mat4(&node.local));
         match &node.content {
             Content::Linear(items) => {
                 // Only one box: every entry is checked.
@@ -651,7 +651,7 @@ impl Scene {
 
     fn draw_selected(&self, id: NodeId) {
         let node = &self.nodes[id];
-        Draw.push_matrix(Draw.matrix() * to_mat4(&node.global));
+        Draw.push_mul(to_mat4(&node.global));
         if let Some(rect) = node.bounding_box() {
             DrawOutline::new(rect.expand(0.1)).with_color(Color::YELLOW).draw();
         }

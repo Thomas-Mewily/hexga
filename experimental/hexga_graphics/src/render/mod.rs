@@ -386,6 +386,9 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 /// Every stack of an immediate renderer. The last value of each one is the current one, used by the next draws:
 /// pushing a value makes it the current one, and popping it restores the previous one.
 ///
+/// [`push_mul`](PushFromLast::push_mul) and [`push_add`](PushFromLast::push_add) push a value relative to the current one:
+/// `push_mul(local)` is `push_matrix(matrix() * local)`. The stack is the one of the type of the value.
+///
 /// # The stacks
 ///
 /// | Stack | Value | Current | Replace | Push | Pop | Duplicate | Guard | Function | New draw call |
@@ -689,6 +692,17 @@ mod tests {
         triangle(&mut builder);
         let matrices: Vec<_> = builder.render.draw_call.iter().map(|call| call.camera.matrix).collect();
         assert_eq!(matrices, [before, moved, before]);
+
+        // Relative to the current one, in the order of the multiplication.
+        let mut turn = Matrix::ZERO;
+        turn[0][1] = 1.;
+        let mut scale = Matrix::IDENTITY;
+        scale[0][0] = 3.;
+        builder.push_matrix(turn);
+        PushFromLast::<_, Mat4>::push_mul(&mut builder, scale);
+        assert_ne!(turn * scale, scale * turn);
+        assert_eq!(builder.pop_matrix(), Some(turn * scale));
+        assert_eq!(builder.pop_matrix(), Some(turn));
 
         // A setter replaces the last value: the one below it isn't changed.
         assert!(builder.dup_matrix());

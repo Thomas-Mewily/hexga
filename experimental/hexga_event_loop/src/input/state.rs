@@ -52,7 +52,11 @@ impl<'a> EventHandler<&'a AppEventAction> for InputState {
     type Error = ();
     fn handle_event(&mut self, event: &'a AppEventAction) -> EventResult<&'a AppEventAction, Self::Error> {
         match event {
-            AppEventAction::Mouse(mouse) => self.mouse.handle_event(mouse).map(|_| None),
+            AppEventAction::Mouse(mouse) => {
+                // The mouse is also a touch.
+                let _ = self.touchs.handle_event(mouse);
+                self.mouse.handle_event(mouse).map(|_| None)
+            }
             AppEventAction::Key(key) => self.keyboard.handle_event(key).map(|_| None),
             AppEventAction::Touch(touch) => self.touchs.handle_event(touch).map(|_| None),
             #[cfg(feature = "gamepad")]
@@ -61,6 +65,7 @@ impl<'a> EventHandler<&'a AppEventAction> for InputState {
             AppEventAction::Window(WindowEvent::Focus(false)) => {
                 self.keyboard.release_all();
                 self.mouse.release_all();
+                self.touchs.release_all();
                 #[cfg(feature = "gamepad")]
                 self.gamepads.release_all();
                 Ok(Some(event))
@@ -114,6 +119,9 @@ impl ButtonInput<MouseButton> for InputState {
 impl MouseInput for InputState {
     fn mouse_pos(&self) -> Vec2 {
         self.mouse.mouse_pos()
+    }
+    fn mouse_old_pos(&self) -> Vec2 {
+        self.mouse.mouse_old_pos()
     }
     fn mouse_delta(&self) -> Vec2 {
         self.mouse.mouse_delta()
@@ -215,6 +223,7 @@ mod tests {
         input.handle_event(&AppEventAction::Window(WindowEvent::Focus(false)));
         assert!(input.is_released(KeyCode::Space) && input.is_up(KeyCode::Space));
         assert!(input.is_released(MouseButton::Left) && input.is_up(MouseButton::Left));
+        assert!(input.touchs.get(0).is_none());
     }
 
     #[test]
@@ -245,6 +254,7 @@ mod tests {
         input.handle_event(&wheel(1.));
         input.handle_event(&wheel(2.));
         assert_eq!(input.mouse_pos(), vec2(15., 18.));
+        assert_eq!(input.mouse_old_pos(), vec2(10., 20.));
         assert_eq!(input.mouse_delta(), vec2(5., -2.));
         assert_eq!(input.mouse_wheel(), vec2(0., 3.));
 

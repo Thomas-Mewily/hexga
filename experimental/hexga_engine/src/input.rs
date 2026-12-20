@@ -26,6 +26,17 @@ impl Input {
     pub fn state(&self) -> InputState {
         INPUT.get_mut().clone()
     }
+    /// A copy of the fingers on the screen, read with [`FrameChanges`]. The mouse is always the first one, while its left button is
+    /// down: no need to handle it on its own.
+    ///
+    /// ```ignore
+    /// for (id, touch) in Input.touchs().down() {
+    ///     DrawCircle::new(touch.pos_world(), 0.5).draw();
+    /// }
+    /// ```
+    pub fn touchs(&self) -> Touchs {
+        INPUT.get_mut().touchs
+    }
 }
 
 impl<B> ButtonInput<B> for Input
@@ -99,6 +110,9 @@ impl MouseInput for Input {
     fn mouse_pos(&self) -> Vec2 {
         INPUT.get_mut().mouse_pos()
     }
+    fn mouse_old_pos(&self) -> Vec2 {
+        INPUT.get_mut().mouse_old_pos()
+    }
     fn mouse_delta(&self) -> Vec2 {
         INPUT.get_mut().mouse_delta()
     }
@@ -110,6 +124,62 @@ impl MouseInput for Input {
     }
 }
 
+/// The mouse in the current world: the positions drawn with the current matrix of [`Draw`], in its current viewport.
+///
+/// So the same mouse has another position after a `Draw.push_matrix`, or in each `Draw.focus`. See [`PixelWorldExt::pixel_to_world`]
+/// for the cameras in 3D.
+///
+/// ```ignore
+/// let _focus = Draw.focus(Rect2::ASPECT_16_9);
+/// // Under the cursor.
+/// DrawCircle::new(Input.mouse_pos_world(), 0.2).draw();
+/// ```
+pub trait MouseWorldExt: MouseInput {
+    /// [`MouseInput::mouse_pos`] in the current world.
+    fn mouse_pos_world(&self) -> Vec2 {
+        Draw.pixel_to_world(self.mouse_pos())
+    }
+    /// [`MouseInput::mouse_old_pos`] in the current world: not where the world was in the previous frame.
+    fn mouse_old_pos_world(&self) -> Vec2 {
+        Draw.pixel_to_world(self.mouse_old_pos())
+    }
+    /// Moved since the previous frame, in the current world: to drag something.
+    fn mouse_delta_world(&self) -> Vec2 {
+        self.mouse_pos_world() - self.mouse_old_pos_world()
+    }
+}
+impl<T: MouseInput + ?Sized> MouseWorldExt for T {}
+
+/// A finger (or the mouse while it is clicked) in the current world: the positions drawn with the current matrix of [`Draw`], in its current viewport. Like
+/// [`MouseWorldExt`].
+pub trait TouchWorldExt {
+    /// [`Touch::pos`] in the current world.
+    fn pos_world(&self) -> Vec2;
+    /// [`Touch::old_pos`] in the current world: not where the world was in the previous frame.
+    fn old_pos_world(&self) -> Vec2;
+    /// [`Touch::origin`] in the current world: not where the world was when the finger went down.
+    fn origin_world(&self) -> Vec2;
+    /// [`Touch::delta`] in the current world.
+    fn delta_world(&self) -> Vec2 {
+        self.pos_world() - self.old_pos_world()
+    }
+    /// [`Touch::delta_origin`] in the current world.
+    fn delta_origin_world(&self) -> Vec2 {
+        self.pos_world() - self.origin_world()
+    }
+}
+impl TouchWorldExt for Touch {
+    fn pos_world(&self) -> Vec2 {
+        Draw.pixel_to_world(self.pos)
+    }
+    fn old_pos_world(&self) -> Vec2 {
+        Draw.pixel_to_world(self.old_pos)
+    }
+    fn origin_world(&self) -> Vec2 {
+        Draw.pixel_to_world(self.origin)
+    }
+}
+
 pub mod prelude {
     pub use super::traits::*;
     pub use super::Input;
@@ -117,7 +187,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::InputRequestable;
+    pub use super::{InputRequestable, MouseWorldExt, TouchWorldExt};
     pub use crate::event_loop::input::traits::*;
 }
 

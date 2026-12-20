@@ -211,7 +211,8 @@ where
         Self: 'a,
         Self::Output: 'a;
 }
-macro_rules! impl_dup {
+/// What reads the current value: `Draw` is a singleton, it has no [`Last`] to borrow it from.
+macro_rules! impl_from_last {
     ($($value:ty),* $(,)?) => {
         $(
             impl Dup<$value> for Draw {
@@ -220,10 +221,20 @@ macro_rules! impl_dup {
                     Self::with(|g| Dup::<$value>::dup(g))
                 }
             }
+            /// `Draw` can't be used inside the function of [`PushFromLast::push_from_last`].
+            impl PushFromLast<$value, $value> for Draw {
+                #[inline]
+                fn push_from_last<F>(&mut self, f: F) -> <Self as Push<$value>>::Output
+                where
+                    F: FnOnce(Option<&$value>) -> $value,
+                {
+                    Self::with(|g| PushFromLast::<$value, $value>::push_from_last(g, f))
+                }
+            }
         )*
     };
 }
-impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, BlendMode, Color, ColorMix, LineThickness, Font);
+impl_from_last!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, BlendMode, Color, ColorMix, LineThickness, Font);
 
 impl<T> Pop<T> for Draw
 where
