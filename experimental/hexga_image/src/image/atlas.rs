@@ -164,7 +164,7 @@ mod tests {
     #[test]
     fn a_region_in_memory() {
         // In memory, like on the web
-        Fs.scope_fs(FileSystem::new(hexga_io::FsMemory::default()), || {
+        Fs.scope_fn_with(FileSystem::new(hexga_io::FsMemory::default()), |_| {
             let red = Image::new_uniform(vec2i(4, 4), ColorU8::rgba(255, 0, 0, 255));
             let mut regions = NamedRectanglePacker::new(rect2i(0, 0, 8, 4));
             regions.insert("a".to_owned(), rect2i(0, 0, 4, 4));
@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn atlas_with_custom_key_and_value() {
-        Fs.scope_fs(FileSystem::new(hexga_io::FsMemory::default()), || {
+        Fs.scope_fn_with(FileSystem::new(hexga_io::FsMemory::default()), |_| {
             let mut regions = NamedRectanglePacker::<Box<str>, MinMax<int, 2>>::new(rect2i(0, 0, 4, 4));
             regions.insert("tile".into(), MinMax::from(rect2i(0, 0, 2, 2)));
             let mut atlas = ImageAtlas { image: Image::new(vec2i(4, 4)), regions };

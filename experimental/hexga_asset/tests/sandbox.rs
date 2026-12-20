@@ -34,7 +34,7 @@ fn load_in_a_sandbox() {
     assert_eq!(a.current_fs_cwd(), cursor);
 
     // The current cursor is used by default
-    assert!(Fs.scope(cursor.clone(), || Asset::<String>::load("a")).unwrap().ptr_eq(&a));
+    assert!(Fs.scope_fn_with(cursor.clone(), |_| Asset::<String>::load("a")).unwrap().ptr_eq(&a));
     // The sandbox is part of the identity: another file system is another asset
     let global = Asset::<String>::load(dir.join("a.txt")).unwrap();
     assert!(!global.ptr_eq(&a));

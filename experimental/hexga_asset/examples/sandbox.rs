@@ -30,7 +30,7 @@ fn main() -> FileResult {
     Fs.create_dir("_tmp/asset_sandbox/mods/foo/levels").map_err(FileError::new)?;
 
     // Everything in the scope is loaded in the mod `foo`: its root is invisible, the current directory is `/`
-    Fs.sandbox_root("_tmp/asset_sandbox/mods/foo", || -> FileResult {
+    Fs.sandbox_root_fn("_tmp/asset_sandbox/mods/foo", || -> FileResult {
         // 1) Move the current directory to the levels: the paths are relative to it
         Fs.cd("levels").map_err(FileError::new)?;
         let wall = Asset::<String>::load("../textures/wall")?;

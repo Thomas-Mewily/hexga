@@ -776,7 +776,7 @@ where
 
     /// See [`Self::from_path`], in this file system.
     pub fn from_path_in<P: AsRef<Path>>(path: P, fs: CurrentWorkingDirectory) -> Self {
-        Fs.scope(fs, || Self::from_path(path))
+        Fs.scope_fn_with(fs, |_| Self::from_path(path))
     }
 
     /// Return a weak pointer of the asset from the path, in the current file system (see [`Fs`]).
@@ -885,7 +885,7 @@ pub trait ToAsset: Load + Save + Async {
     }
     /// See [`Self::to_asset`], in this file system.
     fn to_asset_in(self, path: impl Into<Option<PathBuf>>, fs: CurrentWorkingDirectory) -> Asset<Self> {
-        Fs.scope(fs, || self.to_asset(path))
+        Fs.scope_fn_with(fs, |_| self.to_asset(path))
     }
 }
 impl<T> ToAsset for T where T: Load + Save + Async {}

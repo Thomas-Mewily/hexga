@@ -14,7 +14,7 @@ pub(crate) const INVALID_PATH: &str = "\0";
 ///
 /// It is just data: always valid, even if its root point to nothing (then every operation inside it fail).
 ///
-/// Sandbox the current file system for a scope with [`ScopeGuard::scope`] or [`ScopeGuard::scope_guard`] (see [`Fs::sandbox_root`]).
+/// Sandbox the current file system for a scope with [`Scope::scope`] or [`Scope::scope_fn`] (see [`Fs::sandbox_root`]).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct IoSandboxOf<P>
 where
@@ -166,17 +166,18 @@ impl<'a> From<IoSandbox<'a>> for IoSandboxInternedPath {
 }
 
 /// Sandbox the [current file system](Fs::current) of this thread, until the guard is dropped (see [`Fs::sandbox_root`]).
-impl<P> ScopeGuard for IoSandboxOf<P>
+impl<P> Scope for IoSandboxOf<P>
 where
     P: Deref<Target = Path>,
 {
-    type Guard<'a>
-        = FsScopeGuard
+    type Scope<'a>
+        = FsScope<'a, Self>
     where
         Self: 'a;
 
-    fn scope_guard(&mut self) -> FsScopeGuard {
-        Fs.scope_guard(Fs.current().sandboxed_in(IoSandboxPathBuf::from(&*self)))
+    fn scope(&mut self) -> Self::Scope<'_> {
+        let cursor = Fs.current().sandboxed_in(IoSandboxPathBuf::from(&*self));
+        FsScope::new(self, cursor)
     }
 }
 

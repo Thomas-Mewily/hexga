@@ -1,4 +1,4 @@
-//! Splits the window in several viewports, and shows a rectangle of a given size in each one with `Draw.focus_scope_in`.
+//! Splits the window in several viewports, and shows a rectangle of a given size in each one with `Draw.focus_scope_fn_in`.
 //!
 //! In each viewport: the checkerboard is the rectangle asked (one cell is one unit), and the colors around it are the bonus
 //! space on each side. The white hand is too long on purpose: clipping cuts it at the edge of the checkerboard.
@@ -98,7 +98,7 @@ async fn main() {
         for (mut viewport, size) in split_screen(Draw.viewport(), nb).into_iter().zip(SIZES) {
             viewport.rect = viewport.rect.expand(-GAP / 2.);
             focus.asked = Rect2::new_centered(Vec2::ZERO, size);
-            Draw.focus_scope_in(viewport, focus, |focused| draw_scene(focused, time));
+            Draw.focus_scope_fn_in(viewport, focus, |focused| draw_scene(focused, time));
         }
         // Each focus is over: the camera and the viewport are the ones of the window again.
         DrawLine::new(vec2(-1., -1.), vec2(1., -1.)).with_thickness(0.01).with(Color::WHITE).draw();

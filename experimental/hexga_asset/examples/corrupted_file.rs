@@ -4,7 +4,7 @@ use hexga_asset::prelude::*;
 use hexga_io::{FileSystem, FsMemory, prelude::*};
 
 fn main() -> IoResult {
-    Fs.scope_fs(FileSystem::new(FsMemory::default()), || {
+    Fs.scope_fn_with(FileSystem::new(FsMemory::default()), |_| {
         // A text file with invalid UTF-8 cannot be decoded as an Asset<String>.
         Fs.write_bytes_at("saves/slot.txt", [0xFF, 0xFE].as_slice())?;
         println!("Before loading:\n{}", Fs.debug_tree("saves")?);

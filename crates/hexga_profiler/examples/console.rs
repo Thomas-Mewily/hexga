@@ -56,14 +56,14 @@ impl Demo {
         self.frame += 1;
         self.profiler.separator("frame");
         let mut scopes = &self.profiler;
-        scopes.scope_with(ZoneName::Borrowed("game/update"), |_| {
+        scopes.scope_fn_with(ZoneName::Borrowed("game/update"), |_| {
             let mut value = 0_u64;
             for n in 0..12_000 {
                 value = value.wrapping_add(black_box(n));
             }
             black_box(value);
         });
-        scopes.scope_with(ZoneName::Borrowed("game/draw"), |_| {
+        scopes.scope_fn_with(ZoneName::Borrowed("game/draw"), |_| {
             let mut value = 1_u64;
             for n in 1..4_000 {
                 value = value.wrapping_mul(black_box(n));

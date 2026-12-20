@@ -1379,6 +1379,17 @@ impl<T, const CAP: usize> Push<T> for ArrayVec<T, CAP> {
         self.push(value);
         len
     }
+
+    /// Replaces the last element, so it also works when it is full.
+    fn push_or_replace(&mut self, value: T) -> Option<T> {
+        match self.last_mut() {
+            Some(last) => Some(std::mem::replace(last, value)),
+            None => {
+                Push::push(self, value);
+                None
+            }
+        }
+    }
 }
 impl<T, const CAP: usize> TryPush<T> for ArrayVec<T, CAP> {
     type Error = CapacityFullError<T>;

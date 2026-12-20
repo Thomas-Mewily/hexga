@@ -26,7 +26,7 @@ async fn main() {
         time += frame.dt.secs();
         Draw.clear_target(Color::BLACK);
 
-        Draw.focus_scope(rect2(0., 0., 16., 9.), |_| {
+        Draw.focus_scope_fn(rect2(0., 0., 16., 9.), |_| {
             // The first color of the stack.
             shapes(7.5);
 

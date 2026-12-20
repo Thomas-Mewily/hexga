@@ -11,11 +11,11 @@ fn main() {
         Profiler.event("alloc", format!("{action} {address:#x} {size} bytes"));
     });
     Profiler.separator("frame");
-    Profiler.scope_with(ZoneName::Borrowed("update"), |_| {
+    Profiler.scope_fn_with(ZoneName::Borrowed("update"), |_| {
         let _bytes = vec![0_u8; 128];
     });
     Profiler.event("log", "update complete");
-    Profiler.scope_with(ZoneName::Borrowed("draw"), |_| {});
+    Profiler.scope_fn_with(ZoneName::Borrowed("draw"), |_| {});
     let timeline = std::path::Path::new("_tmp/hexga_profiler_events.html");
     std::fs::create_dir_all("_tmp").expect("create the folder");
     std::fs::write(timeline, Profiler.to_timeline_html()).expect("write timeline");

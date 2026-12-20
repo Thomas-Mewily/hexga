@@ -170,11 +170,11 @@ where
             }
         };
 
-        let result = Profiler.scope_with(ZoneName::from("event"), |_| {
-            Profiler.scope_with(ZoneName::from(event_type), |_| {
-                Profiler.scope_with(ZoneName::from(event_name), |_| {
+        let result = Profiler.scope_fn_with(ZoneName::from("event"), |_| {
+            Profiler.scope_fn_with(ZoneName::from(event_type), |_| {
+                Profiler.scope_fn_with(ZoneName::from(event_name), |_| {
                     if let Some(detail) = event_detail {
-                        Profiler.scope_with(ZoneName::from(detail), |_| app.handle_event(message))
+                        Profiler.scope_fn_with(ZoneName::from(detail), |_| app.handle_event(message))
                     } else {
                         app.handle_event(message)
                     }
@@ -346,7 +346,7 @@ where
             // Keep drawing until the window is settled (or the screenshot is taken), even if the event loop only wakes up on events.
             window.request_draw();
         }
-        if !Profiler.scope_with(ZoneName::Borrowed("graphics/begin_frame"), |_| Self::begin_graphics_frame()) {
+        if !Profiler.scope_fn_with(ZoneName::Borrowed("graphics/begin_frame"), |_| Self::begin_graphics_frame()) {
             return Ok(());
         }
         let capture = self.screenshot.as_mut().is_some_and(Screenshot::next_frame_is_captured);
@@ -354,11 +354,11 @@ where
             graphics.capture_next_frame();
         }
         drop(engine);
-        let batch_draw = self.param.gpu.batch_draw;
+        let lock_draw = self.param.gpu.lock_draw;
         let result = {
             let _frame = diagnostics::FrameGuard::new(diagnostics::DRAW);
             let event = AppEvent::Flow(AppFlow::Draw(dt));
-            if batch_draw {
+            if lock_draw {
                 Draw.batch(|_| self.send(event))
             } else {
                 self.send(event)
@@ -367,7 +367,7 @@ where
         diagnostics::record_draw_stats(Draw.draw_stats());
         // The draw calls are sent to the gpu, and the frame is presented (it can wait for the screen).
         let end_begin = Time::since_launch();
-        let screen_wait = Profiler.scope_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
+        let screen_wait = Profiler.scope_fn_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
         diagnostics::record_frame_time(diagnostics::ENGINE, Time::since_launch() - end_begin - screen_wait);
         diagnostics::draw_ends();
         if capture && let Some(screenshot) = self.screenshot.take() {

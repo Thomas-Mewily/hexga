@@ -12,7 +12,7 @@ async fn main() {
         Draw.clear_target(Color::BLACK);
 
         // 16x9 units, whatever the size of the window: the circles stay round.
-        Draw.focus_scope(rect2(0., 0., 16., 9.), |_| {
+        Draw.focus_scope_fn(rect2(0., 0., 16., 9.), |_| {
             // The whole rock on a circle.
             DrawCircle::new(vec2(4., 4.5), 3.).with_texture(&rock).draw();
 

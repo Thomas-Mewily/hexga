@@ -72,32 +72,32 @@ fn current_file_system() {
     fs::write(dir.join("mods").join("bar.txt"), "bar").unwrap();
     let default = Fs.current();
 
-    Fs.sandbox_root(&dir, || {
+    Fs.sandbox_root_fn(&dir, || {
         assert_eq!(&*Fs.current_dir(), Path::new("/"));
         assert_eq!(Fs.read_bytes("mods/foo/level").unwrap().as_ref(), b"foo");
 
         Fs.cd("mods").unwrap();
         assert_eq!(Fs.read_bytes("foo/level").unwrap().as_ref(), b"foo");
         // Starting with a dot: relative to the current directory, otherwise to the root
-        Fs.sandbox_root("./foo", || {
+        Fs.sandbox_root_fn("./foo", || {
             assert_eq!(Fs.read_bytes("level").unwrap().as_ref(), b"foo");
             assert!(Fs.read_bytes("../bar").is_err());
         });
-        Fs.sandbox_root("foo", || assert!(Fs.read_bytes("level").is_err()));
+        Fs.sandbox_root_fn("foo", || assert!(Fs.read_bytes("level").is_err()));
 
-        let level = Fs.scope_current_dir("foo", || Fs.read_bytes("level").unwrap()).unwrap();
+        let level = Fs.scope_current_dir_fn("foo", || Fs.read_bytes("level").unwrap()).unwrap();
         assert_eq!(level.as_ref(), b"foo");
         assert_eq!(&*Fs.current_dir(), Path::new("/mods"));
     });
     assert_eq!(Fs.current(), default);
 
     // Restored even after a panic
-    let panicked = std::panic::catch_unwind(|| Fs.sandbox_root(&dir, || panic!("inside the scope")));
+    let panicked = std::panic::catch_unwind(|| Fs.sandbox_root_fn(&dir, || panic!("inside the scope")));
     assert!(panicked.is_err());
     assert_eq!(Fs.current(), default);
 
     // A sandbox can be scoped
-    ScopeGuard::scope(&mut sandbox(dir.join("mods")), |_| assert_eq!(Fs.read_bytes("foo/level").unwrap().as_ref(), b"foo"));
+    Scope::scope_fn(&mut sandbox(dir.join("mods")), |_| assert_eq!(Fs.read_bytes("foo/level").unwrap().as_ref(), b"foo"));
     assert_eq!(Fs.current(), default);
 }
 
@@ -381,10 +381,10 @@ fn permissions() {
     assert!(write_only.exist_at("b.txt"));
 
     // Kept when scoped, and when sandboxed again inside of it
-    ScopeGuard::scope(&mut sandbox(dir.clone()).read_only(), |_| {
+    Scope::scope_fn(&mut sandbox(dir.clone()).read_only(), |_| {
         assert_eq!(Fs.read_bytes("a").unwrap().as_ref(), b"a");
         assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied);
-        Fs.sandbox_root("/", || assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied));
+        Fs.sandbox_root_fn("/", || assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied));
     });
     assert!(!dir.join("d.txt").exists());
 }
@@ -413,14 +413,16 @@ fn scoped_guard() {
     fs::write(dir.join("a.txt"), "a").unwrap();
     let default = Fs.current();
 
-    let guard = sandbox(dir.clone()).scope_guard();
+    let mut sandboxed = sandbox(dir.clone());
+    let guard = sandboxed.scope();
     assert_eq!(&*Fs.current_dir(), Path::new("/"));
     assert_eq!(Fs.read_bytes("a").unwrap().as_ref(), b"a");
     drop(guard);
     assert_eq!(Fs.current(), default);
 
     let panicked = std::panic::catch_unwind(|| {
-        let _guard = sandbox(dir.clone()).scope_guard();
+        let mut sandboxed = sandbox(dir.clone());
+        let _guard = sandboxed.scope();
         panic!("inside the scope");
     });
     assert!(panicked.is_err());
@@ -455,4 +457,31 @@ fn open_files() {
     // The default `dyn_read_bytes_at` / `dyn_write_bytes_at` (`LinkFs` only open files): the parents are created
     LinkFs.write_bytes_at(dir.join("sub").join("c.txt"), b"c").unwrap();
     assert_eq!(LinkFs.read_bytes_at(dir.join("sub").join("c.txt")).unwrap().as_ref(), b"c");
+}
+
+/// Every scope of [`Fs`] also has a guard, usable as [`Fs`].
+#[test]
+fn scope_guards() {
+    let dir = test_dir("scope_guards");
+    fs::create_dir(dir.join("foo")).unwrap();
+    fs::write(dir.join("foo/a.txt"), "a").unwrap();
+    let default = Fs.current();
+    {
+        let root = Fs.sandbox_root(&dir);
+        assert_eq!(root.read_bytes("foo/a").unwrap().as_ref(), b"a");
+        {
+            let foo = Fs.scope_current_dir("foo").unwrap();
+            assert_eq!(foo.read_bytes("a").unwrap().as_ref(), b"a");
+        }
+        assert!(Fs.scope_current_dir("missing").is_err());
+        assert_eq!(&*Fs.current_dir(), Path::new("/"));
+
+        let memory = Fs.scope_with(&FileSystem::new(hexga_io::FsMemory::default()));
+        assert!(memory.read_bytes("foo/a").is_err());
+        drop(memory);
+
+        let _cursor = Fs.scope_with(&default);
+        assert_eq!(Fs.current(), default);
+    }
+    assert_eq!(Fs.current(), default);
 }

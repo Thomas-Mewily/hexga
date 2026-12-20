@@ -24,14 +24,14 @@ singleton_zst!(
     ///
     /// ```ignore
     /// // Sandboxed for a scope: the paths can't go outside of `mods/foo`
-    /// Fs.sandbox_root("mods/foo", || {
+    /// Fs.sandbox_root_fn("mods/foo", || {
     ///     Fs.read_bytes("level1.ron")?;                         // mods/foo/level1.ron
     ///     assert!(Fs.read_bytes("../bar/level1.ron").is_err()); // outside of the root
     ///     IoResult::Ok(())
     /// })?;
     ///
     /// // Printed for a scope: every operation is printed
-    /// Fs.scope_fs(FileSystem::new(FsPrint::new(FsGlobal)), || {
+    /// Fs.scope_fn_with(FileSystem::new(FsPrint::new(FsGlobal)), |_| {
     ///     Fs.read_bytes("notes.txt") // will also print: fs: read_bytes "notes.txt" -> X bytes
     /// })?;
     /// ```
@@ -41,7 +41,7 @@ singleton_zst!(
 impl CloneHandle for Fs {}
 
 impl Fs {
-    /// The current cursor of this thread: the last one begun (see [`Self::scope`]), otherwise the disk ([`FsGlobal`]),
+    /// The current cursor of this thread: the last one begun (see [`ScopeWith`]), otherwise the disk ([`FsGlobal`]),
     /// or the memory on the web ([`FsMemory`], on `wasm32-unknown-unknown`).
     pub fn current(self) -> CurrentWorkingDirectory {
         STACK
@@ -86,39 +86,39 @@ impl Fs {
         self.set(CurrentWorkingDirectory::new(fs));
     }
 
-    /// Use this cursor during `f`. The previous one is restored after, even if `f` panics.
-    pub fn scope<R>(self, cursor: CurrentWorkingDirectory, f: impl FnOnce() -> R) -> R {
-        let _guard = self.scope_guard(cursor);
-        f()
-    }
-
-    /// Use this cursor until the guard is dropped (see [`Self::scope`]).
-    pub fn scope_guard(self, cursor: CurrentWorkingDirectory) -> FsScopeGuard {
-        FsScopeGuard {
-            depth: self.begin(cursor),
-            phantom: PhantomData,
-        }
-    }
-
-    /// Use this file system (at its default current directory) during `f` (see [`Self::scope`]).
-    pub fn scope_fs<R>(self, fs: FileSystem, f: impl FnOnce() -> R) -> R {
-        self.scope(CurrentWorkingDirectory::new(fs), f)
-    }
-
-    /// Change the current directory during `f` (see [`Self::set_current_dir`] and [`Self::scope`]).
-    pub fn scope_current_dir<P: AsRef<Path>, R>(self, path: P, f: impl FnOnce() -> R) -> IoResult<R> {
+    /// Change the current directory (see [`Self::set_current_dir`]) until the guard is dropped.
+    ///
+    /// With a function instead of a guard: [`Self::scope_current_dir_fn`].
+    pub fn scope_current_dir<P: AsRef<Path>>(self, path: P) -> IoResult<FsScopeGuard> {
         let mut cursor = self.current();
         cursor.set_current_dir(path)?;
-        Ok(self.scope(cursor, f))
+        Ok(FsScopeGuard::new(cursor))
     }
 
-    /// Sandbox the current file system at `root` during `f`: the paths can't go outside of it,
+    /// Change the current directory during `f` (see [`Self::set_current_dir`]). The previous one is restored after, even if `f` panics.
+    ///
+    /// With a guard instead of a function: [`Self::scope_current_dir`].
+    pub fn scope_current_dir_fn<P: AsRef<Path>, R>(self, path: P, f: impl FnOnce() -> R) -> IoResult<R> {
+        let _guard = self.scope_current_dir(path)?;
+        Ok(f())
+    }
+
+    /// Sandbox the current file system at `root` until the guard is dropped: the paths can't go outside of it,
     /// and the current directory is the new root (see [`FsSandboxed`]).
     ///
     /// `root` is relative to the current directory if it starts with `.` or `..` (ex: `./mods`),
     /// otherwise to the root of the file system (ex: `mods`).
-    pub fn sandbox_root<P: AsRef<Path>, R>(self, root: P, f: impl FnOnce() -> R) -> R {
-        self.scope(self.sandboxed(root.as_ref()), f)
+    ///
+    /// With a function instead of a guard: [`Self::sandbox_root_fn`].
+    pub fn sandbox_root<P: AsRef<Path>>(self, root: P) -> FsScopeGuard {
+        FsScopeGuard::new(self.sandboxed(root.as_ref()))
+    }
+
+    /// Sandbox the current file system at `root` during `f` (see [`Self::sandbox_root`]).
+    /// The previous one is restored after, even if `f` panics.
+    pub fn sandbox_root_fn<P: AsRef<Path>, R>(self, root: P, f: impl FnOnce() -> R) -> R {
+        let _guard = self.sandbox_root(root);
+        f()
     }
 
     /// The current cursor, sandboxed at `root` (see [`Self::sandbox_root`]).
@@ -192,15 +192,53 @@ impl FileSystemDynWrite for Fs {
     }
 }
 
-/// While it is alive, its cursor is the [current](Fs::current) one of this thread (see [`Fs::scope_guard`]).
+/// While it is alive, its cursor is the [current](Fs::current) one of this thread
+/// (see [`ScopeWith`] for [`Fs`], [`Fs::sandbox_root`], [`Fs::scope_current_dir`]). It derefs to [`Fs`].
 ///
 /// When dropped (also when unwinding), the previous one is restored,
 /// and the cursors begun after it without being ended are removed.
 #[must_use = "the cursor is the current one only until the guard is dropped"]
 pub struct FsScopeGuard {
+    fs: Fs,
     depth: usize,
     /// The stack is local to the thread
     phantom: PhantomData<*const ()>,
+}
+
+impl FsScopeGuard {
+    fn new(cursor: CurrentWorkingDirectory) -> Self {
+        Self { fs: Fs, depth: Fs.begin(cursor), phantom: PhantomData }
+    }
+}
+
+impl std::ops::Deref for FsScopeGuard {
+    type Target = Fs;
+    fn deref(&self) -> &Self::Target {
+        &self.fs
+    }
+}
+impl std::ops::DerefMut for FsScopeGuard {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.fs
+    }
+}
+
+/// Use this cursor during the scope: `Fs.scope_fn_with(cursor, |_| ..)`, or `let _guard = Fs.scope_with(&cursor);`.
+impl ScopeWith<CurrentWorkingDirectory> for Fs {
+    type Scope<'a> = FsScopeGuard;
+
+    fn scope_with(&mut self, cursor: &CurrentWorkingDirectory) -> FsScopeGuard {
+        FsScopeGuard::new(cursor.clone_handle())
+    }
+}
+
+/// Use this file system (at its default current directory) during the scope: `Fs.scope_fn_with(fs, |_| ..)`, or `let _guard = Fs.scope_with(&fs);`.
+impl ScopeWith<FileSystem> for Fs {
+    type Scope<'a> = FsScopeGuard;
+
+    fn scope_with(&mut self, fs: &FileSystem) -> FsScopeGuard {
+        FsScopeGuard::new(CurrentWorkingDirectory::new(fs.clone_handle()))
+    }
 }
 
 impl Drop for FsScopeGuard {
@@ -216,5 +254,32 @@ impl Drop for FsScopeGuard {
             .flatten();
         // Dropped after releasing the borrow
         drop(ended);
+    }
+}
+
+/// Ends the [`Scope`] of a value when dropped (see [`FsScopeGuard`]). It derefs to the value.
+///
+/// Changing the value during the scope doesn't change the current cursor.
+#[must_use = "the scope ends when the guard is dropped"]
+pub struct FsScope<'a, S> {
+    value: &'a mut S,
+    _guard: FsScopeGuard,
+}
+
+impl<'a, S> FsScope<'a, S> {
+    pub(crate) fn new(value: &'a mut S, cursor: CurrentWorkingDirectory) -> Self {
+        Self { value, _guard: FsScopeGuard::new(cursor) }
+    }
+}
+
+impl<S> std::ops::Deref for FsScope<'_, S> {
+    type Target = S;
+    fn deref(&self) -> &Self::Target {
+        self.value
+    }
+}
+impl<S> std::ops::DerefMut for FsScope<'_, S> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.value
     }
 }

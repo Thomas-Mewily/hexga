@@ -452,7 +452,7 @@ pub trait ToAssetCow: Load + Save + Clone {
     }
     /// See [`Self::to_asset_cow`], in this file system.
     fn to_asset_cow_in(self, path: impl Into<Option<PathBuf>>, fs: CurrentWorkingDirectory) -> AssetCow<Self> {
-        Fs.scope(fs, || self.to_asset_cow(path))
+        Fs.scope_fn_with(fs, |_| self.to_asset_cow(path))
     }
 }
 impl<T> ToAssetCow for T where T: Load + Save + Clone {}

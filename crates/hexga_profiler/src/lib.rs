@@ -668,29 +668,67 @@ impl Drop for ProfilerGuard<'_> {
     }
 }
 
+impl<'a> std::ops::Deref for ProfilerGuard<'a> {
+    type Target = &'a ProfilerZones;
+    fn deref(&self) -> &Self::Target {
+        &self.profiler
+    }
+}
+impl<'a> std::ops::DerefMut for ProfilerGuard<'a> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.profiler
+    }
+}
+
+/// Like [`ProfilerGuard`], but borrows the [`ProfilerZones`] mutably. It derefs to it.
+pub struct ProfilerMutGuard<'a> {
+    profiler: &'a mut ProfilerZones,
+    thread: ThreadId,
+    depth: usize,
+}
+
+impl Drop for ProfilerMutGuard<'_> {
+    fn drop(&mut self) {
+        self.profiler.end(self.thread, self.depth);
+    }
+}
+
+impl std::ops::Deref for ProfilerMutGuard<'_> {
+    type Target = ProfilerZones;
+    fn deref(&self) -> &Self::Target {
+        self.profiler
+    }
+}
+impl std::ops::DerefMut for ProfilerMutGuard<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.profiler
+    }
+}
+
 /// `a/b/c` begins 3 nested zones, ended together by the guard.
 impl ScopeWith<ZoneName> for ProfilerZones {
-    type Guard<'a>
-        = ProfilerGuard<'a>
+    type Scope<'a>
+        = ProfilerMutGuard<'a>
     where
         Self: 'a;
 
     #[track_caller]
-    fn scope_guard_with(&mut self, name: &ZoneName) -> Self::Guard<'_> {
-        let mut profiler = &*self;
-        profiler.scope_guard_with(name)
+    fn scope_with(&mut self, name: &ZoneName) -> Self::Scope<'_> {
+        let caller = std::panic::Location::caller();
+        let (thread, depth) = self.begin(name, Some((caller.file(), caller.line())));
+        ProfilerMutGuard { profiler: self, thread, depth }
     }
 }
 
 /// `a/b/c` begins 3 nested zones, ended together by the guard.
 impl<'profiler> ScopeWith<ZoneName> for &'profiler ProfilerZones {
-    type Guard<'a>
+    type Scope<'a>
         = ProfilerGuard<'profiler>
     where
         Self: 'a;
 
     #[track_caller]
-    fn scope_guard_with(&mut self, name: &ZoneName) -> Self::Guard<'_> {
+    fn scope_with(&mut self, name: &ZoneName) -> Self::Scope<'_> {
         let caller = std::panic::Location::caller();
         let (thread, depth) = self.begin(name, Some((caller.file(), caller.line())));
         ProfilerGuard { profiler: *self, thread, depth }
@@ -753,7 +791,7 @@ impl Profiler {
     pub fn try_scope(self, name: &'static str) -> Option<ProfilerGlobalGuard> {
         let profiler = hexga_guard::GuardedMutNonBlocking::try_get_mut_non_blocking(&PROFILER).ok()?;
         let (thread, depth) = profiler.begin(&ZoneName::Borrowed(name), None);
-        Some(ProfilerGlobalGuard { thread, depth })
+        Some(ProfilerGlobalGuard { profiler: Profiler, thread, depth })
     }
 
     /// Creates or changes the retention of one path (see [`ProfilerZones::configure_history`]).
@@ -804,6 +842,7 @@ impl<P: Into<ZonePath>> Get<P> for Profiler {
 
 /// Records the zones of the [`Profiler`] singleton when dropped: one per name of the path it was begun with.
 pub struct ProfilerGlobalGuard {
+    profiler: Profiler,
     thread: ThreadId,
     depth: usize,
 }
@@ -819,22 +858,34 @@ impl Drop for ProfilerGlobalGuard {
     }
 }
 
+impl std::ops::Deref for ProfilerGlobalGuard {
+    type Target = Profiler;
+    fn deref(&self) -> &Self::Target {
+        &self.profiler
+    }
+}
+impl std::ops::DerefMut for ProfilerGlobalGuard {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.profiler
+    }
+}
+
 /// `a/b/c` begins 3 nested zones, ended together by the guard.
 impl ScopeWith<ZoneName> for Profiler {
-    type Guard<'a>
+    type Scope<'a>
         = ProfilerGlobalGuard
     where
         Self: 'a;
 
     #[track_caller]
-    fn scope_guard_with(&mut self, name: &ZoneName) -> Self::Guard<'_> {
+    fn scope_with(&mut self, name: &ZoneName) -> Self::Scope<'_> {
         let caller = std::panic::Location::caller();
         let (thread, depth) = match PROFILER.try_get_mut() {
             Ok(profiler) => profiler.begin(name, Some((caller.file(), caller.line()))),
             // A poisoned profiler records nothing more.
             Err(_) => (current_thread(), 0),
         };
-        ProfilerGlobalGuard { thread, depth }
+        ProfilerGlobalGuard { profiler: Profiler, thread, depth }
     }
 }
 
@@ -851,10 +902,10 @@ mod tests {
         let profiler = ProfilerZones::with_max_history(4);
         let mut scopes = &profiler;
         {
-            let _frame = scopes.scope_guard_with(&ZoneName::from("frame"));
-            scopes.scope_with(ZoneName::from("update"), |_| {});
-            scopes.scope_with(ZoneName::from("render"), |_| {});
-            scopes.scope_with(ZoneName::from("update"), |_| {});
+            let _frame = scopes.scope_with(&ZoneName::from("frame"));
+            scopes.scope_fn_with(ZoneName::from("update"), |_| {});
+            scopes.scope_fn_with(ZoneName::from("render"), |_| {});
+            scopes.scope_fn_with(ZoneName::from("update"), |_| {});
         }
 
         let frame = profiler.get("frame").unwrap();
@@ -867,12 +918,12 @@ mod tests {
     fn a_path_begins_one_zone_per_name() {
         let profiler = ProfilerZones::default();
         let mut scopes = &profiler;
-        scopes.scope_with(ZoneName::from("foo/bar/buzz"), |_| {
+        scopes.scope_fn_with(ZoneName::from("foo/bar/buzz"), |_| {
             let mut scopes = &profiler;
-            scopes.scope_with(ZoneName::from("inner"), |_| {});
+            scopes.scope_fn_with(ZoneName::from("inner"), |_| {});
         });
         // Empty names are skipped: `foo/bar` again.
-        scopes.scope_with(ZoneName::from(String::from("/foo//bar/")), |_| {});
+        scopes.scope_fn_with(ZoneName::from(String::from("/foo//bar/")), |_| {});
 
         assert_eq!(paths(&profiler), ["foo", "foo/bar", "foo/bar/buzz", "foo/bar/buzz/inner"]);
         assert_eq!(profiler.get("foo").unwrap().last().unwrap().children, ["bar"]);
@@ -881,7 +932,7 @@ mod tests {
         // All ended together: nothing left active.
         assert!(profiler.state.borrow().active.iter().all(|(_, active)| active.is_empty()));
         // An empty path begins nothing.
-        scopes.scope_with(ZoneName::from(""), |_| {});
+        scopes.scope_fn_with(ZoneName::from(""), |_| {});
         assert_eq!(profiler.len(), 4);
     }
 
@@ -900,7 +951,7 @@ mod tests {
         let profiler = ProfilerZones::with_max_history(2);
         let mut scopes = &profiler;
         for _ in 0..3 {
-            scopes.scope_with(ZoneName::from("repeated"), |_| {});
+            scopes.scope_fn_with(ZoneName::from("repeated"), |_| {});
         }
 
         let history = profiler.get("repeated").unwrap();
@@ -935,7 +986,7 @@ mod tests {
         assert_eq!(paths(&profiler), ["game", "game/update"]);
         let mut scopes = &profiler;
         for _ in 0..5 {
-            scopes.scope_with(ZoneName::from("game/update"), |_| {});
+            scopes.scope_fn_with(ZoneName::from("game/update"), |_| {});
         }
         assert_eq!(profiler.get("game/update").unwrap().len(), 3);
         assert_eq!(profiler.get("game").unwrap().len(), 1);
@@ -963,7 +1014,7 @@ mod tests {
     fn global_profiler_can_be_queried_after_a_scope() {
         Clear::clear(&mut Profiler);
         Profiler.set_max_history(2);
-        Profiler.scope_with(ZoneName::from("global/nested"), |_| {});
+        Profiler.scope_fn_with(ZoneName::from("global/nested"), |_| {});
 
         assert!(Profiler.snapshot().get("global/nested").is_some());
         assert!(str::contains(&Profiler.to_tsv(), "\nglobal/nested\t2\t"));

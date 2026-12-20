@@ -619,7 +619,7 @@ mod tests {
     fn each_export_has_its_own_directory() {
         let profiler = ProfilerZones::default();
         let mut scopes = &profiler;
-        scopes.scope_with(ZoneName::Borrowed("frame/draw"), |_| {});
+        scopes.scope_fn_with(ZoneName::Borrowed("frame/draw"), |_| {});
 
         let fs = FsMemory::default();
         let launch = TimeOf::<f64>::launch_since_unix_epoch().to_utc_path_name();
@@ -638,7 +638,7 @@ mod tests {
     fn a_timeline_can_be_exported_between_two_times() {
         let profiler = ProfilerZones::default();
         let mut scopes = &profiler;
-        scopes.scope_with(ZoneName::Borrowed("frame/draw"), |_| {});
+        scopes.scope_fn_with(ZoneName::Borrowed("frame/draw"), |_| {});
         let fs = FsMemory::default();
         let late = Some(Duration::from_secs(1e9));
         let timeline = write_profiler(&fs, Path::new("diagnostics"), &profiler, late, None).unwrap();

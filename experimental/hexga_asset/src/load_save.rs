@@ -37,7 +37,7 @@ where
 {
     /// Encode the value using the provided extension and write it to a file, in a new file system (see [`Default`]).
     fn save<P: AsRef<Path>>(value: &T, path: P) -> FileResult {
-        Fs.scope_fs(FileSystem::new(Self::default()), || value.save_to_fs(path))
+        Fs.scope_fn_with(FileSystem::new(Self::default()), |_| value.save_to_fs(path))
     }
 }
 impl<S, T> FileSystemSave<T> for S
@@ -57,7 +57,7 @@ pub struct IoInit<'a> {
 
 /// Load / create a value with a path, in the current file system (see [`Fs`]).
 ///
-/// The `_in` functions use the given one: it is the current file system during the call (see [`Fs::scope`]),
+/// The `_in` functions use the given one: it is the current file system during the call (see [`ScopeWith`]),
 /// so what is loaded during the load (ex: the assets it contains, when deserialized) use it too.
 ///
 /// The paths are resolved depending on the inherited value of [`GetAutoResolve`].
@@ -74,7 +74,7 @@ where
     fn try_from_path_and_value(path: Option<PathBuf>, value: T) -> FileResult<Self::Output>;
     /// See [`Self::try_from_path_and_value`], in this file system.
     fn try_from_path_and_value_in(path: Option<PathBuf>, value: T, fs: CurrentWorkingDirectory) -> FileResult<Self::Output> {
-        Fs.scope(fs, || Self::try_from_path_and_value(path, value))
+        Fs.scope_fn_with(fs, |_| Self::try_from_path_and_value(path, value))
     }
 
     /// Resolve the path, then create the value with `init` (it is given the current file system).
@@ -90,7 +90,7 @@ where
     where
         F: FnOnce(IoInit<'_>) -> FileResult<T>,
     {
-        Fs.scope(fs, || Self::from_path_and_fn(path, init))
+        Fs.scope_fn_with(fs, |_| Self::from_path_and_fn(path, init))
     }
 
     /// Panic if the path is outside of the sandbox, or not inside the file system.
@@ -99,7 +99,7 @@ where
     }
     /// See [`Self::from_path_and_value`], in this file system.
     fn from_path_and_value_in(path: Option<PathBuf>, value: T, fs: CurrentWorkingDirectory) -> Self::Output {
-        Fs.scope(fs, || Self::from_path_and_value(path, value))
+        Fs.scope_fn_with(fs, |_| Self::from_path_and_value(path, value))
     }
 
     /// A value without path.
@@ -108,7 +108,7 @@ where
     }
     /// See [`Self::from_value`], in this file system.
     fn from_value_in(value: T, fs: CurrentWorkingDirectory) -> Self::Output {
-        Fs.scope(fs, || Self::from_value(value))
+        Fs.scope_fn_with(fs, |_| Self::from_value(value))
     }
 
     /// Read and decode the value using the provided extension.
@@ -120,7 +120,7 @@ where
     }
     /// See [`Self::load`], in this file system.
     fn load_in<P: AsRef<Path>>(path: P, fs: CurrentWorkingDirectory) -> FileResult<Self::Output> {
-        Fs.scope(fs, || Self::load(path))
+        Fs.scope_fn_with(fs, |_| Self::load(path))
     }
 
     /// Read and decode the value using the provided extension.
@@ -158,7 +158,7 @@ where
     where
         F: FnOnce() -> T,
     {
-        Fs.scope(fs, || Self::try_load_or_create(path, init))
+        Fs.scope_fn_with(fs, |_| Self::try_load_or_create(path, init))
     }
 
     /// Read and decode the value using the provided extension.
@@ -207,7 +207,7 @@ where
     where
         F: FnOnce() -> T,
     {
-        Fs.scope(fs, || Self::load_or_create(path, init))
+        Fs.scope_fn_with(fs, |_| Self::load_or_create(path, init))
     }
 
     /// Like [`Self::load_or_create`], with the value created using [`Default`].
@@ -226,7 +226,7 @@ where
     where
         T: Default,
     {
-        Fs.scope(fs, || Self::load_or_default(path))
+        Fs.scope_fn_with(fs, |_| Self::load_or_default(path))
     }
 
     /// Like [`Self::try_load_or_create`], with the value created using [`Default`].
@@ -243,6 +243,6 @@ where
     where
         T: Default,
     {
-        Fs.scope(fs, || Self::try_load_or_default(path))
+        Fs.scope_fn_with(fs, |_| Self::try_load_or_default(path))
     }
 }

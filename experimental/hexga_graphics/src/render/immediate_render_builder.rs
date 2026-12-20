@@ -108,6 +108,14 @@ macro_rules! impl_stack {
                 self.param_changed |= $draw_call;
                 self.stacks.$stack.push(value);
             }
+            fn push_or_replace(&mut self, value: $value) -> Option<$value> {
+                self.param_changed |= $draw_call;
+                self.stacks.$stack.push_or_replace(value)
+            }
+            fn pop_or_restore(&mut self, replaced: Option<$value>) {
+                self.param_changed |= $draw_call;
+                self.stacks.$stack.pop_or_restore(replaced);
+            }
         }
         /// Removes the current value and restores the previous one. `None` (and nothing changes) when only the first one is left.
         impl<F: Float, const N: usize> Pop<$value> for ImmediateRenderBuilder<F, N> {
@@ -591,18 +599,18 @@ impl RenderImmediate for ImmediateRenderBuilder
 
 }*/
 
-/// Pushes a value of a stack (a color, a matrix, a [`LineThickness`]...) for the scope: `builder.scope_with(Color::RED, |pen| ...)`,
-/// or with a guard: `builder.scope_guard_with(&Color::RED)`.
+/// Pushes a value of a stack (a color, a matrix, a [`LineThickness`]...) for the scope: `builder.scope_fn_with(Color::RED, |pen| ...)`,
+/// or with a guard: `builder.scope_with(&Color::RED)`.
 impl<T: Clone, F: Float, const N: usize> hexga::log::ScopeWith<T> for ImmediateRenderBuilder<F, N>
 where
     Self: Push<T> + Pop<T>,
 {
-    type Guard<'a>
-        = StackScope<&'a mut Self, Self, T>
+    type Scope<'a>
+        = ScopePush<&'a mut Self, Self, T>
     where
         Self: 'a;
 
-    fn scope_guard_with(&mut self, value: &T) -> Self::Guard<'_> {
-        StackScope::new(self, value.clone())
+    fn scope_with(&mut self, value: &T) -> Self::Scope<'_> {
+        ScopePush::new(self, value.clone())
     }
 }

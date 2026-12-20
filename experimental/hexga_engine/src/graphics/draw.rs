@@ -5,7 +5,7 @@ use std::cell::RefCell;
 singleton_zst!(
     /// Draws in the current frame, in immediate mode: meshes, with a camera, matrix, viewport, scissor, texture...
     ///
-    /// The draw of a frame is in a [`Draw::batch`] by default (`batch_draw` in the `GpuParam`): the graphics are locked once.
+    /// The draw of a frame is in a [`Draw::batch`] by default (`lock_draw` in the `GpuParam`): the graphics are locked once.
     /// Outside of a batch, each call locks them.
     pub struct Draw;
 );
@@ -30,21 +30,21 @@ impl Draw {
     /// } // popped here
     /// ```
     #[must_use = "the color is popped when the guard is dropped"]
-    pub fn scope_color(self, color: Color) -> StackScope<Draw, Draw, Color> {
-        StackScope::new(self, color)
+    pub fn scope_color(self, color: Color) -> ScopePush<Draw, Draw, Color> {
+        ScopePush::new(self, color)
     }
     /// Pushes a thickness until the guard is dropped.
     #[must_use = "the thickness is popped when the guard is dropped"]
-    pub fn scope_thickness(self, thickness: float) -> StackScope<Draw, Draw, LineThickness> {
-        StackScope::new(self, LineThickness(thickness))
+    pub fn scope_thickness(self, thickness: float) -> ScopePush<Draw, Draw, LineThickness> {
+        ScopePush::new(self, LineThickness(thickness))
     }
     /// Pushes a value of any stack (a matrix, a sampler, a font...) until the guard is dropped.
     #[must_use = "the value is popped when the guard is dropped"]
-    pub fn scope_push<T>(self, value: T) -> StackScope<Draw, Draw, T>
+    pub fn push_scope<T>(self, value: T) -> ScopePush<Draw, Draw, T>
     where
         Graphics: Push<T> + Pop<T>,
     {
-        StackScope::new(self, value)
+        ScopePush::new(self, value)
     }
 
     /// Draws a value using the current immediate renderer, in a [`Self::batch`]: the graphics are locked once.
@@ -462,17 +462,17 @@ impl SetRenderState for Draw {
 }
 
 /// Pushes a value of a stack (a color, a matrix, a [`LineThickness`]...) for the scope:
-/// `Draw.scope_with(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5))`, or with a guard: [`Draw::scope_push`].
+/// `Draw.scope_fn_with(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5))`, or with a guard: [`Draw::push_scope`].
 impl<T: Clone> hexga_profiler::traits::ScopeWith<T> for Draw
 where
     Graphics: Push<T> + Pop<T>,
 {
-    type Guard<'a>
-        = StackScope<Draw, Draw, T>
+    type Scope<'a>
+        = ScopePush<Draw, Draw, T>
     where
         Self: 'a;
 
-    fn scope_guard_with(&mut self, value: &T) -> Self::Guard<'_> {
-        StackScope::new(Draw, value.clone())
+    fn scope_with(&mut self, value: &T) -> Self::Scope<'_> {
+        ScopePush::new(Draw, value.clone())
     }
 }

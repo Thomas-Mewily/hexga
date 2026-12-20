@@ -28,7 +28,7 @@ async fn main() {
         time += frame.dt.secs();
         Draw.clear_target(Color::BLACK);
 
-        Draw.focus_scope(rect2(0., 0., 16., 9.), |_| {
+        Draw.focus_scope_fn(rect2(0., 0., 16., 9.), |_| {
             // The spiral: one unit square centered on the origin of each space.
             const SQUARES: usize = 24;
             push_transform(vec2(4.5, 4.5), Angle::ZERO, 7.);

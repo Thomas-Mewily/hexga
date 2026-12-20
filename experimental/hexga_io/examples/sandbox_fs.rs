@@ -20,7 +20,7 @@ fn main() -> IoResult {
     Fs.write_bytes_at("_tmp/sandbox/mods/foo/textures/wall.txt", b"a wall")?;
 
     // 1) Sandbox the current file system for a scope: the files of the mod `foo`
-    Fs.sandbox_root("_tmp/sandbox/mods/foo", || -> IoResult {
+    Fs.sandbox_root_fn("_tmp/sandbox/mods/foo", || -> IoResult {
         // The root is invisible: the current directory is `/`
         println!("[root]     current dir: {}", Fs.current_dir().display());
         println!("[read]     {}", text(&Fs.read_bytes("levels/level1")?));
@@ -40,7 +40,7 @@ fn main() -> IoResult {
         assert_eq!(error.kind(), IoErrorKind::PermissionDenied);
 
         // A sandbox in the sandbox: starting with a dot, relative to the current directory
-        Fs.sandbox_root("./", || assert!(Fs.read_bytes("../textures/wall").is_err()));
+        Fs.sandbox_root_fn("./", || assert!(Fs.read_bytes("../textures/wall").is_err()));
         Ok(())
     })?;
 
@@ -49,7 +49,7 @@ fn main() -> IoResult {
     println!("[value]    {}", text(&mod_foo.read_bytes("textures/wall")?));
     let mut cursor = CurrentWorkingDirectory::new(FileSystem::new(mod_foo));
     cursor.set_current_dir("levels")?;
-    Fs.scope(cursor, || println!("[cursor]   {}", text(&Fs.read_bytes("level1").unwrap())));
+    Fs.scope_fn_with(cursor, |_| println!("[cursor]   {}", text(&Fs.read_bytes("level1").unwrap())));
 
     // 3) Outside of the scopes: the disk, relative to the current directory of the process
     println!("[global]   {}", text(&Fs.read_bytes("_tmp/sandbox/secret")?));

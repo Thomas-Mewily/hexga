@@ -48,16 +48,16 @@ impl Draw {
     /// [`Self::focus`] during `f`: the previous camera and viewport are back after it.
     ///
     /// ```ignore
-    /// Draw.focus_scope(rect2(0., 0., 16., 9.), |focused| {
+    /// Draw.focus_scope_fn(rect2(0., 0., 16., 9.), |focused| {
     ///     focused.expected.with(Color::BLUE).draw();
     /// });
     /// ```
-    pub fn focus_scope<O>(&mut self, focus: impl Into<FocusRect>, f: impl FnOnce(&FocusedRect) -> O) -> O {
+    pub fn focus_scope_fn<O>(&mut self, focus: impl Into<FocusRect>, f: impl FnOnce(&FocusedRect) -> O) -> O {
         f(&self.focus(focus))
     }
 
     /// [`Self::focus_in`] during `f`: the previous camera and viewport are back after it.
-    pub fn focus_scope_in<O>(&mut self, viewport: Viewport, focus: impl Into<FocusRect>, f: impl FnOnce(&FocusedRect) -> O) -> O {
+    pub fn focus_scope_fn_in<O>(&mut self, viewport: Viewport, focus: impl Into<FocusRect>, f: impl FnOnce(&FocusedRect) -> O) -> O {
         f(&self.focus_in(viewport, focus))
     }
 }

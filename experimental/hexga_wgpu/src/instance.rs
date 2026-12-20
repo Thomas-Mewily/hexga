@@ -113,7 +113,7 @@ pub struct GpuParam {
     /// Locks the graphics once for the whole draw of a frame, instead of once for each draw call. `true` by default.
     ///
     /// The other threads that need to draw then need to wait for the end of the frame.
-    pub batch_draw: bool,
+    pub lock_draw: bool,
 }
 impl Default for GpuParam {
     fn default() -> Self {
@@ -121,7 +121,7 @@ impl Default for GpuParam {
             instance: Default::default(),
             lib_wgpu_instance: Default::default(),
             power_preference: Default::default(),
-            batch_draw: true,
+            lock_draw: true,
         }
     }
 }
@@ -130,7 +130,7 @@ impl Debug for GpuParam {
         f.debug_struct("GpuParam")
             .field("instance", &self.instance)
             .field("power_preference", &self.power_preference)
-            .field("batch_draw", &self.batch_draw)
+            .field("lock_draw", &self.lock_draw)
             .finish()
     }
 }

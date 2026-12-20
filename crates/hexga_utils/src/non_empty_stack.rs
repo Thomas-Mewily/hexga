@@ -379,6 +379,16 @@ impl<T, S: NonEmptyStackPolicy, A: Allocator> Push<T> for NonEmptyStackOf<T, S, 
     fn push(&mut self, value: T) {
         NonEmptyStackOf::push(self, value);
     }
+
+    fn push_or_replace(&mut self, value: T) -> Option<T> {
+        Some(std::mem::replace(NonEmptyStackOf::last_mut(self), value))
+    }
+    fn pop_or_restore(&mut self, replaced: Option<T>) {
+        match replaced {
+            Some(replaced) => *NonEmptyStackOf::last_mut(self) = replaced,
+            None => drop(Pop::pop(self)),
+        }
+    }
 }
 impl<T, S: NonEmptyStackPolicy, A: Allocator> Pop<T> for NonEmptyStackOf<T, S, A> {
     fn pop(&mut self) -> Option<T> {
@@ -808,6 +818,32 @@ mod non_empty_stack_test {
         assert!(s.capacity() >= 8);
         s.reserve(20);
         assert!(s.capacity() >= s.len() + 20);
+    }
+
+    #[test]
+    fn replace_scope_does_not_push() {
+        {
+            let mut values = NonEmptyStack::from(1);
+            for expected in [vec![1], vec![1, 2]] {
+                values.replace_scope_fn(9, |values| {
+                    assert_eq!(Last::last(values), Some(&9));
+                    assert_eq!(Length::len(values), expected.len());
+                });
+                assert_eq!(values.iter().copied().collect::<Vec<_>>(), expected);
+                Push::push(&mut values, 2);
+            }
+        }
+        {
+            let mut values = NonEmptyStackOf::<i32, Contiguous>::from(1);
+            for expected in [vec![1], vec![1, 2]] {
+                values.replace_scope_fn(9, |values| {
+                    assert_eq!(Last::last(values), Some(&9));
+                    assert_eq!(Length::len(values), expected.len());
+                });
+                assert_eq!(values.iter().copied().collect::<Vec<_>>(), expected);
+                Push::push(&mut values, 2);
+            }
+        }
     }
 
     #[test]

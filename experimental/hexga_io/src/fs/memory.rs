@@ -683,7 +683,7 @@ mod tests {
         assert_eq!(content, vec![PathBuf::from("/moved")]);
         assert!(memory.exist_at("moved/a.txt") && !memory.exist_at("dir/a.txt"));
         // As the file system of the thread: a clone share the same memory
-        Fs.scope_fs(FileSystem::new(memory.clone()), || Fs.write_bytes_at("moved/b.txt", b"b")).unwrap();
+        Fs.scope_fn_with(FileSystem::new(memory.clone()), |_| Fs.write_bytes_at("moved/b.txt", b"b")).unwrap();
         assert!(memory.exist_at("moved/b.txt"));
         // Nothing to save to
         assert_eq!(memory.save().unwrap_err().kind(), IoErrorKind::Unsupported);

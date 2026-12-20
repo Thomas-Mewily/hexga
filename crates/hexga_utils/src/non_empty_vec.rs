@@ -429,6 +429,16 @@ impl<T, A: Allocator> Push<T> for NonEmptyVec<T, A> {
     fn push(&mut self, value: T) -> Self::Output {
         Push::push(&mut self.values, value)
     }
+
+    fn push_or_replace(&mut self, value: T) -> Option<T> {
+        Some(std::mem::replace(NonEmptyVec::last_mut(self), value))
+    }
+    fn pop_or_restore(&mut self, replaced: Option<T>) {
+        match replaced {
+            Some(replaced) => *NonEmptyVec::last_mut(self) = replaced,
+            None => drop(Pop::pop(self)),
+        }
+    }
 }
 impl<T, A: Allocator> Pop<T> for NonEmptyVec<T, A> {
     /// Removes the last element and returns it, or [`None`] if it is the only one.
@@ -521,6 +531,21 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for NonEmptyVec<T> {
 #[cfg(test)]
 mod non_empty_vec_test {
     use super::*;
+
+    #[test]
+    fn replace_scope_does_not_push() {
+        {
+            let mut values = NonEmptyVec::try_from(vec![1]).unwrap();
+            for expected in [vec![1], vec![1, 2]] {
+                values.replace_scope_fn(9, |values| {
+                    assert_eq!(Last::last(values), Some(&9));
+                    assert_eq!(Length::len(values), expected.len());
+                });
+                assert_eq!(values.iter().copied().collect::<Vec<_>>(), expected);
+                Push::push(&mut values, 2);
+            }
+        }
+    }
 
     #[test]
     fn push_pop() {

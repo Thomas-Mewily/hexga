@@ -244,7 +244,7 @@ mod tests {
     fn csv_quotes_the_names_which_need_it() {
         let profiler = ProfilerZones::default();
         let mut scopes = &profiler;
-        scopes.scope_with(ZoneName::Borrowed(r#"a,"b""#), |_| {});
+        scopes.scope_fn_with(ZoneName::Borrowed(r#"a,"b""#), |_| {});
 
         assert!(str::contains(&profiler.to_csv(), "\n\"a,\"\"b\"\"\",1,,0,"));
         assert!(str::contains(&profiler.to_tsv(), "\na,\"b\"\t1\t\t0\t"));
@@ -257,7 +257,7 @@ mod tests {
         profiler.event("log", "ready");
         let mut scopes = &profiler;
         for _ in 0..2 {
-            scopes.scope_with(ZoneName::Borrowed("frame/draw<script>"), |_| {});
+            scopes.scope_fn_with(ZoneName::Borrowed("frame/draw<script>"), |_| {});
         }
 
         let samples = profiler.to_tsv();

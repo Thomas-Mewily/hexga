@@ -80,12 +80,12 @@ where
 
 /// Load the value at this asset path (see [`asset_path`]) in its file system: what it contains is also loaded in it.
 pub(crate) fn load_value<T: Load>(fs: &CurrentWorkingDirectory, path: &Path) -> FileResult<T> {
-    Fs.scope(fs.clone_handle(), || T::load_from_fs_at(path))
+    Fs.scope_fn_with(fs.clone_handle(), |_| T::load_from_fs_at(path))
 }
 
 /// Save the value at this asset path (see [`asset_path`]) in its file system.
 pub(crate) fn save_value<T: Save>(value: &T, fs: &CurrentWorkingDirectory, path: &Path) -> FileResult {
-    Fs.scope(fs.clone_handle(), || value.save_to_fs_at(path))
+    Fs.scope_fn_with(fs.clone_handle(), |_| value.save_to_fs_at(path))
 }
 
 /// Load again the value at this asset path (see [`asset_path`]) in its file system (see [`load_value`]).
@@ -96,7 +96,7 @@ pub(crate) fn reload_value<T: Load>(fs: &CurrentWorkingDirectory, path: &Path, r
     if !resolve {
         return Ok((load_value(fs, path)?, None));
     }
-    Fs.scope(fs.clone_handle(), || {
+    Fs.scope_fn_with(fs.clone_handle(), |_| {
         let (value, resolved) = match T::load_from_fs_resolved(path) {
             Ok(loaded) => loaded,
             Err(e) if e.is_io() && path.extension().is_some() => {

@@ -159,12 +159,13 @@ impl<FS: FileSystemDyn> FileSystemDynWrite for CurrentWorkingDirectory<FS> {
     }
 }
 
-/// Make it the [current](Fs::current) cursor of this thread, until the guard is dropped (see [`Fs::scope_guard`]).
-impl ScopeGuard for CurrentWorkingDirectory {
-    type Guard<'a> = FsScopeGuard;
+/// Make it the [current](Fs::current) cursor of this thread, until the guard is dropped (see [`FsScopeGuard`]).
+impl Scope for CurrentWorkingDirectory {
+    type Scope<'a> = FsScope<'a, Self>;
 
-    fn scope_guard(&mut self) -> FsScopeGuard {
-        Fs.scope_guard(self.clone_handle())
+    fn scope(&mut self) -> Self::Scope<'_> {
+        let cursor = self.clone_handle();
+        FsScope::new(self, cursor)
     }
 }
 

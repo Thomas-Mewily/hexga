@@ -16,7 +16,7 @@ fn main() {
     println!("from {}: {:?}", if cfg!(all(target_arch = "wasm32", target_os = "unknown")) { "memory" } else { "the disk" }, text(&hello));
 
     // The same thing in an in memory file system, on every platform
-    Fs.scope_fs(FileSystem::new(FsMemory::default()), || {
+    Fs.scope_fn_with(FileSystem::new(FsMemory::default()), |_| {
         embbed_file!("examples/embedded/hello.txt").unwrap(); // at the same path
         embbed_file!("examples/embedded/hello.txt", "greeting.txt").unwrap(); // at another path
         embbed_dir!("examples/embedded", "assets").unwrap(); // assets/hello.txt, assets/data/numbers.txt

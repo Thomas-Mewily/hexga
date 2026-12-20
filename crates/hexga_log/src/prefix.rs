@@ -17,6 +17,7 @@ struct Prefix
 #[must_use = "the prefix is removed when the guard is dropped"]
 pub struct LogPrefixGuard
 {
+    log: Log,
     depth: usize,
     /// The prefixes are local to the thread
     phantom: std::marker::PhantomData<*const ()>,
@@ -36,15 +37,31 @@ impl Drop for LogPrefixGuard
     }
 }
 
+impl std::ops::Deref for LogPrefixGuard
+{
+    type Target = Log;
+    fn deref(&self) -> &Self::Target
+    {
+        &self.log
+    }
+}
+impl std::ops::DerefMut for LogPrefixGuard
+{
+    fn deref_mut(&mut self) -> &mut Self::Target
+    {
+        &mut self.log
+    }
+}
+
 /// Add a prefix to the logs of this thread during the scope (ex: `request 42/database`).
 impl<T: Display> ScopeWith<T> for Log
 {
-    type Guard<'a>
+    type Scope<'a>
         = LogPrefixGuard
     where
         Self: 'a;
 
-    fn scope_guard_with(&mut self, value: &T) -> LogPrefixGuard
+    fn scope_with(&mut self, value: &T) -> LogPrefixGuard
     {
         let text = value.to_string();
         let depth = PREFIXES.with_borrow_mut(|prefixes| {
@@ -53,6 +70,7 @@ impl<T: Display> ScopeWith<T> for Log
             depth
         });
         LogPrefixGuard {
+            log: *self,
             depth,
             phantom: std::marker::PhantomData,
         }
@@ -85,15 +103,15 @@ mod tests
     #[test]
     fn nested_prefixes_are_local_to_the_thread_and_restore_after_unwinding()
     {
-        Log.scope_with("request", |_| {
+        Log.scope_fn_with("request", |_| {
             assert_eq!(current_prefix().as_deref(), Some("request"));
             assert_eq!(std::thread::spawn(current_prefix).join().unwrap(), None);
 
             let result = std::panic::catch_unwind(|| {
-                Log.scope_with(42, |_| {
+                Log.scope_fn_with(42, |_| {
                     assert_eq!(current_prefix().as_deref(), Some("request/42"));
                     // Leaked: removed with the scope it was begun in
-                    std::mem::forget(Log.scope_guard_with(&"leaked"));
+                    std::mem::forget(Log.scope_with(&"leaked"));
                     assert_eq!(current_prefix().as_deref(), Some("request/42/leaked"));
                     panic!("test unwind");
                 })
@@ -107,8 +125,8 @@ mod tests
     #[test]
     fn the_guards_remove_their_prefix()
     {
-        let outer = Log.scope_guard_with(&"outer");
-        let inner = Log.scope_guard_with(&"inner");
+        let outer = Log.scope_with(&"outer");
+        let inner = Log.scope_with(&"inner");
         assert_eq!(current_prefix().as_deref(), Some("outer/inner"));
         drop(inner);
         assert_eq!(current_prefix().as_deref(), Some("outer"));

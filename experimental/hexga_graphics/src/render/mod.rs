@@ -633,7 +633,7 @@ mod tests {
             assert_eq!((pen.color(), pen.thickness()), (Color::YELLOW, 2.));
         }
         // The same with a function: any stack.
-        hexga::log::ScopeWith::scope_with(&mut builder, Color::CYAN, |pen| assert_eq!(pen.color(), Color::CYAN));
+        hexga::log::ScopeWith::scope_fn_with(&mut builder, Color::CYAN, |pen| assert_eq!(pen.color(), Color::CYAN));
         assert_eq!((builder.color(), builder.thickness()), (Color::BLUE, 0.5));
         assert_eq!(builder.pop_color(), Some(Color::BLUE));
         assert_eq!(builder.pop_thickness(), Some(0.5));

@@ -2,7 +2,7 @@ use super::*;
 
 /// A file system without any file: every operation fail with [`IoErrorKind::Unsupported`].
 ///
-/// Useful to forbid any access (ex: `Fs.scope_fs(FileSystem::new(FsNone), ...)`), or as a placeholder.
+/// Useful to forbid any access (ex: `Fs.scope_fn_with(FileSystem::new(FsNone), ...)`), or as a placeholder.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FsNone;
 
@@ -95,6 +95,6 @@ mod tests {
         // Through a cursor and the current file system of the thread
         let cursor = CurrentWorkingDirectory::from_fs(FsNone);
         unsupported(cursor.read_bytes("a.txt").map(|_| ()));
-        Fs.scope_fs(FileSystem::new(FsNone), || unsupported(Fs.write_bytes_at("a.txt", b"a")));
+        Fs.scope_fn_with(FileSystem::new(FsNone), |_| unsupported(Fs.write_bytes_at("a.txt", b"a")));
     }
 }

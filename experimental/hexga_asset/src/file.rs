@@ -544,7 +544,7 @@ pub trait ToFile: Load + Save {
     }
     /// See [`Self::to_file`], in this file system.
     fn to_file_in(self, path: impl Into<Option<PathBuf>>, fs: CurrentWorkingDirectory) -> File<Self> {
-        Fs.scope(fs, || self.to_file(path))
+        Fs.scope_fn_with(fs, |_| self.to_file(path))
     }
 }
 impl<T> ToFile for T where T: Load + Save {}

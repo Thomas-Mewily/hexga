@@ -49,7 +49,7 @@ fn map_on_file_in_a_static() {
 
 #[test]
 fn fs_write_in_memory() {
-    Fs.scope_fs(FileSystem::new(FsMemory::default()), || {
+    Fs.scope_fn_with(FileSystem::new(FsMemory::default()), |_| {
         embbed_file!("tests/embedded/a.txt").unwrap();
         embbed_file!("tests/embedded/sub/b.txt", "somewhere/else.txt").unwrap();
         embbed_dir!("tests/embedded", String::from("copy")).unwrap();
@@ -64,7 +64,7 @@ fn fs_write_in_memory() {
 /// Only on the web: elsewhere the code is not compiled, and nothing is embedded.
 #[test]
 fn on_wasm_does_nothing_elsewhere() {
-    Fs.scope_fs(FileSystem::new(FsMemory::default()), || {
+    Fs.scope_fn_with(FileSystem::new(FsMemory::default()), |_| {
         on_wasm!(embbed_dir!("tests/embedded").unwrap());
         assert_eq!(Fs.exist_at("tests/embedded/a.txt"), cfg!(all(target_arch = "wasm32", target_os = "unknown")));
     });

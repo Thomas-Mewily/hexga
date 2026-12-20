@@ -1,6 +1,14 @@
 
 > [!IMPORTANT]  
-> This was 100% written by an LLM
+> This was 99.99% written by an LLM
+
+
+# Human part
+
+Prefer trait impl over self impl.
+Trait are good to factorize behavior for multiple type, while also allowing generic impl.
+
+# LLM:
 
 # Hexga Skills
 
@@ -963,7 +971,7 @@ uncontended lock. It never makes `pub(crate)` internals `pub`.
 ### 6.2 ZST singletons: modules that anyone can extend
 
 **What.** `singleton_zst!(pub struct Draw;)` declares a unit struct with the basic derives, used as a value:
-`Draw.geometry(..)`, `Input.state()`, `Fs.read_bytes(..)`, `Log.scope_with(..)`, `Assets.hot_reload()`, `AppLoop.next_frame()`, `Gpu`.
+`Draw.geometry(..)`, `Input.state()`, `Fs.read_bytes(..)`, `Log.scope_fn_with(..)`, `Assets.hot_reload()`, `AppLoop.next_frame()`, `Gpu`.
 
 ```rust
 singleton_zst!(
@@ -994,19 +1002,19 @@ with their own trait. Methods take `self`, so it can implement traits with `&sel
 **What.** Push a value on a thread-local stack, and let a guard pop it when dropped, also when unwinding after a panic.
 
 ```rust
-Fs.sandbox_root("mods/foo", || {
+Fs.sandbox_root_fn("mods/foo", || {
     Fs.read_bytes("level1.ron")?;                          // mods/foo/level1.ron
     assert!(Fs.read_bytes("../bar/level1.ron").is_err());  // outside of the root
     IoResult::Ok(())
 })?;
 
-Log.scope_with("request 42", |_| {
+Log.scope_fn_with("request 42", |_| {
     warn!("slow query");                                   // logged as "[request 42] slow query"
 });
 ```
 
 If a guard is leaked (`mem::forget`), the next guard truncates the stack to its own depth, so the stack heals itself.
-The traits `ScopeGuard`, `Scope` and `ScopeWith` live in `hexga_core_utils`.
+The traits `Scope` and `ScopeWith` live in `hexga_core_utils`. Every `Push` + `Pop` collection has `push_scope_fn(value, |stack| ..)` and `push_scope(value)`. `replace_scope_fn(value, ..)` / `replace_scope(value)` may hide the last element instead of pushing (cheaper), and `swap_scope_fn(index, value, ..)` / `swap_scope(index, value)` (`GetMut`) replace an element.
 
 **Why.** `Drop` runs even during a panic, unlike a `begin()` / `end()` pair (the comment in `scope.rs` says exactly this).
 Thread-local, so parallel tests and threads don't see each other's context.
@@ -1123,7 +1131,7 @@ With `serde`, every backend is compiled in (ron, serde_json, serde-xml-rs, binco
 and the decorators `FsPrint` and `FsLog` that trace every operation.
 
 ```rust
-Fs.scope_fs(FileSystem::new(FsPrint::new(FsGlobal)), || {
+Fs.scope_fn_with(FileSystem::new(FsPrint::new(FsGlobal)), |_| {
     Fs.read_bytes("notes.txt")      // also prints: fs: read_bytes "notes.txt" -> X bytes
 })?;
 ```

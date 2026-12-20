@@ -16,7 +16,7 @@
 //! ```ignore
 //! use hexga_io::prelude::*;
 //!
-//! Fs.sandbox_root("mods/foo", || {
+//! Fs.sandbox_root_fn("mods/foo", || {
 //!     Fs.read_bytes("level1.ron")?;                         // mods/foo/level1.ron
 //!     assert!(Fs.read_bytes("../bar/level1.ron").is_err()); // outside of the root
 //!     IoResult::Ok(())
@@ -147,5 +147,5 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemReservedDir, FileSystemProfile, FsDebugTree, CrossplatformPath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, PathDiagnostics, SetPath, ToPortablePath};
-    pub use hexga_core::utils::ScopeGuard;
+    pub use hexga_core::utils::{Scope, ScopeWith};
 }

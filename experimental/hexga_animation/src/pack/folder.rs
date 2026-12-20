@@ -216,7 +216,7 @@ where
         let path = dir.join(ANIMATIONS_FILE);
         // In the folder: the paths inside are relative to it
         let definitions: Self = Fs
-            .scope_current_dir(dir, || {
+            .scope_current_dir_fn(dir, || {
                 let file = Path::new(ANIMATIONS_FILE);
                 let bytes = Fs.read_bytes_at(file).map_err(io_error(&path))?;
                 Self::load_from_bytes_at(&bytes, file).map_err(|e| e.with_path(Some(path.clone())))

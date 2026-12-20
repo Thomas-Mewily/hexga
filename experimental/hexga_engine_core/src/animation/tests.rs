@@ -128,7 +128,7 @@ mod gpu {
         images
     }
     fn in_memory<R>(f: impl FnOnce() -> R) -> R {
-        Fs.scope_fs(FileSystem::new(FsMemory::default()), f)
+        Fs.scope_fn_with(FileSystem::new(FsMemory::default()), |_| f())
     }
 
     #[test]

@@ -215,6 +215,16 @@ impl<T, S: NonEmptyVecDequePolicy> Push<T> for NonEmptyVecDequeOf<T, S> {
     fn push(&mut self, value: T) {
         self.storage.push_back(value);
     }
+
+    fn push_or_replace(&mut self, value: T) -> Option<T> {
+        Some(std::mem::replace(LastMut::last_mut(self).expect("never empty"), value))
+    }
+    fn pop_or_restore(&mut self, replaced: Option<T>) {
+        match replaced {
+            Some(replaced) => *LastMut::last_mut(self).expect("never empty") = replaced,
+            None => drop(Pop::pop(self)),
+        }
+    }
 }
 impl<T, S: NonEmptyVecDequePolicy> PushFront<T> for NonEmptyVecDequeOf<T, S> {
     type Output = ();
@@ -525,6 +535,32 @@ mod tests {
         let copy = queue.clone();
         assert_eq!(copy, queue);
         assert_eq!(queue.into_iter().collect::<Vec<_>>(), [9]);
+    }
+
+    #[test]
+    fn replace_scope_does_not_push() {
+        {
+            let mut values = NonEmptyVecDeque::from(1);
+            for expected in [vec![1], vec![1, 2]] {
+                values.replace_scope_fn(9, |values| {
+                    assert_eq!(Last::last(values), Some(&9));
+                    assert_eq!(Length::len(values), expected.len());
+                });
+                assert_eq!(values.iter().copied().collect::<Vec<_>>(), expected);
+                Push::push(&mut values, 2);
+            }
+        }
+        {
+            let mut values = NonEmptyVecDequeOf::<i32, Contiguous>::from(1);
+            for expected in [vec![1], vec![1, 2]] {
+                values.replace_scope_fn(9, |values| {
+                    assert_eq!(Last::last(values), Some(&9));
+                    assert_eq!(Length::len(values), expected.len());
+                });
+                assert_eq!(values.iter().copied().collect::<Vec<_>>(), expected);
+                Push::push(&mut values, 2);
+            }
+        }
     }
 
     #[test]

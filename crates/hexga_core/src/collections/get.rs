@@ -11,6 +11,11 @@
 //! `unsafe fn foo_unchecked(...) -> O`
 
 use super::*;
+use core::{
+    borrow::BorrowMut,
+    marker::PhantomData,
+    ops::{Deref, DerefMut},
+};
 
 /// A collection have a quick way to access each element.
 pub trait Get<Idx>: CollectionIndex<Idx> {
@@ -147,6 +152,144 @@ pub trait GetMut<Idx>: Get<Idx> + CollectionIndexMut<Idx> {
     {
         unsafe { self.replace_unchecked(index, value) };
         self
+    }
+
+    /// Swaps the element at `index` with `value`, calls `f` with the collection, then puts the old element back, even if `f` panics.
+    ///
+    /// `None` if the index is invalid: `f` is not called.
+    ///
+    /// ```
+    /// use hexga_core::prelude::*;
+    ///
+    /// let mut values = vec![1, 2, 3];
+    /// let sum = values.swap_scope_fn(1, 20, |values| values.iter().sum::<i32>());
+    /// assert_eq!(sum, Some(24));
+    /// assert_eq!(values, [1, 2, 3]);
+    /// ```
+    /// - With a guard instead of a function: [`GetMut::swap_scope`].
+    /// - For the last element of a stack: [`Push::replace_scope_fn`].
+    fn swap_scope_fn<F, R>(&mut self, index: Idx, value: Self::OutputMut, f: F) -> Option<R>
+    where
+        F: FnOnce(&mut Self) -> R,
+        Idx: Clone,
+        Self: Sized,
+        Self::OutputMut: Sized,
+    {
+        let mut guard = self.swap_scope(index, value)?;
+        Some(f(&mut *guard))
+    }
+    /// Like [`GetMut::swap_scope_fn`], but panics if the index is invalid.
+    #[track_caller]
+    fn swap_scope_fn_or_panic<F, R>(&mut self, index: Idx, value: Self::OutputMut, f: F) -> R
+    where
+        F: FnOnce(&mut Self) -> R,
+        Idx: Clone,
+        Self: Sized,
+        Self::OutputMut: Sized,
+    {
+        f(&mut *self.swap_scope_or_panic(index, value))
+    }
+
+    /// Swaps the element at `index` with `value`, the old element is put back when the guard is dropped.
+    /// The guard derefs to the collection. `None` if the index is invalid.
+    ///
+    /// ```
+    /// use hexga_core::prelude::*;
+    ///
+    /// let mut values = vec![1, 2, 3];
+    /// {
+    ///     let guard = values.swap_scope(1, 20).unwrap();
+    ///     assert_eq!(*guard, [1, 20, 3]);
+    /// }
+    /// assert_eq!(values, [1, 2, 3]);
+    /// ```
+    #[must_use = "the old element is put back when the guard is dropped"]
+    fn swap_scope(&mut self, index: Idx, value: Self::OutputMut) -> Option<ScopeSwap<&mut Self, Self, Idx>>
+    where
+        Idx: Clone,
+        Self: Sized,
+        Self::OutputMut: Sized,
+    {
+        ScopeSwap::new(self, index, value)
+    }
+    /// Like [`GetMut::swap_scope`], but panics if the index is invalid.
+    #[must_use = "the old element is put back when the guard is dropped"]
+    #[track_caller]
+    fn swap_scope_or_panic(&mut self, index: Idx, value: Self::OutputMut) -> ScopeSwap<&mut Self, Self, Idx>
+    where
+        Idx: Clone,
+        Self: Sized,
+        Self::OutputMut: Sized,
+    {
+        self.swap_scope(index, value).expect("invalid index")
+    }
+}
+
+/// An element temporarily replaced by another one, put back at the same index when dropped (see [`GetMut::swap_scope`]).
+/// It derefs to the collection.
+///
+/// If the index is no longer valid at this moment, the old element is dropped.
+///
+/// `H` is how the collection is held: `&mut S`, or the collection itself for a singleton.
+pub struct ScopeSwap<H, S, Idx>
+where
+    H: BorrowMut<S>,
+    S: GetMut<Idx>,
+    S::OutputMut: Sized,
+    Idx: Clone,
+{
+    collection: H,
+    index: Idx,
+    old: Option<S::OutputMut>,
+    phantom: PhantomData<fn() -> S>,
+}
+impl<H, S, Idx> ScopeSwap<H, S, Idx>
+where
+    H: BorrowMut<S>,
+    S: GetMut<Idx>,
+    S::OutputMut: Sized,
+    Idx: Clone,
+{
+    /// Swaps the element at `index` with `value` until the guard is dropped. `None` if the index is invalid.
+    pub fn new(mut collection: H, index: Idx, value: S::OutputMut) -> Option<Self> {
+        let old = GetMut::replace(collection.borrow_mut(), index.clone(), value)?;
+        Some(Self { collection, index, old: Some(old), phantom: PhantomData })
+    }
+}
+impl<H, S, Idx> Drop for ScopeSwap<H, S, Idx>
+where
+    H: BorrowMut<S>,
+    S: GetMut<Idx>,
+    S::OutputMut: Sized,
+    Idx: Clone,
+{
+    fn drop(&mut self) {
+        if let Some(old) = self.old.take() {
+            GetMut::replace(self.collection.borrow_mut(), self.index.clone(), old);
+        }
+    }
+}
+impl<H, S, Idx> Deref for ScopeSwap<H, S, Idx>
+where
+    H: BorrowMut<S>,
+    S: GetMut<Idx>,
+    S::OutputMut: Sized,
+    Idx: Clone,
+{
+    type Target = S;
+    fn deref(&self) -> &S {
+        self.collection.borrow()
+    }
+}
+impl<H, S, Idx> DerefMut for ScopeSwap<H, S, Idx>
+where
+    H: BorrowMut<S>,
+    S: GetMut<Idx>,
+    S::OutputMut: Sized,
+    Idx: Clone,
+{
+    fn deref_mut(&mut self) -> &mut S {
+        self.collection.borrow_mut()
     }
 }
 

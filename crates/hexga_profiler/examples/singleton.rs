@@ -3,24 +3,24 @@ use hexga_profiler::{prelude::*, ZoneName};
 use hexga_time::{ThreadTimeSleep, Time, ToTimeComposite};
 
 fn one_shot() {
-    Profiler.scope_with(ZoneName::Borrowed("one_shot"), |_| {
+    Profiler.scope_fn_with(ZoneName::Borrowed("one_shot"), |_| {
         Time::from_millis(2.0).sleep();
     });
 }
 
 fn update() {
-    Profiler.scope_with(ZoneName::Borrowed("update"), |_| {
+    Profiler.scope_fn_with(ZoneName::Borrowed("update"), |_| {
         Time::from_millis(1.0).sleep();
     });
 }
 
 fn draw() {
-    let _zone = Profiler.scope_guard_with(&ZoneName::Borrowed("draw"));
+    let _zone = Profiler.scope_with(&ZoneName::Borrowed("draw"));
     Time::from_millis(1.0).sleep();
 }
 
 fn frame() {
-    Profiler.scope_with(ZoneName::Borrowed("game"), |_| {
+    Profiler.scope_fn_with(ZoneName::Borrowed("game"), |_| {
         update();
         draw();
     });

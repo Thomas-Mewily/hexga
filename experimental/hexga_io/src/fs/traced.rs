@@ -4,7 +4,7 @@ use hexga_core::log::{Log, LogLevel, LoggableLazy};
 /// A file system that print every operation of the file system `FS` (and its result) to the standard output,
 /// ex: `fs: read_bytes "a.txt" -> 5 bytes`.
 ///
-/// To see what is read and written, ex: during the current scope with [`Fs::scope_fs`].
+/// To see what is read and written, ex: during the current scope with [`ScopeWith`].
 /// See [`FsLog`] to log them instead.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FsPrint<FS: FileSystemDyn = FileSystem> {
