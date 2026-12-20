@@ -35,6 +35,15 @@ pub struct UiNumber<T = float> {
     pub monitor_min: T,
     /// Part of the largest side of the current monitor.
     pub monitor_max: T,
+    
+    // + Same for window
+    // Coef for the same current monitor axis 
+    // pub monitor: T,
+    // Coef for the monitor opposite axis 
+    // pub monitor_opposite: T,
+
+    // + User should choose if it prefer x or y axis...
+
     /// Part of the smallest side of the window.
     pub window_min: T,
     /// Part of the largest side of the window.
