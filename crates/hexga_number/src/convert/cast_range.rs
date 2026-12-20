@@ -40,6 +40,7 @@ where
     C2: MapInto<WithType<C1::Item> = Self>,
     C1::Item: CastRangeFrom<C2::Item>,
 {
+    #[inline]
     fn cast_range_from(value: C2) -> Self {
         value.map_into(C1::Item::cast_range_from)
     }
@@ -84,6 +85,7 @@ impl<S, T> CastRangeInto<T> for S
 where
     T: CastRangeFrom<S>,
 {
+    #[inline]
     fn cast_range_into(self) -> T {
         T::cast_range_from(self)
     }
@@ -92,6 +94,7 @@ where
 macro_rules! impl_borrowed_cast_range_from {
     ($source:ty) => {
         impl<T: CastRangeFrom<$source>> CastRangeFrom<&$source> for T {
+            #[inline]
             fn cast_range_from(value: &$source) -> Self {
                 T::cast_range_from(*value)
             }
@@ -225,6 +228,7 @@ map_on_number!(
     {
         impl CastRangeFrom<$type_name> for bool
         {
+            #[inline]
             fn cast_range_from(value: $type_name) -> bool
             {
                 value >= $type_name::RANGE_HALF
@@ -232,6 +236,7 @@ map_on_number!(
         }
         impl CastRangeFrom<bool> for $type_name
         {
+            #[inline]
             fn cast_range_from(value: bool) -> $type_name
             {
                 if value { <$type_name>::RANGE_MAX } else { <$type_name>::RANGE_MIN }
@@ -240,6 +245,7 @@ map_on_number!(
     }
 );
 impl CastRangeFrom<bool> for bool {
+    #[inline]
     fn cast_range_from(value: bool) -> Self {
         value
     }

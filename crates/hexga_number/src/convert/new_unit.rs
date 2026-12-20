@@ -67,6 +67,7 @@ macro_rules! new_unit
                 impl<P> ::core::ops::$trait_name<Self> for $name<P> where P: ::core::ops::$trait_name<P,Output=P>
                 {
                     type Output = Self;
+                    #[inline]
                     fn $fn_name(self, rhs : Self) -> Self::Output { Self(self.0.$fn_name(rhs.0)) }
                 }
             }
@@ -77,6 +78,7 @@ macro_rules! new_unit
             {
                 impl<P> ::core::ops::$trait_name<Self> for $name<P> where P: ::core::ops::$trait_name<P>
                 {
+                    #[inline]
                     fn $fn_name(&mut self, rhs : Self) { self.0.$fn_name(rhs.0); }
                 }
             }
@@ -85,30 +87,36 @@ macro_rules! new_unit
         impl<P> ::core::ops::Mul<P> for $name<P> where P: ::core::ops::Mul<P,Output=P>
         {
             type Output = Self;
+            #[inline]
             fn mul(self, rhs : P) -> Self::Output { Self(self.0.mul(rhs)) }
         }
         impl<P> ::core::ops::MulAssign<P> for $name<P> where P: ::core::ops::MulAssign<P>
         {
+            #[inline]
             fn mul_assign(&mut self, rhs : P) { self.0.mul_assign(rhs); }
         }
 
         impl<P> ::core::ops::Div<P> for $name<P> where P: ::core::ops::Div<P,Output=P>
         {
             type Output = Self;
+            #[inline]
             fn div(self, rhs : P) -> Self::Output { Self(self.0.div(rhs)) }
         }
         impl<P> ::core::ops::DivAssign<P> for $name<P> where P: ::core::ops::DivAssign<P>
         {
+            #[inline]
             fn div_assign(&mut self, rhs : P) { self.0.div_assign(rhs); }
         }
 
         impl<P> ::core::ops::Rem<Self> for $name<P> where P: ::core::ops::Rem<P,Output=P>
         {
             type Output = Self;
+            #[inline]
             fn rem(self, rhs : Self) -> Self::Output { Self(self.0.rem(rhs.0)) }
         }
         impl<P> ::core::ops::RemAssign<Self> for $name<P> where P: ::core::ops::RemAssign<P>
         {
+            #[inline]
             fn rem_assign(&mut self, rhs : Self) { self.0.rem_assign(rhs.0); }
         }
 
@@ -127,6 +135,7 @@ macro_rules! new_unit
                 impl<P> $trait_name for $name<P> where P: $trait_name<Output = P>
                 {
                     type Output = $name<P>;
+                    #[inline]
                     fn $fn_name(self) -> Self { Self(self.0.$fn_name()) }
                 }
             }
@@ -150,6 +159,7 @@ macro_rules! new_number
                 impl<T> ::core::ops::$trait_name<Self> for $name<T> where T: ::core::ops::$trait_name<T,Output=T>
                 {
                     type Output = Self;
+                    #[inline]
                     fn $fn_name(self, rhs : Self) -> Self::Output { Self(self.0.$fn_name(rhs.0)) }
                 }
             }
@@ -172,6 +182,7 @@ macro_rules! new_number
             {
                 impl<T> ::core::ops::$trait_name<Self> for $name<T> where T: ::core::ops::$trait_name<T>
                 {
+                    #[inline]
                     fn $fn_name(&mut self, rhs : Self) { self.0.$fn_name(rhs.0); }
                 }
             }
@@ -199,6 +210,7 @@ macro_rules! new_number
                 impl<T> $trait_name for $name<T> where T: $trait_name<Output = T>
                 {
                     type Output = $name<T>;
+                    #[inline]
                     fn $fn_name(self) -> Self { Self(self.0.$fn_name()) }
                 }
             }

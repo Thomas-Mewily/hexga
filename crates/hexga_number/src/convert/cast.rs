@@ -38,6 +38,7 @@ where
     C2: MapInto<WithType<C1::Item> = Self>,
     C1::Item: CastFrom<C2::Item>,
 {
+    #[inline]
     fn cast_from(value: C2) -> Self {
         value.map_into(C1::Item::cast_from)
     }
@@ -79,6 +80,7 @@ impl<S, T> CastInto<T> for S
 where
     T: CastFrom<S>,
 {
+    #[inline]
     fn cast_into(self) -> T {
         T::cast_from(self)
     }
@@ -88,6 +90,7 @@ where
 macro_rules! impl_cast_into {
     ($src: ty, $dest: ty) => {
         impl CastFrom<$src> for $dest {
+            #[inline]
             fn cast_from(value: $src) -> $dest {
                 value as $dest
             }
@@ -105,11 +108,13 @@ map_on_integer!(
     {
         impl CastFrom<bool> for $itself
         {
+            #[inline]
             fn cast_from(value: bool) -> $itself  { if value { 1 } else { 0 } }
         }
 
         impl CastFrom<$itself> for bool
         {
+            #[inline]
             fn cast_from(value: $itself) -> bool { value != (0) }
         }
     };
@@ -119,16 +124,19 @@ map_on_float!(
     {
         impl CastFrom<bool> for $itself
         {
+            #[inline]
             fn cast_from(value: bool) -> $itself  { if value { 1. } else { 0. } }
         }
 
         impl CastFrom<$itself> for bool
         {
+            #[inline]
             fn cast_from(value: $itself) -> bool { value as $itself >= 0.5 }
         }
     };
 );
 impl CastFrom<bool> for bool {
+    #[inline]
     fn cast_from(value: bool) -> Self {
         value
     }
@@ -137,6 +145,7 @@ impl CastFrom<bool> for bool {
 macro_rules! impl_borrowed_cast_from {
     ($source:ty) => {
         impl<T: CastFrom<$source>> CastFrom<&$source> for T {
+            #[inline]
             fn cast_from(value: &$source) -> Self {
                 T::cast_from(*value)
             }

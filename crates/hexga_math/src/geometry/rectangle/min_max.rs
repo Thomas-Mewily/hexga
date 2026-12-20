@@ -48,11 +48,13 @@ impl<T> DerefMut for MinMaxOf<T> {
 
 impl<T, const N: usize> MinMax<T, N> {
     /// Constructs bounds from corners already ordered on every axis.
+    #[inline]
     pub const fn new(min: Vector<T, N>, max: Vector<T, N>) -> Self {
         Self(min, max)
     }
 
     /// assume the size is valid
+    #[inline]
     pub const fn new_sized(size: Vector<T, N>) -> Self
     where
         T: Zero + Copy,
@@ -61,6 +63,7 @@ impl<T, const N: usize> MinMax<T, N> {
     }
 }
 impl<T, const N: usize> MinMax<T,N> where T: Number {
+    #[inline]
     pub fn is_empty(&self) -> bool
     {
         self.size().is_empty()
@@ -69,6 +72,7 @@ impl<T, const N: usize> MinMax<T,N> where T: Number {
 
 
 impl<T: Number, const N: usize> From<Rect<T, N>> for MinMax<T, N> {
+    #[inline]
     fn from(rect: Rect<T, N>) -> Self {
         let end = rect.pos + rect.size;
         Self::new(rect.pos.min(end), rect.pos.max(end))
@@ -76,18 +80,21 @@ impl<T: Number, const N: usize> From<Rect<T, N>> for MinMax<T, N> {
 }
 
 impl<T: Number, const N: usize> From<MinMax<T, N>> for Rect<T, N> {
+    #[inline]
     fn from(bounds: MinMax<T, N>) -> Self {
         Self::new(bounds.min, bounds.max - bounds.min)
     }
 }
 
 impl<T, const N: usize> From<(Vector<T, N>, Vector<T, N>)> for MinMax<T, N> {
+    #[inline]
     fn from((min, max): (Vector<T, N>, Vector<T, N>)) -> Self {
         Self::new(min, max)
     }
 }
 
 impl<T, const N: usize> From<MinMax<T, N>> for (Vector<T, N>, Vector<T, N>) {
+    #[inline]
     fn from(bounds: MinMax<T, N>) -> Self {
         (bounds.0, bounds.1)
     }
@@ -97,6 +104,7 @@ impl<T: Number, const N: usize> Default for MinMax<T, N>
 where
     T: Number
 {
+    #[inline]
     fn default() -> Self {
         Self::SIZED_ONE
     }
@@ -107,18 +115,21 @@ impl<T: Number, const N: usize> SizedOne for MinMax<T, N> {
 }
 
 impl<T: Number, const N: usize> IRectangle<T, N> for MinMax<T, N> {
+    #[inline]
     fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self {
         Self::new(min, max.max(min))
     }
 }
 
 impl<T: Number, const N: usize> GetPosition<T, N> for MinMax<T, N> {
+    #[inline]
     fn pos(&self) -> Vector<T, N> {
         self.min
     }
 }
 
 impl<T: Number, const N: usize> SetPosition<T, N> for MinMax<T, N> {
+    #[inline]
     fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
         self.max = pos + self.size();
         self.min = pos;
@@ -127,6 +138,7 @@ impl<T: Number, const N: usize> SetPosition<T, N> for MinMax<T, N> {
 }
 
 impl<T: Number, const N: usize> GetSize<T, N> for MinMax<T, N> {
+    #[inline]
     fn size(&self) -> Vector<T, N> {
         self.max - self.min
     }
@@ -134,6 +146,7 @@ impl<T: Number, const N: usize> GetSize<T, N> for MinMax<T, N> {
 
 /// A negative size is clamped to zero: the corners stay ordered.
 impl<T: Number, const N: usize> SetSize<T, N> for MinMax<T, N> {
+    #[inline]
     fn set_size(&mut self, size: Vector<T, N>) -> bool {
         self.max = self.min + size.max(zero());
         true
@@ -142,6 +155,7 @@ impl<T: Number, const N: usize> SetSize<T, N> for MinMax<T, N> {
 
 /// A rectangle with a negative size is refused: the corners stay ordered.
 impl<T: Number, const N: usize> SetRectangle<T, N> for MinMax<T, N> {
+    #[inline]
     fn set_rect(&mut self, rect: Rect<T, N>) -> bool {
         *self = Self::new(rect.pos, rect.pos + rect.size.max(zero()));
         true
@@ -151,6 +165,7 @@ impl<T: Number, const N: usize> SetRectangle<T, N> for MinMax<T, N> {
 impl<T: Integer, const N: usize> IterIndex<T, N> for MinMax<T, N> {
     type IterIndex = RectangleIter<T, N>;
 
+    #[inline]
     fn iter_index(&self) -> Self::IterIndex {
         RectangleIter::new(self.rect())
     }

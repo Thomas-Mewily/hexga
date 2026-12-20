@@ -109,6 +109,7 @@ where
 {
     type Output = <[T; 4] as Index<I>>::Output;
 
+    #[inline]
     fn index(&self, index: I) -> &Self::Output {
         &self.array()[index]
     }
@@ -118,6 +119,7 @@ impl<T, I> IndexMut<I> for Quaternion<T>
 where
     [T; 4]: IndexMut<I>,
 {
+    #[inline]
     fn index_mut(&mut self, index: I) -> &mut Self::Output {
         &mut self.array_mut()[index]
     }
@@ -276,6 +278,7 @@ impl<T: Float> Mul for Quaternion<T> {
     type Output = Self;
 
     /// Hamilton product. For rotations, `self * rhs` applies `rhs` first.
+    #[inline]
     fn mul(self, rhs: Self) -> Self {
         let a = self.vector();
         let b = rhs.vector();
@@ -294,6 +297,7 @@ impl<T: Float> One for Quaternion<T> {
 impl<T: Add<Output = T>> Add for Quaternion<T> {
     type Output = Self;
 
+    #[inline]
     fn add(self, rhs: Self) -> Self {
         self.map_with(rhs, |a, b| a + b)
     }
@@ -302,6 +306,7 @@ impl<T: Add<Output = T>> Add for Quaternion<T> {
 impl<T: Sub<Output = T>> Sub for Quaternion<T> {
     type Output = Self;
 
+    #[inline]
     fn sub(self, rhs: Self) -> Self {
         self.map_with(rhs, |a, b| a - b)
     }
@@ -310,6 +315,7 @@ impl<T: Sub<Output = T>> Sub for Quaternion<T> {
 impl<T: Neg> Neg for Quaternion<T> {
     type Output = Quaternion<T::Output>;
 
+    #[inline]
     fn neg(self) -> Self::Output {
         self.map_into(Neg::neg)
     }
@@ -318,6 +324,7 @@ impl<T: Neg> Neg for Quaternion<T> {
 impl<T: Float> Mul<T> for Quaternion<T> {
     type Output = Self;
 
+    #[inline]
     fn mul(self, rhs: T) -> Self {
         self.map(|value| value * rhs)
     }
@@ -326,12 +333,14 @@ impl<T: Float> Mul<T> for Quaternion<T> {
 impl<T: Float> Div<T> for Quaternion<T> {
     type Output = Self;
 
+    #[inline]
     fn div(self, rhs: T) -> Self {
         self.map(|value| value / rhs)
     }
 }
 
 impl<T: Float> MulAssign for Quaternion<T> {
+    #[inline]
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }

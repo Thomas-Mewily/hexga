@@ -14,9 +14,11 @@ impl<Idx, const N: usize> RectangleIter<Idx, N>
 where
     Idx: Integer,
 {
+    #[inline]
     pub fn new(rect: Rect<Idx, N>) -> Self {
         Self::from_vec_iter(rect.pos, rect.size.iter_index())
     }
+    #[inline]
     pub const fn from_vec_iter(offset: Vector<Idx, N>, iter: VectorIter<Idx, N>) -> Self {
         Self { offset, iter }
     }
@@ -28,10 +30,12 @@ where
 {
     type Item = <VectorIter<Idx, N> as Iterator>::Item;
 
+    #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         self.iter.next().map(|v| v + self.offset)
     }
 
+    #[inline]
     fn size_hint(&self) -> (usize, Option<usize>) {
         self.iter.size_hint()
     }

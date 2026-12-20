@@ -11,12 +11,14 @@ pub trait FromArray<T, const N: usize>: From<[T; N]> {
     fn from_array(value: [T; N]) -> Self {
         value.into()
     }
+    #[inline]
     fn from_fn<F>(f: F) -> Self
     where
         F: FnMut(usize) -> T,
     {
         Self::from_array(std::array::from_fn(f))
     }
+    #[inline]
     fn splat(val: T) -> Self
     where
         T: Clone,
@@ -130,7 +132,9 @@ pub trait ArrayToTuple {
 
 impl<T> ArrayToTuple for [T; 0] {
     type Tuple = ();
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {}
+    #[inline]
     fn from_tuple(_: Self::Tuple) -> Self {
         []
     }
@@ -138,10 +142,12 @@ impl<T> ArrayToTuple for [T; 0] {
 
 impl<T> ArrayToTuple for [T; 1] {
     type Tuple = (T,);
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {
         let [a] = self;
         (a,)
     }
+    #[inline]
     fn from_tuple(t: Self::Tuple) -> Self {
         [t.0]
     }
@@ -149,10 +155,12 @@ impl<T> ArrayToTuple for [T; 1] {
 
 impl<T> ArrayToTuple for [T; 2] {
     type Tuple = (T, T);
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {
         let [a, b] = self;
         (a, b)
     }
+    #[inline]
     fn from_tuple(t: Self::Tuple) -> Self {
         [t.0, t.1]
     }
@@ -160,10 +168,12 @@ impl<T> ArrayToTuple for [T; 2] {
 
 impl<T> ArrayToTuple for [T; 3] {
     type Tuple = (T, T, T);
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {
         let [a, b, c] = self;
         (a, b, c)
     }
+    #[inline]
     fn from_tuple(t: Self::Tuple) -> Self {
         [t.0, t.1, t.2]
     }
@@ -171,10 +181,12 @@ impl<T> ArrayToTuple for [T; 3] {
 
 impl<T> ArrayToTuple for [T; 4] {
     type Tuple = (T, T, T, T);
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {
         let [a, b, c, d] = self;
         (a, b, c, d)
     }
+    #[inline]
     fn from_tuple(t: Self::Tuple) -> Self {
         [t.0, t.1, t.2, t.3]
     }
@@ -182,10 +194,12 @@ impl<T> ArrayToTuple for [T; 4] {
 
 impl<T> ArrayToTuple for [T; 5] {
     type Tuple = (T, T, T, T, T);
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {
         let [a, b, c, d, e] = self;
         (a, b, c, d, e)
     }
+    #[inline]
     fn from_tuple(t: Self::Tuple) -> Self {
         [t.0, t.1, t.2, t.3, t.4]
     }
@@ -193,10 +207,12 @@ impl<T> ArrayToTuple for [T; 5] {
 
 impl<T> ArrayToTuple for [T; 6] {
     type Tuple = (T, T, T, T, T, T);
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {
         let [a, b, c, d, e, f] = self;
         (a, b, c, d, e, f)
     }
+    #[inline]
     fn from_tuple(t: Self::Tuple) -> Self {
         [t.0, t.1, t.2, t.3, t.4, t.5]
     }
@@ -204,10 +220,12 @@ impl<T> ArrayToTuple for [T; 6] {
 
 impl<T> ArrayToTuple for [T; 7] {
     type Tuple = (T, T, T, T, T, T, T);
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {
         let [a, b, c, d, e, f, g] = self;
         (a, b, c, d, e, f, g)
     }
+    #[inline]
     fn from_tuple(t: Self::Tuple) -> Self {
         [t.0, t.1, t.2, t.3, t.4, t.5, t.6]
     }
@@ -215,10 +233,12 @@ impl<T> ArrayToTuple for [T; 7] {
 
 impl<T> ArrayToTuple for [T; 8] {
     type Tuple = (T, T, T, T, T, T, T, T);
+    #[inline]
     fn to_tuple(self) -> Self::Tuple {
         let [a, b, c, d, e, f, g, h] = self;
         (a, b, c, d, e, f, g, h)
     }
+    #[inline]
     fn from_tuple(t: Self::Tuple) -> Self {
         [t.0, t.1, t.2, t.3, t.4, t.5, t.6, t.7]
     }

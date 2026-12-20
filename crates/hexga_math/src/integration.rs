@@ -526,6 +526,7 @@ where
 {
     type Output = V;
 
+    #[inline]
     fn add(self, rhs: V) -> Self::Output {
         let Integrate(value, dt) = self;
         value.add_dt(rhs, dt)
@@ -538,6 +539,7 @@ where
 {
     type Output = V;
 
+    #[inline]
     fn sub(self, rhs: V) -> Self::Output {
         let Integrate(value, dt) = self;
         value.sub_dt(rhs, dt)
@@ -550,6 +552,7 @@ where
 {
     type Output = V;
 
+    #[inline]
     fn mul(self, rhs: V) -> Self::Output {
         let Integrate(value, dt) = self;
         value.mul_dt(rhs, dt)
@@ -562,6 +565,7 @@ where
 {
     type Output = V;
 
+    #[inline]
     fn div(self, rhs: V) -> Self::Output {
         let Integrate(value, dt) = self;
         value.div_dt(rhs, dt)
@@ -584,6 +588,7 @@ where
     V: SmoothLinear<Dt> + AddAssign<V>,
     Dt: Copy,
 {
+    #[inline]
     fn add_assign(&mut self, rhs: V) {
         *self.0 += rhs.smooth_linear(self.1);
     }
@@ -594,6 +599,7 @@ where
     V: SmoothLinear<Dt> + SubAssign<V>,
     Dt: Copy,
 {
+    #[inline]
     fn sub_assign(&mut self, rhs: V) {
         *self.0 -= rhs.smooth_linear(self.1);
     }
@@ -604,6 +610,7 @@ where
     V: SmoothPow<Dt> + MulAssign<V>,
     Dt: Copy,
 {
+    #[inline]
     fn mul_assign(&mut self, rhs: V) {
         *self.0 *= rhs.smooth_pow(self.1);
     }
@@ -614,6 +621,7 @@ where
     V: SmoothPow<Dt> + DivAssign<V>,
     Dt: Copy,
 {
+    #[inline]
     fn div_assign(&mut self, rhs: V) {
         *self.0 /= rhs.smooth_pow(self.1);
     }

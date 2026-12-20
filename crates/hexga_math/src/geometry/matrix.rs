@@ -60,6 +60,7 @@ where
     [[T::Bits; ROW]; COL]: BitAnyPattern,
 {
     type Bits = [[T::Bits; ROW]; COL];
+    #[inline]
     fn is_bit_pattern_valid(bits_col: &Self::Bits) -> bool {
         bits_col.iter().all(|bits_row| bits_row.iter().all(|b| T::is_bit_pattern_valid(b)))
     }
@@ -67,12 +68,14 @@ where
 
 impl<T, const ROW: usize, const COL: usize> Deref for Matrix<T, ROW, COL> {
     type Target = Vector<Vector<T, ROW>, COL>;
+    #[inline]
     fn deref(&self) -> &Self::Target {
         &self.columns
     }
 }
 
 impl<T, const ROW: usize, const COL: usize> DerefMut for Matrix<T, ROW, COL> {
+    #[inline]
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.columns
     }
@@ -187,6 +190,7 @@ impl<T, const ROW: usize, const COL: usize> Default for Matrix<T, ROW, COL>
 where
     Vector<Vector<T, ROW>, COL>: Default,
 {
+    #[inline]
     fn default() -> Self {
         Self { columns: ___() }
     }
@@ -194,17 +198,20 @@ where
 
 impl<T, const ROW: usize> Matrix<T, ROW, 1> {
     /// From a `Mx1` vector
+    #[inline]
     pub const fn from_vector(vector: Vector<T, ROW>) -> Self {
         Self::from_col(Vector::from_array([vector]))
     }
 }
 
 impl<T, const ROW: usize> From<Vector<T, ROW>> for Matrix<T, ROW, 1> {
+    #[inline]
     fn from(value: Vector<T, ROW>) -> Self {
         Self::from_vector(value)
     }
 }
 impl<T, const ROW: usize> From<Matrix<T, ROW, 1>> for Vector<T, ROW> {
+    #[inline]
     fn from(value: Matrix<T, ROW, 1>) -> Self {
         let [column] = value.columns.to_array();
         column
@@ -213,6 +220,7 @@ impl<T, const ROW: usize> From<Matrix<T, ROW, 1>> for Vector<T, ROW> {
 
 impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
     /// Create a matrix from a `fn((columns,row))`
+    #[inline]
     pub fn from_fn<F>(mut column_then_row: F) -> Self
     where
         F: FnMut(Vec2i) -> T,
@@ -222,6 +230,7 @@ impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
         }))
     }
 
+    #[inline]
     pub fn from_col_fn<F>(mut column_then_row: F) -> Self
     where
         F: FnMut(usize, usize) -> T,
@@ -229,6 +238,7 @@ impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
         Self::from_col_array(std::array::from_fn(|column| std::array::from_fn(|row| column_then_row(column, row))))
     }
 
+    #[inline]
     pub fn from_row_fn<F>(mut row_then_column: F) -> Self
     where
         F: FnMut(usize, usize) -> T,
@@ -236,21 +246,25 @@ impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
         Self::from_col_array(std::array::from_fn(|column| std::array::from_fn(|row| row_then_column(row, column))))
     }
 
+    #[inline]
     pub const fn from_col(columns: Vector<Vector<T, ROW>, COL>) -> Self {
         Self { columns }
     }
+    #[inline]
     pub fn from_col_array(columns: [[T; ROW]; COL]) -> Self {
         Self {
             columns: Vector::from_array(columns.map(|array| Vector::from_array(array))),
         }
     }
 
+    #[inline]
     pub fn from_row(rows: Vector<Vector<T, COL>, ROW>) -> Self
     where
         T: Copy,
     {
         Matrix::from_col(rows).transpose()
     }
+    #[inline]
     pub fn from_row_array(rows: [[T; COL]; ROW]) -> Self
     where
         T: Copy,
@@ -258,12 +272,14 @@ impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
         Self::from_row(Vector::from_array(rows.map(|array| Vector::from_array(array))))
     }
 
+    #[inline]
     pub fn col(&self) -> Vector<Vector<T, ROW>, COL>
     where
         T: Copy,
     {
         self.columns
     }
+    #[inline]
     pub fn row(&self) -> Vector<Vector<T, COL>, ROW>
     where
         T: Copy,
@@ -271,6 +287,7 @@ impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
         self.transpose().columns
     }
 
+    #[inline]
     pub fn iter_col(&self) -> impl Iterator<Item = Vector<T, ROW>>
     where
         Vector<Vector<T, ROW>, COL>: Copy,
@@ -278,6 +295,7 @@ impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
     {
         self.columns.into_iter()
     }
+    #[inline]
     pub fn iter_row(&self) -> impl Iterator<Item = Vector<T, COL>>
     where
         Vector<Vector<T, ROW>, COL>: Copy,
@@ -301,6 +319,7 @@ impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
     ///     Mat::<2,3>::from_col(vector3(vec2(1., 4.), vec2(2., 5.), vec2(3., 6.)))
     /// );
     /// ```
+    #[inline]
     pub fn transpose(&self) -> Matrix<T, COL, ROW>
     where
         T: Copy,
@@ -313,6 +332,7 @@ impl<T, const ROW: usize, const COL: usize> GetMatrix<T, ROW, COL> for Matrix<T,
 where
     Self: Copy,
 {
+    #[inline]
     fn matrix(&self) -> Matrix<T, ROW, COL> {
         *self
     }
@@ -322,6 +342,7 @@ impl<T, const ROW: usize, const COL: usize> SetMatrix<T, ROW, COL> for Matrix<T,
 where
     Self: Copy,
 {
+    #[inline]
     fn set_matrix(&mut self, matrix: Matrix<T, ROW, COL>) -> &mut Self {
         *self = matrix;
         self
@@ -335,6 +356,7 @@ where
     MatrixSquare<T, 2>: Mul<Vector<T, 2>, Output = Vector<T, 2>>,
     Vector<T, 2>: Into<Vector<T, 1>>,
 {
+    #[inline]
     pub fn transform_relative(self, relative: Vector<T, 1>) -> Vector<T, 1>
     where
         T: Zero,
@@ -342,6 +364,7 @@ where
         self.transform(relative.with_y(T::ZERO)).into()
     }
 
+    #[inline]
     pub fn transform_position(self, position: Vector<T, 1>) -> Vector<T, 1>
     where
         T: One,
@@ -357,6 +380,7 @@ where
     MatrixSquare<T, 3>: Mul<Vector<T, 3>, Output = Vector<T, 3>>,
     Vector<T, 3>: Into<Vector<T, 2>>,
 {
+    #[inline]
     pub fn transform_relative(self, relative: Vector<T, 2>) -> Vector<T, 2>
     where
         T: Zero,
@@ -364,6 +388,7 @@ where
         self.transform(relative.with_z(T::ZERO)).into()
     }
 
+    #[inline]
     pub fn transform_position(self, position: Vector<T, 2>) -> Vector<T, 2>
     where
         T: One,
@@ -379,6 +404,7 @@ where
     MatrixSquare<T, 4>: Mul<Vector<T, 4>, Output = Vector<T, 4>>,
     Vector<T, 4>: Into<Vector<T, 3>>,
 {
+    #[inline]
     pub fn transform_relative(self, relative: Vector<T, 3>) -> Vector<T, 3>
     where
         T: Zero,
@@ -386,6 +412,7 @@ where
         self.transform(relative.with_w(T::ZERO)).into()
     }
 
+    #[inline]
     pub fn transform_position(self, position: Vector<T, 3>) -> Vector<T, 3>
     where
         T: One,
@@ -401,18 +428,21 @@ where
 {
     /*
     /// The last value/component will be replaced by 0 because it is relative/a vector in math terms.
+    #[inline]
     pub fn transform_relative(self, relative : Vector<T, N>) -> Vector<T, N> where T: Zero
     {
         self.transform(relative.with(N-1, T::ZERO))
     }
 
     /// The last value/component will be replaced by 1 because it is fixed/point in math terms.
+    #[inline]
     pub fn transform_fixed(self, fixed : Vector<T, N>) -> Vector<T, N> where T: Zero
     {
         self.transform(fixed.with(N-1, T::ZERO))
     }
     */
     /// The last value/component is 0 if it is a relative/vector/delta, 1 if it is fixed/point/position in math terms.
+    #[inline]
     pub fn transform(self, value: Vector<T, N>) -> Vector<T, N> {
         self * value
     }
@@ -483,10 +513,12 @@ where
     T: Copy,
 {
     /// Return the diagonal
+    #[inline]
     pub fn diag(&self) -> Vector<T, N> {
         Vector::from_fn(|i| self[i][i])
     }
     /// Set the value on the diagonal
+    #[inline]
     pub fn set_diag(&mut self, diag: Vector<T, N>) {
         for i in 0..N {
             self[i][i] = diag[i];
@@ -515,6 +547,7 @@ where
 {
     type Output = Self;
 
+    #[inline]
     fn add(self, rhs: Self) -> Self::Output {
         Self::from_col(self.columns.add(rhs.columns))
     }
@@ -524,6 +557,7 @@ impl<T, const ROW: usize, const COL: usize> AddAssign<Self> for Matrix<T, ROW, C
 where
     Self: Add<Self, Output = Self> + Copy,
 {
+    #[inline]
     fn add_assign(&mut self, rhs: Self) {
         *self = (*self).add(rhs);
     }
@@ -535,6 +569,7 @@ where
 {
     type Output = Self;
 
+    #[inline]
     fn sub(self, rhs: Self) -> Self::Output {
         Self::from_col(self.columns.sub(rhs.columns))
     }
@@ -544,6 +579,7 @@ impl<T, const ROW: usize, const COL: usize> SubAssign<Self> for Matrix<T, ROW, C
 where
     Self: Sub<Self, Output = Self> + Copy,
 {
+    #[inline]
     fn sub_assign(&mut self, rhs: Self) {
         *self = (*self).sub(rhs);
     }
@@ -553,6 +589,7 @@ impl<T, const ROW: usize, const COL: usize> Sum for Matrix<T, ROW, COL>
 where
     Self: Zero + Add<Self, Output = Self>,
 {
+    #[inline]
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
         iter.fold(Self::ZERO, Self::add)
     }
@@ -562,6 +599,7 @@ impl<T, const COL: usize> Product for MatrixSquare<T, COL>
 where
     Self: One + Mul<Self, Output = Self>,
 {
+    #[inline]
     fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
         iter.fold(Self::ONE, Self::mul)
     }
@@ -589,6 +627,7 @@ where
 {
     type Output = Matrix<T, ROW, COL2>;
 
+    #[inline]
     fn mul(self, rhs: Matrix<T, COL, COL2>) -> Self::Output {
         // I'm not sure if the unrolling is necessary
 
@@ -665,6 +704,7 @@ where
 {
     type Output = Vector<T, COL>;
 
+    #[inline]
     fn mul(self, rhs: Vector<T, COL>) -> Self::Output {
         let m: Matrix<T, COL, 1> = rhs.into();
         let r = self * m;
@@ -676,6 +716,7 @@ impl<T, const COL: usize> MulAssign<Self> for MatrixSquare<T, COL>
 where
     Self: Mul<Self, Output = Self> + Copy,
 {
+    #[inline]
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }
@@ -687,6 +728,7 @@ where
 {
     type Output = Matrix<T::Output, ROW, COL>;
 
+    #[inline]
     fn mul(self, rhs: T) -> Self::Output {
         Matrix::from_col(self.columns.map_into(|v| v.map_into(|i| i.mul(rhs))))
     }
@@ -696,6 +738,7 @@ impl<T, const ROW: usize, const COL: usize> MulAssign<T> for Matrix<T, ROW, COL>
 where
     T: Copy + Mul<T, Output = T>,
 {
+    #[inline]
     fn mul_assign(&mut self, rhs: T) {
         *self = (*self).mul(rhs);
     }
@@ -707,6 +750,7 @@ where
 {
     type Output = Matrix<T::Output, ROW, COL>;
 
+    #[inline]
     fn div(self, rhs: T) -> Self::Output {
         Matrix::from_col(self.columns.map_into(|v| v.map_into(|i| i.div(rhs))))
     }
@@ -716,6 +760,7 @@ impl<T, const ROW: usize, const COL: usize> DivAssign<T> for Matrix<T, ROW, COL>
 where
     T: Copy + Div<T, Output = T>,
 {
+    #[inline]
     fn div_assign(&mut self, rhs: T) {
         *self = (*self).div(rhs);
     }
@@ -723,6 +768,7 @@ where
 
 impl<T, const ROW: usize, const COL: usize> Map for Matrix<T, ROW, COL> {
     type Item = T;
+    #[inline]
     fn map<F>(self, mut f: F) -> Self
     where
         F: FnMut(T) -> T,
@@ -733,6 +779,7 @@ impl<T, const ROW: usize, const COL: usize> Map for Matrix<T, ROW, COL> {
 impl<T, const ROW: usize, const COL: usize> MapInto for Matrix<T, ROW, COL> {
     type Item = T;
     type WithType<R> = Matrix<R, ROW, COL>;
+    #[inline]
     fn map_into<F, R>(self, mut f: F) -> Self::WithType<R>
     where
         F: FnMut(T) -> R,
@@ -741,6 +788,7 @@ impl<T, const ROW: usize, const COL: usize> MapInto for Matrix<T, ROW, COL> {
     }
 }
 impl<T, const ROW: usize, const COL: usize> MapZip for Matrix<T, ROW, COL> {
+    #[inline]
     fn map_zip<F, const M: usize>(this: [Self; M], mut f: F) -> Self
     where
         F: FnMut([T; M]) -> T,
@@ -751,6 +799,7 @@ impl<T, const ROW: usize, const COL: usize> MapZip for Matrix<T, ROW, COL> {
     }
 }
 impl<T, const ROW: usize, const COL: usize> MapZipInto for Matrix<T, ROW, COL> {
+    #[inline]
     fn map_zip_into<F, R, const M: usize>(this: [Self; M], mut f: F) -> Self::WithType<R>
     where
         F: FnMut([T; M]) -> R,
@@ -890,6 +939,7 @@ where
 macro_rules! matrix_have_x {
     ($dim : expr) => {
         impl<T> HaveX<Vector<T, $dim>> for MatrixSquare<T, $dim> {
+            #[inline]
             fn iter_x<'a>(&'a self) -> impl Iterator<Item = &'a Vector<T, $dim>>
             where
                 Vector<T, $dim>: 'a,
@@ -897,6 +947,7 @@ macro_rules! matrix_have_x {
                 self.columns.as_array().as_slice()[0..=Self::X_INDEX].iter()
             }
 
+            #[inline]
             fn iter_x_mut<'a>(&'a mut self) -> impl Iterator<Item = &'a mut Vector<T, $dim>>
             where
                 Vector<T, $dim>: 'a,
@@ -915,6 +966,7 @@ matrix_have_x!(4);
 macro_rules! matrix_have_y {
     ($dim : expr) => {
         impl<T> HaveY<Vector<T, $dim>> for MatrixSquare<T, $dim> {
+            #[inline]
             fn iter_xy<'a>(&'a self) -> impl Iterator<Item = &'a Vector<T, $dim>>
             where
                 Vector<T, $dim>: 'a,
@@ -922,6 +974,7 @@ macro_rules! matrix_have_y {
                 self.columns.as_array().as_slice()[0..=Self::Y_INDEX].iter()
             }
 
+            #[inline]
             fn iter_xy_mut<'a>(&'a mut self) -> impl Iterator<Item = &'a mut Vector<T, $dim>>
             where
                 Vector<T, $dim>: 'a,
@@ -939,6 +992,7 @@ matrix_have_y!(4);
 macro_rules! matrix_have_z {
     ($dim : expr) => {
         impl<T> HaveZ<Vector<T, $dim>> for MatrixSquare<T, $dim> {
+            #[inline]
             fn iter_xyz<'a>(&'a self) -> impl Iterator<Item = &'a Vector<T, $dim>>
             where
                 Vector<T, $dim>: 'a,
@@ -946,6 +1000,7 @@ macro_rules! matrix_have_z {
                 self.columns.as_array().as_slice()[0..=Self::Z_INDEX].iter()
             }
 
+            #[inline]
             fn iter_xyz_mut<'a>(&'a mut self) -> impl Iterator<Item = &'a mut Vector<T, $dim>>
             where
                 Vector<T, $dim>: 'a,
@@ -962,6 +1017,7 @@ matrix_have_z!(4);
 macro_rules! matrix_have_w {
     ($dim : expr) => {
         impl<T> HaveW<Vector<T, $dim>> for MatrixSquare<T, $dim> {
+            #[inline]
             fn iter_xyzw<'a>(&'a self) -> impl Iterator<Item = &'a Vector<T, $dim>>
             where
                 Vector<T, $dim>: 'a,
@@ -969,6 +1025,7 @@ macro_rules! matrix_have_w {
                 self.columns.as_array().as_slice()[0..=Self::W_INDEX].iter()
             }
 
+            #[inline]
             fn iter_xyzw_mut<'a>(&'a mut self) -> impl Iterator<Item = &'a mut Vector<T, $dim>>
             where
                 Vector<T, $dim>: 'a,
@@ -986,6 +1043,7 @@ where
     Self: HaveZ<Vector<T, N>> + Zero + Mul<Self, Output = Self>,
     T: Float,
 {
+    #[inline]
     fn rotate_x(&mut self, angle: AngleOf<T>) -> &mut Self {
         *self = Self::from_rotation_x(angle) * (*self);
         self
@@ -997,6 +1055,7 @@ where
     Self: HaveZ<Vector<T, N>> + Zero + Mul<Self, Output = Self>,
     T: Float,
 {
+    #[inline]
     fn rotate_y(&mut self, angle: AngleOf<T>) -> &mut Self {
         *self = Self::from_rotation_y(angle) * (*self);
         self
@@ -1008,6 +1067,7 @@ where
     Self: HaveY<Vector<T, N>> + Zero + Mul<Self, Output = Self>,
     T: Float,
 {
+    #[inline]
     fn rotate_z(&mut self, angle: AngleOf<T>) -> &mut Self {
         *self = Self::from_rotation_z(angle) * (*self);
         self
@@ -1017,12 +1077,14 @@ where
 /*
 impl<T, const N : usize> GetPosition<Vector<T,N>,N> for MatrixSquare<T,N> where T: Copy
 {
+    #[inline]
     fn pos(&self) -> Vector<Vector<T,N>,N> {
         self.col()
     }
 }
 impl<T, const N : usize> SetPosition<Vector<T,N>,N> for MatrixSquare<T,N> where T: Copy
 {
+    #[inline]
     fn set_pos(&mut self, pos : Vector<Vector<T,N>,N>) -> &mut Self {
         *self = Self::from_col(pos);
         self
@@ -1034,6 +1096,7 @@ impl<T> GetPosition<T, 2> for MatrixSquare<T, 3>
 where
     T: Copy,
 {
+    #[inline]
     fn pos(&self) -> Vector<T, 2> {
         self.columns[2].into()
     }
@@ -1042,6 +1105,7 @@ impl<T> SetPosition<T, 2> for MatrixSquare<T, 3>
 where
     T: Copy,
 {
+    #[inline]
     fn set_pos(&mut self, pos: Vector<T, 2>) -> bool {
         self.columns[2] = pos.with_z(self[2][2]);
         true
@@ -1051,6 +1115,7 @@ impl<T> GetPosition<T, 3> for MatrixSquare<T, 4>
 where
     T: Copy,
 {
+    #[inline]
     fn pos(&self) -> Vector<T, 3> {
         self.columns[3].into()
     }
@@ -1059,6 +1124,7 @@ impl<T> SetPosition<T, 3> for MatrixSquare<T, 4>
 where
     T: Copy,
 {
+    #[inline]
     fn set_pos(&mut self, pos: Vector<T, 3>) -> bool {
         self.columns[3] = pos.with_w(self[3][3]);
         true
@@ -1069,6 +1135,7 @@ impl<T> GetScale<T, 2> for MatrixSquare<T, 3>
 where
     T: Float,
 {
+    #[inline]
     fn scale(&self) -> Vector<T, 2> {
         Vector::from_fn(|i| Vector::<T, 2>::from(self[i]).length())
     }
@@ -1077,6 +1144,7 @@ impl<T> SetScale<T, 2> for MatrixSquare<T, 3>
 where
     T: Float,
 {
+    #[inline]
     fn set_scale(&mut self, scale: Vector<T, 2>) -> &mut Self {
         for i in 0..2 {
             let len = Vector::<T, 2>::from(self[i]).length();
@@ -1094,6 +1162,7 @@ impl<T> GetScale<T, 3> for MatrixSquare<T, 4>
 where
     T: Float,
 {
+    #[inline]
     fn scale(&self) -> Vector<T, 3> {
         Vector::from_fn(|i| Vector::<T, 3>::from(self[i]).length())
     }
@@ -1102,6 +1171,7 @@ impl<T> SetScale<T, 3> for MatrixSquare<T, 4>
 where
     T: Float,
 {
+    #[inline]
     fn set_scale(&mut self, scale: Vector<T, 3>) -> &mut Self {
         for i in 0..3 {
             let len = Vector::<T, 3>::from(self[i]).length();
@@ -1122,6 +1192,7 @@ where
     Self: HaveZ<Vector<T, N>> + Zero,
     T: Float,
 {
+    #[inline]
     pub fn from_rotation_axis(axis: Vector3<T>, angle: AngleOf<T>) -> Self {
         let (sin, cos) = angle.sin_cos();
         let axis = axis.normalized();
@@ -1149,6 +1220,7 @@ where
         r
     }
 
+    #[inline]
     pub fn from_rotation_x(angle: AngleOf<T>) -> Self {
         let (sina, cosa) = angle.sin_cos();
         let mut r = Self::IDENTITY;
@@ -1160,6 +1232,7 @@ where
         r
     }
 
+    #[inline]
     pub fn from_rotation_y(angle: AngleOf<T>) -> Self {
         let (sina, cosa) = angle.sin_cos();
         let mut r = Self::IDENTITY;
@@ -1177,6 +1250,7 @@ where
     Self: HaveY<Vector<T, N>> + Zero,
     T: Float,
 {
+    #[inline]
     pub fn from_rotation_z(angle: AngleOf<T>) -> Self {
         let (sina, cosa) = angle.sin_cos();
         let mut r = Self::IDENTITY;
@@ -1190,6 +1264,7 @@ where
 }
 
 /// The exact sine of `turns` times 90°.
+#[inline]
 fn quarter_turns_sin<T: Zero + One + MinusOne>(turns: int) -> T {
     match turns.rem_euclid(4) {
         1 => T::ONE,
@@ -1198,6 +1273,7 @@ fn quarter_turns_sin<T: Zero + One + MinusOne>(turns: int) -> T {
     }
 }
 /// The exact cosine of `turns` times 90°.
+#[inline]
 fn quarter_turns_cos<T: Zero + One + MinusOne>(turns: int) -> T {
     match turns.rem_euclid(4) {
         0 => T::ONE,
@@ -1214,6 +1290,7 @@ where
     /// A rotation of `turns` times 90° around X, exact for any signed number (integers too). One turn sends Y to Z.
     ///
     /// Same direction as [`Self::from_rotation_x`]. Negative turns go the other way, and 4 turns are the identity.
+    #[inline]
     pub fn from_quarter_turns_x(turns: int) -> Self {
         let mut r = Self::IDENTITY;
 
@@ -1227,6 +1304,7 @@ where
     /// A rotation of `turns` times 90° around Y, exact for any signed number (integers too). One turn sends Z to X.
     ///
     /// Same direction as [`Self::from_rotation_y`]. Negative turns go the other way, and 4 turns are the identity.
+    #[inline]
     pub fn from_quarter_turns_y(turns: int) -> Self {
         let mut r = Self::IDENTITY;
 
@@ -1255,6 +1333,7 @@ where
     /// assert_eq!(transform.transform_point(vec2i(2, 1)), vec2i(9, 2));
     /// assert_eq!(transform.transform_vector(vec2i(2, 1)), vec2i(-1, 2));
     /// ```
+    #[inline]
     pub fn from_quarter_turns_z(turns: int) -> Self {
         let mut r = Self::IDENTITY;
 
@@ -1272,6 +1351,7 @@ where
     T: Copy + Zero + One,
 {
     /// Put an [`One`] for the last component
+    #[inline]
     pub fn from_scale(scale: Vector<T, N>) -> Self {
         //let scale = scale.to_vector_filled(T::ONE);
 
@@ -1282,6 +1362,7 @@ where
         r
     }
     /// Put an [`Zero`] for the last component
+    #[inline]
     pub fn from_translation(translation: Vector<T, N>) -> Self
     where
         T: Zero + AddAssign<T>,

@@ -40,6 +40,7 @@ impl<Idx, const N: usize> VectorIter<Idx, N>
 where
     Idx: Integer,
 {
+    #[inline]
     pub fn from_cur_to_end(cur: Vector<Idx, N>, end: Vector<Idx, N>) -> Self {
         Self {
             cur,
@@ -47,6 +48,7 @@ where
         }
     }
 
+    #[inline]
     pub fn new(end: Vector<Idx, N>) -> Self {
         Self::from_cur_to_end(Vector::ZERO, end)
     }
@@ -58,6 +60,7 @@ where
 {
     type Item = Vector<Idx, N>;
 
+    #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         let v = self.cur;
         let mut i = 0;
@@ -81,6 +84,7 @@ where
         }
     }
 
+    #[inline]
     fn size_hint(&self) -> (usize, Option<usize>) {
         let len = self.len();
         (len, Some(len))
@@ -91,6 +95,7 @@ impl<Idx, const N: usize> std::iter::ExactSizeIterator for VectorIter<Idx, N>
 where
     Idx: Integer,
 {
+    #[inline]
     fn len(&self) -> usize {
         // Empty or exhausted: `next` sets `end` to zero after the last position.
         if self.end.all_zero() {
@@ -106,6 +111,7 @@ where
 {
     type IterIndex = VectorIter<Idx, N>;
 
+    #[inline]
     fn iter_index(&self) -> Self::IterIndex {
         Self::IterIndex::new(*self)
     }

@@ -28,11 +28,13 @@ impl<T, const N: usize> Default for Vector<T, N>
 where
     T: Default,
 {
+    #[inline]
     fn default() -> Self {
         Self::from_fn(|_| ___())
     }
 }
 
+#[inline]
 pub const fn vector<T, const N: usize>(values: [T; N]) -> Vector<T, N> {
     Vector::from_array(values)
 }
@@ -42,6 +44,7 @@ where
     Self: Copy,
     T: Copy,
 {
+    #[inline]
     fn pos(&self) -> Vector<T, N> {
         *self
     }
@@ -51,6 +54,7 @@ where
     Self: Copy,
     T: Copy,
 {
+    #[inline]
     fn set_pos(&mut self, pos: Vector<T, N>) -> bool {
         *self = pos;
         true
@@ -61,6 +65,7 @@ where
     Self: Copy,
     T: Copy,
 {
+    #[inline]
     fn scale(&self) -> Vector<T, N> {
         *self
     }
@@ -70,6 +75,7 @@ where
     Self: Copy,
     T: Copy,
 {
+    #[inline]
     fn set_scale(&mut self, scale: Vector<T, N>) -> &mut Self {
         *self = scale;
         self
@@ -80,6 +86,7 @@ impl<T, const N: usize> Vector<T, N> {
     /// Will always be >= 0.
     ///
     /// If any component is negative, return 0
+    #[inline]
     pub fn area(self) -> T
     where
         T: Number,
@@ -89,6 +96,7 @@ impl<T, const N: usize> Vector<T, N> {
     /// Will always be >= 0.
     ///
     /// If any component is negative, return 0
+    #[inline]
     pub fn area_usize(self) -> usize
     where
         T: Integer,
@@ -103,6 +111,7 @@ impl<T, const N: usize> Vector<T, N> {
     /// If any component is strictly negative, return None,
     ///
     /// If the multiplication overflow, return None
+    #[inline]
     pub fn area_usize_checked(self) -> Option<usize>
     where
         T: Integer,
@@ -121,6 +130,7 @@ impl<T, const N: usize> Vector<T, N> {
     /// Multiply each component
     ///
     /// The result can be negative
+    #[inline]
     pub unsafe fn area_signed(self) -> T
     where
         T: Number,
@@ -129,6 +139,7 @@ impl<T, const N: usize> Vector<T, N> {
     }
 
     /// True is area() > 0
+    #[inline]
     pub fn have_area(self) -> bool
     where
         T: Number,
@@ -136,6 +147,7 @@ impl<T, const N: usize> Vector<T, N> {
         self.area().is_not_zero()
     }
     /// True is area_usize() > 0
+    #[inline]
     pub fn have_area_usize(self) -> bool
     where
         T: Integer,
@@ -143,6 +155,7 @@ impl<T, const N: usize> Vector<T, N> {
         self.area_usize().is_not_zero()
     }
     /// `!self.have_area()`
+    #[inline]
     pub fn is_empty(self) -> bool
     where
         T: Number,
@@ -180,6 +193,7 @@ impl<T, const N: usize> Vector<T, N> {
     /// use hexga_math::prelude::*;
     /// assert_eq!(vec2i(3,4).sum_axis(), 7);
     /// ```
+    #[inline]
     pub fn sum_axis(self) -> T
     where
         T: Numeric,
@@ -188,6 +202,7 @@ impl<T, const N: usize> Vector<T, N> {
     }
 
     /// [Manhattan distance](https://en.wikipedia.org/wiki/Chebyshev_distance)
+    #[inline]
     pub fn length_tchebychev(self) -> T
     where
         T: PartialOrd + Copy,
@@ -197,6 +212,7 @@ impl<T, const N: usize> Vector<T, N> {
     }
 
     /// [Manhattan distance](https://en.wikipedia.org/wiki/Taxicab_geometry)
+    #[inline]
     pub fn length_manhattan(self) -> T
     where
         T: Numeric,
@@ -206,6 +222,7 @@ impl<T, const N: usize> Vector<T, N> {
     }
 
     /// Euclid/Manhattan (same formula) length squared
+    #[inline]
     pub fn length_squared(self) -> T
     where
         T: Numeric,
@@ -214,6 +231,7 @@ impl<T, const N: usize> Vector<T, N> {
     }
 
 
+    #[inline]
     pub fn have_length(self) -> bool
     where
         T: Zero + PartialEq,
@@ -222,6 +240,7 @@ impl<T, const N: usize> Vector<T, N> {
     }
 
     /// The dot product : `x1 * x2 + y1 * y2 + z1 * z2 + ...`
+    #[inline]
     pub fn dot(self, other: Self) -> T
     where
         T: Numeric,
@@ -231,6 +250,7 @@ impl<T, const N: usize> Vector<T, N> {
 
     /* // replaced by direction_to
     /// target - self
+    #[inline]
     pub fn vector_to(self, target: Self) -> Self
     where
         Self: Sub<Self, Output = Self>,
@@ -240,6 +260,7 @@ impl<T, const N: usize> Vector<T, N> {
      */
 
     /// Create a rectangle with the given size at position zero.
+    #[inline]
     pub fn to_rect(self) -> Rect<T, N>
     where
         Self: Zero,
@@ -307,6 +328,7 @@ where
 
     /*
     // No unrolling:
+    #[inline]
     pub unsafe fn to_index_unchecked(self, size : Self) -> usize
     {
         debug_assert!(size.all(|v| *v >= Idx::ZERO));
@@ -427,15 +449,18 @@ impl<T, const N: usize> Vector<T, N>
 where
     T: Float,
 {
+    #[inline]
     pub fn length_euclid(self) -> T {
         self.length_squared().sqrt()
     }
 
+    #[inline]
     pub fn normalize_euclid(&mut self) -> &mut Self {
         *self = self.normalized();
         self
     }
 
+    #[inline]
     pub fn normalized_euclid(self) -> Self {
         if self.have_length() {
             self / Self::splat(self.length())
@@ -457,6 +482,7 @@ where
     /// assert_eq!(vec2(3., -4.).length(), 5.);
     /// assert_eq!(vec2i(3, -4).length(), 7);
     /// ```
+    #[inline]
     pub fn length(self) -> T {
         T::component_length(self.0)
     }
@@ -469,6 +495,7 @@ where
 {
 
     /// set the angle of the `(x, y)` axis
+    #[inline]
     pub fn set_angle(&mut self, angle: AngleOf<T>) -> &mut Self
     where
         Self: HaveY<T>,
@@ -480,6 +507,7 @@ where
     }
 
     /// Using the `(x, y)` axis
+    #[inline]
     pub fn angle(self) -> AngleOf<T>
     where
         Self: HaveY<T>,
@@ -487,14 +515,17 @@ where
         AngleOf::from_radian(self.y().atan2(self.x()))
     }
 
+    #[inline]
     pub fn set_length(&mut self, length: T) {
         *self = self.normalized() * Self::splat(length);
     }
+    #[inline]
     pub fn with_length(mut self, length: T) -> Self {
         self.set_length(length);
         self
     }
 
+    #[inline]
     pub fn direction_to_limited_by_length(self, target: Self, distance: T) -> Self
     where
         T: PartialOrd,
@@ -509,6 +540,7 @@ where
     }
 
     /// return a bool to know if the point reached the destination
+    #[inline]
     pub fn move_to(&mut self, target: Self, distance: T) -> bool
     where
         T: PartialOrd,

@@ -6,15 +6,19 @@ const Z_INDEX: usize = 2;
 const W_INDEX: usize = 3;
 
 impl<T, const N: usize> Vector<T, N> {
+    #[inline]
     pub fn have_x(&self) -> bool {
         self.is_index_valid(X_INDEX)
     }
+    #[inline]
     pub fn have_y(&self) -> bool {
         self.is_index_valid(Y_INDEX)
     }
+    #[inline]
     pub fn have_z(&self) -> bool {
         self.is_index_valid(Z_INDEX)
     }
+    #[inline]
     pub fn have_w(&self) -> bool {
         self.is_index_valid(W_INDEX)
     }
@@ -36,6 +40,7 @@ pub trait HaveXAndOne<T>: HaveX<T> {
     const RIGHT: Self = Self::X;
     /// `+ X`
     #[must_use]
+    #[inline]
     fn right(self) -> Self
     where
         Self: Add<Self, Output = Self>,
@@ -44,6 +49,7 @@ pub trait HaveXAndOne<T>: HaveX<T> {
     }
     /// `- X`
     #[must_use]
+    #[inline]
     fn left(self) -> Self
     where
         Self: Sub<Self, Output = Self>,
@@ -73,6 +79,7 @@ pub trait HaveYAndOne<T>: HaveY<T> {
     const UP: Self = Self::Y;
     /// `+ Y`
     #[must_use]
+    #[inline]
     fn up(self) -> Self
     where
         Self: Add<Self, Output = Self>,
@@ -81,6 +88,7 @@ pub trait HaveYAndOne<T>: HaveY<T> {
     }
     /// `- Y`
     #[must_use]
+    #[inline]
     fn down(self) -> Self
     where
         Self: Sub<Self, Output = Self>,
@@ -110,6 +118,7 @@ pub trait HaveZAndOne<T>: HaveZ<T> {
     const FORWARD: Self = Self::Z;
     /// `+ Z`
     #[must_use]
+    #[inline]
     fn forward(self) -> Self
     where
         Self: Add<Self, Output = Self>,
@@ -118,6 +127,7 @@ pub trait HaveZAndOne<T>: HaveZ<T> {
     }
     /// `- Z`
     #[must_use]
+    #[inline]
     fn backward(self) -> Self
     where
         Self: Sub<Self, Output = Self>,
@@ -147,6 +157,7 @@ pub trait HaveWAndOne<T>: HaveW<T> {
     const ANA: Self = Self::W;
     /// `+ W`
     #[must_use]
+    #[inline]
     fn ana(self) -> Self
     where
         Self: Add<Self, Output = Self>,
@@ -155,6 +166,7 @@ pub trait HaveWAndOne<T>: HaveW<T> {
     }
     /// `- W`
     #[must_use]
+    #[inline]
     fn kata(self) -> Self
     where
         Self: Sub<Self, Output = Self>,

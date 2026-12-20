@@ -90,6 +90,7 @@ impl<T, const N: usize> IRectangle<T, N> for Rect<T, N>
 where
     T: Number,
 {
+    #[inline]
     fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self {
         let size = max.map_with(min, |end, start| if end < start { T::ZERO } else { end - start });
         Self::new(min, size)
@@ -101,18 +102,21 @@ impl<T> Default for Rectangle<T>
 where
     T: Zero + One,
 {
+    #[inline]
     fn default() -> Self {
         Self::new_sized(T::ONE)
     }
 }
 
 impl<T> From<(T, T)> for Rectangle<T> {
+    #[inline]
     fn from(value: (T, T)) -> Self {
         Self::new(value.0, value.1)
     }
 }
 
 impl<T> From<Rectangle<T>> for (T, T) {
+    #[inline]
     fn from(value: Rectangle<T>) -> Self {
         (value.0, value.1)
     }
@@ -160,6 +164,7 @@ where
 pub trait SplitOn<T>
 {
     type Item;
+     #[inline]
      fn split_axis(&self, nb:T, axis: usize)
 }
 */
@@ -168,10 +173,12 @@ pub trait SplitOn<T>
 
 impl<T> Rectangle<T> {
     /// assume the size is valid
+    #[inline]
     pub const fn new(pos: T, size: T) -> Self {
         Self(pos, size)
     }
     /// assume the size is valid
+    #[inline]
     pub const fn new_sized(size: T) -> Self
     where
         T: Zero,
@@ -180,6 +187,7 @@ impl<T> Rectangle<T> {
     }
 }
 impl<T, const N: usize> Rect<T,N> where T: Number {
+    #[inline]
     pub fn is_empty(&self) -> bool
     {
         self.size().is_empty()
@@ -214,6 +222,7 @@ impl<T,const N: usize> Rect<T,N>
     T: Number ,
     usize: CastInto<T>
 {
+    #[inline]
     pub fn split_axis(&self, axis: Vector<T,N>, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_
     {
         let coef = (Vector::splat(nb.cast_into()) * axis).max(Vector::ONE);
@@ -223,21 +232,28 @@ impl<T,const N: usize> Rect<T,N>
     }
 
 
+    #[inline]
     fn split_x(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where Vector<T,N>: HaveXAndOne<T> { self.split_axis(Vector::<T,N>::X, nb) }
+    #[inline]
     fn split_y(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where Vector<T,N>: HaveYAndOne<T> { self.split_axis(Vector::<T,N>::Y, nb) }
+    #[inline]
     fn split_z(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where Vector<T,N>: HaveZAndOne<T> { self.split_axis(Vector::<T,N>::Z, nb) }
+    #[inline]
     fn split_w(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where Vector<T,N>: HaveWAndOne<T> { self.split_axis(Vector::<T,N>::W, nb) }
 
+    #[inline]
     pub fn split_min(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where
     {
         self.split_axis(Vector::ZERO.with(self.size.min_element_idx(), T::ONE), nb)
     }
 
+    #[inline]
     pub fn split_max(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where
     {
         self.split_axis(Vector::ZERO.with(self.size.max_element_idx(), T::ONE), nb)
     }
 
+    #[inline]
     pub fn split_on(&self, nb: usize, split_on: SplitOn) -> impl Iterator<Item = Rect<T,N>> + '_ where
     {
         let v = match split_on
@@ -261,7 +277,9 @@ pub enum SplitOn
 /*
 impl<T,const N: usize> Rect<T,N> where T: ArrayLike<N> + Copy
 {
+    #[inline]
     fn map_pos(&mut self, )
+    #[inline]
     fn into_map_pos(mut self, )
 }
 */
@@ -272,6 +290,7 @@ where
     Idx: Integer,
 {
     type IterIndex = RectangleIter<Idx, N>;
+    #[inline]
     fn iter_index(&self) -> Self::IterIndex {
         RectangleIter::from_vec_iter(self.pos, self.size.iter_index())
     }

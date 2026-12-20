@@ -511,6 +511,7 @@ macro_rules! impl_line_bounds {
             T: Number,
         {
             type Output = Self;
+            #[inline]
             fn mul(self, rhs: T) -> Self {
                 Self(self.0, self.0 + (self.1 - self.0) * rhs)
             }
@@ -519,6 +520,7 @@ macro_rules! impl_line_bounds {
         where
             T: Number,
         {
+            #[inline]
             fn mul_assign(&mut self, rhs: T) {
                 *self = *self * rhs;
             }
@@ -528,6 +530,7 @@ macro_rules! impl_line_bounds {
             T: Number,
         {
             type Output = Self;
+            #[inline]
             fn div(self, rhs: T) -> Self {
                 Self(self.0, self.0 + (self.1 - self.0) / rhs)
             }
@@ -536,6 +539,7 @@ macro_rules! impl_line_bounds {
         where
             T: Number,
         {
+            #[inline]
             fn div_assign(&mut self, rhs: T) {
                 *self = *self / rhs;
             }

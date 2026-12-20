@@ -32,6 +32,7 @@ where
 {
     type Output = T;
 
+    #[inline]
     fn cross(self, _rhs: Self) -> T {
         T::ZERO
     }
@@ -43,6 +44,7 @@ where
 {
     type Output = T;
 
+    #[inline]
     fn cross(self, rhs: Self) -> T {
         self.x * rhs.y - self.y * rhs.x
     }
@@ -54,6 +56,7 @@ where
 {
     type Output = Self;
 
+    #[inline]
     fn cross(self, rhs: Self) -> Self {
         Self::new(
             self.y * rhs.z - rhs.y * self.z,

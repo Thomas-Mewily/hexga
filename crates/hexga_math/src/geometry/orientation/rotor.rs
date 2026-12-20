@@ -335,6 +335,7 @@ where
 {
     type Output = <[T] as Index<I>>::Output;
 
+    #[inline]
     fn index(&self, index: I) -> &Self::Output {
         &self.coefficients()[index]
     }
@@ -394,6 +395,7 @@ where
     type Output = Self;
 
     /// Composes two rotors, applying `rhs` first.
+    #[inline]
     fn mul(self, rhs: Self) -> Self {
         let mut coefficients = <RotorDimension<N> as RotorLayout<T>>::Coefficients::ZERO;
         let values = coefficients.as_mut();
@@ -428,6 +430,7 @@ where
     type Output = Self;
 
     /// Negates every coefficient, preserving the represented rotation.
+    #[inline]
     fn neg(mut self) -> Self {
         for value in self.coef.as_mut() {
             *value = -*value;
@@ -440,6 +443,7 @@ impl<T: Float, const N: usize> MulAssign for Rotor<T, N>
 where
     RotorDimension<N>: RotorLayout<T>,
 {
+    #[inline]
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }

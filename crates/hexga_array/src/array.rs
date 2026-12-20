@@ -10,6 +10,7 @@ pub trait Array<T, const N: usize>: From<[T; N]> + Into<[T; N]> + Index<usize, O
     fn array_mut(&mut self) -> &mut [T; N];
 
     /// Fill non existing component with [`Default`]
+    #[inline]
     fn to_array_resized<const M: usize>(self) -> [T; M]
     where
         T: Default,
@@ -19,6 +20,7 @@ pub trait Array<T, const N: usize>: From<[T; N]> + Into<[T; N]> + Index<usize, O
     }
 
     /// Fill non existing component with the [`Clone`]d given value
+    #[inline]
     fn to_array_resized_with_value<const M: usize>(self, fill: T) -> [T; M]
     where
         T: Clone,
@@ -28,9 +30,11 @@ pub trait Array<T, const N: usize>: From<[T; N]> + Into<[T; N]> + Index<usize, O
     }
 }
 impl<T, const N: usize> Array<T, N> for [T; N] {
+    #[inline]
     fn array(&self) -> &[T; N] {
         self
     }
+    #[inline]
     fn array_mut(&mut self) -> &mut [T; N] {
         self
     }
@@ -44,6 +48,7 @@ pub trait ArrayWithSize<T, const N: usize>: Array<T, N> {
 
     /// Resize the array to the given size, filling non existing component with [`Default`]
     /// Fill non existing component with [`Default`]
+    #[inline]
     fn resize<const M: usize>(self) -> Self::WithSize<M>
     where
         T: Default,
@@ -52,6 +57,7 @@ pub trait ArrayWithSize<T, const N: usize>: Array<T, N> {
     }
 
     /// Fill non existing component with the [`Clone`]d given value
+    #[inline]
     fn resize_with_value<const M: usize>(self, value: T) -> Self::WithSize<M>
     where
         T: Clone,
@@ -76,12 +82,14 @@ impl<T, const N: usize> ArrayWithType<T, N> for [T; N] {
 impl<S, T, const N: usize> ArrayMin<T, N> for S where S: Array<T, N> {}
 /// Assuming the size N != 0
 pub trait ArrayMin<T, const N: usize>: Array<T, N> {
+    #[inline]
     fn min_element_by<F>(&self, mut compare: F) -> &T
     where
         F: FnMut(&T, &T) -> Ordering,
     {
         self.array().iter().min_by(|a, b| compare(a, b)).expect("size can't be empty")
     }
+    #[inline]
     fn min_element_by_key<F, K>(&self, mut f: F) -> &T
     where
         F: FnMut(&T) -> K,
@@ -89,12 +97,14 @@ pub trait ArrayMin<T, const N: usize>: Array<T, N> {
     {
         self.min_element_by(|a, b| f(a).cmp(&f(b)))
     }
+    #[inline]
     fn min_element_mut_by<F>(&mut self, mut compare: F) -> &mut T
     where
         F: FnMut(&T, &T) -> Ordering,
     {
         self.array_mut().iter_mut().min_by(|a, b| compare(a, b)).expect("size can't be empty")
     }
+    #[inline]
     fn min_element_mut_by_key<F, K>(&mut self, mut f: F) -> &mut T
     where
         F: FnMut(&T) -> K,
@@ -102,12 +112,14 @@ pub trait ArrayMin<T, const N: usize>: Array<T, N> {
     {
         self.min_element_mut_by(|a, b| f(a).cmp(&f(b)))
     }
+    #[inline]
     fn min_element(&self) -> &T
     where
         T: PartialOrd,
     {
         self.array().iter().min_by(|a, b| a.partial_cmp(b).unwrap()).expect("size can't be empty")
     }
+    #[inline]
     fn min_element_mut(&mut self) -> &mut T
     where
         T: PartialOrd,
@@ -117,6 +129,7 @@ pub trait ArrayMin<T, const N: usize>: Array<T, N> {
             .min_by(|a, b| a.partial_cmp(b).unwrap())
             .expect("size can't be empty")
     }
+    #[inline]
     fn min_element_idx(&self) -> usize
     where
         T: PartialOrd,
@@ -133,12 +146,14 @@ pub trait ArrayMin<T, const N: usize>: Array<T, N> {
 /// Assuming the size N != 0
 impl<S, T, const N: usize> ArrayMax<T, N> for S where S: Array<T, N> {}
 pub trait ArrayMax<T, const N: usize>: Array<T, N> {
+    #[inline]
     fn max_element_by<F>(&self, mut compare: F) -> &T
     where
         F: FnMut(&T, &T) -> Ordering,
     {
         self.array().iter().max_by(|a, b| compare(a, b)).expect("size can't be empty")
     }
+    #[inline]
     fn max_element_by_key<F, K>(&self, mut f: F) -> &T
     where
         F: FnMut(&T) -> K,
@@ -146,12 +161,14 @@ pub trait ArrayMax<T, const N: usize>: Array<T, N> {
     {
         self.max_element_by(|a, b| f(a).cmp(&f(b)))
     }
+    #[inline]
     fn max_element_mut_by<F>(&mut self, mut compare: F) -> &mut T
     where
         F: FnMut(&T, &T) -> Ordering,
     {
         self.array_mut().iter_mut().max_by(|a, b| compare(a, b)).expect("size can't be empty")
     }
+    #[inline]
     fn max_element_mut_by_key<F, K>(&mut self, mut f: F) -> &mut T
     where
         F: FnMut(&T) -> K,
@@ -159,12 +176,14 @@ pub trait ArrayMax<T, const N: usize>: Array<T, N> {
     {
         self.max_element_mut_by(|a, b| f(a).cmp(&f(b)))
     }
+    #[inline]
     fn max_element(&self) -> &T
     where
         T: PartialOrd,
     {
         self.array().iter().max_by(|a, b| a.partial_cmp(b).unwrap()).expect("size can't be empty")
     }
+    #[inline]
     fn max_element_mut(&mut self) -> &mut T
     where
         T: PartialOrd,
@@ -174,6 +193,7 @@ pub trait ArrayMax<T, const N: usize>: Array<T, N> {
             .max_by(|a, b| a.partial_cmp(b).unwrap())
             .expect("size can't be empty")
     }
+    #[inline]
     fn max_element_idx(&self) -> usize
     where
         T: PartialOrd,

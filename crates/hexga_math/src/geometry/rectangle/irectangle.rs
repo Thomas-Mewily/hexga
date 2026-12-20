@@ -67,6 +67,7 @@ pub trait IRectangle<T, const N: usize>:
 where
     T: Number,
 {
+    #[inline]
     fn new_sized(size: Vector<T, N>) -> Self
     where
         T: Zero,
@@ -75,6 +76,7 @@ where
     }
 
     /// Builds the rectangle going from `start_pos` to `end_pos`, collapsing reversed axes to a size of zero.
+    #[inline]
     fn from_pos_to_pos(start_pos: Vector<T, N>, end_pos: Vector<T, N>) -> Self {
         Self::from_min_max(start_pos, end_pos)
     }
@@ -82,26 +84,32 @@ where
     /// Builds a rectangle from its corners, collapsing reversed axes to zero width.
     fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self;
 
+    #[inline]
     fn intersect_or_empty(self, other: Self) -> Self {
         Self::from_min_max(self.min_corner().max(other.min_corner()), self.max_corner().min(other.max_corner()))
     }
 
     /// Returns the intersection if it has positive size on every axis.
+    #[inline]
     fn intersect(self, other: Self) -> Option<Self> {
         let intersection = self.intersect_or_empty(other);
         if intersection.is_empty() { None } else { Some(intersection) }
     }
 
+    #[inline]
     fn new_centered(pos_middle: Vector<T, N>, size: Vector<T, N>) -> Self {
         Self::from(Rect::new(pos_middle - size / Vector::<T, N>::two(), size))
     }
+    #[inline]
     fn new_with_center(bottom_left: Vector<T, N>, size: Vector<T, N>, center_coef: Vector<T, N>) -> Self {
         Self::from(Rect::new(bottom_left - center_coef * size, size))
     }
 
+    #[inline]
     fn clamp_unchecked(&self, coef: Vector<T, N>) -> Vector<T, N> {
         self.begin() + self.size() * coef
     }
+    #[inline]
     fn clamp(&self, point: Vector<T, N>) -> Vector<T, N>
     where
         Vector<T, N>: Clamp,
@@ -109,10 +117,12 @@ where
         point.clamp(self.min_corner(), self.max_corner())
     }
 
+    #[inline]
     fn center(&self) -> Vector<T, N> {
         self.begin() + self.size().map(|axis| axis.take_half())
     }
 
+    #[inline]
     fn is_empty(&self) -> bool {
         self.size().is_empty()
     }
@@ -120,16 +130,19 @@ where
 
     /// Check if a position is inside the rectangle, both corners included.
     /// Don't work for indexing
+    #[inline]
     fn is_point_inside(&self, pos: Vector<T, N>) -> bool {
         self.begin().all_with(pos, |min, pos| pos >= min) && self.end().all_with(pos, |max, pos| pos <= max)
     }
 
+    #[inline]
     fn is_rect_inside(&self, rect: impl IRectangle<T, N>) -> bool {
         self.is_inside(rect.begin()) && self.is_point_inside(rect.end())
     }
 
     /// Moves each side outward by `margin` along every axis.
     /// A negative margin shrinks the rectangle without clamping its size.
+    #[inline]
     fn expand(self, margin: T) -> Self {
         let margin = Vector::splat(margin);
         Self::from(MinMax::new(self.min_corner() - margin, self.max_corner() + margin))
@@ -137,28 +150,33 @@ where
 
     /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end, without any check.
     /// Negative margins grow it.
+    #[inline]
     fn crop_margin_unchecked(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         Self::from(MinMax::new(self.min_corner() + margin_start, self.max_corner() - margin_end))
     }
 
     /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end.
     /// The result always stays inside `self`.
+    #[inline]
     fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         let cropped = Self::from(MinMax::new(self.min_corner() + margin_start, self.max_corner() - margin_end));
         self.intersect_or_empty(cropped)
     }
 
     /// The center of the coordinate, whatever the dimension
+    #[inline]
     fn middle(&self) -> Vector<T, N> {
         self.center()
     }
 
+    #[inline]
     fn middle_right(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T>,
     {
         self.middle().with_x(self.right_value())
     }
+    #[inline]
     fn middle_left(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T>,
@@ -166,12 +184,14 @@ where
         self.middle().with_x(self.left_value())
     }
 
+    #[inline]
     fn middle_up(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveY<T>,
     {
         self.middle().with_y(self.up_value())
     }
+    #[inline]
     fn middle_down(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveY<T>,
@@ -179,12 +199,14 @@ where
         self.middle().with_y(self.down_value())
     }
 
+    #[inline]
     fn middle_forward(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveZ<T>,
     {
         self.middle().with_z(self.forward_value())
     }
+    #[inline]
     fn middle_backward(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveZ<T>,
@@ -192,12 +214,14 @@ where
         self.middle().with_z(self.backward_value())
     }
 
+    #[inline]
     fn middle_ana(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveW<T>,
     {
         self.middle().with_w(self.ana_value())
     }
+    #[inline]
     fn middle_kata(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveW<T>,
@@ -205,12 +229,14 @@ where
         self.middle().with_w(self.kata_value())
     }
 
+    #[inline]
     fn right_value(&self) -> T
     where
         Vector<T, N>: HaveX<T>,
     {
         self.max_corner().x()
     }
+    #[inline]
     fn left_value(&self) -> T
     where
         Vector<T, N>: HaveX<T>,
@@ -218,12 +244,14 @@ where
         self.min_corner().x()
     }
 
+    #[inline]
     fn up_value(&self) -> T
     where
         Vector<T, N>: HaveY<T>,
     {
         self.max_corner().y()
     }
+    #[inline]
     fn down_value(&self) -> T
     where
         Vector<T, N>: HaveY<T>,
@@ -232,6 +260,7 @@ where
     }
 
     /// Same as up_value()
+    #[inline]
     fn top_value(&self) -> T
     where
         Vector<T, N>: HaveY<T>,
@@ -239,6 +268,7 @@ where
         self.up_value()
     }
     /// Same as down_value()
+    #[inline]
     fn bottom_value(&self) -> T
     where
         Vector<T, N>: HaveY<T>,
@@ -246,12 +276,14 @@ where
         self.down_value()
     }
 
+    #[inline]
     fn forward_value(&self) -> T
     where
         Vector<T, N>: HaveZ<T>,
     {
         self.max_corner().z()
     }
+    #[inline]
     fn backward_value(&self) -> T
     where
         Vector<T, N>: HaveZ<T>,
@@ -259,12 +291,14 @@ where
         self.min_corner().z()
     }
 
+    #[inline]
     fn ana_value(&self) -> T
     where
         Vector<T, N>: HaveW<T>,
     {
         self.max_corner().w()
     }
+    #[inline]
     fn kata_value(&self) -> T
     where
         Vector<T, N>: HaveW<T>,
@@ -274,12 +308,14 @@ where
 
     // 2D corners: the other axes (if any) stay on the min corner.
 
+    #[inline]
     fn down_left(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T> + HaveY<T>,
     {
         self.min_corner()
     }
+    #[inline]
     fn down_right(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T> + HaveY<T>,
@@ -288,6 +324,7 @@ where
     }
 
     /// Same as down_left()
+    #[inline]
     fn bottom_left(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T> + HaveY<T>,
@@ -295,6 +332,7 @@ where
         self.down_left()
     }
     /// Same as down_right()
+    #[inline]
     fn bottom_right(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T> + HaveY<T>,
@@ -302,12 +340,14 @@ where
         self.down_right()
     }
 
+    #[inline]
     fn up_right(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T> + HaveY<T>,
     {
         self.min_corner().with_x(self.right_value()).with_y(self.up_value())
     }
+    #[inline]
     fn up_left(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T> + HaveY<T>,
@@ -316,6 +356,7 @@ where
     }
 
     /// Same as up_right()
+    #[inline]
     fn top_right(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T> + HaveY<T>,
@@ -323,6 +364,7 @@ where
         self.up_right()
     }
     /// Same as up_left()
+    #[inline]
     fn top_left(&self) -> Vector<T, N>
     where
         Vector<T, N>: HaveX<T> + HaveY<T>,
@@ -359,12 +401,14 @@ macro_rules! impl_is_inside {
             /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i(-10,  1)));
             /// assert!(!rect2i(0, 0, 2, 2).is_inside(vec2i( 10,  1)));
             /// ```
+            #[inline]
             fn is_inside(&self, point: Vector<T, N>) -> bool {
                 self.begin().all_with(point, |min, point| point >= min)
                     && self.end().all_with(point, |max, point| point < max)
             }
 
             /// Both corners excluded.
+            #[inline]
             fn is_inside_exclusive(&self, point: Vector<T, N>) -> bool {
                 self.begin().all_with(point, |min, point| point > min)
                     && self.end().all_with(point, |max, point| point < max)
@@ -372,20 +416,24 @@ macro_rules! impl_is_inside {
         }
 
         impl<T: Number, const N: usize> IsInside<Rect<T, N>> for $rect {
+            #[inline]
             fn is_inside(&self, other: Rect<T, N>) -> bool {
                 self.is_rect_inside(other)
             }
 
+            #[inline]
             fn is_inside_exclusive(&self, other: Rect<T, N>) -> bool {
                 self.is_inside(other.begin()) && self.is_inside(other.end())
             }
         }
 
         impl<T: Number, const N: usize> IsInside<MinMax<T, N>> for $rect {
+            #[inline]
             fn is_inside(&self, other: MinMax<T, N>) -> bool {
                 self.is_rect_inside(other)
             }
 
+            #[inline]
             fn is_inside_exclusive(&self, other: MinMax<T, N>) -> bool {
                 self.is_inside(other.begin()) && self.is_inside(other.end())
             }
@@ -411,12 +459,14 @@ where
     ///
     /// The sub rectangle will always be inside the current rectangle.
     /// If the sub rectangle is outside or partially outside the current view, it will be intersected with the current rectangle.
+    #[inline]
     fn crop(&mut self, subrect: Rect<T, N>) {
         let current = self.rect();
         unsafe { self.set_rect_cropped(current, subrect) }
     }
 
     /// The same cropped to the given sub rectangle, see [`Self::crop`]: `view.cropped(area).to_grid()`.
+    #[inline]
     fn cropped(mut self, subrect: Rect<T, N>) -> Self {
         self.crop(subrect);
         self
@@ -429,6 +479,7 @@ where
     /// # Safety
     ///
     /// `subrect` must be inside [`GetRectangle::rect`] (see [`SetRectangle::set_rect_unchecked`]).
+    #[inline]
     unsafe fn crop_unchecked(&mut self, subrect: Rect<T, N>) {
         let current = self.rect();
         unsafe { self.set_rect_cropped(current, subrect) }
@@ -437,6 +488,7 @@ where
     /// Crop the current rectangle to the given sub rectangle.
     ///
     /// The sub rectangle must be inside the current rectangle, otherwise it return an [`Err`] with `self` unchanged.
+    #[inline]
     fn try_crop(mut self, subrect: Rect<T, N>) -> Result<Self, Self>
     {
         if self.rect().is_rect_inside(subrect)
@@ -454,6 +506,7 @@ where
     ///
     /// Panics if the sub rectangle is not inside the current rectangle.
     #[track_caller]
+    #[inline]
     fn crop_or_panic(&mut self, subrect: Rect<T, N>) {
         assert!(self.rect().is_rect_inside(subrect), "invalid subrect");
         unsafe { self.crop_unchecked(subrect) }
@@ -461,6 +514,7 @@ where
 
 
     /*
+    #[inline]
     fn crop_margin(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Option<Self> {
         if margin_start.any(|a| a < zero()) || margin_end.any(|a| a < zero()) {
             return None;
@@ -479,6 +533,7 @@ where
         Some(self.crop_or_panic(subrect))
     }
 
+    #[inline]
     unsafe fn crop_margin_unchecked(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         let mut subrect = self.rect();
         subrect.pos += margin_start;
@@ -489,6 +544,7 @@ where
     /// Crop self by adding a margin to the start and the end of the current rectangle size.
     ///
     /// The sub self will always be inside the self.
+    #[inline]
     fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         let size = self.size() - margin_start - margin_end;
         self.crop(Rect::new(margin_start, size))

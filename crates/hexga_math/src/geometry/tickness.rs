@@ -183,12 +183,14 @@ impl<V,T>  Deref for Tickness<V,T>
 {
     type Target = V;
 
+    #[inline]
     fn deref(&self) -> &Self::Target {
         &self.value
     }
 }
 impl<V,T> DerefMut for Tickness<V,T> 
 {
+    #[inline]
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.value
     }
