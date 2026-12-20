@@ -15,7 +15,7 @@ impl Draw {
     /// ```ignore
     /// {
     ///     let _effect = Draw.shader_scope(Vignette { strength: 0.8, ..___() });
-    ///     DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+    ///     rect.with(Texture::from(&scene)).draw();
     /// }
     /// // The previous shader is back.
     /// ```
@@ -27,7 +27,7 @@ impl Draw {
     /// [`Self::shader_scope`] during `f`: the previous shader is back after it.
     ///
     /// ```ignore
-    /// Draw.shader_fn(Vignette { strength: 0.8, ..___() }, || DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw());
+    /// Draw.shader_fn(Vignette { strength: 0.8, ..___() }, || rect.with(Texture::from(&scene)).draw());
     /// ```
     pub fn shader_fn<O>(&mut self, shader: impl Into<ShaderState>, f: impl FnOnce() -> O) -> O {
         let _scope = self.shader_scope(shader);

@@ -16,7 +16,7 @@ use hexga_engine::prelude::*;
 fn draw_scene(rock: &Texture, time: float) {
     let world = rect2(0., 0., 16., 9.);
     let _focus = Draw.focus(world);
-    DrawQuad::new(world, Color::WHITE).with_texture(rock).draw();
+    world.with_texture(rock).draw();
 
     Draw.set_color(Color::rgb(0.01, 0.01, 0.02)).set_thickness(0.06);
     for x in 1..16 {
@@ -30,11 +30,11 @@ fn draw_scene(rock: &Texture, time: float) {
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 5.) + (turn + time * 0.05).turn().to_vec2(2.6);
-        DrawCircle::new(pos, 0.55, hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.55).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
     }
     for i in 0..8 {
         let gray = (i as float / 7.).powi(2);
-        DrawQuad::new(rect2(4. + i as float, 0.6, 1., 1.), Color::rgb(gray, gray, gray)).draw();
+        rect2(4. + i as float, 0.6, 1., 1.).with(Color::rgb(gray, gray, gray)).draw();
     }
 }
 
@@ -66,7 +66,7 @@ async fn main() {
         }
         for (i, viewport) in panels.into_iter().enumerate() {
             let focused = Draw.focus_in(viewport, rect2(0., 0., 16., 9.));
-            DrawQuad::new(focused.got, Color::rgb(0.02, 0.02, 0.03)).draw();
+            focused.got.with(Color::rgb(0.02, 0.02, 0.03)).draw();
 
             // The mouse in the uv of the scene (0 at the top), else a circle around its center.
             let rect = focused.expected.expand(-0.15);
@@ -84,7 +84,7 @@ async fn main() {
                 5 => Blur::new(2. + 2. * (0.5 + 0.5 * wave)).into(),
                 _ => ShaderEffect { color: ColorShift { hue: colors.hue, ..___() }, fisheye: lens(center), pixelate: Pixelate::new(5.), blur: Blur::new(2.) },
             };
-            let quad = DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene));
+            let quad = rect.with_texture(Texture::from(&scene));
             let _effect = Draw.shader_scope(effect);
             quad.draw();
         }

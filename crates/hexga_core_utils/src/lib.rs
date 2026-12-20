@@ -23,7 +23,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{Enable, EnableExt, Scope, ScopeGuard, ScopeWith, SetEnable, SetEnableExt};
+    pub use super::{Enable, EnableExt, ScopeGuard, ScopeWith, SetEnable, SetEnableExt};
 }
 mod zst;
 

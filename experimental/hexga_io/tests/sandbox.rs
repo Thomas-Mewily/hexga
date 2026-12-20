@@ -97,7 +97,7 @@ fn current_file_system() {
     assert_eq!(Fs.current(), default);
 
     // A sandbox can be scoped
-    Scope::scope(&mut sandbox(dir.join("mods")), || assert_eq!(Fs.read_bytes("foo/level").unwrap().as_ref(), b"foo"));
+    ScopeGuard::scope(&mut sandbox(dir.join("mods")), |_| assert_eq!(Fs.read_bytes("foo/level").unwrap().as_ref(), b"foo"));
     assert_eq!(Fs.current(), default);
 }
 
@@ -381,7 +381,7 @@ fn permissions() {
     assert!(write_only.exist_at("b.txt"));
 
     // Kept when scoped, and when sandboxed again inside of it
-    Scope::scope(&mut sandbox(dir.clone()).read_only(), || {
+    ScopeGuard::scope(&mut sandbox(dir.clone()).read_only(), |_| {
         assert_eq!(Fs.read_bytes("a").unwrap().as_ref(), b"a");
         assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied);
         Fs.sandbox_root("/", || assert_eq!(Fs.write_bytes_at("d.txt", b"d").unwrap_err().kind(), denied));

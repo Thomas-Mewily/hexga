@@ -12,6 +12,9 @@ pub use immediate_render_builder::*;
 mod draw_stats;
 pub use draw_stats::*;
 
+mod draw_texture;
+pub use draw_texture::{DrawTexture, DrawTextures, draw_textures};
+
 /// The textures of a draw call. The default shader only uses the first one.
 pub type SampledTextures = [Option<TextureSampled>; MAX_TEXTURES];
 /// The textures of some geometry, borrowed: see [`MeshExtendTextured`].
@@ -39,7 +42,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState,
-        draw_stats::DrawStats, SampledTextures, SampledTexturesRef,
+        draw_stats::DrawStats, SampledTextures, SampledTexturesRef, DrawTexture, DrawTextures, draw_textures,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
         shader::{
@@ -428,9 +431,9 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     /// let target = RenderTarget::new(vec2i(256, 256));
     /// Draw.with_render_target(target.clone_handle(), |pen| {
     ///     pen.clear_target(Color::BLACK);
-    ///     pen.circle(DrawCircle::new(vec2(0., 0.), 0.5, Color::RED));
+    ///     DrawCircle::new(vec2(0., 0.), 0.5).with(Color::RED).draw_in(pen);
     /// });
-    /// Draw.quad(DrawQuad::new(Rect2::NDC, Color::WHITE).with_texture(Texture::from(&target)));
+    /// Rect2::NDC.with(Texture::from(&target)).draw();
     /// ```
     fn with_render_target<O>(&mut self, target: impl Into<Option<RenderTarget>>, f: impl FnOnce(&mut Self) -> O) -> O {
         let (previous, viewport, scissor) = (self.render_target(), self.viewport(), self.scissor());
@@ -622,6 +625,16 @@ mod tests {
 
         builder.set_color(Color::BLUE);
         builder.with_color(Color::GREEN, |b| assert_eq!(b.color(), Color::GREEN));
+        // A guard pops when dropped, and derefs to the builder.
+        {
+            let mut pen = builder.scope_color(Color::YELLOW);
+            assert_eq!(pen.color(), Color::YELLOW);
+            let pen = pen.scope_thickness(2.);
+            assert_eq!((pen.color(), pen.thickness()), (Color::YELLOW, 2.));
+        }
+        // The same with a function: any stack.
+        hexga::log::ScopeWith::scope_with(&mut builder, Color::CYAN, |pen| assert_eq!(pen.color(), Color::CYAN));
+        assert_eq!((builder.color(), builder.thickness()), (Color::BLUE, 0.5));
         assert_eq!(builder.pop_color(), Some(Color::BLUE));
         assert_eq!(builder.pop_thickness(), Some(0.5));
         assert_eq!((builder.color(), LineThickness(builder.thickness())), (Color::WHITE, LineThickness::initial()));

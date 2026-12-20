@@ -14,12 +14,12 @@ fn draw_scene(guard: &Texture, time: float) {
     for i in 0..32 {
         let t = i as float / 31.;
         let color = Color::rgb(0.6, 0.25, 0.1).lerp(Color::rgb(0.02, 0.03, 0.12), t);
-        DrawQuad::new(rect2(0., 2. + i as float * 7. / 32., 16., 7. / 32. + 0.01), color).draw();
+        rect2(0., 2. + i as float * 7. / 32., 16., 7. / 32. + 0.01).with(color).draw();
     }
-    DrawCircle::new(vec2(11., 2.8 + (time * 0.2).sin() * 0.3), 1.2, Color::rgb(1., 0.6, 0.2)).draw();
-    DrawQuad::new(rect2(0., 0., 16., 2.), Color::rgb(0.03, 0.02, 0.02)).draw();
+    DrawCircle::new(vec2(11., 2.8 + (time * 0.2).sin() * 0.3), 1.2).with(Color::rgb(1., 0.6, 0.2)).draw();
+    rect2(0., 0., 16., 2.).with(Color::rgb(0.03, 0.02, 0.02)).draw();
     let size = guard.size().to_float();
-    DrawQuad::new(Rect2::new(vec2(4., 1.), vec2(5. * size.x / size.y, 5.)), Color::WHITE).with_texture(guard).draw();
+    (Rect2::new(vec2(4., 1.), vec2(5. * size.x / size.y, 5.))).with_texture(guard).draw();
 }
 
 #[hexga_engine::main]
@@ -39,7 +39,7 @@ async fn main() {
         size = (size + Input.mouse_wheel().y * 0.5).clamp(1., 8.);
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let strength = if Input.is_mouse_inside() { mouse.x.clamp(0., 1.) * 0.5 } else { 0.15 };
@@ -49,7 +49,7 @@ async fn main() {
             false => FilmGrain { strength, size, ..___() },
         };
         Draw.set_effects(grain);
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+        rect.with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Film grain: strength {strength:.2}, size {size} | mouse x: strength, scroll: size, Space: without"));
     }
 }

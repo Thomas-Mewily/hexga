@@ -26,7 +26,7 @@ pub type SpriteAnimations = Animations<TextureAnimation>;
 /// let mut slime = SpriteAnimation::load("slime")?;
 /// slime.transition_to("jump");
 /// slime.update(dt);
-/// slime.draw(); // the current frame, or `DrawQuad::new(rect, Color::WHITE).with_texture_region(&slime.value()?)`
+/// slime.draw(); // the current frame, or `rect.with(&slime.value()?)`
 /// ```
 ///
 /// See the documentation of [`hexga::animation`] for the folder.

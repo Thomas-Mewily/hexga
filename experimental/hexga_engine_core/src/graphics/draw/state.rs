@@ -23,8 +23,10 @@ pub trait DrawState {
     /// What the stack contains: every color is converted to [`Color`].
     type Value;
 
-    /// Replaces the current value.
-    fn set_in<R: Drawer>(&self, drawer: &mut R);
+    /// Replaces the current value, and returns the old one: give it to [`Self::restore_in`] to restore it.
+    fn replace_in<R: Drawer>(&self, drawer: &mut R) -> Self::Value;
+    /// Replaces the current value with one returned by [`Self::replace_in`].
+    fn restore_in<R: Drawer>(value: Self::Value, drawer: &mut R);
     /// Makes it the current value, until [`Self::pop_in`].
     fn push_in<R: Drawer>(&self, drawer: &mut R);
     /// Removes the current value, and restores the previous one. `None` when there is no previous value: nothing changes.
@@ -35,11 +37,18 @@ pub trait DrawState {
 
 /// The methods of [`DrawState`] for a value in the stack `$value`.
 macro_rules! draw_state_stack {
-    ($value:ty, |$this:ident| $to_value:expr, |$drawer:ident, $new:ident| $set:expr) => {
+    ($value:ty, |$this:ident| $to_value:expr, |$get_drawer:ident| $get:expr, |$drawer:ident, $new:ident| $set:expr) => {
         type Value = $value;
-        fn set_in<R: Drawer>(&self, $drawer: &mut R) {
+        fn replace_in<R: Drawer>(&self, drawer: &mut R) -> $value {
+            let old: $value = {
+                let $get_drawer = &*drawer;
+                $get
+            };
             let $this = self;
-            let $new: $value = $to_value;
+            Self::restore_in($to_value, drawer);
+            old
+        }
+        fn restore_in<R: Drawer>($new: $value, $drawer: &mut R) {
             $set;
         }
         fn push_in<R: Drawer>(&self, drawer: &mut R) {
@@ -61,55 +70,74 @@ where
     Self: IColor + Copy,
     float: CastRangeFrom<<Self as IColor>::Component>,
 {
-    draw_state_stack!(Color, |this| IColor::to_rgba_of::<float>(*this), |drawer, color| drawer.set_color(color));
+    draw_state_stack!(Color, |this| IColor::to_rgba_of::<float>(*this), |drawer| drawer.color(), |drawer, color| drawer.set_color(color));
 }
 impl<T> DrawState for HslaOf<T>
 where
     Self: IColor + Copy,
     float: CastRangeFrom<<Self as IColor>::Component>,
 {
-    draw_state_stack!(Color, |this| IColor::to_rgba_of::<float>(*this), |drawer, color| drawer.set_color(color));
+    draw_state_stack!(Color, |this| IColor::to_rgba_of::<float>(*this), |drawer| drawer.color(), |drawer, color| drawer.set_color(color));
 }
 impl DrawState for LineThickness {
-    draw_state_stack!(LineThickness, |this| *this, |drawer, thickness| drawer.set_thickness(thickness.0));
+    draw_state_stack!(LineThickness, |this| *this, |drawer| LineThickness(drawer.thickness()), |drawer, thickness| drawer.set_thickness(thickness.0));
 }
 impl DrawState for Font {
-    draw_state_stack!(Font, |this| this.clone_handle(), |drawer, font| drawer.set_font(font));
+    draw_state_stack!(Font, |this| this.clone_handle(), |drawer| drawer.font(), |drawer, font| drawer.set_font(font));
+}
+/// The state of the value.
+impl<T: DrawState + ?Sized> DrawState for &T {
+    type Value = T::Value;
+    fn replace_in<R: Drawer>(&self, drawer: &mut R) -> Self::Value {
+        T::replace_in(self, drawer)
+    }
+    fn restore_in<R: Drawer>(value: Self::Value, drawer: &mut R) {
+        T::restore_in(value, drawer);
+    }
+    fn push_in<R: Drawer>(&self, drawer: &mut R) {
+        T::push_in(self, drawer);
+    }
+    fn pop_in<R: Drawer>(drawer: &mut R) -> Option<Self::Value> {
+        T::pop_in(drawer)
+    }
+    fn dup_in<R: Drawer>(drawer: &mut R) {
+        T::dup_in(drawer);
+    }
 }
 impl DrawState for Sampler {
-    draw_state_stack!(Option<Sampler>, |this| Some(*this), |drawer, sampler| drawer.set_sampler(sampler));
+    draw_state_stack!(Option<Sampler>, |this| Some(*this), |drawer| drawer.sampler(), |drawer, sampler| drawer.set_sampler(sampler));
 }
 /// `None` uses the sampler of each texture.
 impl DrawState for Option<Sampler> {
-    draw_state_stack!(Option<Sampler>, |this| *this, |drawer, sampler| drawer.set_sampler(sampler));
+    draw_state_stack!(Option<Sampler>, |this| *this, |drawer| drawer.sampler(), |drawer, sampler| drawer.set_sampler(sampler));
 }
 impl DrawState for Mat4 {
-    draw_state_stack!(Mat4, |this| *this, |drawer, matrix| drawer.set_matrix(matrix));
+    draw_state_stack!(Mat4, |this| *this, |drawer| drawer.matrix(), |drawer, matrix| drawer.set_matrix(matrix));
 }
 impl DrawState for Viewport {
-    draw_state_stack!(Viewport, |this| *this, |drawer, viewport| drawer.set_viewport(viewport));
+    draw_state_stack!(Viewport, |this| *this, |drawer| drawer.viewport(), |drawer, viewport| drawer.set_viewport(viewport));
 }
 impl DrawState for Scissor {
-    draw_state_stack!(Scissor, |this| *this, |drawer, scissor| drawer.set_scissor(scissor));
+    draw_state_stack!(Scissor, |this| *this, |drawer| drawer.scissor(), |drawer, scissor| drawer.set_scissor(scissor));
 }
 impl DrawState for ShaderState {
-    draw_state_stack!(ShaderState, |this| this.clone(), |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
+    draw_state_stack!(ShaderState, |this| this.clone(), |drawer| ShaderState { shader: drawer.shader(), params: drawer.shader_params() }, |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
 }
 /// With all its parameters at zero.
 impl DrawState for Shader {
-    draw_state_stack!(ShaderState, |this| ShaderState::from(this.clone()), |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
+    draw_state_stack!(ShaderState, |this| ShaderState::from(this.clone()), |drawer| ShaderState { shader: drawer.shader(), params: drawer.shader_params() }, |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
 }
 macro_rules! impl_effect_state {
     ($($effect:ident),*) => {
         $(
             /// No shader when it changes nothing (its default value).
             impl<T: Float + CastInto<GpuFloat>> DrawState for $effect<T> {
-                draw_state_stack!(ShaderState, |this| this.shader_state(), |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
+                draw_state_stack!(ShaderState, |this| this.shader_state(), |drawer| ShaderState { shader: drawer.shader(), params: drawer.shader_params() }, |drawer, state| drawer.set_shader(state.shader).set_shader_params(state.params));
             }
             /// Drawing an effect makes it the one of the next draws: it replaces the last shader of the stack.
             impl<T: Float + CastInto<GpuFloat>> Drawable for $effect<T> {
                 fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-                    self.set_in(drawer);
+                    self.replace_in(drawer);
                 }
             }
         )*
@@ -120,13 +148,18 @@ impl_effect_state!(
     GradientMap, Halftone, Hologram, Holographic, LightRays, Posterize, Shockwave, Toon, Vignette, Voronoi, Wireframe, Wobble
 );
 
+/// `$rev`: the same, in reverse order, to restore the values in the reverse order they were replaced in (two states can
+/// change the same stack, ex: a [`Shader`] and an effect).
 macro_rules! impl_tuple_state {
-    ($($name:ident $index:tt),*) => {
+    ($($name:ident $index:tt),* ; $($rev_name:ident $rev:tt),*) => {
         /// Every state of the tuple.
         impl<$($name: DrawState),*> DrawState for ($($name,)*) {
             type Value = ($($name::Value,)*);
-            fn set_in<Renderer: Drawer>(&self, drawer: &mut Renderer) {
-                $(self.$index.set_in(drawer);)*
+            fn replace_in<Renderer: Drawer>(&self, drawer: &mut Renderer) -> Self::Value {
+                ($(self.$index.replace_in(drawer),)*)
+            }
+            fn restore_in<Renderer: Drawer>(value: Self::Value, drawer: &mut Renderer) {
+                $($rev_name::restore_in(value.$rev, drawer);)*
             }
             fn push_in<Renderer: Drawer>(&self, drawer: &mut Renderer) {
                 $(self.$index.push_in(drawer);)*
@@ -142,10 +175,10 @@ macro_rules! impl_tuple_state {
         }
     };
 }
-impl_tuple_state!(A 0);
-impl_tuple_state!(A 0, B 1);
-impl_tuple_state!(A 0, B 1, C 2);
-impl_tuple_state!(A 0, B 1, C 2, D 3);
+impl_tuple_state!(A 0; A 0);
+impl_tuple_state!(A 0, B 1; B 1, A 0);
+impl_tuple_state!(A 0, B 1, C 2; C 2, B 1, A 0);
+impl_tuple_state!(A 0, B 1, C 2, D 3; D 3, C 2, B 1, A 0);
 
 /// Drawing a color makes it the one of the next shapes: it replaces the last color of the stack.
 impl<T> Drawable for Rgba<T>
@@ -153,7 +186,7 @@ where
     Self: DrawState,
 {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        self.set_in(drawer);
+        self.replace_in(drawer);
     }
 }
 /// Drawing a color makes it the one of the next shapes: it replaces the last color of the stack.
@@ -162,13 +195,13 @@ where
     Self: DrawState,
 {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        self.set_in(drawer);
+        self.replace_in(drawer);
     }
 }
 /// Drawing a thickness makes it the one of the next lines: it replaces the last one of the stack.
 impl Drawable for LineThickness {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        self.set_in(drawer);
+        self.replace_in(drawer);
     }
 }
 /// Drawing a sampler makes it the one of the next textures: it replaces the last one of the stack.
@@ -176,7 +209,7 @@ impl Drawable for LineThickness {
 /// To use the sampler of each texture again: `DrawSet(None::<Sampler>)`.
 impl Drawable for Sampler {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        self.set_in(drawer);
+        self.replace_in(drawer);
     }
 }
 
@@ -185,7 +218,7 @@ impl Drawable for Sampler {
 pub struct DrawSet<T>(pub T);
 impl<T: DrawState> Drawable for DrawSet<T> {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        self.0.set_in(drawer);
+        self.0.replace_in(drawer);
     }
 }
 
@@ -252,8 +285,18 @@ impl<T, D> DrawWith<T, D> {
 }
 impl<T: DrawState, D: Drawable> Drawable for DrawWith<T, D> {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        self.state.push_in(drawer);
+        let old = self.state.replace_in(drawer);
         self.value.draw_in(drawer);
-        T::pop_in(drawer);
+        T::restore_in(old, drawer);
     }
 }
+
+/// Draws any [`Drawable`] with a state: `rect.with(Color::RED)` is `DrawWith::new(Color::RED, rect)`.
+pub trait DrawWithExt: Drawable + Sized {
+    /// Drawn with `state` (a color, a thickness, a shader... see [`DrawState`]), then the previous state is restored.
+    #[inline(always)]
+    fn with<T: DrawState>(self, state: T) -> DrawWith<T, Self> {
+        DrawWith::new(state, self)
+    }
+}
+impl<D: Drawable> DrawWithExt for D {}

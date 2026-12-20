@@ -44,7 +44,7 @@ impl EffectStack {
     pub fn draw(&mut self, texture: &Texture, rect: Rect2) {
         let effects: Vec<&ShaderState> = self.effects.iter().filter(|effect| effect.shader.is_some()).collect();
         let Some((last, before)) = effects.split_last() else {
-            DrawQuad::new(rect, Color::WHITE).with_texture(texture).draw();
+            rect.with_texture(texture).draw();
             return;
         };
         let size = texture.size();
@@ -63,12 +63,12 @@ impl EffectStack {
                 let _focus = Draw.focus(world);
                 let blend = Draw.blend_mode();
                 Draw.set_blend_mode(BlendMode::Opaque);
-                Draw.shader_fn((*effect).clone(), || DrawQuad::new(world, Color::WHITE).with_texture(source).draw());
+                Draw.shader_fn((*effect).clone(), || world.with_texture(source).draw());
                 Draw.set_blend_mode(blend);
             });
             source = Texture::from(target);
         }
-        Draw.shader_fn((*last).clone(), || DrawQuad::new(rect, Color::WHITE).with_texture(source).draw());
+        Draw.shader_fn((*last).clone(), || rect.with_texture(source).draw());
     }
 }
 

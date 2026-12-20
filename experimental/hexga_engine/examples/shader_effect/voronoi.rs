@@ -11,14 +11,14 @@ use hexga_engine::prelude::*;
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
     let world = rect2(0., 0., 16., 9.);
     let _focus = Draw.focus(world);
-    DrawQuad::new(world, Color::WHITE).with_texture(rock).draw();
+    world.with_texture(rock).draw();
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
-        DrawCircle::new(pos, 0.6, hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
     }
     let size = guard.size().to_float();
-    DrawQuad::new(Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.)), Color::WHITE).with_texture(guard).draw();
+    (Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
 }
 
 #[hexga_engine::main]
@@ -40,7 +40,7 @@ async fn main() {
         border ^= Input.is_pressed(MouseButton::Left);
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let random_color = if Input.is_mouse_inside() { mouse.x.clamp(0., 1.) } else { 0. };
@@ -50,7 +50,7 @@ async fn main() {
             false => Voronoi { scale, border: if border { 0.06 } else { 0. }, random_color, strength: 1., ..___() },
         };
         Draw.set_effects(voronoi);
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+        rect.with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!(
             "Voronoi: {scale:.0} cells high, random colors {random_color:.2} | mouse x: random colors, scroll: cells, click: borders, Space: without"
         ));

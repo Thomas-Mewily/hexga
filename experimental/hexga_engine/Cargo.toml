@@ -107,7 +107,7 @@ path = "examples/basic/custom_cursor.rs"
 
 [[example]]
 name = "draw_state"
-path = "examples/rendering/draw_state.rs"
+path = "examples/draw_stack/draw_state.rs"
 
 [[example]]
 name = "event_handler"
@@ -265,6 +265,18 @@ path = "examples/basic/single_main_param.rs"
 [[example]]
 name = "split_screen"
 path = "examples/rendering/split_screen.rs"
+
+[[example]]
+name = "matrix_stack"
+path = "examples/draw_stack/matrix_stack.rs"
+
+[[example]]
+name = "color_stack"
+path = "examples/draw_stack/color_stack.rs"
+
+[[example]]
+name = "textured_circle"
+path = "examples/rendering/textured_circle.rs"
 
 [[example]]
 name = "texture"

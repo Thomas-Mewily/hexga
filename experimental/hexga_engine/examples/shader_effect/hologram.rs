@@ -11,14 +11,14 @@ fn draw_sprites(ferris: &Texture, guard: &Texture, time: float) {
     let world = rect2(0., 0., 16., 9.);
     let _focus = Draw.focus(world);
     let size = guard.size().to_float();
-    DrawQuad::new(Rect2::new_centered(vec2(5.5, 5. + (time * 1.5).sin() * 0.15), vec2(5. * size.x / size.y, 5.)), Color::WHITE).with_texture(guard).draw();
+    (Rect2::new_centered(vec2(5.5, 5. + (time * 1.5).sin() * 0.15), vec2(5. * size.x / size.y, 5.))).with_texture(guard).draw();
     let size = ferris.size().to_float();
-    DrawQuad::new(Rect2::new_centered(vec2(11., 5. + (time * 1.5).cos() * 0.15), vec2(5., 5. * size.y / size.x)), Color::WHITE).with_texture(ferris).draw();
+    (Rect2::new_centered(vec2(11., 5. + (time * 1.5).cos() * 0.15), vec2(5., 5. * size.y / size.x))).with_texture(ferris).draw();
 }
 
 /// A dark floor with a grid, and the projectors.
 fn draw_background() {
-    DrawQuad::new(rect2(0., 0., 16., 9.), Color::rgb(0.01, 0.015, 0.03)).draw();
+    rect2(0., 0., 16., 9.).with(Color::rgb(0.01, 0.015, 0.03)).draw();
     Draw.set_color(Color::rgb(0.03, 0.08, 0.12)).set_thickness(0.03);
     for x in 0..=16 {
         Segment2::new(vec2(x as float, 0.), vec2(8. + (x as float - 8.) * 0.3, 2.)).draw();
@@ -28,7 +28,7 @@ fn draw_background() {
         Segment2::new(vec2(0., y), vec2(16., y)).draw();
     }
     for x in [5.5, 11.] {
-        DrawEllipse::new(vec2(x, 1.6), vec2(1.6, 0.3), Color::rgb(0.05, 0.2, 0.3)).draw();
+        DrawEllipse::new(vec2(x, 1.6), vec2(1.6, 0.3)).with(Color::rgb(0.05, 0.2, 0.3)).draw();
     }
 }
 
@@ -48,7 +48,7 @@ async fn main() {
         });
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         draw_background();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
@@ -59,7 +59,7 @@ async fn main() {
             false => Hologram { strength, ..___() },
         };
         Draw.set_effects(hologram);
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&sprites)).draw();
+        rect.with_texture(Texture::from(&sprites)).draw();
         CurrentWindow.set_title(format!("Hologram: strength {strength:.2} | mouse x: strength, Space: without"));
     }
 }

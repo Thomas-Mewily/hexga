@@ -148,7 +148,7 @@ pub trait SetOptionalShader {
     ///
     /// ```ignore
     /// Draw.set_effects(Vignette { strength: 0.8, ..___() });
-    /// DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+    /// rect.with(Texture::from(&scene)).draw();
     /// ```
     fn set_effects(&mut self, effects: impl Into<ShaderState>) -> &mut Self {
         let state = effects.into();

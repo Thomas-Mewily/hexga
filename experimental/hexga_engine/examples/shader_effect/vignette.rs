@@ -13,14 +13,14 @@ use hexga_engine::prelude::*;
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
     let world = rect2(0., 0., 16., 9.);
     let _focus = Draw.focus(world);
-    DrawQuad::new(world, Color::WHITE).with_texture(rock).draw();
+    world.with_texture(rock).draw();
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
-        DrawCircle::new(pos, 0.6, hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
     }
     let size = guard.size().to_float();
-    DrawQuad::new(Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.)), Color::WHITE).with_texture(guard).draw();
+    (Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
 }
 
 #[hexga_engine::main]
@@ -48,7 +48,7 @@ async fn main() {
         }
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         // The mouse in the uv of the scene: 0 at the top.
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
@@ -68,7 +68,7 @@ async fn main() {
             },
         };
         Draw.set_effects(vignette);
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+        rect.with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Vignette: radius {radius:.2}, {} | mouse: center, scroll: radius, click: color, right click: circle, Space: without", if circle { "circle" } else { "ellipse" }));
     }
 }

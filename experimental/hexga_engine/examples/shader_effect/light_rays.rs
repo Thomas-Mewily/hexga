@@ -14,9 +14,9 @@ fn draw_scene(sun: Vec2, time: float) {
     for i in 0..32 {
         let t = i as float / 31.;
         let color = Color::rgb(0.5, 0.25, 0.12).lerp(Color::rgb(0.03, 0.05, 0.15), t);
-        DrawQuad::new(rect2(0., i as float * 9. / 32., 16., 9. / 32. + 0.01), color).draw();
+        rect2(0., i as float * 9. / 32., 16., 9. / 32. + 0.01).with(color).draw();
     }
-    DrawCircle::new(sun, 0.8, Color::rgb(1., 0.95, 0.8)).draw();
+    DrawCircle::new(sun, 0.8).with(Color::rgb(1., 0.95, 0.8)).draw();
 
     let dark = Color::rgb(0.01, 0.01, 0.02);
     let hub = vec2(8., 4.5);
@@ -25,13 +25,13 @@ fn draw_scene(sun: Vec2, time: float) {
         let tip = hub + (i as float / 4. + time * 0.05).turn().to_vec2(3.2);
         Segment2::new(hub, tip).draw();
     }
-    DrawQuad::new(rect2(7.8, 0., 0.4, 4.5), dark).draw();
+    rect2(7.8, 0., 0.4, 4.5).with(dark).draw();
     for i in 0..9 {
         let x = i as float * 2. + 0.5;
-        DrawCircle::new(vec2(x, 1.8 + (i % 3) as float * 0.4), 0.9, dark).draw();
+        DrawCircle::new(vec2(x, 1.8 + (i % 3) as float * 0.4), 0.9).with(dark).draw();
     }
-    DrawEllipse::new(vec2(4., 0.), vec2(7., 1.6), dark).draw();
-    DrawEllipse::new(vec2(13., 0.), vec2(6., 1.2), dark).draw();
+    DrawEllipse::new(vec2(4., 0.), vec2(7., 1.6)).with(dark).draw();
+    DrawEllipse::new(vec2(13., 0.), vec2(6., 1.2)).with(dark).draw();
 }
 
 #[hexga_engine::main]
@@ -56,7 +56,7 @@ async fn main() {
         });
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         let rect = focused.expected;
 
         // The sun in the uv of the scene: 0 at the top.
@@ -66,7 +66,7 @@ async fn main() {
             false => LightRays { center: vec2(center.x, 1. - center.y), length, threshold: 0.8, strength: 1., color: Color::rgb(1., 0.85, 0.6), ..___() },
         };
         Draw.set_effects(rays);
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+        rect.with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Light rays: length {length:.2} | mouse: the sun, scroll: length, Space: without"));
     }
 }

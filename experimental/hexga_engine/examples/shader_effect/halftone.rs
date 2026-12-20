@@ -11,18 +11,18 @@ use hexga_engine::prelude::*;
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
     let world = rect2(0., 0., 16., 9.);
     let _focus = Draw.focus(world);
-    DrawQuad::new(world, Color::WHITE).with_texture(rock).draw();
+    world.with_texture(rock).draw();
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
-        DrawCircle::new(pos, 0.6, hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
     }
     for i in 0..64 {
         let t = i as float / 63.;
-        DrawQuad::new(rect2(i as float / 4., 0., 0.26, 1.), Color::rgb(t * t, t * t, t * t)).draw();
+        rect2(i as float / 4., 0., 0.26, 1.).with(Color::rgb(t * t, t * t, t * t)).draw();
     }
     let size = guard.size().to_float();
-    DrawQuad::new(Rect2::new_centered(vec2(8., 4.8), vec2(4. * size.x / size.y, 4.)), Color::WHITE).with_texture(guard).draw();
+    (Rect2::new_centered(vec2(8., 4.8), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
 }
 
 #[hexga_engine::main]
@@ -44,7 +44,7 @@ async fn main() {
         black ^= Input.is_pressed(MouseButton::Left);
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let size = if Input.is_mouse_inside() { 4. + mouse.x.clamp(0., 1.) * 20. } else { 8. };
@@ -56,7 +56,7 @@ async fn main() {
             false => Halftone { size, angle: degree.degree(), paper: Color::rgb(0.95, 0.92, 0.85), ink, strength: 1. },
         };
         Draw.set_effects(halftone);
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+        rect.with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Halftone: dots of {size:.0} pixels at {degree:.0}° | mouse x: size, scroll: angle, click: ink, Space: without"));
     }
 }

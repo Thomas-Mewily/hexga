@@ -18,7 +18,35 @@ thread_local! {
     static BATCH: RefCell<Option<GraphicsGuard>> = const { RefCell::new(None) };
 }
 
+/// Scoped stacks: the guard holds `Draw` itself (no borrow), so `let _red = Draw.scope_color(Color::RED);` lives until
+/// the end of the block.
 impl Draw {
+    /// Pushes a color until the guard is dropped. With a function instead: [`SetDrawColor::with_color`].
+    ///
+    /// ```ignore
+    /// {
+    ///     let _red = Draw.scope_color(Color::RED);
+    ///     Draw.circle(vec2(0., 0.), 0.5); // red
+    /// } // popped here
+    /// ```
+    #[must_use = "the color is popped when the guard is dropped"]
+    pub fn scope_color(self, color: Color) -> StackScope<Draw, Draw, Color> {
+        StackScope::new(self, color)
+    }
+    /// Pushes a thickness until the guard is dropped.
+    #[must_use = "the thickness is popped when the guard is dropped"]
+    pub fn scope_thickness(self, thickness: float) -> StackScope<Draw, Draw, LineThickness> {
+        StackScope::new(self, LineThickness(thickness))
+    }
+    /// Pushes a value of any stack (a matrix, a sampler, a font...) until the guard is dropped.
+    #[must_use = "the value is popped when the guard is dropped"]
+    pub fn scope_push<T>(self, value: T) -> StackScope<Draw, Draw, T>
+    where
+        Graphics: Push<T> + Pop<T>,
+    {
+        StackScope::new(self, value)
+    }
+
     /// Draws a value using the current immediate renderer, in a [`Self::batch`]: the graphics are locked once.
     pub fn draw<D: Drawable + ?Sized>(&mut self, drawable: &D) {
         self.batch(|draw| drawable.draw_in(draw));
@@ -31,7 +59,7 @@ impl Draw {
     /// ```ignore
     /// Draw.batch(|draw| {
     ///     for bunny in &bunnies {
-    ///         draw.quad(DrawQuad::new(bunny.rect, bunny.color).with_texture(&texture));
+    ///         bunny.rect.with(&texture).with(bunny.color).draw_in(draw);
     ///     }
     /// });
     /// ```
@@ -63,7 +91,7 @@ impl Draw {
     }
 }
 
-impl SingletonEmptyStruct for Draw {
+impl SingletonIsInit for Draw {
     fn is_init() -> bool {
         // Locked by this thread when it is in a batch.
         BATCH.with_borrow(Option::is_some) || GRAPHICS.try_get_mut().is_ok()
@@ -430,5 +458,21 @@ impl SetRenderState for Draw {
             g.set_cull_mode(mode);
         });
         self
+    }
+}
+
+/// Pushes a value of a stack (a color, a matrix, a [`LineThickness`]...) for the scope:
+/// `Draw.scope_with(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5))`, or with a guard: [`Draw::scope_push`].
+impl<T: Clone> hexga_profiler::traits::ScopeWith<T> for Draw
+where
+    Graphics: Push<T> + Pop<T>,
+{
+    type Guard<'a>
+        = StackScope<Draw, Draw, T>
+    where
+        Self: 'a;
+
+    fn scope_guard_with(&mut self, value: &T) -> Self::Guard<'_> {
+        StackScope::new(Draw, value.clone())
     }
 }

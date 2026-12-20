@@ -50,7 +50,7 @@ fn stroke_polygon<R: Drawer>(points: &[Vec2], thickness: float, color: Color, dr
     let nb = corners.len();
     if nb < 3 {
         if let [from, to] = corners[..] {
-            DrawLine::new(from, to, color).with_thickness(thickness).draw_in(drawer);
+            DrawLine::new(from, to).with_thickness(thickness).with(color).draw_in(drawer);
         }
         return;
     }
@@ -147,9 +147,9 @@ macro_rules! impl_line {
                 float: CastFrom<T>,
             {
                 fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-                    let (color, thickness) = (drawer.color(), drawer.thickness());
+                    let thickness = drawer.thickness();
                     if let Some(segment) = drawn_segment(to_line_range2(*self), thickness, drawer) {
-                        DrawLine::from_segment(segment, color).with_thickness(thickness).draw_in(drawer);
+                        DrawLine::from_segment(segment).with_thickness(thickness).draw_in(drawer);
                     }
                 }
             }
@@ -201,7 +201,7 @@ where
     float: CastFrom<T>,
 {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        fill_polygon(&self.outline(), drawer.color(), drawer);
+        Rect2::new(to_vec2(self.pos), to_vec2(self.size)).draw_textured_in(&DrawTextures::default(), drawer);
     }
 }
 /// Filled with the current color.
@@ -213,7 +213,7 @@ where
     float: CastFrom<T>,
 {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        DrawCircle::new(to_vec2(self.value), float::cast_from(self.radius), drawer.color()).draw_in(drawer);
+        DrawCircle::new(to_vec2(self.value), float::cast_from(self.radius)).draw_in(drawer);
     }
 }
 /// Filled with the current color.
@@ -225,7 +225,7 @@ where
     float: CastFrom<T>,
 {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        DrawEllipse::new(to_vec2(self.value), to_vec2(self.radius), drawer.color()).draw_in(drawer);
+        DrawEllipse::new(to_vec2(self.value), to_vec2(self.radius)).draw_in(drawer);
     }
 }
 /// An [`Edge`] is a line with the current thickness, a [`Triangle`] or any convex polygon is filled, with the current color.
@@ -310,7 +310,7 @@ where
     }
 }
 fn ellipse_outline(center: Vec2, radius: Vec2) -> Vec<Vec2> {
-    let segments = DrawEllipse::DEFAULT_SEGMENTS;
+    let segments = DrawEllipse::<float>::DEFAULT_SEGMENTS;
     (0..segments)
         .map(|i| {
             let angle = std::f64::consts::TAU as float * (i as float / segments as float);

@@ -4,6 +4,8 @@
 //! splits a draw call. Each one is also a stack: see [`ColorStackExtension`], [`LineThicknessStackExtension`].
 
 use super::*;
+use std::borrow::BorrowMut;
+use std::marker::PhantomData;
 
 /// The thickness of the next lines, in the unit of the current matrix.
 ///
@@ -99,8 +101,88 @@ pub trait ColorStackPop: Pop<Color> {
 }
 impl<T> ColorStackPop for T where T: Pop<Color> {}
 
-pub trait ColorStackExtension: ColorStackPush + ColorStackDup + ColorStackPop {}
-impl<T> ColorStackExtension for T where T: ColorStackPush + ColorStackDup + ColorStackPop {}
+/// The scoped version of [`ColorStackPush::push_color`]: the color is popped when the guard is dropped.
+///
+/// ```ignore
+/// {
+///     let _red = Draw.scope_color(Color::RED);
+///     Draw.circle(vec2(0., 0.), 0.5); // red
+/// } // popped here
+/// ```
+/// With a function instead of a guard: [`SetDrawColor::with_color`].
+pub trait ColorStackScope: Push<Color> + Pop<Color> + Sized {
+    #[must_use = "the color is popped when the guard is dropped"]
+    fn scope_color(&mut self, color: Color) -> StackScope<&mut Self, Self, Color> {
+        self.scope_push(color)
+    }
+}
+impl<T> ColorStackScope for T where T: Push<Color> + Pop<Color> {}
+
+pub trait ColorStackExtension: ColorStackPush + ColorStackDup + ColorStackPop + ColorStackScope {}
+impl<T> ColorStackExtension for T where T: ColorStackPush + ColorStackDup + ColorStackPop + ColorStackScope {}
+
+/// A value pushed on a stack of a drawer, popped when dropped. It derefs to the drawer, to draw with it.
+///
+/// `H` is how the drawer is held: `&mut D`, or the drawer itself for a singleton like `Draw`.
+pub struct StackScope<H, D, T>
+where
+    H: BorrowMut<D>,
+    D: Pop<T>,
+{
+    drawer: H,
+    phantom: PhantomData<(fn() -> D, fn() -> T)>,
+}
+impl<H, D, T> StackScope<H, D, T>
+where
+    H: BorrowMut<D>,
+    D: Pop<T> + Push<T>,
+{
+    /// Pushes `value` on the stack of `drawer`, until the guard is dropped.
+    pub fn new(mut drawer: H, value: T) -> Self {
+        Push::<T>::push(drawer.borrow_mut(), value);
+        Self { drawer, phantom: PhantomData }
+    }
+}
+impl<H, D, T> Drop for StackScope<H, D, T>
+where
+    H: BorrowMut<D>,
+    D: Pop<T>,
+{
+    fn drop(&mut self) {
+        Pop::<T>::pop(self.drawer.borrow_mut());
+    }
+}
+impl<H, D, T> std::ops::Deref for StackScope<H, D, T>
+where
+    H: BorrowMut<D>,
+    D: Pop<T>,
+{
+    type Target = D;
+    fn deref(&self) -> &D {
+        self.drawer.borrow()
+    }
+}
+impl<H, D, T> std::ops::DerefMut for StackScope<H, D, T>
+where
+    H: BorrowMut<D>,
+    D: Pop<T>,
+{
+    fn deref_mut(&mut self) -> &mut D {
+        self.drawer.borrow_mut()
+    }
+}
+
+/// Pushes a value of any stack (a color, a matrix, a [`LineThickness`], a sampler...) until the guard is dropped.
+pub trait StackScopeExt: Sized {
+    #[must_use = "the value is popped when the guard is dropped"]
+    fn scope_push<T>(&mut self, value: T) -> StackScope<&mut Self, Self, T>
+    where
+        Self: Push<T> + Pop<T>,
+    {
+        StackScope::new(self, value)
+    }
+}
+impl<D> StackScopeExt for D {}
 
 pub trait LineThicknessStackPush<F: Float = float>: Push<LineThickness<F>> {
     fn push_thickness(&mut self, thickness: F) -> Self::Output {
@@ -122,6 +204,15 @@ pub trait LineThicknessStackPop<F: Float = float>: Pop<LineThickness<F>> {
     }
 }
 impl<T, F: Float> LineThicknessStackPop<F> for T where T: Pop<LineThickness<F>> {}
+
+/// The scoped version of [`LineThicknessStackPush::push_thickness`]: popped when the guard is dropped.
+pub trait LineThicknessStackScope<F: Float = float>: Push<LineThickness<F>> + Pop<LineThickness<F>> + Sized {
+    #[must_use = "the thickness is popped when the guard is dropped"]
+    fn scope_thickness(&mut self, thickness: F) -> StackScope<&mut Self, Self, LineThickness<F>> {
+        self.scope_push(LineThickness(thickness))
+    }
+}
+impl<T, F: Float> LineThicknessStackScope<F> for T where T: Push<LineThickness<F>> + Pop<LineThickness<F>> {}
 
 pub trait LineThicknessStackExtension<F: Float = float>: LineThicknessStackPush<F> + LineThicknessStackDup<F> + LineThicknessStackPop<F> {}
 impl<T, F: Float> LineThicknessStackExtension<F> for T where T: LineThicknessStackPush<F> + LineThicknessStackDup<F> + LineThicknessStackPop<F> {}
@@ -153,12 +244,12 @@ pub trait SamplerStackExtension: SamplerStackPush + SamplerStackDup + SamplerSta
 impl<T> SamplerStackExtension for T where T: SamplerStackPush + SamplerStackDup + SamplerStackPop {}
 
 pub mod prelude {
-    pub use super::LineThickness;
+    pub use super::{LineThickness, StackScope};
     pub use super::traits::*;
 }
 pub mod traits {
     pub use super::{
-        ColorStackDup, ColorStackExtension, ColorStackPop, ColorStackPush, DrawStyle, GetDrawColor, GetLineThickness, LineThicknessStackDup,
+        ColorStackDup, ColorStackExtension, ColorStackPop, ColorStackPush, ColorStackScope, LineThicknessStackScope, StackScopeExt, DrawStyle, GetDrawColor, GetLineThickness, LineThicknessStackDup,
         LineThicknessStackExtension, LineThicknessStackPop, LineThicknessStackPush, SamplerStackDup, SamplerStackExtension, SamplerStackPop,
         SamplerStackPush, SetDrawColor, SetLineThickness,
     };

@@ -13,7 +13,7 @@ impl<R: MeshRenderer + MeshExtendTextured + DrawStackExt> Drawer for R {}
 /// Something that draws itself with an immediate renderer.
 ///
 /// ```ignore
-/// DrawCircle::new(vec2(0., 0.), 0.5, Color::RED).with_segments(48).draw();
+/// DrawCircle::new(vec2(0., 0.), 0.5).with_segments(48).with(Color::RED).draw();
 /// ```
 pub trait Drawable {
     /// Draws with any renderer: `Draw` (in `hexga_engine`), an `ImmediateRenderBuilder`...

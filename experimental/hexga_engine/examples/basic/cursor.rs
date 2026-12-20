@@ -103,13 +103,13 @@ async fn main() {
             } else {
                 Color::rgb(0.2, 0.2, 0.2)
             };
-            Draw.quad(DrawQuad::new(Rect2::new(bottom_left + margin, cell_size - margin * 2.0), color));
+            Rect2::new(bottom_left + margin, cell_size - margin * 2.0).with(color).draw();
 
             // Its image, centered, at the size of the cursors (in pixels, like the system draws them)
             if let Some(sprite) = &sprites[i] {
                 let size = sprite.size().to_float() * CurrentCursor.scale() * 2.0 / window.max(Vec2::ONE);
                 let center = bottom_left + cell_size / 2.0;
-                Draw.quad(DrawQuad::new(Rect2::new(center - size / 2.0, size), Color::WHITE).with_texture(sprite));
+                Rect2::new(center - size / 2.0, size).with_texture(sprite).draw();
             }
         }
 
@@ -117,7 +117,7 @@ async fn main() {
         if let Some(start) = scroll_start {
             let center = vec2(start.x / window.x.max(1.0) * 2.0 - 1.0, 1.0 - start.y / window.y.max(1.0) * 2.0);
             let radius = vec2(10.0 / window.x.max(1.0), 10.0 / window.y.max(1.0));
-            Draw.ellipse(DrawEllipse::new(center, radius, Color::WHITE));
+            Draw.ellipse(center, radius);
         }
     }
 }

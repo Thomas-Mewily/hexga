@@ -173,7 +173,7 @@ fn draw_frame(frame: &TextureRegion, rect: Rect2, mirrored: bool) {
         uv.pos.x += uv.size.x;
         uv.size.x = -uv.size.x;
     }
-    Draw.quad(DrawQuad::new(rect, Color::WHITE).with_texture_region(frame).with_uv(uv));
+    rect.with_texture(DrawTexture::from_texture(&frame).with_uv(uv)).draw();
 }
 
 #[hexga_engine::main]
@@ -232,8 +232,8 @@ async fn main() {
 
         // The sky, and the ground under Larry.
         let ground = -0.35;
-        Draw.quad(DrawQuad::new(Rect2::new(vec2(-1., -1.), vec2(2., 2.)), Color::rgb(0.45, 0.65, 0.85)));
-        Draw.quad(DrawQuad::new(Rect2::new(vec2(-1., -1.), vec2(2., 1. + ground)), Color::rgb(0.35, 0.25, 0.2)));
+        Rect2::new(vec2(-1., -1.), vec2(2., 2.)).with(Color::rgb(0.45, 0.65, 0.85)).draw();
+        (Rect2::new(vec2(-1., -1.), vec2(2., 1. + ground))).with(Color::rgb(0.35, 0.25, 0.2)).draw();
         let pixel = vec2(2. * scale / window.x.max(1.), 2. * scale / window.y.max(1.));
         let feet = vec2(player.pos.x.round() * pixel.x, ground + player.pos.y.round() * pixel.y);
         if let Some(value) = larry.value() {
@@ -249,7 +249,7 @@ async fn main() {
             let x = (index as float - (count - 1.) / 2.) * cell;
             let rect = pixel_rect(vec2(x, -0.9), Vec2::splat(FRAME * small), window);
             if *preview_name == name {
-                Draw.quad(DrawQuad::new(rect, Color::rgb(0.55, 0.42, 0.34)));
+                rect.with(Color::rgb(0.55, 0.42, 0.34)).draw();
             }
             if let Some(value) = preview.value() {
                 draw_frame(&value, rect, false);

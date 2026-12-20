@@ -11,7 +11,7 @@ impl Debug for CurrentWindow {
     }
 }
 
-impl SingletonEmptyStruct for CurrentWindow {
+impl SingletonIsInit for CurrentWindow {
     fn is_init() -> bool {
         WINDOW.try_get_mut().is_ok()
     }

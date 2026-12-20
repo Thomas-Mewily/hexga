@@ -27,20 +27,20 @@ async fn main() {
             for x in 0..16 {
                 for y in 0..9 {
                     let color = if (x + y) % 2 == 0 { Color::rgb(0.08, 0.15, 0.3) } else { Color::rgb(0.02, 0.04, 0.1) };
-                    DrawQuad::new(rect2(x as float, y as float, 1., 1.), color).draw();
+                    rect2(x as float, y as float, 1., 1.).with(color).draw();
                 }
             }
             let center = vec2(8., 4.5) + (time * 0.15).turn().to_vec2(2.);
-            DrawCircle::new(center, 1.4, Color::rgb(1., 0.3, 0.05)).draw();
-            DrawCircle::new(vec2(5., 5.), 0.7, Color::rgb(0.1, 0.8, 1.)).draw();
-            DrawQuad::new(rect2(6., 1.5, 4., 6.), Color::WHITE).with_texture(&guard).draw();
+            DrawCircle::new(center, 1.4).with(Color::rgb(1., 0.3, 0.05)).draw();
+            DrawCircle::new(vec2(5., 5.), 0.7).with(Color::rgb(0.1, 0.8, 1.)).draw();
+            rect2(6., 1.5, 4., 6.).with_texture(&guard).draw();
         });
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
         let center = vec2(8., 4.5);
         let distance = (focused.pixel_to_world(Input.mouse_pos()) - center).length();
         let radius = ((distance - 0.75) / (center.length() - 0.75)).clamp(0., 1.);
-        let quad = DrawQuad::new(focused.got, Color::WHITE).with_texture(Texture::from(&scene));
+        let quad = focused.got.with_texture(Texture::from(&scene));
         Draw.set_effects(Blur::new(radius));
         quad.draw();
         CurrentWindow.set_title(format!("Blur radius: {radius:.2} | move the mouse"));

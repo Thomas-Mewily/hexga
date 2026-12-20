@@ -132,7 +132,7 @@ impl Drawable for DashedLine {
         let center = length * self.center;
         let dashes = self.dashes(min - center, max - center).unwrap_or_else(|| vec![(min - center, max - center)]);
         for (start, end) in dashes {
-            DrawLine::new(from + direction * (center + start), from + direction * (center + end), color).with_thickness(thickness).draw_in(drawer);
+            DrawLine::new(from + direction * (center + start), from + direction * (center + end)).with_thickness(thickness).with(color).draw_in(drawer);
         }
     }
 }

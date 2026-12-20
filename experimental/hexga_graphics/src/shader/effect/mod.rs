@@ -10,7 +10,7 @@
 //! Draw.push_shader(ColorShift { hue: 120.degree(), ..___() });
 //! // The texture of a scene drawn on a render target, darker on its edges.
 //! Draw.set_effects(Vignette { strength: 0.8, ..___() });
-//! DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+//! rect.with(Texture::from(&scene)).draw();
 //! ```
 
 use super::*;

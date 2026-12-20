@@ -90,7 +90,7 @@ async fn main() {
         for crab in &mut rustaceanes {
             crab.step(dt, half_size);
             let bounds = Rect2::new(crab.position - half_size, sprite_size);
-            Draw.quad(DrawQuad::new(bounds, crab.color).with_texture(&ferris));
+            bounds.with_texture(&ferris).with(crab.color).draw();
         }
     }
 }

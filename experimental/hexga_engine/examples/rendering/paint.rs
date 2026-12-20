@@ -123,8 +123,8 @@ impl ColorWheel {
         // Where the current color is.
         let direction = vec2((hue * TAU).cos(), (hue * TAU).sin());
         let marker = center + direction * radius * saturation;
-        Draw.ellipse(DrawEllipse::new(marker, radius * 0.1, Color::BLACK));
-        Draw.ellipse(DrawEllipse::new(marker, radius * 0.07, Color::WHITE));
+        DrawEllipse::new(marker, radius * 0.1).with(Color::BLACK).draw();
+        Draw.ellipse(marker, radius * 0.07);
     }
 }
 
@@ -230,11 +230,11 @@ async fn main() {
         // The world: the canvas on a dark table, and the brush under the cursor.
         Draw.set_camera(view.camera(window));
         Draw.set_blend_mode(BlendMode::Alpha);
-        Draw.quad(DrawQuad::new(Rect2::new(vec2(-1e5, -1e5), vec2(2e5, 2e5)), rgb(0.12, 0.12, 0.14)));
+        Rect2::new(vec2(-1e5, -1e5), vec2(2e5, 2e5)).with(rgb(0.12, 0.12, 0.14)).draw();
         Draw.draw(&canvas);
         if Input.is_mouse_inside() && !wheel.contains(mouse) {
             let rect = brush_rect(cell_of(mouse));
-            Draw.quad(DrawQuad::new(Rect2::new(rect.pos.to_float(), rect.size.to_float()), rgba(r, g, b, 0.5)));
+            Rect2::new(rect.pos.to_float(), rect.size.to_float()).with(rgba(r, g, b, 0.5)).draw();
         }
 
         // The interface: in the window, whatever the camera.

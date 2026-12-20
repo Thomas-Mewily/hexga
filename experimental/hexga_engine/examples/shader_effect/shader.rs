@@ -40,19 +40,19 @@ async fn main() {
     loop {
         AppLoop.next_frame().await;
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::rgb(0.004, 0.005, 0.01)).draw();
+        focused.got.with(Color::rgb(0.004, 0.005, 0.01)).draw();
 
         // The uv of the quad goes from 0 (its top left corner) to 1: so does the mouse.
         let left = rect2(0.5, 0.5, 7., 8.);
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - left.pos) / left.size;
         let params = [gvec4(mouse.x as Gfloat, 1. - mouse.y as Gfloat, 0., 0.), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, gvec4(1.6, 0., 0., 0.), gvec4(0.1, 0., 0., 0.)];
-        Draw.with_shader(plasma.clone(), params, |pen| pen.quad(DrawQuad::new(left, Color::WHITE)));
+        Draw.with_shader(plasma.clone(), params, |pen| pen.quad(left));
 
         // The same with the shader stack: pushed before the quad, popped after it.
         let size = ferris.size().to_float();
         let width = 7.;
         let right = Rect2::new(vec2(8.5, 4.5 - width * size.y / size.x / 2.), vec2(width, width * size.y / size.x));
         let shader = ShaderState::from(wave.clone());
-        Draw.shader_fn(shader, || DrawQuad::new(right, Color::WHITE).with_texture(&ferris).draw());
+        Draw.shader_fn(shader, || right.with_texture(&ferris).draw());
     }
 }

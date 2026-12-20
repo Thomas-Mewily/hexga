@@ -80,7 +80,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{SingletonEmptyStruct, SingletonOnceable, SingletonOptionable};
+    pub use super::{SingletonIsInit, SingletonOnceable, SingletonOptionable};
 }
 
 /// Single interface for every singleton type.
@@ -251,7 +251,7 @@ pub trait SingletonOnceable<T>: Guarded<T> {
 /// A trait for singletons that exist as a zero-sized type (ZST).
 ///
 /// It is typically implemented for empty structs that delegate to a real static singleton instance.
-pub trait SingletonEmptyStruct: Copy {
+pub trait SingletonIsInit: Copy {
     fn is_init() -> bool;
     fn is_not_init() -> bool {
         !Self::is_init()

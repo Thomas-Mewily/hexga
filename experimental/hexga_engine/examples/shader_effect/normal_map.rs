@@ -38,15 +38,16 @@ impl Scene {
     /// `size` and `light` are in pixels of the window, also when drawn on a smaller target.
     fn draw(&self, size: Vec2, light: Vec2) {
         // Each texture has its own uv: the rock is 800 pixels wide, the bumps 500, and the last one covers the scene once.
-        let quad = DrawQuad::new(Rect2::NDC, Color::WHITE)
-            .with_texture_at(0, &self.rock)
-            .with_texture_at(1, &self.normal_map)
-            .with_uv_at(0, Rect2::new(Vec2::ZERO, size / 800.))
-            .with_uv_at(1, Rect2::new(Vec2::ZERO, size / 500.));
+        let quad = Rect2::NDC.with_textures([
+            DrawTexture::new(&self.rock).with_uv(Rect2::new(Vec2::ZERO, size / 800.)),
+            DrawTexture::new(&self.normal_map).with_uv(Rect2::new(Vec2::ZERO, size / 500.)),
+            DrawTexture::NONE,
+            DrawTexture::NONE,
+        ]);
 
         let params = [gvec4(light.x, light.y, 120., 0.), gvec4(size.x, size.y, 0., 0.), gvec4(1., 0.85, 0.6, 0.), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO];
         Draw.with_sampler(Sampler::LINEAR.with_address(SamplerAddress::Repeat), |pen| {
-            pen.with_shader(self.shader.clone(), params, |pen| pen.quad(quad));
+            pen.with_shader(self.shader.clone(), params, |pen| quad.draw_in(pen));
         });
     }
 }
@@ -75,9 +76,9 @@ async fn main() {
         let pixel = vec2(2. / size.x, 2. / size.y);
         let corner = Rect2::new(vec2(1., -1.) + vec2(-220., 20.) * pixel, vec2(200., 200.) * pixel);
         let frame = Rect2::new(corner.pos - pixel * 3., corner.size + pixel * 6.);
-        Draw.quad(DrawQuad::new(frame, Color::BLACK));
+        frame.with(Color::BLACK).draw();
         Draw.with_sampler(Sampler::NEAREST, |pen| {
-            pen.quad(DrawQuad::new(corner, Color::WHITE).with_texture(Texture::from(&minimap)));
+            corner.with_texture(Texture::from(&minimap)).draw_in(pen);
         });
     }
 }

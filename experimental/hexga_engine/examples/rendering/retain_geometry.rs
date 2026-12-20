@@ -9,9 +9,9 @@ use hexga_engine::prelude::*;
 #[hexga_engine::main]
 async fn main() {
     let mesh = Draw.capture_mesh(|pen| {
-        pen.circle(DrawCircle::new(vec2(0., 0.), 0.22, Color::BLUE).with_segments(48));
-        pen.quad(DrawQuad::new(Rect2::new(vec2(-0.11, -0.11), vec2(0.22, 0.22)), Color::YELLOW));
-        pen.line(DrawLine::new(vec2(-0.17, -0.17), vec2(0.17, 0.17), Color::WHITE).with_thickness(0.025));
+        DrawCircle::new(vec2(0., 0.), 0.22).with_segments(48).with(Color::BLUE).draw_in(pen);
+        Rect2::new(vec2(-0.11, -0.11), vec2(0.22, 0.22)).with(Color::YELLOW).draw_in(pen);
+        DrawLine::new(vec2(-0.17, -0.17), vec2(0.17, 0.17)).with_thickness(0.025).with(Color::WHITE).draw_in(pen);
     });
 
     let mut time: float = 0.;

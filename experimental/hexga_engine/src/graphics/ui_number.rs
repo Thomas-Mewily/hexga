@@ -24,7 +24,7 @@ impl Draw {
 /// ```ignore
 /// // A square of 5% of the monitor, wherever the camera looks at.
 /// let size = VecUi::splat(UiNumber::monitor_min(0.05));
-/// Draw.quad(DrawQuad::new(Rect2::new(pos, size.to_world()), Color::RED));
+/// Rect2::new(pos, size.to_world()).with(Color::RED).draw();
 /// ```
 pub trait UiConvertExt: UiConvert {
     /// In the unit of the current world.

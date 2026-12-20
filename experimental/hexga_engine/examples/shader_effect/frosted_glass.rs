@@ -11,11 +11,11 @@ use hexga_engine::prelude::*;
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
     let world = rect2(0., 0., 16., 9.);
     let _focus = Draw.focus(world);
-    DrawQuad::new(world, Color::WHITE).with_texture(rock).draw();
+    world.with_texture(rock).draw();
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(1.) * vec2(6., 3.2);
-        DrawCircle::new(pos, 0.8, hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.8).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
     }
     Draw.set_color(Color::WHITE).set_thickness(0.08);
     for i in 0..6 {
@@ -23,7 +23,7 @@ fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
         Segment2::new(vec2(x, 0.5), vec2(x + 1.5, 8.5)).draw();
     }
     let size = guard.size().to_float();
-    DrawQuad::new(Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.)), Color::WHITE).with_texture(guard).draw();
+    (Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
 }
 
 #[hexga_engine::main]
@@ -45,9 +45,9 @@ async fn main() {
         frost ^= Input.is_pressed(MouseButton::Left);
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         let rect = focused.expected;
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+        rect.with_texture(Texture::from(&scene)).draw();
 
         // The panel, and the part of the scene behind it, in the uv of the scene: 0 at the top.
         let center = if Input.is_mouse_inside() { focused.pixel_to_world(Input.mouse_pos()) } else { vec2(8., 4.5) + (time * 0.1).turn().to_vec2(2.) };
@@ -57,7 +57,7 @@ async fn main() {
             panel.size / rect.size,
         );
         let glass = FrostedGlass { blur, distortion: if frost { 3. } else { 0. }, size: 2., tint: Color::rgba(0.8, 0.9, 1., 0.15) };
-        Draw.shader_fn(glass, || DrawQuad::new(panel, Color::WHITE).with_texture(Texture::from(&scene)).with_uv(uv).draw());
+        Draw.shader_fn(glass, || panel.with_texture(DrawTexture::new(Texture::from(&scene)).with_uv(uv)).draw());
         DrawOutline::new(panel).with_color(Color::rgba(1., 1., 1., 0.6)).with_thickness(0.04).draw();
         CurrentWindow.set_title(format!("Frosted glass: blur {blur} | mouse: the panel, scroll: blur, click: frost"));
     }

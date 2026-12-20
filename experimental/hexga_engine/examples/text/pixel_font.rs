@@ -13,7 +13,7 @@ fn draw_box(rect: Rect2, thickness: float, color: Color) {
     let (min, max) = (rect.pos, rect.pos + rect.size);
     let corners = [min, vec2(max.x, min.y), max, vec2(min.x, max.y)];
     for i in 0..4 {
-        Draw.line(DrawLine::new(corners[i], corners[(i + 1) % 4], color).with_thickness(thickness));
+        DrawLine::new(corners[i], corners[(i + 1) % 4]).with_thickness(thickness).with(color).draw();
     }
 }
 

@@ -12,7 +12,7 @@ fn triangle(points: [Vec3; 3], color: Color) {
 }
 
 fn panel(x: float, y: float) {
-    Draw.quad(DrawQuad::new(Rect2::new(vec2(x, y), vec2(0.75, 0.5)), rgb(0.08, 0.08, 0.12)));
+    Rect2::new(vec2(x, y), vec2(0.75, 0.5)).with(rgb(0.08, 0.08, 0.12)).draw();
 }
 
 #[hexga_engine::main]
@@ -31,9 +31,9 @@ async fn main() {
         // The same translucent red quad is blended over a blue quad in each panel.
         for (x, blend) in [(-0.85, BlendMode::Alpha), (0.1, BlendMode::Additive)] {
             Draw.set_blend_mode(BlendMode::Opaque);
-            Draw.quad(DrawQuad::new(Rect2::new(vec2(x + 0.12, 0.43), vec2(0.4, 0.3)), Color::BLUE));
+            Rect2::new(vec2(x + 0.12, 0.43), vec2(0.4, 0.3)).with(Color::BLUE).draw();
             Draw.set_blend_mode(blend);
-            Draw.quad(DrawQuad::new(Rect2::new(vec2(x + 0.25, 0.48), vec2(0.4, 0.3)), rgba(1.0, 0.0, 0.0, 0.5)));
+            Rect2::new(vec2(x + 0.25, 0.48), vec2(0.4, 0.3)).with(rgba(1.0, 0.0, 0.0, 0.5)).draw();
         }
 
         // Near red goes first. The blue triangle is farther away but submitted later.

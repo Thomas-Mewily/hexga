@@ -15,14 +15,14 @@ fn draw_scene(guard: &Texture) {
     for x in 0..32 {
         for y in 0..18 {
             let color = if (x + y) % 2 == 0 { Color::rgb(0.02, 0.05, 0.12) } else { Color::rgb(0.08, 0.12, 0.25) };
-            DrawQuad::new(rect2(x as float / 2., y as float / 2., 0.5, 0.5), color).draw();
+            rect2(x as float / 2., y as float / 2., 0.5, 0.5).with(color).draw();
         }
     }
     for i in 1..6 {
         DrawOutline::new(Circle::new(vec2(8., 4.5), i as float * 1.5)).with_color(Color::rgb(0.6, 0.3, 0.)).with_thickness(0.08).draw();
     }
     let size = guard.size().to_float();
-    DrawQuad::new(Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.)), Color::WHITE).with_texture(guard).draw();
+    (Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
 }
 
 /// How long a wave lasts, in seconds.
@@ -68,7 +68,7 @@ async fn main() {
         let time = TimeOf::<f64>::since_launch().secs() as float;
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         if Input.is_pressed(MouseButton::Left) {
@@ -92,12 +92,12 @@ async fn main() {
                     // The world of the scene: 16 by 9, like the target, so it fills it.
                     let world = rect2(0., 0., 16., 9.);
                     let _focus = Draw.focus(world);
-                    Draw.shader_fn(wave.effect(time), || DrawQuad::new(world, Color::WHITE).with_texture(bent).draw());
+                    Draw.shader_fn(wave.effect(time), || world.with_texture(bent).draw());
                 });
                 bent = Texture::from(target);
             }
         }
-        DrawQuad::new(rect, Color::WHITE).with_texture(bent).draw();
+        rect.with_texture(bent).draw();
         CurrentWindow.set_title(format!("Shockwave: {} waves | click: a wave, Space: without", waves.len()));
     }
 }

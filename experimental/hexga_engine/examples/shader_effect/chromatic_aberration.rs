@@ -11,7 +11,7 @@ use hexga_engine::prelude::*;
 fn draw_scene(guard: &Texture, time: float) {
     let world = rect2(0., 0., 16., 9.);
     let _focus = Draw.focus(world);
-    DrawQuad::new(world, Color::rgb(0.01, 0.01, 0.02)).draw();
+    world.with(Color::rgb(0.01, 0.01, 0.02)).draw();
     Draw.set_color(Color::rgb(0.6, 0.6, 0.6)).set_thickness(0.04);
     for x in 1..16 {
         Segment2::new(vec2(x as float, 0.), vec2(x as float, 9.)).draw();
@@ -23,7 +23,7 @@ fn draw_scene(guard: &Texture, time: float) {
         DrawOutline::new(Circle::new(vec2(8., 4.5), i as float * 1.3 + (time * 2.).sin() * 0.1)).with_color(Color::WHITE).with_thickness(0.1).draw();
     }
     let size = guard.size().to_float();
-    DrawQuad::new(Rect2::new_centered(vec2(8., 4.5), vec2(3. * size.x / size.y, 3.)), Color::WHITE).with_texture(guard).draw();
+    (Rect2::new_centered(vec2(8., 4.5), vec2(3. * size.x / size.y, 3.))).with_texture(guard).draw();
 }
 
 #[hexga_engine::main]
@@ -48,7 +48,7 @@ async fn main() {
         hit = (hit - dt * 2.).max(0.);
 
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::BLACK).draw();
+        focused.got.with(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let center = if Input.is_mouse_inside() { vec2(mouse.x, 1. - mouse.y) } else { vec2(0.5, 0.5) };
@@ -59,7 +59,7 @@ async fn main() {
             false => ChromaticAberration { center, strength },
         };
         Draw.set_effects(aberration);
-        DrawQuad::new(rect, Color::WHITE).with_texture(Texture::from(&scene)).draw();
+        rect.with_texture(Texture::from(&scene)).draw();
         CurrentWindow.set_title(format!("Chromatic aberration: strength {strength:.3} | mouse: center, click: hit, Space: without"));
     }
 }

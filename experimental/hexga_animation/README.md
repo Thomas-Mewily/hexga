@@ -89,7 +89,7 @@ let mut larry = SpriteAnimation::load("asset/player")?;
 larry.transition_to("jump");
 larry.update(dt);
 if let Some(frame) = larry.value() {
-    Draw.quad(DrawQuad::new(rect, Color::WHITE).with_texture_region(&frame));
+    Draw.quad((rect, Color::WHITE).with_texture_region(&frame));
 }
 ```
 

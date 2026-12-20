@@ -89,7 +89,7 @@ fn second() -> Image {
 }
 
 fn quad() -> DrawQuad {
-    DrawQuad::new(Rect2::NDC, Color::WHITE)
+    Rect2::NDC
 }
 
 /// What the gpu holds, the top row first.
@@ -189,8 +189,8 @@ fn a_texture_of_the_atlas_is_drawn_with_its_own_pixels() {
     let left = Rect2::new(vec2(-1., -1.), vec2(1., 2.));
     let right = Rect2::new(vec2(0., -1.), vec2(1., 2.));
     let Some(pixels) = render(|g| {
-        DrawQuad::new(left, Color::WHITE).with_texture(sharp(&a)).draw_in(g);
-        DrawQuad::new(right, Color::WHITE).with_texture(sharp(&b)).draw_in(g);
+        left.with_texture(sharp(&a)).draw_in(g);
+        right.with_texture(sharp(&b)).draw_in(g);
     }) else {
         return;
     };
@@ -205,7 +205,7 @@ fn the_address_of_the_sampler_is_the_one_of_the_texture_and_not_of_the_gpu_textu
     let (a, _b) = (Texture::from(&first()), Texture::from(&second()));
     assert!(a.is_atlased());
     // Twice the texture on the window.
-    let twice = |sampler: Sampler| render(|g| quad().with_texture(TextureSampled::new(a.clone_handle(), sampler)).with_uv(Rect2::new(Vec2::ZERO, vec2(2., 2.))).draw_in(g));
+    let twice = |sampler: Sampler| render(|g| quad().with_texture(DrawTexture::new(TextureSampled::new(a.clone_handle(), sampler)).with_uv(Rect2::new(Vec2::ZERO, vec2(2., 2.)))).draw_in(g));
 
     if let Some(pixels) = twice(Sampler::NEAREST.with_address(SamplerAddress::Repeat)) {
         assert_window(&pixels, [[BLUE, YELLOW, BLUE, YELLOW], [RED, GREEN, RED, GREEN], [BLUE, YELLOW, BLUE, YELLOW], [RED, GREEN, RED, GREEN]]);
@@ -238,7 +238,7 @@ fn each_texture_of_a_draw_call_is_read_in_its_own_place() {
 
     for (slot_0, slot_1, expected) in [(&first, &second, RgbaU8::new(200, 100, 0, 255)), (&second, &first, RgbaU8::new(30, 10, 0, 255))] {
         let Some(pixels) = render(|g| {
-            g.with_shader(shader.clone(), [GVec4::ZERO; MAX_SHADER_PARAMS], |g| quad().with_texture_at(0, slot_0).with_texture_at(1, slot_1).draw_in(g));
+            g.with_shader(shader.clone(), [GVec4::ZERO; MAX_SHADER_PARAMS], |g| quad().with_textures([DrawTexture::new(slot_0), DrawTexture::new(slot_1), DrawTexture::NONE, DrawTexture::NONE]).draw_in(g));
         }) else {
             return;
         };
@@ -265,7 +265,7 @@ fn a_whole_gpu_texture_and_a_render_target_are_drawn_as_a_texture() {
     // Drawn on a target, then the target on the window.
     let target = RenderTarget::new(vec2i(2, 2));
     let Some(pixels) = render(|g| {
-        g.with_render_target(target.clone(), |g| DrawQuad::new(Rect2::NDC, Color::RED).draw_in(g));
+        g.with_render_target(target.clone(), |g| Rect2::NDC.with(Color::RED).draw_in(g));
         quad().with_texture(TextureSampled::new(Texture::from(&target), Sampler::NEAREST)).draw_in(g);
     }) else {
         return;

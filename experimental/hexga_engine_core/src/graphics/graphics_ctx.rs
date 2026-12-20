@@ -599,3 +599,18 @@ impl SetRenderState for Graphics {
     fn set_depth_test(&mut self, test: DepthTest) -> &mut Self { self.immediate.set_depth_test(test); self }
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { self.immediate.set_cull_mode(mode); self }
 }
+
+/// Pushes a value of a stack (a color, a matrix, a [`LineThickness`]...) for the scope, see [`StackScope`].
+impl<T: Clone> hexga::log::ScopeWith<T> for Graphics
+where
+    Self: Push<T> + Pop<T>,
+{
+    type Guard<'a>
+        = StackScope<&'a mut Self, Self, T>
+    where
+        Self: 'a;
+
+    fn scope_guard_with(&mut self, value: &T) -> Self::Guard<'_> {
+        StackScope::new(self, value.clone())
+    }
+}

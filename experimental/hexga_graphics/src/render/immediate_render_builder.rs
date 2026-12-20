@@ -452,12 +452,12 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
     ///
     /// While the parameters don't change (see [`Self::param_changed`]), only the textures are compared: nothing is cloned.
     fn ensure_immediate_draw_call(&mut self, textures: Option<SampledTexturesRef<'_>>) {
-        let current = &self.params;
+        let current = self.params.textures.each_ref().map(Option::as_ref);
         if !self.param_changed
             && let Some(DrawCall { geometry: DrawGeometry::Immediate(_), param }) = self.render.draw_call.last()
             && match textures {
                 Some(textures) => same_textures(&param.textures, textures),
-                None => param.textures == current.textures,
+                None => same_textures(&param.textures, current),
             }
         {
             return;
@@ -590,3 +590,19 @@ impl RenderImmediate for ImmediateRenderBuilder
 {
 
 }*/
+
+/// Pushes a value of a stack (a color, a matrix, a [`LineThickness`]...) for the scope: `builder.scope_with(Color::RED, |pen| ...)`,
+/// or with a guard: `builder.scope_guard_with(&Color::RED)`.
+impl<T: Clone, F: Float, const N: usize> hexga::log::ScopeWith<T> for ImmediateRenderBuilder<F, N>
+where
+    Self: Push<T> + Pop<T>,
+{
+    type Guard<'a>
+        = StackScope<&'a mut Self, Self, T>
+    where
+        Self: 'a;
+
+    fn scope_guard_with(&mut self, value: &T) -> Self::Guard<'_> {
+        StackScope::new(self, value.clone())
+    }
+}

@@ -7,7 +7,7 @@ singleton_zst!(
     pub struct Gpu;
 );
 
-impl SingletonEmptyStruct for Gpu {
+impl SingletonIsInit for Gpu {
     fn is_init() -> bool {
         GPU.try_get().is_ok()
     }

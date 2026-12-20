@@ -71,7 +71,7 @@ impl Drawable for DrawText {
                 Some(sampler) => TextureSampled::new(glyph.texture, sampler),
                 None => TextureSampled::from(glyph.texture),
             };
-            DrawQuad::new(rect, color).with_texture_region(&texture).draw_in(renderer);
+            rect.with_texture(texture).with(color).draw_in(renderer);
         }
     }
 }

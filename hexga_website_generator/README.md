@@ -1,5 +1,5 @@
 > [!IMPORTANT]  
-> This was 100% written by an LLM, same for the hexga_website_generator
+> This was 100% written by an LLM, same for the code for the hexga_website_generator crate.
 
 # Hexga website generator
 

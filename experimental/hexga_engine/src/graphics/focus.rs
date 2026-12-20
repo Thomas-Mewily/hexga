@@ -19,8 +19,8 @@ impl Draw {
     /// ```ignore
     /// {
     ///     let focused = Draw.focus(rect2(0., 0., 16., 9.));
-    ///     Draw.quad(DrawQuad::new(focused.got, Color::BLACK)); // the whole viewport
-    ///     Draw.quad(DrawQuad::new(focused.expected, Color::BLUE)); // the 16x9 rectangle
+    ///     focused.got.with(Color::BLACK).draw(); // the whole viewport
+    ///     focused.expected.with(Color::BLUE).draw(); // the 16x9 rectangle
     /// }
     /// // The previous camera is back.
     /// ```
@@ -49,7 +49,7 @@ impl Draw {
     ///
     /// ```ignore
     /// Draw.focus_scope(rect2(0., 0., 16., 9.), |focused| {
-    ///     Draw.quad(DrawQuad::new(focused.expected, Color::BLUE));
+    ///     focused.expected.with(Color::BLUE).draw();
     /// });
     /// ```
     pub fn focus_scope<O>(&mut self, focus: impl Into<FocusRect>, f: impl FnOnce(&FocusedRect) -> O) -> O {

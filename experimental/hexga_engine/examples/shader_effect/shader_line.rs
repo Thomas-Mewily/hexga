@@ -50,7 +50,7 @@ async fn main() {
         AppLoop.next_frame().await;
         let time = TimeOf::<f64>::since_launch().secs() as float;
         let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        DrawQuad::new(focused.got, Color::rgb(0.003, 0.004, 0.008)).draw();
+        focused.got.with(Color::rgb(0.003, 0.004, 0.008)).draw();
         let center = vec2(8., 4.5);
 
         // A square conveyor: its sides are 8 chevrons long.
@@ -77,6 +77,6 @@ async fn main() {
         Draw.set_thickness(0.35);
         // Anchored at its start, the center: the length only changes where it ends.
         flow_line_at(&flow, Segment2::new(center, mouse), 0., time, 2.5, 0.6, Color::rgb(0.2, 1., 0.3));
-        DrawCircle::new(center, 0.2, Color::WHITE).draw();
+        DrawCircle::new(center, 0.2).draw();
     }
 }
