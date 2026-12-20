@@ -51,7 +51,7 @@ where
 
 /// What a spatial structure of entities needs from its [`EditPolicy`]: told what changes in it, and built from nothing in a
 /// structure made from scratch.
-pub trait SpatialEntitiesPolicy<E, P, const N: usize, Gen>: EditPolicy<GenIDOf<SpatialEntity<E, P, N>, Gen>, RectOf<P, N>> + Default
+pub trait SpatialEntitiesPolicy<E, P, const N: usize, Gen>: EditPolicy<GenIDOf<SpatialEntity<E, P, N>, Gen>, Rect<P, N>> + Default
 where
     P: Number,
     Gen: GenerationalIndex,
@@ -59,7 +59,7 @@ where
 }
 impl<Edit, E, P, const N: usize, Gen> SpatialEntitiesPolicy<E, P, N, Gen> for Edit
 where
-    Edit: EditPolicy<GenIDOf<SpatialEntity<E, P, N>, Gen>, RectOf<P, N>> + Default,
+    Edit: EditPolicy<GenIDOf<SpatialEntity<E, P, N>, Gen>, Rect<P, N>> + Default,
     P: Number,
     Gen: GenerationalIndex,
 {
@@ -68,7 +68,7 @@ where
 /// Moves the entity at `slot` in the index, if its rectangle changed from `old` to `rect`.
 ///
 /// The one rule shared by [`SpatialEntitiesOf::set_rect`] and the entries of a moving view.
-fn reindex<P, const N: usize, I>(index: &mut I, slot: usize, old: RectOf<P, N>, rect: RectOf<P, N>)
+fn reindex<P, const N: usize, I>(index: &mut I, slot: usize, old: Rect<P, N>, rect: Rect<P, N>)
 where
     P: Number,
     I: SpatialIndexMove<usize, P, N>,
@@ -151,7 +151,7 @@ where
         &self.entities
     }
 
-    pub fn insert(&mut self, rect: RectOf<P, N>, value: E) -> GenIDOf<SpatialEntity<E, P, N>, Gen> {
+    pub fn insert(&mut self, rect: Rect<P, N>, value: E) -> GenIDOf<SpatialEntity<E, P, N>, Gen> {
         self.insert_entity(SpatialEntity::new(rect, value))
     }
     pub fn insert_entity(&mut self, entity: SpatialEntity<E, P, N>) -> GenIDOf<SpatialEntity<E, P, N>, Gen> {
@@ -171,12 +171,12 @@ where
     pub fn entity(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>) -> Option<&SpatialEntity<E, P, N>> {
         self.entities.get_value(id)
     }
-    pub fn rect(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>) -> Option<RectOf<P, N>> {
+    pub fn rect(&self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>) -> Option<Rect<P, N>> {
         self.entity(id).map(|entity| entity.rect())
     }
 
     /// Moves and/or resizes the entity. Returns `false` if there is no such entity.
-    pub fn set_rect(&mut self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, rect: RectOf<P, N>) -> bool {
+    pub fn set_rect(&mut self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, rect: Rect<P, N>) -> bool {
         let Some(entity) = self.entities.get_value_mut(id) else {
             return false;
         };
@@ -190,20 +190,20 @@ where
     /// Moves the entity to `pos`, keeping its size. Returns `false` if there is no such entity.
     pub fn set_pos(&mut self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, pos: Vector<P, N>) -> bool {
         match self.rect(id) {
-            Some(rect) => self.set_rect(id, RectOf::new(pos, rect.size)),
+            Some(rect) => self.set_rect(id, Rect::new(pos, rect.size)),
             None => false,
         }
     }
     /// Moves the entity by `delta`. Returns `false` if there is no such entity.
     pub fn translate(&mut self, id: GenIDOf<SpatialEntity<E, P, N>, Gen>, delta: Vector<P, N>) -> bool {
         match self.rect(id) {
-            Some(rect) => self.set_rect(id, RectOf::new(rect.pos + delta, rect.size)),
+            Some(rect) => self.set_rect(id, Rect::new(rect.pos + delta, rect.size)),
             None => false,
         }
     }
 
     /// The slots that can overlap the rectangle, sorted and without duplicate.
-    fn candidates(&self, rect: RectOf<P, N>) -> Vec<usize> {
+    fn candidates(&self, rect: Rect<P, N>) -> Vec<usize> {
         let mut slots: Vec<usize> = self.index.query_intersect_rect_non_determinist(rect).collect();
         slots.sort_unstable();
         slots.dedup();
@@ -213,7 +213,7 @@ where
     /// The entities containing the point (their border included), ordered by slot.
     pub fn query_point(&self, pos: Vector<P, N>) -> SpatialEntitiesIter<'_, E, P, N, Gen, Storage> {
         let mut view = self.view();
-        view.crop(RectOf::new(pos, Vector::ZERO));
+        view.crop(Rect::new(pos, Vector::ZERO));
         view.into_iter()
     }
 
@@ -222,7 +222,7 @@ where
     }
 
     /// The smallest rectangle containing every entity, `None` when there is none.
-    pub fn bounding_box(&self) -> Option<RectOf<P, N>> {
+    pub fn bounding_box(&self) -> Option<Rect<P, N>> {
         self.entities.iter().map(|(_, entity)| entity.rect()).reduce(rect_union)
     }
 
@@ -266,7 +266,7 @@ where
 }
 
 /// The entry of an entity: its id, its value, its rectangle (its hitbox and its bounding box).
-fn entry_ref<E, P, const N: usize, Gen>((id, entity): (GenIDOf<SpatialEntity<E, P, N>, Gen>, &SpatialEntity<E, P, N>)) -> SpatialEntryRef<'_, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>
+fn entry_ref<E, P, const N: usize, Gen>((id, entity): (GenIDOf<SpatialEntity<E, P, N>, Gen>, &SpatialEntity<E, P, N>)) -> SpatialEntryRef<'_, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Rect<P, N>, P, N>
 where
     P: Number,
     Gen: GenerationalIndex,
@@ -274,16 +274,16 @@ where
     let rect = entity.hitbox();
     SpatialEntryOf::new_with_bounding_box(id, entity.value(), rect, *rect)
 }
-fn entry_mut<E, P, const N: usize, Gen>((id, entity): (GenIDOf<SpatialEntity<E, P, N>, Gen>, &mut SpatialEntity<E, P, N>)) -> SpatialEntryMut<'_, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>
+fn entry_mut<E, P, const N: usize, Gen>((id, entity): (GenIDOf<SpatialEntity<E, P, N>, Gen>, &mut SpatialEntity<E, P, N>)) -> SpatialEntryMut<'_, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Rect<P, N>, P, N>
 where
     P: Number,
     Gen: GenerationalIndex,
 {
     let (rect, value) = entity.rect_and_value_mut();
-    let rect: &RectOf<P, N> = rect;
+    let rect: &Rect<P, N> = rect;
     SpatialEntryOf::new_with_bounding_box(id, value, rect, *rect)
 }
-fn entry_owned<E, P, const N: usize, Gen>((id, entity): (GenIDOf<SpatialEntity<E, P, N>, Gen>, SpatialEntity<E, P, N>)) -> SpatialEntry<GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>
+fn entry_owned<E, P, const N: usize, Gen>((id, entity): (GenIDOf<SpatialEntity<E, P, N>, Gen>, SpatialEntity<E, P, N>)) -> SpatialEntry<GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Rect<P, N>, P, N>
 where
     P: Number,
     Gen: GenerationalIndex,
@@ -296,7 +296,7 @@ fn entry_move<'a, E, P, const N: usize, I, Gen>(
     index: &'a mut I,
     id: GenIDOf<SpatialEntity<E, P, N>, Gen>,
     entity: &'a mut SpatialEntity<E, P, N>,
-) -> SpatialEntryMove<'a, SpatialMoveInIndex<I>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>
+) -> SpatialEntryMove<'a, SpatialMoveInIndex<I>, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Rect<P, N>, P, N>
 where
     P: Number,
     I: SpatialIndexMove<GenIDOf<SpatialEntity<E, P, N>, Gen>, P, N>,
@@ -331,7 +331,7 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type Item = SpatialEntryRef<'a, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>;
+    type Item = SpatialEntryRef<'a, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Rect<P, N>, P, N>;
     type IntoIter = std::iter::Map<Storage::Iter<'a>, fn((GenIDOf<SpatialEntity<E, P, N>, Gen>, &'a SpatialEntity<E, P, N>)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -347,7 +347,7 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type Item = SpatialEntryMut<'a, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>;
+    type Item = SpatialEntryMut<'a, GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Rect<P, N>, P, N>;
     type IntoIter = std::iter::Map<Storage::IterMut<'a>, fn((GenIDOf<SpatialEntity<E, P, N>, Gen>, &'a mut SpatialEntity<E, P, N>)) -> Self::Item>;
 
     /// The policy is told everything changed: the values can be changed through the entries.
@@ -365,7 +365,7 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    type Item = SpatialEntry<GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>;
+    type Item = SpatialEntry<GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Rect<P, N>, P, N>;
     type IntoIter = std::iter::Map<Storage::IntoIter, fn((GenIDOf<SpatialEntity<E, P, N>, Gen>, SpatialEntity<E, P, N>)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -438,7 +438,7 @@ where
     }
 }
 
-impl<E, P, const N: usize, A, Gen, Storage, Edit> FromIterator<(RectOf<P, N>, E)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> FromIterator<(Rect<P, N>, E)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
     Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
@@ -446,13 +446,13 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    fn from_iter<I: IntoIterator<Item = (RectOf<P, N>, E)>>(iter: I) -> Self {
+    fn from_iter<I: IntoIterator<Item = (Rect<P, N>, E)>>(iter: I) -> Self {
         let mut spatial = Self::new();
         spatial.extend(iter);
         spatial
     }
 }
-impl<E, P, const N: usize, A, Gen, Storage, Edit> Extend<(RectOf<P, N>, E)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
+impl<E, P, const N: usize, A, Gen, Storage, Edit> Extend<(Rect<P, N>, E)> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
     Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
@@ -460,7 +460,7 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    fn extend<I: IntoIterator<Item = (RectOf<P, N>, E)>>(&mut self, iter: I) {
+    fn extend<I: IntoIterator<Item = (Rect<P, N>, E)>>(&mut self, iter: I) {
         for (rect, value) in iter {
             self.insert(rect, value);
         }
@@ -674,8 +674,8 @@ where
 /// ```
 impl<O, K, E, P, const N: usize, A, Gen, Storage, Edit> Merge<O> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
-    O: IntoIterator<Item = SpatialEntry<K, E, RectOf<P, N>, P, N>>,
-    Self: Extend<SpatialEntry<K, E, RectOf<P, N>, P, N>>,
+    O: IntoIterator<Item = SpatialEntry<K, E, Rect<P, N>, P, N>>,
+    Self: Extend<SpatialEntry<K, E, Rect<P, N>, P, N>>,
     // The bounds of the struct.
     P: Number,
     A: SpatialAcceleration,
@@ -689,7 +689,7 @@ where
 }
 
 /// Each entry is inserted with its hitbox and its value, under a new id (its key is dropped).
-impl<K, E, P, const N: usize, A, Gen, Storage, Edit> Extend<SpatialEntry<K, E, RectOf<P, N>, P, N>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
+impl<K, E, P, const N: usize, A, Gen, Storage, Edit> Extend<SpatialEntry<K, E, Rect<P, N>, P, N>> for SpatialEntitiesOf<E, P, N, A, Gen, Storage, Edit>
 where
     Edit: SpatialEntitiesPolicy<E, P, N, Gen>,
     P: Number,
@@ -697,7 +697,7 @@ where
     Gen: GenerationalIndex,
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
 {
-    fn extend<I: IntoIterator<Item = SpatialEntry<K, E, RectOf<P, N>, P, N>>>(&mut self, iter: I) {
+    fn extend<I: IntoIterator<Item = SpatialEntry<K, E, Rect<P, N>, P, N>>>(&mut self, iter: I) {
         self.extend(iter.into_iter().map(|entry| (entry.hitbox, entry.value)));
     }
 }
@@ -725,7 +725,7 @@ where
     Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
     F: FnMut(&mut E) -> bool,
 {
-    type Item = SpatialEntry<GenIDOf<SpatialEntity<E, P, N>, Gen>, E, RectOf<P, N>, P, N>;
+    type Item = SpatialEntry<GenIDOf<SpatialEntity<E, P, N>, Gen>, E, Rect<P, N>, P, N>;
 
     fn next(&mut self) -> Option<Self::Item> {
         for id in self.ids.by_ref() {

@@ -76,22 +76,22 @@ where
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum SpatialIntFloatHitbox<I, F, const N: usize> {
-    Int(RectOf<I, N>),
-    Float(RectOf<F, N>),
+    Int(Rect<I, N>),
+    Float(Rect<F, N>),
 }
 impl<I, F, const N: usize> SpatialIntFloatHitbox<I, F, N>
 where
     I: Integer + CastInto<F> + CastFrom<F>,
     F: Float,
 {
-    pub fn to_float(self) -> RectOf<F, N> {
+    pub fn to_float(self) -> Rect<F, N> {
         match self {
             Self::Int(rect) => rect_to_float(rect),
             Self::Float(rect) => rect,
         }
     }
     /// To the nearest integers.
-    pub fn to_int(self) -> RectOf<I, N> {
+    pub fn to_int(self) -> Rect<I, N> {
         match self {
             Self::Int(rect) => rect,
             Self::Float(rect) => rect_to_int(rect),
@@ -161,28 +161,28 @@ where
 }
 
 /// The corners are converted, so that two touching rectangles still touch.
-fn rect_to_float<I, F, const N: usize>(rect: RectOf<I, N>) -> RectOf<F, N>
+fn rect_to_float<I, F, const N: usize>(rect: Rect<I, N>) -> Rect<F, N>
 where
     I: Integer + CastInto<F>,
     F: Float,
 {
     let start: Vector<F, N> = Vector::from_array(std::array::from_fn(|axis| rect.pos[axis].cast_into()));
     let end: Vector<F, N> = Vector::from_array(std::array::from_fn(|axis| (rect.pos[axis] + rect.size[axis]).cast_into()));
-    RectOf::new(start, end - start)
+    Rect::new(start, end - start)
 }
 /// The position and the size rounded to the nearest integers: moving a rectangle doesn't change its size.
-fn rect_to_int<I, F, const N: usize>(rect: RectOf<F, N>) -> RectOf<I, N>
+fn rect_to_int<I, F, const N: usize>(rect: Rect<F, N>) -> Rect<I, N>
 where
     I: Integer + CastFrom<F>,
     F: Float,
 {
-    RectOf::new(
+    Rect::new(
         Vector::from_array(std::array::from_fn(|axis| I::cast_from(rect.pos[axis].round()))),
         Vector::from_array(std::array::from_fn(|axis| I::cast_from(rect.size[axis].round()))),
     )
 }
 /// The smallest integer rectangle containing the float one, `None` when it is too large for the integers.
-fn rect_around<I, F, const N: usize>(rect: RectOf<F, N>) -> Option<RectOf<I, N>>
+fn rect_around<I, F, const N: usize>(rect: Rect<F, N>) -> Option<Rect<I, N>>
 where
     I: Integer + CastFrom<F>,
     F: Float,
@@ -190,14 +190,14 @@ where
     let start: Vector<I, N> = Vector::from_array(std::array::from_fn(|axis| I::cast_from(rect.pos[axis].floor())));
     let end: Vector<I, N> = Vector::from_array(std::array::from_fn(|axis| I::cast_from((rect.pos[axis] + rect.size[axis]).ceil())));
     let too_large = (0..N).any(|axis| start[axis] < I::ZERO && end[axis] > I::MAX + start[axis]);
-    (!too_large).then(|| RectOf::new(start, end - start))
+    (!too_large).then(|| Rect::new(start, end - start))
 }
 
 /// What a view looks at: the view of the integer spatial is larger, its entries have to be checked.
 #[derive(Clone, Copy, Debug)]
 struct FloatArea<F, const N: usize> {
     /// `None` for the whole space.
-    rect: Option<RectOf<F, N>>,
+    rect: Option<Rect<F, N>>,
     /// Cropped outside: the rectangle is empty, but a point would still touch some entries.
     nothing: bool,
 }
@@ -207,11 +207,11 @@ where
 {
     const ALL: Self = Self { rect: None, nothing: false };
 
-    fn crop(&mut self, subrect: RectOf<F, N>) {
+    fn crop(&mut self, subrect: Rect<F, N>) {
         self.nothing |= self.rect.is_some_and(|rect| !overlaps(&rect, &subrect));
         crop_area(&mut self.rect, subrect);
     }
-    fn sees(&self, rect: &RectOf<F, N>) -> bool {
+    fn sees(&self, rect: &Rect<F, N>) -> bool {
         !self.nothing && self.rect.as_ref().is_none_or(|area| overlaps(area, rect))
     }
 }
@@ -235,10 +235,10 @@ where
     fn new(int: VwI, float: VwF, area: FloatArea<F, N>) -> Self {
         Self { int, float, area, entry: PhantomData }
     }
-    fn area(&self) -> RectOf<F, N> {
+    fn area(&self) -> Rect<F, N> {
         self.area.rect.unwrap_or_else(whole_space)
     }
-    fn crop_to(&mut self, subrect: RectOf<F, N>)
+    fn crop_to(&mut self, subrect: Rect<F, N>)
     where
         VwI: Crop<I, N>,
         VwF: Crop<F, N>,
@@ -249,7 +249,7 @@ where
         }
         self.float.crop(subrect);
     }
-    fn look_at(&mut self, rect: RectOf<F, N>)
+    fn look_at(&mut self, rect: Rect<F, N>)
     where
         VwI: Crop<I, N>,
         VwF: Crop<F, N>,
@@ -261,7 +261,7 @@ where
 }
 
 /// The entry of an integer entity, with a float rectangle.
-fn entry_to_float<'a, KI, KF, R, I, F, const N: usize>(entry: SpatialEntryOf<'a, KI, R, RectOf<I, N>, I, N>) -> SpatialEntryOf<'a, SpatialIntFloatKey<KI, KF>, R, RectOf<F, N>, F, N>
+fn entry_to_float<'a, KI, KF, R, I, F, const N: usize>(entry: SpatialEntryOf<'a, KI, R, Rect<I, N>, I, N>) -> SpatialEntryOf<'a, SpatialIntFloatKey<KI, KF>, R, Rect<F, N>, F, N>
 where
     I: Integer + CastInto<F>,
     F: Float,
@@ -273,14 +273,14 @@ where
 
 impl<VwI, VwF, KI, KF, V, I, F, const N: usize> SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
-    VwI: ISpatialView<KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialView<KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialView<KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialView<KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + CastFrom<F>,
     F: Float,
 {
-    fn entry(&self, key: SpatialIntFloatKey<KI, KF>) -> Option<SpatialEntryRef<'_, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>> {
+    fn entry(&self, key: SpatialIntFloatKey<KI, KF>) -> Option<SpatialEntryRef<'_, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>> {
         match key {
             SpatialIntFloatKey::Int(key) => {
                 let entry = entry_to_float(VwI::to_entry(self.int.get(key)?));
@@ -289,11 +289,11 @@ where
             SpatialIntFloatKey::Float(key) => Some(VwF::to_entry(self.float.get(key)?).map_key(SpatialIntFloatKey::Float)),
         }
     }
-    fn hitbox_of(&self, key: SpatialIntFloatKey<KI, KF>) -> Option<RectOf<F, N>> {
+    fn hitbox_of(&self, key: SpatialIntFloatKey<KI, KF>) -> Option<Rect<F, N>> {
         self.entry(key).map(|entry| *entry.hitbox())
     }
     /// The keys of the entries that can touch the area, at least.
-    fn query(&self, area: Option<RectOf<F, N>>) -> Vec<SpatialIntFloatKey<KI, KF>> {
+    fn query(&self, area: Option<Rect<F, N>>) -> Vec<SpatialIntFloatKey<KI, KF>> {
         let (mut int, mut float) = (self.int.view(), self.float.view());
         if let Some(area) = area {
             if let Some(area) = rect_around(area) {
@@ -312,14 +312,14 @@ where
 }
 impl<VwI, VwF, KI, KF, V, I, F, const N: usize> SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
-    VwI: ISpatialViewMut<KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialViewMut<KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialViewMut<KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialViewMut<KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + CastFrom<F>,
     F: Float,
 {
-    fn entry_mut(&mut self, key: SpatialIntFloatKey<KI, KF>) -> Option<SpatialEntryMut<'_, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>> {
+    fn entry_mut(&mut self, key: SpatialIntFloatKey<KI, KF>) -> Option<SpatialEntryMut<'_, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>> {
         match key {
             SpatialIntFloatKey::Int(key) => {
                 let entry = entry_to_float(VwI::to_entry_mut(self.int.get_mut(key)?));
@@ -331,7 +331,7 @@ where
     fn many_entries_mut<'b>(
         &'b mut self,
         keys: &[SpatialIntFloatKey<KI, KF>],
-        mut found: impl FnMut(usize, SpatialEntryMut<'b, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>),
+        mut found: impl FnMut(usize, SpatialEntryMut<'b, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>),
     ) -> bool {
         let (mut ints, mut floats) = (Vec::new(), Vec::new());
         for (index, key) in keys.iter().enumerate() {
@@ -352,10 +352,10 @@ where
 }
 
 impl_composite_view!(
-    [VwI, VwF, KI, KF, V, I, F, const N: usize] SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F,
+    [VwI, VwF, KI, KF, V, I, F, const N: usize] SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F,
     where [
-        VwI: ISpatialView<KI, V, RectOf<I, N>, I, N>,
-        VwF: ISpatialView<KF, V, RectOf<F, N>, F, N>,
+        VwI: ISpatialView<KI, V, Rect<I, N>, I, N>,
+        VwF: ISpatialView<KF, V, Rect<F, N>, F, N>,
         KI: SpatialKey,
         KF: SpatialKey,
         I: Integer + CastInto<F> + CastFrom<F>,
@@ -363,10 +363,10 @@ impl_composite_view!(
     ]
 );
 impl_composite_view_mut!(
-    [VwI, VwF, KI, KF, V, I, F, const N: usize] SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F,
+    [VwI, VwF, KI, KF, V, I, F, const N: usize] SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F,
     where [
-        VwI: ISpatialViewMut<KI, V, RectOf<I, N>, I, N>,
-        VwF: ISpatialViewMut<KF, V, RectOf<F, N>, F, N>,
+        VwI: ISpatialViewMut<KI, V, Rect<I, N>, I, N>,
+        VwF: ISpatialViewMut<KF, V, Rect<F, N>, F, N>,
         KI: SpatialKey,
         KF: SpatialKey,
         I: Integer + CastInto<F> + CastFrom<F>,
@@ -374,12 +374,12 @@ impl_composite_view_mut!(
     ]
 );
 impl_composite_view_move!(
-    [SI, SF, VwI, VwF, KI, KF, V, I, F, const N: usize] SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F,
+    [SI, SF, VwI, VwF, KI, KF, V, I, F, const N: usize] SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F,
     where [
         SI: SpatialMove<KI, I, N>,
         SF: SpatialMove<KF, F, N>,
-        VwI: ISpatialViewMove<SI, KI, V, RectOf<I, N>, I, N>,
-        VwF: ISpatialViewMove<SF, KF, V, RectOf<F, N>, F, N>,
+        VwI: ISpatialViewMove<SI, KI, V, Rect<I, N>, I, N>,
+        VwF: ISpatialViewMove<SF, KF, V, Rect<F, N>, F, N>,
         KI: SpatialKey,
         KF: SpatialKey,
         I: Integer + CastInto<F> + CastFrom<F>,
@@ -396,14 +396,14 @@ pub struct SpatialIntFloatIter<EI, EF, KI, KF, I, F, const N: usize> {
 }
 impl<'b, EI, EF, KI, KF, R, I, F, const N: usize> Iterator for SpatialIntFloatIter<EI, EF, KI, KF, I, F, N>
 where
-    EI: Iterator<Item = SpatialEntryOf<'b, KI, R, RectOf<I, N>, I, N>>,
-    EF: Iterator<Item = SpatialEntryOf<'b, KF, R, RectOf<F, N>, F, N>>,
+    EI: Iterator<Item = SpatialEntryOf<'b, KI, R, Rect<I, N>, I, N>>,
+    EF: Iterator<Item = SpatialEntryOf<'b, KF, R, Rect<F, N>, F, N>>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + 'b,
     F: Float + 'b,
 {
-    type Item = SpatialEntryOf<'b, SpatialIntFloatKey<KI, KF>, R, RectOf<F, N>, F, N>;
+    type Item = SpatialEntryOf<'b, SpatialIntFloatKey<KI, KF>, R, Rect<F, N>, F, N>;
 
     fn next(&mut self) -> Option<Self::Item> {
         for entry in self.int.by_ref() {
@@ -423,14 +423,14 @@ where
 /// The entries of both.
 impl<'b, VwI, VwF, KI, KF, V, I, F, const N: usize> IntoIterator for &'b SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
-    VwI: ISpatialView<KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialView<KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialView<KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialView<KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F>,
     F: Float,
 {
-    type Item = SpatialEntryRef<'b, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>;
+    type Item = SpatialEntryRef<'b, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>;
     type IntoIter = SpatialIntFloatIter<VwI::IterNonDeterminist<'b>, VwF::IterNonDeterminist<'b>, KI, KF, I, F, N>;
     fn into_iter(self) -> Self::IntoIter {
         SpatialIntFloatIter { int: self.int.iter_non_determinist(), float: self.float.iter_non_determinist(), area: self.area, entry: PhantomData }
@@ -439,14 +439,14 @@ where
 /// The entries of both: their value can change.
 impl<'b, VwI, VwF, KI, KF, V, I, F, const N: usize> IntoIterator for &'b mut SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
-    VwI: ISpatialViewMut<KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialViewMut<KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialViewMut<KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialViewMut<KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F>,
     F: Float,
 {
-    type Item = SpatialEntryMut<'b, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>;
+    type Item = SpatialEntryMut<'b, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>;
     type IntoIter = SpatialIntFloatIter<VwI::IterMutNonDeterminist<'b>, VwF::IterMutNonDeterminist<'b>, KI, KF, I, F, N>;
     fn into_iter(self) -> Self::IntoIter {
         SpatialIntFloatIter { int: self.int.iter_mut_non_determinist(), float: self.float.iter_mut_non_determinist(), area: self.area, entry: PhantomData }
@@ -455,14 +455,14 @@ where
 /// The entries of both, for the lifetime of the structure: by ref or by mut, like the views of the spatials.
 impl<'a, VwI, VwF, KI, KF, V, R, I, F, const N: usize> IntoIterator for SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
-    VwI: IntoIterator<Item = SpatialEntryOf<'a, KI, R, RectOf<I, N>, I, N>>,
-    VwF: IntoIterator<Item = SpatialEntryOf<'a, KF, R, RectOf<F, N>, F, N>>,
+    VwI: IntoIterator<Item = SpatialEntryOf<'a, KI, R, Rect<I, N>, I, N>>,
+    VwF: IntoIterator<Item = SpatialEntryOf<'a, KF, R, Rect<F, N>, F, N>>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + 'a,
     F: Float + 'a,
 {
-    type Item = SpatialEntryOf<'a, SpatialIntFloatKey<KI, KF>, R, RectOf<F, N>, F, N>;
+    type Item = SpatialEntryOf<'a, SpatialIntFloatKey<KI, KF>, R, Rect<F, N>, F, N>;
     type IntoIter = SpatialIntFloatIter<VwI::IntoIter, VwF::IntoIter, KI, KF, I, F, N>;
     fn into_iter(self) -> Self::IntoIter {
         SpatialIntFloatIter { int: self.int.into_iter(), float: self.float.into_iter(), area: self.area, entry: PhantomData }
@@ -475,7 +475,7 @@ pub struct SpatialIntFloatMove<SI, SF, I>(PhantomData<fn() -> (SI, SF, I)>);
 pub enum SpatialIntFloatMover<'a, MI, MF, I, const N: usize> {
     Int {
         /// The rectangle of the entity: the entry only has a float one.
-        rect: &'a mut RectOf<I, N>,
+        rect: &'a mut Rect<I, N>,
         mover: MI,
     },
     Float(MF),
@@ -503,7 +503,7 @@ where
     I: Integer + CastFrom<F>,
     F: Float,
 {
-    fn move_entry(&mut self, key: SpatialIntFloatKey<KI, KF>, old: RectOf<F, N>, new: RectOf<F, N>) {
+    fn move_entry(&mut self, key: SpatialIntFloatKey<KI, KF>, old: Rect<F, N>, new: Rect<F, N>) {
         match (self, key) {
             (Self::Int { rect, mover }, SpatialIntFloatKey::Int(key)) => {
                 let old = std::mem::replace(*rect, rect_to_int(new));
@@ -518,8 +518,8 @@ where
 }
 /// The entry of an integer entity, moved with a float rectangle.
 fn int_entry_move<'a, SI, SF, KI, KF, V, I, F, const N: usize>(
-    entry: SpatialEntryMove<'a, SI, KI, V, RectOf<I, N>, I, N>,
-) -> SpatialEntryMove<'a, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>
+    entry: SpatialEntryMove<'a, SI, KI, V, Rect<I, N>, I, N>,
+) -> SpatialEntryMove<'a, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>
 where
     SI: SpatialMove<KI, I, N>,
     SF: SpatialMove<KF, F, N>,
@@ -537,8 +537,8 @@ where
     })
 }
 fn float_entry_move<'a, SI, SF, KI, KF, V, I, F, const N: usize>(
-    entry: SpatialEntryMove<'a, SF, KF, V, RectOf<F, N>, F, N>,
-) -> SpatialEntryMove<'a, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>
+    entry: SpatialEntryMove<'a, SF, KF, V, Rect<F, N>, F, N>,
+) -> SpatialEntryMove<'a, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>
 where
     SI: SpatialMove<KI, I, N>,
     SF: SpatialMove<KF, F, N>,
@@ -550,13 +550,13 @@ where
     entry.convert(SpatialIntFloatKey::Float, |hitbox, indexed_box, mover| (hitbox, indexed_box, SpatialIntFloatMover::Float(mover)))
 }
 
-impl<SI, SF, VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialIterMove<SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>
+impl<SI, SF, VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialIterMove<SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>
     for SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
     SI: SpatialMove<KI, I, N>,
     SF: SpatialMove<KF, F, N>,
-    VwI: ISpatialViewMove<SI, KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialViewMove<SF, KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialViewMove<SI, KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialViewMove<SF, KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + CastFrom<F>,
@@ -564,7 +564,7 @@ where
 {
     fn for_each_move_non_determinist<Func>(&mut self, mut f: Func)
     where
-        Func: FnMut(SpatialEntryMove<'_, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>),
+        Func: FnMut(SpatialEntryMove<'_, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>),
     {
         // The keys are taken before any move.
         let keys: Vec<_> = self.iter_non_determinist().map(|entry| entry.key()).collect();
@@ -576,7 +576,7 @@ where
     }
     fn for_each_move<Func>(&mut self, mut f: Func)
     where
-        Func: FnMut(SpatialEntryMove<'_, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>),
+        Func: FnMut(SpatialEntryMove<'_, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>),
     {
         // The keys are taken before any move.
         let keys: Vec<_> = self.iter().map(|entry| entry.key()).collect();
@@ -587,13 +587,13 @@ where
         }
     }
 }
-impl<SI, SF, VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialViewMove<SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>
+impl<SI, SF, VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialViewMove<SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>
     for SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
     SI: SpatialMove<KI, I, N>,
     SF: SpatialMove<KF, F, N>,
-    VwI: ISpatialViewMove<SI, KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialViewMove<SF, KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialViewMove<SI, KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialViewMove<SF, KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + CastFrom<F>,
@@ -602,7 +602,7 @@ where
     fn get_entry_move(
         &mut self,
         key: SpatialIntFloatKey<KI, KF>,
-    ) -> Option<SpatialEntryMove<'_, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>> {
+    ) -> Option<SpatialEntryMove<'_, SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>> {
         match key {
             SpatialIntFloatKey::Int(key) => {
                 let entry = self.int.get_entry_move(key)?;
@@ -614,10 +614,10 @@ where
 }
 
 /// Reborrows the views of the spatials.
-impl<VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialGetView<SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N> for SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
+impl<VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialGetView<SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N> for SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
-    VwI: ISpatialGetView<KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialGetView<KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialGetView<KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialGetView<KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + CastFrom<F>,
@@ -628,15 +628,15 @@ where
     where
         Self: 'a,
         V: 'a,
-        RectOf<F, N>: 'a;
+        Rect<F, N>: 'a;
     fn view<'a>(&'a self) -> Self::View<'a> {
         SpatialIntFloatView::new(self.int.view(), self.float.view(), self.area)
     }
 }
-impl<VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialGetViewMut<SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N> for SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
+impl<VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialGetViewMut<SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N> for SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
-    VwI: ISpatialGetViewMut<KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialGetViewMut<KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialGetViewMut<KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialGetViewMut<KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + CastFrom<F>,
@@ -647,18 +647,18 @@ where
     where
         Self: 'a,
         V: 'a,
-        RectOf<F, N>: 'a;
+        Rect<F, N>: 'a;
     fn view_mut<'a>(&'a mut self) -> Self::ViewMut<'a> {
         SpatialIntFloatView::new(self.int.view_mut(), self.float.view_mut(), self.area)
     }
 }
-impl<SI, SF, VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialGetViewMove<SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>
+impl<SI, SF, VwI, VwF, KI, KF, V, I, F, const N: usize> ISpatialGetViewMove<SpatialIntFloatMove<SI, SF, I>, SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>
     for SpatialIntFloatView<VwI, VwF, KI, KF, V, I, F, N>
 where
     SI: SpatialMove<KI, I, N>,
     SF: SpatialMove<KF, F, N>,
-    VwI: ISpatialGetViewMove<SI, KI, V, RectOf<I, N>, I, N>,
-    VwF: ISpatialGetViewMove<SF, KF, V, RectOf<F, N>, F, N>,
+    VwI: ISpatialGetViewMove<SI, KI, V, Rect<I, N>, I, N>,
+    VwF: ISpatialGetViewMove<SF, KF, V, Rect<F, N>, F, N>,
     KI: SpatialKey,
     KF: SpatialKey,
     I: Integer + CastInto<F> + CastFrom<F>,
@@ -670,7 +670,7 @@ where
         Self: 'a,
         SpatialIntFloatMove<SI, SF, I>: 'a,
         V: 'a,
-        RectOf<F, N>: 'a;
+        Rect<F, N>: 'a;
     fn view_move<'a>(&'a mut self) -> Self::ViewMove<'a> {
         SpatialIntFloatView::new(self.int.view_move(), self.float.view_move(), self.area)
     }
@@ -678,9 +678,9 @@ where
 
 type Id<V, T, const N: usize> = SpatialID<V, T, N>;
 type Key<V, I, F, const N: usize> = SpatialIntFloatKey<Id<V, I, N>, Id<V, F, N>>;
-type Moved<V, T, const N: usize, A> = <SpatialOf<V, T, N, A> as ISpatial<Id<V, T, N>, V, RectOf<T, N>, T, N>>::Acceleration;
+type Moved<V, T, const N: usize, A> = <SpatialOf<V, T, N, A> as ISpatial<Id<V, T, N>, V, Rect<T, N>, T, N>>::Acceleration;
 
-impl<V, const N: usize, I, F, IA, FA> ISpatialGetView<Key<V, I, F, N>, V, RectOf<F, N>, F, N> for SpatialIntFloat<V, V, N, I, F, IA, FA>
+impl<V, const N: usize, I, F, IA, FA> ISpatialGetView<Key<V, I, F, N>, V, Rect<F, N>, F, N> for SpatialIntFloat<V, V, N, I, F, IA, FA>
 where
     I: Integer + CastInto<F> + CastFrom<F>,
     F: Float,
@@ -689,8 +689,8 @@ where
 {
     type View<'a>
         = SpatialIntFloatView<
-        <SpatialOf<V, I, N, IA> as ISpatialGetView<Id<V, I, N>, V, RectOf<I, N>, I, N>>::View<'a>,
-        <SpatialOf<V, F, N, FA> as ISpatialGetView<Id<V, F, N>, V, RectOf<F, N>, F, N>>::View<'a>,
+        <SpatialOf<V, I, N, IA> as ISpatialGetView<Id<V, I, N>, V, Rect<I, N>, I, N>>::View<'a>,
+        <SpatialOf<V, F, N, FA> as ISpatialGetView<Id<V, F, N>, V, Rect<F, N>, F, N>>::View<'a>,
         Id<V, I, N>,
         Id<V, F, N>,
         V,
@@ -701,12 +701,12 @@ where
     where
         Self: 'a,
         V: 'a,
-        RectOf<F, N>: 'a;
+        Rect<F, N>: 'a;
     fn view<'a>(&'a self) -> Self::View<'a> {
         SpatialIntFloatView::new(self.int.view(), self.float.view(), FloatArea::ALL)
     }
 }
-impl<V, const N: usize, I, F, IA, FA> ISpatialGetViewMut<Key<V, I, F, N>, V, RectOf<F, N>, F, N> for SpatialIntFloat<V, V, N, I, F, IA, FA>
+impl<V, const N: usize, I, F, IA, FA> ISpatialGetViewMut<Key<V, I, F, N>, V, Rect<F, N>, F, N> for SpatialIntFloat<V, V, N, I, F, IA, FA>
 where
     I: Integer + CastInto<F> + CastFrom<F>,
     F: Float,
@@ -715,8 +715,8 @@ where
 {
     type ViewMut<'a>
         = SpatialIntFloatView<
-        <SpatialOf<V, I, N, IA> as ISpatialGetViewMut<Id<V, I, N>, V, RectOf<I, N>, I, N>>::ViewMut<'a>,
-        <SpatialOf<V, F, N, FA> as ISpatialGetViewMut<Id<V, F, N>, V, RectOf<F, N>, F, N>>::ViewMut<'a>,
+        <SpatialOf<V, I, N, IA> as ISpatialGetViewMut<Id<V, I, N>, V, Rect<I, N>, I, N>>::ViewMut<'a>,
+        <SpatialOf<V, F, N, FA> as ISpatialGetViewMut<Id<V, F, N>, V, Rect<F, N>, F, N>>::ViewMut<'a>,
         Id<V, I, N>,
         Id<V, F, N>,
         V,
@@ -727,13 +727,13 @@ where
     where
         Self: 'a,
         V: 'a,
-        RectOf<F, N>: 'a;
+        Rect<F, N>: 'a;
     fn view_mut<'a>(&'a mut self) -> Self::ViewMut<'a> {
         SpatialIntFloatView::new(self.int.view_mut(), self.float.view_mut(), FloatArea::ALL)
     }
 }
 impl<V, const N: usize, I, F, IA, FA>
-    ISpatialGetViewMove<SpatialIntFloatMove<Moved<V, I, N, IA>, Moved<V, F, N, FA>, I>, Key<V, I, F, N>, V, RectOf<F, N>, F, N>
+    ISpatialGetViewMove<SpatialIntFloatMove<Moved<V, I, N, IA>, Moved<V, F, N, FA>, I>, Key<V, I, F, N>, V, Rect<F, N>, F, N>
     for SpatialIntFloat<V, V, N, I, F, IA, FA>
 where
     I: Integer + CastInto<F> + CastFrom<F>,
@@ -743,8 +743,8 @@ where
 {
     type ViewMove<'a>
         = SpatialIntFloatView<
-        <SpatialOf<V, I, N, IA> as ISpatialGetViewMove<Moved<V, I, N, IA>, Id<V, I, N>, V, RectOf<I, N>, I, N>>::ViewMove<'a>,
-        <SpatialOf<V, F, N, FA> as ISpatialGetViewMove<Moved<V, F, N, FA>, Id<V, F, N>, V, RectOf<F, N>, F, N>>::ViewMove<'a>,
+        <SpatialOf<V, I, N, IA> as ISpatialGetViewMove<Moved<V, I, N, IA>, Id<V, I, N>, V, Rect<I, N>, I, N>>::ViewMove<'a>,
+        <SpatialOf<V, F, N, FA> as ISpatialGetViewMove<Moved<V, F, N, FA>, Id<V, F, N>, V, Rect<F, N>, F, N>>::ViewMove<'a>,
         Id<V, I, N>,
         Id<V, F, N>,
         V,
@@ -756,7 +756,7 @@ where
         Self: 'a,
         SpatialIntFloatMove<Moved<V, I, N, IA>, Moved<V, F, N, FA>, I>: 'a,
         V: 'a,
-        RectOf<F, N>: 'a;
+        Rect<F, N>: 'a;
     fn view_move<'a>(&'a mut self) -> Self::ViewMove<'a> {
         SpatialIntFloatView::new(self.int.view_move(), self.float.view_move(), FloatArea::ALL)
     }
@@ -770,12 +770,12 @@ pub struct SpatialIntFloatIntoIter<EI, EF, KI, KF, I, F, const N: usize> {
 }
 impl<EI, EF, KI, KF, V, I, F, const N: usize> Iterator for SpatialIntFloatIntoIter<EI, EF, KI, KF, I, F, N>
 where
-    EI: Iterator<Item = SpatialEntry<KI, V, RectOf<I, N>, I, N>>,
-    EF: Iterator<Item = SpatialEntry<KF, V, RectOf<F, N>, F, N>>,
+    EI: Iterator<Item = SpatialEntry<KI, V, Rect<I, N>, I, N>>,
+    EF: Iterator<Item = SpatialEntry<KF, V, Rect<F, N>, F, N>>,
     I: Integer + CastInto<F>,
     F: Float,
 {
-    type Item = SpatialEntry<SpatialIntFloatKey<KI, KF>, V, RectOf<F, N>, F, N>;
+    type Item = SpatialEntry<SpatialIntFloatKey<KI, KF>, V, Rect<F, N>, F, N>;
 
     fn next(&mut self) -> Option<Self::Item> {
         match self.int.next() {
@@ -794,7 +794,7 @@ where
     IA: SpatialAcceleration,
     FA: SpatialAcceleration,
 {
-    type Item = SpatialEntry<Key<V, I, F, N>, V, RectOf<F, N>, F, N>;
+    type Item = SpatialEntry<Key<V, I, F, N>, V, Rect<F, N>, F, N>;
     type IntoIter =
         SpatialIntFloatIntoIter<<SpatialOf<V, I, N, IA> as IntoIterator>::IntoIter, <SpatialOf<V, F, N, FA> as IntoIterator>::IntoIter, Id<V, I, N>, Id<V, F, N>, I, F, N>;
     fn into_iter(self) -> Self::IntoIter {
@@ -802,7 +802,7 @@ where
     }
 }
 /// The entries are sorted when it is made.
-impl<V, const N: usize, I, F, IA, FA> ISpatialIntoIterNearest<Key<V, I, F, N>, V, RectOf<F, N>, F, N> for SpatialIntFloat<V, V, N, I, F, IA, FA>
+impl<V, const N: usize, I, F, IA, FA> ISpatialIntoIterNearest<Key<V, I, F, N>, V, Rect<F, N>, F, N> for SpatialIntFloat<V, V, N, I, F, IA, FA>
 where
     I: Integer + CastInto<F> + CastFrom<F>,
     F: Float,
@@ -810,20 +810,20 @@ where
     FA: SpatialAcceleration,
 {
     type IntoIterNearest<Q, W>
-        = std::vec::IntoIter<SpatialEntry<Key<V, I, F, N>, V, RectOf<F, N>, F, N>>
+        = std::vec::IntoIter<SpatialEntry<Key<V, I, F, N>, V, Rect<F, N>, F, N>>
     where
-        RectOf<F, N>: Distance<Q, Output = F>,
+        Rect<F, N>: Distance<Q, Output = F>,
         W: BorrowMut<SpatialNearestSearch<Key<V, I, F, N>, F, N>>;
     fn into_iter_nearest_in<Q, W>(self, buffer: W, search: SpatialNearest<Key<V, I, F, N>, Q, F, N>) -> Self::IntoIterNearest<Q, W>
     where
-        RectOf<F, N>: Distance<Q, Output = F>,
+        Rect<F, N>: Distance<Q, Output = F>,
         W: BorrowMut<SpatialNearestSearch<Key<V, I, F, N>, F, N>>,
     {
         let keys = self.view().iter_nearest_id_in(buffer, search).collect();
         into_nearest(keys, self.into_iter())
     }
 }
-impl<V, const N: usize, I, F, IA, FA> ISpatial<Key<V, I, F, N>, V, RectOf<F, N>, F, N> for SpatialIntFloat<V, V, N, I, F, IA, FA>
+impl<V, const N: usize, I, F, IA, FA> ISpatial<Key<V, I, F, N>, V, Rect<F, N>, F, N> for SpatialIntFloat<V, V, N, I, F, IA, FA>
 where
     I: Integer + CastInto<F> + CastFrom<F>,
     F: Float,

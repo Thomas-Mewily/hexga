@@ -9,7 +9,7 @@ use std::ops::{Deref, Index};
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct NamedRectanglePacker<S: Clone + Eq + Hash, V: GetRectangle<T, N> + SetRectangle<T, N> = Rect2i, T: Number = int, const N: usize = 2> {
-    pub rectangle: RectOf<T, N>,
+    pub rectangle: Rect<T, N>,
     pub regions: GenHashMap<S, V>,
 }
 
@@ -19,7 +19,7 @@ where
     V: GetRectangle<T, N> + SetRectangle<T, N>,
 {
     fn default() -> Self {
-        Self::new(RectOf::new(Vector::splat(T::ZERO), Vector::splat(T::ZERO)))
+        Self::new(Rect::new(Vector::splat(T::ZERO), Vector::splat(T::ZERO)))
     }
 }
 
@@ -28,7 +28,7 @@ where
     S: Clone + Eq + Hash + Deref<Target = str> + Borrow<str>,
     V: GetRectangle<T, N> + SetRectangle<T, N>,
 {
-    pub fn new(rectangle: RectOf<T, N>) -> Self {
+    pub fn new(rectangle: Rect<T, N>) -> Self {
         Self { rectangle, regions: GenHashMap::new() }
     }
 
@@ -85,7 +85,7 @@ where
             .collect::<Vec<_>>();
         for y in y_positions {
             for &x in &x_positions {
-                let rect = RectOf::new(Vector([x, y]), size);
+                let rect = Rect::new(Vector([x, y]), size);
                 if !self.rectangle.is_rect_inside(rect) {
                     continue;
                 }

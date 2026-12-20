@@ -52,7 +52,7 @@ pub const fn gvec4(x: Gfloat, y: Gfloat, z: Gfloat, w: Gfloat) -> GVec4 {
     GVec4::new(x, y, z, w)
 }
 
-pub type GRectangle<const N: usize> = RectOf<Gfloat, N>;
+pub type GRectangle<const N: usize> = Rect<Gfloat, N>;
 pub type GRect1 = GRectangle<1>;
 pub type GRect2 = GRectangle<2>;
 pub type GRect3 = GRectangle<3>;

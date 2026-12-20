@@ -10,7 +10,7 @@ pub struct ImageSerializeView<'a, G>(pub &'a G);
 
 impl<'a, C, Idx, A: Allocator, E> SerializeAs<&'a ImageBaseOf<C, Idx, A, E>> for SerdeImage
 where
-    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+    E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
     Idx: Integer,
 {
     type View = ImageSerializeView<'a, ImageBaseOf<C, Idx, A, E>>;
@@ -21,7 +21,7 @@ where
 
 impl<'a, C, Idx, A: Allocator, E> Serialize for ImageSerializeView<'a, ImageBaseOf<C, Idx, A, E>>
 where
-    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+    E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
     Idx: Integer,
     SerdeImage: SaveAs<ImageBaseOf<C, Idx, A, E>>,
 {

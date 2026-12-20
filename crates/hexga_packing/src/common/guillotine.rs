@@ -1,7 +1,5 @@
 use super::*;
 
-type Rect<T, const N: usize> = Rectangle<Vector<T, N>>;
-
 /// Splits the free rectangles (or boxes) each time one is used, and merges the neighbors back when one is freed.
 ///
 /// A good default for rectangles of different sizes: the free rectangle with the smallest leftover is picked (the closest to

@@ -195,7 +195,7 @@ where
 /// Filled with the current color.
 ///
 /// To draw only its edges: [`DrawOutline`].
-impl<T> Drawable for RectOf<T, 2>
+impl<T> Drawable for Rect<T, 2>
 where
     T: Number,
     float: CastFrom<T>,
@@ -272,7 +272,7 @@ pub trait Outline {
     /// The points of the outline, in order. The last one is linked to the first one.
     fn outline(&self) -> Vec<Vec2>;
 }
-impl<T> Outline for RectOf<T, 2>
+impl<T> Outline for Rect<T, 2>
 where
     T: Number,
     float: CastFrom<T>,

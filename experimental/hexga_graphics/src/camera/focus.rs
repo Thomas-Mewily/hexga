@@ -37,7 +37,7 @@ pub struct FocusRect<F: Float = float> {
     /// In the world, `y` going up.
     pub asked: Rectangle2<F>,
     /// The part of the extra space put on the left (`x`) and below (`y`), from `0` to `1`. Default: half, so the rectangle is centered.
-    pub margin: Vector2<F>,
+    pub center: Vector2<F>,
     pub aspect: FocusAspect,
     /// Draws nothing outside of [`Self::asked`]: the viewport is reduced to it. Default: `false`, the extra space can be drawn too.
     pub clip: bool,
@@ -45,10 +45,10 @@ pub struct FocusRect<F: Float = float> {
 
 impl<F: Float> FocusRect<F> {
     pub const fn new(asked: Rectangle2<F>) -> Self {
-        Self { asked, margin: Vector2::HALF, aspect: FocusAspect::Float, clip: false }
+        Self { asked, center: Vector2::HALF, aspect: FocusAspect::Float, clip: false }
     }
     pub const fn with_margin(self, margin: Vector2<F>) -> Self {
-        Self { margin, ..self }
+        Self { center: margin, ..self }
     }
     pub const fn with_aspect(self, aspect: FocusAspect) -> Self {
         Self { aspect, ..self }
@@ -88,7 +88,7 @@ impl<F: Float> FocusRect<F> {
         let size = expected.size * scale;
         // The top left corner of the asked rectangle, in pixels.
         let extra = viewport.size - size;
-        let mut pos = viewport.pos + extra * Vector2::new(self.margin.x, F::ONE - self.margin.y);
+        let mut pos = viewport.pos + extra * Vector2::new(self.center.x, F::ONE - self.center.y);
         if self.aspect == FocusAspect::Int {
             pos = Vector2::new(pos.x.round(), pos.y.round());
         }

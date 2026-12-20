@@ -29,7 +29,7 @@ where
 }
 
 /// The smallest rectangle containing both.
-pub(crate) fn rect_union<P, const N: usize>(a: RectOf<P, N>, b: RectOf<P, N>) -> RectOf<P, N>
+pub(crate) fn rect_union<P, const N: usize>(a: Rect<P, N>, b: Rect<P, N>) -> Rect<P, N>
 where
     P: Number,
 {
@@ -37,11 +37,11 @@ where
     let pos: [P; N] = std::array::from_fn(|axis| if b.pos[axis] < a.pos[axis] { b.pos[axis] } else { a.pos[axis] });
     let end: [P; N] = std::array::from_fn(|axis| if b_end[axis] > a_end[axis] { b_end[axis] } else { a_end[axis] });
     let pos = Vector::from(pos);
-    RectOf::new(pos, Vector::from(end) - pos)
+    Rect::new(pos, Vector::from(end) - pos)
 }
 
 /// Closed intervals: touching rectangles overlap, and an empty rectangle is a point.
-pub(crate) fn overlaps<P, const N: usize>(a: &RectOf<P, N>, b: &RectOf<P, N>) -> bool
+pub(crate) fn overlaps<P, const N: usize>(a: &Rect<P, N>, b: &Rect<P, N>) -> bool
 where
     P: Number,
 {
@@ -49,7 +49,7 @@ where
 }
 
 /// `inner` is inside `outer`, its border included.
-pub(crate) fn contains<P, const N: usize>(outer: &RectOf<P, N>, inner: &RectOf<P, N>) -> bool
+pub(crate) fn contains<P, const N: usize>(outer: &Rect<P, N>, inner: &Rect<P, N>) -> bool
 where
     P: Number,
 {
@@ -63,7 +63,7 @@ pub(crate) fn has_fraction<P: Number>() -> bool {
 
 /// The integer positions inside a rectangle (its end excluded): the first and the last on each axis,
 /// as `i64` so that `pos + size` can't overflow. `None` when it is empty.
-pub(crate) fn rect_to_range<Idx, const N: usize>(rect: RectOf<Idx, N>) -> Option<([i64; N], [i64; N])>
+pub(crate) fn rect_to_range<Idx, const N: usize>(rect: Rect<Idx, N>) -> Option<([i64; N], [i64; N])>
 where
     Idx: Integer,
 {

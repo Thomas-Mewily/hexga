@@ -98,7 +98,7 @@ impl<L, Vw, T, const N: usize> Layer<L, Vw, T, N>
 where
     T: Number,
 {
-    fn crop(&mut self, subrect: RectOf<T, N>)
+    fn crop(&mut self, subrect: Rect<T, N>)
     where
         Vw: Crop<T, N>,
     {
@@ -107,7 +107,7 @@ where
         self.view.crop(local);
         self.follow(local.pos, start);
     }
-    fn look_at(&mut self, rect: RectOf<T, N>)
+    fn look_at(&mut self, rect: Rect<T, N>)
     where
         Vw: Crop<T, N>,
     {
@@ -134,7 +134,7 @@ where
 }
 
 /// `rect` moved by `-offset`, its ends clamped to the values of `T`.
-fn shift_down<T, const N: usize>(rect: RectOf<T, N>, offset: Vector<T, N>) -> RectOf<T, N>
+fn shift_down<T, const N: usize>(rect: Rect<T, N>, offset: Vector<T, N>) -> Rect<T, N>
 where
     T: Number,
 {
@@ -152,11 +152,11 @@ where
     };
     let start: Vector<T, N> = Vector::from_array(std::array::from_fn(|axis| shift(rect.pos[axis], offset[axis])));
     let end: Vector<T, N> = Vector::from_array(std::array::from_fn(|axis| shift(rect.pos[axis] + rect.size[axis], offset[axis])));
-    RectOf::new(start, end - start)
+    Rect::new(start, end - start)
 }
 
 /// `rect` with one more unit on each side, `None` when it is too large for `T`.
-fn padded<T, const N: usize>(rect: RectOf<T, N>) -> Option<RectOf<T, N>>
+fn padded<T, const N: usize>(rect: Rect<T, N>) -> Option<Rect<T, N>>
 where
     T: Number,
 {
@@ -164,7 +164,7 @@ where
     let start: Vector<T, N> = Vector::from_array(std::array::from_fn(|axis| if min[axis] < T::MIN + T::ONE { T::MIN } else { min[axis] - T::ONE }));
     let end: Vector<T, N> = Vector::from_array(std::array::from_fn(|axis| if max[axis] > T::MAX - T::ONE { T::MAX } else { max[axis] + T::ONE }));
     let too_large = (0..N).any(|axis| start[axis] < T::ZERO && end[axis] > T::MAX + start[axis]);
-    (!too_large).then(|| RectOf::new(start, end - start))
+    (!too_large).then(|| Rect::new(start, end - start))
 }
 
 /// A view of every layer of a [`SpatialLayersOf`]: cropping it crops them all.
@@ -174,7 +174,7 @@ where
 pub struct SpatialLayersView<L, Vw, K, V, H, T, const N: usize> {
     /// Sorted by key.
     layers: Vec<Layer<L, Vw, T, N>>,
-    area: Option<RectOf<T, N>>,
+    area: Option<Rect<T, N>>,
     entry: PhantomData<fn() -> (K, V, H)>,
 }
 
@@ -205,10 +205,10 @@ where
         self.layers.binary_search_by(|layer| layer.key.key_cmp(&key)).ok()
     }
 
-    fn area(&self) -> RectOf<T, N> {
+    fn area(&self) -> Rect<T, N> {
         self.area.unwrap_or_else(whole_space)
     }
-    fn crop_to(&mut self, subrect: RectOf<T, N>)
+    fn crop_to(&mut self, subrect: Rect<T, N>)
     where
         Vw: Crop<T, N>,
     {
@@ -217,7 +217,7 @@ where
             layer.crop(subrect);
         }
     }
-    fn look_at(&mut self, rect: RectOf<T, N>)
+    fn look_at(&mut self, rect: Rect<T, N>)
     where
         Vw: Crop<T, N>,
     {
@@ -244,7 +244,7 @@ where
         self.layer(key.layer)?.get_hitbox(key.key)
     }
     /// The keys of the entries that can touch the area, at least.
-    fn query(&self, area: Option<RectOf<T, N>>) -> Vec<SpatialLayerKey<L, K>> {
+    fn query(&self, area: Option<Rect<T, N>>) -> Vec<SpatialLayerKey<L, K>> {
         // A view of a grid doesn't have the cells that only touch it: one more around.
         let area = area.and_then(padded);
         let mut keys = Vec::new();
@@ -461,7 +461,7 @@ where
     K: SpatialKey,
     T: Number,
 {
-    fn move_entry(&mut self, key: SpatialLayerKey<L, K>, old: RectOf<T, N>, new: RectOf<T, N>) {
+    fn move_entry(&mut self, key: SpatialLayerKey<L, K>, old: Rect<T, N>, new: Rect<T, N>) {
         self.0.move_entry(key.key, old, new);
     }
 }

@@ -1,18 +1,18 @@
-//! A grid as a spatial data structure ([`ispatial`]): its cells, found by their position. The hitbox of a cell is [`RectOf::SIZED_ONE`] (the shape of a cell), its bounding box the cell.
+//! A grid as a spatial data structure ([`ispatial`]): its cells, found by their position. The hitbox of a cell is [`Rect::SIZED_ONE`] (the shape of a cell), its bounding box the cell.
 use super::*;
 use crate::ispatial::{cell_entry, cell_entry_mut, cell_entry_ref};
 
-/// The entry of a cell of a grid, moved out. Its hitbox (and its bounding box) is the cell, a [`RectOf`] of size one.
-pub type GridEntry<T, Idx, const N: usize> = SpatialEntry<Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
+/// The entry of a cell of a grid, moved out. Its hitbox (and its bounding box) is the cell, a [`Rect`] of size one.
+pub type GridEntry<T, Idx, const N: usize> = SpatialEntry<Vector<Idx, N>, T, Rect<Idx, N>, Idx, N>;
 /// The entry of a cell of a grid, borrowed.
-pub type GridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
+pub type GridEntryRef<'a, T, Idx, const N: usize> = SpatialEntryRef<'a, Vector<Idx, N>, T, Rect<Idx, N>, Idx, N>;
 /// The entry of a cell of a grid, borrowed mutably.
-pub type GridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
+pub type GridEntryMut<'a, T, Idx, const N: usize> = SpatialEntryMut<'a, Vector<Idx, N>, T, Rect<Idx, N>, Idx, N>;
 
 /// Every cell, with its position.
 impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for &'a GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
+    E: EditPolicy<Vector<Idx, N>, Rect<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -27,7 +27,7 @@ where
 /// Every cell, with its position.
 impl<'a, T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for &'a mut GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
+    E: EditPolicy<Vector<Idx, N>, Rect<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -42,7 +42,7 @@ where
 /// Every cell moved out, with its position, in the memory order.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> IntoIterator for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
+    E: EditPolicy<Vector<Idx, N>, Rect<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {
@@ -60,7 +60,7 @@ where
 
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
+    E: EditPolicy<Vector<Idx, N>, Rect<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N>,
 {

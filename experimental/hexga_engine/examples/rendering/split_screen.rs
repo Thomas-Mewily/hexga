@@ -86,9 +86,9 @@ async fn main() {
             focus.clip = !focus.clip;
         }
         // To go up, the extra space is put below.
-        let margin = focus.margin + Input.direction_float(dpad) * frame.dt.secs();
-        focus.margin = vec2(margin.x.clamp(0., 1.), margin.y.clamp(0., 1.));
-        CurrentWindow.set_title(format!("Split screen | aspect: {:?} (space) | clip: {} (c) | margin: {:.1}, {:.1} (wasd)", focus.aspect, focus.clip, focus.margin.x, focus.margin.y));
+        let margin = focus.center + Input.direction_float(dpad) * frame.dt.secs();
+        focus.center = vec2(margin.x.clamp(0., 1.), margin.y.clamp(0., 1.));
+        CurrentWindow.set_title(format!("Split screen | aspect: {:?} (space) | clip: {} (c) | margin: {:.1}, {:.1} (wasd)", focus.aspect, focus.clip, focus.center.x, focus.center.y));
 
         // The whole window, with the default camera: from -1 to 1.
         Draw.quad(DrawQuad::new(Rect2::NDC, Color::BLACK));

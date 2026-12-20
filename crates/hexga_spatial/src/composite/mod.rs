@@ -29,7 +29,7 @@ pub mod traits {
 mod tests;
 
 /// The rectangle of a view before and after a crop: `None` for the whole space.
-fn crop_area<T, const N: usize>(area: &mut Option<RectOf<T, N>>, subrect: RectOf<T, N>)
+fn crop_area<T, const N: usize>(area: &mut Option<Rect<T, N>>, subrect: Rect<T, N>)
 where
     T: Number,
 {
@@ -144,25 +144,25 @@ macro_rules! impl_composite_view {
         /// Moves the view: never refused.
         impl<$($param)*> SetPosition<$t, N> for $view where $($bound)* {
             fn set_pos(&mut self, pos: Vector<$t, N>) -> bool {
-                self.set_rect(RectOf::new(pos, self.size()))
+                self.set_rect(Rect::new(pos, self.size()))
             }
         }
         /// Resizes the view from its start: never refused.
         impl<$($param)*> SetSize<$t, N> for $view where $($bound)* {
             fn set_size(&mut self, size: Vector<$t, N>) -> bool {
-                self.set_rect(RectOf::new(self.pos(), size))
+                self.set_rect(Rect::new(self.pos(), size))
             }
         }
         /// Never refused: the space has no bounds.
         impl<$($param)*> SetRectangle<$t, N> for $view where $($bound)* {
-            fn set_rect(&mut self, rect: RectOf<$t, N>) -> bool {
+            fn set_rect(&mut self, rect: Rect<$t, N>) -> bool {
                 self.look_at(rect);
                 true
             }
-            unsafe fn set_rect_unchecked(&mut self, rect: RectOf<$t, N>) {
+            unsafe fn set_rect_unchecked(&mut self, rect: Rect<$t, N>) {
                 self.look_at(rect);
             }
-            unsafe fn set_rect_cropped(&mut self, _: RectOf<$t, N>, subrect: RectOf<$t, N>) {
+            unsafe fn set_rect_cropped(&mut self, _: Rect<$t, N>, subrect: Rect<$t, N>) {
                 self.crop_to(subrect);
             }
         }
@@ -201,14 +201,14 @@ macro_rules! impl_composite_view {
             fn nearest_len(&self) -> usize {
                 self.len_hint()
             }
-            fn nearest_view(&self) -> Option<RectOf<$t, N>> {
+            fn nearest_view(&self) -> Option<Rect<$t, N>> {
                 // The views inside are already cropped.
                 None
             }
-            fn nearest_query(&self, area: Option<RectOf<$t, N>>) -> impl Iterator<Item = $key> {
+            fn nearest_query(&self, area: Option<Rect<$t, N>>) -> impl Iterator<Item = $key> {
                 self.query(area).into_iter()
             }
-            fn nearest_distance<Q>(&self, key: $key, target: &Q) -> Option<($t, RectOf<$t, N>)>
+            fn nearest_distance<Q>(&self, key: $key, target: &Q) -> Option<($t, Rect<$t, N>)>
             where
                 $hitbox: Distance<Q, Output = $t>,
             {

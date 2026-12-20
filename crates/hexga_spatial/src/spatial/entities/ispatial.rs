@@ -5,7 +5,7 @@ use crate::ispatial::whole_space;
 use std::ops::ControlFlow;
 
 /// The hitbox of an entity: its rectangle.
-type Hitbox<P, const N: usize> = RectOf<P, N>;
+type Hitbox<P, const N: usize> = Rect<P, N>;
 /// The acceleration index of a spatial.
 type Index<A, P, const N: usize> = <A as SpatialAcceleration>::Index<P, N>;
 /// How an entity is moved: in this index.
@@ -17,19 +17,19 @@ pub(super) enum ViewArea<P, const N: usize> {
     /// Every entity: the rectangle of the view is the whole space.
     All,
     /// The entities overlapping the rectangle (touching it included).
-    Rect(RectOf<P, N>),
+    Rect(Rect<P, N>),
     /// No entity: cropped outside of the view. The rectangle of the view is still the (empty) intersection.
     ///
     /// Needed because the intervals are closed: an empty intersection is a rectangle of size zero, which is a point
     /// touching some entities.
-    Nothing(RectOf<P, N>),
+    Nothing(Rect<P, N>),
 }
 
 impl<P, const N: usize> ViewArea<P, N>
 where
     P: Number,
 {
-    fn rect(&self) -> RectOf<P, N> {
+    fn rect(&self) -> Rect<P, N> {
         match self {
             Self::All => whole_space(),
             Self::Rect(rect) | Self::Nothing(rect) => *rect,
@@ -45,7 +45,7 @@ where
     }
 
     /// The rectangle the entities overlap, `None` for every entity (or none).
-    pub(super) fn view(&self) -> Option<RectOf<P, N>> {
+    pub(super) fn view(&self) -> Option<Rect<P, N>> {
         match self.query() {
             Self::Rect(rect) => Some(rect),
             _ => None,
@@ -58,7 +58,7 @@ where
     }
 
     /// An entity whose rectangle is `rect` is inside the view.
-    pub(super) fn sees(&self, rect: &RectOf<P, N>) -> bool {
+    pub(super) fn sees(&self, rect: &Rect<P, N>) -> bool {
         match self {
             Self::All => true,
             Self::Rect(view) => overlaps(rect, view),
@@ -66,7 +66,7 @@ where
         }
     }
 
-    fn crop(&mut self, subrect: RectOf<P, N>) {
+    fn crop(&mut self, subrect: Rect<P, N>) {
         *self = match *self {
             // Not intersected with the whole space: it can't hold the whole range of a signed integer.
             Self::All => Self::Rect(subrect),
@@ -175,7 +175,7 @@ macro_rules! impl_view {
             Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
         {
             fn set_pos(&mut self, pos: Vector<P, N>) -> bool {
-                self.set_rect(RectOf::new(pos, self.size()))
+                self.set_rect(Rect::new(pos, self.size()))
             }
         }
         /// Resizes the view from its start: never refused.
@@ -188,7 +188,7 @@ macro_rules! impl_view {
             Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
         {
             fn set_size(&mut self, size: Vector<P, N>) -> bool {
-                self.set_rect(RectOf::new(self.pos(), size))
+                self.set_rect(Rect::new(self.pos(), size))
             }
         }
         /// Never refused: the space has no bounds. The view then looks at this rectangle, also after an empty crop.
@@ -200,15 +200,15 @@ macro_rules! impl_view {
             Gen: GenerationalIndex,
             Storage: GenStorage<SpatialEntity<E, P, N>, Gen>,
         {
-            fn set_rect(&mut self, rect: RectOf<P, N>) -> bool {
+            fn set_rect(&mut self, rect: Rect<P, N>) -> bool {
                 self.area = ViewArea::Rect(rect);
                 true
             }
-            unsafe fn set_rect_unchecked(&mut self, rect: RectOf<P, N>) {
+            unsafe fn set_rect_unchecked(&mut self, rect: Rect<P, N>) {
                 self.area = ViewArea::Rect(rect);
             }
             /// A crop outside of the view (not even touching it) leaves no entity.
-            unsafe fn set_rect_cropped(&mut self, _current: RectOf<P, N>, subrect: RectOf<P, N>) {
+            unsafe fn set_rect_cropped(&mut self, _current: Rect<P, N>, subrect: Rect<P, N>) {
                 self.area.crop(subrect);
             }
         }
@@ -236,7 +236,7 @@ where
 {
     All(Storage::Iter<'a>),
     /// The candidates of the index, to check against the rectangle.
-    Rect(std::vec::IntoIter<usize>, RectOf<P, N>),
+    Rect(std::vec::IntoIter<usize>, Rect<P, N>),
     Nothing,
 }
 
@@ -283,7 +283,7 @@ where
 {
     All(Storage::IterMut<'a>),
     /// The candidates of the index (sorted, without duplicate), to check against the rectangle.
-    Rect(Storage::DisjointMut<'a>, std::vec::IntoIter<usize>, RectOf<P, N>),
+    Rect(Storage::DisjointMut<'a>, std::vec::IntoIter<usize>, Rect<P, N>),
     Nothing,
 }
 

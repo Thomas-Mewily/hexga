@@ -62,7 +62,7 @@ pub mod traits {
 
 /// The shape of an entry: where it is.
 ///
-/// A spatial entity is a [`RectOf`]. A grid cell is [`RectOf::SIZED_ONE`]: the shape of a cell, its position is
+/// A spatial entity is a [`Rect`]. A grid cell is [`Rect::SIZED_ONE`]: the shape of a cell, its position is
 /// its key (and its bounding box).
 pub trait SpatialHitbox<T, const N: usize>: GetRectangle<T, N> + Distance<Output = T>
 where
@@ -75,15 +75,15 @@ where
     fn extra_margin(&self) -> T {
         T::ZERO
     }
-    fn bounding_box(&self) -> RectOf<T, N> {
+    fn bounding_box(&self) -> Rect<T, N> {
         self.rect()
     }
 
-    fn bounding_box_with_margin(&self) -> RectOf<T, N> {
+    fn bounding_box_with_margin(&self) -> Rect<T, N> {
         grown(self.bounding_box(), self.extra_margin())
     }
 }
-impl<T, const N: usize> SpatialHitbox<T, N> for RectOf<T, N>
+impl<T, const N: usize> SpatialHitbox<T, N> for Rect<T, N>
 where
     T: Number,
     DistanceDefault: DistancePolicy<T>,
@@ -105,14 +105,14 @@ where
 }
 
 /// The rectangle grown by `margin` on each side: unchanged for a margin that isn't positive (`0`, negative, NaN).
-pub(crate) fn grown<T, const N: usize>(rect: RectOf<T, N>, margin: T) -> RectOf<T, N>
+pub(crate) fn grown<T, const N: usize>(rect: Rect<T, N>, margin: T) -> Rect<T, N>
 where
     T: Number,
 {
     if !(margin > T::ZERO) {
         return rect;
     }
-    RectOf::new(rect.pos - Vector::splat(margin), rect.size + Vector::splat(margin + margin))
+    Rect::new(rect.pos - Vector::splat(margin), rect.size + Vector::splat(margin + margin))
 }
 
 /// The key of an entry of a spatial structure: the position of a cell in a grid, the id of an entity in a spatial...
@@ -158,7 +158,7 @@ pub struct SpatialEntry<K, V, H, T, const N: usize> {
     pub value: V,
     pub hitbox: H,
     /// The rectangle containing the hitbox: where the spatial structure finds the entry.
-    pub bounding_box: RectOf<T, N>,
+    pub bounding_box: Rect<T, N>,
 }
 
 impl<K, V, H, T, const N: usize> SpatialEntry<K, V, H, T, N> {
@@ -171,7 +171,7 @@ impl<K, V, H, T, const N: usize> SpatialEntry<K, V, H, T, N> {
         let bounding_box = hitbox.bounding_box();
         Self::new_with_bounding_box(key, value, hitbox, bounding_box)
     }
-    pub const fn new_with_bounding_box(key: K, value: V, hitbox: H, bounding_box: RectOf<T, N>) -> Self {
+    pub const fn new_with_bounding_box(key: K, value: V, hitbox: H, bounding_box: Rect<T, N>) -> Self {
         Self { key, value, hitbox, bounding_box }
     }
     /// The same entry, with another key.
@@ -193,7 +193,7 @@ where
     pub(crate) value: V,
     pub(crate) hitbox: HitboxRef<'a, H>,
     /// The rectangle containing the hitbox: where the spatial structure finds the entry.
-    pub(crate) bounding_box: RectOf<T, N>,
+    pub(crate) bounding_box: Rect<T, N>,
 }
 
 /// The hitbox of an entry: borrowed from the structure, or made for the entry when the structure stores another one (the
@@ -284,11 +284,11 @@ where
     {
         Self::new_with_bounding_box(key, value, hitbox, hitbox.bounding_box())
     }
-    pub const fn new_with_bounding_box(key: K, value: V, hitbox: &'a H, bounding_box: RectOf<T, N>) -> Self {
+    pub const fn new_with_bounding_box(key: K, value: V, hitbox: &'a H, bounding_box: Rect<T, N>) -> Self {
         Self { key, value, hitbox: HitboxRef::Borrowed(hitbox), bounding_box }
     }
     /// The entry owns its hitbox: for a structure that doesn't store it as it is.
-    pub const fn with_owned_hitbox(key: K, value: V, hitbox: H, bounding_box: RectOf<T, N>) -> Self {
+    pub const fn with_owned_hitbox(key: K, value: V, hitbox: H, bounding_box: Rect<T, N>) -> Self {
         Self { key, value, hitbox: HitboxRef::Owned(hitbox), bounding_box }
     }
     /// The same entry, with another key.
@@ -299,7 +299,7 @@ where
     pub const fn hitbox(&self) -> &H {
         self.hitbox.get()
     }
-    pub const fn bounding_box(&self) -> RectOf<T, N> {
+    pub const fn bounding_box(&self) -> Rect<T, N> {
         self.bounding_box
     }
     pub fn value(&self) -> &V::Target
@@ -372,7 +372,7 @@ where
     pub(crate) value: &'a mut V,
     pub(crate) hitbox: HitboxMut<'a, H>,
     /// The bounding box of the entry in the index.
-    pub(crate) indexed_box: RectOf<T, N>,
+    pub(crate) indexed_box: Rect<T, N>,
     pub(crate) mover: S::Mover<'a>,
     pub(crate) dirty_hitbox: bool,
 }
@@ -385,7 +385,7 @@ where
     H: SpatialHitbox<T, N>,
 {
     /// - `indexed_box`: the bounding box of the entry in the index.
-    pub(crate) fn with_indexed(key: K, value: &'a mut V, hitbox: HitboxMut<'a, H>, indexed_box: RectOf<T, N>, mover: S::Mover<'a>) -> Self {
+    pub(crate) fn with_indexed(key: K, value: &'a mut V, hitbox: HitboxMut<'a, H>, indexed_box: Rect<T, N>, mover: S::Mover<'a>) -> Self {
         Self { key, value, hitbox, indexed_box, mover, dirty_hitbox: false }
     }
     /// The same entry, with another key, its hitbox converted, and moved by another mover: for a structure made of other
@@ -393,7 +393,7 @@ where
     pub(crate) fn convert<S2, K2, H2, T2>(
         self,
         key: impl FnOnce(K) -> K2,
-        convert: impl FnOnce(HitboxMut<'a, H>, RectOf<T, N>, S::Mover<'a>) -> (HitboxMut<'a, H2>, RectOf<T2, N>, S2::Mover<'a>),
+        convert: impl FnOnce(HitboxMut<'a, H>, Rect<T, N>, S::Mover<'a>) -> (HitboxMut<'a, H2>, Rect<T2, N>, S2::Mover<'a>),
     ) -> SpatialEntryMove<'a, S2, K2, V, H2, T2, N>
     where
         S2: SpatialMove<K2, T2, N> + 'a,
@@ -435,7 +435,7 @@ where
     }
 
     /// The rectangle containing the hitbox, also after a change of the hitbox.
-    pub fn bounding_box(&self) -> RectOf<T, N> {
+    pub fn bounding_box(&self) -> Rect<T, N> {
         self.hitbox.bounding_box()
     }
 
@@ -608,7 +608,7 @@ where
     fn extra_margin(&self) -> T {
         self.hitbox().extra_margin()
     }
-    fn bounding_box(&self) -> RectOf<T, N> {
+    fn bounding_box(&self) -> Rect<T, N> {
         self.bounding_box
     }
 }
@@ -623,7 +623,7 @@ where
     fn extra_margin(&self) -> T {
         self.hitbox.extra_margin()
     }
-    fn bounding_box(&self) -> RectOf<T, N> {
+    fn bounding_box(&self) -> Rect<T, N> {
         SpatialEntryMove::bounding_box(self)
     }
 }
@@ -664,12 +664,12 @@ where
     K: SpatialKey,
     H: SpatialHitbox<T, N> + SetRectangle<T, N>,
 {
-    fn set_rect(&mut self, rect: RectOf<T, N>) -> bool {
+    fn set_rect(&mut self, rect: Rect<T, N>) -> bool {
         let applied = self.hitbox.set_rect(rect);
         self.dirty_hitbox |= applied;
         applied
     }
-    unsafe fn set_rect_unchecked(&mut self, rect: RectOf<T, N>) {
+    unsafe fn set_rect_unchecked(&mut self, rect: Rect<T, N>) {
         self.dirty_hitbox = true;
         unsafe { self.hitbox.set_rect_unchecked(rect) }
     }
@@ -1107,10 +1107,10 @@ where
     K: SpatialKey,
 {
     /// The keys of the entries whose bounding box can overlap the rectangle (touching it included).
-    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: RectOf<T, N>) -> impl Iterator<Item = K> + 'a;
+    fn query_intersect_rect_non_determinist<'a>(&'a self, rect: Rect<T, N>) -> impl Iterator<Item = K> + 'a;
     /// The keys of the entries whose bounding box can contain the point (its border included).
     fn query_intersect_point_non_determinist<'a>(&'a self, point: Vector<T, N>) -> impl Iterator<Item = K> + 'a {
-        self.query_intersect_rect_non_determinist(RectOf::new(point, Vector::ZERO))
+        self.query_intersect_rect_non_determinist(Rect::new(point, Vector::ZERO))
     }
 }
 
@@ -1172,7 +1172,7 @@ where
     K: SpatialKey,
 {
     /// `old` is the bounding box of the entry in the index.
-    fn move_entry(&mut self, key: K, old: RectOf<T, N>, new: RectOf<T, N>);
+    fn move_entry(&mut self, key: K, old: Rect<T, N>, new: Rect<T, N>);
 }
 impl<'a, S, K, T, const N: usize> SpatialMover<K, T, N> for &'a mut S
 where
@@ -1180,7 +1180,7 @@ where
     T: Number,
     K: SpatialKey,
 {
-    fn move_entry(&mut self, key: K, old: RectOf<T, N>, new: RectOf<T, N>) {
+    fn move_entry(&mut self, key: K, old: Rect<T, N>, new: Rect<T, N>) {
         self.move_to(key, old, new);
     }
 }
@@ -1230,25 +1230,25 @@ where
 
 /// The rectangle of the whole space, for a view of a structure without bounds (an infinite grid, a spatial) before a crop:
 /// as large as the coordinates allow, without overflowing its end.
-pub(crate) fn whole_space<T, const N: usize>() -> RectOf<T, N>
+pub(crate) fn whole_space<T, const N: usize>() -> Rect<T, N>
 where
     T: Number,
 {
-    RectOf::new(Vector::splat(T::MIN / (T::TWO)), Vector::splat(T::MAX))
+    Rect::new(Vector::splat(T::MIN / (T::TWO)), Vector::splat(T::MAX))
 }
 
 /// The rectangle to query for a view: `None` for the whole structure (no crop, or a crop to the whole space).
-pub(crate) fn query_rect<T, const N: usize>(rect: Option<RectOf<T, N>>) -> Option<RectOf<T, N>>
+pub(crate) fn query_rect<T, const N: usize>(rect: Option<Rect<T, N>>) -> Option<Rect<T, N>>
 where
     T: Number,
 {
     rect.filter(|rect| *rect != whole_space())
 }
 
-/// The hitbox of a grid cell: [`RectOf::SIZED_ONE`], the shape of a cell (its position is its key).
+/// The hitbox of a grid cell: [`Rect::SIZED_ONE`], the shape of a cell (its position is its key).
 ///
 /// A generic constant can't be borrowed for `'static`: it is leaked once per type (and per thread).
-pub(crate) fn cell_hitbox<Idx, const N: usize>() -> &'static RectOf<Idx, N>
+pub(crate) fn cell_hitbox<Idx, const N: usize>() -> &'static Rect<Idx, N>
 where
     Idx: Number + 'static,
 {
@@ -1260,35 +1260,35 @@ where
     CELLS.with(|cells| {
         let cell: &'static dyn Any = *cells
             .borrow_mut()
-            .entry(TypeId::of::<RectOf<Idx, N>>())
-            .or_insert_with(|| Box::leak(Box::new(RectOf::<Idx, N>::SIZED_ONE)));
+            .entry(TypeId::of::<Rect<Idx, N>>())
+            .or_insert_with(|| Box::leak(Box::new(Rect::<Idx, N>::SIZED_ONE)));
         cell.downcast_ref().expect("keyed by its type")
     })
 }
-/// The bounding box of a grid cell: a [`RectOf`] of size one at its position.
-pub(crate) fn cell_box<Idx, const N: usize>(pos: Vector<Idx, N>) -> RectOf<Idx, N>
+/// The bounding box of a grid cell: a [`Rect`] of size one at its position.
+pub(crate) fn cell_box<Idx, const N: usize>(pos: Vector<Idx, N>) -> Rect<Idx, N>
 where
     Idx: Number,
 {
-    RectOf::new(pos, Vector::ONE)
+    Rect::new(pos, Vector::ONE)
 }
 
-/// The entry of a grid cell: its hitbox is [`RectOf::SIZED_ONE`], its bounding box the cell.
-pub(crate) fn cell_entry<T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, T)) -> SpatialEntry<Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>
+/// The entry of a grid cell: its hitbox is [`Rect::SIZED_ONE`], its bounding box the cell.
+pub(crate) fn cell_entry<T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, T)) -> SpatialEntry<Vector<Idx, N>, T, Rect<Idx, N>, Idx, N>
 where
     Idx: Number,
 {
-    SpatialEntry::new_with_bounding_box(pos, value, RectOf::SIZED_ONE, cell_box(pos))
+    SpatialEntry::new_with_bounding_box(pos, value, Rect::SIZED_ONE, cell_box(pos))
 }
-/// The entry of a grid cell: its hitbox is [`RectOf::SIZED_ONE`], its bounding box the cell.
-pub(crate) fn cell_entry_ref<'a, T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, &'a T)) -> SpatialEntryRef<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>
+/// The entry of a grid cell: its hitbox is [`Rect::SIZED_ONE`], its bounding box the cell.
+pub(crate) fn cell_entry_ref<'a, T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, &'a T)) -> SpatialEntryRef<'a, Vector<Idx, N>, T, Rect<Idx, N>, Idx, N>
 where
     Idx: Number + 'static,
 {
     SpatialEntryOf::new_with_bounding_box(pos, value, cell_hitbox(), cell_box(pos))
 }
-/// The entry of a grid cell: its hitbox is [`RectOf::SIZED_ONE`], its bounding box the cell.
-pub(crate) fn cell_entry_mut<'a, T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, &'a mut T)) -> SpatialEntryMut<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>
+/// The entry of a grid cell: its hitbox is [`Rect::SIZED_ONE`], its bounding box the cell.
+pub(crate) fn cell_entry_mut<'a, T, Idx, const N: usize>((pos, value): (Vector<Idx, N>, &'a mut T)) -> SpatialEntryMut<'a, Vector<Idx, N>, T, Rect<Idx, N>, Idx, N>
 where
     Idx: Number + 'static,
 {
@@ -1296,7 +1296,7 @@ where
 }
 
 /// The cells of `view` whose bounding box can overlap `area` (touching it included).
-pub(crate) fn cells_touching<Idx, const N: usize>(view: RectOf<Idx, N>, area: RectOf<Idx, N>) -> RectOf<Idx, N>
+pub(crate) fn cells_touching<Idx, const N: usize>(view: Rect<Idx, N>, area: Rect<Idx, N>) -> Rect<Idx, N>
 where
     Idx: Integer,
 {
@@ -1311,14 +1311,14 @@ where
         let end = if area_max[axis] < Idx::MAX { area_max[axis] + Idx::ONE } else { area_max[axis] };
         Max::max(Min::min(end, view_max[axis]), start[axis])
     }));
-    RectOf::from_min_max(start, end)
+    Rect::from_min_max(start, end)
 }
 
 /// The distance from the cell at `pos` to the target, and its bounding box.
-pub(crate) fn cell_distance<Idx, const N: usize, Q>(pos: Vector<Idx, N>, target: &Q) -> (Idx, RectOf<Idx, N>)
+pub(crate) fn cell_distance<Idx, const N: usize, Q>(pos: Vector<Idx, N>, target: &Q) -> (Idx, Rect<Idx, N>)
 where
     Idx: Integer,
-    RectOf<Idx, N>: Distance<Q, Output = Idx>,
+    Rect<Idx, N>: Distance<Q, Output = Idx>,
 {
     let cell = cell_box(pos);
     (cell.distance_to(target), cell)
@@ -1329,7 +1329,7 @@ mod tests {
     use super::*;
 
     /// Works with every spatial structure: a view, cropped, then iterated.
-    fn keys_in<S, K, V, H>(spatial: &S, rect: RectOf<int, 2>) -> Vec<K>
+    fn keys_in<S, K, V, H>(spatial: &S, rect: Rect<int, 2>) -> Vec<K>
     where
         S: ISpatialGetView<K, V, H, int, 2>,
         K: SpatialKey,
@@ -1358,7 +1358,7 @@ mod tests {
         view.crop(rect2i(1, 1, 8, 8));
         let entries: Vec<_> = (&view).into_iter().map(|entry| (entry.key(), *entry.value(), *entry.hitbox(), entry.bounding_box())).collect();
         // The hitbox is the shape of a cell, the bounding box the cell.
-        assert_eq!(entries[0], (vec2i(2, 2), 22, RectOf::SIZED_ONE, rect2i(2, 2, 1, 1)));
+        assert_eq!(entries[0], (vec2i(2, 2), 22, Rect::SIZED_ONE, rect2i(2, 2, 1, 1)));
         assert_eq!(entries.len(), 4);
         // By key: the keys of the grid, only inside the view.
         let entry = view.get(vec2i(3, 3)).unwrap();

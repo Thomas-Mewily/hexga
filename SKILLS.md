@@ -660,7 +660,7 @@ let compressed = grid.with_serde::<SerdeGrid<CompressIndexedHash>>();
 ```
 
 More markers: `InfiniteGridOf<.., S = InfiniteStorageChunk>`, `Compressed<_, CompressIndexedHash>`, `Dirty<T, P = DirtyPolicyNone>`,
-`SpatialRectOf<.., A = SpatialHashGrid>`, the generation of `GenSeq<T, Gen>` (`u32` saturates, `Wrapping<u8>` wraps),
+`SpatialRect<.., A = SpatialHashGrid>`, the generation of `GenSeq<T, Gen>` (`u32` saturates, `Wrapping<u8>` wraps),
 `ConstantZero<T>` and the other constant policies.
 
 Trait impls are written by hand instead of with `#[derive]`: a derive would require `B: Clone`, `F: Clone`... from markers
@@ -750,7 +750,7 @@ v[1] += 1.;     // indexing still works
 per combination (a 2D float vector, a 3D integer vector, a 4D bool vector...) like `glam`.
 `Vec2`, `Vec3i` or `Vec4b` are only aliases of `Vector<T, N>`. Named fields keep it pleasant. (The author is proud of this one, see [llm_ai_disclamer.md](llm_ai_disclamer.md).)
 
-**Pros.** Generic code over `N` (`RectOf<T, N>`, `Grid<T, N>`). The same API for floats, integers, booleans and user types.
+**Pros.** Generic code over `N` (`Rect<T, N>`, `Grid<T, N>`). The same API for floats, integers, booleans and user types.
 
 **Cons / limits.**
 - Relies on `transmute` and on `#[repr(C)]` layouts staying identical.

@@ -32,7 +32,7 @@ impl<K, H> EditPolicy<K, H> for () {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DirtyState<Idx, const N: usize> {
     Clean,
-    Region(RectOf<Idx, N>),
+    Region(Rect<Idx, N>),
     All,
 }
 
@@ -68,7 +68,7 @@ impl<Idx: Number, const N: usize> DirtyRegion<Idx, N> {
     }
 
     /// Something changed in `rect` (an empty rectangle changes nothing): it is added to the region.
-    pub fn mark_rect(&mut self, rect: RectOf<Idx, N>) {
+    pub fn mark_rect(&mut self, rect: Rect<Idx, N>) {
         if (0..N).any(|axis| rect.size[axis] <= Idx::ZERO) {
             return;
         }
@@ -94,18 +94,18 @@ impl<Idx: Number, const N: usize> DirtyRegion<Idx, N> {
     }
 
     /// The part to copy again for a grid of this `size`: `None` when nothing changed, the whole grid when it can't be located.
-    pub fn region(&self, size: Vector<Idx, N>) -> Option<RectOf<Idx, N>> {
+    pub fn region(&self, size: Vector<Idx, N>) -> Option<Rect<Idx, N>> {
         Self::region_of(self.state.get(), size)
     }
     /// [`Self::region`], and clean again: through a shared reference.
-    pub fn take(&self, size: Vector<Idx, N>) -> Option<RectOf<Idx, N>> {
+    pub fn take(&self, size: Vector<Idx, N>) -> Option<Rect<Idx, N>> {
         Self::region_of(self.state.replace(DirtyState::Clean), size)
     }
-    fn region_of(state: DirtyState<Idx, N>, size: Vector<Idx, N>) -> Option<RectOf<Idx, N>> {
+    fn region_of(state: DirtyState<Idx, N>, size: Vector<Idx, N>) -> Option<Rect<Idx, N>> {
         match state {
             DirtyState::Clean => None,
             DirtyState::Region(rect) => Some(rect),
-            DirtyState::All => Some(RectOf::new(Vector::ZERO, size)),
+            DirtyState::All => Some(Rect::new(Vector::ZERO, size)),
         }
     }
 }
@@ -131,18 +131,18 @@ impl<Idx: Number, const N: usize> fmt::Debug for DirtyRegion<Idx, N> {
     }
 }
 
-impl<Idx: Number, const N: usize> EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> for DirtyRegion<Idx, N> {
-    fn inserted(&mut self, _: Vector<Idx, N>, hitbox: &RectOf<Idx, N>) {
+impl<Idx: Number, const N: usize> EditPolicy<Vector<Idx, N>, Rect<Idx, N>> for DirtyRegion<Idx, N> {
+    fn inserted(&mut self, _: Vector<Idx, N>, hitbox: &Rect<Idx, N>) {
         self.mark_rect(*hitbox);
     }
-    fn removed(&mut self, _: Vector<Idx, N>, hitbox: &RectOf<Idx, N>) {
+    fn removed(&mut self, _: Vector<Idx, N>, hitbox: &Rect<Idx, N>) {
         self.mark_rect(*hitbox);
     }
-    fn moved(&mut self, _: Vector<Idx, N>, from: &RectOf<Idx, N>, to: &RectOf<Idx, N>) {
+    fn moved(&mut self, _: Vector<Idx, N>, from: &Rect<Idx, N>, to: &Rect<Idx, N>) {
         self.mark_rect(*from);
         self.mark_rect(*to);
     }
-    fn edited(&mut self, _: Vector<Idx, N>, hitbox: &RectOf<Idx, N>) {
+    fn edited(&mut self, _: Vector<Idx, N>, hitbox: &Rect<Idx, N>) {
         self.mark_rect(*hitbox);
     }
     fn changed_all(&mut self) {

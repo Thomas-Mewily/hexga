@@ -41,7 +41,7 @@ pub struct ImageFmtView<'a, G>(pub &'a G);
 
 impl<'a, C, Idx, B, S, A: Allocator, E> FmtPolicy<&'a GridOf<C, Idx, 2, B, E, FmtImage, S, A>> for FmtImage
 where
-    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+    E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
     Idx: Integer,
 {
     type View = ImageFmtView<'a, GridOf<C, Idx, 2, B, E, FmtImage, S, A>>;
@@ -52,7 +52,7 @@ where
 
 impl<'a, C, Idx, B, S, A: Allocator + Clone, E> Debug for ImageFmtView<'a, GridOf<C, Idx, 2, B, E, FmtImage, S, A>>
 where
-    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+    E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, 2>,
     C: Debug,
@@ -109,7 +109,7 @@ pub trait ToImage {
 /// Into an image. Reuses the storage: from a plain grid, the rows are reversed in place.
 impl<C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridOf<C, Idx, 2, B, E, F, S, A>
 where
-    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+    E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, 2> + 'static,
 {
@@ -121,7 +121,7 @@ where
 
 impl<'a, C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridView<'a, GridOf<C, Idx, 2, B, E, F, S, A>, C, Idx, 2>
 where
-    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+    E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, 2> + 'static,
     C: Clone,
@@ -133,7 +133,7 @@ where
 }
 impl<'a, C, Idx, B, F, S, A: Allocator + Clone, E> ToImage for GridViewMut<'a, GridOf<C, Idx, 2, B, E, F, S, A>, C, Idx, 2>
 where
-    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+    E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, 2> + 'static,
     C: Clone,
@@ -203,7 +203,7 @@ where
     W: Write,
     Idx: Integer,
     A: Allocator + Clone,
-    E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+    E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
     C: BitAllUsed + IColor<ToRgba<u8> = Rgba<u8>>,
     u8: CastRangeFrom<C::Component>,
 {
@@ -289,7 +289,7 @@ macro_rules! impl_save_policy {
     ($color:ty, |$image:ident, $writer:ident, $extension:ident| $save:expr) => {
         impl<Idx, A: Allocator + Clone, E> hexga_encoding::SaveAs<ImageBaseOf<$color, Idx, A, E>> for SerdeImage
         where
-            E: EditPolicy<Vector<Idx, 2>, RectOf<Idx, 2>> + Default,
+            E: EditPolicy<Vector<Idx, 2>, Rect<Idx, 2>> + Default,
             Idx: Integer + CfgSerialize,
         {
             fn media_type() -> &'static str {

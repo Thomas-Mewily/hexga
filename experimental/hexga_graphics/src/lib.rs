@@ -53,6 +53,8 @@ pub(crate) use font::*;
 pub mod shader;
 pub(crate) use shader::*;
 
+mod viewport2;
+
 
 pub mod prelude {
     pub use super::{wgsl, wgsl_shader};

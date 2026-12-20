@@ -9,7 +9,7 @@ where
     Idx: Integer,
 {
     grid: &'a G,
-    rect: RectOf<Idx, N>,
+    rect: Rect<Idx, N>,
     phantom: std::marker::PhantomData<T>,
 }
 
@@ -20,11 +20,11 @@ where
     Idx: Integer,
 {
     /// The part of the view inside `rect` (relative to the view), `None` if `rect` isn't inside the view.
-    pub fn subview(&self, rect: RectOf<Idx, N>) -> Option<Self> {
+    pub fn subview(&self, rect: Rect<Idx, N>) -> Option<Self> {
         (*self).try_crop(rect).ok()
     }
     /// The part of the view inside `rect` (relative to the view), intersected with the view.
-    pub fn subview_intersect(&self, rect: RectOf<Idx, N>) -> Self {
+    pub fn subview_intersect(&self, rect: Rect<Idx, N>) -> Self {
         let mut view = *self;
         view.crop(rect);
         view
@@ -43,7 +43,7 @@ where
     }
 
     /// `self.subview_intersect(subrect).to_grid()`
-    pub fn subgrid(&self, subrect: RectOf<Idx, N>) -> G
+    pub fn subgrid(&self, subrect: Rect<Idx, N>) -> G
     where
         T: Clone,
         Self: ToGrid<T, Idx, N, Output = G>,
@@ -74,7 +74,7 @@ where
     }
 
     /// The grid, and the rectangle of the view in it.
-    pub(crate) fn parts(&self) -> (&'a G, RectOf<Idx, N>) {
+    pub(crate) fn parts(&self) -> (&'a G, Rect<Idx, N>) {
         (self.grid, self.rect)
     }
 }
@@ -250,7 +250,7 @@ where
 {
     type Output = T;
     type Ref<'b>
-        = SpatialEntryRef<'b, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>
+        = SpatialEntryRef<'b, Vector<Idx, N>, T, Rect<Idx, N>, Idx, N>
     where
         Self: 'b,
         Self::Output: 'b;
@@ -311,14 +311,14 @@ where
         unsafe { Self::from_rect_unchecked(grid, grid.rect()) }
     }
 
-    pub fn from_rect(grid: &'a G, rect: RectOf<Idx, N>) -> Option<Self> {
+    pub fn from_rect(grid: &'a G, rect: Rect<Idx, N>) -> Option<Self> {
         if !grid.rect().is_rect_inside(rect) {
             None
         } else {
             Some(unsafe { Self::from_rect_unchecked(grid, rect) })
         }
     }
-    pub unsafe fn from_rect_unchecked(grid: &'a G, rect: RectOf<Idx, N>) -> Self {
+    pub unsafe fn from_rect_unchecked(grid: &'a G, rect: Rect<Idx, N>) -> Self {
         Self {
             grid,
             rect,
@@ -326,7 +326,7 @@ where
         }
     }
 
-    pub fn from_rect_intersect(grid: &'a G, rect: RectOf<Idx, N>) -> Self {
+    pub fn from_rect_intersect(grid: &'a G, rect: Rect<Idx, N>) -> Self {
         unsafe { Self::from_rect_unchecked(grid, grid.rect().intersect_or_empty(rect)) }
     }
 }
@@ -339,7 +339,7 @@ where
     Idx: Integer,
 {
     fn set_pos(&mut self, pos: Vector<Idx, N>) -> bool {
-        self.set_rect(RectOf::new(pos, self.size()))
+        self.set_rect(Rect::new(pos, self.size()))
     }
 }
 /// Resizes the view from its start. Returns `false` (and does nothing) if it would go outside the grid.
@@ -349,7 +349,7 @@ where
     Idx: Integer,
 {
     fn set_size(&mut self, size: Vector<Idx, N>) -> bool {
-        self.set_rect(RectOf::new(zero(), size))
+        self.set_rect(Rect::new(zero(), size))
     }
 }
 /// `rect` is relative to the view (its `pos` is zero).
@@ -359,7 +359,7 @@ where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
 {
-    fn set_rect(&mut self, rect: RectOf<Idx, N>) -> bool {
+    fn set_rect(&mut self, rect: Rect<Idx, N>) -> bool {
         let rect = rect.moved_by(self.rect.pos);
         if !self.grid.rect().is_rect_inside(rect) {
             return false;
@@ -367,7 +367,7 @@ where
         self.rect = rect;
         true
     }
-    unsafe fn set_rect_unchecked(&mut self, rect: RectOf<Idx, N>) {
+    unsafe fn set_rect_unchecked(&mut self, rect: Rect<Idx, N>) {
         self.rect = rect.moved_by(self.rect.pos);
     }
 }
@@ -385,14 +385,14 @@ where
 }
 
 /// The cells of the view, keyed by their position in the grid (not relative to the view).
-/// Their hitbox is [`RectOf::SIZED_ONE`] (the shape of a cell), their bounding box the cell.
+/// Their hitbox is [`Rect::SIZED_ONE`] (the shape of a cell), their bounding box the cell.
 impl<'a, G, T, Idx, const N: usize> IntoIterator for GridView<'a, G, T, Idx, N>
 where
     G: IGrid<T, Idx, N>,
     Idx: Integer,
     T: 'a,
 {
-    type Item = crate::ispatial::SpatialEntryRef<'a, Vector<Idx, N>, T, RectOf<Idx, N>, Idx, N>;
+    type Item = crate::ispatial::SpatialEntryRef<'a, Vector<Idx, N>, T, Rect<Idx, N>, Idx, N>;
     type IntoIter = std::iter::Map<GridViewIter<'a, G, T, Idx, N>, fn((Vector<Idx, N>, &'a T)) -> Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {

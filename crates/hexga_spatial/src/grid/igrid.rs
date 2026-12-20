@@ -50,8 +50,8 @@ pub trait IGrid<T, Idx, const N: usize> :
     + Index<Vector<Idx,N>,Output=T>
 
     /*
-    + for<'a> Get<RectOf<Idx,N>,Output=GridView<'a,>
-    + Index<RectOf<Idx,N>,Output=T>
+    + for<'a> Get<Rect<Idx,N>,Output=GridView<'a,>
+    + Index<Rect<Idx,N>,Output=T>
 */
 
     + GetMut<Vector<Idx,N>,Output = T> + TryGetMut<Vector<Idx,N>,Output = T> + GetManyMut<Vector<Idx,N>,Output=T>
@@ -343,7 +343,7 @@ where
 /// Into a plain grid, with the default markers. Free for a plain grid, and reuses the storage for an image.
 impl<T, Idx, const N: usize, B, F, S, A: Allocator + Clone, E> ToGrid<T, Idx, N> for GridOf<T, Idx, N, B, E, F, S, A>
 where
-    E: EditPolicy<Vector<Idx, N>, RectOf<Idx, N>> + Default,
+    E: EditPolicy<Vector<Idx, N>, Rect<Idx, N>> + Default,
     Idx: Integer,
     B: GridBijection<Idx, N> + 'static,
 {

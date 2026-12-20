@@ -1,8 +1,8 @@
 use super::*;
 
-pub type RectOf<T, const N: usize> = Rectangle<Vector<T, N>>;
+pub type Rect<T, const N: usize> = Rectangle<Vector<T, N>>;
 
-impl<T: MinusHalf + One + Copy, const N: usize> CenteredSizeOne for RectOf<T, N> {
+impl<T: MinusHalf + One + Copy, const N: usize> CenteredSizeOne for Rect<T, N> {
     const CENTERED_UNIT: Self = Rectangle::new(Vector::MINUS_HALF, Vector::ONE);
 }
 
@@ -10,7 +10,7 @@ impl<T: MinusHalf + Half + Copy, const N: usize> CenteredSizeOne for MinMax<T, N
     const CENTERED_UNIT: Self = MinMaxOf::new(Vector::MINUS_HALF, Vector::HALF);
 }
 
-impl<T: MinusOne + Two + Copy, const N: usize> RectangleNDC for RectOf<T, N> {
+impl<T: MinusOne + Two + Copy, const N: usize> RectangleNDC for Rect<T, N> {
     const NDC: Self = Rectangle::new(Vector::MINUS_ONE, Vector::TWO);
 }
 
@@ -50,14 +50,14 @@ impl<T> core::ops::DerefMut for Rectangle<T> {
     }
 }
 
-impl<T, const N: usize> SizedOne for RectOf<T, N>
+impl<T, const N: usize> SizedOne for Rect<T, N>
 where
     T: Number,
 {
     const SIZED_ONE: Self = Rectangle::new_sized(Vector::ONE);
 }
 
-impl<T, const N: usize> IRectangle<T, N> for RectOf<T, N>
+impl<T, const N: usize> IRectangle<T, N> for Rect<T, N>
 where
     T: Number,
 {
@@ -89,7 +89,7 @@ impl<T> From<Rectangle<T>> for (T, T) {
     }
 }
 
-impl<T, const N: usize> GetSize<T, N> for RectOf<T, N>
+impl<T, const N: usize> GetSize<T, N> for Rect<T, N>
 where
     T: Number,
 {
@@ -99,7 +99,7 @@ where
     }
 }
 
-impl<T, const N: usize> SetSize<T, N> for RectOf<T, N>
+impl<T, const N: usize> SetSize<T, N> for Rect<T, N>
 where
     T: Number,
 {
@@ -110,18 +110,18 @@ where
     }
 }
 
-impl<T, const N: usize> SetRectangle<T, N> for RectOf<T, N>
+impl<T, const N: usize> SetRectangle<T, N> for Rect<T, N>
 where
     T: Number,
 {
     #[inline(always)]
-    fn set_rect(&mut self, mut rect: RectOf<T, N>) -> bool {
+    fn set_rect(&mut self, mut rect: Rect<T, N>) -> bool {
         rect.size = rect.size.max(zero());
         *self = rect;
         true
     }
     #[inline(always)]
-    unsafe fn set_rect_unchecked(&mut self, rect: RectOf<T, N>) {
+    unsafe fn set_rect_unchecked(&mut self, rect: Rect<T, N>) {
         *self = rect;
     }
 }
@@ -150,7 +150,7 @@ impl<T> Rectangle<T> {
         Self::new(zero(), size)
     }
 }
-impl<T, const N: usize> RectOf<T,N> where T: Number {
+impl<T, const N: usize> Rect<T,N> where T: Number {
     pub fn is_empty(&self) -> bool
     {
         self.size().is_empty()
@@ -158,7 +158,7 @@ impl<T, const N: usize> RectOf<T,N> where T: Number {
 }
 
 
-impl<T, const N: usize> GetPosition<T, N> for RectOf<T, N>
+impl<T, const N: usize> GetPosition<T, N> for Rect<T, N>
 where
     T: Number,
 {
@@ -167,7 +167,7 @@ where
         self.pos
     }
 }
-impl<T, const N: usize> SetPosition<T, N> for RectOf<T, N>
+impl<T, const N: usize> SetPosition<T, N> for Rect<T, N>
 where
     T: Number,
 {
@@ -180,36 +180,36 @@ where
 
 /*
 
-impl<T,const N: usize> RectOf<T,N>
+impl<T,const N: usize> Rect<T,N>
     where Vector<T,N>: Number,
     T: Number ,
     usize: CastInto<T>
 {
-    pub fn split_axis(&self, axis: Vector<T,N>, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_
+    pub fn split_axis(&self, axis: Vector<T,N>, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_
     {
         let coef = (Vector::splat(nb.cast_into()) * axis).max(Vector::ONE);
         let size = self.size / coef;
         let offset = size * axis;
-        (0..nb).map(move |i| RectOf::new(self.pos + offset * Vector::splat(i.cast_into()), size))
+        (0..nb).map(move |i| Rect::new(self.pos + offset * Vector::splat(i.cast_into()), size))
     }
 
 
-    fn split_x(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where Vector<T,N>: HaveXAndOne<T> { self.split_axis(Vector::<T,N>::X, nb) }
-    fn split_y(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where Vector<T,N>: HaveYAndOne<T> { self.split_axis(Vector::<T,N>::Y, nb) }
-    fn split_z(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where Vector<T,N>: HaveZAndOne<T> { self.split_axis(Vector::<T,N>::Z, nb) }
-    fn split_w(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where Vector<T,N>: HaveWAndOne<T> { self.split_axis(Vector::<T,N>::W, nb) }
+    fn split_x(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where Vector<T,N>: HaveXAndOne<T> { self.split_axis(Vector::<T,N>::X, nb) }
+    fn split_y(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where Vector<T,N>: HaveYAndOne<T> { self.split_axis(Vector::<T,N>::Y, nb) }
+    fn split_z(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where Vector<T,N>: HaveZAndOne<T> { self.split_axis(Vector::<T,N>::Z, nb) }
+    fn split_w(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where Vector<T,N>: HaveWAndOne<T> { self.split_axis(Vector::<T,N>::W, nb) }
 
-    pub fn split_min(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where
+    pub fn split_min(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where
     {
         self.split_axis(Vector::ZERO.with(self.size.min_element_idx(), T::ONE), nb)
     }
 
-    pub fn split_max(&self, nb: usize) -> impl Iterator<Item = RectOf<T,N>> + '_ where
+    pub fn split_max(&self, nb: usize) -> impl Iterator<Item = Rect<T,N>> + '_ where
     {
         self.split_axis(Vector::ZERO.with(self.size.max_element_idx(), T::ONE), nb)
     }
 
-    pub fn split_on(&self, nb: usize, split_on: SplitOn) -> impl Iterator<Item = RectOf<T,N>> + '_ where
+    pub fn split_on(&self, nb: usize, split_on: SplitOn) -> impl Iterator<Item = Rect<T,N>> + '_ where
     {
         let v = match split_on
         {
@@ -230,7 +230,7 @@ pub enum SplitOn
 }
 
 /*
-impl<T,const N: usize> RectOf<T,N> where T: ArrayLike<N> + Copy
+impl<T,const N: usize> Rect<T,N> where T: ArrayLike<N> + Copy
 {
     fn map_pos(&mut self, )
     fn into_map_pos(mut self, )
@@ -238,7 +238,7 @@ impl<T,const N: usize> RectOf<T,N> where T: ArrayLike<N> + Copy
 */
 */
 
-impl<Idx, const N: usize> IterIndex<Idx, N> for RectOf<Idx, N>
+impl<Idx, const N: usize> IterIndex<Idx, N> for Rect<Idx, N>
 where
     Idx: Integer,
 {

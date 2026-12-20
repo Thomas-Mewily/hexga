@@ -167,7 +167,7 @@ impl<T, const N: usize> Vector<T, N> {
     }
 
     #[inline(always)]
-    pub fn is_inside_rect(self, area: RectOf<T, N>) -> bool
+    pub fn is_inside_rect(self, area: Rect<T, N>) -> bool
     where
         T: Number,
     {
@@ -240,11 +240,11 @@ impl<T, const N: usize> Vector<T, N> {
      */
 
     /// Create a rectangle with the given size at position zero.
-    pub fn to_rect(self) -> RectOf<T, N>
+    pub fn to_rect(self) -> Rect<T, N>
     where
         Self: Zero,
     {
-        RectOf::new_sized(self)
+        Rect::new_sized(self)
     }
 }
 
