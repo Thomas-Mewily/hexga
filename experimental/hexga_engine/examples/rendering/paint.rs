@@ -229,7 +229,7 @@ async fn main() {
 
         // The world: the canvas on a dark table, and the brush under the cursor.
         Draw.set_camera(view.camera(window));
-        Draw.set_blend_mode(BlendMode::Alpha);
+        Draw.set_blend_mode(BlendMode::ALPHA);
         Rect2::new(vec2(-1e5, -1e5), vec2(2e5, 2e5)).with(rgb(0.12, 0.12, 0.14)).draw();
         Draw.draw(&canvas);
         if Input.is_mouse_inside() && !wheel.contains(mouse) {

@@ -5,7 +5,7 @@ pub struct ImmediateRenderBuilder<F: Float = float, const N: usize = 3> {
     pub render: ImmediateRender<F, N>,
     /// The parameters of the next draws that have no stack (the textures, the render state, the target...).
     ///
-    /// The ones with a stack (the matrix, the viewport, the scissor, the sampler and the shader) are the tops of
+    /// The ones with a stack (the matrix, the viewport, the scissor, the sampler, the shader and the blend mode) are the tops of
     /// [`Self::stacks`]: their fields here are not read. See [`Self::param`].
     params: DrawParam<F>,
     /// The size of the window: the one of the viewport when drawing on it again, see [`SetRenderTarget`].
@@ -27,10 +27,11 @@ struct DrawStacks<F: Float> {
     scissor: NonEmptyStack<Scissor>,
     sampler: NonEmptyStack<Option<Sampler>>,
     shader: NonEmptyStack<ShaderState>,
+    blend_mode: NonEmptyStack<BlendMode>,
     /// The color and the thickness of the next shapes: they don't change the draw call.
-    /// A pushed color is already mixed with the previous one, see `color_mix`.
+    /// The wished color, without `color_mix`.
     color: NonEmptyStack<Color>,
-    /// How the next pushed colors are mixed with the current one.
+    /// What is done to the color of the next shapes. A pushed mix is already added to the previous one.
     color_mix: NonEmptyStack<ColorMix>,
     thickness: NonEmptyStack<LineThickness<F>>,
     /// The font of the next texts: it doesn't change the draw call.
@@ -46,6 +47,7 @@ impl<F: Float> Default for DrawStacks<F> {
             scissor: NonEmptyStack::new(param.scissor),
             sampler: NonEmptyStack::new(param.sampler),
             shader: NonEmptyStack::new(param.shader_state()),
+            blend_mode: NonEmptyStack::new(param.render_state.blend_mode),
             color: NonEmptyStack::new(Color::WHITE),
             color_mix: ___(),
             thickness: ___(),
@@ -159,8 +161,9 @@ impl_stack!(Viewport<F>, viewport, true, unmixed);
 impl_stack!(Scissor, scissor, true, unmixed);
 impl_stack!(Option<Sampler>, sampler, true, unmixed);
 impl_stack!(ShaderState, shader, true, unmixed);
-impl_stack!(Color, color, false, mixed_color);
-impl_stack!(ColorMix, color_mix, false, unmixed);
+impl_stack!(BlendMode, blend_mode, true, unmixed);
+impl_stack!(Color, color, false, unmixed);
+impl_stack!(ColorMix, color_mix, false, added_mix);
 impl_stack!(LineThickness<F>, thickness, false, unmixed);
 impl_stack!(Font, font, false, unmixed);
 
@@ -169,9 +172,9 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
     fn unmixed<T>(&self, value: T) -> T {
         value
     }
-    /// What is pushed for a color: mixed with the current one (see [`ColorMix`]).
-    fn mixed_color(&self, color: Color) -> Color {
-        self.color_mix().mix(self.color(), color)
+    /// What is pushed for a mix: added to the current one.
+    fn added_mix(&self, mix: ColorMix) -> ColorMix {
+        self.color_mix().mix(mix)
     }
 }
 
@@ -376,17 +379,19 @@ impl<F: Float, const N: usize> SetScissor for ImmediateRenderBuilder<F, N> {
 }
 impl<F: Float, const N: usize> GetRenderState for ImmediateRenderBuilder<F, N> {
     #[inline]
-    fn render_state(&self) -> RenderState { self.params.render_state }
+    fn render_state(&self) -> RenderState { RenderState { blend_mode: *self.stacks.blend_mode, ..self.params.render_state } }
 }
 impl<F: Float, const N: usize> SetRenderState for ImmediateRenderBuilder<F, N> {
     #[inline]
     fn set_render_state(&mut self, state: RenderState) -> &mut Self {
-        self.set_param(|p| &mut p.render_state, state);
-        self
+        // The blend mode has a stack: the field of `params` is not read.
+        let blend_mode = self.params.render_state.blend_mode;
+        self.set_param(|p| &mut p.render_state, RenderState { blend_mode, ..state });
+        self.set_blend_mode(state.blend_mode)
     }
     #[inline]
     fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self {
-        self.set_param(|p| &mut p.render_state.blend_mode, mode);
+        self.set_top(|s| s.blend_mode.last_mut(), mode);
         self
     }
     #[inline]
@@ -491,6 +496,7 @@ impl<F: Float, const N: usize> SetDrawParam<F> for ImmediateRenderBuilder<F, N> 
             *stacks.scissor = param.scissor;
             *stacks.sampler = param.sampler;
             *stacks.shader = param.shader_state();
+            *stacks.blend_mode = param.render_state.blend_mode;
             self.params = param;
             self.param_changed = true;
         }
@@ -516,6 +522,7 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
             sampler: *stacks.sampler,
             shader: shader.shader.clone_handle(),
             shader_params: shader.params,
+            render_state: self.render_state(),
             ..self.params.clone()
         }
     }

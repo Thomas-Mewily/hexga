@@ -5,53 +5,137 @@
 
 use super::*;
 
-/// How a pushed color is mixed with the current one, to become the new current color: the policy of the color stack.
+/// What is done to the color of every shape when it is drawn: an opacity, a tint, a shift of the hue, more white or more black.
 ///
-/// Used by `push_color`, `scope_color`, `scope_color_fn`, and by a shape drawn with a color (`rect.with(Color::RED)`).
-/// [`SetDrawColor::set_color`] and `dup_color` never mix.
+/// It applies to the current color, and to the shapes with a color of their own: they don't need to know about it. The current
+/// color itself doesn't change: [`GetDrawColor::color`] is the wished one, and [`GetDrawColor::mixed_color`] the drawn one.
 ///
-/// It has its own stack: changing the policy only changes the colors pushed after it, and popping a color always restores
-/// the previous one.
+/// It is on a stack, and a pushed mix is added to the current one (see [`Self::mix`]): an opacity of `0.5` inside another one
+/// of `0.5` is `0.25`. [`SetColorMix::set_color_mix`] replaces it instead.
 ///
 /// ```ignore
-/// // Everything drawn inside is half transparent, even the shapes that push their own color.
-/// let _mix = Draw.scope_color_mix(ColorMix::Multiply);
-/// let _fade = Draw.scope_color(Color::rgba(1., 1., 1., 0.5));
-/// draw_the_ui();
+/// {
+///     let _fade = Draw.scope_opacity(0.5);
+///     draw_the_ui(); // half transparent, whatever its colors are
+/// }
+/// // For one shape
+/// rect.with_color(Color::RED).with_white(0.3).draw();
+/// // Several at once
+/// let _hurt = Draw.scope_color_mix(ColorMix::tint(Color::RED).with_black(0.2));
 /// ```
-/// A vertex keeps its own color, and so does a shape with a color of its own (ex: `DashedLine`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+///
+/// The order is always the same, whatever the one they were pushed in: the tint, the hue, the white, then the black.
+///
+/// It changes the color of the vertices when a shape is drawn, so it never splits a draw call. A texture is multiplied by this color
+/// after: it can be faded, tinted and darkened, but its own hue can't be shifted, nor can it become whiter (use a shader for that,
+/// like [`ColorGrade`]). The raw geometry (`geometry_indexed`, a mesh) keeps the color of its vertices.
+#[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
-pub enum ColorMix {
-    /// The pushed color, whatever the current one is.
-    #[default]
-    Replace,
-    /// Each component multiplied, alpha included: a tint, or a fade. White changes nothing.
-    Multiply,
-    /// Red, green and blue added, not clamped. The alphas are multiplied, so a fade is kept.
-    ///
-    /// The first color of the stack is white: start from [`Color::BLACK`], which changes nothing.
-    Add,
+pub struct ColorMix<F: Float = float> {
+    /// Multiplies each component. Its alpha is the opacity. White changes nothing.
+    pub tint: Rgba<F>,
+    /// Added to the hue. A gray, a white or a black has no hue: it doesn't change.
+    pub hue: AngleOf<F>,
+    /// How much it goes to white: from `0` (unchanged) to `1` (white). The alpha doesn't change.
+    pub white: F,
+    /// How much it goes to black: from `0` (unchanged) to `1` (black). The alpha doesn't change.
+    pub black: F,
 }
-impl ColorMix {
-    /// The color that becomes the current one when `pushed` is pushed on `current`.
+/// [`Self::IDENTITY`]
+impl<F: Float> Default for ColorMix<F> {
+    fn default() -> Self {
+        Self::IDENTITY
+    }
+}
+impl<F: Float> ColorMix<F> {
+    /// Changes nothing: the one at the beginning of a frame.
+    pub const IDENTITY: Self = Self { tint: Rgba::WHITE, hue: AngleOf::ZERO, white: F::ZERO, black: F::ZERO };
+
+    /// From `0` (invisible) to `1` (unchanged).
+    pub fn opacity(opacity: F) -> Self {
+        Self::IDENTITY.with_opacity(opacity)
+    }
+    /// Multiplied by `tint`, alpha included.
+    pub fn tint(tint: Rgba<F>) -> Self {
+        Self::IDENTITY.with_tint(tint)
+    }
+    /// The hue shifted by `hue`: `120.degree()` changes red to green.
+    pub fn hue(hue: AngleOf<F>) -> Self {
+        Self::IDENTITY.with_hue(hue)
+    }
+    /// More white: from `0` (unchanged) to `1` (white).
+    pub fn white(white: F) -> Self {
+        Self::IDENTITY.with_white(white)
+    }
+    /// More black: from `0` (unchanged) to `1` (black).
+    pub fn black(black: F) -> Self {
+        Self::IDENTITY.with_black(black)
+    }
+
+    /// Replaces the alpha of the tint.
+    pub fn with_opacity(self, opacity: F) -> Self {
+        Self { tint: Rgba { a: opacity, ..self.tint }, ..self }
+    }
+    /// Replaces the tint, and so the opacity.
+    pub fn with_tint(self, tint: Rgba<F>) -> Self {
+        Self { tint, ..self }
+    }
+    pub fn with_hue(self, hue: AngleOf<F>) -> Self {
+        Self { hue, ..self }
+    }
+    pub fn with_white(self, white: F) -> Self {
+        Self { white, ..self }
+    }
+    pub fn with_black(self, black: F) -> Self {
+        Self { black, ..self }
+    }
+
+    /// Both mixes in one: the tints are multiplied, the hues added, and the white (and the black) covers what the other one left.
+    ///
+    /// The order doesn't matter: `a.mix(b)` is `b.mix(a)`.
     #[inline]
-    pub fn mix(self, current: Color, pushed: Color) -> Color {
-        match self {
-            Self::Replace => pushed,
-            Self::Multiply => Color::rgba(current.r * pushed.r, current.g * pushed.g, current.b * pushed.b, current.a * pushed.a),
-            Self::Add => Color::rgba(current.r + pushed.r, current.g + pushed.g, current.b + pushed.b, current.a * pushed.a),
+    pub fn mix(self, other: Self) -> Self {
+        let cover = |a: F, b: F| F::ONE - (F::ONE - a) * (F::ONE - b);
+        Self {
+            tint: multiply(self.tint, other.tint),
+            hue: self.hue + other.hue,
+            white: cover(self.white, other.white),
+            black: cover(self.black, other.black),
         }
+    }
+
+    /// The color drawn for `color`.
+    #[inline]
+    pub fn apply(self, color: Rgba<F>) -> Rgba<F> {
+        let mut color = multiply(color, self.tint);
+        if self.hue != AngleOf::ZERO {
+            color = shift_hue(color, self.hue);
+        }
+        if self.white != F::ZERO || self.black != F::ZERO {
+            let component = |value: F| (value + (F::ONE - value) * self.white) * (F::ONE - self.black);
+            color = Rgba::rgba(component(color.r), component(color.g), component(color.b), color.a);
+        }
+        color
     }
 }
 
-/// How the next pushed colors are mixed with the current one.
+#[inline]
+fn multiply<F: Float>(a: Rgba<F>, b: Rgba<F>) -> Rgba<F> {
+    Rgba::rgba(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a)
+}
+fn shift_hue<F: Float>(color: Rgba<F>, shift: AngleOf<F>) -> Rgba<F> {
+    let mut hsla = color.to_hsla_of::<F>();
+    let hue = hsla.h + shift.turn();
+    hsla.h = hue - hue.floor();
+    hsla.to_rgba_of()
+}
+
+/// What is done to the color of the next shapes, see [`ColorMix`].
 pub trait GetColorMix {
     fn color_mix(&self) -> ColorMix;
 }
 pub trait SetColorMix {
-    /// Replaces the current policy (the last one of the stack), [`ColorMix::Replace`] at the beginning of a frame.
+    /// Replaces the current mix (the last one of the stack), [`ColorMix::IDENTITY`] at the beginning of a frame.
     fn set_color_mix(&mut self, mix: ColorMix) -> &mut Self;
 }
 
@@ -83,8 +167,14 @@ impl<F> From<F> for LineThickness<F> {
 /// The color of the next shapes drawn without their own color (ex: a `Segment2`, a `Rect2`).
 ///
 /// A vertex keeps its own color: it isn't used by `geometry_indexed`.
-pub trait GetDrawColor {
+pub trait GetDrawColor: GetColorMix {
+    /// The wished color, as it was pushed or set: without the [`ColorMix`].
     fn color(&self) -> Color;
+    /// The color the next shapes are really drawn in: [`Self::color`] with the current [`ColorMix`].
+    #[inline]
+    fn mixed_color(&self) -> Color {
+        self.color_mix().apply(self.color())
+    }
 }
 pub trait SetDrawColor {
     /// Replaces the current color (the last one of the stack), [`Color::WHITE`] at the beginning of a frame.
@@ -105,7 +195,7 @@ pub trait DrawStyle<F: Float = float>: GetDrawColor + SetDrawColor + GetColorMix
 impl<T, F: Float> DrawStyle<F> for T where T: GetDrawColor + SetDrawColor + GetColorMix + SetColorMix + GetLineThickness<F> + SetLineThickness<F> + GetFont + SetFont {}
 
 stack_extension! {
-    /// The stack of the color of the next shapes. A pushed color can be mixed with the current one: see [`ColorMix`].
+    /// The stack of the color of the next shapes. To fade or tint everything drawn, whatever its color: see [`ColorMix`].
     /// 
     /// ```ignore
     /// {
@@ -125,7 +215,9 @@ stack_extension! {
 }
 
 stack_extension! {
-    /// The stack of the policy of the color stack: see [`ColorMix`].
+    /// The stack of what is done to the colors when they are drawn: see [`ColorMix`], and [`ColorMixScopeExt`] for the short names.
+    ///
+    /// A pushed mix is added to the current one.
     pub stack(ColorMix) {
         ColorMixStackPush::push_color_mix(mix: ColorMix => mix);
         ColorMixStackDup::dup_color_mix;
@@ -133,6 +225,43 @@ stack_extension! {
         ColorMixStackScope::{scope_color_mix, scope_color_mix_fn};
         ColorMixStackExtension;
     }
+}
+
+/// A trait with two methods for each adjustment of a [`ColorMix`]: a guard, and a function.
+macro_rules! color_mix_scopes {
+    ($($(#[$meta:meta])* $name:ident: $ty:ty => $scope:ident, $scope_fn:ident;)*) => {
+        /// The scopes of one adjustment of the [`ColorMix`]: `let _fade = Draw.scope_opacity(0.5);`.
+        ///
+        /// Added to the current mix, until the guard is dropped (or the function returns).
+        pub trait ColorMixScopeExt: ColorMixStackScope {
+            $(
+                $(#[$meta])*
+                #[must_use = "the mix is popped when the guard is dropped"]
+                #[track_caller]
+                fn $scope(&mut self, $name: $ty) -> <Self as hexga::log::ScopeWith<ColorMix>>::Scope<'_> {
+                    self.scope_color_mix(ColorMix::$name($name))
+                }
+                $(#[$meta])*
+                #[track_caller]
+                fn $scope_fn<R>(&mut self, $name: $ty, f: impl FnOnce(&mut Self) -> R) -> R {
+                    self.scope_color_mix_fn(ColorMix::$name($name), f)
+                }
+            )*
+        }
+        impl<T: ColorMixStackScope> ColorMixScopeExt for T {}
+    };
+}
+color_mix_scopes! {
+    /// Fades everything drawn, see [`ColorMix::opacity`].
+    opacity: float => scope_opacity, scope_opacity_fn;
+    /// Multiplies every color drawn, see [`ColorMix::tint`].
+    tint: Color => scope_tint, scope_tint_fn;
+    /// Shifts the hue of every color drawn, see [`ColorMix::hue`].
+    hue: Angle => scope_hue, scope_hue_fn;
+    /// Every color drawn goes to white, see [`ColorMix::white`].
+    white: float => scope_white, scope_white_fn;
+    /// Every color drawn goes to black, see [`ColorMix::black`].
+    black: float => scope_black, scope_black_fn;
 }
 
 stack_extension! {
@@ -163,7 +292,7 @@ pub mod prelude {
 }
 pub mod traits {
     pub use super::{
-        ColorMixStackDup, ColorMixStackExtension, ColorMixStackPop, ColorMixStackPush, ColorMixStackScope, GetColorMix, SetColorMix,
+        ColorMixStackDup, ColorMixStackExtension, ColorMixStackPop, ColorMixStackPush, ColorMixStackScope, ColorMixScopeExt, GetColorMix, SetColorMix,
         ColorStackDup, ColorStackExtension, ColorStackPop, ColorStackPush, ColorStackScope, LineThicknessStackScope, DrawStyle, GetDrawColor, GetLineThickness, LineThicknessStackDup,
         LineThicknessStackExtension, LineThicknessStackPop, LineThicknessStackPush, SamplerStackDup, SamplerStackExtension, SamplerStackPop,
         SamplerStackPush, SamplerStackScope, SetDrawColor, SetLineThickness,

@@ -610,17 +610,37 @@ pub trait IColor: Sized + ToColor<Self::Component> //+ ToColor<Self::Component> 
 }
 
 impl<S, T, const N: usize> ArrayToColor<T, N> for S where S: Array<T, N> {}
+/// The components of any array, as they are: nothing is converted, unlike [`ToColor`].
 pub trait ArrayToColor<T, const N: usize>: Array<T, N> {
-    fn to_rgba(self) -> Rgba<T>
+    /// The first four components are the red, the green, the blue and the alpha.
+    ///
+    /// Not named `to_rgba`: it would be called instead of [`ToColor::to_rgba`], and an [`HslaOf`] is an array too.
+    fn array_to_rgba(self) -> Rgba<T>
     where
         T: Default,
     {
         Rgba::from_array(self.to_array_resized())
     }
-    fn to_hlsa(self) -> HslaOf<T>
+    /// The first four components are the hue, the saturation, the lightness and the alpha.
+    fn array_to_hsla(self) -> HslaOf<T>
     where
         T: Default,
     {
         HslaOf::from_array(self.to_array_resized())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn to_rgba_converts_the_color_and_array_to_rgba_does_not() {
+        let near = |a: Rgba<float>, b: Rgba<float>| [a.r - b.r, a.g - b.g, a.b - b.b, a.a - b.a].iter().all(|delta| delta.abs() < 1e-5);
+        let green = HslaOf::<float>::GREEN;
+        assert!(near(green.to_rgba(), Rgba::GREEN));
+        assert!(near(Rgba::<float>::BLUE.to_hsla().to_rgba(), Rgba::BLUE));
+        assert_eq!(RgbaU8::RED.to_rgba(), Rgba::<float>::RED);
+        assert_eq!(green.array_to_rgba(), Rgba::rgba(green.h, green.s, green.l, green.a));
     }
 }

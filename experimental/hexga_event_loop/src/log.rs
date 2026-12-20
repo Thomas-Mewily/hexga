@@ -9,6 +9,7 @@ pub fn app_log_config() -> LogConfig
         .filter_module("wgpu_core", LogLevel::Error)
         .filter_module("wgpu_hal", LogLevel::Error)
         .filter_module("naga", LogLevel::Error)
+        .filter_module("gilrs", LogLevel::Warn)
         .filter_module("winit", LogLevel::None)
         .parse_env();
     #[cfg(not(target_arch = "wasm32"))]

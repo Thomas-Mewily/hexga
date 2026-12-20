@@ -12,6 +12,9 @@ pub use immediate_render_builder::*;
 mod draw_stats;
 pub use draw_stats::*;
 
+mod blend;
+pub use blend::{BlendComponent, BlendFactor, BlendMode, BlendOperation};
+
 mod draw_texture;
 pub use draw_texture::{DrawTexture, DrawTextures, draw_textures};
 
@@ -20,12 +23,47 @@ pub type SampledTextures = [Option<TextureSampled>; MAX_TEXTURES];
 /// The textures of some geometry, borrowed: see [`MeshExtendTextured`].
 pub type SampledTexturesRef<'a> = [Option<&'a TextureSampled>; MAX_TEXTURES];
 
-/// How fragment colors combine with the target.
+stack_extension! {
+    /// The stack of [`SetRenderState::set_blend_mode`]: how the next draws combine with what is already drawn.
+    ///
+    /// ```ignore
+    /// let _glow = Draw.scope_blend_mode(BlendMode::ADDITIVE);
+    /// ```
+    pub stack(BlendMode) {
+        BlendModeStackPush::push_blend_mode(mode: BlendMode => mode);
+        BlendModeStackDup::dup_blend_mode;
+        BlendModeStackPop::pop_blend_mode -> BlendMode;
+        BlendModeStackScope::{scope_blend_mode, scope_blend_mode_fn, with_blend_mode};
+        BlendModeStackExtension;
+    }
+}
+
+/// When a pixel is drawn, from its depth and the one already in the target: the smallest is the nearest.
+///
+/// A pixel that is drawn also writes its depth, except with [`Self::Disabled`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum BlendMode { Opaque, #[default] Alpha, Additive }
-/// Depth comparison and writes. `Disabled` always draws and leaves depth unchanged.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum DepthTest { Disabled, Less, #[default] LessEqual }
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
+pub enum DepthTest {
+    /// Always drawn, and the depth of the target doesn't change.
+    Disabled,
+    /// Never drawn.
+    Never,
+    /// Drawn when it is nearer.
+    Less,
+    /// Drawn when it is at the same depth: to draw the same geometry again.
+    Equal,
+    /// Drawn when it is nearer, or at the same depth.
+    #[default]
+    LessEqual,
+    /// Drawn when it is farther.
+    Greater,
+    /// Drawn when it is not at the same depth.
+    NotEqual,
+    /// Drawn when it is farther, or at the same depth.
+    GreaterEqual,
+    /// Always drawn, and replaces the depth of the target (unlike [`Self::Disabled`]).
+    Always,
+}
 /// Which triangle winding is discarded.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CullMode { None, Front, #[default] Back }
@@ -41,7 +79,7 @@ pub struct RenderState {
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        BlendMode, CullMode, DepthTest, DrawCall, DrawParam, RenderState,
+        BlendComponent, BlendFactor, BlendMode, BlendOperation, CullMode, DepthTest, DrawCall, DrawParam, RenderState,
         draw_stats::DrawStats, SampledTextures, SampledTexturesRef, DrawTexture, DrawTextures, draw_textures,
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
@@ -55,6 +93,7 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
+        BlendModeStackDup, BlendModeStackExtension, BlendModeStackPop, BlendModeStackPush, BlendModeStackScope,
         //DrawCallBuilder,
         DrawParamExt,
 
@@ -357,7 +396,8 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 /// | Sampler | [`Option<Sampler>`](Sampler) | `sampler()` | `set_sampler` | `push_sampler` | `pop_sampler` | `dup_sampler` | `scope_sampler` | `scope_sampler_fn` | yes |
 /// | Shader, with its parameters | [`ShaderState`] | `shader()` | `set_shader` | `push_shader` | `pop_shader` | `dup_shader` | `scope_shader` | `scope_shader_fn` | yes |
 /// | Color | [`Color`] | `color()` | `set_color` | `push_color` | `pop_color` | `dup_color` | `scope_color` | `scope_color_fn` | no |
-/// | How the colors are mixed | [`ColorMix`] | `color_mix()` | `set_color_mix` | `push_color_mix` | `pop_color_mix` | `dup_color_mix` | `scope_color_mix` | `scope_color_mix_fn` | no |
+/// | Blend mode | [`BlendMode`] | `blend_mode()` | `set_blend_mode` | `push_blend_mode` | `pop_blend_mode` | `dup_blend_mode` | `scope_blend_mode` | `scope_blend_mode_fn` | yes |
+/// | What is done to the colors (opacity, tint, hue, white, black) | [`ColorMix`] | `color_mix()` | `set_color_mix` | `push_color_mix` | `pop_color_mix` | `dup_color_mix` | `scope_color_mix` | `scope_color_mix_fn` | no |
 /// | Line thickness | [`LineThickness`] | `thickness()` | `set_thickness` | `push_thickness` | `pop_thickness` | `dup_thickness` | `scope_thickness` | `scope_thickness_fn` | no |
 /// | Font | [`Font`] | `font()` | `set_font` | `push_font` | `pop_font` | `dup_font` | `scope_font` | `scope_font_fn` | no |
 ///
@@ -368,14 +408,14 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 ///
 /// For the color, the same for every stack:
 ///
-/// - `push_color(color)`: the color becomes the current one, until it is popped. Only for the colors, it can be mixed with the
-///   previous one first (a tint, a fade...): see [`ColorMix`].
+/// - `push_color(color)`: the color becomes the current one, until it is popped. Only a [`ColorMix`] is added to
+///   the previous one instead of hiding it.
 /// - `pop_color()`: removes the current color and returns it. The first value of a stack is never removed: `None`.
 /// - `dup_color()`: pushes a copy of the current color, to change it with `set_color` and pop it after.
 /// - `set_color(color)`: replaces the current color, without pushing.
 /// - `scope_color(color)`: pushes the color, popped when the returned guard is dropped. The guard derefs to the renderer.
-/// - `scope_color_fn(color, |pen| ..)`: pushes the color during the function. The color, the thickness, the sampler and the font
-///   have a shorter name for it: `with_color`, `with_thickness`, `with_sampler`, `with_font`.
+/// - `scope_color_fn(color, |pen| ..)`: pushes the color during the function. The color, the thickness, the sampler, the font
+///   and the blend mode have a shorter name for it: `with_color`, `with_thickness`, `with_sampler`, `with_font`, `with_blend_mode`.
 ///
 /// Prefer the scopes: they always pop, even after a `return`, a `?` or a panic.
 ///
@@ -402,13 +442,14 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 /// # Not on a stack
 ///
 /// The textures ([`ImmediateRendering::with_texture`]), the render target ([`ImmediateRendering::with_render_target`]) and the
-/// [`RenderState`] (blend mode, depth test, cull mode: [`SetRenderState`]).
+/// depth test and cull mode of the [`RenderState`] ([`SetRenderState`]).
 pub trait DrawStackExt<F: Float = float>:
     MatrixStackExt<F>
     + ViewportStackExtension<F>
     + ScissorStackExtension
     + ColorStackExtension
     + ColorMixStackExtension
+    + BlendModeStackExtension
     + LineThicknessStackExtension<F>
     + SamplerStackExtension
     + ShaderStackExtension
@@ -421,6 +462,7 @@ impl<T, F: Float> DrawStackExt<F> for T where
         + ScissorStackExtension
         + ColorStackExtension
         + ColorMixStackExtension
+        + BlendModeStackExtension
         + LineThicknessStackExtension<F>
         + SamplerStackExtension
         + ShaderStackExtension
@@ -512,11 +554,11 @@ pub trait MeshExtendTextured<const N: usize = 3>: MeshExtend<N> {
 
 /// Builds a reusable GPU mesh and draws it with the current draw parameters.
 pub trait MeshRenderer<F: Float = float, const N: usize = 3>: ImmediateRendering<F, N> + DrawStyle<F> {
-    /// Captures only the vertices and indices drawn inside `draw`, which starts with the current matrix, color and thickness.
+    /// Captures only the vertices and indices drawn inside `draw`, which starts with the current matrix, color (and its [`ColorMix`]) and thickness.
     /// Camera, texture, shader and other parameters are chosen when [`Self::draw_mesh`] is called.
     fn capture_mesh(&mut self, draw: impl FnOnce(&mut ImmediateRenderBuilder<F, N>)) -> GMesh<N> {
         let mut builder = ImmediateRenderBuilder::default();
-        builder.set_matrix(self.matrix()).set_color(self.color()).set_thickness(self.thickness()).set_font(self.font());
+        builder.set_matrix(self.matrix()).set_color(self.color()).set_color_mix(self.color_mix()).set_thickness(self.thickness()).set_font(self.font());
         draw(&mut builder);
         GMesh::from(&builder.render.geometry)
     }
@@ -706,19 +748,19 @@ mod tests {
         let mut builder = <ImmediateRenderBuilder>::default();
         let triangle = |builder: &mut ImmediateRenderBuilder| builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
         triangle(&mut builder);
-        builder.set_blend_mode(BlendMode::Alpha);
+        builder.set_blend_mode(BlendMode::ALPHA);
         triangle(&mut builder);
-        builder.set_blend_mode(BlendMode::Additive).set_blend_mode(BlendMode::Alpha);
+        builder.set_blend_mode(BlendMode::ADDITIVE).set_blend_mode(BlendMode::ALPHA);
         triangle(&mut builder);
         assert_eq!(builder.render.draw_call.len(), 1);
 
-        builder.set_blend_mode(BlendMode::Additive);
+        builder.set_blend_mode(BlendMode::ADDITIVE);
         triangle(&mut builder);
         builder.rotate_z(AngleOf::from_degree(90.));
         triangle(&mut builder);
         let calls = &builder.render.draw_call;
         assert_eq!(calls.len(), 3);
-        assert_eq!(calls[1].render_state.blend_mode, BlendMode::Additive);
+        assert_eq!(calls[1].render_state.blend_mode, BlendMode::ADDITIVE);
         assert_eq!(calls[2].camera, builder.camera());
         let DrawGeometry::Immediate(geometry) = calls[0].geometry else {
             panic!("Expected immediate geometry");

@@ -117,7 +117,7 @@ where
 {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
         let mut builder = ImmediateRenderBuilder::default();
-        builder.set_matrix(drawer.matrix()).set_color(drawer.color()).set_thickness(drawer.thickness());
+        builder.set_matrix(drawer.matrix()).set_color(drawer.color()).set_color_mix(drawer.color_mix()).set_thickness(drawer.thickness());
         self.value.draw_in(&mut builder);
 
         let cuts = Ord::max(self.subdivisions, 1);

@@ -10,10 +10,10 @@ Rendering abstraction on top of wgpu.
 
 ## Draw stacks
 
-The matrix, viewport, scissor, sampler, shader, color, line thickness and font of the next draws are each on a stack, with the same methods.
+The matrix, viewport, scissor, sampler, shader, blend mode, color, line thickness and font of the next draws are each on a stack, with the same methods.
 For the color: `push_color`, `pop_color`, `dup_color`, `set_color`, `scope_color` (a guard, popped when dropped)
 and `scope_color_fn` or `with_color` (popped after a function). See `DrawStackExt` for the whole list.
-A pushed color replaces the current one, or is mixed with it: see `ColorMix`, which is also on a stack.
+`ColorMix` is also on a stack: an opacity, a tint, a shift of the hue, more white or more black, for everything drawn (ex: `scope_opacity(0.5)`).
 
 ```rust,ignore
 {

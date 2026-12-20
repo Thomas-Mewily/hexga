@@ -99,7 +99,16 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
         diagnostics::init_profiler_if_needed();
         let p = param.event_loop.clone();
         let screenshot = Screenshot::from_env();
-        AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner { init, app: None, param, proxy, last_resize: None, screenshot }, p)
+        AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner {
+            init,
+            app: None,
+            param,
+            proxy,
+            last_resize: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            frame_end: Time::default(),
+            screenshot,
+        }, p)
     }
 }
 impl<S> AppRun for S where S: EventHandler<AppEvent, Error: Debug> + Sized + 'static {}
@@ -117,6 +126,9 @@ where
     proxy: AppInternalProxy,
     /// When the window was last resized, until it keeps its size for [`WINDOW_SETTLE_DELAY`].
     last_resize: Option<Time>,
+    /// When the last frame ended on the schedule of [`Self::limit_frame_rate`].
+    #[cfg(not(target_arch = "wasm32"))]
+    frame_end: Time,
     /// Captures a frame then exits, when asked by the environment variables (see [`Screenshot`]).
     screenshot: Option<Screenshot>,
 }
@@ -334,8 +346,6 @@ where
         if self.app.is_none() {
             return Ok(());
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        let frame_started = Time::since_launch();
         Profiler.separator("frame");
         diagnostics::draw_begins();
         let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
@@ -378,17 +388,27 @@ where
         // The frame is over: the presses and releases of `Input` are reset.
         INPUT.get_mut().end_frame();
         result?;
-        // Some surface backends do not block at presentation. Limit redraw requests to the
-        // current monitor's refresh interval even when presenting returns immediately.
         #[cfg(not(target_arch = "wasm32"))]
-        {
-            let budget = diagnostics::frame_budget();
-            let elapsed = frame_started.elapsed_since_launch();
-            if elapsed < budget {
-                std::thread::sleep(std::time::Duration::from_secs_f64((budget - elapsed).secs() as f64));
-            }
-        }
+        self.limit_frame_rate();
         Ok(())
+    }
+
+    /// Some surface backends do not block at presentation: waits, to not draw (much) more often than the screen of the window.
+    ///
+    /// The frames end on a schedule, so a sleep that is too long is caught up by the next one. The schedule is slightly faster
+    /// than the screen: when the presentation does block, the frames are late on it, and only the screen sets the pace.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn limit_frame_rate(&mut self) {
+        const SCHEDULE: float = 0.98;
+        let now = Time::since_launch();
+        let end = self.frame_end + Time::from_secs(diagnostics::frame_budget().secs() * SCHEDULE);
+        if now < end {
+            std::thread::sleep(std::time::Duration::from_secs_f64((end - now).secs() as f64));
+            self.frame_end = end;
+        } else {
+            // Late: no burst of frames to catch up.
+            self.frame_end = now;
+        }
     }
 
     /// Begins the frame of [`GRAPHICS`] on the surface of [`WINDOW`]. `false` if there is no surface or no graphics yet.

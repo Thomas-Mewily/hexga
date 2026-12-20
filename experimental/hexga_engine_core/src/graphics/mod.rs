@@ -15,6 +15,9 @@ mod graphics_ctx;
 pub(crate) use graphics_ctx::tests::init_gpu;
 pub use graphics_ctx::*;
 
+mod wgpu_convert;
+pub(crate) use wgpu_convert::*;
+
 mod gpu_render;
 pub(crate) use gpu_render::*;
 

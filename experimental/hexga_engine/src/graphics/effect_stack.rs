@@ -20,7 +20,7 @@ use super::*;
 /// ```
 ///
 /// Keep it between the frames: it keeps its targets, made again only when the size of the texture changes. A texture with
-/// transparent parts keeps them: the effects but the last replace the pixels of their target ([`BlendMode::Opaque`]).
+/// transparent parts keeps them: the effects but the last replace the pixels of their target ([`BlendMode::OPAQUE`]).
 #[derive(Clone, Debug, Default)]
 pub struct EffectStack {
     effects: Vec<ShaderState>,
@@ -61,10 +61,12 @@ impl EffectStack {
                 // The size of the target: it fills it.
                 let world = rect2(0., 0., size.x as float, size.y as float);
                 let _focus = Draw.focus(world);
-                let blend = Draw.blend_mode();
-                Draw.set_blend_mode(BlendMode::Opaque);
-                world.with_texture(source).with(*effect).draw();
-                Draw.set_blend_mode(blend);
+                let _opaque = Draw.scope_blend_mode(BlendMode::OPAQUE);
+                // The current color and its mix (an opacity...) are only applied once: by the last effect.
+                let mix = Draw.color_mix();
+                Draw.set_color_mix(ColorMix::IDENTITY);
+                world.with_texture(source).with((Color::WHITE, *effect)).draw();
+                Draw.set_color_mix(mix);
             });
             source = Texture::from(target);
         }

@@ -65,7 +65,8 @@ struct VertexInput {
 };
 
 struct Fragment {
-    @builtin(position) clip_position: vec4<f32>,
+    // Invariant: the same geometry has the same depth with another shader, for `DepthTest::Equal`.
+    @invariant @builtin(position) clip_position: vec4<f32>,
     @location(0) color: vec4<f32>,
     @location(1) uv0: vec2<f32>,
     @location(2) uv1: vec2<f32>,

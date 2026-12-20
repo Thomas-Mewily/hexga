@@ -22,22 +22,22 @@ async fn main() {
         AppLoop.next_frame().await;
 
         // A dark target makes the difference between alpha and additive blending visible.
-        Draw.set_render_state(RenderState { blend_mode: BlendMode::Opaque, depth_test: DepthTest::Disabled, cull_mode: CullMode::None });
+        Draw.set_render_state(RenderState { blend_mode: BlendMode::OPAQUE, depth_test: DepthTest::Disabled, cull_mode: CullMode::None });
         for y in [0.35, -0.25, -0.85] {
             panel(-0.85, y);
             panel(0.1, y);
         }
 
         // The same translucent red quad is blended over a blue quad in each panel.
-        for (x, blend) in [(-0.85, BlendMode::Alpha), (0.1, BlendMode::Additive)] {
-            Draw.set_blend_mode(BlendMode::Opaque);
+        for (x, blend) in [(-0.85, BlendMode::ALPHA), (0.1, BlendMode::ADDITIVE)] {
+            Draw.set_blend_mode(BlendMode::OPAQUE);
             Rect2::new(vec2(x + 0.12, 0.43), vec2(0.4, 0.3)).with_color(Color::BLUE).draw();
             Draw.set_blend_mode(blend);
             Rect2::new(vec2(x + 0.25, 0.48), vec2(0.4, 0.3)).with(rgba(1.0, 0.0, 0.0, 0.5)).draw();
         }
 
         // Near red goes first. The blue triangle is farther away but submitted later.
-        Draw.set_blend_mode(BlendMode::Opaque);
+        Draw.set_blend_mode(BlendMode::OPAQUE);
         for (x, depth) in [(-0.85, DepthTest::LessEqual), (0.1, DepthTest::Disabled)] {
             Draw.set_depth_test(depth);
             triangle([vec3(x + 0.18, -0.18, 0.2), vec3(x + 0.56, -0.18, 0.2), vec3(x + 0.37, 0.15, 0.2)], Color::RED);

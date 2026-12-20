@@ -69,50 +69,79 @@ fn push_pop_and_dup_restore_the_state() {
 }
 
 #[test]
-fn the_color_mix_is_a_stack_that_mixes_the_pushed_colors() {
-    let half = Color::rgba(0.5, 0.5, 0.5, 0.5);
-    let quarter = Color::rgba(0.25, 0.25, 0.25, 0.25);
+fn the_color_mix_changes_the_drawn_color_and_not_the_wished_one() {
     let mut builder = ImmediateRenderBuilder::default();
-    assert_eq!(builder.color_mix(), ColorMix::Replace);
-    builder.push_color(half);
-    builder.scope_color_fn(Color::RED, |pen| assert_eq!(pen.color(), Color::RED));
+    let rect = rect2(0., 0., 1., 1.);
+    let red = |alpha: float| Color::rgba(1., 0., 0., alpha);
+    #[track_caller]
+    fn assert_drawn(pen: &mut ImmediateRenderBuilder, drawable: impl Drawable, expected: Color) {
+        for (_, color) in vertices(pen, drawable) {
+            let near = |a: float, b: float| (a - b).abs() < 1e-4;
+            assert!(near(color.r, expected.r) && near(color.g, expected.g) && near(color.b, expected.b) && near(color.a, expected.a), "{color:?} instead of {expected:?}");
+        }
+    }
 
-    builder.scope_color_mix_fn(ColorMix::Multiply, |pen| {
-        // The current color doesn't change with the policy.
-        assert_eq!(pen.color(), half);
-        pen.scope_color_fn(half, |pen| {
-            assert_eq!(pen.color(), quarter);
-            // A copy is not mixed.
-            pen.dup_color();
-            assert_eq!(pen.color(), quarter);
-            pen.pop_color();
-            // Nested: another policy, then back to the previous one.
-            pen.scope_color_mix_fn(ColorMix::Add, |pen| {
-                pen.scope_color_fn(half, |pen| assert_eq!(pen.color(), Color::rgba(0.75, 0.75, 0.75, 0.125)));
-            });
-            assert_eq!(pen.color_mix(), ColorMix::Multiply);
-        });
-        assert_eq!(pen.color(), half);
+    builder.push_color(Color::RED);
+    assert_eq!(builder.color_mix(), ColorMix::IDENTITY);
+    builder.scope_opacity_fn(0.5, |pen| {
+        assert_eq!((pen.color(), pen.mixed_color()), (Color::RED, red(0.5)));
+        assert_drawn(pen, rect, red(0.5));
+        // Nested: added to the current one, then restored.
+        pen.scope_opacity_fn(0.5, |pen| assert_drawn(pen, rect, red(0.25)));
+        assert_drawn(pen, rect.with_opacity(0.5), red(0.25));
+        // A copy is not added again.
+        pen.dup_color_mix();
+        assert_eq!(pen.mixed_color(), red(0.5));
+        pen.pop_color_mix();
 
-        pen.replace_scope_fn(half, |pen| assert_eq!(pen.color(), quarter));
-        assert_eq!(pen.color(), half);
+        // Applied once to every shape, with or without its own color.
+        assert_drawn(pen, rect.with_color(Color::RED).with_opacity(0.5), red(0.25));
+        assert_drawn(pen, DrawOutline::new(rect).with_thickness(0.1).with_color(Color::RED), red(0.5));
+        assert_drawn(pen, DrawTriangle::new(vec2(0., 0.), vec2(1., 0.), vec2(0., 1.), Color::RED), red(0.5));
+        assert_drawn(pen, DashedLine::new(Segment2::new(vec2(0., 0.), vec2(1., 0.))), red(0.5));
+        assert_drawn(pen, DrawTransformed::new(Mat3::IDENTITY, rect), red(0.5));
 
-        // A shape with a color is mixed, setting the color is not.
-        let rect = rect2(0., 0., 1., 1.);
-        assert!(vertices(pen, rect.with(half)).iter().all(|(_, color)| *color == quarter));
-        assert!(vertices(pen, rect).iter().all(|(_, color)| *color == half));
-        pen.set_color(Color::BLUE);
-        assert_eq!(pen.color(), Color::BLUE);
+        // Replaced, not added.
+        pen.set_color_mix(ColorMix::IDENTITY);
+        assert_drawn(pen, rect, Color::RED);
     });
-    assert_eq!(builder.color_mix(), ColorMix::Replace);
-    assert_eq!(builder.pop_color(), Some(Color::BLUE));
-    assert_eq!(builder.color(), Color::WHITE);
+    assert_eq!(builder.color_mix(), ColorMix::IDENTITY);
 
-    // In one value.
-    builder.set_color(half);
-    let drawn = vertices(&mut builder, rect2(0., 0., 1., 1.).with((ColorMix::Multiply, half)));
-    assert!(drawn.iter().all(|(_, color)| *color == quarter));
-    assert_eq!((builder.color(), builder.color_mix()), (half, ColorMix::Replace));
+    assert_drawn(&mut builder, rect.with_hue(120.degree()), Color::GREEN);
+    assert_drawn(&mut builder, rect.with_hue(-(120.degree())), Color::BLUE);
+    assert_drawn(&mut builder, rect.with_white(0.5), Color::rgba(1., 0.5, 0.5, 1.));
+    assert_drawn(&mut builder, rect.with_black(0.5), Color::rgba(0.5, 0., 0., 1.));
+    assert_drawn(&mut builder, rect.with_color(Color::WHITE).with_tint(Color::rgba(0., 1., 0., 0.5)), Color::rgba(0., 1., 0., 0.5));
+
+    let (a, b) = (ColorMix::white(0.5).with_hue(30.degree()), ColorMix::white(0.5).with_black(0.25).with_opacity(0.5));
+    assert_eq!(a.mix(b), b.mix(a));
+    assert_eq!(a.mix(b).white, 0.75);
+    assert_eq!(a.mix(ColorMix::IDENTITY), a);
+    // In another precision.
+    assert_eq!(ColorMix::<f64>::white(0.5).with_opacity(0.5).apply(Rgba::RED), Rgba::rgba(1., 0.5, 0.5, 0.5));
+    // The mix never splits a draw call.
+    assert_eq!(builder.render.draw_call.len(), 1);
+}
+
+#[test]
+fn the_blend_mode_is_a_stack() {
+    let mut builder = ImmediateRenderBuilder::default();
+    let rect = rect2(0., 0., 1., 1.);
+    rect.draw_in(&mut builder);
+    builder.scope_blend_mode_fn(BlendMode::ADDITIVE, |pen| {
+        assert_eq!((pen.blend_mode(), pen.render_state().blend_mode), (BlendMode::ADDITIVE, BlendMode::ADDITIVE));
+        rect.draw_in(pen);
+        // The other settings don't change the blend mode.
+        pen.set_cull_mode(CullMode::None);
+        rect.draw_in(pen);
+    });
+    rect.with(BlendMode::OPAQUE).draw_in(&mut builder);
+    rect.draw_in(&mut builder);
+    let modes: Vec<_> = builder.render.draw_call.iter().map(|call| call.param.render_state.blend_mode).collect();
+    assert_eq!(modes, [BlendMode::ALPHA, BlendMode::ADDITIVE, BlendMode::ADDITIVE, BlendMode::OPAQUE, BlendMode::ALPHA]);
+
+    builder.set_render_state(RenderState { blend_mode: BlendMode::OPAQUE, ..Default::default() });
+    assert_eq!(builder.blend_mode(), BlendMode::OPAQUE);
 }
 
 #[test]

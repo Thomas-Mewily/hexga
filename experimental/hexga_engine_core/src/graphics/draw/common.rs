@@ -370,7 +370,7 @@ where
         let (pos, size) = (to_vec2(self.pos), to_vec2(self.size));
         let (x0, y0) = (pos.x as Gfloat, pos.y as Gfloat);
         let (x1, y1) = (x0 + size.x as Gfloat, y0 + size.y as Gfloat);
-        let color = renderer.color();
+        let color = renderer.mixed_color();
         // The uv (0, 0) is the top left corner.
         let vertex = |x: Gfloat, y: Gfloat, u: Gfloat, v: Gfloat| Vertex {
             pos: GVec3::new(x, y, 0.),
@@ -467,7 +467,7 @@ where
         D: Drawer,
     {
         let segments = Ord::max(self.segments, 3);
-        let color = renderer.color();
+        let color = renderer.mixed_color();
         let (center, radius) = (to_vec2(self.ellipse.value), to_vec2(self.ellipse.radius.radius_xy()));
         let vertex = |pos: Vec2| {
             // From the top left corner of the bounding box.
@@ -582,7 +582,7 @@ where
         let half = float::cast_from(self.thickness) / 2.;
         let normal = vec2(-direction.y, direction.x) * (half / length);
         // `along` from 0 to 1, `side` 1 on the left and -1 on the right.
-        let (color, texture) = (renderer.color(), &textures[0]);
+        let (color, texture) = (renderer.mixed_color(), &textures[0]);
         let vertex = |pos: Vec2, along: float, side: float| {
             let mut vertex = Vertex::new().with_position(vec3(pos.x, pos.y, 0.)).with_color(color);
             vertex.uv[0] = texture.uv_of(UV::new(along as Gfloat, (0.5 - side / 2.) as Gfloat));

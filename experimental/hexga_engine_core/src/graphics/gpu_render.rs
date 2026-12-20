@@ -147,14 +147,7 @@ impl GpuRender {
                 entry_point: Some("fs_main"),
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
-                    blend: match state.blend_mode {
-                        BlendMode::Opaque => None,
-                        BlendMode::Alpha => Some(wgpu::BlendState::ALPHA_BLENDING),
-                        BlendMode::Additive => Some(wgpu::BlendState {
-                            color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::SrcAlpha, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add },
-                            alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add },
-                        }),
-                    },
+                    blend: state.blend_mode.convert(),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
@@ -162,21 +155,13 @@ impl GpuRender {
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
                 front_face: wgpu::FrontFace::Ccw,
-                cull_mode: match state.cull_mode {
-                    CullMode::None => None,
-                    CullMode::Front => Some(wgpu::Face::Front),
-                    CullMode::Back => Some(wgpu::Face::Back),
-                },
+                cull_mode: state.cull_mode.convert(),
                 ..Default::default()
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: RenderTarget::DEPTH_FORMAT,
                 depth_write_enabled: state.depth_test != DepthTest::Disabled,
-                depth_compare: match state.depth_test {
-                    DepthTest::Disabled => wgpu::CompareFunction::Always,
-                    DepthTest::Less => wgpu::CompareFunction::Less,
-                    DepthTest::LessEqual => wgpu::CompareFunction::LessEqual,
-                },
+                depth_compare: state.depth_test.convert(),
                 stencil: Default::default(),
                 bias: Default::default(),
             }),

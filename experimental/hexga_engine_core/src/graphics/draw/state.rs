@@ -17,7 +17,7 @@ use std::marker::PhantomData;
 
 /// Something that has a current value in the renderer, with a stack: see [`DrawPush`], [`DrawPop`], [`DrawDup`], [`DrawSet`] and [`DrawWith`].
 ///
-/// Implemented for every color, [`ColorMix`], [`LineThickness`], [`Font`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], the shader ([`ShaderState`], [`Shader`]
+/// Implemented for every color, [`ColorMix`], [`BlendMode`], [`LineThickness`], [`Font`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], the shader ([`ShaderState`], [`Shader`]
 /// and the built-in effects: [`ShaderEffect`], [`Vignette`], [`Bloom`]... see [`IShaderEffect`]), and tuples of them.
 pub trait DrawState {
     /// What the stack contains: every color is converted to [`Color`].
@@ -25,7 +25,7 @@ pub trait DrawState {
 
     /// Replaces the current value, and returns the old one: give it to [`Self::restore_in`] to restore it.
     fn replace_in<R: Drawer>(&self, drawer: &mut R) -> Self::Value;
-    /// Like [`Self::replace_in`], but a color is mixed with the current one (see [`ColorMix`]): for a [`DrawWith`].
+    /// Like [`Self::replace_in`], but a [`ColorMix`] is added to the current one: for a [`DrawWith`].
     #[inline]
     fn mix_in<R: Drawer>(&self, drawer: &mut R) -> Self::Value {
         self.replace_in(drawer)
@@ -76,13 +76,6 @@ where
     float: CastRangeFrom<<Self as IColor>::Component>,
 {
     draw_state_stack!(Color, |this| IColor::to_rgba_of::<float>(*this), |drawer| drawer.color(), |drawer, color| drawer.set_color(color));
-    #[inline]
-    fn mix_in<R: Drawer>(&self, drawer: &mut R) -> Color {
-        let old = drawer.color();
-        let color = drawer.color_mix().mix(old, IColor::to_rgba_of::<float>(*self));
-        drawer.set_color(color);
-        old
-    }
 }
 impl<T> DrawState for HslaOf<T>
 where
@@ -90,16 +83,18 @@ where
     float: CastRangeFrom<<Self as IColor>::Component>,
 {
     draw_state_stack!(Color, |this| IColor::to_rgba_of::<float>(*this), |drawer| drawer.color(), |drawer, color| drawer.set_color(color));
-    #[inline]
-    fn mix_in<R: Drawer>(&self, drawer: &mut R) -> Color {
-        let old = drawer.color();
-        let color = drawer.color_mix().mix(old, IColor::to_rgba_of::<float>(*self));
-        drawer.set_color(color);
-        old
-    }
 }
 impl DrawState for ColorMix {
     draw_state_stack!(ColorMix, |this| *this, |drawer| drawer.color_mix(), |drawer, mix| drawer.set_color_mix(mix));
+    #[inline]
+    fn mix_in<R: Drawer>(&self, drawer: &mut R) -> ColorMix {
+        let old = drawer.color_mix();
+        drawer.set_color_mix(old.mix(*self));
+        old
+    }
+}
+impl DrawState for BlendMode {
+    draw_state_stack!(BlendMode, |this| *this, |drawer| drawer.blend_mode(), |drawer, mode| drawer.set_blend_mode(mode));
 }
 impl DrawState for LineThickness {
     draw_state_stack!(LineThickness, |this| *this, |drawer| LineThickness(drawer.thickness()), |drawer, thickness| drawer.set_thickness(thickness.0));
@@ -241,7 +236,14 @@ where
         self.replace_in(drawer);
     }
 }
-/// Drawing a policy makes it the one of the next pushed colors: it replaces the last one of the stack.
+/// Drawing a blend mode makes it the one of the next draws: it replaces the last one of the stack.
+impl Drawable for BlendMode {
+    #[inline]
+    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+        self.replace_in(drawer);
+    }
+}
+/// Drawing a mix makes it the one of the next shapes: it replaces the last one of the stack.
 impl Drawable for ColorMix {
     #[inline]
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
@@ -357,7 +359,7 @@ pub trait DrawWithExt: Drawable + Sized {
     }
     /// Drawn with `color` (of any type), then the previous color is restored: `circle.with_color(Color::RED).draw()`.
     ///
-    /// The same as [`Self::with`] for a color. It can be mixed with the current one, see [`ColorMix`].
+    /// The same as [`Self::with`] for a color.
     #[inline(always)]
     fn with_color<C>(self, color: C) -> DrawWith<Color, Self>
     where
@@ -365,6 +367,33 @@ pub trait DrawWithExt: Drawable + Sized {
         float: CastRangeFrom<C::Component>,
     {
         self.with(color.to_rgba_of::<float>())
+    }
+    /// Faded: from `0` (invisible) to `1` (unchanged). Added to the current [`ColorMix`], like the next ones.
+    ///
+    /// With a color too, in any order: `rect.with_color(Color::RED).with_opacity(0.5).draw()`.
+    #[inline(always)]
+    fn with_opacity(self, opacity: float) -> DrawWith<ColorMix, Self> {
+        self.with(ColorMix::opacity(opacity))
+    }
+    /// Its color multiplied by `tint`, see [`ColorMix::tint`].
+    #[inline(always)]
+    fn with_tint(self, tint: Color) -> DrawWith<ColorMix, Self> {
+        self.with(ColorMix::tint(tint))
+    }
+    /// The hue of its color shifted, see [`ColorMix::hue`].
+    #[inline(always)]
+    fn with_hue(self, hue: Angle) -> DrawWith<ColorMix, Self> {
+        self.with(ColorMix::hue(hue))
+    }
+    /// More white, from `0` (unchanged) to `1` (white), see [`ColorMix::white`].
+    #[inline(always)]
+    fn with_white(self, white: float) -> DrawWith<ColorMix, Self> {
+        self.with(ColorMix::white(white))
+    }
+    /// More black, from `0` (unchanged) to `1` (black), see [`ColorMix::black`].
+    #[inline(always)]
+    fn with_black(self, black: float) -> DrawWith<ColorMix, Self> {
+        self.with(ColorMix::black(black))
     }
 }
 impl<D: Drawable> DrawWithExt for D {}

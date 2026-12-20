@@ -1,19 +1,23 @@
-//! How a pushed color is mixed with the current one: the same shapes, drawn with each `ColorMix`.
+//! Changes the colors of everything drawn, without changing what draws it: `ColorMix`.
 //!
-//! Each column pushes a color changing over time, then draws 3 circles that push their own color (red, green, blue):
-//! - left, `Replace` (the default): the circles ignore the color pushed before;
-//! - middle, `Multiply`: it darkens the circles;
-//! - right, `Add`: it lightens the circles.
+//! The same shapes in each column, and from left to right:
+//! - nothing changed;
+//! - the opacity;
+//! - a tint;
+//! - the hue, shifted;
+//! - more white;
+//! - more black.
 //!
-//! The policy is also on a stack: after its scope, the previous one is back.
+//! A mix is on a stack, and is added to the previous one: everything also fades in and out when the mouse button is down.
+//! The disks in the background use the stack of the blend mode: they add their light.
 //!
 //! Run with `cargo run -p hexga_engine --example color_mix`
 use hexga_engine::prelude::*;
 
-/// Doesn't know how its colors are mixed.
-fn circles(x: float) {
-    for (i, color) in [Color::RED, Color::GREEN, Color::BLUE].into_iter().enumerate() {
-        Draw.with_color(color, |pen| pen.circle(vec2(x, 2. + 2.5 * i as float), 1.));
+/// Doesn't know how its colors are changed.
+fn shapes(x: float) {
+    for (i, color) in [Color::RED, Color::GREEN, Color::BLUE, Color::GRAY].into_iter().enumerate() {
+        DrawCircle::new(vec2(x, 1.5 + 2. * i as float), 0.8).with_color(color).draw();
     }
 }
 
@@ -28,11 +32,28 @@ async fn main() {
 
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let wave = time.sin() * 0.5 + 0.5;
-        for (mix, x) in [(ColorMix::Replace, 3.), (ColorMix::Multiply, 8.), (ColorMix::Add, 13.)] {
-            // Replaces the first color, white, before mixing anything.
-            let _color = Draw.scope_color(Color::rgba(wave, wave, wave, 1.));
+
+        {
+            let _light = Draw.scope_blend_mode(BlendMode::ADDITIVE);
+            for x in [5., 8., 11.] {
+                DrawCircle::new(vec2(x, 4.5), 2.5).with_color(Color::rgba(0.2, 0.2, 0.3, 1.)).draw();
+            }
+        }
+
+        let fade = if Input.is_down(MouseButton::Left) { wave } else { 1. };
+        let _fade = Draw.scope_opacity(fade);
+
+        let mixes = [
+            ColorMix::IDENTITY,
+            ColorMix::opacity(wave),
+            ColorMix::tint(Color::rgb(1., wave, wave)),
+            ColorMix::hue((time * 0.2).turn()),
+            ColorMix::white(wave),
+            ColorMix::black(wave),
+        ];
+        for (i, mix) in mixes.into_iter().enumerate() {
             let _mix = Draw.scope_color_mix(mix);
-            circles(x);
+            shapes(1.75 + 2.5 * i as float);
         }
     }
 }

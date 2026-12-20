@@ -272,3 +272,77 @@ fn a_whole_gpu_texture_and_a_render_target_are_drawn_as_a_texture() {
     };
     assert_window(&pixels, [[RED; 4]; 4]);
 }
+
+#[test]
+fn each_blend_mode_combines_the_source_and_the_destination() {
+    const WHITE: RgbaU8 = RgbaU8::new(255, 255, 255, 255);
+    const CYAN: RgbaU8 = RgbaU8::new(0, 255, 255, 255);
+    let color = |src: BlendFactor, dst: BlendFactor, operation: BlendOperation| BlendMode::ALPHA.with_color(BlendComponent::new(src, dst, operation));
+    let (zero, one) = (BlendFactor::Zero, BlendFactor::One);
+    // Cyan is drawn over yellow.
+    for (mode, expected) in [
+        (BlendMode::OPAQUE, CYAN),
+        (BlendMode::ALPHA, CYAN),
+        (BlendMode::PREMULTIPLIED_ALPHA, CYAN),
+        (BlendMode::ADDITIVE, WHITE),
+        (color(BlendFactor::Dst, zero, BlendOperation::Add), GREEN),
+        (color(BlendFactor::OneMinusDst, zero, BlendOperation::Add), BLUE),
+        (color(one, one, BlendOperation::Subtract), BLUE),
+        (color(one, one, BlendOperation::ReverseSubtract), RED),
+        // The factors are not used.
+        (color(zero, zero, BlendOperation::Min), GREEN),
+        (color(zero, zero, BlendOperation::Max), WHITE),
+    ] {
+        let Some(pixels) = render(|graphics| {
+            quad().with(Color::YELLOW).draw_in(graphics);
+            quad().with((Color::CYAN, mode)).draw_in(graphics);
+        }) else {
+            return;
+        };
+        assert!(pixels.iter().all(|pixel| *pixel == expected), "{mode:?}: {:?} instead of {expected:?}", pixels[0]);
+    }
+}
+
+#[test]
+fn each_depth_test_compares_with_the_depth_of_the_target() {
+    let at = |depth: float, color: Color, test: DepthTest| {
+        move |graphics: &mut Graphics| {
+            graphics.set_depth_test(test);
+            quad().with((Mat4::from_translation(vec4(0., 0., depth, 0.)), color)).draw_in(graphics);
+        }
+    };
+    let (near, middle, far) = (0.25, 0.5, 0.75);
+    // Red is drawn over green, which is in the middle: is it visible when it is near, at the same depth, far?
+    for (test, expected) in [
+        (DepthTest::Disabled, [true, true, true]),
+        (DepthTest::Never, [false, false, false]),
+        (DepthTest::Less, [true, false, false]),
+        (DepthTest::Equal, [false, true, false]),
+        (DepthTest::LessEqual, [true, true, false]),
+        (DepthTest::Greater, [false, false, true]),
+        (DepthTest::NotEqual, [true, false, true]),
+        (DepthTest::GreaterEqual, [false, true, true]),
+        (DepthTest::Always, [true, true, true]),
+    ] {
+        for (depth, visible) in [near, middle, far].into_iter().zip(expected) {
+            let Some(pixels) = render(|graphics| {
+                at(middle, Color::GREEN, DepthTest::Always)(graphics);
+                at(depth, Color::RED, test)(graphics);
+            }) else {
+                return;
+            };
+            let expected = if visible { RED } else { GREEN };
+            assert!(pixels.iter().all(|pixel| *pixel == expected), "{test:?} at {depth}: {:?}", pixels[0]);
+        }
+    }
+
+    // Only `Always` writes the depth: blue is then behind red, or still in front of the green.
+    for (test, expected) in [(DepthTest::Always, RED), (DepthTest::Disabled, BLUE)] {
+        let pixels = render(|graphics| {
+            at(far, Color::GREEN, DepthTest::Always)(graphics);
+            at(near, Color::RED, test)(graphics);
+            at(middle, Color::BLUE, DepthTest::Less)(graphics);
+        });
+        assert!(pixels.expect("the gpu is ready").iter().all(|pixel| *pixel == expected), "{test:?}");
+    }
+}

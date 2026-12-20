@@ -240,7 +240,7 @@ where
         let points = self.points.map(to_vec2);
         match points[..] {
             [from, to] => Segment2::new(from, to).draw_in(drawer),
-            _ => fill_polygon(&points, drawer.color(), drawer),
+            _ => fill_polygon(&points, drawer.mixed_color(), drawer),
         }
     }
 }
@@ -256,7 +256,7 @@ where
         if N < 3 {
             return;
         }
-        let color = drawer.color();
+        let color = drawer.mixed_color();
         let vertices = self.points.map(|pos| Vertex::new().with_position(vec3(float::cast_from(pos.x), float::cast_from(pos.y), float::cast_from(pos.z))).with_color(color));
         // A triangle fan around the first point, on each side.
         let mut indices = Vec::with_capacity((N - 2) * 6);
@@ -343,7 +343,7 @@ impl<S> DrawOutline<S> {
 }
 impl<S: Outline> Drawable for DrawOutline<S> {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        let color = self.color.unwrap_or_else(|| drawer.color());
+        let color = drawer.color_mix().apply(self.color.unwrap_or_else(|| drawer.color()));
         let thickness = self.thickness.unwrap_or_else(|| drawer.thickness());
         stroke_polygon(&self.shape.outline(), thickness, color, drawer);
     }
@@ -368,7 +368,7 @@ impl DrawTriangle {
 }
 impl Drawable for DrawTriangle {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        fill_polygon(&self.triangle.points, self.color, drawer);
+        fill_polygon(&self.triangle.points, drawer.color_mix().apply(self.color), drawer);
     }
 }
 

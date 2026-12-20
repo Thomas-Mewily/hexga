@@ -223,7 +223,7 @@ macro_rules! impl_dup {
         )*
     };
 }
-impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, Color, ColorMix, LineThickness, Font);
+impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, BlendMode, Color, ColorMix, LineThickness, Font);
 
 impl<T> Pop<T> for Draw
 where
@@ -348,6 +348,10 @@ impl GetDrawColor for Draw {
     #[inline]
     fn color(&self) -> Color {
         Self::with(|g| g.color())
+    }
+    #[inline]
+    fn mixed_color(&self) -> Color {
+        Self::with(|g| g.mixed_color())
     }
 }
 impl SetDrawColor for Draw {

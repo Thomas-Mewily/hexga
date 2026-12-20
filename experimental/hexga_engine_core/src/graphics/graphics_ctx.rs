@@ -517,20 +517,6 @@ impl SetBackgroundColor for Graphics
 }
 */
 
-pub(crate) trait ExternLibConvert<Output> {
-    fn convert(self) -> Output;
-}
-impl<T> ExternLibConvert<wgpu::Color> for T
-where
-    T: IColor,
-    f64: CastRangeFrom<<T as IColor>::Component>,
-{
-    fn convert(self) -> wgpu::Color {
-        let Rgba { r, g, b, a } = IColor::to_rgba_of::<f64>(self);
-        wgpu::Color { r, g, b, a }
-    }
-}
-
 impl GetOptionalSampler for Graphics {
     #[inline]
     fn sampler(&self) -> Option<Sampler> {
