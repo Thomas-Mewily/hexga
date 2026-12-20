@@ -294,9 +294,9 @@ impl Drawer for ImmediateRenderBuilder {
 }
 
 /// Without a window: the window and the monitor are the size of the viewport.
-impl<F: Float, const N: usize> GetUiScale<F> for ImmediateRenderBuilder<F, N> {
-    fn ui_scale(&self) -> UiScale<F> {
-        UiScale::from_viewport(self.viewport().rect.size, &self.matrix())
+impl<F: Float, const N: usize> GetUiResolution<F> for ImmediateRenderBuilder<F, N> {
+    fn ui_resolution(&self) -> UiResolution<F> {
+        UiResolution::from_viewport(self.viewport().rect.size, &self.matrix())
     }
 }
 impl<F: Float, const N: usize> GetMatrix<F, 4, 4> for ImmediateRenderBuilder<F, N> {

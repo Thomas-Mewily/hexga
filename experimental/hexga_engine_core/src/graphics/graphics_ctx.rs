@@ -332,10 +332,10 @@ impl GetOptionalTexture for Graphics {
 }
 
 /// The one of its renderer: see `Draw` in `hexga_engine` for the one of the window.
-impl GetUiScale for Graphics {
+impl GetUiResolution for Graphics {
     #[inline]
-    fn ui_scale(&self) -> UiScale {
-        self.immediate.ui_scale()
+    fn ui_resolution(&self) -> UiResolution {
+        self.immediate.ui_resolution()
     }
 }
 impl GetViewport for Graphics {

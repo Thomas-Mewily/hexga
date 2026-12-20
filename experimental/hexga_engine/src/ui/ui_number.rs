@@ -1,14 +1,14 @@
 use super::*;
 
-impl GetUiScale for Draw {
+impl GetUiResolution for Draw {
     /// What a [`UiNumber`] depends on: the current monitor, window, viewport and matrix.
     ///
     /// Without a monitor (ex: in a browser that doesn't say it), the window is used instead.
-    fn ui_scale(&self) -> UiScale {
+    fn ui_resolution(&self) -> UiResolution {
         let viewport = self.viewport().rect.size;
         let (window, monitor) = CurrentWindow::try_with(|window| (window.size().to_float(), window.current_monitor().map(|monitor| monitor.size().to_float())))
             .unwrap_or((viewport, None));
-        UiScale::new(monitor, window, viewport, &self.matrix())
+        UiResolution::new(monitor, window, viewport, &self.matrix())
     }
 }
 
@@ -22,11 +22,11 @@ impl GetUiScale for Draw {
 pub trait UiConvertExt: UiConvert {
     /// In the unit of the current world.
     fn to_world(&self) -> Self::World {
-        self.to_world_in(&Draw.ui_scale())
+        self.to_world_in(&Draw.ui_resolution())
     }
     /// In pixels, rounded to the nearest.
     fn to_pixel(&self) -> Self::Pixel {
-        self.to_pixel_in(&Draw.ui_scale())
+        self.to_pixel_in(&Draw.ui_resolution())
     }
 }
 impl<T: UiConvert + ?Sized> UiConvertExt for T {}

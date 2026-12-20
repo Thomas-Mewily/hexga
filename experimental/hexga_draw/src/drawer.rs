@@ -17,8 +17,8 @@ impl<T: MeshExtend + TexturedMeshExtend + ?Sized> DrawerMesh for T {}
 
 /// The getters of the current state of a [`Drawer`]: the matrix, the color, the color mix, the thickness, the viewport, the
 /// scissor, and the [`UiScale`].
-pub trait DrawerGet<F: Float = float>: GetMatrix<F> + GetDrawColor + GetColorMix + GetLineThickness<F> + GetViewport<F> + GetScissor + GetUiScale<F> {}
-impl<F: Float, T: GetMatrix<F> + GetDrawColor + GetColorMix + GetLineThickness<F> + GetViewport<F> + GetScissor + GetUiScale<F> + ?Sized> DrawerGet<F> for T {}
+pub trait DrawerGet<F: Float = float>: GetMatrix<F> + GetDrawColor + GetColorMix + GetLineThickness<F> + GetViewport<F> + GetScissor + GetUiResolution<F> {}
+impl<F: Float, T: GetMatrix<F> + GetDrawColor + GetColorMix + GetLineThickness<F> + GetViewport<F> + GetScissor + GetUiResolution<F> + ?Sized> DrawerGet<F> for T {}
 
 /// The setters of the current state of a [`Drawer`]: they replace the current value, without pushing (see [`DrawerStack`]).
 pub trait DrawerSet<F: Float = float>: SetMatrix<F> + SetDrawColor + SetColorMix + SetLineThickness<F> + SetViewport<F> + SetScissor {}

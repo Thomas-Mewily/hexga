@@ -154,9 +154,9 @@ impl SetScissor for Recorder {
         self
     }
 }
-impl GetUiScale for Recorder {
-    fn ui_scale(&self) -> UiScale {
-        UiScale::from_viewport(self.viewport().rect.size, &self.matrix())
+impl GetUiResolution for Recorder {
+    fn ui_resolution(&self) -> UiResolution {
+        UiResolution::from_viewport(self.viewport().rect.size, &self.matrix())
     }
 }
 impl MeshExtend for Recorder {

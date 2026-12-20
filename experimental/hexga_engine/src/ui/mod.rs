@@ -3,13 +3,13 @@ use super::*;
 
 mod ui_number;
 pub use ui_number::*;
-pub use hexga_engine_core::ui::{RectUi, RectUiOf, GetUiScale, UiConvert, UiNumber, UiScale, VecUi, VecUiOf};
+pub use hexga_engine_core::ui::{RectUi, RectUiOf, GetUiResolution, UiConvert, UiNumber, UiResolution, VecUi, VecUiOf};
 
 pub mod prelude {
-    pub use super::{RectUi, RectUiOf, UiNumber, UiScale, VecUi, VecUiOf};
+    pub use super::{RectUi, RectUiOf, UiNumber, UiResolution, VecUi, VecUiOf};
 }
 
 pub mod traits {
     pub use super::ui_number::UiConvertExt;
-    pub use super::{GetUiScale, UiConvert};
+    pub use super::{GetUiResolution, UiConvert};
 }
