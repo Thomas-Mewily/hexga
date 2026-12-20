@@ -64,11 +64,12 @@ impl TouchID {
 }
 
 /// What touches the screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum TouchOrigin {
     /// The mouse, down while its left button is down.
     Mouse,
+    // Finger may have more stuff later like preasure ?
     Finger,
 }
 
@@ -91,11 +92,9 @@ pub trait SetTouchOriginExt: HasMut<TouchOrigin> {
         *self.retrive_mut() = touch_origin;
         self
     }
-    /// It becomes the mouse.
     fn set_mouse(&mut self) -> &mut Self {
         self.set_touch_origin(TouchOrigin::Mouse)
     }
-    /// It becomes a finger.
     fn set_finger(&mut self) -> &mut Self {
         self.set_touch_origin(TouchOrigin::Finger)
     }
