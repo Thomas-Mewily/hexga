@@ -5,7 +5,8 @@
 
 use super::*;
 
-/// What is done to the color of every shape when it is drawn: an opacity, a tint, a shift of the hue, more white or more black.
+/// What is done to the color of every shape when it is drawn: an opacity, a tint, a shift of the hue, the saturation, the
+/// contrast, the brightness, more white or more black.
 ///
 /// It applies to the current color, and to the shapes with a color of their own: they don't need to know about it. The current
 /// color itself doesn't change: [`GetDrawColor::color`] is the wished one, and [`GetDrawColor::mixed_color`] the drawn one.
@@ -24,21 +25,45 @@ use super::*;
 /// let _hurt = Draw.scope_color_mix(ColorMix::tint(Color::RED).with_black(0.2));
 /// ```
 ///
-/// The order is always the same, whatever the one they were pushed in: the tint, the hue, the white, then the black.
+/// The order is always the same, whatever the one they were pushed in: the tint, the hue, the saturation, the contrast, the
+/// brightness, the white, then the black. In the formula of each field, `c` is the red, the green or the blue after the previous
+/// fields, from `0` to `1`. Only the tint changes the alpha.
 ///
 /// It changes the color of the vertices when a shape is drawn, so it never splits a draw call. A texture is multiplied by this color
-/// after: it can be faded, tinted and darkened, but its own hue can't be shifted, nor can it become whiter (use a shader for that,
-/// like [`ColorGrade`]). The raw geometry (`geometry_indexed`, a mesh) keeps the color of its vertices.
+/// after: it can be faded, tinted and darkened, but its own hue, saturation and contrast can't change, nor can it become whiter
+/// (use a shader for that: [`ColorShift`] or [`ColorGrade`]). The raw geometry (`geometry_indexed`, a mesh) keeps the color of its vertices.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ColorMix<F: Float = float> {
-    /// Multiplies each component. Its alpha is the opacity. White changes nothing.
+    /// `c * tint`, and `alpha * tint.a` (the opacity).
+    ///
+    /// White: unchanged.
     pub tint: Rgba<F>,
-    /// Added to the hue. A gray, a white or a black has no hue: it doesn't change.
+    /// `hue(c) + hue`
+    ///
+    /// `0`: unchanged, 120°: red becomes green. A gray has no hue: it doesn't change.
     pub hue: AngleOf<F>,
-    /// How much it goes to white: from `0` (unchanged) to `1` (white). The alpha doesn't change.
+    /// `gray + (c - gray) * saturation`, with `gray = 0.2126 * r + 0.7152 * g + 0.0722 * b`
+    ///
+    /// `0`: gray (as bright as the color), `1`: unchanged, more: more vivid.
+    pub saturation: F,
+    /// `((√c - 0.5) * contrast + 0.5)²`
+    ///
+    /// `0`: middle gray, `1`: unchanged, more: the dark colors are darker, and the bright ones brighter.
+    ///
+    /// The square root: on the color as it is seen, where `0.5` is the middle gray (the colors are linear).
+    pub contrast: F,
+    /// `(√c + brightness)²`
+    ///
+    /// `-1`: black, `0`: unchanged, `1`: white. The square root: see [`Self::contrast`].
+    pub brightness: F,
+    /// `c + (1 - c) * white`
+    ///
+    /// `0`: unchanged, `1`: white.
     pub white: F,
-    /// How much it goes to black: from `0` (unchanged) to `1` (black). The alpha doesn't change.
+    /// `c * (1 - black)`
+    ///
+    /// `0`: unchanged, `1`: black.
     pub black: F,
 }
 /// [`Self::IDENTITY`]
@@ -49,7 +74,15 @@ impl<F: Float> Default for ColorMix<F> {
 }
 impl<F: Float> ColorMix<F> {
     /// Changes nothing: the one at the beginning of a frame.
-    pub const IDENTITY: Self = Self { tint: Rgba::WHITE, hue: AngleOf::ZERO, white: F::ZERO, black: F::ZERO };
+    pub const IDENTITY: Self = Self {
+        tint: Rgba::WHITE,
+        hue: AngleOf::ZERO,
+        saturation: F::ONE,
+        contrast: F::ONE,
+        brightness: F::ZERO,
+        white: F::ZERO,
+        black: F::ZERO,
+    };
 
     /// From `0` (invisible) to `1` (unchanged).
     pub fn opacity(opacity: F) -> Self {
@@ -62,6 +95,18 @@ impl<F: Float> ColorMix<F> {
     /// The hue shifted by `hue`: `120.degree()` changes red to green.
     pub fn hue(hue: AngleOf<F>) -> Self {
         Self::IDENTITY.with_hue(hue)
+    }
+    /// From `0` (gray, as bright as the color) to `1` (unchanged), and more: more vivid.
+    pub fn saturation(saturation: F) -> Self {
+        Self::IDENTITY.with_saturation(saturation)
+    }
+    /// From `0` (middle gray) to `1` (unchanged), and more: stronger.
+    pub fn contrast(contrast: F) -> Self {
+        Self::IDENTITY.with_contrast(contrast)
+    }
+    /// From `-1` (black) to `0` (unchanged) to `1` (white).
+    pub fn brightness(brightness: F) -> Self {
+        Self::IDENTITY.with_brightness(brightness)
     }
     /// More white: from `0` (unchanged) to `1` (white).
     pub fn white(white: F) -> Self {
@@ -83,6 +128,15 @@ impl<F: Float> ColorMix<F> {
     pub fn with_hue(self, hue: AngleOf<F>) -> Self {
         Self { hue, ..self }
     }
+    pub fn with_saturation(self, saturation: F) -> Self {
+        Self { saturation, ..self }
+    }
+    pub fn with_contrast(self, contrast: F) -> Self {
+        Self { contrast, ..self }
+    }
+    pub fn with_brightness(self, brightness: F) -> Self {
+        Self { brightness, ..self }
+    }
     pub fn with_white(self, white: F) -> Self {
         Self { white, ..self }
     }
@@ -90,7 +144,8 @@ impl<F: Float> ColorMix<F> {
         Self { black, ..self }
     }
 
-    /// Both mixes in one: the tints are multiplied, the hues added, and the white (and the black) covers what the other one left.
+    /// Both mixes in one: the tints, the saturations and the contrasts are multiplied, the hues and the brightnesses
+    /// added, and the white (and the black) covers what the other one left: `1 - (1 - a) * (1 - b)`.
     ///
     /// The order doesn't matter: `a.mix(b)` is `b.mix(a)`.
     #[inline]
@@ -99,6 +154,9 @@ impl<F: Float> ColorMix<F> {
         Self {
             tint: multiply(self.tint, other.tint),
             hue: self.hue + other.hue,
+            saturation: self.saturation * other.saturation,
+            contrast: self.contrast * other.contrast,
+            brightness: self.brightness + other.brightness,
             white: cover(self.white, other.white),
             black: cover(self.black, other.black),
         }
@@ -114,6 +172,12 @@ impl<F: Float> ColorMix<F> {
         if self.hue != AngleOf::ZERO {
             color = shift_hue(color, self.hue);
         }
+        if self.saturation != F::ONE {
+            color = saturate(color, self.saturation);
+        }
+        if self.contrast != F::ONE || self.brightness != F::ZERO {
+            color = grade(color, self.contrast, self.brightness);
+        }
         if self.white != F::ZERO || self.black != F::ZERO {
             let component = |value: F| (value + (F::ONE - value) * self.white) * (F::ONE - self.black);
             color = Rgba::rgba(component(color.r), component(color.g), component(color.b), color.a);
@@ -125,6 +189,22 @@ impl<F: Float> ColorMix<F> {
 #[inline]
 fn multiply<F: Float>(a: Rgba<F>, b: Rgba<F>) -> Rgba<F> {
     Rgba::rgba(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a)
+}
+/// The same as [`ColorShift::saturation`].
+fn saturate<F: Float>(color: Rgba<F>, saturation: F) -> Rgba<F> {
+    let gray = color.r * F::cast_from(0.2126) + color.g * F::cast_from(0.7152) + color.b * F::cast_from(0.0722);
+    // More vivid than possible: a component can't be negative.
+    let component = |value: F| (gray + (value - gray) * saturation).max(F::ZERO);
+    Rgba::rgba(component(color.r), component(color.g), component(color.b), color.a)
+}
+/// The same as [`ColorGrade::contrast`] and [`ColorGrade::brightness`].
+fn grade<F: Float>(color: Rgba<F>, contrast: F, brightness: F) -> Rgba<F> {
+    let component = |value: F| {
+        // Clamped: the square of a negative value would be bright again.
+        let seen = ((value.max(F::ZERO).sqrt() - F::HALF) * contrast + F::HALF + brightness).max(F::ZERO);
+        seen * seen
+    };
+    Rgba::rgba(component(color.r), component(color.g), component(color.b), color.a)
 }
 fn shift_hue<F: Float + CastRangeFrom<F>>(color: Rgba<F>, shift: AngleOf<F>) -> Rgba<F> {
     let mut hsla = color.to_hsla_of::<F>();
@@ -261,6 +341,12 @@ color_mix_scopes! {
     tint: Color => scope_tint, scope_tint_fn;
     /// Shifts the hue of every color drawn, see [`ColorMix::hue`].
     hue: Angle => scope_hue, scope_hue_fn;
+    /// Every color drawn goes to gray (or is more vivid), see [`ColorMix::saturation`].
+    saturation: float => scope_saturation, scope_saturation_fn;
+    /// Changes the contrast of every color drawn, see [`ColorMix::contrast`].
+    contrast: float => scope_contrast, scope_contrast_fn;
+    /// Brightens (or darkens) every color drawn, see [`ColorMix::brightness`].
+    brightness: float => scope_brightness, scope_brightness_fn;
     /// Every color drawn goes to white, see [`ColorMix::white`].
     white: float => scope_white, scope_white_fn;
     /// Every color drawn goes to black, see [`ColorMix::black`].

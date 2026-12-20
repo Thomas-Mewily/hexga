@@ -113,7 +113,18 @@ fn the_color_mix_changes_the_drawn_color_and_not_the_wished_one() {
     assert_drawn(&mut builder, rect.with_black(0.5), Color::rgba(0.5, 0., 0., 1.));
     assert_drawn(&mut builder, rect.with_color(Color::WHITE).with_tint(Color::rgba(0., 1., 0., 0.5)), Color::rgba(0., 1., 0., 0.5));
 
-    let (a, b): (ColorMix, ColorMix) = (ColorMix::white(0.5).with_hue(30.degree()), ColorMix::white(0.5).with_black(0.25).with_opacity(0.5));
+    assert_drawn(&mut builder, rect.with_saturation(0.), Color::rgba(0.2126, 0.2126, 0.2126, 1.));
+    assert_drawn(&mut builder, rect.with_color(Color::GRAY).with_saturation(0.), Color::GRAY);
+    assert_drawn(&mut builder, rect.with_saturation(1.5), Color::rgba(1.3937, 0., 0., 1.));
+    // As seen, `0.04` is `0.2` and `0.49` is `0.7`: around `0.5`, then linear again.
+    let color = rect.with_color(Color::rgba(0.04, 0.49, 0.25, 0.5));
+    assert_drawn(&mut builder, color.with_contrast(1.5), Color::rgba(0.0025, 0.64, 0.25, 0.5));
+    assert_drawn(&mut builder, color.with_contrast(0.), Color::rgba(0.25, 0.25, 0.25, 0.5));
+    assert_drawn(&mut builder, color.with_brightness(0.1), Color::rgba(0.09, 0.64, 0.36, 0.5));
+    assert_drawn(&mut builder, color.with_brightness(-1.), Color::rgba(0., 0., 0., 0.5));
+    builder.scope_saturation_fn(0.5, |pen| assert_eq!(pen.color_mix().mix(ColorMix::saturation(0.5)).saturation, 0.25));
+
+    let (a, b): (ColorMix, ColorMix) = (ColorMix::white(0.5).with_hue(30.degree()).with_contrast(2.).with_brightness(0.25), ColorMix::white(0.5).with_black(0.25).with_opacity(0.5));
     assert_eq!(a.mix(b), b.mix(a));
     assert_eq!(a.mix(b).white, 0.75);
     assert_eq!(a.mix(ColorMix::IDENTITY), a);

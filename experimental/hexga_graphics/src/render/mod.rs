@@ -397,7 +397,7 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 /// | Shader, with its parameters | [`ShaderState`] | `shader()` | `set_shader` | `push_shader` | `pop_shader` | `dup_shader` | `scope_shader` | `scope_shader_fn` | yes |
 /// | Color | [`Color`] | `color()` | `set_color` | `push_color` | `pop_color` | `dup_color` | `scope_color` | `scope_color_fn` | no |
 /// | Blend mode | [`BlendMode`] | `blend_mode()` | `set_blend_mode` | `push_blend_mode` | `pop_blend_mode` | `dup_blend_mode` | `scope_blend_mode` | `scope_blend_mode_fn` | yes |
-/// | What is done to the colors (opacity, tint, hue, white, black) | [`ColorMix`] | `color_mix()` | `set_color_mix` | `push_color_mix` | `pop_color_mix` | `dup_color_mix` | `scope_color_mix` | `scope_color_mix_fn` | no |
+/// | What is done to the colors (opacity, tint, hue, saturation, contrast, brightness, white, black) | [`ColorMix`] | `color_mix()` | `set_color_mix` | `push_color_mix` | `pop_color_mix` | `dup_color_mix` | `scope_color_mix` | `scope_color_mix_fn` | no |
 /// | Line thickness | [`LineThickness`] | `thickness()` | `set_thickness` | `push_thickness` | `pop_thickness` | `dup_thickness` | `scope_thickness` | `scope_thickness_fn` | no |
 /// | Font | [`Font`] | `font()` | `set_font` | `push_font` | `pop_font` | `dup_font` | `scope_font` | `scope_font_fn` | no |
 ///

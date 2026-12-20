@@ -5,6 +5,9 @@
 //! - the opacity;
 //! - a tint;
 //! - the hue, shifted;
+//! - the saturation;
+//! - the contrast;
+//! - the brightness;
 //! - more white;
 //! - more black.
 //!
@@ -48,12 +51,15 @@ async fn main() {
             ColorMix::opacity(wave),
             ColorMix::tint(Color::rgb(1., wave, wave)),
             ColorMix::hue((time * 0.2).turn()),
+            ColorMix::saturation(wave),
+            ColorMix::contrast(2. * wave),
+            ColorMix::brightness(2. * wave - 1.),
             ColorMix::white(wave),
             ColorMix::black(wave),
         ];
         for (i, mix) in mixes.into_iter().enumerate() {
             let _mix = Draw.scope_color_mix(mix);
-            shapes(1.75 + 2.5 * i as float);
+            shapes(1.2 + 1.7 * i as float);
         }
     }
 }

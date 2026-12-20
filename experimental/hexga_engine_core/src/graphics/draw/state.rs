@@ -385,6 +385,21 @@ pub trait DrawWithExt: Drawable + Sized {
     fn with_hue(self, hue: Angle) -> DrawWith<ColorMix, Self> {
         self.with(ColorMix::hue(hue))
     }
+    /// From `0` (gray) to `1` (unchanged), and more: more vivid, see [`ColorMix::saturation`].
+    #[inline(always)]
+    fn with_saturation(self, saturation: float) -> DrawWith<ColorMix, Self> {
+        self.with(ColorMix::saturation(saturation))
+    }
+    /// From `0` (middle gray) to `1` (unchanged), and more: stronger, see [`ColorMix::contrast`].
+    #[inline(always)]
+    fn with_contrast(self, contrast: float) -> DrawWith<ColorMix, Self> {
+        self.with(ColorMix::contrast(contrast))
+    }
+    /// From `-1` (black) to `0` (unchanged) to `1` (white), see [`ColorMix::brightness`].
+    #[inline(always)]
+    fn with_brightness(self, brightness: float) -> DrawWith<ColorMix, Self> {
+        self.with(ColorMix::brightness(brightness))
+    }
     /// More white, from `0` (unchanged) to `1` (white), see [`ColorMix::white`].
     #[inline(always)]
     fn with_white(self, white: float) -> DrawWith<ColorMix, Self> {

@@ -5,6 +5,9 @@
     - woff2
     - custom user made font stored inside texture... check the player.rs example for ex
 
+
+Each glyph 
+
 ## Draft don't do it
 
 support 

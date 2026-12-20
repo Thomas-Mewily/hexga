@@ -275,6 +275,14 @@ name = "color_mix"
 path = "examples/draw_stack/color_mix.rs"
 
 [[example]]
+name = "color_mix_button"
+path = "examples/draw_stack/color_mix_button.rs"
+
+[[example]]
+name = "color_mix_day_night"
+path = "examples/draw_stack/color_mix_day_night.rs"
+
+[[example]]
 name = "color_stack"
 path = "examples/draw_stack/color_stack.rs"
 
