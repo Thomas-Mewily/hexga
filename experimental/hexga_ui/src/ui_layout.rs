@@ -57,7 +57,7 @@ pub struct UiButton
 
 pub trait UiDrawer : Drawer
 {
-
+    //pub fn reserve(&self)
 }
 /*
 margin

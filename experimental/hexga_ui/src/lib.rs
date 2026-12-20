@@ -6,6 +6,9 @@ use hexga_utils::button::ButtonStateEvolution;
 /// What the units depend on, defined in `hexga_draw`.
 pub use hexga_draw::prelude::*;
 
+mod element;
+pub use element::*;
+
 mod ui_convert;
 pub use ui_convert::*;
 
