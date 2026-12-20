@@ -17,7 +17,7 @@ use std::marker::PhantomData;
 
 /// Something that has a current value in the renderer, with a stack: see [`DrawPush`], [`DrawPop`], [`DrawDup`], [`DrawSet`] and [`DrawWith`].
 ///
-/// Implemented for every color, [`LineThickness`], [`Font`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], the shader ([`ShaderState`], [`Shader`]
+/// Implemented for every color, [`ColorMix`], [`LineThickness`], [`Font`], [`Sampler`], `Mat4`, [`Viewport`], [`Scissor`], the shader ([`ShaderState`], [`Shader`]
 /// and the built-in effects: [`ShaderEffect`], [`Vignette`], [`Bloom`]... see [`IShaderEffect`]), and tuples of them.
 pub trait DrawState {
     /// What the stack contains: every color is converted to [`Color`].
@@ -25,6 +25,10 @@ pub trait DrawState {
 
     /// Replaces the current value, and returns the old one: give it to [`Self::restore_in`] to restore it.
     fn replace_in<R: Drawer>(&self, drawer: &mut R) -> Self::Value;
+    /// Like [`Self::replace_in`], but a color is mixed with the current one (see [`ColorMix`]): for a [`DrawWith`].
+    fn mix_in<R: Drawer>(&self, drawer: &mut R) -> Self::Value {
+        self.replace_in(drawer)
+    }
     /// Replaces the current value with one returned by [`Self::replace_in`].
     fn restore_in<R: Drawer>(value: Self::Value, drawer: &mut R);
     /// Makes it the current value, until [`Self::pop_in`].
@@ -71,6 +75,12 @@ where
     float: CastRangeFrom<<Self as IColor>::Component>,
 {
     draw_state_stack!(Color, |this| IColor::to_rgba_of::<float>(*this), |drawer| drawer.color(), |drawer, color| drawer.set_color(color));
+    fn mix_in<R: Drawer>(&self, drawer: &mut R) -> Color {
+        let old = drawer.color();
+        let color = drawer.color_mix().mix(old, IColor::to_rgba_of::<float>(*self));
+        drawer.set_color(color);
+        old
+    }
 }
 impl<T> DrawState for HslaOf<T>
 where
@@ -78,6 +88,15 @@ where
     float: CastRangeFrom<<Self as IColor>::Component>,
 {
     draw_state_stack!(Color, |this| IColor::to_rgba_of::<float>(*this), |drawer| drawer.color(), |drawer, color| drawer.set_color(color));
+    fn mix_in<R: Drawer>(&self, drawer: &mut R) -> Color {
+        let old = drawer.color();
+        let color = drawer.color_mix().mix(old, IColor::to_rgba_of::<float>(*self));
+        drawer.set_color(color);
+        old
+    }
+}
+impl DrawState for ColorMix {
+    draw_state_stack!(ColorMix, |this| *this, |drawer| drawer.color_mix(), |drawer, mix| drawer.set_color_mix(mix));
 }
 impl DrawState for LineThickness {
     draw_state_stack!(LineThickness, |this| *this, |drawer| LineThickness(drawer.thickness()), |drawer, thickness| drawer.set_thickness(thickness.0));
@@ -90,6 +109,9 @@ impl<T: DrawState + ?Sized> DrawState for &T {
     type Value = T::Value;
     fn replace_in<R: Drawer>(&self, drawer: &mut R) -> Self::Value {
         T::replace_in(self, drawer)
+    }
+    fn mix_in<R: Drawer>(&self, drawer: &mut R) -> Self::Value {
+        T::mix_in(self, drawer)
     }
     fn restore_in<R: Drawer>(value: Self::Value, drawer: &mut R) {
         T::restore_in(value, drawer);
@@ -158,6 +180,9 @@ macro_rules! impl_tuple_state {
             fn replace_in<Renderer: Drawer>(&self, drawer: &mut Renderer) -> Self::Value {
                 ($(self.$index.replace_in(drawer),)*)
             }
+            fn mix_in<Renderer: Drawer>(&self, drawer: &mut Renderer) -> Self::Value {
+                ($(self.$index.mix_in(drawer),)*)
+            }
             fn restore_in<Renderer: Drawer>(value: Self::Value, drawer: &mut Renderer) {
                 $($rev_name::restore_in(value.$rev, drawer);)*
             }
@@ -194,6 +219,12 @@ impl<T> Drawable for HslaOf<T>
 where
     Self: DrawState,
 {
+    fn draw_in<R: Drawer>(&self, drawer: &mut R) {
+        self.replace_in(drawer);
+    }
+}
+/// Drawing a policy makes it the one of the next pushed colors: it replaces the last one of the stack.
+impl Drawable for ColorMix {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
         self.replace_in(drawer);
     }
@@ -285,7 +316,7 @@ impl<T, D> DrawWith<T, D> {
 }
 impl<T: DrawState, D: Drawable> Drawable for DrawWith<T, D> {
     fn draw_in<R: Drawer>(&self, drawer: &mut R) {
-        let old = self.state.replace_in(drawer);
+        let old = self.state.mix_in(drawer);
         self.value.draw_in(drawer);
         T::restore_in(old, drawer);
     }
@@ -297,6 +328,17 @@ pub trait DrawWithExt: Drawable + Sized {
     #[inline(always)]
     fn with<T: DrawState>(self, state: T) -> DrawWith<T, Self> {
         DrawWith::new(state, self)
+    }
+    /// Drawn with `color` (of any type), then the previous color is restored: `circle.with_color(Color::RED).draw()`.
+    ///
+    /// The same as [`Self::with`] for a color. It can be mixed with the current one, see [`ColorMix`].
+    #[inline(always)]
+    fn with_color<C>(self, color: C) -> DrawWith<Color, Self>
+    where
+        C: IColor,
+        float: CastRangeFrom<C::Component>,
+    {
+        self.with(color.to_rgba_of::<float>())
     }
 }
 impl<D: Drawable> DrawWithExt for D {}

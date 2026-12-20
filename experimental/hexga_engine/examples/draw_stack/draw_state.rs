@@ -11,7 +11,7 @@ async fn main() {
     CurrentWindow.set_title("Draw state".to_string());
     loop {
         AppLoop.next_frame().await;
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
         (Color::rgb(0.005, 0.006, 0.012), focused.got, LineThickness(0.08)).draw();
 
         // A line and a ray go up to the sides of the window. The bounds: a ring for an end that continues, else a disk.

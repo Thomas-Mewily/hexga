@@ -241,7 +241,9 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .code-pane .doc > :first-child { margin-top: 0 }
 .source { margin: 0; border: 1px solid var(--border); overflow: auto; background: var(--code-bg) }
 .source code { display: block; padding: 14px 16px; line-height: 1.55; tab-size: 4 }
-.run-pane { position: relative; display: flex; background: #000; overflow: hidden }
+.run-pane { position: relative; display: flex; flex-direction: column; background: #000; overflow: hidden }
+/* Where the example is: the whole pane, or what the dock leaves when the example is resizable */
+.run-area { flex: 1; display: flex; min-width: 0; min-height: 0 }
 .run-frame { position: relative; flex: 1; display: flex; min-width: 0; min-height: 0 }
 .run-frame > iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #000 }
 /* The corner to drag to resize the example, like a window */
@@ -250,9 +252,9 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .run-resize:hover, .resizing-run .run-resize { opacity: 1 }
 .resizing-run iframe { pointer-events: none }
 .resizing-run { cursor: nwse-resize; user-select: none }
-/* A fixed size (see the size menu): centered, the pane scrolls when it is bigger */
-.run-pane.sized { overflow: auto }
-.run-pane.sized > .run-frame { flex: none; width: var(--run-width); height: var(--run-height); margin: auto; outline: 1px solid var(--border-strong) }
+/* A fixed size (see the size menu): centered, its area scrolls when it is bigger */
+.run-pane.sized > .run-area { overflow: auto }
+.run-pane.sized .run-frame { flex: none; width: var(--run-width); height: var(--run-height); margin: auto; outline: 1px solid var(--border-strong) }
 .screenshot { margin: auto; padding: 24px; text-align: center; color: var(--text-soft); font-size: 13px }
 .screenshot img { max-width: 100%; max-height: calc(100vh - 160px); box-shadow: 0 8px 40px #000 }
 .console { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--console-bg) }
@@ -262,7 +264,9 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 /* The log and the profiler, over the example */
 /* The dock: one tab per tool, its height dragged from its top edge */
 .dock { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dock-height, 40%); max-height: calc(100% - 40px); display: flex; flex-direction: row; border-top: 1px solid var(--accent-strong); background: var(--console-bg) }
-.dock[hidden] { display: none }
+/* Below the example when it is resizable: its corner stays visible, at the corner of the example */
+.run-pane.resizable > .dock { position: relative; flex: none }
+.run-pane.resizable > .dock[hidden], .dock[hidden] { display: none }
 .dock-resize { position: absolute; left: 0; right: 0; top: -4px; height: 8px; z-index: 6; cursor: ns-resize }
 .dock-resize:hover, .resizing-dock .dock-resize { background: var(--accent-strong); opacity: .6 }
 .resizing-dock, .resizing-dock * { cursor: ns-resize !important; user-select: none }

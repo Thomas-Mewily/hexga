@@ -94,8 +94,8 @@ name = "crab_mark"
 path = "examples/rendering/crab_mark.rs"
 
 [[example]]
-name = "crab_mark_unbatched"
-path = "examples/rendering/crab_mark_unbatched.rs"
+name = "crab_mark_draw_not_locked"
+path = "examples/rendering/crab_mark_draw_not_locked.rs"
 
 [[example]]
 name = "cursor"
@@ -269,6 +269,10 @@ path = "examples/rendering/split_screen.rs"
 [[example]]
 name = "matrix_stack"
 path = "examples/draw_stack/matrix_stack.rs"
+
+[[example]]
+name = "color_mix"
+path = "examples/draw_stack/color_mix.rs"
 
 [[example]]
 name = "color_stack"

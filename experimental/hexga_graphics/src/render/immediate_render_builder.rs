@@ -28,8 +28,10 @@ struct DrawStacks<F: Float> {
     sampler: NonEmptyStack<Option<Sampler>>,
     shader: NonEmptyStack<ShaderState>,
     /// The color and the thickness of the next shapes: they don't change the draw call.
-    /// TODO: make a policy about how to mix the push color with the prev one (ex: additive)
+    /// A pushed color is already mixed with the previous one, see `color_mix`.
     color: NonEmptyStack<Color>,
+    /// How the next pushed colors are mixed with the current one.
+    color_mix: NonEmptyStack<ColorMix>,
     thickness: NonEmptyStack<LineThickness<F>>,
     /// The font of the next texts: it doesn't change the draw call.
     font: NonEmptyStack<Font>,
@@ -45,6 +47,7 @@ impl<F: Float> Default for DrawStacks<F> {
             sampler: NonEmptyStack::new(param.sampler),
             shader: NonEmptyStack::new(param.shader_state()),
             color: NonEmptyStack::new(Color::WHITE),
+            color_mix: ___(),
             thickness: ___(),
             font: NonEmptyStack::new(Font::default()),
         }
@@ -54,7 +57,7 @@ impl<F: Float> Default for DrawStacks<F> {
 /// A stack of values of the renderer, in `self.stacks.$stack`: its top is the current value, the same as the one of the getter
 /// and of the setter. `$draw_call`: the value is a parameter of the draw calls, so changing it may need a new one.
 macro_rules! impl_stack {
-    ($value:ty, $stack:ident, $draw_call:literal) => {
+    ($value:ty, $stack:ident, $draw_call:literal, $mix:ident) => {
         impl<F: Float, const N: usize> Collection<$value> for ImmediateRenderBuilder<F, N> {
             type Ref<'a>
                 = &'a $value
@@ -107,10 +110,20 @@ macro_rules! impl_stack {
             type Output = ();
             fn push(&mut self, value: $value) {
                 self.param_changed |= $draw_call;
+                let value = self.$mix(value);
                 self.stacks.$stack.push(value);
+            }
+            fn push_dup(&mut self, copy: $value) {
+                debug_assert!(
+                    is_same(self.stacks.$stack.last(), &copy),
+                    "push_dup: the copy must be the same as the last value"
+                );
+                self.param_changed |= $draw_call;
+                self.stacks.$stack.push(copy);
             }
             fn push_or_replace(&mut self, value: $value) -> Option<$value> {
                 self.param_changed |= $draw_call;
+                let value = self.$mix(value);
                 self.stacks.$stack.push_or_replace(value)
             }
             fn pop_or_restore(&mut self, replaced: Option<$value>) {
@@ -128,15 +141,44 @@ macro_rules! impl_stack {
         }
     };
 }
-impl_stack!(Matrix<F, 4, 4>, matrix, true);
-impl_stack!(Viewport<F>, viewport, true);
-impl_stack!(Scissor, scissor, true);
-impl_stack!(Option<Sampler>, sampler, true);
-impl_stack!(ShaderState, shader, true);
-impl_stack!(Color, color, false);
-impl_stack!(LineThickness<F>, thickness, false);
-impl_stack!(Font, font, false);
 
+/// Equal, or not comparable with itself (it contains a NaN).
+fn is_same<T: PartialEq>(last: &T, copy: &T) -> bool {
+    last == copy || !copy.eq(copy)
+}
+
+impl_stack!(Matrix<F, 4, 4>, matrix, true, unmixed);
+impl_stack!(Viewport<F>, viewport, true, unmixed);
+impl_stack!(Scissor, scissor, true, unmixed);
+impl_stack!(Option<Sampler>, sampler, true, unmixed);
+impl_stack!(ShaderState, shader, true, unmixed);
+impl_stack!(Color, color, false, mixed_color);
+impl_stack!(ColorMix, color_mix, false, unmixed);
+impl_stack!(LineThickness<F>, thickness, false, unmixed);
+impl_stack!(Font, font, false, unmixed);
+
+impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
+    /// What is pushed for a value: itself.
+    fn unmixed<T>(&self, value: T) -> T {
+        value
+    }
+    /// What is pushed for a color: mixed with the current one (see [`ColorMix`]).
+    fn mixed_color(&self, color: Color) -> Color {
+        self.color_mix().mix(self.color(), color)
+    }
+}
+
+impl<F: Float, const N: usize> GetColorMix for ImmediateRenderBuilder<F, N> {
+    fn color_mix(&self) -> ColorMix {
+        *self.stacks.color_mix
+    }
+}
+impl<F: Float, const N: usize> SetColorMix for ImmediateRenderBuilder<F, N> {
+    fn set_color_mix(&mut self, mix: ColorMix) -> &mut Self {
+        *self.stacks.color_mix = mix;
+        self
+    }
+}
 impl<F: Float, const N: usize> GetDrawColor for ImmediateRenderBuilder<F, N> {
     fn color(&self) -> Color {
         *self.stacks.color

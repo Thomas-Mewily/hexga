@@ -1,6 +1,6 @@
 //! Draws text with the pixel font of Hexga (`hexga-pixel.ttf`, the default [`Font`]), and the font stack.
 //!
-//! - [`DrawText`] draws a text with the current font and color, or its own.
+//! - [`DrawText`] draws a text with the current color and font (or its own font).
 //! - The font is a stack, like the color: `Draw.push_font(font)` ... `Draw.pop_font()`.
 //! - [`GetFontMetricsExt::measure_text`] gives the size of a text (to center it, or draw a box around it), and
 //!   [`GetFontMetricsExt::glyphs`] places each char (lines, kerning).
@@ -48,14 +48,14 @@ async fn main() {
 
         // The font stack: the smooth font for the texts drawn until it is popped.
         Draw.push_font(smooth.clone_handle());
-        Draw.text(DrawText::new("Smooth: the same font, linear sampler", vec2(-0.9, -0.05), 0.07).with_color(Color::YELLOW));
+        DrawText::new("Smooth: the same font, linear sampler", vec2(-0.9, -0.05), 0.07).with_color(Color::YELLOW).draw();
         Draw.pop_font();
-        Draw.text(DrawText::new("Sharp: back to the pixel font", vec2(-0.9, -0.15), 0.07).with_color(Color::YELLOW));
+        DrawText::new("Sharp: back to the pixel font", vec2(-0.9, -0.15), 0.07).with_color(Color::YELLOW).draw();
 
         // Several sizes of the smooth font: each one rasterized at its size on the screen.
         let mut x = 0.25;
         for size in [0.03, 0.05, 0.08, 0.12, 0.18] {
-            Draw.text(DrawText::new("Aa", vec2(x, -0.15), size).with_font(smooth.clone_handle()).with_color(Color::GREEN));
+            DrawText::new("Aa", vec2(x, -0.15), size).with_font(smooth.clone_handle()).with_color(Color::GREEN).draw();
             x += smooth.measure_text("Aa".chars(), size).size.x + 0.03;
         }
 
@@ -69,7 +69,7 @@ async fn main() {
                 draw_box(Rect2::new(pos + bounds.pos, bounds.size), 0.003, Color::GRAY);
             }
         }
-        Draw.text(DrawText::new(sample, pos, size).with_color(Color::ORANGE));
+        DrawText::new(sample, pos, size).with_color(Color::ORANGE).draw();
 
         // A wave: each char goes up and down with its own color, the size grows and shrinks.
         let wave = "Wave!";
@@ -79,7 +79,7 @@ async fn main() {
         for glyph in pixel.glyphs(wave.chars(), size) {
             let offset = vec2(0., (time * 5. + glyph.index as float).sin() * 0.03);
             let hue = (glyph.index as float / 5. + time * 0.2).fract();
-            Draw.text(DrawText::new(glyph.char, pos + glyph.pen + offset, size).with_color(hsla(hue, 1., 0.5, 1.).to_rgba_of::<float>()));
+            DrawText::new(glyph.char.to_char_str(), pos + glyph.pen + offset, size).with_color(hsla(hue, 1., 0.5, 1.).to_rgba()).draw();
         }
     }
 }

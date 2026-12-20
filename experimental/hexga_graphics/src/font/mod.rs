@@ -158,7 +158,7 @@ stack_extension! {
         FontStackPush::push_font(font: Font => font);
         FontStackDup::dup_font;
         FontStackPop::pop_font -> Font;
-        FontStackScope::{scope_font, scope_font_fn};
+        FontStackScope::{scope_font, scope_font_fn, with_font};
         FontStackExtension;
     }
 }

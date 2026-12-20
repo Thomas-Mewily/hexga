@@ -14,10 +14,28 @@ pub trait RectangleNDC {
 
 /// The usual sizes of a screen, in units, from the origin. Ex: `Draw.focus(Rect2::ASPECT_16_9)`.
 pub trait RectangleAspect {
+    /// Square: from `(0, 0)` to `(1, 1)`.
+    const ASPECT_1_1: Self;
+    /// Landscape: from `(0, 0)` to `(4, 3)`.
+    const ASPECT_4_3: Self;
+    /// Portrait: from `(0, 0)` to `(3, 4)`.
+    const ASPECT_3_4: Self;
     /// Landscape: from `(0, 0)` to `(16, 9)`.
     const ASPECT_16_9: Self;
     /// Portrait: from `(0, 0)` to `(9, 16)`.
     const ASPECT_9_16: Self;
+    /// Landscape: from `(0, 0)` to `(21, 9)`.
+    const ASPECT_21_9: Self;
+    /// Portrait: from `(0, 0)` to `(9, 21)`.
+    const ASPECT_9_21: Self;
+    /// Landscape: from `(0, 0)` to `(2, 1)`.
+    const ASPECT_2_1: Self;
+    /// Portrait: from `(0, 0)` to `(1, 2)`.
+    const ASPECT_1_2: Self;
+    /// Landscape: from `(0, 0)` to `(9, 5)`.
+    const ASPECT_9_5: Self;
+    /// Portrait: from `(0, 0)` to `(5, 9)`.
+    const ASPECT_5_9: Self;
 }
 
 

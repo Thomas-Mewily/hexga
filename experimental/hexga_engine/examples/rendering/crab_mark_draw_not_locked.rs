@@ -1,5 +1,5 @@
 //! Press Control + Shift + F12 to export the profiler to `diagnostics/profiler`.
-//! Run with `cargo run -p hexga_engine --example crab_mark_unbatched --release`.
+//! Run with `cargo run -p hexga_engine --example crab_mark_draw_not_locked --release`.
 use hexga_engine::random::RngDummy64;
 use hexga_engine::prelude::*;
 

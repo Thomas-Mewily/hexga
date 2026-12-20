@@ -12,18 +12,15 @@ async fn main() {
         Draw.clear_target(Color::BLACK);
 
         // 16x9 units, whatever the size of the window: the circles stay round.
-        Draw.focus_scope_fn(rect2(0., 0., 16., 9.), |_| {
-            // The whole rock on a circle.
-            DrawCircle::new(vec2(4., 4.5), 3.).with_texture(&rock).draw();
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        // The whole rock on a circle.
+        DrawCircle::new(vec2(4., 4.5), 3.).with_texture(&rock).draw();
 
-            // Half of the rock, moving: the circle rolls. The repeating sampler wraps it around.
-            let uv = Rect2::new(vec2(time * 0.1, 0.), vec2(0.5, 0.5));
-            Draw.scope_sampler_fn(Sampler::LINEAR.with_address(SamplerAddress::Repeat), |_| {
-                DrawCircle::new(vec2(11., 6.), 2.).with_texture(DrawTexture::new(&rock).with_uv(uv)).draw();
-            });
+        // Half of the rock, moving: the circle rolls. The repeating sampler wraps it around.
+        let uv = Rect2::new(vec2(time * 0.1, 0.), vec2(0.5, 0.5));
+        DrawCircle::new(vec2(11., 6.), 2.).with_texture(DrawTexture::new(&rock).with_uv(uv)).with(Sampler::LINEAR.with_address(SamplerAddress::Repeat)).draw();
 
-            // Tinted by the color, with few segments.
-            DrawCircle::new(vec2(11., 2.), 1.2).with_segments(8).with_texture(&rock).with(Color::rgb(1., 0.6, 0.3)).draw();
-        });
+        // Tinted by the color, with few segments.
+        DrawCircle::new(vec2(11., 2.), 1.2).with_segments(8).with_texture(&rock).with(Color::rgb(1., 0.6, 0.3)).draw();
     }
 }

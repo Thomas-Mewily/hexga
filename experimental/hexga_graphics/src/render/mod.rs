@@ -357,6 +357,7 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 /// | Sampler | [`Option<Sampler>`](Sampler) | `sampler()` | `set_sampler` | `push_sampler` | `pop_sampler` | `dup_sampler` | `scope_sampler` | `scope_sampler_fn` | yes |
 /// | Shader, with its parameters | [`ShaderState`] | `shader()` | `set_shader` | `push_shader` | `pop_shader` | `dup_shader` | `scope_shader` | `scope_shader_fn` | yes |
 /// | Color | [`Color`] | `color()` | `set_color` | `push_color` | `pop_color` | `dup_color` | `scope_color` | `scope_color_fn` | no |
+/// | How the colors are mixed | [`ColorMix`] | `color_mix()` | `set_color_mix` | `push_color_mix` | `pop_color_mix` | `dup_color_mix` | `scope_color_mix` | `scope_color_mix_fn` | no |
 /// | Line thickness | [`LineThickness`] | `thickness()` | `set_thickness` | `push_thickness` | `pop_thickness` | `dup_thickness` | `scope_thickness` | `scope_thickness_fn` | no |
 /// | Font | [`Font`] | `font()` | `set_font` | `push_font` | `pop_font` | `dup_font` | `scope_font` | `scope_font_fn` | no |
 ///
@@ -367,12 +368,14 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 ///
 /// For the color, the same for every stack:
 ///
-/// - `push_color(color)`: the color becomes the current one, until it is popped.
+/// - `push_color(color)`: the color becomes the current one, until it is popped. Only for the colors, it can be mixed with the
+///   previous one first (a tint, a fade...): see [`ColorMix`].
 /// - `pop_color()`: removes the current color and returns it. The first value of a stack is never removed: `None`.
 /// - `dup_color()`: pushes a copy of the current color, to change it with `set_color` and pop it after.
 /// - `set_color(color)`: replaces the current color, without pushing.
 /// - `scope_color(color)`: pushes the color, popped when the returned guard is dropped. The guard derefs to the renderer.
-/// - `scope_color_fn(color, |pen| ..)`: pushes the color during the function.
+/// - `scope_color_fn(color, |pen| ..)`: pushes the color during the function. The color, the thickness, the sampler and the font
+///   have a shorter name for it: `with_color`, `with_thickness`, `with_sampler`, `with_font`.
 ///
 /// Prefer the scopes: they always pop, even after a `return`, a `?` or a panic.
 ///
@@ -390,7 +393,7 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 /// } // both are popped here
 ///
 /// // With a function
-/// Draw.scope_color_fn(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
+/// Draw.with_color(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
 /// ```
 ///
 /// The value gives the stack, so the general traits also work on any of them: [`Push`], [`Pop`], [`Dup`] and `ScopeWith`
@@ -405,6 +408,7 @@ pub trait DrawStackExt<F: Float = float>:
     + ViewportStackExtension<F>
     + ScissorStackExtension
     + ColorStackExtension
+    + ColorMixStackExtension
     + LineThicknessStackExtension<F>
     + SamplerStackExtension
     + ShaderStackExtension
@@ -416,6 +420,7 @@ impl<T, F: Float> DrawStackExt<F> for T where
         + ViewportStackExtension<F>
         + ScissorStackExtension
         + ColorStackExtension
+        + ColorMixStackExtension
         + LineThicknessStackExtension<F>
         + SamplerStackExtension
         + ShaderStackExtension
@@ -669,7 +674,7 @@ mod tests {
         assert_eq!((builder.color(), builder.thickness()), (Color::RED, 0.5));
 
         builder.set_color(Color::BLUE);
-        builder.scope_color_fn(Color::GREEN, |b| assert_eq!(b.color(), Color::GREEN));
+        builder.with_color(Color::GREEN, |b| assert_eq!(b.color(), Color::GREEN));
         // A guard pops when dropped, and derefs to the builder.
         {
             let mut pen = builder.scope_color(Color::YELLOW);

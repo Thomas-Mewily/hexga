@@ -156,6 +156,7 @@ pub mod result;
 //pub mod run;
 #[cfg(feature = "std")]
 pub mod singleton;
+pub mod str;
 pub mod utils;
 pub mod wrapper;
 pub use hexga_bit as bit;
@@ -164,7 +165,7 @@ pub use hexga_map_on as map_on;
 
 re_export_mod_from_std_or_core!(
     any, array, ascii, error, fmt, future, hint, mem, net, num, panic, pin, ops, task, // time <- Time don't work on WASM
-    str, slice, // random
+    slice, // random
     borrow
 );
 
@@ -261,6 +262,7 @@ pub mod hexga_prelude {
         wrapper::prelude::*,
         result::prelude::*,
         shared::prelude::*,
+        str::prelude::*,
         convert::prelude::*,
         bit::prelude::*,
         map_on::prelude::*,
@@ -311,6 +313,7 @@ pub mod hexga_traits {
         wrapper::traits::*,
         result::traits::*,
         shared::traits::*,
+        str::traits::*,
         convert::traits::*,
         bit::traits::*,
         //map_on::traits::*,

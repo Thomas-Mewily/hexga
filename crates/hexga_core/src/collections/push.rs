@@ -26,6 +26,16 @@ pub trait Push<T> {
         LastMut::last_mut(self)
     }
 
+    /// Pushes a copy of the last value, for [`Dup`].
+    /// Copy **must** be the same as the last value.
+    /// Not checked by default (`T` may not be comparable): `debug_assert!` it when overriding, if possible.
+    ///
+    /// The same as [`Push::push`] by default. Override it if `push` changes the value it is given (the copy must
+    /// stay the same), or to avoid computing again something already known for the last value.
+    fn push_dup(&mut self, copy: T) -> Self::Output {
+        self.push(copy)
+    }
+
     /// Pushes `value`, calls `f` with the collection, then pops, even if `f` panics.
     ///
     /// ```
@@ -285,6 +295,16 @@ pub trait PushFront<T> {
     {
         PushFront::push_front(self, value);
         FirstMut::first_mut(self)
+    }
+
+    /// Pushes a copy of the first value at the front, for [`DupFirstBack`].
+    /// Copy **must** be the same as the first value.
+    /// Not checked by default (`T` may not be comparable): `debug_assert!` it when overriding, if possible.
+    ///
+    /// The same as [`PushFront::push_front`] by default. Override it if `push_front` changes the value it is given (the copy must
+    /// stay the same), or to avoid computing again something already known for the first value.
+    fn push_front_dup(&mut self, copy: T) -> Self::Output {
+        self.push_front(copy)
     }
 }
 pub trait TryPushFront<T>: PushFront<T> {

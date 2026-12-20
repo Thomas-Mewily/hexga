@@ -466,6 +466,9 @@ where
     fn push(&mut self, value: T) -> Self::Output {
         Push::push(&mut self.immediate, value)
     }
+    fn push_dup(&mut self, copy: T) -> Self::Output {
+        Push::push_dup(&mut self.immediate, copy)
+    }
 }
 impl<T> Pop<T> for Graphics
 where
@@ -520,6 +523,17 @@ impl GetDrawColor for Graphics {
 impl SetDrawColor for Graphics {
     fn set_color(&mut self, color: Color) -> &mut Self {
         self.immediate.set_color(color);
+        self
+    }
+}
+impl GetColorMix for Graphics {
+    fn color_mix(&self) -> ColorMix {
+        self.immediate.color_mix()
+    }
+}
+impl SetColorMix for Graphics {
+    fn set_color_mix(&mut self, mix: ColorMix) -> &mut Self {
+        self.immediate.set_color_mix(mix);
         self
     }
 }

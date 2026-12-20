@@ -29,6 +29,11 @@ fn a_shape_uses_the_current_color_and_thickness() {
     assert!(segment.iter().all(|(_, color)| *color == Color::RED));
     assert_near(bounds(&segment), [0., 0.75, 4., 1.25]);
 
+    // With a color, of any type.
+    let circle = vertices(&mut builder, DrawCircle::new(vec2(0., 0.), 1.).with_color(RgbaU8::GREEN));
+    assert!(circle.iter().all(|(_, color)| *color == Color::GREEN));
+    assert_eq!(builder.color(), Color::RED);
+
     // In integers too.
     let rect = vertices(&mut builder, (RgbaU8::BLUE, rect2i(1, 2, 3, 4)));
     assert!(rect.iter().all(|(_, color)| *color == Color::BLUE));
@@ -61,6 +66,53 @@ fn push_pop_and_dup_restore_the_state() {
     assert_eq!(builder.sampler(), None);
     DrawPop::<Sampler>::new().draw_in(&mut builder);
     assert_eq!(builder.sampler(), Some(Sampler::NEAREST));
+}
+
+#[test]
+fn the_color_mix_is_a_stack_that_mixes_the_pushed_colors() {
+    let half = Color::rgba(0.5, 0.5, 0.5, 0.5);
+    let quarter = Color::rgba(0.25, 0.25, 0.25, 0.25);
+    let mut builder = ImmediateRenderBuilder::default();
+    assert_eq!(builder.color_mix(), ColorMix::Replace);
+    builder.push_color(half);
+    builder.scope_color_fn(Color::RED, |pen| assert_eq!(pen.color(), Color::RED));
+
+    builder.scope_color_mix_fn(ColorMix::Multiply, |pen| {
+        // The current color doesn't change with the policy.
+        assert_eq!(pen.color(), half);
+        pen.scope_color_fn(half, |pen| {
+            assert_eq!(pen.color(), quarter);
+            // A copy is not mixed.
+            pen.dup_color();
+            assert_eq!(pen.color(), quarter);
+            pen.pop_color();
+            // Nested: another policy, then back to the previous one.
+            pen.scope_color_mix_fn(ColorMix::Add, |pen| {
+                pen.scope_color_fn(half, |pen| assert_eq!(pen.color(), Color::rgba(0.75, 0.75, 0.75, 0.125)));
+            });
+            assert_eq!(pen.color_mix(), ColorMix::Multiply);
+        });
+        assert_eq!(pen.color(), half);
+
+        pen.replace_scope_fn(half, |pen| assert_eq!(pen.color(), quarter));
+        assert_eq!(pen.color(), half);
+
+        // A shape with a color is mixed, setting the color is not.
+        let rect = rect2(0., 0., 1., 1.);
+        assert!(vertices(pen, rect.with(half)).iter().all(|(_, color)| *color == quarter));
+        assert!(vertices(pen, rect).iter().all(|(_, color)| *color == half));
+        pen.set_color(Color::BLUE);
+        assert_eq!(pen.color(), Color::BLUE);
+    });
+    assert_eq!(builder.color_mix(), ColorMix::Replace);
+    assert_eq!(builder.pop_color(), Some(Color::BLUE));
+    assert_eq!(builder.color(), Color::WHITE);
+
+    // In one value.
+    builder.set_color(half);
+    let drawn = vertices(&mut builder, rect2(0., 0., 1., 1.).with((ColorMix::Multiply, half)));
+    assert!(drawn.iter().all(|(_, color)| *color == quarter));
+    assert_eq!((builder.color(), builder.color_mix()), (half, ColorMix::Replace));
 }
 
 #[test]
@@ -232,4 +284,20 @@ fn a_wireframe_hides_the_edges_inside_a_face() {
     // A face in 3D is drawn on both sides: each side has its diagonal hidden, not its edges.
     let face = Face::<Vec3> { points: [vec3(0., 0., 0.), vec3(1., 0., 0.), vec3(1., 1., 0.), vec3(0., 1., 0.)] };
     assert_eq!(wire(&|builder| DrawWireframe::new(face).draw_in(builder)), (4, 4));
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "the copy must be the same as the last value")]
+fn push_dup_needs_the_last_value() {
+    let mut builder: ImmediateRenderBuilder = ImmediateRenderBuilder::default();
+    builder.push(Color::RED);
+    builder.push_dup(Color::BLUE);
+}
+
+#[test]
+fn a_nan_can_be_duplicated() {
+    let mut builder: ImmediateRenderBuilder = ImmediateRenderBuilder::default();
+    builder.push(LineThickness(float::NAN));
+    assert!(Dup::<LineThickness<float>>::dup(&mut builder));
 }

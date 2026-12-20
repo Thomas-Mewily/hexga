@@ -168,6 +168,9 @@ where
     fn push(&mut self, value: T) -> Self::Output {
         Self::with(|g| g.push(value))
     }
+    fn push_dup(&mut self, copy: T) -> Self::Output {
+        Self::with(|g| g.push_dup(copy))
+    }
 }
 impl<Output: ?Sized> Collection<Output> for Draw
 where
@@ -202,7 +205,7 @@ macro_rules! impl_dup {
         )*
     };
 }
-impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, Color, LineThickness, Font);
+impl_dup!(Matrix<float, 4, 4>, Scissor, Viewport, Option<Sampler>, ShaderState, Color, ColorMix, LineThickness, Font);
 
 impl<T> Pop<T> for Draw
 where
@@ -318,6 +321,19 @@ impl SetDrawColor for Draw {
     fn set_color(&mut self, color: Color) -> &mut Self {
         Self::with(|g| {
             g.set_color(color);
+        });
+        self
+    }
+}
+impl GetColorMix for Draw {
+    fn color_mix(&self) -> ColorMix {
+        Self::with(|g| g.color_mix())
+    }
+}
+impl SetColorMix for Draw {
+    fn set_color_mix(&mut self, mix: ColorMix) -> &mut Self {
+        Self::with(|g| {
+            g.set_color_mix(mix);
         });
         self
     }

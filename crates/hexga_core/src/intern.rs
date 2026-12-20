@@ -196,8 +196,7 @@ impl From<char> for Interned<str>
 {
     fn from(value: char) -> Self
     {
-        let mut buf = [0u8; char::MAX_LEN_UTF8];
-        Self::from(&*value.encode_utf8(&mut buf))
+        Self::from(value.to_char_str().as_str())
     }
 }
 impl From<String> for Interned<str>

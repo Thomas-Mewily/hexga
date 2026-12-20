@@ -14,15 +14,33 @@ impl<T: MinusOne + Two + Copy, const N: usize> RectangleNDC for Rect<T, N> {
     const NDC: Self = Rectangle::new(Vector::MINUS_ONE, Vector::TWO);
 }
 
+macro_rules! impl_rectangle_aspect {
+    ($rectangle:ident, $number:ident, $($name:ident: $width:literal x $height:literal),* $(,)?) => {
+        impl RectangleAspect for $rectangle<$number, 2> {
+            $(const $name: Self = $rectangle::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([$width as $number, $height as $number]));)*
+        }
+    };
+    ($rectangle:ident, $number:ident) => {
+        impl_rectangle_aspect!(
+            $rectangle, $number,
+            ASPECT_1_1: 1 x 1,
+            ASPECT_4_3: 4 x 3,
+            ASPECT_3_4: 3 x 4,
+            ASPECT_16_9: 16 x 9,
+            ASPECT_9_16: 9 x 16,
+            ASPECT_21_9: 21 x 9,
+            ASPECT_9_21: 9 x 21,
+            ASPECT_2_1: 2 x 1,
+            ASPECT_1_2: 1 x 2,
+            ASPECT_9_5: 9 x 5,
+            ASPECT_5_9: 5 x 9,
+        );
+    };
+}
 map_on_number!(($number:ident) => {
-    impl RectangleAspect for Rect<$number, 2> {
-        const ASPECT_16_9: Self = Rectangle::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([16 as $number, 9 as $number]));
-        const ASPECT_9_16: Self = Rectangle::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([9 as $number, 16 as $number]));
-    }
-    impl RectangleAspect for MinMax<$number, 2> {
-        const ASPECT_16_9: Self = MinMaxOf::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([16 as $number, 9 as $number]));
-        const ASPECT_9_16: Self = MinMaxOf::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([9 as $number, 16 as $number]));
-    }
+    // From the origin: the size of a `Rect` is also the max of a `MinMax`.
+    impl_rectangle_aspect!(Rect, $number);
+    impl_rectangle_aspect!(MinMax, $number);
 });
 
 impl<T: MinusOne + One + Copy, const N: usize> RectangleNDC for MinMax<T, N> {

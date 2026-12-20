@@ -176,8 +176,8 @@ macro_rules! forward_collection_write {
 #[macro_export]
 macro_rules! forward_collection_edit {
     ([$($parameters:tt)*] $wrapper:ty => $inner:ty, ($receiver:ident => $access:expr)) => {
-        $crate::forward_collection_push!([$($parameters)*] $wrapper => $inner, ($receiver => $access), Push, push, TryPush, try_push);
-        $crate::forward_collection_push!([$($parameters)*] $wrapper => $inner, ($receiver => $access), PushFront, push_front, TryPushFront, try_push_front);
+        $crate::forward_collection_push!([$($parameters)*] $wrapper => $inner, ($receiver => $access), Push, push, push_dup, TryPush, try_push);
+        $crate::forward_collection_push!([$($parameters)*] $wrapper => $inner, ($receiver => $access), PushFront, push_front, push_front_dup, TryPushFront, try_push_front);
         $crate::forward_collection_pop!([$($parameters)*] $wrapper => $inner, ($receiver => $access), Pop, pop);
         $crate::forward_collection_pop!([$($parameters)*] $wrapper => $inner, ($receiver => $access), PopFront, pop_front);
 
@@ -237,11 +237,14 @@ macro_rules! forward_collection_edit {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! forward_collection_push {
-    ([$($parameters:tt)*] $wrapper:ty => $inner:ty, ($receiver:ident => $access:expr), $trait:ident, $method:ident, $try_trait:ident, $try_method:ident) => {
+    ([$($parameters:tt)*] $wrapper:ty => $inner:ty, ($receiver:ident => $access:expr), $trait:ident, $method:ident, $dup_method:ident, $try_trait:ident, $try_method:ident) => {
         impl<$($parameters)*, T> $crate::collections::$trait<T> for $wrapper where $inner: $crate::collections::$trait<T> {
             type Output = <$inner as $crate::collections::$trait<T>>::Output;
             fn $method(&mut self, value: T) -> Self::Output {
                 $crate::collections::$trait::$method(&mut *{ let $receiver = self; $access }, value)
+            }
+            fn $dup_method(&mut self, copy: T) -> Self::Output {
+                $crate::collections::$trait::$dup_method(&mut *{ let $receiver = self; $access }, copy)
             }
         }
 

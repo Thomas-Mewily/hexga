@@ -12,7 +12,8 @@ Rendering abstraction on top of wgpu.
 
 The matrix, viewport, scissor, sampler, shader, color, line thickness and font of the next draws are each on a stack, with the same methods.
 For the color: `push_color`, `pop_color`, `dup_color`, `set_color`, `scope_color` (a guard, popped when dropped)
-and `scope_color_fn` (popped after a function). See `DrawStackExt` for the whole list.
+and `scope_color_fn` or `with_color` (popped after a function). See `DrawStackExt` for the whole list.
+A pushed color replaces the current one, or is mixed with it: see `ColorMix`, which is also on a stack.
 
 ```rust,ignore
 {
@@ -20,7 +21,7 @@ and `scope_color_fn` (popped after a function). See `DrawStackExt` for the whole
     Draw.circle(vec2(0., 0.), 0.5); // red
 } // popped here
 
-Draw.scope_color_fn(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
+Draw.with_color(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
 ```
 
 ## Rust syntax fragment shaders

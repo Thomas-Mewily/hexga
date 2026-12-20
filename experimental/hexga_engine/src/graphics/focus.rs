@@ -18,7 +18,7 @@ impl Draw {
     ///
     /// ```ignore
     /// {
-    ///     let focused = Draw.focus(rect2(0., 0., 16., 9.));
+    ///     let focused = Draw.focus(Rect2::ASPECT_16_9);
     ///     focused.got.with(Color::BLACK).draw(); // the whole viewport
     ///     focused.expected.with(Color::BLUE).draw(); // the 16x9 rectangle
     /// }
@@ -48,7 +48,7 @@ impl Draw {
     /// [`Self::focus`] during `f`: the previous camera and viewport are back after it.
     ///
     /// ```ignore
-    /// Draw.focus_scope_fn(rect2(0., 0., 16., 9.), |focused| {
+    /// Draw.focus_scope_fn(Rect2::ASPECT_16_9, |focused| {
     ///     focused.expected.with(Color::BLUE).draw();
     /// });
     /// ```

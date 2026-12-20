@@ -32,7 +32,7 @@ macro_rules! trait_marker {
 /// ```
 /// - `Push`: `argument: Type => value` converts the argument to the value of the stack.
 /// - `Pop`: `-> Type => function` converts the popped value (optional).
-/// - `Scope`: with a guard, and with a function. For the types with a [`ScopeWith`](crate::utils::ScopeWith) of the value,
+/// - `Scope`: with a guard, and with a function (which can have a second, shorter name: `{scope_name, scope_name_fn, with_name}`). For the types with a [`ScopeWith`](crate::utils::ScopeWith) of the value,
 ///   so the guard of a singleton doesn't borrow it: `let _red = Draw.scope_color(Color::RED);`.
 /// - The last trait is all of them.
 ///
@@ -45,7 +45,7 @@ macro_rules! stack_extension {
             $push:ident::$push_fn:ident($arg:ident: $arg_ty:ty => $arg_value:expr);
             $dup:ident::$dup_fn:ident;
             $pop:ident::$pop_fn:ident -> $pop_ty:ty $(=> $pop_map:expr)?;
-            $scope:ident::{$scope_guard:ident, $scope_fn:ident};
+            $scope:ident::{$scope_guard:ident, $scope_fn:ident $(, $with_fn:ident)?};
             $extension:ident;
         }
     ) => {
@@ -85,6 +85,13 @@ macro_rules! stack_extension {
             fn $scope_fn<__R>(&mut self, $arg: $arg_ty, f: impl FnOnce(&mut Self) -> __R) -> __R {
                 $crate::utils::ScopeWith::<$value>::scope_fn_with(self, $arg_value, |scope| f(&mut **scope))
             }
+            $(
+                /// A shorter name for the scope with a function: pushes the value during the function, popped after it, even if it panics.
+                #[track_caller]
+                fn $with_fn<__R>(&mut self, $arg: $arg_ty, f: impl FnOnce(&mut Self) -> __R) -> __R {
+                    $crate::utils::ScopeWith::<$value>::scope_fn_with(self, $arg_value, |scope| f(&mut **scope))
+                }
+            )?
         }
         impl<__T $(, $($gen $(: $gen_bound)?),+ $(, const $n: usize)?)?> $scope $(<$($gen),+ $(, $n)?>)? for __T where __T: $crate::utils::ScopeWith<$value> {}
 
