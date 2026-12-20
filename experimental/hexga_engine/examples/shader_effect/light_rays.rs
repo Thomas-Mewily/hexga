@@ -9,14 +9,14 @@ use hexga_engine::prelude::*;
 
 /// A sky, the sun, and dark shapes in front of it: the blades of a windmill, trees and hills.
 fn draw_scene(sun: Vec2, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     for i in 0..32 {
         let t = i as float / 31.;
         let color = Color::rgb(0.5, 0.25, 0.12).lerp(Color::rgb(0.03, 0.05, 0.15), t);
         rect2(0., i as float * 9. / 32., 16., 9. / 32. + 0.01).with(color).draw();
     }
-    DrawCircle::new(sun, 0.8).with(Color::rgb(1., 0.95, 0.8)).draw();
+    DrawCircle::new(sun, 0.8).with_color(Color::rgb(1., 0.95, 0.8)).draw();
 
     let dark = Color::rgb(0.01, 0.01, 0.02);
     let hub = vec2(8., 4.5);
@@ -47,7 +47,7 @@ async fn main() {
 
         // The sun, in the world of the scene.
         let sun = match Input.is_mouse_inside() {
-            true => Draw.focus(rect2(0., 0., 16., 9.)).pixel_to_world(Input.mouse_pos()),
+            true => Draw.focus(Rect2::ASPECT_16_9).pixel_to_world(Input.mouse_pos()),
             false => vec2(8., 5.5) + (time * 0.1).turn().to_vec2(1.) * vec2(4., 1.5),
         };
         Draw.with_render_target(scene.clone_handle(), |pen| {
@@ -55,8 +55,8 @@ async fn main() {
             draw_scene(sun, time);
         });
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
 
         // The sun in the uv of the scene: 0 at the top.

@@ -123,7 +123,7 @@ impl ColorWheel {
         // Where the current color is.
         let direction = vec2((hue * TAU).cos(), (hue * TAU).sin());
         let marker = center + direction * radius * saturation;
-        DrawEllipse::new(marker, radius * 0.1).with(Color::BLACK).draw();
+        DrawEllipse::new(marker, radius * 0.1).with_color(Color::BLACK).draw();
         Draw.ellipse(marker, radius * 0.07);
     }
 }

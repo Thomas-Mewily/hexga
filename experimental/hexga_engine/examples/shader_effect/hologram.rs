@@ -8,7 +8,7 @@
 use hexga_engine::prelude::*;
 
 fn draw_sprites(ferris: &Texture, guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     let size = guard.size().to_float();
     (Rect2::new_centered(vec2(5.5, 5. + (time * 1.5).sin() * 0.15), vec2(5. * size.x / size.y, 5.))).with_texture(guard).draw();
@@ -18,7 +18,7 @@ fn draw_sprites(ferris: &Texture, guard: &Texture, time: float) {
 
 /// A dark floor with a grid, and the projectors.
 fn draw_background() {
-    rect2(0., 0., 16., 9.).with(Color::rgb(0.01, 0.015, 0.03)).draw();
+    Rect2::ASPECT_16_9.with_color(Color::rgb(0.01, 0.015, 0.03)).draw();
     Draw.set_color(Color::rgb(0.03, 0.08, 0.12)).set_thickness(0.03);
     for x in 0..=16 {
         Segment2::new(vec2(x as float, 0.), vec2(8. + (x as float - 8.) * 0.3, 2.)).draw();
@@ -28,7 +28,7 @@ fn draw_background() {
         Segment2::new(vec2(0., y), vec2(16., y)).draw();
     }
     for x in [5.5, 11.] {
-        DrawEllipse::new(vec2(x, 1.6), vec2(1.6, 0.3)).with(Color::rgb(0.05, 0.2, 0.3)).draw();
+        DrawEllipse::new(vec2(x, 1.6), vec2(1.6, 0.3)).with_color(Color::rgb(0.05, 0.2, 0.3)).draw();
     }
 }
 
@@ -47,8 +47,8 @@ async fn main() {
             draw_sprites(&ferris, &guard, time);
         });
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         draw_background();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;

@@ -28,7 +28,7 @@ async fn main() {
         triangles ^= Input.is_pressed(KeyCode::T);
 
         let time = TimeOf::<f64>::since_launch().secs() as float;
-        let wire = Wireframe { color: hsla((time * 0.1).fract(), 1., 0.7, 1.).to_rgba_of::<float>(), thickness: 2., fill: if faces { 0.35 } else { 0. } };
+        let wire = Wireframe { color: hsla((time * 0.1).fract(), 1., 0.7, 1.).to_rgba(), thickness: 2., fill: if faces { 0.35 } else { 0. } };
         for (face, color) in box_rect.faces().zip(colors) {
             DrawWireframe::new((color, face)).with_wire(wire).with_triangles(triangles).draw();
         }

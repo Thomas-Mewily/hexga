@@ -9,15 +9,15 @@ use hexga_engine::prelude::*;
 
 /// Under water: a blue gradient, sand, rocks, the guard and bubbles.
 fn draw_scene(guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     for i in 0..32 {
         let t = i as float / 31.;
         rect2(0., i as float * 9. / 32., 16., 9. / 32. + 0.01).with(Color::rgb(0.01, 0.05, 0.1).lerp(Color::rgb(0.1, 0.4, 0.6), t)).draw();
     }
-    DrawEllipse::new(vec2(8., 0.), vec2(10., 1.5)).with(Color::rgb(0.5, 0.42, 0.25)).draw();
+    DrawEllipse::new(vec2(8., 0.), vec2(10., 1.5)).with_color(Color::rgb(0.5, 0.42, 0.25)).draw();
     for (x, radius) in [(2., 1.), (13.5, 1.4), (11., 0.6)] {
-        DrawCircle::new(vec2(x, 1.), radius).with(Color::rgb(0.15, 0.17, 0.2)).draw();
+        DrawCircle::new(vec2(x, 1.), radius).with_color(Color::rgb(0.15, 0.17, 0.2)).draw();
     }
     let size = guard.size().to_float();
     (Rect2::new_centered(vec2(7., 3.8), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
@@ -44,8 +44,8 @@ async fn main() {
         });
         frequency = (frequency + Input.mouse_wheel().y * 0.5).clamp(0., 48.);
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = Input.mouse_pos();
         let window = CurrentWindow.size();

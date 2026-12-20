@@ -8,13 +8,13 @@ use hexga_engine::prelude::*;
 
 /// Smooth gradients: they become flat areas.
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     world.with_texture(rock).draw();
     for i in 0..64 {
         let t = i as float / 63.;
-        rect2(i as float / 4., 0., 0.26, 1.2).with(hsla(t, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
-        rect2(i as float / 4., 7.8, 0.26, 1.2).with(Color::rgb(t * t, t * t, t * t)).draw();
+        rect2(i as float / 4., 0., 0.26, 1.2).with(hsla(t, 1., 0.5, 1.).to_rgba()).draw();
+        rect2(i as float / 4., 7.8, 0.26, 1.2).with_color(Color::rgb(t * t, t * t, t * t)).draw();
     }
     for i in 0..24 {
         let t = i as float / 23.;
@@ -39,8 +39,8 @@ async fn main() {
             draw_scene(&rock, &guard, time);
         });
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let levels = if Input.is_mouse_inside() { (2. + mouse.x.clamp(0., 1.) * 14.).round() } else { 4. };

@@ -49,8 +49,8 @@ async fn main() {
     loop {
         AppLoop.next_frame().await;
         let time = TimeOf::<f64>::since_launch().secs() as float;
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::rgb(0.003, 0.004, 0.008)).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::rgb(0.003, 0.004, 0.008)).draw();
         let center = vec2(8., 4.5);
 
         // A square conveyor: its sides are 8 chevrons long.

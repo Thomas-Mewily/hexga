@@ -23,7 +23,7 @@ fn draw_card(index: usize, ferris: &Texture, guard: &Texture) {
     // The picture, at the top.
     let picture = rect2(4., 18., 24., 20.);
     (picture.with_pos(picture.pos - vec2(0.5, 0.5)).with_size(picture.size + vec2(1., 1.))).with(gold).draw();
-    picture.with(Color::rgb(0.75, 0.85, 0.95)).draw();
+    picture.with_color(Color::rgb(0.75, 0.85, 0.95)).draw();
     match index {
         0 => {
             let size = ferris.size().to_float();
@@ -72,8 +72,8 @@ async fn main() {
         }
         scale = (scale + Input.mouse_wheel().y * 0.25).clamp(0.25, 8.);
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::rgb(0.03, 0.08, 0.06)).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::rgb(0.03, 0.08, 0.06)).draw();
         let mouse = focused.pixel_to_world(Input.mouse_pos());
         // Without the mouse, the light moves alone, over all the cards.
         let light = match Input.is_mouse_inside() {
@@ -88,7 +88,7 @@ async fn main() {
             if hovered {
                 rect = Rect2::new_centered(rect.center() + vec2(0., 0.2), size * 1.08);
             }
-            rect.with_pos(rect.pos + vec2(0.15, -0.2)).with(Color::rgba(0., 0., 0., 0.5)).draw();
+            rect.with_pos(rect.pos + vec2(0.15, -0.2)).with_color(Color::rgba(0., 0., 0., 0.5)).draw();
 
             // The light in the uv of the card (`y` going down).
             let uv = (light - rect.pos) / rect.size;
@@ -96,7 +96,7 @@ async fn main() {
                 true => Holographic::default(),
                 false => Holographic { strength: 1., light: vec2(uv.x, 1. - uv.y), scale, ..___() },
             };
-            Draw.scope_shader_fn(foil, |_| rect.with_texture(Texture::from(card)).draw());
+            rect.with_texture(Texture::from(card)).with(foil).draw();
         }
         CurrentWindow.set_title(format!("Holographic: {scale} bands | mouse: the light, scroll: the bands, Space: without"));
     }

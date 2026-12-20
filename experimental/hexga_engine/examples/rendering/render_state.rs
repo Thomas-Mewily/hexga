@@ -31,7 +31,7 @@ async fn main() {
         // The same translucent red quad is blended over a blue quad in each panel.
         for (x, blend) in [(-0.85, BlendMode::Alpha), (0.1, BlendMode::Additive)] {
             Draw.set_blend_mode(BlendMode::Opaque);
-            Rect2::new(vec2(x + 0.12, 0.43), vec2(0.4, 0.3)).with(Color::BLUE).draw();
+            Rect2::new(vec2(x + 0.12, 0.43), vec2(0.4, 0.3)).with_color(Color::BLUE).draw();
             Draw.set_blend_mode(blend);
             Rect2::new(vec2(x + 0.25, 0.48), vec2(0.4, 0.3)).with(rgba(1.0, 0.0, 0.0, 0.5)).draw();
         }

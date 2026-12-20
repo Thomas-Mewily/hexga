@@ -9,17 +9,17 @@
 use hexga_engine::prelude::*;
 
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     world.with_texture(rock).draw();
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
-        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
     }
     for i in 0..64 {
         let t = i as float / 63.;
-        rect2(i as float / 4., 0., 0.26, 1.).with(Color::rgb(t * t, t * t, t * t)).draw();
+        rect2(i as float / 4., 0., 0.26, 1.).with_color(Color::rgb(t * t, t * t, t * t)).draw();
     }
     let size = guard.size().to_float();
     (Rect2::new_centered(vec2(8., 4.8), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
@@ -43,8 +43,8 @@ async fn main() {
         degree += Input.mouse_wheel().y * 5.;
         black ^= Input.is_pressed(MouseButton::Left);
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let size = if Input.is_mouse_inside() { 4. + mouse.x.clamp(0., 1.) * 20. } else { 8. };

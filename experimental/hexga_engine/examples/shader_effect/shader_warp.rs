@@ -44,8 +44,8 @@ async fn main() {
             exponent = float::powf(2., (time * 0.8).sin());
         }
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let center = match Input.is_mouse_inside() {
             true => focused.pixel_to_world(Input.mouse_pos()),
             false => vec2(8., 4.5) + (time * 0.1).turn().to_vec2(2.5),

@@ -8,17 +8,17 @@
 use hexga_engine::prelude::*;
 
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     world.with_texture(rock).draw();
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
-        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
     }
     for i in 0..8 {
         let gray = (i as float / 7.).powi(2);
-        rect2(4. + i as float, 0.3, 1., 0.8).with(Color::rgb(gray, gray, gray)).draw();
+        rect2(4. + i as float, 0.3, 1., 0.8).with_color(Color::rgb(gray, gray, gray)).draw();
     }
     let size = guard.size().to_float();
     (Rect2::new_centered(vec2(8., 4.8), vec2(3.5 * size.x / size.y, 3.5))).with_texture(guard).draw();
@@ -53,8 +53,8 @@ async fn main() {
             panels.extend(row.split_x(2.));
         }
         for (viewport, map) in panels.into_iter().zip(maps) {
-            let focused = Draw.focus_in(viewport, rect2(0., 0., 16., 9.));
-            focused.got.with(Color::rgb(0.02, 0.02, 0.03)).draw();
+            let focused = Draw.focus_in(viewport, Rect2::ASPECT_16_9);
+            focused.got.with_color(Color::rgb(0.02, 0.02, 0.03)).draw();
             let map = if Input.is_down(KeyCode::Space) { GradientMap::default() } else { map };
             let quad = focused.expected.expand(-0.15).with_texture(Texture::from(&scene));
             let _effect = Draw.scope_shader(map);

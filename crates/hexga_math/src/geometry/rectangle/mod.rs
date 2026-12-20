@@ -59,6 +59,6 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
-        irectangle::{CenteredSizeOne, Crop, GetRectangle, GetSize, IRectangle, IsInside, RectangleNDC, SetRectangle, SetSize, RectangleSplit},
+        irectangle::{CenteredSizeOne, Crop, GetRectangle, GetSize, IRectangle, IsInside, RectangleAspect, RectangleNDC, SetRectangle, SetSize, RectangleSplit},
     };
 }

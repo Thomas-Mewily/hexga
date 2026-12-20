@@ -10,13 +10,13 @@
 use hexga_engine::prelude::*;
 
 fn draw_sprites(ferris: &Texture, guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     let size = ferris.size().to_float();
     (Rect2::new_centered(vec2(5., 4.5 + (time * 2.).sin() * 0.3), vec2(5., 5. * size.y / size.x))).with_texture(ferris).draw();
     let size = guard.size().to_float();
     (Rect2::new_centered(vec2(11., 4.5), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
-    DrawCircle::new(vec2(8., 7.5) + (time * 0.3).turn().to_vec2(0.5), 0.5).with(Color::rgb(1., 0.8, 0.1)).draw();
+    DrawCircle::new(vec2(8., 7.5) + (time * 0.3).turn().to_vec2(0.5), 0.5).with_color(Color::rgb(1., 0.8, 0.1)).draw();
 }
 
 #[hexga_engine::main]
@@ -36,8 +36,8 @@ async fn main() {
         });
         radius = (radius + Input.mouse_wheel().y * 2.).clamp(2., 40.);
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         // A checkerboard: the glow is transparent.
         for x in 0..16 {
@@ -49,7 +49,7 @@ async fn main() {
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let softness = if Input.is_mouse_inside() { mouse.x.clamp(0., 1.) } else { 0.5 + 0.5 * time.sin() };
 
-        let color = hsla((time * 0.1).fract(), 1., 0.6, 1.).to_rgba_of::<float>();
+        let color = hsla((time * 0.1).fract(), 1., 0.6, 1.).to_rgba();
         let glow = match Input.is_down(KeyCode::Space) {
             true => Glow::default(),
             false => Glow { color, radius, softness, strength: 1.5 },

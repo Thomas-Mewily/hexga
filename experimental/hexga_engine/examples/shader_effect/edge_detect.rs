@@ -9,7 +9,7 @@ use hexga_engine::prelude::*;
 
 /// Flat colors and sprites: a textured background (a rock...) has edges everywhere.
 fn draw_scene(ferris: &Texture, guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     for i in 0..16 {
         let t = i as float / 15.;
@@ -18,7 +18,7 @@ fn draw_scene(ferris: &Texture, guard: &Texture, time: float) {
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
-        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
     }
     DrawTriangle::new(vec2(1., 1.), vec2(3.5, 1.), vec2(2.25, 3.), Color::rgb(0.9, 0.9, 0.2)).draw();
     let size = guard.size().to_float();
@@ -52,8 +52,8 @@ async fn main() {
             style = (style + 1) % styles.len();
         }
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let threshold = if Input.is_mouse_inside() { 0.02 + mouse.x.clamp(0., 1.) * 0.25 } else { 0.06 };

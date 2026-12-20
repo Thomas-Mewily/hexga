@@ -9,13 +9,13 @@
 use hexga_engine::prelude::*;
 
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     world.with_texture(rock).draw();
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(1.) * vec2(6., 3.2);
-        DrawCircle::new(pos, 0.8).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.8).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
     }
     Draw.set_color(Color::WHITE).set_thickness(0.08);
     for i in 0..6 {
@@ -44,8 +44,8 @@ async fn main() {
         blur = (blur + Input.mouse_wheel().y * 2.).clamp(0., 32.);
         frost ^= Input.is_pressed(MouseButton::Left);
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         rect.with_texture(Texture::from(&scene)).draw();
 
@@ -57,7 +57,7 @@ async fn main() {
             panel.size / rect.size,
         );
         let glass = FrostedGlass { blur, distortion: if frost { 3. } else { 0. }, size: 2., tint: Color::rgba(0.8, 0.9, 1., 0.15) };
-        Draw.scope_shader_fn(glass, |_| panel.with_texture(DrawTexture::new(Texture::from(&scene)).with_uv(uv)).draw());
+        panel.with_texture(DrawTexture::new(Texture::from(&scene)).with_uv(uv)).with(glass).draw();
         DrawOutline::new(panel).with_color(Color::rgba(1., 1., 1., 0.6)).with_thickness(0.04).draw();
         CurrentWindow.set_title(format!("Frosted glass: blur {blur} | mouse: the panel, scroll: blur, click: frost"));
     }

@@ -14,7 +14,7 @@ use hexga_engine::prelude::*;
 
 /// What the effects read: a texture, a grid (bent by the fisheye), and colors (changed by the color effects).
 fn draw_scene(rock: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     world.with_texture(rock).draw();
 
@@ -30,11 +30,11 @@ fn draw_scene(rock: &Texture, time: float) {
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 5.) + (turn + time * 0.05).turn().to_vec2(2.6);
-        DrawCircle::new(pos, 0.55).with(hsla(turn, 1., 0.5, 1.).to_rgba_of::<float>()).draw();
+        DrawCircle::new(pos, 0.55).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
     }
     for i in 0..8 {
         let gray = (i as float / 7.).powi(2);
-        rect2(4. + i as float, 0.6, 1., 1.).with(Color::rgb(gray, gray, gray)).draw();
+        rect2(4. + i as float, 0.6, 1., 1.).with_color(Color::rgb(gray, gray, gray)).draw();
     }
 }
 
@@ -65,8 +65,8 @@ async fn main() {
             panels.extend(row.split_x(4.));
         }
         for (i, viewport) in panels.into_iter().enumerate() {
-            let focused = Draw.focus_in(viewport, rect2(0., 0., 16., 9.));
-            focused.got.with(Color::rgb(0.02, 0.02, 0.03)).draw();
+            let focused = Draw.focus_in(viewport, Rect2::ASPECT_16_9);
+            focused.got.with_color(Color::rgb(0.02, 0.02, 0.03)).draw();
 
             // The mouse in the uv of the scene (0 at the top), else a circle around its center.
             let rect = focused.expected.expand(-0.15);

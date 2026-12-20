@@ -9,28 +9,28 @@ use hexga_engine::prelude::*;
 
 /// A city at night: dark buildings, and lights with a white core.
 fn draw_scene(time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
-    world.with(Color::rgb(0.005, 0.005, 0.02)).draw();
+    world.with_color(Color::rgb(0.005, 0.005, 0.02)).draw();
     for i in 0..10 {
         let height = 2. + ((i * 7) % 5) as float;
-        rect2(i as float * 1.7, 0., 1.4, height).with(Color::rgb(0.02, 0.02, 0.04)).draw();
+        rect2(i as float * 1.7, 0., 1.4, height).with_color(Color::rgb(0.02, 0.02, 0.04)).draw();
         // Some windows are lit.
         for floor in 0..(height as i32 - 1) {
             if (i + floor * 3) % 4 == 0 {
-                rect2(i as float * 1.7 + 0.3, 0.6 + floor as float, 0.3, 0.4).with(Color::rgb(1., 0.8, 0.4)).draw();
+                rect2(i as float * 1.7 + 0.3, 0.6 + floor as float, 0.3, 0.4).with_color(Color::rgb(1., 0.8, 0.4)).draw();
             }
         }
     }
     for i in 0..5 {
         let turn = i as float / 5.;
         let pos = vec2(8., 6.) + (turn + time * 0.08).turn().to_vec2(1.) * vec2(5., 1.5);
-        let color = hsla(turn, 1., 0.6, 1.).to_rgba_of::<float>();
+        let color = hsla(turn, 1., 0.6, 1.).to_rgba();
         DrawCircle::new(pos, 0.45).with(color).draw();
         DrawCircle::new(pos, 0.2).draw();
     }
     // A laser.
-    DrawLine::new(vec2(0., 8.), vec2(16., 7. + (time * 0.7).sin())).with_thickness(0.08).with(Color::rgb(0.6, 1., 0.6)).draw();
+    DrawLine::new(vec2(0., 8.), vec2(16., 7. + (time * 0.7).sin())).with_thickness(0.08).with_color(Color::rgb(0.6, 1., 0.6)).draw();
 }
 
 #[hexga_engine::main]
@@ -48,8 +48,8 @@ async fn main() {
         });
         radius = (radius + Input.mouse_wheel().y * 4.).clamp(4., 96.);
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = ((focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size).map(|value| value.clamp(0., 1.));
         let (intensity, threshold) = if Input.is_mouse_inside() { (mouse.x * 4., 0.3 + mouse.y * 0.65) } else { (2., 0.6) };

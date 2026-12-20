@@ -16,7 +16,7 @@ fn draw_ball(center: Vec2, radius: float, dark: Color, light: Color) {
 }
 
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     for i in 0..32 {
         let t = i as float / 31.;
@@ -46,8 +46,8 @@ async fn main() {
         });
         lines ^= Input.is_pressed(MouseButton::Left);
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = ((focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size).map(|value| value.clamp(0., 1.));
         let (bands, edge) = if Input.is_mouse_inside() { ((2. + mouse.x * 6.).round(), 0.05 + mouse.y * 0.4) } else { (3., 0.15) };

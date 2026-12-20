@@ -14,6 +14,17 @@ impl<T: MinusOne + Two + Copy, const N: usize> RectangleNDC for Rect<T, N> {
     const NDC: Self = Rectangle::new(Vector::MINUS_ONE, Vector::TWO);
 }
 
+map_on_number!(($number:ident) => {
+    impl RectangleAspect for Rect<$number, 2> {
+        const ASPECT_16_9: Self = Rectangle::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([16 as $number, 9 as $number]));
+        const ASPECT_9_16: Self = Rectangle::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([9 as $number, 16 as $number]));
+    }
+    impl RectangleAspect for MinMax<$number, 2> {
+        const ASPECT_16_9: Self = MinMaxOf::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([16 as $number, 9 as $number]));
+        const ASPECT_9_16: Self = MinMaxOf::new(Vector::from_array([0 as $number, 0 as $number]), Vector::from_array([9 as $number, 16 as $number]));
+    }
+});
+
 impl<T: MinusOne + One + Copy, const N: usize> RectangleNDC for MinMax<T, N> {
     const NDC: Self = MinMaxOf::new(Vector::MINUS_ONE, Vector::ONE);
 }

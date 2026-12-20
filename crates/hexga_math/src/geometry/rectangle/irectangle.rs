@@ -12,6 +12,14 @@ pub trait RectangleNDC {
     const NDC: Self;
 }
 
+/// The usual sizes of a screen, in units, from the origin. Ex: `Draw.focus(Rect2::ASPECT_16_9)`.
+pub trait RectangleAspect {
+    /// Landscape: from `(0, 0)` to `(16, 9)`.
+    const ASPECT_16_9: Self;
+    /// Portrait: from `(0, 0)` to `(9, 16)`.
+    const ASPECT_9_16: Self;
+}
+
 
 pub trait IsInside<Rhs>
 {

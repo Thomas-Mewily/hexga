@@ -82,3 +82,28 @@ fn swap_scope_restores() {
     values.swap_scope_fn(2, 30, |values| values.truncate(1));
     assert_eq!(values, [1]);
 }
+
+#[test]
+fn dup_uses_the_dup_version_of_push() {
+    /// Doubles what is pushed, but not the copies.
+    #[derive(Default)]
+    struct Doubled(Vec<i32>);
+    impl Push<i32> for Doubled {
+        type Output = ();
+        fn push(&mut self, value: i32) {
+            self.0.push(value * 2);
+        }
+        fn push_dup(&mut self, copy: i32) {
+            self.0.push(copy);
+        }
+    }
+    // Forwarded by the wrappers.
+    let mut shared = std::sync::Arc::new(std::sync::Mutex::new(Doubled::default()));
+    Push::push(&mut shared, 1);
+    Push::push_dup(&mut shared, 2);
+    assert_eq!(shared.lock().unwrap().0, [2, 2]);
+
+    let mut queue = VecDeque::from([1, 2]);
+    assert!(DupFirstBack::dup_front(&mut queue));
+    assert_eq!(queue, [1, 1, 2]);
+}

@@ -9,9 +9,9 @@ use hexga_engine::prelude::*;
 
 /// White lines and shapes on a dark background: the colors come apart on their edges.
 fn draw_scene(guard: &Texture, time: float) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
-    world.with(Color::rgb(0.01, 0.01, 0.02)).draw();
+    world.with_color(Color::rgb(0.01, 0.01, 0.02)).draw();
     Draw.set_color(Color::rgb(0.6, 0.6, 0.6)).set_thickness(0.04);
     for x in 1..16 {
         Segment2::new(vec2(x as float, 0.), vec2(x as float, 9.)).draw();
@@ -47,8 +47,8 @@ async fn main() {
         }
         hit = (hit - dt * 2.).max(0.);
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let center = if Input.is_mouse_inside() { vec2(mouse.x, 1. - mouse.y) } else { vec2(0.5, 0.5) };

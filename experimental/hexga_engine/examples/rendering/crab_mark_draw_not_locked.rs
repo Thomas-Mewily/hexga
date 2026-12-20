@@ -55,7 +55,7 @@ fn add_crabs(crabs: &mut Vec<Rustaceane>, count: usize, position: Vec2, rng: &mu
 
 fn app_param() -> AppParam {
     let mut param = AppParam::default();
-    // Off, so that the `Batched` toggle compares drawing with and without a batch.
+    // Off, so that Drawer is not locked for the whole frame but per call, resulting in worse performance.
     param.gpu.lock_draw = false;
     param
 }

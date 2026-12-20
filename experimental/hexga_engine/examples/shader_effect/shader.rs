@@ -39,8 +39,8 @@ async fn main() {
 
     loop {
         AppLoop.next_frame().await;
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::rgb(0.004, 0.005, 0.01)).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::rgb(0.004, 0.005, 0.01)).draw();
 
         // The uv of the quad goes from 0 (its top left corner) to 1: so does the mouse.
         let left = rect2(0.5, 0.5, 7., 8.);
@@ -53,6 +53,7 @@ async fn main() {
         let width = 7.;
         let right = Rect2::new(vec2(8.5, 4.5 - width * size.y / size.x / 2.), vec2(width, width * size.y / size.x));
         let shader = ShaderState::from(wave.clone());
-        Draw.scope_shader_fn(shader, |_| right.with_texture(&ferris).draw());
+        let _wave = Draw.scope_shader(shader);
+        right.with_texture(&ferris).draw();
     }
 }

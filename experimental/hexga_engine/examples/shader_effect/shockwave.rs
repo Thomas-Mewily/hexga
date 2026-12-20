@@ -10,7 +10,7 @@ use hexga_engine::prelude::*;
 
 /// A checkerboard and circles: the ring bends their lines.
 fn draw_scene(guard: &Texture) {
-    let world = rect2(0., 0., 16., 9.);
+    let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     for x in 0..32 {
         for y in 0..18 {
@@ -67,8 +67,8 @@ async fn main() {
         AppLoop.next_frame().await;
         let time = TimeOf::<f64>::since_launch().secs() as float;
 
-        let focused = Draw.focus(rect2(0., 0., 16., 9.));
-        focused.got.with(Color::BLACK).draw();
+        let focused = Draw.focus(Rect2::ASPECT_16_9);
+        focused.got.with_color(Color::BLACK).draw();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         if Input.is_pressed(MouseButton::Left) {
@@ -90,9 +90,9 @@ async fn main() {
                 Draw.with_render_target(target.clone_handle(), |pen| {
                     pen.clear_target(Color::BLACK);
                     // The world of the scene: 16 by 9, like the target, so it fills it.
-                    let world = rect2(0., 0., 16., 9.);
+                    let world = Rect2::ASPECT_16_9;
                     let _focus = Draw.focus(world);
-                    Draw.scope_shader_fn(wave.effect(time), |_| world.with_texture(bent).draw());
+                    world.with_texture(bent).with(wave.effect(time)).draw();
                 });
                 bent = Texture::from(target);
             }

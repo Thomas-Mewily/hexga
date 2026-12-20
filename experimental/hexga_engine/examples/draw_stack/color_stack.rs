@@ -26,25 +26,24 @@ async fn main() {
         time += frame.dt.secs();
         Draw.clear_target(Color::BLACK);
 
-        Draw.focus_scope_fn(rect2(0., 0., 16., 9.), |_| {
-            // The first color of the stack.
-            shapes(7.5);
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        // The first color of the stack.
+        shapes(7.5);
 
-            Draw.push_color(Color::CYAN);
-            shapes(5.);
+        Draw.push_color(Color::CYAN);
+        shapes(5.);
 
-            // Nested: only the next two shapes, the color changing over time.
-            Draw.push_color(hsla(time * 0.2, 1., 0.5, 1.).to_rgba_of::<float>());
-            Draw.circle(vec2(12.5, 5.), 0.8);
-            Draw.quad(rect2(14., 4.2, 1.6, 1.6));
-            Draw.pop_color();
+        // Nested: only the next two shapes, the color changing over time.
+        Draw.push_color(hsla(time * 0.2, 1., 0.5, 1.).to_rgba());
+        Draw.circle(vec2(12.5, 5.), 0.8);
+        Draw.quad(rect2(14., 4.2, 1.6, 1.6));
+        Draw.pop_color();
 
-            // Back to cyan.
-            Draw.circle(vec2(12.5, 3.), 0.5);
-            Draw.pop_color();
+        // Back to cyan.
+        Draw.circle(vec2(12.5, 3.), 0.5);
+        Draw.pop_color();
 
-            // Back to white.
-            shapes(1.5);
-        });
+        // Back to white.
+        shapes(1.5);
     }
 }

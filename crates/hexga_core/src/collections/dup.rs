@@ -15,7 +15,7 @@ where
         let Some(value) = Last::last(self).map(|value| value.deref().clone()) else {
             return false;
         };
-        Push::push(self, value);
+        Push::push_dup(self, value);
         true
     }
 }
@@ -74,7 +74,7 @@ where
         let Some(value) = First::first(self).map(|value| value.deref().clone()) else {
             return false;
         };
-        PushFront::push_front(self, value);
+        PushFront::push_front_dup(self, value);
         true
     }
 }

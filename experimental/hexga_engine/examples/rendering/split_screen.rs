@@ -1,4 +1,4 @@
-//! Splits the window in several viewports, and shows a rectangle of a given size in each one with `Draw.focus_scope_fn_in`.
+//! Splits the window in several viewports, and shows a rectangle of a given size in each one with `Draw.focus_in`.
 //!
 //! In each viewport: the checkerboard is the rectangle asked (one cell is one unit), and the colors around it are the bonus
 //! space on each side. The white hand is too long on purpose: clipping cuts it at the edge of the checkerboard.
@@ -46,15 +46,15 @@ fn draw_scene(focused: &FocusedRect, time: float) {
         let length = size - 2. * radius;
         radius + length - ((time * speed) % (2. * length) - length).abs()
     };
-    DrawCircle::new(rect.pos + vec2(bounce(rect.size.x, 2.), bounce(rect.size.y, 1.3)), radius).with(Color::ORANGE).draw();
+    DrawCircle::new(rect.pos + vec2(bounce(rect.size.x, 2.), bounce(rect.size.y, 1.3)), radius).with_color(Color::ORANGE).draw();
 
     // Longer than the rectangle.
     let hand = (Angle::FULL * (time / 8.)).to_vec2(rect.size.x.max(rect.size.y));
-    DrawLine::new(rect.center(), rect.center() + hand).with_thickness(0.1).with(Color::WHITE).draw();
+    DrawLine::new(rect.center(), rect.center() + hand).with_thickness(0.1).with_color(Color::WHITE).draw();
 
     let mouse = Input.mouse_pos();
     if Input.is_mouse_inside() && focused.viewport.is_inside(mouse) {
-        DrawCircle::new(focused.pixel_to_world(mouse), 0.25).with(Color::CYAN).draw();
+        DrawCircle::new(focused.pixel_to_world(mouse), 0.25).with_color(Color::CYAN).draw();
     }
 }
 
@@ -93,14 +93,15 @@ async fn main() {
         CurrentWindow.set_title(format!("Split screen | aspect: {:?} (space) | quantization: {:?} (c) | margin: {:.1}, {:.1} (wasd)", focus.aspect.aspect, focus.aspect.quantization, focus.center.x, focus.center.y));
 
         // The whole window, with the default camera: from -1 to 1.
-        Rect2::NDC.with(Color::BLACK).draw();
+        Rect2::NDC.with_color(Color::BLACK).draw();
 
         for (mut viewport, size) in split_screen(Draw.viewport(), nb).into_iter().zip(SIZES) {
             viewport.rect = viewport.rect.expand(-GAP / 2.);
             focus.asked = Rect2::new_centered(Vec2::ZERO, size);
-            Draw.focus_scope_fn_in(viewport, focus, |focused| draw_scene(focused, time));
+            let focused = Draw.focus_in(viewport, focus);
+            draw_scene(&focused, time);
         }
         // Each focus is over: the camera and the viewport are the ones of the window again.
-        DrawLine::new(vec2(-1., -1.), vec2(1., -1.)).with_thickness(0.01).with(Color::WHITE).draw();
+        DrawLine::new(vec2(-1., -1.), vec2(1., -1.)).with_thickness(0.01).with_color(Color::WHITE).draw();
     }
 }
