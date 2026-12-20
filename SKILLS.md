@@ -1030,7 +1030,7 @@ Thread-local, so parallel tests and threads don't see each other's context.
 ```rust
 pub trait Drawable {
     fn draw(&mut self) { self.draw_in(&mut Draw) }                       // easy
-    fn draw_in<R: ImmediateRendering>(&mut self, renderer: &mut R);      // explicit, what you implement
+    fn draw_in<D: ImmediateRendering>(&mut self, drawer: &mut D);      // explicit, what you implement
 }
 // The same for files: `save("a.ron")` uses `Fs`, but `save_to_writer(..)` / `save_to_bytes()` don't need it.
 ```
