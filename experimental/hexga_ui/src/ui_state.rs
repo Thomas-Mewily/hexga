@@ -2,8 +2,8 @@
 use super::*;
 use std::rc::Rc;
 
-/// Everything a [`UiDrawer`] keeps for its ui: its front end (the [`UiStyle`] and the [`UiTheme`]), the layout of the frame, and
-/// what it remembers from one frame to the next ([`UiMemory`]).
+/// Everything a [`UiDrawer`] keeps for its ui: its front end (the [`UiStyle`] and the [`UiTheme`]), the layout and the texts
+/// of the frame, and what it remembers from one frame to the next ([`UiMemory`]).
 ///
 /// It takes the events of the app ([`EventHandler<AppEventAction>`]): the mouse and the touches are its input, and it consumes
 /// the ones over the ui drawn last. Start each frame with [`Self::begin_frame`].
@@ -13,6 +13,8 @@ pub struct UiState {
     theme: Option<Rc<dyn UiTheme>>,
     pub layout: UiLayout,
     pub memory: UiMemory,
+    /// The texts formatted in the frame.
+    pub text: UiTextBuffer,
 }
 impl std::fmt::Debug for UiState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -23,14 +25,24 @@ impl std::fmt::Debug for UiState {
 impl UiState {
     /// With [`UiStyle::DEFAULT`] and [`UiDefaultTheme`].
     pub const fn new() -> Self {
-        Self { style: None, theme: None, layout: UiLayout::new(), memory: UiMemory::new() }
+        Self { style: None, theme: None, layout: UiLayout::new(), memory: UiMemory::new(), text: UiTextBuffer::new() }
     }
 
-    /// Starts a frame at `time`, in seconds: the layout is cleared (the first container is the whole screen again), and the input
-    /// of the frame is made from the events received since the previous one. The style, the theme and the memory are kept.
+    /// Starts a frame at `time`, in seconds: the layout (the first container is the whole screen again) and the texts are cleared, and the
+    /// input of the frame is made from the events received since the previous one. The style, the theme and the memory are kept.
     pub fn begin_frame(&mut self, time: float) {
         self.layout.clear();
+        self.text.clear();
         self.memory.begin_frame(time);
+    }
+
+    /// A text of the frame. Empty if it is expired.
+    pub fn get_ui_str<'a>(&'a self, id: &'a UiStrID) -> &'a str {
+        self.text.get(id)
+    }
+    /// A text of the frame. `None` if it is expired.
+    pub fn try_get_ui_str<'a>(&'a self, id: &'a UiStrID) -> Option<&'a str> {
+        self.text.try_get(id)
     }
 
     /// The style: shared, cheap to clone.

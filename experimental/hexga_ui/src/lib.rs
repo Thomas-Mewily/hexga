@@ -31,6 +31,9 @@ pub use ui_layout::*;
 mod ui_memory;
 pub use ui_memory::*;
 
+mod ui_text_buffer;
+pub use ui_text_buffer::*;
+
 mod ui_state;
 pub use ui_state::*;
 
@@ -41,16 +44,17 @@ mod element;
 pub use element::*;
 
 pub mod prelude {
+    pub use crate::ui_format;
     pub use hexga_draw::ui::prelude::*;
     pub use super::traits::*;
     pub use super::{
         UiAlign, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiId, UiImage, UiInteraction, UiList, UiLook, UiMargin,
         UiOutput, UiPalette, UiProgressBar, UiRadio, UiRect, UiScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiSense, UiSeparator, UiSeparatorAxis, UiState, UiStyle,
-        UiText, UiTextKind, UiToggled, UiVec, UiVecOf, UiWindow,
+        UiStrID, UiText, UiTextKind, UiToggled, UiVec, UiVecOf, UiWindow, UiWriter,
     };
 }
 
 pub mod traits {
     pub use hexga_draw::ui::traits::*;
-    pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiPainter, UiResolutionMeasure, UiTheme};
+    pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiFormat, UiPainter, UiResolutionMeasure, UiTheme};
 }

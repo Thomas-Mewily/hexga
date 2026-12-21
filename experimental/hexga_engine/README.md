@@ -28,7 +28,7 @@ allocated during that second: in memory (`memory`), on the gpu (`gpu`) and sent 
 (`gpu_transfers`).
 
 The allocations are counted like the ones of the memory (`Memory`, with the global allocator
-`AllocDebug`): both are an `AllocationTracker` (`cumulative_bytes()`, `active_bytes()`,
+`AllocDebug`, set by the feature `cpu_track_alloc`, enabled by default: disable it to use your own): both are an `AllocationTracker` (`cumulative_bytes()`, `active_bytes()`,
 `peak_active_bytes()`...). `Gpu.active_bytes()` counts the buffers and the textures on the gpu,
 `GpuMemory::Textures.active_bytes()` only the textures, and `Gpu.transfer_stats()` what was sent
 to the gpu and read back from it. `AllocationStats::since` gives what was allocated between two

@@ -40,6 +40,7 @@ where
                     surface: None,
                     size,
                     pos,
+                    title_suffix: String::new(),
                 })
             }
             Err(_) => Err(()),

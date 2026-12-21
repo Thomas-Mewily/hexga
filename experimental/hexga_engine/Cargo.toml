@@ -12,10 +12,14 @@ description = "A multimedia game and software engine for handling graphics, audi
 keywords = ["game", "engine", "multimedia", "graphics", "software"]
 categories = ["game-engines", "game-development", "graphics", "games"]
 
+[lints.rust]
+# Set by the website for the examples it builds for the browser: `hexga_core` then has the global allocator.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(hexga_global_alloc_debug)"] }
+
 [features]
 default = [
             "int_are_32_bits", "float_are_32_bits",
-            "serde", "serde_rc", "log_env", "hot_reload", "hexga_encoding_derive", "gamepad", "aseprite",
+            "serde", "serde_rc", "log_env", "hot_reload", "hexga_encoding_derive", "gamepad", "aseprite", "cpu_track_alloc",
 
             "gpu_backend_vulkan", "gpu_backend_dx12", "gpu_backend_metal", "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl",
@@ -57,9 +61,12 @@ gamepad = ["hexga_engine_core/gamepad"]
 # Load the Aseprite files (`.aseprite`, `.ase`) as animations of textures.
 aseprite = ["hexga_engine_core/aseprite"]
 
-# Each allocation, free and reallocation of the global allocator (`AllocTrackBytes`, `AllocDebug`) in a zone of the
-# profiler. Never by default: there are many, and the profiler allocates too.
-profile_allocations = []
+# Counts the allocations of the memory (`Memory.allocation_stats()`, `FrameStats::memory`, `DiagnosticParam::cpu_alloc`):
+# `AllocDebug` is the global allocator. Disable it to have your own `#[global_allocator]`: there can only be one.
+#
+# `Memory.enable_allocation_zones(true)` also puts each allocation, free and reallocation in a zone of the profiler. Never by
+# default: there are many, and the profiler allocates too.
+cpu_track_alloc = []
 
 gpu_backend_webgpu = ["hexga_engine_core/gpu_backend_webgpu", "hexga_graphics/gpu_backend_webgpu"]
 gpu_backend_gles = ["hexga_engine_core/gpu_backend_gles", "hexga_graphics/gpu_backend_gles"]

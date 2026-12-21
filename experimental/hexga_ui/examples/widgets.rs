@@ -45,7 +45,7 @@ async fn main() {
             let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.42), UiFloat::ZERO), UiSeparatorAxis::Y);
             left.ui_title("Widgets");
             left.ui_add(UiText::caption("Resize the window: the sizes depend on the monitor."));
-            if left.ui_button(format!("Clicked {clicks} times")).is_clicked() {
+            if left.ui_button(ui_format!("Clicked {clicks} times")).is_clicked() {
                 clicks += 1;
             }
             left.ui_add(UiProgressBar::from_range((clicks % 10) as float, 0., 9.));
@@ -75,7 +75,7 @@ async fn main() {
                     row.ui_radio(&mut difficulty, value, name);
                 }
             }
-            left.ui_add(UiText::caption(format!("Difficulty: {difficulty:?}")));
+            left.ui_add(UiText::caption(ui_format!("Difficulty: {difficulty:?}")));
             left.ui_separator();
             left.ui_checkbox(&mut bars, "Bars (their space is kept)");
             for i in 1..=4 {
@@ -91,7 +91,7 @@ async fn main() {
                 let cell = UiVec::new(UiFloat::monitor_min(0.11), UiFloat::monitor_min(0.055));
                 let mut grid = right.ui_grid(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.2)), cell);
                 for i in 0..(clicks % 20 + 3) {
-                    grid.ui_button(format!("{i}"));
+                    grid.ui_button(i);
                 }
             }
             right.ui_title("A resizable area");
@@ -102,7 +102,7 @@ async fn main() {
                 let id = area.id();
                 area.ui_text("Drag the corner to resize me.");
                 let visible = area.ui_visible_time(id);
-                area.ui_add(UiText::caption(format!("Visible for {visible:.1} s")));
+                area.ui_add(UiText::caption(ui_format!("Visible for {visible:.1} s")));
                 // The id comes from a hint: it is kept when the elements before it change.
                 area.ui_id("always the same").ui_button("A button with a stable id");
             }

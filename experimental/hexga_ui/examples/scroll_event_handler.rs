@@ -1,0 +1,130 @@
+//! The same as the `scroll` example (a scrolled list of a million elements), but the app is a struct implementing
+//! [`EventHandler`], run with [`AppRun::run_with_param`], instead of a `#[hexga_engine::main]`.
+//!
+//! The state of the ui (the checkboxes, the selected element...) lives in the struct, and the ui is drawn at each
+//! [`AppFlow::Draw`]. The events over the ui are consumed by it: the app doesn't receive them.
+//!
+//! - Scroll with the mouse wheel over the list, or drag its scroll bar.
+//! - Click an element to select it.
+//!
+//! Run with `cargo run -p hexga_ui --example scroll_event_handler`
+use hexga_engine::event_loop::window::traits::Windowable;
+use hexga_engine::prelude::*;
+use std::convert::Infallible;
+
+const LEN: usize = 1_000_000;
+
+struct ScrollApp {
+    selected: Option<usize>,
+    grid: bool,
+    discrete: bool,
+    hidden: bool,
+    /// How the scroll follows its target.
+    lerp: float,
+    list_id: Option<UiId>,
+    /// The number of elements made in the last frame.
+    made: usize,
+}
+
+impl ScrollApp {
+    fn new() -> Self {
+        Self { selected: None, grid: false, discrete: false, hidden: false, lerp: 0.25, list_id: None, made: 0 }
+    }
+
+    fn draw(&mut self) {
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        self.draw_settings(&mut columns);
+        self.made = 0;
+        if !self.hidden {
+            self.draw_list(&mut columns);
+        }
+    }
+
+    fn draw_settings(&mut self, ui: &mut Draw) {
+        let mut scroll = self.list_id.and_then(|id| ui.ui_scroll(id)).unwrap_or_default();
+        // Where the buttons want the list to go, in rows from its start.
+        let mut go_to: Option<float> = None;
+
+        let mut panel = ui.ui_panel(UiVec::new(UiFloat::monitor_min(0.4), UiFloat::ZERO), UiSeparatorAxis::Y);
+        panel.ui_title("A million elements");
+        panel.ui_add(UiText::caption(ui_format!("{} made in this frame, the others are skipped.", self.made)));
+        match self.selected {
+            Some(index) => panel.ui_text(ui_format!("Selected: {index}")),
+            None => panel.ui_text("Click an element."),
+        };
+        panel.ui_add(UiText::caption(ui_format!("Scroll: row {:.2}, going to {:.0}", scroll.value.y, scroll.target.y)));
+        panel.ui_separator();
+        panel.ui_checkbox(&mut self.grid, "Grid");
+        panel.ui_checkbox(&mut self.discrete, "Discrete");
+        panel.ui_checkbox(&mut self.hidden, "Hide the list");
+        panel.ui_text("Smoothness");
+        {
+            let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);
+            for (value, name) in [(0.05, "Slow"), (0.25, "Smooth"), (1., "Instant")] {
+                row.ui_radio(&mut self.lerp, value, name);
+            }
+        }
+        panel.ui_separator();
+        if panel.ui_button("To the start").is_clicked() {
+            go_to = Some(0.);
+        }
+        if panel.ui_button("1000 rows forward").is_clicked() {
+            go_to = Some(scroll.target.y + 1000.);
+        }
+        if panel.ui_button("To the end").is_clicked() {
+            go_to = Some(float::MAX);
+        }
+
+        // The scroll of the list is kept by the drawer: set it before drawing the list.
+        if let (Some(id), Some(go_to)) = (self.list_id, go_to) {
+            panel.ui_set_scroll(id, *scroll.scroll_to(vec2(0., go_to)));
+        }
+    }
+
+    fn draw_list(&mut self, ui: &mut Draw) {
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        let continuity = if self.discrete { Continuity::Discrete } else { Continuity::Continuous };
+        let list = if self.grid {
+            UiScrollList::new(0..LEN, UiVec::new(UiFloat::monitor_min(0.13), UiFloat::monitor_min(0.07))).grid()
+        } else {
+            UiScrollList::new(0..LEN, UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)))
+        }
+        .with_param(UiScrollParam::DEFAULT.with_lerp(self.lerp).with_continuity(continuity));
+
+        // Called only for the visible elements.
+        let output = panel.ui_scroll_list(&list, |ui, index, _| {
+            if self.selected == Some(index) { ui.ui_button(ui_format!("> {index} <")) } else { ui.ui_button(ui_format!("Element {index}")) }
+        });
+        self.made = output.value.len();
+        for (index, button) in &output.value {
+            if button.is_clicked() {
+                self.selected = Some(*index);
+            }
+        }
+        self.list_id = Some(output.id);
+    }
+}
+
+impl EventHandler<AppEvent> for ScrollApp {
+    type Error = Infallible;
+
+    fn handle_event(&mut self, event: AppEvent) -> EventResult<AppEvent, Self::Error> {
+        match event {
+            AppEvent::Flow(AppFlow::Draw(_)) => {
+                self.draw();
+                // Keep drawing: the engine only draws when requested.
+                CurrentWindow.request_draw();
+                Ok(None)
+            }
+            // Not handled: the engine applies its default behavior (like the exit shortcut).
+            event => Ok(Some(event)),
+        }
+    }
+}
+
+fn main() -> AppResult {
+    ScrollApp::run_with_param(ScrollApp::new, AppParam::default().with_title(format!("hexga_ui: {LEN} elements, with an event handler")))
+}

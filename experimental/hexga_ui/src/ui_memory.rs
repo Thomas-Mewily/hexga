@@ -57,6 +57,9 @@ pub struct UiHit {
     pub sense: UiSense,
 }
 
+/// The number of a frame.
+pub type FrameIndex = u64;
+
 /// How a scroll moves: it doesn't hold where it is (see [`UiScroll`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -171,7 +174,7 @@ struct UiSeen {
     /// The time when it became visible.
     since: float,
     /// The last frame where it was visible.
-    frame: u64,
+    frame: FrameIndex,
     /// How much it is hot, from `0` to `1`: [`UiLook::hover`].
     hover: float,
 }
@@ -181,7 +184,7 @@ struct UiSeen {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UiMemory {
     /// The number of the frame.
-    pub frame: u64,
+    pub frame: FrameIndex,
     /// The time of the frame, in seconds.
     pub time: float,
     /// The time since the previous frame, in seconds.

@@ -200,6 +200,44 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         self
     }
 
+    // The texts.
+
+    /// Writes a text in the single string of the frame, without allocating a `String`: `ui.ui_str(ui_format!("{score} points"))`.
+    /// Every element with a text takes the result, or directly the `ui_format!`: `ui.ui_text(ui_format!("{score} points"))`.
+    ///
+    /// An element made of a text (ex: [`UiButton`]) formats it to get its size, then to draw it: give it a [`UiStrID`] to format it
+    /// once, as [`Self::ui_button`] does.
+    fn ui_str<T: UiFormat>(&mut self, text: T) -> UiStrID {
+        self.with_ui(|ui| ui.text.write(&text))
+    }
+    /// Writes a text by parts in the single string of the frame. Don't use the drawer in `f`: the state may be borrowed.
+    ///
+    /// ```ignore
+    /// let names = ui.ui_format(|writer| {
+    ///     for player in &players {
+    ///         write!(writer, "{} ", player.name)?;
+    ///     }
+    ///     Ok(())
+    /// });
+    /// ui.ui_text(names);
+    /// ```
+    fn ui_format(&mut self, f: impl FnOnce(&mut UiWriter<'_>) -> std::fmt::Result) -> UiStrID {
+        self.with_ui(|ui| ui.text.format(f))
+    }
+    /// Runs `f` with this drawer and the text of `text` (empty if it is expired), to draw it. What `f` writes with [`Self::ui_str`] or
+    /// [`Self::ui_format`] is expired after it.
+    ///
+    /// Without drawing, the state gives the text directly: `ui.with_ui(|ui| ui.get_ui_str(&text).len())`.
+    fn with_ui_str<O>(&mut self, text: UiStrID, f: impl FnOnce(&mut Self, &str) -> O) -> O {
+        if let Some(text) = text.as_persistent() {
+            return f(self, text);
+        }
+        let texts = self.with_ui(|ui| ui.text.lend());
+        let output = f(self, texts.get(&text));
+        self.with_ui(|ui| ui.text = texts);
+        output
+    }
+
     // The layout.
 
     /// The current container. The whole screen at the start of a frame.
@@ -448,25 +486,28 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     // The common elements.
 
     /// A [`UiText`].
-    fn ui_text<T: AsRef<str>>(&mut self, text: T) -> UiOutput {
+    fn ui_text<T: UiFormat>(&mut self, text: T) -> UiOutput {
         self.ui_add(UiText::new(text))
     }
     /// A [`UiText`] of the kind [`UiTextKind::Title`].
-    fn ui_title<T: AsRef<str>>(&mut self, text: T) -> UiOutput {
+    fn ui_title<T: UiFormat>(&mut self, text: T) -> UiOutput {
         self.ui_add(UiText::title(text))
     }
     /// A [`UiButton`] with a text.
-    fn ui_button<T: AsRef<str>>(&mut self, text: T) -> UiOutput<UiInteraction> {
+    fn ui_button<T: UiFormat>(&mut self, text: T) -> UiOutput<UiInteraction> {
+        let text = self.ui_str(text);
         self.ui_add(UiButton::new(UiText::new(text)))
     }
     /// A [`UiCheckbox`] with a label, that changes `checked` when clicked. Gives `true` when it changed.
-    fn ui_checkbox<T: AsRef<str>>(&mut self, checked: &mut bool, label: T) -> UiOutput<bool> {
+    fn ui_checkbox<T: UiFormat>(&mut self, checked: &mut bool, label: T) -> UiOutput<bool> {
+        let label = self.ui_str(label);
         let output = self.ui_add(UiCheckbox::new(*checked).with_text(label));
         *checked = output.value.checked;
         output.map(|toggled| toggled.changed)
     }
     /// A [`UiRadio`] with a label, that selects `value` in `selected` when clicked. Gives `true` when it changed.
-    fn ui_radio<T: PartialEq + Clone, L: AsRef<str>>(&mut self, selected: &mut T, value: T, label: L) -> UiOutput<bool> {
+    fn ui_radio<T: PartialEq + Clone, L: UiFormat>(&mut self, selected: &mut T, value: T, label: L) -> UiOutput<bool> {
+        let label = self.ui_str(label);
         let output = self.ui_add(UiRadio::new(value, selected.clone()).with_text(label));
         let changed = output.value != *selected;
         *selected = output.value.clone();

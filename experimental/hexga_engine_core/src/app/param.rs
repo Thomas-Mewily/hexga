@@ -7,6 +7,15 @@ pub struct AppParam {
     pub window: WindowParam,
     pub gpu: GpuParam,
     pub event_loop: EventLoopParam,
+    /// The statistics shown after the title of the window.
+    pub diagnostic: DiagnosticParam,
+}
+
+impl AppParam {
+    /// Ex: `AppParam::default().with_diagnostic(DiagnosticParam::NONE)`.
+    pub fn with_diagnostic(self, diagnostic: DiagnosticParam) -> Self {
+        Self { diagnostic, ..self }
+    }
 }
 
 

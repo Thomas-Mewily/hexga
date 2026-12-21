@@ -1,6 +1,6 @@
 use super::*;
 
-pub use hexga_engine_core::app::{AppFrame, AppMainOutput, AppParam, FrameStats, IntoAppParam};
+pub use hexga_engine_core::app::{AppFrame, AppMainOutput, AppParam, DiagnosticParam, FrameStats, IntoAppParam};
 
 mod runner;
 pub use runner::*;
@@ -24,7 +24,7 @@ pub mod prelude {
     pub(crate) use super::event::{AppCustomEvent, AppInternalEventLoop, AppInternalEventLoopMessage, AppInternalMessage, AppInternalProxy};
     pub use super::main_loop::{AppEventHandle, AppLoop};
     pub use hexga_profiler::Profiler;
-    pub use super::{AppFrame, AppParam, FrameStats};
+    pub use super::{AppFrame, AppParam, DiagnosticParam, FrameStats};
     pub use hexga::time::{Tick,Dt};
     pub use super::{AppControlFlow, AppError, AppEvent, AppEventAction, AppFlow, AppEventCustom, AppResult, AppShortcut, EventLoop, EventResult};
     pub use super::traits::*;

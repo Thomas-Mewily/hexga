@@ -1,26 +1,99 @@
+//! A scrolled list of a million elements: only the visible ones are made and drawn, the others are skipped
+//! (`(0..1_000_000).skip(first)` takes no time).
+//!
+//! - Scroll with the mouse wheel over the list, or drag its scroll bar.
+//! - Click an element to select it.
+//! - "Grid": in cells, scrolled by rows. "Discrete": only whole elements, never a part of the first one.
+//! - "Hide the list": it is not drawn at all.
+//! - The smoothness is how the scroll follows its target (`UiScrollParam::lerp`).
+//! - The buttons set the scroll of the list, kept by the drawer (`ui_scroll` and `ui_set_scroll`).
+//!
+//! Run with `cargo run -p hexga_ui --example scroll`
 use hexga_engine::prelude::*;
+
+const LEN: usize = 1_000_000;
 
 #[hexga_engine::main]
 async fn main() {
-    wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
-    let rock = Texture::load("experimental/hexga_engine/asset/rock").expect("failed to read the rock");
-    let mut time: float = 0.0;
+    CurrentWindow.set_title(format!("hexga_ui: a {LEN} elements"));
+    let mut selected : Option<usize> = None;
+    let (mut grid, mut discrete, mut hidden) = (false, false, false);
+    let mut lerp: float = 0.25;
+    let mut list_id = None;
+    let mut made = 0;
 
     loop {
-        let frame = AppLoop.next_frame().await;
-        time += frame.dt.secs();
-        Draw.clear_target(Color::BLACK);
-
-        // 16x9 units, whatever the size of the window: the circles stay round.
+        AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
-        // The whole rock on a circle.
-        DrawCircle::new(vec2(4., 4.5), 3.).with_texture(&rock).draw();
+        let ui = &mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
 
-        // Half of the rock, moving: the circle rolls. The repeating sampler wraps it around.
-        let uv = Rect2::new(vec2(time * 0.1, 0.), vec2(0.5, 0.5));
-        DrawCircle::new(vec2(11., 6.), 2.).with_texture(DrawTexture::new(&rock).with_uv(uv)).with(Sampler::LINEAR.with_address(SamplerAddress::Repeat)).draw();
+        // Where the buttons want the list to go, in rows from its start.
+        let mut go_to: Option<float> = None;
+        let mut scroll = list_id.and_then(|id| columns.ui_scroll(id)).unwrap_or_default();
+        {
+            let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.4), UiFloat::ZERO), UiSeparatorAxis::Y);
+            left.ui_title("A million elements");
+            left.ui_add(UiText::caption(ui_format!("{made} made in this frame, the others are skipped.")));
+            match selected {
+                Some(index) => left.ui_text(ui_format!("Selected: {index}")),
+                None => left.ui_text("Click an element."),
+            };
+            if let Some(scroll) = list_id.and_then(|id| left.ui_scroll(id)) {
+                let row = if grid { scroll.value.y } else { scroll.value.y };
+                left.ui_add(UiText::caption(ui_format!("Scroll: row {row:.2}, going to {:.0}", scroll.target.y)));
+            }
+            left.ui_separator();
+            left.ui_checkbox(&mut grid, "Grid");
+            left.ui_checkbox(&mut discrete, "Discrete");
+            left.ui_checkbox(&mut hidden, "Hide the list");
+            left.ui_text("Smoothness");
+            {
+                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);
+                for (value, name) in [(0.05, "Slow"), (0.25, "Smooth"), (1., "Instant")] {
+                    row.ui_radio(&mut lerp, value, name);
+                }
+            }
+            left.ui_separator();
+            if left.ui_button("To the start").is_clicked() {
+                go_to = Some(0.);
+            }
+            if left.ui_button("1000 rows forward").is_clicked() {
+                go_to = Some(scroll.target.y + 1000.);
+            }
+            if left.ui_button("To the end").is_clicked() {
+                go_to = Some(float::MAX);
+            }
+        }
 
-        // Tinted by the color, with few segments.
-        DrawCircle::new(vec2(11., 2.), 1.2).with_segments(8).with_texture(&rock).with(Color::rgb(1., 0.6, 0.3)).draw();
+        // Set the scroll of the list before drawing it: it is kept by the drawer.
+        if let (Some(id), Some(go_to)) = (list_id, go_to) {
+            columns.ui_set_scroll(id, *scroll.scroll_to(vec2(0., go_to)));
+        }
+        made = 0;
+        if !hidden {
+            let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            let param = UiScrollParam::DEFAULT.with_lerp(lerp).with_continuity(if discrete { Continuity::Discrete } else { Continuity::Continuous });
+            let list = if grid {
+                UiScrollList::new(0..LEN, UiVec::new(UiFloat::monitor_min(0.13), UiFloat::monitor_min(0.07))).grid()
+            } else {
+                UiScrollList::new(0..LEN, UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)))
+            }
+            .with_param(param);
+            // Called only for the visible elements.
+            let output = right.ui_scroll_list(&list, |ui, index, _| {
+                //ui.ui_button(UiStrID::default());
+                //()
+                if selected == Some(index) { ui.ui_button(ui_format!("> {index} <")) } else { ui.ui_button(ui_format!("Element {index}")) }
+            });
+            made = output.value.len();
+            for (index, button) in &output.value {
+                if button.is_clicked() {
+                    selected = Some(*index);
+                }
+            }
+            list_id = Some(output.id);
+        }
     }
 }

@@ -105,6 +105,7 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
             param,
             proxy,
             last_resize: None,
+            shown_stats: None,
             #[cfg(not(target_arch = "wasm32"))]
             frame_end: Time::default(),
             screenshot,
@@ -126,6 +127,8 @@ where
     proxy: AppInternalProxy,
     /// When the window was last resized, until it keeps its size for [`WINDOW_SETTLE_DELAY`].
     last_resize: Option<Time>,
+    /// The statistics in the title of the window: see [`Self::show_diagnostic`].
+    shown_stats: Option<FrameStats>,
     /// When the last frame ended on the schedule of [`Self::limit_frame_rate`].
     #[cfg(not(target_arch = "wasm32"))]
     frame_end: Time,
@@ -390,10 +393,28 @@ where
         }
         // The frame is over: the presses and releases of `Input` are reset.
         INPUT.get_mut().end_frame();
+        self.show_diagnostic();
         result?;
         #[cfg(not(target_arch = "wasm32"))]
         self.limit_frame_rate();
         Ok(())
+    }
+
+    /// Shows the statistics asked by the [`DiagnosticParam`] after the title of the window, when they change: once per second.
+    fn show_diagnostic(&mut self) {
+        if !self.param.diagnostic.is_any() {
+            return;
+        }
+        let stats = diagnostics::last_second_stats();
+        if stats == self.shown_stats {
+            return;
+        }
+        if let (Some(stats), Ok(mut window)) = (&stats, WINDOW.try_get_mut()) {
+            let mut suffix = String::new();
+            let _ = self.param.diagnostic.write_stats(&mut suffix, stats);
+            window.set_title_suffix(&suffix);
+        }
+        self.shown_stats = stats;
     }
 
     /// Some surface backends do not block at presentation: waits, to not draw (much) more often than the screen of the window.

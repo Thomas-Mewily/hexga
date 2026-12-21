@@ -24,6 +24,9 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
   The margin of an element is `style.margin * margin_coef + the margin asked for it`.
 - **The memory**: since when an element is visible (to fade it in), the scrolls (`ui_scroll`, `ui_set_scroll`), the sizes of the
   areas and the places of the windows.
+- **The texts** are formatted in a single string, cleared at each frame: `ui.ui_text(ui_format!("{score} points"))` doesn't
+  allocate. `ui_format` writes a text by parts (with a `UiWriter`), and gives a `UiStrID` that any element takes.
+  A `UiStrID` made from a `&'static str` or an `Arc<str>` isn't copied in this string, and never expires.
 - **Elements** (`UiElement`): `UiText`, `UiImage`, `UiButton` (with any content: a text, an image...), `UiCheckbox`, `UiRadio`,
   `UiProgressBar`, `UiSeparator`, `UiList`, `UiScrollList` (only the visible elements are made: a million is fine), `UiArea`
   (resizable), `UiWindow` (a popup that can be moved and closed). `UiAreaPressable` and `UiAreaToggle` are the invisible parts
@@ -40,7 +43,7 @@ panel.ui_checkbox(&mut sound, "Sound");
 panel.ui_add(UiProgressBar::new(0.7));
 ```
 
-See the examples: `widgets`, `scroll` (a million elements) and `glass_theme` (a custom theme of frosted glass):
+See the examples: `widgets`, `scroll` (a million elements), `scroll_event_handler` (the same, the app being a struct) and `glass_theme` (a custom theme of frosted glass):
 `cargo run -p hexga_ui --example widgets`.
 
 ```rust

@@ -35,14 +35,14 @@ async fn main() {
         {
             let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.4), UiFloat::ZERO), UiSeparatorAxis::Y);
             left.ui_title("A million elements");
-            left.ui_add(UiText::caption(format!("{made} made in this frame, the others are skipped.")));
+            left.ui_add(UiText::caption(ui_format!("{made} made in this frame, the others are skipped.")));
             match selected {
-                Some(index) => left.ui_text(format!("Selected: {index}")),
+                Some(index) => left.ui_text(ui_format!("Selected: {index}")),
                 None => left.ui_text("Click an element."),
             };
             if let Some(scroll) = list_id.and_then(|id| left.ui_scroll(id)) {
                 let row = if grid { scroll.value.y } else { scroll.value.y };
-                left.ui_add(UiText::caption(format!("Scroll: row {row:.2}, going to {:.0}", scroll.target.y)));
+                left.ui_add(UiText::caption(ui_format!("Scroll: row {row:.2}, going to {:.0}", scroll.target.y)));
             }
             left.ui_separator();
             left.ui_checkbox(&mut grid, "Grid");
@@ -83,8 +83,7 @@ async fn main() {
             .with_param(param);
             // Called only for the visible elements.
             let output = right.ui_scroll_list(&list, |ui, index, _| {
-                let text = if selected == Some(index) { format!("> {index} <") } else { format!("Element {index}") };
-                ui.ui_button(text)
+                if selected == Some(index) { ui.ui_button(ui_format!("> {index} <")) } else { ui.ui_button(ui_format!("Element {index}")) }
             });
             made = output.value.len();
             for (index, button) in &output.value {

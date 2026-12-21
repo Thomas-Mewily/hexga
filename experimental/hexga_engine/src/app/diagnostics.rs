@@ -14,7 +14,12 @@ const PROFILER_RETENTION_SECS: Duration = Duration::from_secs(10.);
 /// The maximum number of samples [`init_profiler_if_needed`] keeps for each zone, in case a zone is very frequent.
 const PROFILER_MAX_SAMPLES: usize = 1_024;
 
-#[cfg(feature = "profile_allocations")]
+/// Counts the allocations, for [`FrameStats::memory`]. Already in `hexga_core` with `--cfg hexga_global_alloc_debug`.
+#[cfg(all(feature = "cpu_track_alloc", not(hexga_global_alloc_debug)))]
+#[global_allocator]
+static GLOBAL_ALLOCATOR: hexga::allocation::AllocDebug = hexga::allocation::AllocTrackBytes::new(std::alloc::System);
+
+#[cfg(feature = "cpu_track_alloc")]
 thread_local! {
     /// The zone of the allocation being made by the thread (see [`init_profiler_if_needed`]): never more than one, the
     /// allocations made in it have none.
@@ -29,13 +34,12 @@ pub(super) fn init_profiler_if_needed() {
     INIT.call_once(|| {
         Profiler.set_max_history(PROFILER_MAX_SAMPLES);
         Profiler.set_max_age(Some(PROFILER_RETENTION_SECS));
-        // Only with the feature `profile_allocations`: each allocation, free and reallocation in a zone of the profiler
+        // Once asked with `Memory.enable_allocation_zones(true)`: each allocation, free and reallocation in a zone of the profiler
         // (`alloc`, `alloc_zeroed`, `dealloc`, `realloc`), in the zone where it happens. None while the profiler is in use:
         // it allocates. The clock read once first: its first read, on the web, calls JavaScript in a way that allocates.
-        #[cfg(feature = "profile_allocations")]
+        #[cfg(feature = "cpu_track_alloc")]
         {
             let _ = Time::since_launch();
-            hexga::allocation::Memory.enable_allocation_zones(true);
             hexga::allocation::Memory.set_allocation_zones(
                 |action| match Profiler.try_scope(action.name()) {
                     Some(guard) => {
@@ -314,6 +318,11 @@ pub fn frame_stats() -> FrameStats {
     let mut stats = FRAME_COUNTER.get_mut().last.unwrap_or_default();
     stats.budget = frame_budget();
     stats
+}
+
+/// The measurements of the last complete second, without the budget. `None` until a complete second has been measured.
+pub(super) fn last_second_stats() -> Option<FrameStats> {
+    FRAME_COUNTER.get_mut().last
 }
 
 /// The time between two refreshes of the screen of the window (60 Hz if unknown).
@@ -614,6 +623,14 @@ mod tests {
     use hexga::io::{FileSystemRead, FsMemory};
     use hexga::time::prelude::*;
     use hexga_profiler::ZoneName;
+
+    #[cfg(feature = "cpu_track_alloc")]
+    #[test]
+    fn the_allocations_of_the_memory_are_counted() {
+        let before = Memory.allocation_stats();
+        let bytes = std::hint::black_box(vec![1_u8; 4096]);
+        assert!(Memory.allocations_since(before).cumulative_bytes >= bytes.len());
+    }
 
     #[test]
     fn each_export_has_its_own_directory() {

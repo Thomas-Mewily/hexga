@@ -18,6 +18,8 @@ pub struct Window<Surface> {
     pub(crate) pos: Vec2i,
     pub(crate) window: WinitWindowShared,
     pub(crate) surface: Option<Surface>,
+    /// Shown after the title: see [`Window::set_title_suffix`].
+    pub(crate) title_suffix: String,
 }
 
 impl<Surface> Debug for Window<Surface> {
@@ -173,6 +175,31 @@ pub trait WindowableSurface<Surface> {
 }
 
 impl<Surface> Window<Surface> {
+    /// Shown by the platform after the title (ex: some statistics), without changing [`WindowAttribute::title`].
+    ///
+    /// Cheap to call each frame with the same suffix: the platform is only told when it changes.
+    pub fn set_title_suffix(&mut self, suffix: &str) -> &mut Self {
+        if self.title_suffix != suffix {
+            self.title_suffix.clear();
+            self.title_suffix.push_str(suffix);
+            self.show_title();
+        }
+        self
+    }
+    /// See [`Self::set_title_suffix`].
+    pub fn title_suffix(&self) -> &str {
+        &self.title_suffix
+    }
+
+    /// Tells the platform the title, with its suffix.
+    fn show_title(&self) {
+        if self.title_suffix.is_empty() {
+            self.window.set_title(&self.param.title);
+        } else {
+            self.window.set_title(&format!("{}{}", self.param.title, self.title_suffix));
+        }
+    }
+
     /*
     pub(crate) fn init_window_if_needed<User>(&mut self, active: &EventLoop<User>) -> bool
         where User: PlatformCustomEvent
@@ -458,8 +485,8 @@ impl<Surface> WindowAttribute for Window<Surface> {
     /// Cheap to call each frame with the same title: the platform is only told when it changes.
     fn set_title(&mut self, title: String) -> &mut Self {
         if self.param.title != title {
-            self.window.set_title(&title);
             self.param.set_title(title);
+            self.show_title();
         }
         self
     }

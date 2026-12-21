@@ -116,7 +116,7 @@ async fn main() {
                 if row.ui_set_next_size(side).ui_button("+").is_clicked() {
                     blur = (blur + 2.).min(32.);
                 }
-                row.ui_text(format!("Blur: {blur}"));
+                row.ui_text(ui_format!("Blur: {blur}"));
             }
             left.ui_add(UiProgressBar::from_range(blur, 0., 32.));
             left.ui_checkbox(&mut animated, "Animated");

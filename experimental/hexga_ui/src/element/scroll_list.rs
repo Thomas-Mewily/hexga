@@ -26,7 +26,7 @@ impl Default for UiScrollLayout {
 ///
 /// ```ignore
 /// let list = UiScrollList::new(0..1_000_000, UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)));
-/// let output = ui.ui_scroll_list(&list, |ui, i, _| ui.ui_button(format!("Item {i}")));
+/// let output = ui.ui_scroll_list(&list, |ui, i, _| ui.ui_button(ui_format!("Item {i}")));
 /// for (i, button) in output.value {
 ///     if button.is_clicked() {
 ///         selected = i;
