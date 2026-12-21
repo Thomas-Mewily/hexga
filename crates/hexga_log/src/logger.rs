@@ -132,6 +132,7 @@ impl LogConfig
             return Err(InitError);
         }
         register_facade();
+        update_max_level(&active());
         Ok(())
     }
 }
@@ -204,6 +205,17 @@ impl Active
             None => self.logger.should_log(lvl),
         }
     }
+
+    /// The most verbose level allowed for some target.
+    fn max_level(&self) -> log::LevelFilter
+    {
+        let targets = self.targets.values().copied().filter(|level| self.logger.is_enable() && *level != LogLevel::None);
+        [LogLevel::Trace, LogLevel::Debug, LogLevel::Info, LogLevel::Warn, LogLevel::Error]
+            .into_iter()
+            .find(|level| self.logger.should_log(*level) || targets.clone().any(|target| *level <= target))
+            .and_then(|level| Level::try_from(level).ok())
+            .map_or(log::LevelFilter::Off, |level| level.to_level_filter())
+    }
 }
 
 /// The logger in use, created on its first use from [`FALLBACK`] (else the environment).
@@ -213,7 +225,9 @@ fn active() -> impl DerefMut<Target = Active>
     register_facade();
     let created = ACTIVE.init_from_fn(|| {
         let config = FALLBACK.try_get().ok().cloned().unwrap_or_else(|| LogConfig::default().parse_env());
-        Active::configured(config)
+        let active = Active::configured(config);
+        update_max_level(&active);
+        active
     });
     match created
     {
@@ -268,14 +282,24 @@ impl Enable for Log
 
 impl SetEnable for Log
 {
-    fn set_enable(&mut self, enable: bool) { active().logger.set_enable(enable); }
+    fn set_enable(&mut self, enable: bool)
+    {
+        let mut active = active();
+        active.logger.set_enable(enable);
+        update_max_level(&active);
+    }
 }
 
 impl Logger for Log
 {
     fn level(&self) -> LogLevel { active().logger.level() }
 
-    fn set_level(&mut self, lvl: LogLevel) { active().logger.set_level(lvl); }
+    fn set_level(&mut self, lvl: LogLevel)
+    {
+        let mut active = active();
+        active.logger.set_level(lvl);
+        update_max_level(&active);
+    }
 
     fn should_log(&self, lvl: LogLevel) -> bool { lvl != LogLevel::None && active().logger.should_log(lvl) }
 }
@@ -292,6 +316,7 @@ pub fn set_logger(logger: impl Logger + Send + 'static)
     // Dropped unlocked: its drop can log.
     drop(old);
     register_facade();
+    update_max_level(&active());
 }
 
 pub fn set_enabled(enable: bool) { Log.set_enable(enable); }
@@ -335,16 +360,31 @@ fn prefix_message(msg: LogFragment<'_>) -> LogFragment<'_>
 
 struct Facade;
 
+/// If the logger of the `log` crate is the one of Hexga.
+static REGISTERED: OnceLock<bool> = OnceLock::new();
+
 fn register_facade()
 {
     static FACADE: Facade = Facade;
-    static REGISTERED: OnceLock<()> = OnceLock::new();
     REGISTERED.get_or_init(|| {
-        if log::set_logger(&FACADE).is_ok()
+        let registered = log::set_logger(&FACADE).is_ok();
+        if registered
         {
+            // Until the logger is created, by the first message: see `update_max_level`.
             log::set_max_level(log::LevelFilter::Trace);
         }
+        registered
     });
+}
+
+/// Tells the `log` crate the most verbose level that can be logged: the messages below it are skipped where they are logged, without
+/// making their arguments (ex: `wgpu` allocates a string for the trace of each command).
+fn update_max_level(active: &Active)
+{
+    if REGISTERED.get() == Some(&true)
+    {
+        log::set_max_level(active.max_level());
+    }
 }
 
 impl log::Log for Facade
@@ -591,6 +631,18 @@ mod tests
     }
 
     #[test]
+    fn max_level_covers_every_target()
+    {
+        let max_level = |filters: &str| Active::configured(LogConfig::default().parse_filters(filters)).max_level();
+        assert_eq!(max_level("warn"), log::LevelFilter::Warn);
+        assert_eq!(max_level("error, app=debug"), log::LevelFilter::Debug);
+        assert_eq!(max_level("info, app=off"), log::LevelFilter::Info);
+        assert_eq!(max_level("error, app"), log::LevelFilter::Trace);
+        assert_eq!(max_level("off"), log::LevelFilter::Off);
+        assert_eq!(Active::configured(LogConfig::default().filter_level(LogLevel::None)).max_level(), log::LevelFilter::Trace);
+    }
+
+    #[test]
     fn initializes_on_first_use_and_checks_custom_logger_before_formatting()
     {
         Log.init_if_needed_with(|| LogConfig::default().filter_level(LogLevel::Warn));
@@ -606,7 +658,10 @@ mod tests
             messages: messages.clone(),
         });
         crate::debug!("{}", should_not_format());
+        assert_eq!(log::max_level(), log::LevelFilter::Warn);
         set_enabled(false);
+        assert_eq!(log::max_level(), log::LevelFilter::Off);
+        log::error!("{}", should_not_format());
         crate::error!("{}", should_not_format());
         set_enabled(true);
 
@@ -614,6 +669,8 @@ mod tests
         Log.scope_fn_with(42, |_| crate::debug!("hexga"));
         set_level(LogLevel::Warn);
         crate::debug!("{}", should_not_format());
+        assert_eq!(log::max_level(), log::LevelFilter::Warn);
+        log::debug!("{}", should_not_format());
         log::warn!("facade");
 
         let mut handle = Log;

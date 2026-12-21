@@ -103,3 +103,16 @@ also make other common ui element: an UiArea that must be between a min Option<m
 Window pop up ui element ?
 
 list of element in a grid, in a x axis, in y axis, in min axis... 
+
+
+
+
+
+Also make for UiDraw a cached api :
+The next stuff depend on V. If V don't change, don't render it again.
+the drawed stuff should be cachable I guess ? 
+Only draw/make the next stuff 
+
+fn cached<V: Hash>(value: &V, impl Fn(&V) -> ??? )
+
+fn cached<V: Hash>(value: &V, impl Fn(&V) -> ??? )

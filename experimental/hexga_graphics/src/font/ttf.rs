@@ -38,6 +38,8 @@ struct FontInner {
 struct FontState {
     /// The glyphs made, for each char, by font size.
     glyphs: HashMap<char, BTreeMap<FontSize, Glyph>>,
+    /// The measures of each char already asked, in font units: reading an outline parses it, and allocates.
+    unscaled: HashMap<char, GlyphMetrics>,
     /// The font sizes asked by [`Font::glyph_for_pixels`] but not made yet: since when, and when it was last asked.
     wanted: HashMap<FontSize, (Time, Time)>,
 }
@@ -284,6 +286,23 @@ impl Font {
         Glyph { char: c, font_size, metrics: GlyphMetrics { advance, bounds: Rect2::new(pos, vec2(size.x as float, size.y as float)) }, texture }
     }
 
+    /// The measures of `c` in font units: read from the font the first time only.
+    fn unscaled_glyph_metrics(&self, c: char) -> GlyphMetrics {
+        let font = &self.inner.font;
+        *self.state().unscaled.entry(c).or_insert_with(|| {
+            let id = font.glyph_id(c);
+            // The outline is in font units, y up: no rasterization, no gpu.
+            let bounds = match font.outline(id) {
+                Some(outline) => {
+                    let (min, max) = (outline.bounds.min, outline.bounds.max);
+                    Rect2::new(vec2(min.x as float, min.y as float), vec2((max.x - min.x) as float, (max.y - min.y) as float))
+                }
+                None => Rect2::new(Vec2::ZERO, Vec2::ZERO),
+            };
+            GlyphMetrics { advance: font.h_advance_unscaled(id) as float, bounds }
+        })
+    }
+
     fn scaled(&self, size: float) -> ab_glyph::PxScaleFont<&ab_glyph::FontArc> {
         self.inner.font.as_scaled(size as f32)
     }
@@ -317,18 +336,9 @@ impl GetFontMetrics for Font {
     }
 
     fn glyph_metrics(&self, c: char, size: float) -> GlyphMetrics {
-        let font = self.scaled(size);
-        let id = font.glyph_id(c);
-        // The outline is in font units, y up: no rasterization, no gpu.
-        let scale = font.scale_factor().horizontal as float;
-        let bounds = match self.inner.font.outline(id) {
-            Some(outline) => {
-                let (min, max) = (outline.bounds.min, outline.bounds.max);
-                Rect2::new(vec2(min.x as float, min.y as float) * scale, vec2((max.x - min.x) as float, (max.y - min.y) as float) * scale)
-            }
-            None => Rect2::new(Vec2::ZERO, Vec2::ZERO),
-        };
-        GlyphMetrics { advance: font.h_advance(id) as float, bounds }
+        let scale = self.scaled(size).scale_factor().horizontal as float;
+        let GlyphMetrics { advance, bounds } = self.unscaled_glyph_metrics(c);
+        GlyphMetrics { advance: advance * scale, bounds: Rect2::new(bounds.pos * scale, bounds.size * scale) }
     }
 
     fn kerning(&self, left: char, right: char, size: float) -> float {
@@ -340,6 +350,24 @@ impl GetFontMetrics for Font {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cached_metrics_are_the_ones_of_the_font() {
+        let font = Font::hexga_pixel();
+        for size in [1., 13.5, 64.] {
+            let scaled = font.scaled(size);
+            for c in "Ag é\u{10FFFF}".chars() {
+                // Read from the font, then from the cache.
+                for _ in 0..2 {
+                    let metrics = font.glyph_metrics(c, size);
+                    assert!((metrics.advance - scaled.h_advance(scaled.glyph_id(c)) as float).abs() < 1e-4);
+                    let bounds = font.inner.font.outline(scaled.glyph_id(c)).map(|outline| outline.bounds);
+                    let height = bounds.map_or(0., |bounds| (bounds.max.y - bounds.min.y) * scaled.scale_factor().vertical);
+                    assert!((metrics.bounds.size.y - height as float).abs() < 1e-4);
+                }
+            }
+        }
+    }
 
     #[test]
     fn raster_sizes_are_exact_when_small_then_8_for_each_doubling() {

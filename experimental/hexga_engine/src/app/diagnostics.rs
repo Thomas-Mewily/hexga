@@ -474,6 +474,10 @@ impl FrameCounter {
     const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0, total_frames: 0, second_counts: None, last_draw: DrawStats::ZERO, second_draw: DrawStats::ZERO };
 
     fn draw_begins(&mut self, now: Time) {
+        if self.total_frames == 0 {
+            // The time to start (the window, the gpu, the app...) is not the one of a frame.
+            *self = Self::NEW;
+        }
         self.total_frames += 1;
         let begin = self.draw_begin.replace(now);
         let end = self.draw_end.take();
@@ -737,6 +741,21 @@ mod tests {
         stats.budget = ms(10.0);
         assert!(near(stats.remaining_budget(), 5.0) && (stats.used_coef().value - 0.5).abs() < 1e-3);
         assert!(stats.to_string().starts_with("60 FPS (draw 2.00 ms) | 60 UPS (update 1.00 ms)"));
+    }
+
+    #[test]
+    fn the_start_of_the_app_is_not_in_the_frame_stats() {
+        let mut counter = FrameCounter::NEW;
+        let secs = Time::from_secs;
+        counter.record(EVENT, secs(0.9), secs(0.9));
+        counter.record(ENGINE, secs(1.5), secs(0.6));
+        counter.draw_begins(secs(1.5));
+        counter.record(DRAW, secs(1.5), secs(0.002));
+        assert_eq!(counter.last, None);
+        counter.draw_begins(secs(2.5));
+        counter.record(DRAW, secs(2.5), secs(0.002));
+        let stats = counter.last.expect("a complete second");
+        assert_eq!((stats.fps, stats.event, stats.engine), (1, Time::default(), Time::default()));
     }
 
     #[test]

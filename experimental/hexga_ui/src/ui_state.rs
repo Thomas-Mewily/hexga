@@ -46,8 +46,8 @@ impl UiState {
     }
 
     /// The style: shared, cheap to clone.
-    pub fn style(&self) -> Rc<UiStyle> {
-        self.style.clone().unwrap_or_else(|| Rc::new(UiStyle::DEFAULT))
+    pub fn style(&mut self) -> Rc<UiStyle> {
+        self.style.get_or_insert_with(|| Rc::new(UiStyle::DEFAULT)).clone_handle()
     }
     pub fn style_mut(&mut self) -> &mut UiStyle {
         Rc::make_mut(self.style.get_or_insert_with(|| Rc::new(UiStyle::DEFAULT)))
@@ -57,8 +57,8 @@ impl UiState {
     }
 
     /// The theme: shared, cheap to clone.
-    pub fn theme(&self) -> Rc<dyn UiTheme> {
-        self.theme.clone().unwrap_or_else(|| Rc::new(UiDefaultTheme))
+    pub fn theme(&mut self) -> Rc<dyn UiTheme> {
+        self.theme.get_or_insert_with(|| Rc::new(UiDefaultTheme)).clone_handle()
     }
     pub fn set_theme(&mut self, theme: Rc<dyn UiTheme>) {
         self.theme = Some(theme);
