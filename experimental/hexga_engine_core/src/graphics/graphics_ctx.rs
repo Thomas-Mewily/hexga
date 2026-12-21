@@ -295,6 +295,15 @@ impl Drawer for Graphics {
         self
     }
 }
+impl DrawerText for Graphics {
+    fn text_size(&self, text: &str, size: float) -> Vec2 {
+        self.immediate.text_size(text, size)
+    }
+    fn draw_text(&mut self, text: &str, pos: Vec2, size: float) -> &mut Self {
+        self.immediate.draw_text(text, pos, size);
+        self
+    }
+}
 impl<T> DrawStack<T> for Graphics
 where
     ImmediateRenderBuilder: DrawStack<T>,

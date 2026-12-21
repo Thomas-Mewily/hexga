@@ -1,10 +1,12 @@
-//! The elements of `hexga_ui`, drawn with the `Draw` of `hexga_engine`: buttons, a margin, progress bars, separators, checkboxes,
-//! radios, a list of elements of any size, and a very long list of elements of a fixed size.
+//! The elements of `hexga_ui`, drawn with the `Draw` of `hexga_engine`: texts, buttons, checkboxes, radios, progress bars, a grid,
+//! a resizable area and a popup window.
 //!
 //! - Resize the window: the sizes depend on the monitor, so the elements keep their size on the screen.
-//! - Click the first button: it fills the bar under it.
-//! - Scroll the long list on the right with the mouse wheel: only its visible rows are drawn. Click a row: the bar on top shows
-//!   where it is in the list.
+//! - Hover the buttons: their color follows the cursor, and the second one changes its text.
+//! - Click the first button: the grid gets more buttons, that fade in when they appear.
+//! - "Light" and "Compact" change the style (data): the colors, and the coefficient of the margins.
+//! - Uncheck "Bars": they are not drawn, but their space is kept (`ui_enable`).
+//! - Drag the corner of the area to resize it, open the window and drag its title bar.
 //!
 //! Run with `cargo run -p hexga_ui --example widgets`
 use hexga_engine::prelude::*;
@@ -16,73 +18,104 @@ enum Difficulty {
     Hard,
 }
 
-const ROWS: usize = 10_000;
-
 #[hexga_engine::main]
 async fn main() {
     CurrentWindow.set_title("hexga_ui: widgets".to_string());
     let mut clicks = 0;
-    let (mut sound, mut music) = (true, false);
+    let (mut sound, mut music, mut light, mut compact, mut bars) = (true, false, false, false, true);
     let mut difficulty = Difficulty::Normal;
-    let mut scroll = 0;
-    let mut selected = 0;
+    let mut window_open = true;
 
     loop {
         AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
+        // The style is data: it can change at any moment.
+        ui.ui_style_mut(|style| {
+            style.color = if light { UiPalette::LIGHT } else { UiPalette::DARK };
+            style.margin_coef = if compact { 0.3 } else { 1. };
+        });
+        let background = if light { Color::rgba(0.5, 0.55, 0.6, 1.) } else { Color::rgba(0.004, 0.005, 0.008, 1.) };
+        ui.ui_root().with_color(background).draw();
 
         // The whole screen, split in two columns side by side.
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
         {
             // As wide on every screen, and all the height.
-            let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.3), UiFloat::ZERO), UiSeparatorAxis::Y);
-
-            if left.ui_button().value.is_clicked() {
+            let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.42), UiFloat::ZERO), UiSeparatorAxis::Y);
+            left.ui_title("Widgets");
+            left.ui_add(UiText::caption("Resize the window: the sizes depend on the monitor."));
+            if left.ui_button(format!("Clicked {clicks} times")).is_clicked() {
                 clicks += 1;
             }
             left.ui_add(UiProgressBar::from_range((clicks % 10) as float, 0., 9.));
-            // Smaller: in an empty space of 8 pixels on each side.
-            left.ui_add(UiButton::new().with_margin(UiFloat::pixel(8.)));
-            left.ui_add(UiSeparator::new());
-
-            // Side by side, in a row as high as a checkbox.
-            {
-                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiCheckbox::SIZE.y), UiSeparatorAxis::Opposite);
-                row.ui_checkbox(&mut sound);
-                row.ui_checkbox(&mut music);
+            // Its content changes while it is hot, with more margin around it.
+            left.ui_margin(UiFloat::monitor_min(0.008)).ui_add(UiButton::new(UiText::new("Hover me")).with_hover(UiText::new("Click me!")));
+            if left.ui_button(if window_open { "Close the window" } else { "Open the window" }).is_clicked() {
+                window_open = !window_open;
             }
+            left.ui_separator();
+            // Two columns of checkboxes.
             {
-                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiCheckbox::SIZE.y), UiSeparatorAxis::Opposite);
-                for value in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
-                    row.ui_radio(&mut difficulty, value);
+                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.09)), UiSeparatorAxis::X);
+                {
+                    let mut column = row.ui_container(UiVec::new(UiFloat::monitor_min(0.18), UiFloat::ZERO), UiSeparatorAxis::Y);
+                    column.ui_checkbox(&mut sound, "Sound");
+                    column.ui_checkbox(&mut music, "Music");
+                }
+                let mut column = row.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+                column.ui_checkbox(&mut light, "Light");
+                column.ui_checkbox(&mut compact, "Compact");
+            }
+            left.ui_separator();
+            // Side by side.
+            {
+                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);
+                for (value, name) in [(Difficulty::Easy, "Easy"), (Difficulty::Normal, "Normal"), (Difficulty::Hard, "Hard")] {
+                    row.ui_radio(&mut difficulty, value, name);
                 }
             }
-            left.ui_add(UiSeparator::new());
-
-            // Elements of different sizes, until the panel is full.
-            let bars: Vec<_> = (1..=20)
-                .map(|i| {
-                    let value = i as float / 20.;
-                    UiProgressBar::new(value).with_size(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.005 + 0.02 * value)))
-                })
-                .collect();
-            left.ui_add(UiList::new(bars.iter()));
+            left.ui_add(UiText::caption(format!("Difficulty: {difficulty:?}")));
+            left.ui_separator();
+            left.ui_checkbox(&mut bars, "Bars (their space is kept)");
+            for i in 1..=4 {
+                left.ui_enable(bars, UiProgressBar::new(i as float / 4.));
+            }
+            left.ui_text("After the bars");
         }
         {
-            let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
-            right.ui_add(UiProgressBar::from_range(selected as float, 0., (ROWS - 1) as float));
-            right.ui_add(UiSeparator::new());
+            let mut right = columns.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+            right.ui_title("A grid");
+            {
+                // As many cells in a row as it fits. The new buttons fade in.
+                let cell = UiVec::new(UiFloat::monitor_min(0.11), UiFloat::monitor_min(0.055));
+                let mut grid = right.ui_grid(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.2)), cell);
+                for i in 0..(clicks % 20 + 3) {
+                    grid.ui_button(format!("{i}"));
+                }
+            }
+            right.ui_title("A resizable area");
+            {
+                let min = UiVec::new(UiFloat::monitor_min(0.3), UiFloat::monitor_min(0.12));
+                let max = UiVec::new(UiFloat::monitor_min(0.8), UiFloat::monitor_min(0.4));
+                let mut area = right.ui_area(&UiArea::new(min).with_max(max).resizable());
+                let id = area.id();
+                area.ui_text("Drag the corner to resize me.");
+                let visible = area.ui_visible_time(id);
+                area.ui_add(UiText::caption(format!("Visible for {visible:.1} s")));
+                // The id comes from a hint: it is kept when the elements before it change.
+                area.ui_id("always the same").ui_button("A button with a stable id");
+            }
+        }
+        drop(columns);
 
-            let wheel = Input.mouse_wheel().y;
-            if wheel != 0. {
-                scroll = Ord::clamp(scroll as isize - 3 * wheel.signum() as isize, 0, ROWS as isize - 1) as usize;
-            }
-            // Only the rows that fit are drawn: the others are skipped.
-            let row = UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.03));
-            let rows = UiFixedList::new((0..ROWS).map(|_| UiButton::new()), row).with_first(scroll);
-            if let Some(index) = right.ui_add(rows).value.iter().position(|button| button.value.is_clicked()) {
-                selected = scroll + index;
-            }
+        // Over the rest: drawn last.
+        let window = UiWindow::new(UiText::title("A window")).with_align(UiAlign::BOTTOM_RIGHT);
+        if let Some(mut window) = ui.ui_window(&window, &mut window_open) {
+            window.ui_text("Drag my title bar to move me.");
+            window.ui_checkbox(&mut sound, "Sound");
+            window.ui_checkbox(&mut music, "Music");
+            window.ui_add(UiProgressBar::new(if sound { 0.8 } else { 0.1 }));
         }
     }
 }

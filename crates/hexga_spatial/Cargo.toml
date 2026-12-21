@@ -21,15 +21,15 @@ default = [
 
 rayon = ["dep:rayon", "hexga_math/rayon"]
 
-int_are_8_bits = ["hexga_math/int_are_8_bits"]
-int_are_16_bits = ["hexga_math/int_are_16_bits"]
-int_are_32_bits = ["hexga_math/int_are_32_bits"]
-int_are_64_bits = ["hexga_math/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits"]
+int_are_8_bits = ["hexga_utils/int_are_8_bits", "hexga_math/int_are_8_bits"]
+int_are_16_bits = ["hexga_utils/int_are_16_bits", "hexga_math/int_are_16_bits"]
+int_are_32_bits = ["hexga_utils/int_are_32_bits", "hexga_math/int_are_32_bits"]
+int_are_64_bits = ["hexga_utils/int_are_64_bits", "hexga_math/int_are_64_bits"]
+int_are_size_bits = ["hexga_utils/int_are_size_bits", "hexga_math/int_are_size_bits"]
 
-float_are_32_bits = ["hexga_math/float_are_32_bits"]
-float_are_64_bits = ["hexga_math/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits"]
+float_are_32_bits = ["hexga_utils/float_are_32_bits", "hexga_math/float_are_32_bits"]
+float_are_64_bits = ["hexga_utils/float_are_64_bits", "hexga_math/float_are_64_bits"]
+float_are_size_bits = ["hexga_utils/float_are_size_bits", "hexga_math/float_are_size_bits"]
 
 serde = ["dep:serde",
     "hexga_core/serde",

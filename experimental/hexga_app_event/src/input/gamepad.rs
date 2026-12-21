@@ -1,4 +1,4 @@
-//! Gamepads, read with gilrs (feature `gamepad`).
+//! Gamepads (feature `gamepad`). They are read by `hexga_event_loop`, with gilrs: the conversions from gilrs are behind the feature `gilrs`.
 //!
 //! The gamepad events are [`AppEventAction::Gamepad`]. The state is in [`InputState`]:
 //! [`ButtonInput<GamepadButton>`] reads the buttons of every gamepad (a button is down when it is down on any gamepad),
@@ -469,67 +469,14 @@ impl InputState {
     }
 }
 
-// gilrs: on the web, it reads the Gamepad API of the browser.
-
-#[cfg(feature = "gamepad")]
-pub(crate) struct InternalGamepads(gilrs::Gilrs);
-
-#[cfg(feature = "gamepad")]
-impl InternalGamepads {
-    /// `None` if gilrs can't start: the app runs without gamepads.
-    pub(crate) fn new() -> Option<Self> {
-        match gilrs::Gilrs::new() {
-            Ok(gilrs) => Some(Self(gilrs)),
-            Err(err) => {
-                warn!("gamepads disabled, gilrs can't start: {err:?}");
-                None
-            }
-        }
-    }
-
-    /// Appends the events received since the last poll to `events`. It isn't cleared first.
-    pub(crate) fn poll_in(&mut self, events: &mut Vec<GamepadEvent>) {
-        while let Some(event) = self.0.next_event() {
-            events.extend(GamepadEvent::from_gilrs(event));
-        }
-    }
-}
-
-#[cfg(feature = "gamepad")]
-impl GamepadEvent {
-    fn from_gilrs(event: gilrs::Event) -> Option<Self> {
-        let id = GamepadID::from(event.id);
-        let kind = match event.event {
-            gilrs::EventType::Connected => GamepadEventKind::Connected,
-            gilrs::EventType::Disconnected => GamepadEventKind::Disconnected,
-            gilrs::EventType::ButtonPressed(button, _) => GamepadEventKind::Button(GamepadButtonEvent {
-                button: button.into(),
-                state: ButtonState::Down,
-                repeat: ButtonRepeat::NotRepeated,
-            }),
-            gilrs::EventType::ButtonReleased(button, _) => GamepadEventKind::Button(GamepadButtonEvent {
-                button: button.into(),
-                state: ButtonState::Up,
-                repeat: ButtonRepeat::NotRepeated,
-            }),
-            gilrs::EventType::AxisChanged(axis, value, _) => {
-                GamepadEventKind::Axis(GamepadAxisEvent { axis: axis.into(), value: value as float })
-            }
-            // Analog button values and force feedback are not used: the axes and the press/release are enough.
-            _ => return None,
-        };
-        Some(Self { id, kind })
-    }
-}
-
-#[cfg(feature = "gamepad")]
+#[cfg(feature = "gilrs")]
 impl From<gilrs::GamepadId> for GamepadID {
     fn from(id: gilrs::GamepadId) -> Self {
         Self(usize::from(id))
     }
 }
 
-#[cfg(feature = "gamepad")]
+#[cfg(feature = "gilrs")]
 impl From<gilrs::Button> for GamepadButton {
     fn from(button: gilrs::Button) -> Self {
         use gilrs::Button as B;
@@ -558,7 +505,7 @@ impl From<gilrs::Button> for GamepadButton {
     }
 }
 
-#[cfg(feature = "gamepad")]
+#[cfg(feature = "gilrs")]
 impl From<gilrs::Axis> for GamepadAxis {
     fn from(axis: gilrs::Axis) -> Self {
         use gilrs::Axis as A;

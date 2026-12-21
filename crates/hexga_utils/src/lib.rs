@@ -22,6 +22,7 @@ pub mod dirty;
 pub mod evolution;
 pub use hexga_core::intern;
 pub mod lazy;
+pub mod focus;
 //pub mod interned_map;
 //pub mod owned_slice;
 //pub mod factorized;
@@ -43,6 +44,7 @@ pub mod prelude {
     pub use super::evolution::prelude::*;
     pub use super::intern::prelude::*;
     pub use super::lazy::prelude::*;
+    pub use super::focus::prelude::*;
     //pub use super::interned_map::prelude;
 }
 

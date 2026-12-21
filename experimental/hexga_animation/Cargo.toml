@@ -21,15 +21,15 @@ default = [
 # Load `.aseprite` / `.ase` files (with the `asefile` crate).
 aseprite = ["dep:asefile"]
 
-int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_easing/int_are_8_bits", "hexga_animation_core/int_are_8_bits", "hexga_calendar/int_are_8_bits", "hexga_asset/int_are_8_bits"]
-int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_easing/int_are_16_bits", "hexga_animation_core/int_are_16_bits", "hexga_calendar/int_are_16_bits", "hexga_asset/int_are_16_bits"]
-int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_easing/int_are_32_bits", "hexga_animation_core/int_are_32_bits", "hexga_calendar/int_are_32_bits", "hexga_asset/int_are_32_bits"]
-int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_easing/int_are_64_bits", "hexga_animation_core/int_are_64_bits", "hexga_calendar/int_are_64_bits", "hexga_asset/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_easing/int_are_size_bits", "hexga_animation_core/int_are_size_bits", "hexga_calendar/int_are_size_bits", "hexga_asset/int_are_size_bits"]
+int_are_8_bits    = ["hexga_utils/int_are_8_bits", "hexga_math/int_are_8_bits", "hexga_spatial/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_easing/int_are_8_bits", "hexga_animation_core/int_are_8_bits", "hexga_calendar/int_are_8_bits", "hexga_asset/int_are_8_bits"]
+int_are_16_bits   = ["hexga_utils/int_are_16_bits", "hexga_math/int_are_16_bits", "hexga_spatial/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_easing/int_are_16_bits", "hexga_animation_core/int_are_16_bits", "hexga_calendar/int_are_16_bits", "hexga_asset/int_are_16_bits"]
+int_are_32_bits   = ["hexga_utils/int_are_32_bits", "hexga_math/int_are_32_bits", "hexga_spatial/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_easing/int_are_32_bits", "hexga_animation_core/int_are_32_bits", "hexga_calendar/int_are_32_bits", "hexga_asset/int_are_32_bits"]
+int_are_64_bits   = ["hexga_utils/int_are_64_bits", "hexga_math/int_are_64_bits", "hexga_spatial/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_easing/int_are_64_bits", "hexga_animation_core/int_are_64_bits", "hexga_calendar/int_are_64_bits", "hexga_asset/int_are_64_bits"]
+int_are_size_bits = ["hexga_utils/int_are_size_bits", "hexga_math/int_are_size_bits", "hexga_spatial/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_easing/int_are_size_bits", "hexga_animation_core/int_are_size_bits", "hexga_calendar/int_are_size_bits", "hexga_asset/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_easing/float_are_32_bits", "hexga_animation_core/float_are_32_bits", "hexga_calendar/float_are_32_bits", "hexga_asset/float_are_32_bits"]
-float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_easing/float_are_64_bits", "hexga_animation_core/float_are_64_bits", "hexga_calendar/float_are_64_bits", "hexga_asset/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_easing/float_are_size_bits", "hexga_animation_core/float_are_size_bits", "hexga_calendar/float_are_size_bits", "hexga_asset/float_are_size_bits"]
+float_are_32_bits   = ["hexga_utils/float_are_32_bits", "hexga_math/float_are_32_bits", "hexga_spatial/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_easing/float_are_32_bits", "hexga_animation_core/float_are_32_bits", "hexga_calendar/float_are_32_bits", "hexga_asset/float_are_32_bits"]
+float_are_64_bits   = ["hexga_utils/float_are_64_bits", "hexga_math/float_are_64_bits", "hexga_spatial/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_easing/float_are_64_bits", "hexga_animation_core/float_are_64_bits", "hexga_calendar/float_are_64_bits", "hexga_asset/float_are_64_bits"]
+float_are_size_bits = ["hexga_utils/float_are_size_bits", "hexga_math/float_are_size_bits", "hexga_spatial/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_easing/float_are_size_bits", "hexga_animation_core/float_are_size_bits", "hexga_calendar/float_are_size_bits", "hexga_asset/float_are_size_bits"]
 
 serde = ["dep:serde",
     "hexga_animation_core/serde",

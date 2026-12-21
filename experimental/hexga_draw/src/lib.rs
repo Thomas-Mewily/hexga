@@ -29,6 +29,11 @@ pub trait Drawable<D> {
 pub trait DrawableInRect<D> {
     fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut D);
 }
+impl<D, T: DrawableInRect<D> + ?Sized> DrawableInRect<D> for &T {
+    fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut D) {
+        T::draw_in_rect_in(self, rect, drawer)
+    }
+}
 
 mod drawer;
 pub use drawer::*;
@@ -44,6 +49,9 @@ pub use shape::*;
 
 pub mod ui;
 pub use ui::*;
+
+mod text;
+pub use text::*;
 
 mod drawable;
 
@@ -65,6 +73,6 @@ pub mod traits {
         DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawPolygonExt, DrawQuadExt, DrawShape, DrawStack, DrawState, DrawTriangleExt, Drawable, DrawableInRect, Drawer, DrawerCore, DrawerGet, DrawerSet, DrawerMesh, DrawerStack, DrawerState, IntoDrawTexture, TexturedMeshExtend, Outline,
         StackState,
         geometry::mesh::{MeshExtend, MeshExtendTriangle},
-        state::style::traits::*, state::viewport::traits::*, state::scissor::traits::*, ui::traits::*,
+        state::style::traits::*, state::viewport::traits::*, state::scissor::traits::*, ui::traits::*, text::traits::*,
     };
 }

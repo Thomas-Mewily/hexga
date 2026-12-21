@@ -1,6 +1,6 @@
 use super::*;
 
-/// A line across the container: thin along its axis, and as long as its other side.
+/// A line across the container: thin along its axis, and as long as its other side ([`UiTheme::separator`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UiSeparator {
@@ -19,20 +19,19 @@ impl UiSeparator {
 impl<D: UiDrawer> Drawable<D> for UiSeparator {
     type Output = UiOutput;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
-        let style = ui.ui_style();
-        let thickness = ui.ui_world(&self.thickness.unwrap_or(style.line));
-        let size = match ui.ui_axis() {
-            UiAxis::X => vec2(thickness, 0.),
-            UiAxis::Y => vec2(0., thickness),
-        };
-        let rect = ui.ui_alloc_world(size);
-        ui.ui_fill(&rect, style.idle);
-        UiOutput::new((), rect)
+        let size = self.ui_size(ui);
+        let alloc = ui.ui_alloc(size);
+        if alloc.is_visible() {
+            let mut clip = ui.ui_clip(alloc.clip);
+            clip.ui_paint(|theme, painter, style| theme.separator(painter, style, alloc.rect));
+        }
+        UiOutput::new((), alloc.id, alloc.rect)
     }
 }
 impl<D: UiDrawer> UiElement<D> for UiSeparator {
-    /// Its thickness on both sides: it takes all the other side of its container when drawn.
-    fn ui_size_hint(&self) -> UiVec {
-        UiVec::splat(self.thickness.unwrap_or(UiStyle::DEFAULT.line))
+    /// Its thickness along the axis of the container, and all its other side.
+    fn ui_size(&self, ui: &mut D) -> UiVec {
+        let thickness = self.thickness.unwrap_or_else(|| ui.ui_style().line);
+        ui.ui_axis().vector(thickness, UiFloat::ZERO)
     }
 }

@@ -15,22 +15,24 @@ categories = ["rust-patterns"]
 [features]
 default = ["serde", "int_are_32_bits", "float_are_32_bits"]
 
-int_are_8_bits    = ["hexga_time/int_are_8_bits"]
-int_are_16_bits   = ["hexga_time/int_are_16_bits"]
-int_are_32_bits   = ["hexga_time/int_are_32_bits"]
-int_are_64_bits   = ["hexga_time/int_are_64_bits"]
-int_are_size_bits = ["hexga_time/int_are_size_bits"]
+int_are_8_bits    = ["hexga_time/int_are_8_bits", "hexga_math/int_are_8_bits"]
+int_are_16_bits   = ["hexga_time/int_are_16_bits", "hexga_math/int_are_16_bits"]
+int_are_32_bits   = ["hexga_time/int_are_32_bits", "hexga_math/int_are_32_bits"]
+int_are_64_bits   = ["hexga_time/int_are_64_bits", "hexga_math/int_are_64_bits"]
+int_are_size_bits = ["hexga_time/int_are_size_bits", "hexga_math/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_time/float_are_32_bits"]
-float_are_64_bits   = ["hexga_time/float_are_64_bits"]
-float_are_size_bits = ["hexga_time/float_are_size_bits"]
+float_are_32_bits   = ["hexga_time/float_are_32_bits", "hexga_math/float_are_32_bits"]
+float_are_64_bits   = ["hexga_time/float_are_64_bits", "hexga_math/float_are_64_bits"]
+float_are_size_bits = ["hexga_time/float_are_size_bits", "hexga_math/float_are_size_bits"]
 
-serde   = ["dep:serde", "hexga_encoding/serde"]
-serde_rc = ["serde/rc"]
+serde   = ["dep:serde", "hexga_encoding/serde", "hexga_math/serde"]
+serde_rc = ["serde/rc", "hexga_math/serde_rc"]
 
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
 hexga_time.workspace = true
+# The rectangles of `focus`.
+hexga_math.workspace = true
 hexga_event.workspace = true
 hexga_encoding.workspace = true
 

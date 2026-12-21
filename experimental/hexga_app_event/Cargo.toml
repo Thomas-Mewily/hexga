@@ -1,0 +1,54 @@
+[package]
+name = "hexga_app_event"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+description = "The events of an app (keys, mouse, touches, gamepads, window...) as plain data, and the input state made from them"
+keywords = ["event", "input", "keyboard", "mouse", "gamepad"]
+categories = ["game-development"]
+
+[features]
+default = [
+            "int_are_32_bits", "float_are_32_bits",
+            "serde", "serde_rc", "gamepad"
+          ]
+
+int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_utils/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_utils/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_utils/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_utils/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_utils/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_utils/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_utils/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_utils/float_are_size_bits"]
+
+serde = ["dep:serde", "hexga_core/serde", "hexga_utils/serde", "hexga_math/serde", "hexga_bit_flags/serde", "smol_str/serde", "winit?/serde"]
+serde_rc = ["serde/rc", "hexga_core/serde_rc", "hexga_utils/serde_rc", "hexga_math/serde_rc"]
+
+# The events and the state of the gamepads: `AppEventAction::Gamepad`.
+gamepad = []
+
+# The conversions from the events of winit (the keys...).
+winit = ["dep:winit"]
+# The conversions from the gamepad events of gilrs.
+gilrs = ["dep:gilrs", "gamepad"]
+
+[dependencies]
+hexga_core = { workspace = true, features = ["std"] }
+hexga_bit_flags.workspace = true
+hexga_bit_set.workspace = true
+hexga_math.workspace = true
+hexga_utils.workspace = true
+hexga_event.workspace = true
+
+serde = { version = "1.0.0", features = ["derive"], optional = true }
+# The text of a key: the type of winit.
+smol_str = "0.2.2"
+winit = { version = "0.30.11", optional = true }
+gilrs = { version = "0.11.2", optional = true }

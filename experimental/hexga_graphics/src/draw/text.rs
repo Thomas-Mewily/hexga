@@ -92,6 +92,19 @@ where
     }
 }
 
+/// The size of `text` with the current font of `drawer`, a line being `size` high: the width of its widest line, and the height
+/// of all its lines. For [`DrawerText::text_size`].
+pub fn text_size<D: GraphicsDrawer + ?Sized>(drawer: &D, text: &str, size: float) -> Vec2 {
+    drawer.font().measure_text(text.chars(), size).size
+}
+
+/// Draws `text` with the current font and color of `drawer`, a line being `size` high, the top left corner of its first line at
+/// `pos`. For [`DrawerText::draw_text`].
+pub fn draw_text<D: GraphicsDrawer>(drawer: &mut D, text: &str, pos: Vec2, size: float) {
+    let ascent = drawer.font().font_metrics(size).ascent;
+    DrawText::new(text, vec2(pos.x, pos.y - ascent), size).draw_in(drawer);
+}
+
 /// Draws a [`DrawText`] with any [`GraphicsDrawer`]: `Draw.text(DrawText::new(...))`.
 pub trait DrawTextExt: GraphicsDrawer + Sized {
     fn text<T>(&mut self, text: DrawText<T>)

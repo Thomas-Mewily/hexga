@@ -26,15 +26,15 @@ fs_backup_corrupted = []
 # The assets and files don't resolve their path by default (see `RESOLVE`). Without this feature, they do: the missing extension is added
 io_no_resolve = []
 
-int_are_8_bits    = ["hexga_time/int_are_8_bits"]
-int_are_16_bits   = ["hexga_time/int_are_16_bits"]
-int_are_32_bits   = ["hexga_time/int_are_32_bits"]
-int_are_64_bits   = ["hexga_time/int_are_64_bits"]
-int_are_size_bits = ["hexga_time/int_are_size_bits"]
+int_are_8_bits    = ["hexga_utils/int_are_8_bits", "hexga_time/int_are_8_bits"]
+int_are_16_bits   = ["hexga_utils/int_are_16_bits", "hexga_time/int_are_16_bits"]
+int_are_32_bits   = ["hexga_utils/int_are_32_bits", "hexga_time/int_are_32_bits"]
+int_are_64_bits   = ["hexga_utils/int_are_64_bits", "hexga_time/int_are_64_bits"]
+int_are_size_bits = ["hexga_utils/int_are_size_bits", "hexga_time/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_time/float_are_32_bits"]
-float_are_64_bits   = ["hexga_time/float_are_64_bits"]
-float_are_size_bits = ["hexga_time/float_are_size_bits"]
+float_are_32_bits   = ["hexga_utils/float_are_32_bits", "hexga_time/float_are_32_bits"]
+float_are_64_bits   = ["hexga_utils/float_are_64_bits", "hexga_time/float_are_64_bits"]
+float_are_size_bits = ["hexga_utils/float_are_size_bits", "hexga_time/float_are_size_bits"]
 
 serde = ["dep:serde", "hexga_io/serde", "hexga_encoding/serde", "hexga_core/serde", "hexga_utils/serde"]
 serde_rc = ["serde/rc",  "hexga_io/serde_rc", "hexga_encoding/serde_rc", "hexga_core/serde_rc", "hexga_utils/serde_rc"]

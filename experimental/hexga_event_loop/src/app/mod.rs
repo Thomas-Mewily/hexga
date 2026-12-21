@@ -6,11 +6,11 @@ pub use app::*;
 mod runner;
 pub use runner::*;
 
-mod event;
-pub use event::*;
+pub use hexga_app_event::app::*;
 
-mod theme;
-pub use theme::*;
+/// An event that can be sent from any thread (see [`AppSendEvent`]).
+pub trait AsyncEvent: Async {}
+impl<E> AsyncEvent for E where E: Async {}
 
 mod event_loop;
 pub use event_loop::*;
@@ -31,9 +31,8 @@ pub mod experimental {
 pub mod prelude {
     pub use super::app::{EventLoop, AppEventLoopPlatform};
     pub use super::EventResult;
-    pub use super::event::{ActionEvent, AppEvent, AppEventAction, AppEventCustom, AppFlow, ClipboardEvent, FileEvent, ProfilerEvent};
+    pub use hexga_app_event::app::prelude::*;
     pub use super::runner::{AppControlFlow, AppShortcut, EventLoopParam, UpdateRate};
-    pub use super::theme::AppTheme;
     pub use super::{AppError, AppResult};
     //pub use super::{HasMutWindow,HasMutKeyboard,HasMutClipboard,HasMutGraphics};
     //pub(crate) use super::{AppDefaultUserEventInner};
@@ -44,7 +43,7 @@ pub mod prelude {
 pub mod traits {
     pub use super::app::AppSendEvent;
     pub use hexga_event::traits::*;
-    pub use super::event::AsyncEvent;
+    pub use super::AsyncEvent;
     pub use super::runner::{AppRunRaw, WithAppParam, WithAppShortcut};
 }
 

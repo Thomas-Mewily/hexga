@@ -6,9 +6,13 @@ pub mod prelude {
 }
 pub mod traits {}
 
+#[cfg(feature = "winit")]
 pub(crate) type WinitKeyCode = winit::keyboard::KeyCode;
+#[cfg(feature = "winit")]
 pub(crate) type WinitKeyLocation = winit::keyboard::KeyLocation;
+#[cfg(feature = "winit")]
 pub(crate) type WinitKeyPhysical = winit::keyboard::PhysicalKey;
+#[cfg(feature = "winit")]
 pub(crate) type WinitKeyNativeCode = winit::keyboard::NativeKeyCode;
 
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
@@ -509,6 +513,7 @@ impl KeyCode {
     }
 }
 
+#[cfg(feature = "winit")]
 impl From<WinitKeyNativeCode> for KeyCodeNative {
     fn from(value: WinitKeyNativeCode) -> Self {
         match value {
@@ -520,12 +525,14 @@ impl From<WinitKeyNativeCode> for KeyCodeNative {
         }
     }
 }
+#[cfg(feature = "winit")]
 impl From<WinitKeyNativeCode> for KeyCode {
     fn from(value: WinitKeyNativeCode) -> Self {
         KeyCode::Unknow(value.into())
     }
 }
 
+#[cfg(feature = "winit")]
 impl From<WinitKeyPhysical> for KeyCode {
     fn from(value: WinitKeyPhysical) -> Self {
         match value {
@@ -535,6 +542,7 @@ impl From<WinitKeyPhysical> for KeyCode {
     }
 }
 
+#[cfg(feature = "winit")]
 impl From<WinitKeyCode> for KeyCode {
     fn from(value: WinitKeyCode) -> Self {
         match value {
@@ -828,6 +836,7 @@ pub enum KeyLocation {
     Numpad,
 }
 
+#[cfg(feature = "winit")]
 impl From<WinitKeyLocation> for KeyLocation {
     fn from(value: WinitKeyLocation) -> Self {
         match value {

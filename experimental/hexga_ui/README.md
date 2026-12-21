@@ -12,22 +12,36 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
   and the viewport. Ex: a text as big on every screen whatever the size of the window, a margin of 8 pixels, a panel of a third of the
   window. `UiVec` and `UiRect` are the same in two dimensions. They are converted with a `UiResolution` (`GetUiResolution`).
 - **`UiDrawer`**: a drawer that lays out the ui (ex: `Draw` in `hexga_engine`). The elements of a container follow each other
-  along its axis (`UiSeparatorAxis`), or are placed by hand with `ui_set_next`. It also knows the input (`UiInput`).
-- **Elements** (`UiElement`): `UiButton`, `UiCheckbox`, `UiRadio`, `UiProgressBar`, `UiSeparator`, `UiMargin` (`with_margin`),
-  `UiList` (elements of any size) and `UiFixedList` (elements of a fixed size: only the visible ones are drawn). Each one gives a
-  `UiOutput`.
+  along its axis (`UiSeparatorAxis`), or fill the cells of a grid. What is asked for the next element only: its place
+  (`ui_set_next`), its size, its margin (`ui_margin`), its alignment, its id (`ui_id("settings")`). Each element is clipped to
+  its space with the scissor.
+- **The input comes from the events**: the drawer is an `EventHandler<AppEventAction>` (`hexga_app_event`). It consumes the mouse
+  and the touches over the ui drawn last: a click on a button isn't for the game behind it. One element is hot (under the
+  cursor), one is active (held down).
+- **The back end and the front end are apart**: the elements only hold what to show (a text, if a box is checked...). How they
+  look is the `UiStyle` (data: the colors, the sizes of the texts, the margins, the speed of the animations...) and the
+  `UiTheme` (code: how a button or a checkbox is drawn). Both can be changed at any moment (`ui_style_mut`, `ui_set_theme`).
+  The margin of an element is `style.margin * margin_coef + the margin asked for it`.
+- **The memory**: since when an element is visible (to fade it in), the scrolls (`ui_scroll`, `ui_set_scroll`), the sizes of the
+  areas and the places of the windows.
+- **Elements** (`UiElement`): `UiText`, `UiImage`, `UiButton` (with any content: a text, an image...), `UiCheckbox`, `UiRadio`,
+  `UiProgressBar`, `UiSeparator`, `UiList`, `UiScrollList` (only the visible elements are made: a million is fine), `UiArea`
+  (resizable), `UiWindow` (a popup that can be moved and closed). `UiAreaPressable` and `UiAreaToggle` are the invisible parts
+  that read the input. `ui_enable(false, element)` keeps the space of an element without drawing it. Each one gives a `UiOutput`.
 
 ```ignore
 let ui = &mut Draw;
 let mut panel = ui.ui_panel(UiVec::new(UiFloat::monitor_min(0.3), UiFloat::ZERO), UiSeparatorAxis::Y);
-if panel.ui_button().value.is_clicked() {
-    clicks += 1;
+panel.ui_title("Settings");
+if panel.ui_button("Play").is_clicked() {
+    play();
 }
-panel.ui_checkbox(&mut sound);
+panel.ui_checkbox(&mut sound, "Sound");
 panel.ui_add(UiProgressBar::new(0.7));
 ```
 
-See the `widgets` example: `cargo run -p hexga_ui --example widgets`.
+See the examples: `widgets`, `scroll` (a million elements) and `glass_theme` (a custom theme of frosted glass):
+`cargo run -p hexga_ui --example widgets`.
 
 ```rust
 use hexga_ui::prelude::*;

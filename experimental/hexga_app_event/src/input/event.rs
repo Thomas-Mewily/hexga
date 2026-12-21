@@ -222,7 +222,7 @@ pub struct KeyEvent {
     pub text: Option<KeyText>,
 }
 
-pub type KeyText = winit::keyboard::SmolStr;
+pub type KeyText = smol_str::SmolStr;
 
 impl Has<KeyState> for KeyEvent {
     fn retrieve(&self) -> KeyState {
@@ -245,6 +245,7 @@ impl Has<KeyModifiersFlags> for KeyEvent {
     }
 }
 
+#[cfg(feature = "winit")]
 impl From<winit::event::KeyEvent> for KeyEvent {
     fn from(event: winit::event::KeyEvent) -> Self {
         let code = KeyCode::from(event.physical_key);

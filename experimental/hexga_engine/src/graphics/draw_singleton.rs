@@ -105,6 +105,17 @@ impl Drawer for Draw {
         self
     }
 }
+impl DrawerText for Draw {
+    fn text_size(&self, text: &str, size: float) -> Vec2 {
+        Self::with(|g| g.text_size(text, size))
+    }
+    fn draw_text(&mut self, text: &str, pos: Vec2, size: float) -> &mut Self {
+        Self::with(|g| {
+            g.draw_text(text, pos, size);
+        });
+        self
+    }
+}
 impl<T> DrawStack<T> for Draw
 where
     Graphics: DrawStack<T>,

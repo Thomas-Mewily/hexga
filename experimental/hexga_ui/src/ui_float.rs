@@ -109,6 +109,17 @@ impl_unit!(
     viewport_max
 );
 
+impl<T: Zero + Copy> UiFloat<T> {
+    /// Only these lengths in the current world, on each axis.
+    pub fn value_vec(value: Vector2<T>) -> UiVecOf<T> {
+        Vector2::new(Self::value(value.x), Self::value(value.y))
+    }
+    /// Only these numbers of pixels, on each axis.
+    pub fn pixel_vec(pixel: Vector2<T>) -> UiVecOf<T> {
+        Vector2::new(Self::pixel(pixel.x), Self::pixel(pixel.y))
+    }
+}
+
 impl<T: Zero> Zero for UiFloat<T> {
     const ZERO: Self = Self {
         pixel: T::ZERO,

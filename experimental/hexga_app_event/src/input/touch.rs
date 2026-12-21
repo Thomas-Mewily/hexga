@@ -10,8 +10,8 @@ pub mod traits {
 
 /// Represents a touch event
 ///
-/// Every time the user touches the screen, a new [`TouchPhase::Started`] event with an unique
-/// identifier for the finger is generated. When the finger is lifted, an [`TouchPhase::Ended`]
+/// Every time the user touches the screen, a new [`TouchPhase::Begin`] event with an unique
+/// identifier for the finger is generated. When the finger is lifted, an [`TouchPhase::End`]
 /// event is generated with the same finger id.
 ///
 /// After a `Started` event has been emitted, there may be zero or more `Move`
@@ -21,7 +21,7 @@ pub mod traits {
 /// should assume that a new `Started` event received with the same id has nothing
 /// to do with the old finger and is a new finger.
 ///
-/// A [`TouchPhase::Cancelled`] event is emitted when the system has canceled tracking this
+/// A [`TouchPhase::Cancel`] event is emitted when the system has canceled tracking this
 /// touch, such as when the window loses focus, or on iOS if the user moves the
 /// device against their face.
 ///

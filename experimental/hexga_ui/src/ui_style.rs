@@ -1,0 +1,267 @@
+//! [`UiStyle`]: the front end of the ui, as data. How it looks: the colors, the sizes, the margins, the speed of the animations...
+use super::*;
+
+/// The front end of the ui, as data: how it looks (the colors, the sizes of the texts and of the elements, the margins, the
+/// speed of the animations...). It is read by the [`UiTheme`], which draws the elements with it.
+///
+/// The elements only hold their back end (the text to show, if a checkbox is checked...): everything else comes from here. Change
+/// it with [`UiDrawer::ui_style_mut`]:
+///
+/// ```ignore
+/// Draw.ui_style_mut(|style| {
+///     style.margin = UiVec::splat(UiFloat::pixel(6.));
+///     style.color.accent = Color::rgba(1., 0.3, 0.05, 1.);
+/// });
+/// ```
+///
+/// The sizes depend on the monitor by default: the ui is as big on every screen, whatever the size of the window.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiStyle {
+    pub color: UiPalette,
+    pub text: UiTextStyle,
+    /// The margin made for each element, on each side of it: around a button, a text... Two elements are `2 * margin` apart.
+    ///
+    /// The margin of an element is `margin * margin_coef + the margin asked for it` (see [`UiDrawer::ui_margin`]).
+    pub margin: UiVec,
+    /// Multiplies [`Self::margin`]: `0` removes the made margins. Changed for the next element only with
+    /// [`UiDrawer::ui_set_margin_coef`].
+    pub margin_coef: float,
+    /// Between the edge of a panel or of a window, and its elements.
+    pub padding: UiFloat,
+    /// The thickness of a line: a separator, an outline.
+    pub line: UiFloat,
+    /// The time an element takes to appear, in seconds: it fades in. `0`: no animation.
+    pub fade_in: float,
+    /// How fast the color of an element follows the cursor, in seconds: the hot color comes in this time.
+    pub hover_time: float,
+    pub button: UiButtonStyle,
+    /// The checkboxes and the radios.
+    pub toggle: UiToggleStyle,
+    pub progress_bar: UiProgressBarStyle,
+    pub scroll: UiScrollStyle,
+    pub window: UiWindowStyle,
+    pub area: UiAreaStyle,
+}
+
+impl UiStyle {
+    /// Dark, with a blue accent.
+    pub const DEFAULT: Self = Self {
+        color: UiPalette::DARK,
+        text: UiTextStyle::DEFAULT,
+        margin: UiVec::new(UiFloat::monitor_min(0.004), UiFloat::monitor_min(0.004)),
+        margin_coef: 1.,
+        padding: UiFloat::monitor_min(0.01),
+        line: UiFloat::monitor_min(0.002),
+        fade_in: 0.25,
+        hover_time: 0.08,
+        button: UiButtonStyle::DEFAULT,
+        toggle: UiToggleStyle::DEFAULT,
+        progress_bar: UiProgressBarStyle::DEFAULT,
+        scroll: UiScrollStyle::DEFAULT,
+        window: UiWindowStyle::DEFAULT,
+        area: UiAreaStyle::DEFAULT,
+    };
+    /// [`Self::DEFAULT`] with the light colors.
+    pub const LIGHT: Self = Self { color: UiPalette::LIGHT, ..Self::DEFAULT };
+}
+impl Default for UiStyle {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// The colors of a [`UiStyle`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiPalette {
+    /// Behind the elements: a panel, a window.
+    pub background: Color,
+    /// An element that does nothing: a button, the box of a checkbox, the track of a bar...
+    pub surface: Color,
+    /// The hot element: under the cursor.
+    pub hot: Color,
+    /// The active element: held down.
+    pub active: Color,
+    /// What is checked, selected or filled.
+    pub accent: Color,
+    pub text: Color,
+    /// A text less important: a caption.
+    pub text_dim: Color,
+    /// An outline: around a window.
+    pub border: Color,
+}
+impl UiPalette {
+    /// The colors are linear: they look lighter on the screen.
+    pub const DARK: Self = Self {
+        background: Color::rgba(0.012, 0.014, 0.02, 1.),
+        surface: Color::rgba(0.045, 0.05, 0.065, 1.),
+        hot: Color::rgba(0.1, 0.11, 0.14, 1.),
+        active: Color::rgba(0.025, 0.028, 0.036, 1.),
+        accent: Color::rgba(0.05, 0.3, 1., 1.),
+        text: Color::rgba(0.9, 0.92, 0.95, 1.),
+        text_dim: Color::rgba(0.35, 0.37, 0.42, 1.),
+        border: Color::rgba(0.15, 0.17, 0.22, 1.),
+    };
+    pub const LIGHT: Self = Self {
+        background: Color::rgba(0.8, 0.82, 0.86, 1.),
+        surface: Color::rgba(0.62, 0.65, 0.7, 1.),
+        hot: Color::rgba(0.5, 0.53, 0.6, 1.),
+        active: Color::rgba(0.4, 0.42, 0.48, 1.),
+        accent: Color::rgba(0.02, 0.2, 0.8, 1.),
+        text: Color::rgba(0.01, 0.01, 0.015, 1.),
+        text_dim: Color::rgba(0.15, 0.16, 0.2, 1.),
+        border: Color::rgba(0.3, 0.32, 0.38, 1.),
+    };
+}
+
+/// What a text is: the back end chooses it, the [`UiTextStyle`] gives its size.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum UiTextKind {
+    /// Most texts: a label, the text of a button.
+    #[default]
+    Body,
+    /// Above the others: the title of a window, of a part.
+    Title,
+    /// Less important: a hint, a number.
+    Caption,
+}
+
+/// The texts of a [`UiStyle`]: the height of a line of each [`UiTextKind`].
+///
+/// They depend on the monitor: a text is as readable on every screen, whatever the size of the window or of the viewport.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiTextStyle {
+    pub body: UiFloat,
+    pub title: UiFloat,
+    pub caption: UiFloat,
+}
+impl UiTextStyle {
+    pub const DEFAULT: Self = Self { body: UiFloat::monitor_min(0.022), title: UiFloat::monitor_min(0.03), caption: UiFloat::monitor_min(0.017) };
+    /// The height of a line of this kind.
+    pub const fn size(&self, kind: UiTextKind) -> UiFloat {
+        match kind {
+            UiTextKind::Body => self.body,
+            UiTextKind::Title => self.title,
+            UiTextKind::Caption => self.caption,
+        }
+    }
+}
+
+/// The buttons of a [`UiStyle`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiButtonStyle {
+    /// The smallest size of a button: bigger when its content is bigger. A side of `0` takes all the remaining space on this side.
+    pub size: UiVec,
+    /// Between the edge of a button and its content.
+    pub padding: UiVec,
+    /// Where its content goes in it.
+    pub align: UiAlign,
+}
+impl UiButtonStyle {
+    pub const DEFAULT: Self = Self {
+        size: UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.04)),
+        padding: UiVec::new(UiFloat::monitor_min(0.01), UiFloat::monitor_min(0.006)),
+        align: UiAlign::CENTER,
+    };
+}
+
+/// The checkboxes and the radios of a [`UiStyle`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiToggleStyle {
+    /// The side of the box of a checkbox, of the circle of a radio.
+    pub size: UiFloat,
+    /// The part of the box filled by the mark when it is checked, from `0` to `1`.
+    pub mark: float,
+    /// Between the box and the label.
+    pub gap: UiFloat,
+}
+impl UiToggleStyle {
+    pub const DEFAULT: Self = Self { size: UiFloat::monitor_min(0.03), mark: 0.55, gap: UiFloat::monitor_min(0.008) };
+}
+
+/// The progress bars of a [`UiStyle`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiProgressBarStyle {
+    /// A side of `0` takes all the remaining space on this side.
+    pub size: UiVec,
+}
+impl UiProgressBarStyle {
+    pub const DEFAULT: Self = Self { size: UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.016)) };
+}
+
+/// The scrolling of a [`UiStyle`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiScrollStyle {
+    /// The thickness of a scroll bar.
+    pub bar: UiFloat,
+    /// How a new scroll moves (see [`UiDrawer::ui_set_scroll`] for the one of an element).
+    pub param: UiScrollParam,
+}
+impl UiScrollStyle {
+    pub const DEFAULT: Self = Self { bar: UiFloat::monitor_min(0.008), param: UiScrollParam::DEFAULT };
+}
+
+/// The windows of a [`UiStyle`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiWindowStyle {
+    /// The height of the title bar.
+    pub title: UiFloat,
+    /// The size of a window that doesn't ask for one.
+    pub size: UiVec,
+}
+impl UiWindowStyle {
+    pub const DEFAULT: Self = Self { title: UiFloat::monitor_min(0.04), size: UiVec::new(UiFloat::monitor_min(0.4), UiFloat::monitor_min(0.3)) };
+}
+
+/// The areas of a [`UiStyle`] (see [`UiArea`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiAreaStyle {
+    /// The side of the handle that resizes an area.
+    pub handle: UiFloat,
+}
+impl UiAreaStyle {
+    pub const DEFAULT: Self = Self { handle: UiFloat::monitor_min(0.018) };
+}
+
+/// Where an element smaller than its space goes in it: the part of the extra space on the left (`x`) and below (`y`, in a world
+/// where `y` goes up), from `0` to `1`. The same as the `center` of a [`FocusRect`](hexga_utils::focus::FocusRect).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiAlign(pub Vec2);
+impl UiAlign {
+    pub const CENTER: Self = Self(Vec2::new(0.5, 0.5));
+    pub const LEFT: Self = Self(Vec2::new(0., 0.5));
+    pub const RIGHT: Self = Self(Vec2::new(1., 0.5));
+    pub const TOP: Self = Self(Vec2::new(0.5, 1.));
+    pub const BOTTOM: Self = Self(Vec2::new(0.5, 0.));
+    pub const TOP_LEFT: Self = Self(Vec2::new(0., 1.));
+    pub const TOP_RIGHT: Self = Self(Vec2::new(1., 1.));
+    pub const BOTTOM_LEFT: Self = Self(Vec2::new(0., 0.));
+    pub const BOTTOM_RIGHT: Self = Self(Vec2::new(1., 0.));
+
+    /// A rectangle of `size` in `outer` (not bigger), placed with this alignment.
+    pub fn place(self, outer: Rect2, size: Vec2) -> Rect2 {
+        let size = vec2(size.x.clamp(0., outer.size.x.max(0.)), size.y.clamp(0., outer.size.y.max(0.)));
+        Rect2::new(outer.pos + (outer.size - size) * self.0, size)
+    }
+    /// A rectangle of the aspect ratio of `size`, as big as `scaling` says in `outer`, placed with this alignment. The scale of a
+    /// [`FocusRect`](hexga_utils::focus::FocusRect): ex: an image that keeps its aspect ratio.
+    pub fn fit(self, outer: Rect2, size: Vec2, scaling: FocusScaling) -> Rect2 {
+        let scale = scaling.scale(size, outer.size);
+        self.place(outer, size * scale)
+    }
+}
+impl Default for UiAlign {
+    fn default() -> Self {
+        Self::CENTER
+    }
+}

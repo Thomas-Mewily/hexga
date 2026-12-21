@@ -1,4 +1,4 @@
-//! The layout: where the next element goes, in the current container.
+//! The layout: where the next element goes, in the current container. Made again at each frame.
 use super::*;
 
 /// The axis along which the elements of a container follow each other.
@@ -24,6 +24,13 @@ impl UiAxis {
         match self {
             Self::X => vector.x,
             Self::Y => vector.y,
+        }
+    }
+    /// A vector of `along` on this axis, and `across` on the other one.
+    pub fn vector<T>(self, along: T, across: T) -> Vector2<T> {
+        match self {
+            Self::X => Vector2::new(along, across),
+            Self::Y => Vector2::new(across, along),
         }
     }
 }
@@ -60,51 +67,90 @@ impl UiSeparatorAxis {
     }
 }
 
+/// The cells of a container that is a grid: its elements fill them one row after the other, from the top left.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiCells {
+    /// The size of a cell, in the world.
+    pub cell: Vec2,
+    /// The number of cells in a row: at least one.
+    pub columns: usize,
+}
+
 /// A part of the screen where elements are laid out, one after the other, in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UiContainer {
+    /// The id of the container: the ids of its elements are made from it.
+    pub id: UiId,
     /// Where its elements go.
     pub rect: Rect2,
     /// The axis along which its elements follow each other.
     pub axis: UiAxis,
     /// The length already taken along the axis, from the start (the left, or the top).
     pub used: float,
-    /// The space between two elements.
-    pub spacing: float,
     /// If the `y` of the world goes up: the top is then the largest `y`.
     pub y_up: bool,
+    /// The number of elements already in it: the index of the next one, for its id.
+    pub children: u32,
+    /// The number of spaces already taken: the index of the next cell of a grid.
+    pub placed: u32,
+    /// The cells of a grid, instead of the axis.
+    pub cells: Option<UiCells>,
+    /// Where its elements can be seen, in pixels: the scissor of its elements.
+    pub clip: Rect2i,
 }
 impl UiContainer {
-    pub fn new(rect: Rect2, axis: UiAxis, spacing: float, y_up: bool) -> Self {
-        Self { rect, axis, used: 0., spacing, y_up }
+    pub fn new(id: UiId, rect: Rect2, axis: UiAxis, y_up: bool, clip: Rect2i) -> Self {
+        Self { id, rect, axis, used: 0., y_up, children: 0, placed: 0, cells: None, clip }
+    }
+    /// A grid of cells of `cell`, as many in a row as it fits (at least one).
+    pub fn with_cells(self, cell: Vec2) -> Self {
+        let columns = if cell.x > 0. { Ord::max((self.rect.size.x / cell.x).floor() as usize, 1) } else { 1 };
+        Self { cells: Some(UiCells { cell, columns }), axis: UiAxis::Y, ..self }
     }
 
     /// The space not taken yet.
     pub fn remaining(&self) -> Rect2 {
         let (pos, size) = (self.rect.pos, self.rect.size);
-        let used = self.used.min(self.axis.of(size));
+        let used = self.used.min(self.axis.of(size)).max(0.);
         match self.axis {
             UiAxis::X => Rect2::new(vec2(pos.x + used, pos.y), vec2(size.x - used, size.y)),
             UiAxis::Y => Rect2::new(vec2(pos.x, if self.y_up { pos.y } else { pos.y + used }), vec2(size.x, size.y - used)),
         }
     }
 
-    /// No space left along the axis.
+    /// No space left along the axis. In a grid: the next cell would be out of it.
     pub fn is_full(&self) -> bool {
-        self.used >= self.axis.of(self.rect.size)
+        match self.cells {
+            Some(UiCells { cell, columns }) => (self.placed as usize / Ord::max(columns, 1) + 1) as float * cell.y > self.rect.size.y + 1e-4,
+            None => self.used >= self.axis.of(self.rect.size),
+        }
     }
 
-    /// Takes the space of the next element, at the start of what remains: on the left, or on the top.
+    /// Takes the space of the next element, at the start of what remains: on the left, or on the top. In a grid: the next cell.
     ///
     /// A side of `0` (or less) takes all the remaining space on this side.
     pub fn alloc(&mut self, size: Vec2) -> Rect2 {
+        self.placed += 1;
+        if let Some(cells) = self.cells {
+            return self.alloc_cell(cells);
+        }
         let remaining = self.remaining();
         let fill = |wanted: float, available: float| if wanted > 0. { wanted } else { available.max(0.) };
         let size = vec2(fill(size.x, remaining.size.x), fill(size.y, remaining.size.y));
         let y = if self.y_up { remaining.pos.y + remaining.size.y - size.y } else { remaining.pos.y };
-        self.used += self.axis.of(size) + self.spacing;
+        self.used += self.axis.of(size);
         Rect2::new(vec2(remaining.pos.x, y), size)
+    }
+
+    /// The next cell of a grid: [`Self::placed`] was just counted.
+    fn alloc_cell(&mut self, UiCells { cell, columns }: UiCells) -> Rect2 {
+        let index = self.placed as usize - 1;
+        let (column, row) = (index % Ord::max(columns, 1), index / Ord::max(columns, 1));
+        self.used = (row + 1) as float * cell.y;
+        let top = if self.y_up { self.rect.pos.y + self.rect.size.y - (row + 1) as float * cell.y } else { self.rect.pos.y + row as float * cell.y };
+        Rect2::new(vec2(self.rect.pos.x + column as float * cell.x, top), cell)
     }
 
     /// Leaves an empty space along the axis.
@@ -113,106 +159,92 @@ impl UiContainer {
     }
 }
 
-/// The colors and the sizes of the ui.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// What is asked for the next element only: given before it, used by its [`UiDrawer::ui_alloc`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct UiStyle {
-    /// The background of a panel.
-    pub panel: Color,
-    /// An element that does nothing.
-    pub idle: Color,
-    /// An element under the cursor.
-    pub hover: Color,
-    /// An element held down.
-    pub active: Color,
-    /// What is checked, selected or filled.
-    pub accent: Color,
-    /// Between two elements of a container.
-    pub spacing: UiFloat,
-    /// Between the edge of a panel and its elements.
-    pub padding: UiFloat,
-    /// The thickness of a line, ex: a separator.
-    pub line: UiFloat,
-}
-impl UiStyle {
-    /// Sizes that depend on the monitor: the ui is as big on every screen, whatever the size of the window.
-    pub const DEFAULT: Self = Self {
-        panel: Color::rgba(0.012, 0.014, 0.02, 1.),
-        idle: Color::rgba(0.045, 0.05, 0.065, 1.),
-        hover: Color::rgba(0.1, 0.11, 0.14, 1.),
-        active: Color::rgba(0.025, 0.028, 0.036, 1.),
-        accent: Color::rgba(0.05, 0.3, 1., 1.),
-        spacing: UiFloat::monitor_min(0.008),
-        padding: UiFloat::monitor_min(0.012),
-        line: UiFloat::monitor_min(0.002),
-    };
-}
-impl Default for UiStyle {
-    fn default() -> Self {
-        Self::DEFAULT
-    }
+pub struct UiNext {
+    /// The hash of its id hint ([`UiDrawer::ui_id`]).
+    pub id: Option<u64>,
+    /// Its place in the world (with its margin), instead of the automatic layout ([`UiDrawer::ui_set_next`]).
+    pub rect: Option<Rect2>,
+    /// Its size, instead of the one it asks for ([`UiDrawer::ui_set_next_size`]).
+    pub size: Option<UiVec>,
+    /// Added to its made margin ([`UiDrawer::ui_margin`]).
+    pub margin: UiVec,
+    /// Instead of [`UiStyle::margin_coef`] ([`UiDrawer::ui_set_margin_coef`]).
+    pub margin_coef: Option<float>,
+    /// Where it goes in its space when it is smaller ([`UiDrawer::ui_align`]).
+    pub align: Option<UiAlign>,
 }
 
-/// The state of the layout: the stack of containers, and the next rectangle when it is set by hand.
+/// The layout of a frame: the stack of the containers, and what is asked for the next element.
 ///
-/// Cleared at each frame by the drawer: the first container is then the whole screen (see [`UiDrawer::ui_root`]).
-#[derive(Clone, Debug, PartialEq)]
+/// Cleared at each frame: the first container is then the whole screen (see [`UiDrawer::ui_root`]).
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct UiLayout {
     /// The current container is the last one.
     pub containers: Vec<UiContainer>,
-    /// The rectangle of the next element, in the world, instead of the automatic layout (see [`UiDrawer::ui_set_next`]).
-    pub next: Option<Rect2>,
-    pub style: UiStyle,
+    pub next: UiNext,
 }
 impl UiLayout {
     pub const fn new() -> Self {
-        Self { containers: Vec::new(), next: None, style: UiStyle::DEFAULT }
+        Self { containers: Vec::new(), next: UiNext { id: None, rect: None, size: None, margin: UiVec::ZERO, margin_coef: None, align: None } }
     }
-    /// For a new frame: removes the containers and the next rectangle, and keeps the style.
+    /// For a new frame: removes the containers and what was asked for the next element.
     pub fn clear(&mut self) {
         self.containers.clear();
-        self.next = None;
-    }
-}
-impl Default for UiLayout {
-    fn default() -> Self {
-        Self::new()
+        self.next = UiNext::default();
     }
 }
 
 /// A rectangle smaller by `margin` on each side (never negative).
-pub(crate) fn shrink_rect(rect: Rect2, margin: Vec2) -> Rect2 {
+pub fn shrink_rect(rect: Rect2, margin: Vec2) -> Rect2 {
     let size = rect.size - margin * 2.;
-    Rect2::new(rect.pos + margin, vec2(size.x.max(0.), size.y.max(0.)))
+    let size = vec2(size.x.max(0.), size.y.max(0.));
+    Rect2::new(rect.pos + (rect.size - size) / 2., size)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn container(rect: Rect2, axis: UiAxis, y_up: bool) -> UiContainer {
+        UiContainer::new(UiId::ROOT, rect, axis, y_up, Rect2i::ZERO)
+    }
+
     #[test]
     fn a_column_starts_from_the_top() {
-        let mut column = UiContainer::new(rect2(0., 0., 10., 10.), UiAxis::Y, 1., true);
+        let mut column = container(rect2(0., 0., 10., 10.), UiAxis::Y, true);
         assert_eq!(column.alloc(vec2(4., 2.)), rect2(0., 8., 4., 2.));
         // A side of 0 takes all the width.
-        assert_eq!(column.alloc(vec2(0., 3.)), rect2(0., 4., 10., 3.));
-        assert_eq!(column.remaining(), rect2(0., 0., 10., 3.));
+        assert_eq!(column.alloc(vec2(0., 3.)), rect2(0., 5., 10., 3.));
+        assert_eq!(column.remaining(), rect2(0., 0., 10., 5.));
         assert!(!column.is_full());
         // All the remaining height.
-        assert_eq!(column.alloc(vec2(0., 0.)), rect2(0., 0., 10., 3.));
+        assert_eq!(column.alloc(vec2(0., 0.)), rect2(0., 0., 10., 5.));
         assert!(column.is_full());
     }
 
     #[test]
     fn a_row_starts_from_the_left() {
-        let mut row = UiContainer::new(rect2(0., 0., 10., 10.), UiAxis::X, 0., true);
+        let mut row = container(rect2(0., 0., 10., 10.), UiAxis::X, true);
         assert_eq!(row.alloc(vec2(3., 2.)), rect2(0., 8., 3., 2.));
         row.space(1.);
         assert_eq!(row.alloc(vec2(2., 0.)), rect2(4., 0., 2., 10.));
         // With y going down, the top is the smallest y.
-        let mut down = UiContainer::new(rect2(0., 0., 10., 10.), UiAxis::Y, 0., false);
+        let mut down = container(rect2(0., 0., 10., 10.), UiAxis::Y, false);
         down.alloc(vec2(0., 2.));
         assert_eq!(down.alloc(vec2(0., 2.)), rect2(0., 2., 10., 2.));
+    }
+
+    #[test]
+    fn a_grid_fills_rows_from_the_top_left() {
+        let mut grid = container(rect2(0., 0., 10., 10.), UiAxis::Y, true).with_cells(vec2(4., 2.));
+        assert_eq!(grid.cells.unwrap().columns, 2);
+        assert_eq!(grid.alloc(Vec2::ZERO), rect2(0., 8., 4., 2.));
+        assert_eq!(grid.alloc(Vec2::ZERO), rect2(4., 8., 4., 2.));
+        assert_eq!(grid.alloc(Vec2::ZERO), rect2(0., 6., 4., 2.));
+        assert_eq!(grid.used, 4.);
     }
 
     #[test]
@@ -222,5 +254,11 @@ mod tests {
         assert_eq!(UiSeparatorAxis::Min.resolve(wide, UiAxis::Y), UiAxis::Y);
         assert_eq!(UiSeparatorAxis::Opposite.resolve(wide, UiAxis::Y), UiAxis::X);
         assert_eq!(UiSeparatorAxis::Current.resolve(wide, UiAxis::X), UiAxis::X);
+    }
+
+    #[test]
+    fn shrinking_stays_centered() {
+        assert_eq!(shrink_rect(rect2(0., 0., 10., 4.), vec2(1., 1.)), rect2(1., 1., 8., 2.));
+        assert_eq!(shrink_rect(rect2(0., 0., 2., 2.), vec2(3., 0.)), rect2(1., 0., 0., 2.));
     }
 }

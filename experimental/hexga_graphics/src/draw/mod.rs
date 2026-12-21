@@ -13,7 +13,7 @@ mod transformed;
 pub use transformed::{DrawTransformed, PowWarp};
 
 mod text;
-pub use text::{DrawText, DrawTextExt};
+pub use text::{draw_text, text_size, DrawText, DrawTextExt};
 
 mod wireframe;
 pub use wireframe::DrawWireframe;

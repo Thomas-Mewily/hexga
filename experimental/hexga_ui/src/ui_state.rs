@@ -1,0 +1,63 @@
+//! [`UiState`]: everything a [`UiDrawer`] keeps for its ui.
+use super::*;
+use std::rc::Rc;
+
+/// Everything a [`UiDrawer`] keeps for its ui: its front end (the [`UiStyle`] and the [`UiTheme`]), the layout of the frame, and
+/// what it remembers from one frame to the next ([`UiMemory`]).
+///
+/// It takes the events of the app ([`EventHandler<AppEventAction>`]): the mouse and the touches are its input, and it consumes
+/// the ones over the ui drawn last. Start each frame with [`Self::begin_frame`].
+#[derive(Clone, Default)]
+pub struct UiState {
+    style: Option<Rc<UiStyle>>,
+    theme: Option<Rc<dyn UiTheme>>,
+    pub layout: UiLayout,
+    pub memory: UiMemory,
+}
+impl std::fmt::Debug for UiState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UiState").field("style", &self.style).field("layout", &self.layout).field("memory", &self.memory).finish_non_exhaustive()
+    }
+}
+
+impl UiState {
+    /// With [`UiStyle::DEFAULT`] and [`UiDefaultTheme`].
+    pub const fn new() -> Self {
+        Self { style: None, theme: None, layout: UiLayout::new(), memory: UiMemory::new() }
+    }
+
+    /// Starts a frame at `time`, in seconds: the layout is cleared (the first container is the whole screen again), and the input
+    /// of the frame is made from the events received since the previous one. The style, the theme and the memory are kept.
+    pub fn begin_frame(&mut self, time: float) {
+        self.layout.clear();
+        self.memory.begin_frame(time);
+    }
+
+    /// The style: shared, cheap to clone.
+    pub fn style(&self) -> Rc<UiStyle> {
+        self.style.clone().unwrap_or_else(|| Rc::new(UiStyle::DEFAULT))
+    }
+    pub fn style_mut(&mut self) -> &mut UiStyle {
+        Rc::make_mut(self.style.get_or_insert_with(|| Rc::new(UiStyle::DEFAULT)))
+    }
+    pub fn set_style(&mut self, style: UiStyle) {
+        self.style = Some(Rc::new(style));
+    }
+
+    /// The theme: shared, cheap to clone.
+    pub fn theme(&self) -> Rc<dyn UiTheme> {
+        self.theme.clone().unwrap_or_else(|| Rc::new(UiDefaultTheme))
+    }
+    pub fn set_theme(&mut self, theme: Rc<dyn UiTheme>) {
+        self.theme = Some(theme);
+    }
+}
+
+/// The mouse and the touches are the input of the ui. An event over the ui drawn last is consumed (see [`UiMemory::consumes`]):
+/// a click on a button isn't for the game behind it.
+impl EventHandler<AppEventAction> for UiState {
+    type Error = ();
+    fn handle_event(&mut self, event: AppEventAction) -> EventResult<AppEventAction, Self::Error> {
+        Ok(if self.memory.consumes(&event) { None } else { Some(event) })
+    }
+}

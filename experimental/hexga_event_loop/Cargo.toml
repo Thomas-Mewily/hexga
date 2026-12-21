@@ -20,18 +20,18 @@ default = [
 
 
 
-int_are_8_bits    = ["hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_io/int_are_8_bits", "hexga_spatial/int_are_8_bits"]
-int_are_16_bits   = ["hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_io/int_are_16_bits", "hexga_spatial/int_are_16_bits"]
-int_are_32_bits   = ["hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_io/int_are_32_bits", "hexga_spatial/int_are_32_bits"]
-int_are_64_bits   = ["hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_io/int_are_64_bits", "hexga_spatial/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_io/int_are_size_bits", "hexga_spatial/int_are_size_bits"]
+int_are_8_bits    = ["hexga_utils/int_are_8_bits", "hexga_app_event/int_are_8_bits", "hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_io/int_are_8_bits", "hexga_spatial/int_are_8_bits"]
+int_are_16_bits   = ["hexga_utils/int_are_16_bits", "hexga_app_event/int_are_16_bits", "hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_io/int_are_16_bits", "hexga_spatial/int_are_16_bits"]
+int_are_32_bits   = ["hexga_utils/int_are_32_bits", "hexga_app_event/int_are_32_bits", "hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_io/int_are_32_bits", "hexga_spatial/int_are_32_bits"]
+int_are_64_bits   = ["hexga_utils/int_are_64_bits", "hexga_app_event/int_are_64_bits", "hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_io/int_are_64_bits", "hexga_spatial/int_are_64_bits"]
+int_are_size_bits = ["hexga_utils/int_are_size_bits", "hexga_app_event/int_are_size_bits", "hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_io/int_are_size_bits", "hexga_spatial/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_io/float_are_32_bits", "hexga_spatial/float_are_32_bits"]
-float_are_64_bits   = ["hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_io/float_are_64_bits", "hexga_spatial/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_io/float_are_size_bits", "hexga_spatial/float_are_size_bits"]
+float_are_32_bits   = ["hexga_utils/float_are_32_bits", "hexga_app_event/float_are_32_bits", "hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_io/float_are_32_bits", "hexga_spatial/float_are_32_bits"]
+float_are_64_bits   = ["hexga_utils/float_are_64_bits", "hexga_app_event/float_are_64_bits", "hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_io/float_are_64_bits", "hexga_spatial/float_are_64_bits"]
+float_are_size_bits = ["hexga_utils/float_are_size_bits", "hexga_app_event/float_are_size_bits", "hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_io/float_are_size_bits", "hexga_spatial/float_are_size_bits"]
 
-serde = ["dep:serde", "hexga_core/serde", "hexga_utils/serde", "hexga_math/serde", "hexga_image/serde", "hexga_encoding/serde", "hexga_bit_flags/serde", "winit/serde"]
-serde_rc = ["serde/rc", "hexga_core/serde_rc", "hexga_utils/serde_rc", "hexga_math/serde_rc", "hexga_encoding/serde_rc"]
+serde = ["dep:serde", "hexga_app_event/serde", "hexga_core/serde", "hexga_utils/serde", "hexga_math/serde", "hexga_image/serde", "hexga_encoding/serde", "hexga_bit_flags/serde", "winit/serde"]
+serde_rc = ["serde/rc", "hexga_app_event/serde_rc", "hexga_core/serde_rc", "hexga_utils/serde_rc", "hexga_math/serde_rc", "hexga_encoding/serde_rc"]
 
 log_env = ["hexga_core/log_env"]
 
@@ -39,7 +39,7 @@ log_env = ["hexga_core/log_env"]
 hot_reload = ["dep:subsecond", "dep:dioxus-devtools"]
 
 # Gamepads with gilrs: the events are `AppEventAction::Gamepad`, and `Input` reads their buttons and axes.
-gamepad = ["dep:gilrs"]
+gamepad = ["dep:gilrs", "hexga_app_event/gilrs"]
 
 #hexga_encoding_derive = ["hexga_math/hexga_encoding_derive"]
 
@@ -50,6 +50,8 @@ hexga_bit_set.workspace = true
 hexga_math.workspace = true
 hexga_utils.workspace = true
 hexga_event.workspace = true
+# The events and the input state, with the conversions from winit.
+hexga_app_event = { workspace = true, features = ["winit"] }
 hexga_async.workspace = true
 hexga_image.workspace = true
 hexga_encoding.workspace = true

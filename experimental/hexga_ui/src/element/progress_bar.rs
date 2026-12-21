@@ -1,42 +1,42 @@
 use super::*;
 
-/// A rectangle filled from the left up to `value`, between `0` and `1`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A bar filled from the left up to `value`, between `0` and `1` ([`UiTheme::progress_bar`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UiProgressBar {
     /// Between `0` (empty) and `1` (full).
     pub value: float,
-    pub size: UiVec,
+    /// `None`: the one of [`UiProgressBarStyle`]. A side of `0` takes all the remaining space of the container on this side.
+    pub size: Option<UiVec>,
 }
 impl UiProgressBar {
-    /// All the width of the container (on its axis `Y`), and as high on every screen.
-    pub const SIZE: UiVec = UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.02));
-
     /// Filled up to `value`, between `0` and `1`.
     pub const fn new(value: float) -> Self {
-        Self { value, size: Self::SIZE }
+        Self { value, size: None }
     }
     /// Filled up to where `value` is, from `min` to `max`.
     pub fn from_range(value: float, min: float, max: float) -> Self {
         Self::new(if max == min { 1. } else { (value - min) / (max - min) })
     }
     pub const fn with_size(self, size: UiVec) -> Self {
-        Self { size, ..self }
+        Self { size: Some(size), ..self }
     }
 }
 impl<D: UiDrawer> Drawable<D> for UiProgressBar {
     type Output = UiOutput;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
-        let rect = ui.ui_alloc(self.size);
-        let style = ui.ui_style();
-        ui.ui_fill(&rect, style.idle);
-        let filled = Rect2::new(rect.pos, vec2(rect.size.x * self.value.clamp(0., 1.), rect.size.y));
-        ui.ui_fill(&filled, style.accent);
-        UiOutput::new((), rect)
+        let size = self.ui_size(ui);
+        let alloc = ui.ui_alloc(size);
+        let look = ui.ui_look(&alloc);
+        if alloc.is_visible() {
+            let mut clip = ui.ui_clip(alloc.clip);
+            clip.ui_paint(|theme, painter, style| theme.progress_bar(painter, style, &look, alloc.rect, self.value));
+        }
+        UiOutput::new((), alloc.id, alloc.rect)
     }
 }
 impl<D: UiDrawer> UiElement<D> for UiProgressBar {
-    fn ui_size_hint(&self) -> UiVec {
-        self.size
+    fn ui_size(&self, ui: &mut D) -> UiVec {
+        self.size.unwrap_or_else(|| ui.ui_style().progress_bar.size)
     }
 }

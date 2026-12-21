@@ -327,6 +327,10 @@ where
                 Err(error) => error!("failed to export {export:?}: {error}"),
             }
         }
+        // The ui takes the mouse and the touches over what it drew: a click on a button isn't for the game behind it.
+        let Ok(Some(ev)) = Draw.handle_event(ev) else {
+            return Ok(None);
+        };
         drop(engine);
         let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);
         let returned = self.send(AppEvent::Event(ev));
@@ -368,7 +372,7 @@ where
         let lock_window = self.param.window.lock_window;
         let result = {
             let _frame = diagnostics::FrameGuard::new(diagnostics::DRAW);
-            crate::ui::clear_ui_layout();
+            crate::ui::begin_ui_frame();
             let event = AppEvent::Flow(AppFlow::Draw(dt));
             let send = || if lock_draw { Draw.batch(|_| self.send(event)) } else { self.send(event) };
             if lock_window { CurrentWindow.batch(|_| send()) } else { send() }

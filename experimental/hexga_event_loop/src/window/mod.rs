@@ -20,8 +20,7 @@ mod system_cursor;
 mod cursor;
 pub use cursor::*;
 
-mod event;
-pub use event::*;
+pub use hexga_app_event::window::*;
 
 pub mod prelude {
     pub use super::app_window::{Window, WindowParam, WindowResult};
@@ -30,7 +29,7 @@ pub mod prelude {
     pub use super::{WindowAttribute, WindowEvent};
     */
     //pub use super::{WindowEvent};
-    pub use super::event::WindowEvent;
+    pub use hexga_app_event::window::prelude::*;
     pub use super::current_cursor::CurrentCursor;
     pub use super::cursor_image::CursorImage;
     pub use super::traits::*;

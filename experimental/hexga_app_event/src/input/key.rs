@@ -8,8 +8,11 @@ pub mod traits {
     pub use super::KeyModifiersExtension;
 }
 
+#[cfg(feature = "winit")]
 pub(crate) type WinitKeyNative = winit::keyboard::NativeKey;
+#[cfg(feature = "winit")]
 pub(crate) type WinitKeyName = winit::keyboard::NamedKey;
+#[cfg(feature = "winit")]
 pub(crate) type WinitKey<Str> = winit::keyboard::Key<Str>;
 
 // This file contains a substantial portion of the UI Events Specification by the W3C. In
@@ -108,6 +111,7 @@ pub enum KeyNative {
     Web(KeyText),
 }
 
+#[cfg(feature = "winit")]
 impl From<WinitKeyNative> for KeyNative {
     fn from(value: WinitKeyNative) -> Self {
         match value {
@@ -906,6 +910,7 @@ pub enum KeyNamed {
     F35,
 }
 
+#[cfg(feature = "winit")]
 impl From<WinitKeyName> for KeyNamed {
     fn from(value: WinitKeyName) -> Self {
         match value {
@@ -1260,6 +1265,7 @@ pub enum Key<Str = KeyText> {
     Dead(Option<char>),
 }
 
+#[cfg(feature = "winit")]
 impl<Str> From<WinitKey<Str>> for Key<Str> {
     fn from(value: WinitKey<Str>) -> Self {
         match value {
@@ -1346,10 +1352,10 @@ impl KeyNamed {
     /// # Examples
     ///
     /// ```
-    /// use winit::keyboard::NamedKey;
+    /// use hexga_app_event::input::KeyNamed;
     ///
-    /// assert_eq!(NamedKey::Enter.to_text(), Some("\r"));
-    /// assert_eq!(NamedKey::F20.to_text(), None);
+    /// assert_eq!(KeyNamed::Enter.to_text(), Some("\r"));
+    /// assert_eq!(KeyNamed::F20.to_text(), None);
     /// ```
     pub fn to_text(&self) -> Option<&str> {
         match self {
@@ -1500,7 +1506,7 @@ impl KeyModifiersFlags {
     ///
     /// # Example
     /// ```
-    /// use hexga_event_loop::input::prelude::*;
+    /// use hexga_app_event::input::prelude::*;
     ///
     /// let modifiers = KeyModifiersFlags::ShiftLeft | KeyModifiersFlags::ControlRight;
     /// assert_eq!(modifiers.generalize(), KeyModifiersFlags::Shift | KeyModifiersFlags::Control);
@@ -1574,6 +1580,7 @@ impl TryFrom<Key> for KeyModifiersFlags {
 }
 
 /*
+#[cfg(feature = "winit")]
 impl From<WinitEvent::Modifiers> for KeyModifiersFlags
 {
     fn from(value: WinitEvent::Modifiers) -> Self {

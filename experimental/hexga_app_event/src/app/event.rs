@@ -1,8 +1,5 @@
 use super::*;
 
-pub trait AsyncEvent: Async {}
-impl<E> AsyncEvent for E where E: Async {}
-
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum AppEventAction {

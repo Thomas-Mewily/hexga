@@ -292,6 +292,15 @@ impl Drawer for ImmediateRenderBuilder {
         self.push_draw_call(DrawGeometry::Retain(mesh))
     }
 }
+impl DrawerText for ImmediateRenderBuilder {
+    fn text_size(&self, text: &str, size: float) -> Vec2 {
+        crate::draw::text_size(self, text, size)
+    }
+    fn draw_text(&mut self, text: &str, pos: Vec2, size: float) -> &mut Self {
+        crate::draw::draw_text(self, text, pos, size);
+        self
+    }
+}
 
 /// Without a window: the window and the monitor are the size of the viewport.
 impl<F: Float, const N: usize> GetUiResolution<F> for ImmediateRenderBuilder<F, N> {

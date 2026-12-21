@@ -1,37 +1,31 @@
 use super::*;
-use std::sync::{Mutex, PoisonError};
+use std::cell::RefCell;
 
-/// The layout of the ui of [`Draw`]: cleared before each frame is drawn.
-static UI_LAYOUT: Mutex<UiLayout> = Mutex::new(UiLayout::new());
+thread_local! {
+    /// The ui of [`Draw`]: its style, its theme, its layout and its memory. On the thread of the window (its theme can hold
+    /// textures, that can't be sent to another thread on the web).
+    static UI: RefCell<UiState> = const { RefCell::new(UiState::new()) };
+}
 
-/// For a new frame: the first container is the whole screen again. The style is kept.
-pub(crate) fn clear_ui_layout() {
-    UI_LAYOUT.lock().unwrap_or_else(PoisonError::into_inner).clear();
+/// For a new frame: the first container is the whole screen again, and the input of the frame is made from the events received
+/// since the previous one. The style, the theme and the memory are kept.
+pub(crate) fn begin_ui_frame() {
+    let time = Time::since_launch().secs();
+    UI.with_borrow_mut(|ui| ui.begin_frame(time));
 }
 
 /// The ui in the current world: in a `Draw.focus`, the whole screen is the visible part of the world.
 impl UiDrawer for Draw {
-    fn with_ui_layout<O>(&mut self, f: impl FnOnce(&mut UiLayout) -> O) -> O {
-        f(&mut UI_LAYOUT.lock().unwrap_or_else(PoisonError::into_inner))
+    fn with_ui<O>(&mut self, f: impl FnOnce(&mut UiState) -> O) -> O {
+        UI.with_borrow_mut(f)
     }
+}
 
-    /// The mouse in the current world, and its left button.
-    fn ui_input(&self) -> UiInput {
-        let cursor = Input.is_mouse_inside().then(|| Input.mouse_pos_world());
-        UiInput::new(cursor, Input.was_down(MouseButton::Left), Input.is_down(MouseButton::Left))
-    }
-
-    /// The current viewport, in the current world.
-    fn ui_root(&self) -> Rect2 {
-        let viewport = self.viewport().rect;
-        let (a, b) = (self.pixel_to_world(viewport.pos), self.pixel_to_world(viewport.pos + viewport.size));
-        let min = vec2(a.x.min(b.x), a.y.min(b.y));
-        Rect2::new(min, vec2(a.x.max(b.x), a.y.max(b.y)) - min)
-    }
-
-    /// If the top of the viewport has the largest `y` of the world.
-    fn ui_y_up(&self) -> bool {
-        let viewport = self.viewport().rect;
-        self.pixel_to_world(viewport.pos).y >= self.pixel_to_world(viewport.pos + viewport.size).y
+/// The ui reads the mouse and the touches. An event over the ui drawn in the previous frame is consumed: it is not sent to the
+/// app (but [`Input`] still sees it). Done by the engine before the app receives an event.
+impl EventHandler<AppEventAction> for Draw {
+    type Error = ();
+    fn handle_event(&mut self, event: AppEventAction) -> EventResult<AppEventAction, Self::Error> {
+        UI.with_borrow_mut(|ui| ui.handle_event(event))
     }
 }

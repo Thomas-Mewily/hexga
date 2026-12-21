@@ -1,50 +1,52 @@
 use super::*;
 
-/// A circle for one `value` among others: filled when it is the `selected` one. Gives the selected value: `value` when clicked.
+/// A circle for one `value` among others, marked when it is the `selected` one, and a label after it (a text by default): a
+/// [`UiAreaPressable`] with the look of a radio ([`UiTheme::radio`]). Gives the selected value: `value` when clicked.
 ///
 /// ```ignore
-/// for value in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
-///     difficulty = UiRadio::new(value, difficulty).draw_in(ui).value;
+/// for (value, name) in [(Difficulty::Easy, "Easy"), (Difficulty::Hard, "Hard")] {
+///     difficulty = ui.ui_add(UiRadio::new(value, difficulty).with_text(name)).value;
 ///     // The same:
-///     ui.ui_radio(&mut difficulty, value);
+///     ui.ui_radio(&mut difficulty, value, name);
 /// }
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct UiRadio<T> {
+pub struct UiRadio<T, C = UiText> {
     pub value: T,
     pub selected: T,
-    pub size: UiVec,
+    pub label: Option<C>,
 }
 impl<T> UiRadio<T> {
-    /// As big on every screen.
-    pub const SIZE: UiVec = UiCheckbox::SIZE;
-
+    /// Without a label.
     pub const fn new(value: T, selected: T) -> Self {
-        Self { value, selected, size: Self::SIZE }
-    }
-    pub fn with_size(self, size: UiVec) -> Self {
-        Self { size, ..self }
+        Self { value, selected, label: None }
     }
 }
-impl<D: UiDrawer, T: PartialEq + Clone> Drawable<D> for UiRadio<T> {
+impl<T, C> UiRadio<T, C> {
+    /// With `label` after the circle.
+    pub fn with_label<L>(self, label: L) -> UiRadio<T, L> {
+        UiRadio { value: self.value, selected: self.selected, label: Some(label) }
+    }
+    /// With a [`UiText`] after the circle.
+    pub fn with_text<S>(self, text: S) -> UiRadio<T, UiText<S>> {
+        self.with_label(UiText::new(text))
+    }
+}
+impl<D: UiDrawer, T: PartialEq + Clone, C: UiElement<D>> Drawable<D> for UiRadio<T, C> {
     type Output = UiOutput<T>;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
-        let rect = ui.ui_alloc(self.size);
-        let state = ui.ui_button_state(rect);
-        let selected = if state.is_clicked() { self.value.clone() } else { self.selected.clone() };
-        let style = ui.ui_style();
-        // An ellipse in the world: round on the screen, the world can be stretched.
-        let (center, radius) = (rect.pos + rect.size / 2., rect.size / 2.);
-        ui.ui_fill(&DrawEllipse::new(center, radius), if state.hover { style.hover } else { style.idle });
-        if selected == self.value {
-            ui.ui_fill(&DrawEllipse::new(center, radius * 0.55), style.accent);
-        }
-        UiOutput::new(selected, rect)
+        let size = self.ui_size(ui);
+        let area = UiAreaPressable::new(size).draw_in(ui);
+        let selected = if area.value.clicked { self.value.clone() } else { self.selected.clone() };
+        let (look, is_selected) = (area.value.look, selected == self.value);
+        draw_toggle(ui, &area, self.label.as_ref(), |theme, painter, style, rect| theme.radio(painter, style, &look, rect, is_selected));
+        area.map(|_| selected)
     }
 }
-impl<D: UiDrawer, T: PartialEq + Clone> UiElement<D> for UiRadio<T> {
-    fn ui_size_hint(&self) -> UiVec {
-        self.size
+impl<D: UiDrawer, T: PartialEq + Clone, C: UiElement<D>> UiElement<D> for UiRadio<T, C> {
+    /// The circle, the gap and the label side by side.
+    fn ui_size(&self, ui: &mut D) -> UiVec {
+        toggle_size(ui, self.label.as_ref())
     }
 }

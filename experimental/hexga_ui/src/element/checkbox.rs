@@ -1,45 +1,89 @@
 use super::*;
 
-/// A square, filled when it is checked. Gives the new state: changed when clicked.
+/// A box, marked when it is checked, and a label after it (a text by default): a [`UiAreaToggle`] with the look of a checkbox
+/// ([`UiTheme::checkbox`]). A click on the label changes it too. Gives its new state.
 ///
 /// ```ignore
-/// sound = UiCheckbox::new(sound).draw_in(ui).value;
+/// sound = ui.ui_add(UiCheckbox::new(sound).with_text("Sound")).value.checked;
 /// // The same:
-/// ui.ui_checkbox(&mut sound);
+/// ui.ui_checkbox(&mut sound, "Sound");
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct UiCheckbox {
+pub struct UiCheckbox<C = UiText> {
     pub checked: bool,
-    pub size: UiVec,
+    pub label: Option<C>,
 }
 impl UiCheckbox {
-    /// A square, as big on every screen.
-    pub const SIZE: UiVec = UiVec::new(UiFloat::monitor_min(0.035), UiFloat::monitor_min(0.035));
-
+    /// Without a label.
     pub const fn new(checked: bool) -> Self {
-        Self { checked, size: Self::SIZE }
-    }
-    pub const fn with_size(self, size: UiVec) -> Self {
-        Self { size, ..self }
+        Self { checked, label: None }
     }
 }
-impl<D: UiDrawer> Drawable<D> for UiCheckbox {
-    type Output = UiOutput<bool>;
+impl<C> UiCheckbox<C> {
+    /// With `label` after the box.
+    pub fn with_label<L>(self, label: L) -> UiCheckbox<L> {
+        UiCheckbox { checked: self.checked, label: Some(label) }
+    }
+    /// With a [`UiText`] after the box.
+    pub fn with_text<T>(self, text: T) -> UiCheckbox<UiText<T>> {
+        self.with_label(UiText::new(text))
+    }
+}
+impl<D: UiDrawer, C: UiElement<D>> Drawable<D> for UiCheckbox<C> {
+    type Output = UiOutput<UiToggled>;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
-        let rect = ui.ui_alloc(self.size);
-        let state = ui.ui_button_state(rect);
-        let checked = self.checked != state.is_clicked();
-        let style = ui.ui_style();
-        ui.ui_fill(&rect, if state.hover { style.hover } else { style.idle });
-        if checked {
-            ui.ui_fill(&shrink_rect(rect, rect.size * 0.2), style.accent);
-        }
-        UiOutput::new(checked, rect)
+        let size = self.ui_size(ui);
+        let toggled = UiAreaToggle::new(self.checked, size).draw_in(ui);
+        let (look, checked) = (toggled.value.interaction.look, toggled.value.checked);
+        draw_toggle(ui, &toggled, self.label.as_ref(), |theme, painter, style, rect| theme.checkbox(painter, style, &look, rect, checked));
+        toggled
     }
 }
-impl<D: UiDrawer> UiElement<D> for UiCheckbox {
-    fn ui_size_hint(&self) -> UiVec {
-        self.size
+impl<D: UiDrawer, C: UiElement<D>> UiElement<D> for UiCheckbox<C> {
+    /// The box, the gap and the label side by side.
+    fn ui_size(&self, ui: &mut D) -> UiVec {
+        toggle_size(ui, self.label.as_ref())
+    }
+}
+
+/// The size of a box of [`UiToggleStyle`] and its label after it, in the world.
+pub(crate) fn toggle_size<D: UiDrawer, C: UiElement<D>>(ui: &mut D, label: Option<&C>) -> UiVec {
+    let style = ui.ui_style();
+    let side = ui.ui_world(&UiVec::splat(style.toggle.size));
+    let size = match label {
+        Some(label) => {
+            let label = label.ui_size(ui);
+            let label = ui.ui_world(&label);
+            let gap = ui.ui_world(&UiVec::splat(style.toggle.gap)).x;
+            vec2(side.x + gap + label.x, side.y.max(label.y))
+        }
+        None => side,
+    };
+    UiFloat::value_vec(size)
+}
+
+/// Draws the box of a toggle at the left of its space (with `paint`), and its label after it.
+pub(crate) fn draw_toggle<D: UiDrawer, C: Drawable<D>, O>(
+    ui: &mut D,
+    output: &UiOutput<O>,
+    label: Option<&C>,
+    paint: impl FnOnce(&dyn UiTheme, &mut dyn UiPainter, &UiStyle, Rect2),
+) {
+    let rect = output.rect;
+    let clip = current_clip(ui, rect);
+    let style = ui.ui_style();
+    let side = ui.ui_world(&UiVec::splat(style.toggle.size));
+    let side = vec2(side.x.min(rect.size.x), side.y.min(rect.size.y));
+    let box_rect = Rect2::new(vec2(rect.pos.x, rect.pos.y + (rect.size.y - side.y) / 2.), side);
+    if clip.size.x > 0 && clip.size.y > 0 {
+        let mut scope = ui.ui_clip(clip);
+        scope.ui_paint(|theme, painter, style| paint(theme, painter, style, box_rect));
+    }
+    if let Some(label) = label {
+        let gap = ui.ui_world(&UiVec::splat(style.toggle.gap)).x;
+        let left = side.x + gap;
+        let label_rect = Rect2::new(vec2(rect.pos.x + left, rect.pos.y), vec2((rect.size.x - left).max(0.), rect.size.y));
+        draw_content(ui, output.id, label_rect, clip, UiAlign::LEFT, label);
     }
 }
