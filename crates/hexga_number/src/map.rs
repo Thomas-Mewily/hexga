@@ -48,7 +48,7 @@ pub trait MapZip: Map {
     /// Elementwise apply `f` to `self` and `other`.
     ///
     /// When the shapes differ, only their common part is zipped (see [`MapZip::map_zip`]).
-    #[inline]
+    #[inline(always)]
     fn map_with<F>(self, other: Self, mut f: F) -> Self
     where
         F: FnMut(Self::Item, Self::Item) -> Self::Item,
@@ -70,7 +70,7 @@ pub trait MapZipInto: MapZip + MapInto<Item = <Self as Map>::Item> {
     /// Combine `self` and `other` elementwise with `f`.
     ///
     /// When the shapes differ, only their common part is zipped (see [`MapZipInto::map_zip_into`]).
-    #[inline]
+    #[inline(always)]
     fn map_with_into<F, R>(self, other: Self, mut f: F) -> Self::WithType<R>
     where
         F: FnMut(<Self as Map>::Item, <Self as Map>::Item) -> R,
@@ -155,7 +155,7 @@ pub trait ParMapZipInto: MapZipInto + ParMapZip + ParMapInto {
 impl<T, const N: usize> Map for [T; N] {
     type Item = T;
 
-    #[inline]
+    #[inline(always)]
     fn map<F>(self, mut f: F) -> Self
     where
         F: FnMut(T) -> T,
@@ -167,7 +167,7 @@ impl<T, const N: usize> MapInto for [T; N] {
     type Item = T;
     type WithType<R> = [R; N];
 
-    #[inline]
+    #[inline(always)]
     fn map_into<F, R>(self, f: F) -> Self::WithType<R>
     where
         F: FnMut(T) -> R,
@@ -179,7 +179,7 @@ impl<T: Copy, const N: usize> MapInto for &[T; N] {
     type Item = T;
     type WithType<R> = [R; N];
 
-    #[inline]
+    #[inline(always)]
     fn map_into<F, R>(self, mut f: F) -> Self::WithType<R>
     where
         F: FnMut(T) -> R,
@@ -188,7 +188,7 @@ impl<T: Copy, const N: usize> MapInto for &[T; N] {
     }
 }
 impl<T, const N: usize> MapZip for [T; N] {
-    #[inline]
+    #[inline(always)]
     fn map_zip<F, const M: usize>(this: [Self; M], mut f: F) -> Self
     where
         F: FnMut([T; M]) -> T,
@@ -198,7 +198,7 @@ impl<T, const N: usize> MapZip for [T; N] {
     }
 }
 impl<T, const N: usize> MapZipInto for [T; N] {
-    #[inline]
+    #[inline(always)]
     fn map_zip_into<F, R, const M: usize>(this: [Self; M], mut f: F) -> Self::WithType<R>
     where
         F: FnMut([T; M]) -> R,

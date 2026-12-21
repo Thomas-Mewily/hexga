@@ -266,7 +266,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     impl<T, const N : usize> #crate_ident::Map for #current_name<T,N>
                     {
                         type Item=T;
-                        #[inline]
+                        #[inline(always)]
                         fn map<F>(self, f: F) -> Self where F: FnMut(T) -> T {
                             let array: [T; N] = <Self as ::core::convert::Into<[T; N]>>::into(self);
                             let output = <[T; N] as #crate_ident::Map>::map(array, f);
@@ -277,7 +277,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     {
                         type Item = T;
                         type WithType<R> = #current_name<R,N>;
-                        #[inline]
+                        #[inline(always)]
                         fn map_into<F, R>(self, f: F) -> Self::WithType<R> where F: FnMut(T) -> R {
                             let array: [T; N] = <Self as ::core::convert::Into<[T; N]>>::into(self);
                             let output = <[T; N] as #crate_ident::MapInto>::map_into(array, f);
@@ -286,7 +286,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     }
                     impl<T, const N : usize> #crate_ident::MapZip for #current_name<T,N>
                     {
-                        #[inline]
+                        #[inline(always)]
                         fn map_zip<F, const M: usize>(this: [Self; M], mut f: F) -> Self where F: FnMut([T; M]) -> T {
                             let mut iters: [::core::array::IntoIter<T, N>; M] = this.map(|v| {
                                 ::core::iter::IntoIterator::into_iter(<Self as ::core::convert::Into<[T; N]>>::into(v))
@@ -299,7 +299,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     }
                     impl<T, const N : usize> #crate_ident::MapZipInto for #current_name<T,N>
                     {
-                        #[inline]
+                        #[inline(always)]
                         fn map_zip_into<F, R, const M: usize>(this: [Self; M], mut f: F) -> Self::WithType<R> where F: FnMut([T; M]) -> R {
                             let mut iters: [::core::array::IntoIter<T, N>; M] = this.map(|v| {
                                 ::core::iter::IntoIterator::into_iter(<Self as ::core::convert::Into<[T; N]>>::into(v))
@@ -323,7 +323,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                                 where T: ::core::ops::$trait_name<T>
                             {
                                 type Output=#current_name<<T as ::core::ops::$trait_name<T>>::Output,N>;
-                                #[inline]
+                                #[inline(always)]
                                 fn $fn_name(self, rhs: Self) -> Self::Output {
                                     <Self as #crate_ident::MapZipInto>::map_with_into(self, rhs, |a, b| <T as ::core::ops::$trait_name<T>>::$fn_name(a, b))
                                 }
@@ -332,7 +332,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                             impl<T, const N : usize> ::core::ops::$trait_name<T> for #current_name<T,N> where T: ::core::ops::$trait_name<T> + Copy
                             {
                                 type Output=#current_name<<T as ::core::ops::$trait_name<T>>::Output,N>;
-                                #[inline]
+                                #[inline(always)]
                                 fn $fn_name(self, rhs: T) -> Self::Output {
                                     let array: [T; N] = <Self as ::core::convert::Into<[T; N]>>::into(self);
                                     let output = <[T; N] as #crate_ident::MapInto>::map_into(array, |v| <T as ::core::ops::$trait_name<T>>::$fn_name(v, rhs));
@@ -369,7 +369,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                         {
                             impl<T, const N : usize> ::core::ops::$trait_name<Self> for #current_name<T,N> where T: ::core::ops::$trait_name
                             {
-                                #[inline]
+                                #[inline(always)]
                                 fn $fn_name(&mut self, rhs: Self)
                                 {
                                     let arr: [T; N] = <Self as ::core::convert::Into<[T; N]>>::into(rhs);
@@ -386,7 +386,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
                             impl<T, const N : usize> ::core::ops::$trait_name<&Self> for #current_name<T,N> where T: ::core::ops::$trait_name + Copy
                             {
-                                #[inline]
+                                #[inline(always)]
                                 fn $fn_name(&mut self, rhs: &Self) { <Self as ::core::ops::$trait_name<Self>>::$fn_name(self, *rhs) }
                             }
                         }
@@ -397,14 +397,14 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     impl<T, const N : usize> ::core::ops::Not for #current_name<T,N> where T: ::core::ops::Not
                     {
                         type Output = #current_name<T::Output,N>;
-                        #[inline]
+                        #[inline(always)]
                         fn not(self) -> Self::Output { <Self as #crate_ident::MapInto>::map_into(self, <T as ::core::ops::Not>::not) }
                     }
 
                     impl<T, const N : usize> ::core::ops::Neg for #current_name<T,N> where T: ::core::ops::Neg
                     {
                         type Output = #current_name<T::Output,N>;
-                        #[inline]
+                        #[inline(always)]
                         fn neg(self) -> Self::Output { <Self as #crate_ident::MapInto>::map_into(self, <T as ::core::ops::Neg>::neg) }
                     }
 
@@ -720,7 +720,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     impl<T> #crate_ident::Map for #current_name<T>
                     {
                         type Item=T;
-                        #[inline]
+                        #[inline(always)]
                         fn map<F>(self, f: F) -> Self where F: FnMut(T) -> T {
                             let array: [T; #dim] = <Self as ::core::convert::Into<[T; #dim]>>::into(self);
                             let output = <[T; #dim] as #crate_ident::Map>::map(array, f);
@@ -731,7 +731,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     {
                         type Item = T;
                         type WithType<R> = #current_name<R>;
-                        #[inline]
+                        #[inline(always)]
                         fn map_into<F, R>(self, f: F) -> Self::WithType<R> where F: FnMut(T) -> R {
                             let array: [T; #dim] = <Self as ::core::convert::Into<[T; #dim]>>::into(self);
                             let output = <[T; #dim] as #crate_ident::MapInto>::map_into(array, f);
@@ -740,7 +740,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     }
                     impl<T> #crate_ident::MapZip for #current_name<T>
                     {
-                        #[inline]
+                        #[inline(always)]
                         fn map_zip<F, const M: usize>(this: [Self; M], mut f: F) -> Self where F: FnMut([T; M]) -> T {
                             let mut iters: [::core::array::IntoIter<T, #dim>; M] = this.map(|v| {
                                 ::core::iter::IntoIterator::into_iter(<Self as ::core::convert::Into<[T; #dim]>>::into(v))
@@ -753,7 +753,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     }
                     impl<T> #crate_ident::MapZipInto for #current_name<T>
                     {
-                        #[inline]
+                        #[inline(always)]
                         fn map_zip_into<F, R, const M: usize>(this: [Self; M], mut f: F) -> Self::WithType<R> where F: FnMut([T; M]) -> R {
                             let mut iters: [::core::array::IntoIter<T, #dim>; M] = this.map(|v| {
                                 ::core::iter::IntoIterator::into_iter(<Self as ::core::convert::Into<[T; #dim]>>::into(v))
@@ -776,7 +776,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                                 where T: $trait_name<T>
                             {
                                 type Output=#current_name<<T as ::core::ops::$trait_name<T>>::Output>;
-                                #[inline]
+                                #[inline(always)]
                                 fn $fn_name(self, rhs: Self) -> Self::Output {
                                     <Self as #crate_ident::MapZipInto>::map_with_into(self, rhs, |a, b| <T as ::core::ops::$trait_name<T>>::$fn_name(a, b))
                                 }
@@ -785,7 +785,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                             impl<T> ::core::ops::$trait_name<T> for #current_name<T> where T: $trait_name<T> + Copy
                             {
                                 type Output=#current_name<<T as ::core::ops::$trait_name<T>>::Output>;
-                                #[inline]
+                                #[inline(always)]
                                 fn $fn_name(self, rhs: T) -> Self::Output {
                                     let array: [T; #dim] = <Self as ::core::convert::Into<[T; #dim]>>::into(self);
                                     let output = <[T; #dim] as #crate_ident::MapInto>::map_into(array, |v| <T as ::core::ops::$trait_name<T>>::$fn_name(v, rhs));
@@ -821,7 +821,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                         {
                             impl<T> ::core::ops::$trait_name<Self> for #current_name<T> where T: $trait_name
                             {
-                                #[inline]
+                                #[inline(always)]
                                 fn $fn_name(&mut self, rhs: Self)
                                 {
                                     let arr: [T; #dim] = <Self as ::core::convert::Into<[T; #dim]>>::into(rhs);
@@ -838,7 +838,7 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
                             impl<T> ::core::ops::$trait_name<&Self> for #current_name<T> where T: $trait_name + Copy
                             {
-                                #[inline]
+                                #[inline(always)]
                                 fn $fn_name(&mut self, rhs: &Self) { <Self as ::core::ops::$trait_name<Self>>::$fn_name(self, *rhs) }
                             }
                         }
@@ -849,14 +849,14 @@ pub fn math_vec(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     impl<T> ::core::ops::Not for #current_name<T> where T: ::core::ops::Not
                     {
                         type Output = #current_name<T::Output>;
-                        #[inline]
+                        #[inline(always)]
                         fn not(self) -> Self::Output { <Self as #crate_ident::MapInto>::map_into(self, <T as ::core::ops::Not>::not) }
                     }
 
                     impl<T> ::core::ops::Neg for #current_name<T> where T: ::core::ops::Neg
                     {
                         type Output = #current_name<T::Output>;
-                        #[inline]
+                        #[inline(always)]
                         fn neg(self) -> Self::Output { <Self as #crate_ident::MapInto>::map_into(self, <T as ::core::ops::Neg>::neg) }
                     }
 

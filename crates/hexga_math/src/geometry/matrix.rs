@@ -198,20 +198,20 @@ where
 
 impl<T, const ROW: usize> Matrix<T, ROW, 1> {
     /// From a `Mx1` vector
-    #[inline]
+    #[inline(always)]
     pub const fn from_vector(vector: Vector<T, ROW>) -> Self {
         Self::from_col(Vector::from_array([vector]))
     }
 }
 
 impl<T, const ROW: usize> From<Vector<T, ROW>> for Matrix<T, ROW, 1> {
-    #[inline]
+    #[inline(always)]
     fn from(value: Vector<T, ROW>) -> Self {
         Self::from_vector(value)
     }
 }
 impl<T, const ROW: usize> From<Matrix<T, ROW, 1>> for Vector<T, ROW> {
-    #[inline]
+    #[inline(always)]
     fn from(value: Matrix<T, ROW, 1>) -> Self {
         let [column] = value.columns.to_array();
         column
@@ -246,7 +246,7 @@ impl<T, const ROW: usize, const COL: usize> Matrix<T, ROW, COL> {
         Self::from_col_array(std::array::from_fn(|column| std::array::from_fn(|row| row_then_column(row, column))))
     }
 
-    #[inline]
+    #[inline(always)]
     pub const fn from_col(columns: Vector<Vector<T, ROW>, COL>) -> Self {
         Self { columns }
     }
@@ -627,7 +627,7 @@ where
 {
     type Output = Matrix<T, ROW, COL2>;
 
-    #[inline]
+    #[inline(always)]
     fn mul(self, rhs: Matrix<T, COL, COL2>) -> Self::Output {
         // I'm not sure if the unrolling is necessary
 
@@ -704,7 +704,7 @@ where
 {
     type Output = Vector<T, COL>;
 
-    #[inline]
+    #[inline(always)]
     fn mul(self, rhs: Vector<T, COL>) -> Self::Output {
         let m: Matrix<T, COL, 1> = rhs.into();
         let r = self * m;
@@ -728,7 +728,7 @@ where
 {
     type Output = Matrix<T::Output, ROW, COL>;
 
-    #[inline]
+    #[inline(always)]
     fn mul(self, rhs: T) -> Self::Output {
         Matrix::from_col(self.columns.map_into(|v| v.map_into(|i| i.mul(rhs))))
     }

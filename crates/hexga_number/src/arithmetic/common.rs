@@ -21,6 +21,7 @@ map_on_integer!(
     {
         impl Max for $type_name
         {
+            #[inline(always)]
             fn max(self, other: Self) -> Self { Ord::max(self, other) }
         }
     }
@@ -30,11 +31,13 @@ map_on_float!(
     {
         impl Max for $type_name
         {
+            #[inline(always)]
             fn max(self, other: Self) -> Self { Self::max(self, other) }
         }
     }
 );
 impl Max for bool {
+    #[inline(always)]
     fn max(self, other: Self) -> Self {
         self | other
     }
@@ -45,6 +48,7 @@ where
     S: MapZip,
     S::Item: Max,
 {
+    #[inline(always)]
     fn max(self, other: Self) -> Self {
         self.map_with(other, Max::max)
     }
@@ -68,6 +72,7 @@ map_on_integer!(
     {
         impl Min for $type_name
         {
+            #[inline(always)]
             fn min(self, other: Self) -> Self { Ord::min(self, other) }
         }
     }
@@ -77,11 +82,13 @@ map_on_float!(
     {
         impl Min for $type_name
         {
+            #[inline(always)]
             fn min(self, other: Self) -> Self { Self::min(self, other) }
         }
     }
 );
 impl Min for bool {
+    #[inline(always)]
     fn min(self, other: Self) -> Self {
         self & other
     }
@@ -92,6 +99,7 @@ where
     S: MapZip,
     S::Item: Min,
 {
+    #[inline(always)]
     fn min(self, other: Self) -> Self {
         self.map_with(other, Min::min)
     }
