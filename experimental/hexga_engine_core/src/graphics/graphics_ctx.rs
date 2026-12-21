@@ -130,6 +130,7 @@ impl Graphics {
 
     /// Draws the draw calls of the frame: on the window, and on the targets that they ask for.
     fn render_frame(&mut self, window: &Window<'_>) {
+        self.render.batch_draw_calls(&mut self.immediate.render, window.size);
         if !self.immediate.render.geometry.is_empty() {
             self.immediate.render.geometry.build_in_option(&mut self.immediate_mesh);
         }
@@ -619,7 +620,7 @@ impl SetFont for Graphics {
     }
 }
 
-/// The draw calls of the current frame so far.
+/// The draw calls of the current frame so far: the ones that can be joined are when the frame ends, after it there are fewer.
 impl GetDrawStats for Graphics {
     #[inline]
     fn draw_stats(&self) -> DrawStats {

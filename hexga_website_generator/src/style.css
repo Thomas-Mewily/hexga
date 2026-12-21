@@ -167,6 +167,12 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .tag-crate b { color: var(--text-strong); font: 600 13px var(--mono) }
 .tag-crate .loc { font-size: 12px }
 .tag-crate .description { grid-column: 1 / -1; color: var(--text-soft); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* The other crates of a tag: a list, a crate per row, with its name, its whole description and its lines of code side by
+   side (the columns line up from a row to the next, see `subgrid`). */
+.tag-panel .tag-crates { grid-template-columns: max-content 1fr max-content; column-gap: 16px }
+.tag-panel .tag-crate { grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline }
+.tag-panel .tag-crate .description { grid-column: 2; grid-row: 1; white-space: normal }
+.tag-panel .tag-crate .loc { grid-column: 3; text-align: right; white-space: nowrap }
 .tag-filter { display: flex; align-items: center; gap: 10px; margin: 20px 0 0; padding: 8px 12px; border: 1px solid var(--border-strong); border-left: 3px solid var(--accent-strong); background: var(--bg-soft); color: var(--text-soft); font-size: 13px }
 .tag-filter[hidden], .grid[hidden], .group-title[hidden], .card[hidden] { display: none }
 .tag-filter .tag { color: var(--accent) }
@@ -182,6 +188,9 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .sidebar a.current { border-left-color: var(--accent-strong); background: var(--accent-soft); color: var(--text-strong) }
 .content { min-width: 0; padding: 28px 32px 80px }
 .crate-head h1 { margin: 0; font: 700 30px var(--mono) }
+/* The icon of the crate, left of its name and description. */
+.crate-title { display: flex; align-items: center; gap: 18px }
+.crate-head-icon { flex: none; width: 88px; height: 88px; border: 1px solid var(--border) }
 .version { display: inline-block; font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text-soft); vertical-align: middle }
 .crate-head .actions { margin-top: 16px }
 /* How to get the crate: the command to add it, and its documentation and page on docs.rs and crates.io, on one row (they
@@ -402,6 +411,10 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
   .topbar .actions { flex-wrap: wrap }
   .search { order: 3; flex-basis: 100%; max-width: none; margin: 0 }
   .site-header { height: auto; flex-wrap: wrap; gap: 8px; padding: 8px 16px }
+  /* Too narrow for the description beside the name: under it. */
+  .tag-panel .tag-crates { grid-template-columns: 1fr max-content }
+  .tag-panel .tag-crate .loc { grid-column: 2 }
+  .tag-panel .tag-crate .description { grid-column: 1 / -1; grid-row: 2 }
 }
 /* The stats of the example, under the title of the profiler: the cpu (its memory), the gpu, and what it draws. The columns
    shown share the width equally (the whole width for one alone); when the panel is too narrow for all of them on one row,

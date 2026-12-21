@@ -117,6 +117,13 @@ struct Preview<'a> {
     path: String,
     /// An image, from the root of the website.
     image: Option<String>,
+    /// The icon in its tab, from the root of the website. `None`: the one of the website.
+    icon: Option<String>,
+}
+
+/// The icon of a crate, from the root of the website (copied there by `main`): in the tabs of its pages.
+fn crate_icon(krate: &Crate) -> Option<String> {
+    krate.icon.as_ref().map(|_| format!("{}/icon.png", krate.name))
 }
 
 /// The icon of the website, in its tabs.
@@ -162,7 +169,7 @@ fn page(title: &str, root: &str, body_class: &str, preview: &Preview<'_>, body: 
 <title>{title}</title>
 {meta}
 <meta name="theme-color" content="#7c3aed">
-<link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
+{favicon}
 <script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
 <link rel="stylesheet" href="{root}style.css?v={version}">
 </head>
@@ -176,6 +183,10 @@ fn page(title: &str, root: &str, body_class: &str, preview: &Preview<'_>, body: 
 "##,
         title = escape(title),
         version = site.files_version,
+        favicon = match &preview.icon {
+            Some(icon) => format!(r#"<link rel="icon" href="{root}{}" type="image/png">"#, escape(icon)),
+            None => format!(r#"<link rel="icon" href="{root}favicon.svg" type="image/svg+xml">"#),
+        },
     )
 }
 
@@ -434,7 +445,7 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     let description = workspace.get(config::CRATE_PREFIX).map_or(String::new(), |krate| krate.description.clone());
     let description = format!("{} crates, {} examples. {description}", crates.len(), example_count);
     let image = crates.iter().find_map(|view| view.cover().map(|cover| format!("{}/{cover}", view.krate.name)));
-    page(config::SITE_TITLE, "", "index-page", &Preview { description: description.trim(), path: String::new(), image }, &body)
+    page(config::SITE_TITLE, "", "index-page", &Preview { description: description.trim(), path: String::new(), image, icon: None }, &body)
 }
 
 /// The tags of a crate: a click on one shows the other crates with this tag (see `site.js`).
@@ -523,8 +534,17 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
 
     // The head: what it is, where to find it.
     body += &format!(
-        r#"<div class="crate-head"><h1>{name} {beta}<span class="version">v{version}<br>{loc}</span></h1><p class="lead">{description}</p>
+        r#"<div class="crate-head"><div class="crate-title">{icon}<div><h1>{name} {beta}<span class="version">v{version}<br>{loc}</span></h1><p class="lead">{description}</p></div></div>
 <div class="crate-get">{add}<a class="button primary crate-link" href="https://docs.rs/{name}" target="_blank" rel="noopener" title="The documentation of {name} on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/{name}" target="_blank" rel="noopener" title="{name} on crates.io: its versions and downloads">crates.io ↗</a></div>"#,
+        // Its icon, on the color of its card (see `index`).
+        icon = if krate.icon.is_some() {
+            format!(
+                r#"<div class="crate-head-icon thumb-name"{}><img class="crate-icon" src="icon.png" alt=""></div>"#,
+                krate.keywords.first().map_or(String::new(), |tag| hue_style(tag)),
+            )
+        } else {
+            String::new()
+        },
         name = escape(&krate.name),
         version = escape(&krate.version),
         beta = beta_badge(&krate.version),
@@ -606,7 +626,7 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
 
     // The page of an example, opened over this one (see `site.js`).
     body += r#"<div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>"#;
-    let preview = Preview { description: &krate.description, path: format!("{}/", krate.name), image: view.cover().map(|cover| format!("{}/{cover}", krate.name)) };
+    let preview = Preview { description: &krate.description, path: format!("{}/", krate.name), image: view.cover().map(|cover| format!("{}/{cover}", krate.name)), icon: crate_icon(krate) };
     page(&format!("{} · {}", krate.name, config::SITE_TITLE), "../", "crate-page", &preview, &body)
 }
 
@@ -751,7 +771,7 @@ pub fn example_page(workspace: &Workspace, view: &CrateView<'_>, example_view: &
     let description = if summary.is_empty() { format!("An example of {}.", krate.name) } else { summary };
     let path = format!("{}/examples/{}/", krate.name, example.name);
     let image = example_view.has_cover.then(|| format!("{path}{COVER}"));
-    let preview = Preview { description: &description, path, image };
+    let preview = Preview { description: &description, path, image, icon: crate_icon(krate) };
     page(&format!("{} · {} · {}", example.name, krate.name, config::SITE_TITLE), "../../../", "example-page", &preview, &body)
 }
 

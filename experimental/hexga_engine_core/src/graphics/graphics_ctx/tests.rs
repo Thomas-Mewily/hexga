@@ -131,6 +131,11 @@ fn read(texture: &wgpu::Texture) -> Vec<RgbaU8> {
 /// Draws the frame that `draw` asks for, on a window of 4x4 pixels (black before), and gives what the gpu holds, the top row first.
 /// `None` when there is no gpu.
 fn render(draw: impl FnOnce(&mut Graphics)) -> Option<Vec<RgbaU8>> {
+    render_with_stats(draw).map(|(pixels, _)| pixels)
+}
+
+/// [`render`], with what the gpu drew.
+fn render_with_stats(draw: impl FnOnce(&mut Graphics)) -> Option<(Vec<RgbaU8>, DrawStats)> {
     if !init_gpu() {
         return None;
     }
@@ -155,7 +160,7 @@ fn render(draw: impl FnOnce(&mut Graphics)) -> Option<Vec<RgbaU8>> {
     graphics.immediate.set_scissor(SIZE.to_rect());
     draw(&mut graphics);
     graphics.render_frame(&Window { color: &view, format: wgpu::TextureFormat::Rgba8UnormSrgb, depth: depth.lib_wgpu_view(), size: SIZE, origin: Vec2i::ZERO });
-    Some(read(&color))
+    Some((read(&color), graphics.draw_stats()))
 }
 
 /// The color of the pixels of the window, the top row first, within what a filter and the srgb conversions can change.
@@ -345,4 +350,81 @@ fn each_depth_test_compares_with_the_depth_of_the_target() {
         });
         assert!(pixels.expect("the gpu is ready").iter().all(|pixel| *pixel == expected), "{test:?}");
     }
+}
+
+#[test]
+fn the_textures_of_a_gpu_texture_and_what_has_none_are_drawn_together() {
+    if !init_gpu() {
+        return;
+    }
+    let (a, b) = (Texture::from(&first()), Texture::from(&second()));
+    assert!(a.raw() == b.raw() && a.raw() == Texture::white_pixel().raw());
+    let sharp = |texture: &Texture| TextureSampled::new(texture.clone_handle(), Sampler::NEAREST);
+    let part = |x: float, y: float| Rect2::new(vec2(x, y), vec2(1., 1.));
+    let scene = |g: &mut Graphics| {
+        part(-1., -1.).with(Color::RED).draw_in(g);
+        part(0., -1.).with_texture(sharp(&a)).draw_in(g);
+        part(-1., 0.).with_texture(sharp(&b)).draw_in(g);
+        // Only the right half of the texture, over the green.
+        part(0., 0.).with(Color::GREEN).draw_in(g);
+        part(0., 0.).with_texture(DrawTexture::new(sharp(&b)).with_uv(Rect2::new(vec2(0.5, 0.), vec2(0.5, 1.)))).draw_in(g);
+    };
+    let Some((pixels, stats)) = render_with_stats(scene) else { return };
+    assert_eq!((stats.draw_calls, stats.vertices, stats.indices), (1, 20, 30));
+    assert_window(&pixels, [[OLIVE, ORANGE, ORANGE, ORANGE], [PURPLE, TEAL, TEAL, TEAL], [RED, RED, BLUE, YELLOW], [RED, RED, RED, GREEN]]);
+
+    // The same, with a shader: not joined.
+    let Some((separate, stats)) = render_with_stats(|g| g.with_shader(Shader::default(), [GVec4::ZERO; MAX_SHADER_PARAMS], scene)) else { return };
+    assert_eq!(stats.draw_calls, 5);
+    assert_eq!(pixels, separate);
+}
+
+#[test]
+fn what_would_not_be_drawn_the_same_is_not_drawn_together() {
+    if !init_gpu() {
+        return;
+    }
+    let (a, b) = (Texture::from(&first()), Texture::from(&second()));
+    let draw_calls = |second: &dyn Fn(&mut Graphics)| {
+        let stats = render_with_stats(|g| {
+            quad().with_texture(TextureSampled::new(a.clone_handle(), Sampler::NEAREST)).draw_in(g);
+            second(g);
+        });
+        stats.expect("the gpu is ready").1.draw_calls
+    };
+    let b = |sampler: Sampler| TextureSampled::new(b.clone_handle(), sampler);
+    assert_eq!(draw_calls(&|g| quad().with_texture(b(Sampler::NEAREST)).draw_in(g)), 1);
+    assert_eq!(draw_calls(&|g| quad().with_texture(b(Sampler::LINEAR)).draw_in(g)), 2);
+    // Outside of the texture: its address is needed.
+    let twice = DrawTexture::new(b(Sampler::NEAREST.with_address(SamplerAddress::Repeat))).with_uv(Rect2::new(Vec2::ZERO, vec2(2., 2.)));
+    assert_eq!(draw_calls(&|g| quad().with_texture(twice.clone()).draw_in(g)), 2);
+    assert_eq!(draw_calls(&|g| quad().with((Mat4::from_translation(vec4(1., 0., 0., 0.)), Color::RED)).draw_in(g)), 2);
+    assert_eq!(draw_calls(&|g| quad().with(BlendMode::ADDITIVE).draw_in(g)), 2);
+    // Another gpu texture.
+    let alone = Texture::from(GpuTexture::from(&first()));
+    assert_eq!(draw_calls(&|g| quad().with_texture(TextureSampled::new(alone.clone_handle(), Sampler::NEAREST)).draw_in(g)), 2);
+    // A clear is between them.
+    assert_eq!(draw_calls(&|g| { g.clear_target(Color::BLACK); quad().with_texture(b(Sampler::NEAREST)).draw_in(g) }), 3);
+}
+
+#[test]
+fn a_scissor_that_cuts_nothing_does_not_split_the_draw_calls() {
+    if !init_gpu() {
+        return;
+    }
+    // Each quarter of the window has its own scissor, that has its geometry: like the elements of a ui.
+    let quarter = |g: &mut Graphics, pos: Vec2i, color: Color, size: float| {
+        g.set_scissor(Rect2i::new(pos, vec2i(2, 2)));
+        let center = vec2((pos.x + 1) as float / 2. - 1., 1. - (pos.y + 1) as float / 2.);
+        Rect2::new(center - Vec2::splat(size / 2.), Vec2::splat(size)).with(color).draw_in(g);
+    };
+    let corners = [(vec2i(0, 0), Color::RED), (vec2i(2, 0), Color::GREEN), (vec2i(0, 2), Color::BLUE), (vec2i(2, 2), Color::YELLOW)];
+    let Some((pixels, stats)) = render_with_stats(|g| corners.iter().for_each(|&(pos, color)| quarter(g, pos, color, 1.))) else { return };
+    assert_eq!(stats.draw_calls, 1);
+    assert_window(&pixels, [[RED, RED, GREEN, GREEN], [RED, RED, GREEN, GREEN], [BLUE, BLUE, YELLOW, YELLOW], [BLUE, BLUE, YELLOW, YELLOW]]);
+
+    // Bigger than their scissor: each one is cut by its own.
+    let Some((pixels, stats)) = render_with_stats(|g| corners.iter().for_each(|&(pos, color)| quarter(g, pos, color, 4.))) else { return };
+    assert_eq!(stats.draw_calls, 4);
+    assert_window(&pixels, [[RED, RED, GREEN, GREEN], [RED, RED, GREEN, GREEN], [BLUE, BLUE, YELLOW, YELLOW], [BLUE, BLUE, YELLOW, YELLOW]]);
 }

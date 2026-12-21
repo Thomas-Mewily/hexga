@@ -56,6 +56,9 @@ pub(crate) struct GpuRender {
     /// The matrices from a uniform to the next one: the gpu needs aligned offsets.
     draw_uniform_stride: usize,
 
+    /// For each draw call of the frame: see [`Self::batch_draw_calls`].
+    pub(crate) batches: Vec<Batch>,
+
     /// Layout of the texture bind group (group 0): the textures, then their samplers.
     pub(crate) texture_bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group of the textures of each draw call of the current frame.
@@ -118,6 +121,7 @@ impl GpuRender {
             draw_uniforms_data: Vec::new(),
             draw_uniforms_bind_group: None,
             draw_uniform_stride,
+            batches: Vec::new(),
             texture_bind_group_layout,
             texture_bind_groups: ___(),
             last_texture_bind_groups: ___(),
@@ -214,13 +218,14 @@ impl GpuRender {
     }
 
     /// Writes the uniform of each draw call in one buffer, kept between the frames: see [`Self::draw_uniform`].
+    /// After [`Self::batch_draw_calls`].
     pub(crate) fn write_draw_uniforms(&mut self, draw_calls: &[DrawCall]) {
         let mut data = std::mem::take(&mut self.draw_uniforms_data);
         data.clear();
         // The same time for every draw call of the frame.
         let time = TimeOf::<f64>::since_launch().secs() as Gfloat;
-        for dc in draw_calls {
-            data.extend(self.draw_uniform_matrices(dc, time));
+        for (dc, batch) in draw_calls.iter().zip(&self.batches) {
+            data.extend(self.draw_uniform_matrices(dc, batch.in_page, time));
             data.resize(data.len().next_multiple_of(self.draw_uniform_stride), GMat4::ZERO);
         }
         self.draw_uniforms.reset(&data);
@@ -249,13 +254,16 @@ impl GpuRender {
 
     /// The uniform of a draw call (group 1): its camera, the parameters of its shader, then where each texture is in its gpu
     /// texture, how it is read outside of it (the shader does it, see `shader_base.wgsl`), and the time (`time()` in a shader).
-    fn draw_uniform_matrices(&self, dc: &DrawCall, time: Gfloat) -> [GMat4; 5] {
+    ///
+    /// `in_page`: see [`Batch::in_page`].
+    fn draw_uniform_matrices(&self, dc: &DrawCall, in_page: bool, time: Gfloat) -> [GMat4; 5] {
         let bound = self.bound_textures(&dc.textures, dc.sampler);
         let rects: [GVec4; MAX_TEXTURES] = std::array::from_fn(|i| {
-            let rect = bound[i].uv_rect();
+            let rect = if in_page { UVRect::SIZED_ONE } else { bound[i].uv_rect() };
             gvec4(rect.pos.x, rect.pos.y, rect.size.x, rect.size.y)
         });
         let addresses: [Gfloat; MAX_TEXTURES] = std::array::from_fn(|i| match bound[i].sampler.address {
+            _ if in_page => 0.,
             SamplerAddress::ClampToEdge => 0.,
             SamplerAddress::Repeat => 1.,
             SamplerAddress::MirrorRepeat => 2.,
