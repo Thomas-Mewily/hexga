@@ -60,29 +60,29 @@ pub struct UiHit {
 /// How a scroll moves: it doesn't hold where it is (see [`UiScroll`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct UiScrollParam {
+pub struct UiScrollParam<F: Float = float> {
     /// [`Continuity::Discrete`]: only whole elements (a list never shows a part of its first element). [`Continuity::Continuous`]:
     /// any value.
     pub continuity: Continuity,
     /// How it follows its target: the part of the way done in `1/60` of a second, from `0` (never) to `1` (at once).
-    pub lerp: float,
+    pub lerp: F,
     /// How much a turn of the wheel scrolls, in elements.
-    pub step: float,
+    pub step: F,
 }
-impl UiScrollParam {
+impl<F: Float> UiScrollParam<F> {
     /// Smooth, `3` elements for each turn of the wheel.
-    pub const DEFAULT: Self = Self { continuity: Continuity::Continuous, lerp: 0.25, step: 3. };
+    pub const DEFAULT: Self = Self { continuity: Continuity::Continuous, lerp: F::QUARTER, step: F::THREE };
     pub const fn with_continuity(self, continuity: Continuity) -> Self {
         Self { continuity, ..self }
     }
-    pub const fn with_lerp(self, lerp: float) -> Self {
+    pub const fn with_lerp(self, lerp: F) -> Self {
         Self { lerp, ..self }
     }
-    pub const fn with_step(self, step: float) -> Self {
+    pub const fn with_step(self, step: F) -> Self {
         Self { step, ..self }
     }
 }
-impl Default for UiScrollParam {
+impl<F: Float> Default for UiScrollParam<F> {
     fn default() -> Self {
         Self::DEFAULT
     }
@@ -92,46 +92,46 @@ impl Default for UiScrollParam {
 /// [`UiDrawer::ui_scroll`] and [`UiDrawer::ui_set_scroll`].
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct UiScroll {
+pub struct UiScroll<F: Float = float> {
     /// Where it is: the index of the first element shown, with the part of it scrolled out.
-    pub value: Vec2,
+    pub value: Vector2<F>,
     /// Where it goes: [`Self::value`] follows it, as [`UiScrollParam::lerp`] says.
-    pub target: Vec2,
-    pub param: UiScrollParam,
+    pub target: Vector2<F>,
+    pub param: UiScrollParam<F>,
 }
-impl UiScroll {
-    pub const fn new(param: UiScrollParam) -> Self {
-        Self { value: Vec2::ZERO, target: Vec2::ZERO, param }
+impl<F: Float> UiScroll<F> {
+    pub const fn new(param: UiScrollParam<F>) -> Self {
+        Self { value: Vector2::ZERO, target: Vector2::ZERO, param }
     }
     /// Goes to `target`, smoothly.
-    pub fn scroll_to(&mut self, target: Vec2) -> &mut Self {
+    pub fn scroll_to(&mut self, target: Vector2<F>) -> &mut Self {
         self.target = target;
         self
     }
     /// Is at `value` at once.
-    pub fn jump_to(&mut self, value: Vec2) -> &mut Self {
+    pub fn jump_to(&mut self, value: Vector2<F>) -> &mut Self {
         self.target = value;
         self.value = value;
         self
     }
     /// What is shown: [`Self::value`], rounded with [`Continuity::Discrete`].
-    pub fn shown(&self) -> Vec2 {
+    pub fn shown(&self) -> Vector2<F> {
         match self.param.continuity {
             Continuity::Discrete => self.value.round(),
             Continuity::Continuous => self.value,
         }
     }
     /// Keeps the target between `0` and `max`, and moves the value toward it, after `dt` seconds.
-    pub fn update(&mut self, dt: float, max: Vec2) {
-        let clamp = |v: Vec2| vec2(v.x.clamp(0., max.x.max(0.)), v.y.clamp(0., max.y.max(0.)));
+    pub fn update(&mut self, dt: F, max: Vector2<F>) {
+        let clamp = |v: Vector2<F>| vector2(v.x.clamp(F::ZERO, max.x.max(F::ZERO)), v.y.clamp(F::ZERO, max.y.max(F::ZERO)));
         self.target = clamp(self.target);
         if matches!(self.param.continuity, Continuity::Discrete) {
             self.target = self.target.round();
         }
-        let lerp = self.param.lerp.clamp(0., 1.);
-        let coef = if lerp >= 1. { 1. } else { 1. - (1. - lerp).powf(dt * 60.) };
+        let lerp = self.param.lerp.clamp_unit();
+        let coef = if lerp >= F::ONE { F::ONE } else { F::ONE - (F::ONE - lerp).pow(dt * F::SIXTY) };
         self.value = clamp(self.value + (self.target - self.value) * coef);
-        if (self.target - self.value).length() < 0.001 {
+        if (self.target - self.value).length() < F::cast_from(0.001_f64) {
             self.value = self.target;
         }
     }
@@ -441,5 +441,13 @@ mod tests {
         discrete.scroll_to(vec2(0., 2.6)).update(1. / 60., vec2(0., 10.));
         assert_eq!(discrete.target, vec2(0., 3.));
         assert_eq!(discrete.shown(), vec2(0., 2.));
+    }
+
+    #[test]
+    fn a_scroll_in_double_precision() {
+        let mut scroll = UiScroll::<f64>::new(UiScrollParam::DEFAULT);
+        assert_eq!((scroll.param.lerp, scroll.param.step), (0.25, 3.));
+        scroll.scroll_to(vector2(0., 8.)).update(1. / 60., vector2(0., 20.));
+        assert!((scroll.value.y - 2.).abs() < 1e-9);
     }
 }

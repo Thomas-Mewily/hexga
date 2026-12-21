@@ -377,6 +377,9 @@ pub trait FloatConst: Sized + One + MinusOne + Two + Half + MinusHalf + Infinity
     /// 20.
     #[doc(hidden)]
     const TWENTY: Self;
+    /// 0.25.
+    #[doc(hidden)]
+    const QUARTER: Self;
 
     #[doc(hidden)]
     const ANGLE_ZERO_RADIAN: Self;
@@ -1021,6 +1024,7 @@ macro_rules! impl_floating_number {
             const TEN: Self = 10.;
             const SIXTEEN: Self = 16.;
             const TWENTY: Self = 20.;
+            const QUARTER: Self = 0.25;
 
             const ANGLE_ZERO_RADIAN: Self = 0.;
             const ANGLE_FULL_RADIAN: Self = std::$primitive_name::consts::TAU;

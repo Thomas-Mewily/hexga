@@ -14,7 +14,7 @@ const LEN: usize = 1_000_000;
 
 #[hexga_engine::main]
 async fn main() {
-    CurrentWindow.set_title("hexga_ui: a million elements".to_string());
+    CurrentWindow.set_title(format!("hexga_ui: a {LEN} elements").to_string());
     let mut selected = None;
     let (mut grid, mut discrete) = (false, false);
     let mut lerp: float = 0.25;
