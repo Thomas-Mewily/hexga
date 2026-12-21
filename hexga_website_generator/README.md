@@ -12,10 +12,10 @@ browser, its screenshot or its output; the console ones run in a terminal), a se
 
 ```bash
 # Local. Generate everything: builds and runs every edited example (screenshots, browser builds)
-cargo run -p hexga_website_generator --release -- --edited
+cargo run -p hexga_website_generator --release -- --edited --background
 
 # Publish: Generate everything, then publish it on GitHub Pages (pushes the `gh-pages` branch)
-cargo run -p hexga_website_generator --release -- --publish
+cargo run -p hexga_website_generator --release -- --publish --background
 
 # To test locally the website, use a local dev server, like
 npx serve 
@@ -43,6 +43,9 @@ cargo run -p hexga_website_generator --release -- --no-run --publish
 
 # Publish even if the `gh-pages` branch holds something else than the website (it is lost)
 cargo run -p hexga_website_generator --release -- --publish --force
+
+# Keep using the computer (ex: playing) meanwhile: the windows of the examples open behind, without the focus
+cargo run -p hexga_website_generator --release -- --publish --background
 ```
 
 | Option | |
@@ -55,6 +58,7 @@ cargo run -p hexga_website_generator --release -- --publish --force
 | `--out DIR` | Writes the website elsewhere than `docs/`. |
 | `--publish` | Then pushes it to the `gh-pages` branch of GitHub, replacing it (see below). |
 | `--force` | With `--publish`: replaces the branch even if it is not a website published by the generator. |
+| `--background` | Opens the windows of the visual examples behind the other ones, without taking the focus: to keep using the computer meanwhile. A game in exclusive fullscreen may still be minimized when they open (borderless is fine), and it can stutter while the examples build and run. |
 
 Building for the browser needs `wasm32-unknown-unknown` and `wasm-bindgen-cli` (see
 [`how_to_compile_for_web_wasm.md`](../experimental/hexga_engine/how_to_compile_for_web_wasm.md)). Without them, the
@@ -95,3 +99,4 @@ Any `hexga_engine` app can take a screenshot of itself and exit:
 | `HEXGA_SCREENSHOT` | The path of the png to write. |
 | `HEXGA_SCREENSHOT_DELAY` | Seconds to wait after the first frame (default `1`). |
 | `HEXGA_SCREENSHOT_SIZE` | The window size, like `960x540` (default: the app's size). |
+| `HEXGA_SCREENSHOT_BACKGROUND` | Set (and not `0`) to open the window behind the other ones, without taking the focus (what `--background` does). |

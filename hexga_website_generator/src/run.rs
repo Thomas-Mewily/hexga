@@ -84,8 +84,9 @@ pub fn is_edited(out: &Path, krate: &Crate, example: &Example) -> bool {
     }
 }
 
-/// Builds and runs the examples. Returns the ones that can run in a browser.
-pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Example)], out: &Path) -> Result<BrowserExamples<'a>> {
+/// Builds and runs the examples. Returns the ones that can run in a browser. `background`: their windows are opened behind
+/// the other ones, without taking the focus.
+pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Example)], out: &Path, background: bool) -> Result<BrowserExamples<'a>> {
     if examples.is_empty() {
         println!("No example to run");
         return Ok(BrowserExamples::default());
@@ -118,7 +119,7 @@ pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Examp
 
                 let capture = match built.get(&example.src_path).and_then(|artifact| artifact.executable.as_deref()) {
                     Some(executable) => {
-                        let capture = run(executable, &workspace.root, &cover)?;
+                        let capture = run(executable, &workspace.root, &cover, background)?;
                         println!("Ran {} / {}: {:?} in {:.1}s{}", krate.name, example.name, capture.status, capture.seconds, if cover.exists() { " (screenshot)" } else { "" });
                         capture
                     }
@@ -319,7 +320,7 @@ fn cargo_build(root: &Path, args: &[String], env: &[(&str, String)]) -> Result<H
 }
 
 /// Runs an example from the root of the workspace (like `cargo run`), asking a visual one for a screenshot.
-fn run(executable: &Path, root: &Path, cover: &Path) -> Result<Capture> {
+fn run(executable: &Path, root: &Path, cover: &Path, background: bool) -> Result<Capture> {
     let (width, height) = config::SCREENSHOT_SIZE;
     let start = Instant::now();
     let mut child = Command::new(executable)
@@ -327,6 +328,7 @@ fn run(executable: &Path, root: &Path, cover: &Path) -> Result<Capture> {
         .env("HEXGA_SCREENSHOT", cover)
         .env("HEXGA_SCREENSHOT_DELAY", config::SCREENSHOT_DELAY_SECS.to_string())
         .env("HEXGA_SCREENSHOT_SIZE", format!("{width}x{height}"))
+        .env("HEXGA_SCREENSHOT_BACKGROUND", if background { "1" } else { "0" })
         .env("NO_COLOR", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -92,13 +92,16 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
         Self::run_with_param(init, ___())
     }
 
-    fn run_with_param<F>(init: F, param: AppParam) -> AppResult
+    fn run_with_param<F>(init: F, mut param: AppParam) -> AppResult
     where
         F: AppInit<Self>,
     {
         diagnostics::init_profiler_if_needed();
         let p = param.event_loop.clone();
         let screenshot = Screenshot::from_env();
+        if let Some(screenshot) = &screenshot {
+            screenshot.in_background(&mut param.window);
+        }
         AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner {
             init,
             app: None,

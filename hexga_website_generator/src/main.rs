@@ -11,6 +11,8 @@
 //! --out DIR   Where to write the website, from the root of the workspace (default: `docs`).
 //! --publish   Then pushes it to the branch `gh-pages` of GitHub, replacing it (see [`publish`]).
 //! --force     With --publish: replaces the branch even if it is not a website published by this generator.
+//! --background  Opens the windows of the visual examples behind the other ones, without taking the focus: to keep
+//!             using the computer meanwhile.
 //! ```
 mod build_info;
 mod config;
@@ -33,6 +35,7 @@ struct Args {
     out: String,
     publish: bool,
     force: bool,
+    background: bool,
     /// The crates whose examples are run. Empty: all of them.
     crates: Vec<String>,
     /// The names of the examples to run. Empty: all the ones of the crates.
@@ -48,6 +51,7 @@ impl Args {
             out: config::OUTPUT_DIR.to_owned(),
             publish: false,
             force: false,
+            background: false,
             crates: Vec::new(),
             examples: Vec::new(),
         };
@@ -61,8 +65,9 @@ impl Args {
                 "--out" => args.out = iter.next().ok_or("--out needs a folder")?,
                 "--publish" => args.publish = true,
                 "--force" => args.force = true,
+                "--background" => args.background = true,
                 "-h" | "--help" => {
-                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--edited] [--example NAME] [--out DIR] [--publish [--force]] [CRATE...]]");
+                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--edited] [--example NAME] [--out DIR] [--publish [--force]] [--background] [CRATE...]]");
                     std::process::exit(0);
                 }
                 arg if arg.starts_with('-') => return Err(format!("unknown option `{arg}`").into()),
@@ -105,7 +110,7 @@ fn run() -> Result {
         if args.edited {
             examples.retain(|&(krate, example)| run::is_edited(&out, krate, example));
         }
-        let browser = run::run_examples(&workspace, &examples, &out)?;
+        let browser = run::run_examples(&workspace, &examples, &out, args.background)?;
         if args.wasm {
             run::build_wasm(&workspace, &browser.visual, &out)?;
             run::build_console(&workspace, &browser.console, &out)?;

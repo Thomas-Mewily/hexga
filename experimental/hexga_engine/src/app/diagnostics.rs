@@ -76,7 +76,7 @@ struct PagePixels {
 }
 #[cfg(target_arch = "wasm32")]
 thread_local! {
-    static PAGE_PIXELS: std::cell::RefCell<std::collections::HashMap<TexturePageId, PagePixels>> = Default::default();
+    static PAGE_PIXELS: std::cell::RefCell<std::collections::HashMap<TexturePageID, PagePixels>> = Default::default();
 }
 
 /// The rgba bytes of a page of the [`TexturePacker`], its top row first, read back from the gpu less than a second ago.
