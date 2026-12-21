@@ -84,6 +84,12 @@ where
     /// Builds a rectangle from its corners, collapsing reversed axes to zero width.
     fn from_min_max(min: Vector<T, N>, max: Vector<T, N>) -> Self;
 
+    /// Builds the smallest rectangle containing two opposite corners, given in any order.
+    #[inline]
+    fn from_corners(a: Vector<T, N>, b: Vector<T, N>) -> Self {
+        Self::from_min_max(a.min(b), a.max(b))
+    }
+
     #[inline]
     fn intersect_or_empty(self, other: Self) -> Self {
         Self::from_min_max(self.min_corner().max(other.min_corner()), self.max_corner().min(other.max_corner()))

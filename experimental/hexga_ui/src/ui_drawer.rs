@@ -113,9 +113,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     }
     /// The pixels (`y` going down) covered by a rectangle of the current world.
     fn ui_rect_to_pixel(&self, rect: Rect2) -> Rect2 {
-        let (a, b) = (self.ui_world_to_pixel(rect.min_corner()), self.ui_world_to_pixel(rect.max_corner()));
-        let min = vec2(a.x.min(b.x), a.y.min(b.y));
-        Rect2::new(min, vec2(a.x.max(b.x), a.y.max(b.y)) - min)
+        Rect2::from_corners(self.ui_world_to_pixel(rect.min_corner()), self.ui_world_to_pixel(rect.max_corner()))
     }
     /// The pixels of `rect` (in the world) that are in `parent` (in pixels): a scissor.
     fn ui_clip_of(&self, rect: Rect2, parent: Rect2i) -> Rect2i {
@@ -126,10 +124,8 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     }
     /// The current viewport, in the current world: the first container of a frame.
     fn ui_root(&self) -> Rect2 {
-        let viewport = self.viewport().rect;
-        let (a, b) = (self.ui_pixel_to_world(viewport.pos), self.ui_pixel_to_world(viewport.pos + viewport.size));
-        let min = vec2(a.x.min(b.x), a.y.min(b.y));
-        Rect2::new(min, vec2(a.x.max(b.x), a.y.max(b.y)) - min)
+        let viewport: Rectangle<Vector<f32, 2>> = self.viewport().rect;
+        Rect2::from_corners(self.ui_pixel_to_world(viewport.min_corner()), self.ui_pixel_to_world(viewport.max_corner()))
     }
     /// If the `y` of the world goes up: the elements start from the largest `y`.
     fn ui_y_up(&self) -> bool {

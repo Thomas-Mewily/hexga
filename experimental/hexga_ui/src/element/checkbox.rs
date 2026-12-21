@@ -74,7 +74,7 @@ pub(crate) fn draw_toggle<D: UiDrawer, C: Drawable<D>, O>(
     let clip = current_clip(ui, rect);
     let style = ui.ui_style();
     let side = ui.ui_world(&UiVec::splat(style.toggle.size));
-    let side = vec2(side.x.min(rect.size.x), side.y.min(rect.size.y));
+    let side = side.min(rect.size);
     let box_rect = Rect2::new(vec2(rect.pos.x, rect.pos.y + (rect.size.y - side.y) / 2.), side);
     if clip.size.x > 0 && clip.size.y > 0 {
         let mut scope = ui.ui_clip(clip);

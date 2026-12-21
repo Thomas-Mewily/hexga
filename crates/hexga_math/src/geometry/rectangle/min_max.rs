@@ -223,6 +223,14 @@ mod tests {
     }
 
     #[test]
+    fn from_corners_accepts_any_order() {
+        let rect = rect2i(1, 5, 2, 4);
+        assert_eq!(Rect2i::from_corners(vec2i(3, 5), vec2i(1, 9)), rect);
+        assert_eq!(Rect2i::from_corners(vec2i(1, 9), vec2i(3, 5)), rect);
+        assert_eq!(MinMax::from_corners(vec2i(3, 9), vec2i(1, 5)), MinMax::from(rect));
+    }
+
+    #[test]
     fn unsigned_disjoint_bounds_intersect_and_crop_to_empty() {
         let mut bounds = MinMax::from(rect2u(1, 1, 2, 2));
         let other = rect2u(4, 1, 2, 2);
