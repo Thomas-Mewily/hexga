@@ -153,10 +153,10 @@ pub trait TexturePackerExt {
     fn snapshot(self) -> TexturePackerSnapshot;
 
     /// The ids of the pages of [`Self::snapshot`], from the oldest: the ones that [`Self::page`] knows now.
-    fn page_ids(self) -> Vec<TexturePageId>;
+    fn page_ids(self) -> Vec<TexturePageID>;
 
     /// The page `id`, if it still exists (see [`Self::page_ids`]).
-    fn page(self, id: TexturePageId) -> Option<TexturePage>;
+    fn page(self, id: TexturePageID) -> Option<TexturePage>;
 }
 impl TexturePackerExt for TexturePacker {
     fn set_page_size(self, side: impl Fn(int) -> int + Send + 'static) -> Result<(), AtlasInUse> {
@@ -178,11 +178,11 @@ impl TexturePackerExt for TexturePacker {
         TexturePackerSnapshot { pages: TEXTURE_PACKER.get_mut().pages() }
     }
 
-    fn page_ids(self) -> Vec<TexturePageId> {
+    fn page_ids(self) -> Vec<TexturePageID> {
         self.snapshot().pages.into_iter().map(|page| page.id).collect()
     }
 
-    fn page(self, id: TexturePageId) -> Option<TexturePage> {
+    fn page(self, id: TexturePageID) -> Option<TexturePage> {
         self.snapshot().only(id).pages.pop()
     }
 }

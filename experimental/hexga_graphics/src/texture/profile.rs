@@ -6,13 +6,13 @@ use std::fmt::Write as _;
 const TEXTURE_PACKER_HTML: &str = include_str!("texture_packer.html");
 
 /// Identifies a [`TexturePage`]: never given to another one while the app runs.
-pub type TexturePageId = u64;
+pub type TexturePageID = u64;
 
 /// A gpu texture known by the [`TexturePacker`]: a page of an atlas, shared by textures, or the own gpu texture of a
 /// [`Texture`] that is not in the atlas (too big, or made from a [`GpuTexture`]). See [`TexturePackerExt::snapshot`].
 #[derive(Clone, Debug)]
 pub struct TexturePage {
-    pub id: TexturePageId,
+    pub id: TexturePageID,
     pub format: TextureFormat,
     /// A page of an atlas: else, the own gpu texture of a texture.
     pub atlased: bool,
@@ -62,12 +62,12 @@ pub struct TexturePackerSnapshot {
 
 impl TexturePackerSnapshot {
     /// The page `id`, if it exists.
-    pub fn page(&self, id: TexturePageId) -> Option<&TexturePage> {
+    pub fn page(&self, id: TexturePageID) -> Option<&TexturePage> {
         self.pages.iter().find(|page| page.id == id)
     }
 
     /// Only the page `id`: no page if it doesn't exist.
-    pub fn only(mut self, id: TexturePageId) -> Self {
+    pub fn only(mut self, id: TexturePageID) -> Self {
         self.pages.retain(|page| page.id == id);
         self
     }

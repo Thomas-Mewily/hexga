@@ -20,7 +20,7 @@ struct Inner<C> {
     /// `None` when the texture has its own gpu texture.
     slot: Option<Slot>,
     /// The id of its own gpu texture, known by the [`TexturePacker`] to see it (see [`TexturePackerExt::snapshot`]).
-    own: Option<TexturePageId>,
+    own: Option<TexturePageID>,
     pixel: PhantomData<fn() -> C>,
 }
 impl<C> Drop for Inner<C> {

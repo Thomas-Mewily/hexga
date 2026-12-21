@@ -24,7 +24,7 @@ pub(crate) struct TextureAtlasOf {
 /// A page of a [`TextureAtlasOf`], and what is in it: to see it (see [`TexturePackerExt::snapshot`]).
 #[derive(Debug)]
 struct AtlasPage {
-    id: TexturePageId,
+    id: TexturePageID,
     raw: GpuTexture,
     /// The size of the rectangle at each position.
     rects: HashMap<Vec2i, Vec2i>,
@@ -52,9 +52,9 @@ pub(crate) struct TextureAtlas {
     /// The textures that have a place in a page.
     live: usize,
     /// The id of the next gpu texture (see [`TexturePage::id`]).
-    next_id: TexturePageId,
+    next_id: TexturePageID,
     /// The gpu textures of the textures too big for a page, by id: to see them with the pages.
-    own: BTreeMap<TexturePageId, GpuTexture>,
+    own: BTreeMap<TexturePageID, GpuTexture>,
 }
 
 impl TextureAtlas {
@@ -138,7 +138,7 @@ impl TextureAtlas {
 
     /// Keeps a handle of the own gpu texture of a texture too big for a page, to see it with the pages. Returns its id, to
     /// [`Self::forget_own`] it when the texture is dropped.
-    pub(crate) fn remember_own(&mut self, raw: &GpuTexture) -> TexturePageId {
+    pub(crate) fn remember_own(&mut self, raw: &GpuTexture) -> TexturePageID {
         let id = self.next_id;
         self.next_id += 1;
         self.own.insert(id, raw.clone_handle());
@@ -146,7 +146,7 @@ impl TextureAtlas {
     }
 
     /// The handle kept by [`Self::remember_own`]: returned to drop it without the lock.
-    pub(crate) fn forget_own(&mut self, id: TexturePageId) -> Option<GpuTexture> {
+    pub(crate) fn forget_own(&mut self, id: TexturePageID) -> Option<GpuTexture> {
         self.own.remove(&id)
     }
 

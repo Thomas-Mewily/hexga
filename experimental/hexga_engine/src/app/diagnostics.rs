@@ -1,7 +1,7 @@
 //! The frame rate and the profiler exports of the app.
 use super::*;
 use hexga::io::{FileSystemFreePath, FileSystemProfile, FileSystemWrite, Fs, FsSnapshotLimit, IoError, IoErrorKind, IoResult, Path, PathBuf, PathDiagnostics};
-use hexga_graphics::texture::{TexturePacker, TexturePackerExt, TexturePackerSnapshot, TexturePageId};
+use hexga_graphics::texture::{TexturePacker, TexturePackerExt, TexturePackerSnapshot, TexturePageID};
 use hexga::allocation::{AllocationStats, AllocationTracker, Memory};
 use hexga_graphics::gpu::{Gpu, GpuMemory, GpuTransferStats};
 use hexga::singleton::SingletonMutex;
@@ -84,7 +84,7 @@ thread_local! {
 /// `None` while they are read (the page asks again a bit later), or when the page doesn't exist or can't be read back (see
 /// [`TexturePage::read_back_then`](hexga_graphics::texture::TexturePage::read_back_then)).
 #[cfg(target_arch = "wasm32")]
-fn texture_page_rgba(id: TexturePageId) -> Option<Vec<u8>> {
+fn texture_page_rgba(id: TexturePageID) -> Option<Vec<u8>> {
     let now = Time::since_launch();
     let start = PAGE_PIXELS.with_borrow_mut(|pages| {
         let page = pages.entry(id).or_default();
@@ -185,7 +185,7 @@ fn expose_profiler_to_javascript() {
     let packer_json = Closure::<dyn Fn() -> String>::new(|| TexturePacker.snapshot().to_json(|_| None));
     set("hexga_texture_packer_json", packer_json.as_ref());
     packer_json.forget();
-    let page_rgba = Closure::<dyn Fn(f64) -> Option<Vec<u8>>>::new(|id: f64| texture_page_rgba(id as TexturePageId));
+    let page_rgba = Closure::<dyn Fn(f64) -> Option<Vec<u8>>>::new(|id: f64| texture_page_rgba(id as TexturePageID));
     set("hexga_texture_page_rgba", page_rgba.as_ref());
     page_rgba.forget();
 }
@@ -692,7 +692,7 @@ mod tests {
 
     #[test]
     fn a_missing_texture_page_is_not_exported() {
-        let error = export_profiler(&ProfilerEvent::TexturePacker { page: Some(TexturePageId::MAX) }).unwrap_err();
+        let error = export_profiler(&ProfilerEvent::TexturePacker { page: Some(TexturePageID::MAX) }).unwrap_err();
         assert_eq!(error.kind(), IoErrorKind::NotFound);
     }
 

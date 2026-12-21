@@ -73,19 +73,20 @@ fn join(last: &mut DrawCall, batch: &mut Batch, next: &mut DrawCall, vertices: &
         return false;
     }
     let target_size = last.target.as_ref().map_or(window_size, RenderTarget::size);
-    let mut bounds = None;
+    let pixels = |range: std::ops::Range<usize>| pixel_bounds(last, target_size, &vertices[range]);
+    let union = |a: Option<MinMax<float, 2>>, b: Option<MinMax<float, 2>>| a.zip(b).map(|(a, b)| MinMax::new(a.min.min(b.min), a.max.max(b.max)));
     if last.scissor != next.scissor {
-        let pixels = |range: std::ops::Range<usize>| pixel_bounds(last, target_size, &vertices[range]);
         let batch_bounds = *batch.bounds.get_or_insert_with(|| pixels(geometry.vertices.as_std()));
         let added_bounds = pixels(added.vertices.as_std());
         let Some(scissor) = shared_scissor(last.scissor, batch_bounds, next.scissor, added_bounds) else {
             return false;
         };
         last.scissor = scissor;
-        bounds = Some(batch_bounds.zip(added_bounds).map(|(a, b)| MinMax::new(a.min.min(b.min), a.max.max(b.max))));
+        batch.bounds = Some(union(batch_bounds, added_bounds));
+    } else if let Some(batch_bounds) = batch.bounds {
+        // Kept up to date once known: computing them again for the whole batch each time would be quadratic.
+        batch.bounds = Some(union(batch_bounds, pixels(added.vertices.as_std())));
     }
-    // Computed again when needed.
-    batch.bounds = bounds;
 
     if !std::mem::replace(&mut batch.in_page, true) {
         move_uv_in_page(texture, &mut vertices[geometry.vertices.as_std()], white_pixel);
