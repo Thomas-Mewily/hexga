@@ -144,6 +144,13 @@ impl<C: GpuPixel> Texture<C> {
         &self.inner.raw
     }
 
+    /// The whole gpu texture `raw`, as a texture: what the draw calls joined by [`ImmediateRenderBuilder::set_page_batching`] read.
+    /// Unlike `Texture::from(GpuTexture)`, the [`TexturePacker`] doesn't see it: it is already one of its pages, or the gpu texture of one
+    /// of its textures.
+    pub(crate) fn whole_gpu_texture(raw: &GpuTexture) -> Self {
+        Self { inner: Arc::new(Inner { raw: raw.clone_handle(), rect: Rect2i::new(Vec2i::ZERO, raw.size()), slot: None, own: None, pixel: PhantomData }) }
+    }
+
     /// The part of [`Self::raw`] that is the texture, from `0` to `1` on each axis: a [`UV`] is the one of the gpu texture, where
     /// `(0, 0)` is the top left pixel, so y goes down, unlike the one of its [`GetRectangle::rect`].
     pub fn uv_rect(&self) -> UVRect {

@@ -19,9 +19,6 @@ pub(crate) use wgpu_convert::*;
 mod gpu_render;
 pub(crate) use gpu_render::*;
 
-mod batch;
-pub(crate) use batch::Batch;
-
 pub mod prelude {
     pub use super::traits::*;
     pub use hexga_graphics::prelude::*;

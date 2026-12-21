@@ -380,12 +380,11 @@ where
             let send = || if lock_draw { Draw.batch(|_| self.send(event)) } else { self.send(event) };
             if lock_window { CurrentWindow.batch(|_| send()) } else { send() }
         };
+        diagnostics::record_draw_stats(Draw.draw_stats());
         // The draw calls are sent to the gpu, and the frame is presented (it can wait for the screen).
         let end_begin = Time::since_launch();
         let screen_wait = Profiler.scope_fn_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
         diagnostics::record_frame_time(diagnostics::ENGINE, Time::since_launch() - end_begin - screen_wait);
-        // Once the draw calls that can be are joined.
-        diagnostics::record_draw_stats(Draw.draw_stats());
         diagnostics::draw_ends();
         if capture && let Some(screenshot) = self.screenshot.take() {
             let frame = GRAPHICS.try_get_mut().ok().and_then(|mut graphics| graphics.take_captured_frame());
