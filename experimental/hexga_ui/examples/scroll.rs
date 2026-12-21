@@ -4,6 +4,7 @@
 //! - Scroll with the mouse wheel over the list, or drag its scroll bar.
 //! - Click an element to select it.
 //! - "Grid": in cells, scrolled by rows. "Discrete": only whole elements, never a part of the first one.
+//! - "Hide the list": it is not drawn at all.
 //! - The smoothness is how the scroll follows its target (`UiScrollParam::lerp`).
 //! - The buttons set the scroll of the list, kept by the drawer (`ui_scroll` and `ui_set_scroll`).
 //!
@@ -14,9 +15,9 @@ const LEN: usize = 1_000_000;
 
 #[hexga_engine::main]
 async fn main() {
-    CurrentWindow.set_title(format!("hexga_ui: a {LEN} elements").to_string());
+    CurrentWindow.set_title(format!("hexga_ui: a {LEN} elements"));
     let mut selected = None;
-    let (mut grid, mut discrete) = (false, false);
+    let (mut grid, mut discrete, mut hidden) = (false, false, false);
     let mut lerp: float = 0.25;
     let mut list_id = None;
     let mut made = 0;
@@ -29,15 +30,16 @@ async fn main() {
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
 
         // Where the buttons want the list to go, in rows from its start.
-        let mut go_to: Option<Box<dyn Fn(float) -> float>> = None;
+        let mut go_to: Option<float> = None;
+        let mut scroll = list_id.and_then(|id| columns.ui_scroll(id)).unwrap_or_default();
         {
             let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.4), UiFloat::ZERO), UiSeparatorAxis::Y);
             left.ui_title("A million elements");
             left.ui_add(UiText::caption(format!("{made} made in this frame, the others are skipped.")));
-            left.ui_text(match selected {
-                Some(index) => format!("Selected: {index}"),
-                None => "Click an element.".to_string(),
-            });
+            match selected {
+                Some(index) => left.ui_text(format!("Selected: {index}")),
+                None => left.ui_text("Click an element."),
+            };
             if let Some(scroll) = list_id.and_then(|id| left.ui_scroll(id)) {
                 let row = if grid { scroll.value.y } else { scroll.value.y };
                 left.ui_add(UiText::caption(format!("Scroll: row {row:.2}, going to {:.0}", scroll.target.y)));
@@ -45,6 +47,7 @@ async fn main() {
             left.ui_separator();
             left.ui_checkbox(&mut grid, "Grid");
             left.ui_checkbox(&mut discrete, "Discrete");
+            left.ui_checkbox(&mut hidden, "Hide the list");
             left.ui_text("Smoothness");
             {
                 let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);
@@ -54,23 +57,22 @@ async fn main() {
             }
             left.ui_separator();
             if left.ui_button("To the start").is_clicked() {
-                go_to = Some(Box::new(|_| 0.));
+                go_to = Some(0.);
             }
             if left.ui_button("1000 rows forward").is_clicked() {
-                go_to = Some(Box::new(|row| row + 1000.));
+                go_to = Some(scroll.target.y + 1000.);
             }
             if left.ui_button("To the end").is_clicked() {
-                go_to = Some(Box::new(|_| float::MAX));
+                go_to = Some(float::MAX);
             }
         }
 
         // Set the scroll of the list before drawing it: it is kept by the drawer.
         if let (Some(id), Some(go_to)) = (list_id, go_to) {
-            let mut scroll = columns.ui_scroll(id).unwrap_or_default();
-            let target = go_to(scroll.target.y);
-            columns.ui_set_scroll(id, *scroll.scroll_to(vec2(0., target)));
+            columns.ui_set_scroll(id, *scroll.scroll_to(vec2(0., go_to)));
         }
-        {
+        made = 0;
+        if !hidden {
             let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
             let param = UiScrollParam::DEFAULT.with_lerp(lerp).with_continuity(if discrete { Continuity::Discrete } else { Continuity::Continuous });
             let list = if grid {

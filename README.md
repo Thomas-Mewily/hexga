@@ -35,9 +35,6 @@ then in your rust project :
 use hexga::prelude::*;
 ```
 
-
-
-
 HexGa (LibOur) stand for
 
 - **H**ighly **E**xtensible **G**eneral **A**pplication **L**ib **O**ur
@@ -49,3 +46,9 @@ or
 
 (Depending of the context)
 The name was inspired by Excalibur, the sword.
+
+
+## MSRV policy
+
+Minimal Supported Rust Version: latest stable. (once again the hexga crates are experimental / WIP)
+Bumping MSRV is not considered a semver-breaking change.
