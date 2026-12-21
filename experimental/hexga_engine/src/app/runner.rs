@@ -368,6 +368,7 @@ where
         let lock_window = self.param.window.lock_window;
         let result = {
             let _frame = diagnostics::FrameGuard::new(diagnostics::DRAW);
+            crate::ui::clear_ui_layout();
             let event = AppEvent::Flow(AppFlow::Draw(dt));
             let send = || if lock_draw { Draw.batch(|_| self.send(event)) } else { self.send(event) };
             if lock_window { CurrentWindow.batch(|_| send()) } else { send() }

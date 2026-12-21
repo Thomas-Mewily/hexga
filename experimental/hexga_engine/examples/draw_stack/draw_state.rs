@@ -56,11 +56,11 @@ async fn main() {
         DashedLine::new(Line2::new(vec2(0., 2.), vec2(16., 2.))).with_thickness(0.03).with_color(Color::GRAY).draw();
 
         // 8% of the smallest side of the monitor, plus one unit of the world on the right for the second one.
-        let square = VecUi::splat(UiNumber::monitor_min(0.08));
-        let wider = square + vector2(UiNumber::value(1.), UiNumber::ZERO);
+        let square = UiVec::splat(UiFloat::monitor_min(0.08));
+        let wider = square + vector2(UiFloat::value(1.), UiFloat::ZERO);
         (Color::BLUE, Rect2::new(vec2(1., 0.5), square.to_world()), Rect2::new(vec2(4., 0.5), wider.to_world())).draw();
 
-        let frame = UiNumber::pixel(12.).to_world();
+        let frame = UiFloat::pixel(12.).to_world();
         DrawOutline::new(focused.got.expand(-frame / 2.)).with_thickness(frame).with_color(Color::GRAY).draw();
     }
 }

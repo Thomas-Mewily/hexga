@@ -8,6 +8,7 @@ impl<D, T> Drawable<D> for File<T>
 where
     T: Load + Save + Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         self.value().draw_in(drawer);
     }
@@ -18,6 +19,7 @@ impl<D, T> Drawable<D> for Asset<T>
 where
     T: Load + Save + Async + Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         self.value().draw_in(drawer);
     }

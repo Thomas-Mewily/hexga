@@ -89,7 +89,7 @@ async fn main() {
         }
 
         let around = world.view().get_hitbox(player).unwrap().expand(1.);
-        Draw.set_thickness(UiNumber::pixel(2.).to_world());
+        Draw.set_thickness(UiFloat::pixel(2.).to_world());
         DrawOutline::new(around).with_color(Color::rgb(0.2, 0.2, 0.25)).draw();
         let mut near = world.view();
         near.crop(around);

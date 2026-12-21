@@ -1,7 +1,7 @@
 use super::*;
 
 impl GetUiResolution for Draw {
-    /// What a [`UiNumber`] depends on: the current monitor, window, viewport and matrix.
+    /// What a [`UiFloat`] depends on: the current monitor, window, viewport and matrix.
     ///
     /// Without a monitor (ex: in a browser that doesn't say it), the window is used instead.
     fn ui_resolution(&self) -> UiResolution {
@@ -12,11 +12,11 @@ impl GetUiResolution for Draw {
     }
 }
 
-/// Converts a [`UiNumber`], a [`VecUi`] or a [`RectUi`] with the current monitor, window, viewport and matrix of [`Draw`].
+/// Converts a [`UiFloat`], a [`UiVec`] or a [`UiRect`] with the current monitor, window, viewport and matrix of [`Draw`].
 ///
 /// ```ignore
 /// // A square of 5% of the monitor, wherever the camera looks at.
-/// let size = VecUi::splat(UiNumber::monitor_min(0.05));
+/// let size = UiVec::splat(UiFloat::monitor_min(0.05));
 /// Rect2::new(pos, size.to_world()).with(Color::RED).draw();
 /// ```
 pub trait UiConvertExt: UiConvert {

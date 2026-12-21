@@ -93,6 +93,7 @@ where
     R: EllipseRadius<F>,
     Gfloat: CastFrom<F>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         self.draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], drawer);
     }

@@ -307,6 +307,7 @@ struct DrawConvex {
 }
 
 impl<D: GraphicsDrawer> Drawable<D> for DrawConvex {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         if self.points.len() < 3 {
             return;

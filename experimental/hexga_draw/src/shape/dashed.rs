@@ -117,6 +117,7 @@ where
     F: Float,
     float: CastFrom<F>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         let color = self.color.unwrap_or_else(|| drawer.color());
         let thickness = self.thickness.map_or_else(|| drawer.thickness(), float::cast_from);

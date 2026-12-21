@@ -62,6 +62,7 @@ impl<D: GraphicsDrawer, T> Drawable<D> for DrawText<T>
 where
     T: Deref<Target = str>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         let font = self.font.as_ref().map(|font| font.clone_handle()).unwrap_or_else(|| drawer.font());
         let color = drawer.color();

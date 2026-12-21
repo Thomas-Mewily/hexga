@@ -16,7 +16,7 @@ pub trait DrawerMesh: MeshExtend + TexturedMeshExtend {}
 impl<T: MeshExtend + TexturedMeshExtend + ?Sized> DrawerMesh for T {}
 
 /// The getters of the current state of a [`Drawer`]: the matrix, the color, the color mix, the thickness, the viewport, the
-/// scissor, and the [`UiScale`].
+/// scissor, and the [`UiResolution`].
 pub trait DrawerGet<F: Float = float>: GetMatrix<F> + GetDrawColor + GetColorMix + GetLineThickness<F> + GetViewport<F> + GetScissor + GetUiResolution<F> {}
 impl<F: Float, T: GetMatrix<F> + GetDrawColor + GetColorMix + GetLineThickness<F> + GetViewport<F> + GetScissor + GetUiResolution<F> + ?Sized> DrawerGet<F> for T {}
 

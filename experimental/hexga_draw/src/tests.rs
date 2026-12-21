@@ -195,11 +195,13 @@ impl IntoDrawTexture for FakeTexture {
     }
 }
 impl<D: Drawer<Texture = FakeTexture>> Drawable<D> for FakeTexture {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         rect2(0., 0., 1., 1.).with_texture(*self).draw_in(drawer);
     }
 }
 impl<D: Drawer<Mesh = FakeMesh>> Drawable<D> for FakeMesh {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         drawer.draw_mesh(FakeMesh);
     }
@@ -240,7 +242,7 @@ fn its_own_states_have_the_same_stacks() {
 
 #[test]
 fn the_drawables_of_a_drawer_can_be_boxed() {
-    let drawables: Vec<Box<dyn Drawable<Recorder>>> = vec![Box::new(rect2(0., 0., 1., 1.)), Box::new(FakeTexture(1)), Box::new(Segment2::new(vec2(0., 0.), vec2(1., 0.)))];
+    let drawables: Vec<Box<dyn Drawable<Recorder, Output = ()>>> = vec![Box::new(rect2(0., 0., 1., 1.)), Box::new(FakeTexture(1)), Box::new(Segment2::new(vec2(0., 0.), vec2(1., 0.)))];
     let mut drawer = Recorder::default();
     drawables.draw_in(&mut drawer);
     assert_eq!(drawer.textures, [None, Some(FakeTexture(1)), None]);
@@ -267,6 +269,7 @@ fn any_drawer_has_a_viewport_and_a_scissor() {
     /// Draws its content on the left half of the viewport, cut by a scissor.
     struct LeftHalf<T>(T);
     impl<D: Drawer, T: Drawable<D>> Drawable<D> for LeftHalf<T> {
+        type Output = ();
         fn draw_in(&self, drawer: &mut D) {
             let left = drawer.viewport().split_x(2.).next().unwrap();
             DrawWith::new((left, rect2i(1, 2, 3, 4)), &self.0).draw_in(drawer);
@@ -274,6 +277,7 @@ fn any_drawer_has_a_viewport_and_a_scissor() {
     }
     struct Check;
     impl Drawable<Recorder> for Check {
+        type Output = ();
         fn draw_in(&self, drawer: &mut Recorder) {
             assert_eq!(drawer.viewport().rect, rect2(0., 0., 400., 600.));
             assert_eq!(drawer.scissor(), rect2i(1, 2, 3, 4));

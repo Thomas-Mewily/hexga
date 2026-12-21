@@ -210,6 +210,7 @@ impl<D, T> Drawable<D> for Rgba<T>
 where
     Self: DrawState<D>,
 {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.replace_in(drawer);
@@ -220,6 +221,7 @@ impl<D, T> Drawable<D> for HslaOf<T>
 where
     Self: DrawState<D>,
 {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.replace_in(drawer);
@@ -227,6 +229,7 @@ where
 }
 /// Drawing a mix makes it the one of the next shapes: it replaces the last one of the stack.
 impl<D: DrawStack<ColorMix>> Drawable<D> for ColorMix {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.replace_in(drawer);
@@ -234,6 +237,7 @@ impl<D: DrawStack<ColorMix>> Drawable<D> for ColorMix {
 }
 /// Drawing a thickness makes it the one of the next lines: it replaces the last one of the stack.
 impl<D: DrawStack<LineThickness>> Drawable<D> for LineThickness {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.replace_in(drawer);
@@ -243,6 +247,7 @@ impl<D: DrawStack<LineThickness>> Drawable<D> for LineThickness {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DrawSet<T>(pub T);
 impl<D, T: DrawState<D>> Drawable<D> for DrawSet<T> {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.0.replace_in(drawer);
@@ -253,6 +258,7 @@ impl<D, T: DrawState<D>> Drawable<D> for DrawSet<T> {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DrawPush<T>(pub T);
 impl<D, T: DrawState<D>> Drawable<D> for DrawPush<T> {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.0.push_in(drawer);
@@ -285,6 +291,7 @@ macro_rules! impl_draw_marker {
             }
         }
         impl<D, T: DrawState<D>> Drawable<D> for $name<T> {
+            type Output = ();
             #[inline]
             fn draw_in(&self, drawer: &mut D) {
                 T::$method(drawer);
@@ -314,6 +321,7 @@ impl<T, V> DrawWith<T, V> {
     }
 }
 impl<D, T: DrawState<D>, V: Drawable<D>> Drawable<D> for DrawWith<T, V> {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         let old = self.state.mix_in(drawer);

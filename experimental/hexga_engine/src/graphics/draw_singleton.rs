@@ -21,8 +21,8 @@ thread_local! {
 
 impl Draw {
     /// Draws a value using the current immediate renderer, in a [`Self::batch`]: the graphics are locked once.
-    pub fn draw<T: Drawable<Draw> + ?Sized>(&mut self, drawable: &T) {
-        self.batch(|draw| drawable.draw_in(draw));
+    pub fn draw<T: Drawable<Draw> + ?Sized>(&mut self, drawable: &T) -> T::Output {
+        self.batch(|draw| drawable.draw_in(draw))
     }
 
     /// Draws with the graphics locked once for the whole closure, instead of once for each call: for many draws.

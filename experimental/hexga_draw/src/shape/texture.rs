@@ -114,6 +114,7 @@ impl<S, T> Textured<S, T> {
     }
 }
 impl<S: DrawShape, D: Drawer> Drawable<D> for Textured<S, D::Texture> {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.shape.draw_textured_in(&self.textures, drawer);

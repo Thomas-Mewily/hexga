@@ -1,15 +1,21 @@
-//! The units that depend on the screen: [`UiNumber`], [`VecUi`] and [`RectUi`], converted with `to_world()` and `to_pixel()`.
+//! The ui of `hexga_ui`, drawn with [`Draw`]: it is a [`UiDrawer`].
+//!
+//! Its units depend on the screen: [`UiFloat`], [`UiVec`] and [`UiRect`], converted with `to_world()` and `to_pixel()`.
 use super::*;
 
-mod ui_number;
-pub use ui_number::*;
-pub use hexga_engine_core::ui::{RectUi, RectangleUi, GetUiResolution, UiConvert, UiNumber, UiResolution, VecUi, VecUiOf};
+mod ui_float;
+pub use ui_float::*;
+
+mod ui_drawer;
+pub(crate) use ui_drawer::clear_ui_layout;
+
+pub use hexga_engine_core::ui::*;
 
 pub mod prelude {
-    pub use super::{RectUi, RectangleUi, UiNumber, UiResolution, VecUi, VecUiOf};
+    pub use hexga_engine_core::ui::prelude::*;
 }
 
 pub mod traits {
-    pub use super::ui_number::UiConvertExt;
-    pub use super::{GetUiResolution, UiConvert};
+    pub use super::ui_float::UiConvertExt;
+    pub use hexga_engine_core::ui::traits::*;
 }

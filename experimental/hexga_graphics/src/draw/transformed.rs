@@ -115,6 +115,7 @@ where
     T: TransformPoint<float, 2>,
     V: Drawable<ImmediateRenderBuilder>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         let mut builder = ImmediateRenderBuilder::default();
         builder.set_matrix(drawer.matrix()).set_color(drawer.color()).set_color_mix(drawer.color_mix()).set_thickness(drawer.thickness());

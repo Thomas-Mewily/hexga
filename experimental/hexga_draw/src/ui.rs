@@ -1,9 +1,9 @@
-//! What the units of a user interface depend on: [`UiScale`] (the units and their conversion are in `hexga_ui`).
+//! What the units of a user interface depend on: [`UiResolution`] (the units and their conversion are in `hexga_ui`).
 use super::*;
 
-/// What a `UiNumber` (in `hexga_ui`) depends on, in pixels.
+/// What a `UiFloat` (in `hexga_ui`) depends on, in pixels.
 ///
-/// The current one is given by [`GetUiScale`]: `Draw.ui_scale()` in `hexga_engine`.
+/// The current one is given by [`GetUiResolution`]: `Draw.ui_resolution()` in `hexga_engine`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UiResolution<F: Float = float> {
     pub monitor: Vector2<F>,

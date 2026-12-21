@@ -32,6 +32,7 @@ impl StackState for Shader {
 }
 /// Drawing a blend mode makes it the one of the next draws: it replaces the last one of the stack.
 impl<D: DrawStack<BlendMode>> Drawable<D> for BlendMode {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         self.replace_in(drawer);
@@ -51,6 +52,7 @@ macro_rules! impl_effect_state {
             }
             /// Drawing an effect makes it the one of the next draws: it replaces the last shader of the stack.
             impl<D: DrawStack<ShaderState>, T: Float + CastInto<GpuFloat>> Drawable<D> for $effect<T> {
+                type Output = ();
                 #[inline]
                 fn draw_in(&self, drawer: &mut D) {
                     self.replace_in(drawer);

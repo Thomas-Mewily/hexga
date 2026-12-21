@@ -95,7 +95,7 @@ async fn main() {
 
         let focused = Draw.focus(rect2(0., 0., WIDTH, HEIGHT));
         let cursor = focused.pixel_to_world(Input.mouse_pos());
-        Draw.set_thickness(UiNumber::pixel(2.).to_world());
+        Draw.set_thickness(UiFloat::pixel(2.).to_world());
         (Color::rgb(0.005, 0.006, 0.012), focused.got).draw();
 
         // In the order of the infos: a layer hidden then shown again has another id.

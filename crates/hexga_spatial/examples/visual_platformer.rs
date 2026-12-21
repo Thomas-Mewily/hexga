@@ -873,7 +873,7 @@ async fn main() {
         {
             let focused = Draw.focus(camera.focus());
             (Color::rgb(0.004, 0.006, 0.012), focused.got).draw();
-            Draw.set_thickness(UiNumber::pixel(1.5).to_world());
+            Draw.set_thickness(UiFloat::pixel(1.5).to_world());
             if debug {
                 scene.draw_spatials(root);
             }
@@ -882,7 +882,7 @@ async fn main() {
                 scene.draw_links(root, 0);
             }
             if let Some(id) = selected {
-                Draw.set_thickness(UiNumber::pixel(3.).to_world());
+                Draw.set_thickness(UiFloat::pixel(3.).to_world());
                 scene.draw_selected(id);
             }
         }

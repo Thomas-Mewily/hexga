@@ -13,15 +13,16 @@ use serde::{Deserialize, Serialize};
 ///
 /// ```ignore
 /// impl<D: Drawer> Drawable<D> for House {
+///     type Output = ();
 ///     fn draw_in(&self, drawer: &mut D) {
 ///         (self.walls, self.roof).draw_in(drawer);
 ///     }
 /// }
 /// ```
 pub trait Drawable<D> {
-    //type Output;
+    type Output;
     /// Draws with the given drawer.
-    fn draw_in(&self, drawer: &mut D); //-> Self::Output;
+    fn draw_in(&self, drawer: &mut D) -> Self::Output;
 }
 
 /// Drawn stretched on a rectangle: a texture, a part of one, or an animation of them.

@@ -152,6 +152,7 @@ macro_rules! impl_line {
                 T: Number,
                 float: CastFrom<T>,
             {
+                type Output = ();
                 fn draw_in(&self, drawer: &mut D) {
                     let thickness = drawer.thickness();
                     if let Some(segment) = drawer.visible_segment(*self, thickness) {
@@ -165,6 +166,7 @@ macro_rules! impl_line {
                 T: Number,
                 float: CastFrom<T>,
             {
+                type Output = ();
                 fn draw_in(&self, drawer: &mut D) {
                     DrawWith::new(LineThickness(float::cast_from(self.radius) * 2.), self.value).draw_in(drawer);
                 }
@@ -189,6 +191,7 @@ where
     T: Number,
     float: CastFrom<T>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         let circle = Circle::new(self.pos().cast_into(), drawer.thickness() * 2.);
         match self.is_included() {
@@ -206,6 +209,7 @@ where
     T: Number,
     Gfloat: CastFrom<T>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         GRect2::new(self.pos.cast_into(), self.size.cast_into()).draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], drawer);
     }
@@ -218,6 +222,7 @@ where
     T: Number,
     Gfloat: CastFrom<T>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         DrawCircle::new(GVec2::cast_from(self.value), Gfloat::cast_from(self.radius)).draw_in(drawer);
     }
@@ -230,6 +235,7 @@ where
     T: Number,
     Gfloat: CastFrom<T>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         DrawEllipse::new(GVec2::cast_from(self.value), GVec2::cast_from(self.radius)).draw_in(drawer);
     }
@@ -243,6 +249,7 @@ where
     float: CastFrom<T>,
     Gfloat: CastFrom<T>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         match self.points[..] {
             [from, to] => Segment::new(from, to).draw_in(drawer),
@@ -258,6 +265,7 @@ where
     T: Number,
     Gfloat: CastFrom<T>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         if N < 3 {
             return;
@@ -354,6 +362,7 @@ impl<D: Drawer, S: Outline> Drawable<D> for DrawOutline<S>
 where
     float: CastFrom<S::Precision>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         let color = drawer.color_mix().apply(self.color.unwrap_or_else(|| drawer.color()));
         let thickness = self.thickness.map_or_else(|| drawer.thickness(), float::cast_from);

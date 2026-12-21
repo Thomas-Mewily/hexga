@@ -36,6 +36,7 @@ where
     D: Drawer<Texture = Sampled<T>>,
     V: AsTexture<T>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         self.value.texture_rect().with_texture(Sampled::new(self.value.as_texture(), self.sampler)).draw_in(drawer);
     }
@@ -51,6 +52,7 @@ where
     D: Drawer<Texture = Sampled<T>>,
     Self: AsTexture<T>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         self.texture_rect().with_texture(Sampled::from(self.as_texture())).draw_in(drawer);
     }
@@ -83,6 +85,7 @@ impl StackState for Sampler {
 ///
 /// To use the sampler of each texture again: `DrawSet(None::<Sampler>)`.
 impl<D: DrawStack<Option<Sampler>>> Drawable<D> for Sampler {
+    type Output = ();
     #[inline]
     fn draw_in(&self, drawer: &mut D) {
         drawer.update_current(|_| Some(*self));

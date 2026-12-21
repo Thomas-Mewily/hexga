@@ -3,6 +3,7 @@ use super::*;
 
 /// Draws a stored GPU mesh with the current draw parameters.
 impl<D: Drawer<Mesh = GMesh>> Drawable<D> for GMesh {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         drawer.draw_mesh(self.clone_handle());
     }
@@ -21,6 +22,7 @@ impl AsTexture<Texture> for Texture {
 /// Draws the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin, read with the default
 /// sampler: see [`Sampled`] to choose it. To place it elsewhere, draw it with a [`DrawQuad`].
 impl<D: Drawer<Texture = TextureSampled>> Drawable<D> for Texture {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         TextureSampled::from(self).draw_in(drawer);
     }
@@ -29,6 +31,7 @@ impl<D: Drawer<Texture = TextureSampled>> Drawable<D> for Texture {
 /// Draws the part of the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin. To place
 /// it elsewhere, draw a [`DrawQuad`] with it: `rect.with_texture(&region)`.
 impl<D: Drawer<Texture = TextureSampled>, T: ITexture, Q: ITextureRect> Drawable<D> for TextureRegion<T, Q> {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         self.draw_in_rect_in(Rect2::new(Vec2::ZERO, self.rect.to_pixel_rect().size), drawer);
     }

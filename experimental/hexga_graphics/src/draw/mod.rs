@@ -25,6 +25,7 @@ mod tests;
 ///
 /// ```ignore
 /// impl<D: GraphicsDrawer> Drawable<D> for Label {
+///     type Output = ();
 ///     fn draw_in(&self, drawer: &mut D) {
 ///         self.rect.with_texture(&self.background).draw_in(drawer);
 ///         DrawText::new(&*self.text, self.rect.pos, 0.1).draw_in(drawer);

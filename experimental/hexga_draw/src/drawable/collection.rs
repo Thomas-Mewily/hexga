@@ -6,6 +6,7 @@ impl<D, T> Drawable<D> for [T]
 where
     T: Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         for value in self.iter() {
             value.draw_in(drawer);
@@ -18,6 +19,7 @@ impl<D, T, const N: usize> Drawable<D> for [T; N]
 where
     T: Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         self.as_slice().draw_in(drawer);
     }
@@ -27,6 +29,7 @@ impl<D, T> Drawable<D> for Vec<T>
 where
     T: Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         self.as_slice().draw_in(drawer);
     }
@@ -36,6 +39,7 @@ impl<D, T> Drawable<D> for std::collections::VecDeque<T>
 where
     T: Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         let (front, back) = self.as_slices();
         front.draw_in(drawer);
@@ -47,6 +51,7 @@ impl<D, T> Drawable<D> for std::collections::LinkedList<T>
 where
     T: Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         for value in self.iter() {
             value.draw_in(drawer);
@@ -60,6 +65,7 @@ impl<D, T> Drawable<D> for std::collections::BTreeSet<T>
 where
     T: Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         for value in self.iter() {
             value.draw_in(drawer);
@@ -67,16 +73,17 @@ where
     }
 }
 
-/// Implements [`Drawable`] for a pointer to a drawable value (`&[T]`, `&mut [T]`, `Box<dyn ...>`...): draws the value.
+/// Implements [`Drawable`] for a pointer to a drawable value (`&[T]`, `&mut [T]`, `Box<dyn ...>`...): draws the value, and gives what it gives.
 macro_rules! impl_drawable_deref {
     ($($(#[$meta:meta])* [$($generics:tt)*] $ty:ty;)*) => {
         $(
             $(#[$meta])*
             impl<D, $($generics)*> Drawable<D> for $ty
             {
+                type Output = T::Output;
                 #[inline(always)]
-                fn draw_in(&self, drawer: &mut D) {
-                    T::draw_in(self, drawer);
+                fn draw_in(&self, drawer: &mut D) -> T::Output {
+                    T::draw_in(self, drawer)
                 }
             }
         )*
@@ -95,6 +102,7 @@ macro_rules! impl_drawable_tuple {
     ($($name:ident)*) => {
         /// Draws every value, in order.
         impl<D, $($name: Drawable<D>),*> Drawable<D> for ($($name,)*) {
+            type Output = ();
             #[allow(non_snake_case)]
             fn draw_in(&self, drawer: &mut D) {
                 let ($($name,)*) = self;
@@ -116,6 +124,7 @@ impl<D, T> Drawable<D> for Option<T>
 where
     T: Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         if let Some(value) = self {
             value.draw_in(drawer);
@@ -129,6 +138,7 @@ where
     T: Drawable<D>,
     E: std::error::Error
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         if let Ok(value) = self {
             value.draw_in(drawer);

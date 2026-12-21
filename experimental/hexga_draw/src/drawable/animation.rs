@@ -8,6 +8,7 @@ where
     P: IAnimationPlayer<M>,
     P::Value: Drawable<D>,
 {
+    type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         if let Some(frame) = self.value() {
             frame.draw_in(drawer);

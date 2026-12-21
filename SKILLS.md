@@ -184,7 +184,7 @@ a dependency visible, and it avoids cycles.
 | `hexga_event_loop` | A `winit` wrapper: window, input, clipboard, app runner. Knows nothing about graphics. |
 | `hexga_wgpu`, `hexga_graphics` | `wgpu` behind a singleton, and a rendering layer on top of it. |
 | `hexga_draw` | `Drawable<D>` (what can be drawn) and `Drawer` (what draws it, with its own texture, shader, mesh and font types), and the shapes. No rendering api: `hexga_graphics` is one. |
-| `hexga_ui` | The user interface, without any rendering api. Re-exports the units that depend on the screen (`UiNumber`, `VecUi`, `RectUi`, `UiScale`, `GetUiScale`), defined in `hexga_draw`. |
+| `hexga_ui` | The user interface, without any rendering api. Re-exports the units that depend on the screen (`UiFloat`, `UiVec`, `UiRect`, `UiResolution`, `GetUiResolution`), defined in `hexga_draw`. |
 | `hexga_engine` (+macro) | Glue: `Draw`, `Input`, `#[hexga_engine::main]`. "Definitely not usable right now." |
 
 ### 2.4 `hexga_core`: a std facade and a shared vocabulary
