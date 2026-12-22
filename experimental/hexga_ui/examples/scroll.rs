@@ -5,6 +5,7 @@
 //! - Click an element to select it.
 //! - "Grid": in cells, scrolled by rows. "Discrete": only whole elements, never a part of the first one.
 //! - "Hide the list": it is not drawn at all.
+//! - "Fade in": the elements that scroll into view fade in (`UiStyle::fade_in`). Off: they are shown at once.
 //! - The smoothness is how the scroll follows its target (`UiScrollParam::lerp`).
 //! - The buttons set the scroll of the list, kept by the drawer (`ui_scroll` and `ui_set_scroll`).
 //!
@@ -18,6 +19,7 @@ async fn main() {
     CurrentWindow.set_title(format!("hexga_ui: a {LEN} elements"));
     let mut selected = None;
     let (mut grid, mut discrete, mut hidden) = (false, false, false);
+    let mut fade_in = true;
     let mut lerp: float = 0.25;
     let mut list_id = None;
     let mut made = 0;
@@ -26,6 +28,8 @@ async fn main() {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
+        // The style is data: the time of the fade can change at any moment.
+        ui.ui_style_mut(|style| style.fade_in = if fade_in { UiStyle::DEFAULT.fade_in } else { 0. });
         ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
 
@@ -48,6 +52,7 @@ async fn main() {
             left.ui_checkbox(&mut grid, "Grid");
             left.ui_checkbox(&mut discrete, "Discrete");
             left.ui_checkbox(&mut hidden, "Hide the list");
+            left.ui_checkbox(&mut fade_in, "Fade in");
             left.ui_text("Smoothness");
             {
                 let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);

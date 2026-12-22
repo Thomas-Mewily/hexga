@@ -117,7 +117,5 @@ async fn main() {
             window.ui_checkbox(&mut music, "Music");
             window.ui_add(UiProgressBar::new(if sound { 0.8 } else { 0.1 }));
         }
-
-        Draw.circle(Input.mouse_pos_world(), 0.25);
     }
 }
