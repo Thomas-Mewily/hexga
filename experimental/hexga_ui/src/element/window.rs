@@ -99,7 +99,9 @@ impl<C> UiWindow<C> {
         if !*open {
             return None;
         }
-        // Drawn by the ui in both modes: no drawer can open a native window yet (see `UiDrawer::ui_can_open_native_window`).
+        if self.shown_mode(ui) == UiWindowMode::Native {
+            return ui.ui_native_window(self, open);
+        }
         let style = ui.ui_style();
         let size = ui.ui_world(&self.size.unwrap_or(style.window.size));
         let current = ui.ui_current();

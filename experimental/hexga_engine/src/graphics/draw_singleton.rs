@@ -56,7 +56,7 @@ impl Draw {
     }
 
     /// Runs `f` with the graphics: the ones of the running [`Self::batch`], else locked for the call.
-    fn with<O>(f: impl FnOnce(&mut Graphics) -> O) -> O {
+    pub(crate) fn with<O>(f: impl FnOnce(&mut Graphics) -> O) -> O {
         BATCH.with_borrow_mut(|batch| match batch {
             Some(graphics) => f(graphics),
             None => f(&mut GRAPHICS.get_mut()),

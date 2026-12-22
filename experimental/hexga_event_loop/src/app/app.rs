@@ -1,3 +1,21 @@
+thread_local! {
+    static SOURCE_WINDOW: std::cell::Cell<Option<crate::window::experimental::WinitWindowID>> = const { std::cell::Cell::new(None) };
+}
+
+/// The platform window whose event is currently being dispatched.
+pub fn source_window() -> Option<crate::window::experimental::WinitWindowID> {
+    SOURCE_WINDOW.get()
+}
+
+pub(crate) fn with_source_window<R>(id: crate::window::experimental::WinitWindowID, f: impl FnOnce() -> R) -> R {
+    struct Restore(Option<crate::window::experimental::WinitWindowID>);
+    impl Drop for Restore {
+        fn drop(&mut self) { SOURCE_WINDOW.set(self.0); }
+    }
+    let _restore = Restore(SOURCE_WINDOW.replace(Some(id)));
+    f()
+}
+
 use super::*;
 
 pub struct EventLoop<'a, Ev>
@@ -333,5 +351,25 @@ where
     }
     pub fn lib_winit(&self) -> &WinitEventLoopProxy<CustomEvent> {
         &self.lib_winit
+    }
+}
+
+#[cfg(test)]
+mod source_window_tests {
+    use super::*;
+
+    #[test]
+    fn window_context_is_scoped_even_on_unwind() {
+        let id = crate::window::experimental::WinitWindowID::dummy();
+        assert_eq!(source_window(), None);
+        with_source_window(id, || {
+            assert_eq!(source_window(), Some(id));
+            let result = std::panic::catch_unwind(|| {
+                with_source_window(id, || panic!("test unwind"));
+            });
+            assert!(result.is_err());
+            assert_eq!(source_window(), Some(id));
+        });
+        assert_eq!(source_window(), None);
     }
 }

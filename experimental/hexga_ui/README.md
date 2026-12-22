@@ -55,3 +55,15 @@ let height = UiFloat::monitor_min(0.1) - UiFloat::pixel(8.);
 let scale = UiResolution { monitor: vec2(1920., 1080.), window: vec2(800., 600.), viewport: vec2(400., 600.), pixel_per_unit: vec2(50., 50.) };
 assert_eq!(height.to_pixel_in(&scale), 100);
 ```
+
+### Native windows
+
+`UiWindow::with_mode(UiWindowMode::Native)` opens a separate desktop window when
+using `hexga_engine::Draw`. Its content is drawn through the returned UI scope;
+closing the OS window updates `open`. Switching back to `UiWindowMode::Ui` embeds
+the content again. Use a stable `ui_id` when the surrounding layout changes.
+The platform window is created after the frame, so its content becomes available
+on the following frame. Web keeps the embedded fallback.
+
+Run `cargo run -p hexga_ui --example window_mode` to switch modes, or add
+`-- --native` to start detached.

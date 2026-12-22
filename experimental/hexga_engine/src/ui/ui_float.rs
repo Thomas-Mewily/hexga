@@ -6,6 +6,9 @@ impl GetUiResolution for Draw {
     /// Without a monitor (ex: in a browser that doesn't say it), the window is used instead.
     fn ui_resolution(&self) -> UiResolution {
         let viewport = self.viewport().rect.size;
+        if let Some((window, monitor)) = super::native::resolution() {
+            return UiResolution::new(monitor, window, viewport, &self.matrix());
+        }
         let (window, monitor) = CurrentWindow::try_with(|window| (window.size().to_float(), window.current_monitor().map(|monitor| monitor.size().to_float())))
             .unwrap_or((viewport, None));
         UiResolution::new(monitor, window, viewport, &self.matrix())

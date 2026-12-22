@@ -4,18 +4,26 @@ use std::cell::RefCell;
 thread_local! {
     /// The ui of [`Draw`]: its style, its theme, its layout and its memory. On the thread of the window (its theme can hold
     /// textures, that can't be sent to another thread on the web).
-    static UI: RefCell<UiState> = const { RefCell::new(UiState::new()) };
+    pub(super) static UI: RefCell<UiState> = const { RefCell::new(UiState::new()) };
 }
 
 /// For a new frame: the first container is the whole screen again, and the input of the frame is made from the events received
 /// since the previous one. The style, the theme and the memory are kept.
 pub(crate) fn begin_ui_frame() {
+    super::native::begin_frame();
     let time = Time::since_launch().secs();
     UI.with_borrow_mut(|ui| ui.begin_frame(time));
 }
 
 /// The ui in the current world: in a `Draw.focus`, the whole screen is the visible part of the world.
 impl UiDrawer for Draw {
+    fn ui_can_open_native_window(&self) -> bool {
+        !cfg!(target_arch = "wasm32")
+    }
+    fn ui_native_window<C: Drawable<Self>>(&mut self, window: &UiWindow<C>, open: &mut bool) -> Option<UiScope<'_, Self>> {
+        super::native::begin(self, window, open)
+    }
+
     fn with_ui<O>(&mut self, f: impl FnOnce(&mut UiState) -> O) -> O {
         UI.with_borrow_mut(f)
     }

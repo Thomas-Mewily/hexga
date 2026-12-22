@@ -166,6 +166,7 @@ where
     }
 
     fn exit(&mut self) {
+        crate::ui::native::clear();
         WINDOW.reset();
         self.app = None;
     }
@@ -283,7 +284,11 @@ where
     fn flow(&mut self, flow: AppFlow, event_loop: &mut AppInternalEventLoop<'_>) -> AppResult {
         match flow {
             AppFlow::Update(dt) => self.update(dt),
-            AppFlow::Draw(dt) => self.draw(dt),
+            AppFlow::Draw(dt) => {
+                let result = self.draw(dt);
+                crate::ui::native::finish_frame(event_loop);
+                result
+            },
             // To the app, as it is: nothing to do for the engine.
             AppFlow::Wait(dt) => self.send(AppEvent::Flow(AppFlow::Wait(dt))).map(|_| ()),
             AppFlow::Resume(dt) => {
@@ -302,6 +307,13 @@ where
     }
 
     fn event(&mut self, ev: AppEventAction) -> AppResult<Option<AppEventAction>> {
+        let ev = if let Some(id) = crate::event_loop::app::source_window() {
+            let Some(event) = crate::ui::native::event(id, ev) else { return Ok(None); };
+            event
+        } else { ev };
+        if matches!(ev, AppEventAction::Window(WindowEvent::Close)) {
+            request_exit();
+        }
         let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
         if matches!(ev, AppEventAction::Window(WindowEvent::Resize(_)))
             && let Ok(mut window) = WINDOW.try_get_mut()
@@ -514,6 +526,7 @@ where
     }
 
     fn pause(&mut self, dt: Duration) -> AppResult {
+        crate::ui::native::clear();
         let result = self.send(AppEvent::Flow(AppFlow::Pause(dt)));
         if let Ok(mut window) = WINDOW.try_get_mut() {
             window.destroy_surface();

@@ -19,3 +19,5 @@ pub mod traits {
     pub use super::ui_float::UiConvertExt;
     pub use hexga_engine_core::ui::traits::*;
 }
+
+pub(crate) mod native;

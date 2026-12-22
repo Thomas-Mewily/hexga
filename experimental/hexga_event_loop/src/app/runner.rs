@@ -784,9 +784,6 @@ where
                         let _ = self.send_event(AppEventAction::Window(WindowEvent::ToggleFullScreen));
                     }
                 }
-                AppEventAction::Window(WindowEvent::Close) => {
-                    active.exit();
-                }
                 _ => {}
             }
         }
@@ -797,6 +794,9 @@ where
 
         if let AppEventCustom::Event(platform_event) = ev {
             match platform_event {
+                AppEventAction::Window(WindowEvent::Close) => {
+                    active.exit();
+                }
                 AppEventAction::Key(k) => {
                     if k.is_down() && k.is_not_repeated() {
                         if self.param.shortcut.exit.is_requested_in(&k) {
@@ -983,115 +983,117 @@ where
     fn device_event(&mut self, event_loop: &winit::event_loop::ActiveEventLoop, device_id: WinitEvent::DeviceId, event: WinitEvent::DeviceEvent) {}
 
     fn window_event(&mut self, active: &WinitEventLoopActive, window_id: winit::window::WindowId, event: WinitWindowEvent) {
-        match event {
-            WinitWindowEvent::Moved(pos) => {
-                self.event(active, AppEventAction::Window(WindowEvent::Move(pos.convert())));
-            }
-            WinitWindowEvent::Resized(size) => {
-                self.event(active, AppEventAction::Window(WindowEvent::Resize(size.convert())));
-            }
-            WinitWindowEvent::CloseRequested => {
-                self.event(active, AppEventAction::Window(WindowEvent::Close));
-            }
-            WinitWindowEvent::Destroyed => {
-                self.event(active, AppEventAction::Window(WindowEvent::Destroy));
-            }
-            WinitWindowEvent::KeyboardInput {
-                device_id: _,
-                event,
-                is_synthetic: _,
-            } => {
-                self.event(active, AppEventAction::Key(event.into()));
-            }
-            /*
-            // TODO: interesting event to handle:
-            winit::event::WindowEvent::DroppedFile(path_buf) => todo!(),
-            winit::event::WindowEvent::HoveredFile(path_buf) => todo!(),
-            winit::event::WindowEvent::HoveredFileCancelled => todo!(),
-            winit::event::WindowEvent::Focused(_) => todo!(),
-            winit::event::WindowEvent::ScaleFactorChanged { scale_factor, inner_size_writer } => todo!(),
-            winit::event::WindowEvent::ThemeChanged(theme) => todo!(),
-            winit::event::WindowEvent::Occluded(_) => todo!()
-            */
-            WinitWindowEvent::RedrawRequested => {
-                self.update_if_due(active, true);
-                self.dispatch(active, AppEventCustom::Flow(AppFlow::Draw(zero())));
-            }
-            WinitWindowEvent::ActivationTokenDone { serial, token } => {}
-            WinitWindowEvent::Resized(physical_size) => {}
-            WinitWindowEvent::Moved(physical_position) => {}
-            WinitWindowEvent::CloseRequested => {}
-            WinitWindowEvent::Destroyed => {}
-            WinitWindowEvent::DroppedFile(path_buf) => {
-                self.event(active, AppEventAction::File(FileEvent::Drop(path_buf)));
-            }
-            WinitWindowEvent::HoveredFile(path_buf) => {
-                self.event(active, AppEventAction::File(FileEvent::Hover(path_buf)));
-            }
-            WinitWindowEvent::HoveredFileCancelled => {
-                self.event(active, AppEventAction::File(FileEvent::HoveredCancel));
-            }
-            WinitWindowEvent::Focused(focus) => {
-                if focus {
-                    CurrentCursor.refresh();
+        super::app::with_source_window(window_id, || {
+            match event {
+                WinitWindowEvent::Moved(pos) => {
+                    self.event(active, AppEventAction::Window(WindowEvent::Move(pos.convert())));
                 }
-                self.event(active, AppEventAction::Window(WindowEvent::Focus(focus)));
-            }
-            //WinitWindowEvent::ModifiersChanged(modifiers) => { self.event(active, AppEvent::KeyModifiers(modifiers.into())); },
-            WinitWindowEvent::Ime(ime) => {}
-            WinitWindowEvent::CursorMoved { device_id, position } => {
-                self.event(active, AppEventAction::Mouse(MouseEvent::Move(position.convert())));
-            }
-            WinitWindowEvent::CursorEntered { device_id } => {
-                self.event(active, AppEventAction::Mouse(MouseEvent::Focus(true)));
-            }
-            WinitWindowEvent::CursorLeft { device_id } => {
-                self.event(active, AppEventAction::Mouse(MouseEvent::Focus(false)));
-            }
-            WinitWindowEvent::MouseWheel { device_id, delta, phase } => {
-                self.event(
-                    active,
-                    AppEventAction::Mouse(MouseEvent::Wheel(MouseWheel {
-                        delta: delta.convert(),
-                        phase: phase.convert(),
-                    })),
-                );
-            }
-            WinitWindowEvent::MouseInput { device_id, state, button } => {
-                self.event(
-                    active,
-                    AppEventAction::Mouse(MouseEvent::Click(MouseClick {
-                        button: button.convert(),
-                        state: state.convert(),
-                        repeat: ButtonRepeat::NotRepeated,
-                    })),
-                );
-            }
-            // macOS and iOS specific
-            WinitWindowEvent::PinchGesture { device_id, delta, phase } => {}
-            WinitWindowEvent::PanGesture { device_id, delta, phase } => {}
-            WinitWindowEvent::DoubleTapGesture { device_id } => {}
-            WinitWindowEvent::RotationGesture { device_id, delta, phase } => {}
-            WinitWindowEvent::Occluded(_) => {}
+                WinitWindowEvent::Resized(size) => {
+                    self.event(active, AppEventAction::Window(WindowEvent::Resize(size.convert())));
+                }
+                WinitWindowEvent::CloseRequested => {
+                    self.event(active, AppEventAction::Window(WindowEvent::Close));
+                }
+                WinitWindowEvent::Destroyed => {
+                    self.event(active, AppEventAction::Window(WindowEvent::Destroy));
+                }
+                WinitWindowEvent::KeyboardInput {
+                    device_id: _,
+                    event,
+                    is_synthetic: _,
+                } => {
+                    self.event(active, AppEventAction::Key(event.into()));
+                }
+                /*
+                // TODO: interesting event to handle:
+                winit::event::WindowEvent::DroppedFile(path_buf) => todo!(),
+                winit::event::WindowEvent::HoveredFile(path_buf) => todo!(),
+                winit::event::WindowEvent::HoveredFileCancelled => todo!(),
+                winit::event::WindowEvent::Focused(_) => todo!(),
+                winit::event::WindowEvent::ScaleFactorChanged { scale_factor, inner_size_writer } => todo!(),
+                winit::event::WindowEvent::ThemeChanged(theme) => todo!(),
+                winit::event::WindowEvent::Occluded(_) => todo!()
+                */
+                WinitWindowEvent::RedrawRequested => {
+                    self.update_if_due(active, true);
+                    self.dispatch(active, AppEventCustom::Flow(AppFlow::Draw(zero())));
+                }
+                WinitWindowEvent::ActivationTokenDone { serial, token } => {}
+                WinitWindowEvent::Resized(physical_size) => {}
+                WinitWindowEvent::Moved(physical_position) => {}
+                WinitWindowEvent::CloseRequested => {}
+                WinitWindowEvent::Destroyed => {}
+                WinitWindowEvent::DroppedFile(path_buf) => {
+                    self.event(active, AppEventAction::File(FileEvent::Drop(path_buf)));
+                }
+                WinitWindowEvent::HoveredFile(path_buf) => {
+                    self.event(active, AppEventAction::File(FileEvent::Hover(path_buf)));
+                }
+                WinitWindowEvent::HoveredFileCancelled => {
+                    self.event(active, AppEventAction::File(FileEvent::HoveredCancel));
+                }
+                WinitWindowEvent::Focused(focus) => {
+                    if focus {
+                        CurrentCursor.refresh();
+                    }
+                    self.event(active, AppEventAction::Window(WindowEvent::Focus(focus)));
+                }
+                //WinitWindowEvent::ModifiersChanged(modifiers) => { self.event(active, AppEvent::KeyModifiers(modifiers.into())); },
+                WinitWindowEvent::Ime(ime) => {}
+                WinitWindowEvent::CursorMoved { device_id, position } => {
+                    self.event(active, AppEventAction::Mouse(MouseEvent::Move(position.convert())));
+                }
+                WinitWindowEvent::CursorEntered { device_id } => {
+                    self.event(active, AppEventAction::Mouse(MouseEvent::Focus(true)));
+                }
+                WinitWindowEvent::CursorLeft { device_id } => {
+                    self.event(active, AppEventAction::Mouse(MouseEvent::Focus(false)));
+                }
+                WinitWindowEvent::MouseWheel { device_id, delta, phase } => {
+                    self.event(
+                        active,
+                        AppEventAction::Mouse(MouseEvent::Wheel(MouseWheel {
+                            delta: delta.convert(),
+                            phase: phase.convert(),
+                        })),
+                    );
+                }
+                WinitWindowEvent::MouseInput { device_id, state, button } => {
+                    self.event(
+                        active,
+                        AppEventAction::Mouse(MouseEvent::Click(MouseClick {
+                            button: button.convert(),
+                            state: state.convert(),
+                            repeat: ButtonRepeat::NotRepeated,
+                        })),
+                    );
+                }
+                // macOS and iOS specific
+                WinitWindowEvent::PinchGesture { device_id, delta, phase } => {}
+                WinitWindowEvent::PanGesture { device_id, delta, phase } => {}
+                WinitWindowEvent::DoubleTapGesture { device_id } => {}
+                WinitWindowEvent::RotationGesture { device_id, delta, phase } => {}
+                WinitWindowEvent::Occluded(_) => {}
 
-            WinitWindowEvent::TouchpadPressure { device_id, pressure, stage } => {}
-            WinitWindowEvent::AxisMotion { device_id, axis, value } => {}
-            WinitWindowEvent::Touch(touch) => {
-                self.event(active, AppEventAction::Touch(touch.convert()));
+                WinitWindowEvent::TouchpadPressure { device_id, pressure, stage } => {}
+                WinitWindowEvent::AxisMotion { device_id, axis, value } => {}
+                WinitWindowEvent::Touch(touch) => {
+                    self.event(active, AppEventAction::Touch(touch.convert()));
+                }
+                WinitWindowEvent::ScaleFactorChanged {
+                    scale_factor,
+                    inner_size_writer,
+                } => {} // TODO test do somethings about it
+                WinitWindowEvent::ThemeChanged(theme) => {
+                    self.event(active, AppEventAction::Theme(theme.convert()));
+                }
+                WinitWindowEvent::RedrawRequested => {
+                    self.update_if_due(active, true);
+                    self.event(active, AppFlow::Draw(zero()));
+                }
+                _ => (),
             }
-            WinitWindowEvent::ScaleFactorChanged {
-                scale_factor,
-                inner_size_writer,
-            } => {} // TODO test do somethings about it
-            WinitWindowEvent::ThemeChanged(theme) => {
-                self.event(active, AppEventAction::Theme(theme.convert()));
-            }
-            WinitWindowEvent::RedrawRequested => {
-                self.update_if_due(active, true);
-                self.event(active, AppFlow::Draw(zero()));
-            }
-            _ => (),
-        }
+        });
     }
 }
 

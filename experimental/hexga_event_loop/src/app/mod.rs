@@ -56,3 +56,5 @@ pub fn init_if_needed() {
     Crash.init_if_needed();
     Log.init_if_needed_with(log::app_log_config);
 }
+
+pub use app::source_window;

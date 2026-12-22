@@ -166,6 +166,16 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         false
     }
 
+    /// Opens the native rendering scope for a window. A drawer that reports
+    /// native window support must implement this method and restore its previous
+    /// rendering target when the returned scope ends.
+    ///
+    /// The backend owns platform window creation, input routing and close events.
+    /// `None` means the window is closed or its surface is not ready this frame.
+    fn ui_native_window<C: Drawable<Self>>(&mut self, _window: &UiWindow<C>, _open: &mut bool) -> Option<UiScope<'_, Self>> {
+        None
+    }
+
     // The memory.
 
     /// The time of the frame, in seconds.
@@ -417,7 +427,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// Clips what is drawn to `clip`, in pixels, until the scope is dropped: ex: [`UiAlloc::clip`].
     fn ui_clip(&mut self, clip: Rect2i) -> UiScope<'_, Self> {
         self.push_scissor(clip);
-        UiScope { drawer: self, id: UiId::ROOT, rect: Rect2::ZERO, container: false, scissor: true }
+        UiScope { drawer: self, id: UiId::ROOT, rect: Rect2::ZERO, container: false, scissor: true, on_end: None }
     }
     /// The size of a text of this kind, in the world.
     fn ui_text_size(&mut self, text: &str, kind: UiTextKind) -> Vec2 {
@@ -444,7 +454,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_push_container(&mut self, container: UiContainer) -> UiScope<'_, Self> {
         self.with_ui(|ui| ui.layout.containers.push(container));
         self.push_scissor(container.clip);
-        UiScope { drawer: self, id: container.id, rect: container.rect, container: true, scissor: true }
+        UiScope { drawer: self, id: container.id, rect: container.rect, container: true, scissor: true, on_end: None }
     }
     /// A grid in the next space of this size: its elements fill cells of `cell`, one row after the other, from the top left.
     fn ui_grid(&mut self, size: UiVec, cell: UiVec) -> UiScope<'_, Self> {
@@ -573,8 +583,16 @@ pub struct UiScope<'a, D: UiDrawer> {
     rect: Rect2,
     container: bool,
     scissor: bool,
+    on_end: Option<fn(&mut D)>,
 }
 impl<D: UiDrawer> UiScope<'_, D> {
+    /// Runs after the container and clipping scopes have ended.
+    pub fn with_on_end(mut self, callback: fn(&mut D)) -> Self {
+        assert!(self.on_end.is_none(), "this scope already has a cleanup callback");
+        self.on_end = Some(callback);
+        self
+    }
+
     /// The rectangle of the container, in the world.
     pub fn rect(&self) -> Rect2 {
         self.rect
@@ -602,6 +620,9 @@ impl<D: UiDrawer> Drop for UiScope<'_, D> {
         }
         if self.scissor {
             self.drawer.pop_scissor();
+        }
+        if let Some(callback) = self.on_end {
+            callback(self.drawer);
         }
     }
 }
