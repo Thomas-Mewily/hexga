@@ -99,17 +99,15 @@ impl<C> UiWindow<C> {
         if !*open {
             return None;
         }
-        if self.shown_mode(ui) == UiWindowMode::Native {
-            return ui.ui_native_window(self, open);
-        }
         let style = ui.ui_style();
-        let size = ui.ui_world(&self.size.unwrap_or(style.window.size));
+        let mut size = ui.ui_world(&self.size.unwrap_or(style.window.size));
         let current = ui.ui_current();
         let y_up = current.y_up;
         let id = ui.ui_next_id();
         let viewport = ui.viewport().rect;
         let pixel_per_unit = ui.ui_resolution().pixel_per_unit;
-        let pixel_size = vec2((size.x * pixel_per_unit.x).abs(), (size.y * pixel_per_unit.y).abs());
+        let pixel_size = ui.with_ui(|ui| ui.memory.sizes.get(&id).copied())
+            .unwrap_or(vec2((size.x * pixel_per_unit.x).abs(), (size.y * pixel_per_unit.y).abs()));
         // The pixels go down.
         let first = vec2((self.align.0.x - 0.5) * (viewport.size.x - pixel_size.x), (0.5 - self.align.0.y) * (viewport.size.y - pixel_size.y));
         let mut offset = ui.with_ui(|ui| ui.memory.positions.get(&id).copied()).unwrap_or(first);
@@ -121,6 +119,22 @@ impl<C> UiWindow<C> {
             offset = if self.outside_screen { moved } else { vec2(moved.x.clamp(-half.x, half.x), moved.y.clamp(-half.y, half.y)) };
             ui.with_ui(|ui| ui.memory.positions.insert(id, offset));
         }
+        let mode = self.shown_mode(ui);
+        let proposed = Rect2::new_centered(viewport.pos + viewport.size / 2. + offset, pixel_size);
+        let pixel_rect = ui.ui_window_geometry(id, mode, proposed);
+        offset = pixel_rect.pos + pixel_rect.size / 2. - viewport.pos - viewport.size / 2.;
+        ui.with_ui(|ui| {
+            if pixel_rect.pos != proposed.pos || pixel_rect.size != proposed.size {
+                ui.memory.positions.insert(id, offset);
+            }
+            if pixel_rect.size != proposed.size {
+                ui.memory.sizes.insert(id, pixel_rect.size);
+            }
+        });
+        if mode == UiWindowMode::Native {
+            return ui.ui_native_window(self, open);
+        }
+        size = pixel_rect.size / pixel_per_unit.abs();
         let rect = Rect2::new_centered(ui.ui_pixel_to_world(viewport.pos + viewport.size / 2. + offset), size);
         // Over the rest: clipped by the screen only.
         let screen = ui.with_ui(|ui| ui.layout.containers.first().map(|root| root.clip)).unwrap_or(current.clip);

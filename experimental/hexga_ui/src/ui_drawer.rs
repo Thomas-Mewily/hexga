@@ -166,6 +166,11 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         false
     }
 
+    /// Synchronizes a window's client rectangle in viewport pixels when changing modes.
+    fn ui_window_geometry(&mut self, _id: UiId, _mode: UiWindowMode, rect: Rect2) -> Rect2 {
+        rect
+    }
+
     /// Opens the native rendering scope for a window. A drawer that reports
     /// native window support must implement this method and restore its previous
     /// rendering target when the returned scope ends.

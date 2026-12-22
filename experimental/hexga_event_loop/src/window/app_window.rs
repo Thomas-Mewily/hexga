@@ -747,6 +747,8 @@ pub trait WindowAttribute: Sized {
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowParam {
     pub title: String,
+    /// Initial desktop position in physical pixels. Unsupported by Wayland.
+    pub position: Option<Vec2i>,
     pub level: WindowLevel,
     pub resizable: bool,
     pub buttons: WindowButtonFlags,
@@ -769,6 +771,7 @@ impl Default for WindowParam {
     fn default() -> Self {
         Self {
             title: "hexga app".to_owned(),
+            position: None,
             level: ___(),
             resizable: true,
             buttons: ___(),
@@ -921,6 +924,7 @@ impl From<WindowParam> for WinitWindowAttributes {
     fn from(value: WindowParam) -> Self {
         let WindowParam {
             title,
+            position,
             level,
             resizable,
             buttons,
@@ -942,7 +946,7 @@ impl From<WindowParam> for WinitWindowAttributes {
         attr.inner_size = None;
         attr.min_inner_size = None;
         attr.max_inner_size = None;
-        attr.position = None;
+        attr.position = position.map(|pos| winit::dpi::PhysicalPosition::new(pos.x as i32, pos.y as i32).into());
         attr.resizable = resizable;
         attr.enabled_buttons = buttons.into();
         attr.title = title;

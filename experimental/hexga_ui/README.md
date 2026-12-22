@@ -67,3 +67,8 @@ on the following frame. Web keeps the embedded fallback.
 
 Run `cargo run -p hexga_ui --example window_mode` to switch modes, or add
 `-- --native` to start detached.
+
+Switching modes preserves the client rectangle (position and size). Native windows
+use equal pixel scales on both axes, so resizing does not stretch text. Position
+transfer depends on platform support; Wayland compositors generally control window
+placement and do not expose global window coordinates.

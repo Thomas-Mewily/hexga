@@ -17,6 +17,9 @@ pub(crate) fn begin_ui_frame() {
 
 /// The ui in the current world: in a `Draw.focus`, the whole screen is the visible part of the world.
 impl UiDrawer for Draw {
+    fn ui_window_geometry(&mut self, id: UiId, mode: UiWindowMode, rect: Rect2) -> Rect2 {
+        super::native::geometry(id, mode, rect)
+    }
     fn ui_can_open_native_window(&self) -> bool {
         !cfg!(target_arch = "wasm32")
     }

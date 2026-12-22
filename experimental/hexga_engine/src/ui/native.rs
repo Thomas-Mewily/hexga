@@ -9,6 +9,7 @@ struct Native {
     graphics: Option<Graphics>,
     ui: UiState,
     size: Vec2i,
+    position: Vec2i,
     level: crate::event_loop::window::WindowLevel,
     closable: bool,
     requested: bool,
@@ -16,10 +17,41 @@ struct Native {
 }
 thread_local! {
     static WINDOWS: RefCell<HashMap<UiId, Native>> = RefCell::new(HashMap::new());
+    static GEOMETRY: RefCell<HashMap<UiId, Rect2>> = RefCell::new(HashMap::new());
     static ACTIVE: RefCell<Vec<UiId>> = const { RefCell::new(Vec::new()) };
 }
 
+fn scoped_id(id: UiId) -> UiId {
+    ACTIVE.with_borrow(|stack| stack.last().map_or(id, |parent| parent.child_hint(id.0)))
+}
+
+fn client_position(window: &AppWindow) -> Option<Vec2> {
+    window.lib_winit_window().inner_position().ok().map(|pos| vec2(pos.x as float, pos.y as float))
+}
+
+fn parent_position() -> Option<Vec2> {
+    if let Some(id) = ACTIVE.with_borrow(|stack| stack.last().copied()) {
+        return WINDOWS.with_borrow(|windows| windows.get(&id).and_then(|native| native.window.as_ref()).and_then(client_position));
+    }
+    CurrentWindow::try_with(client_position).flatten()
+}
+
+pub(crate) fn geometry(local_id: UiId, _mode: UiWindowMode, proposed: Rect2) -> Rect2 {
+    let id = scoped_id(local_id);
+    let origin = parent_position();
+    let actual = WINDOWS.with_borrow(|windows| windows.get(&id).and_then(|native| native.window.as_ref())
+        .map(|window| {
+            let pos = origin.zip(client_position(window)).map(|(origin, position)| position - origin)
+                .unwrap_or(proposed.pos);
+            Rect2::new(pos, window.size().to_float())
+        }));
+    let rect = actual.unwrap_or(proposed);
+    GEOMETRY.with_borrow_mut(|geometry| geometry.insert(id, Rect2::new(origin.unwrap_or_default() + rect.pos, rect.size)));
+    rect
+}
+
 pub(crate) fn begin_frame() {
+    GEOMETRY.with_borrow_mut(HashMap::clear);
     WINDOWS.with_borrow_mut(|windows| {
         for window in windows.values_mut() { window.requested = false; }
     });
@@ -32,15 +64,17 @@ pub(crate) fn resolution() -> Option<(Vec2, Option<Vec2>)> {
 
 pub(crate) fn begin<'a, C: Drawable<Draw>>(draw: &'a mut Draw, descriptor: &UiWindow<C>, open: &mut bool) -> Option<UiScope<'a, Draw>> {
     let local_id = draw.ui_next_id();
-    let id = ACTIVE.with_borrow(|stack| stack.last().map_or(local_id, |parent| parent.child_hint(local_id.0)));
+    let id = scoped_id(local_id);
     let size = descriptor.size.unwrap_or(draw.ui_style().window.size).to_pixel_in(&draw.ui_resolution()).max(Vec2i::splat(1));
+    let rect = GEOMETRY.with_borrow(|geometry| geometry.get(&id).copied()).unwrap_or(Rect2::new(parent_position().unwrap_or_default(), size.to_float()));
+    let size = rect.size.to_int().max(Vec2i::splat(1));
     draw.with_ui(|ui| {
         if let Some(parent) = ui.layout.containers.last_mut() { parent.children += 1; }
         ui.layout.next = Default::default();
     });
     let ready = WINDOWS.with_borrow_mut(|windows| {
         let native = windows.entry(id).or_insert_with(|| Native {
-            window: None, graphics: None, ui: UiState::new(), size,
+            window: None, graphics: None, ui: UiState::new(), size, position: rect.pos.to_int(),
             level: descriptor.level, closable: descriptor.closable, requested: true, closed: false,
         });
         if native.closed {
@@ -57,6 +91,9 @@ pub(crate) fn begin<'a, C: Drawable<Draw>>(draw: &'a mut Draw, descriptor: &UiWi
         let Some(surface) = window.surface() else { return false; };
         let graphics = native.graphics.as_mut().unwrap();
         graphics.begin_draw(surface);
+        let pixels = surface.size().to_float().max(Vec2::ONE);
+        // One world unit per pixel on both axes, independently of the aspect ratio.
+        graphics.set_matrix(Mat4::from_scale(vec4(2. / pixels.x, 2. / pixels.y, 1., 1.)));
         native.ui.begin_frame(Time::since_launch().secs());
         draw.with_ui(|parent| {
             native.ui.set_style((*parent.style()).clone());
@@ -99,14 +136,21 @@ pub(crate) fn finish_frame(event_loop: &mut AppInternalEventLoop<'_>) {
             if native.window.is_some() { continue; }
             let mut param = crate::event_loop::window::WindowParam::default();
             param.title = "UiWindow".to_string();
+            param.visible = false;
+            param.position = Some(native.position);
             param.level = native.level;
             param.set_closable(native.closable);
             let Ok(mut window): Result<AppWindow, _> = event_loop.create_window(param) else { continue; };
             window.set_size(native.size);
+            if let Some(client) = client_position(&window) {
+                let inset = client - window.pos().to_float();
+                window.set_pos(native.position - inset.to_int());
+            }
             match Gpu.instance().create_surface(window.lib_winit_window()) {
                 Ok(surface) => {
                     let surface = GpuSurfaceConfigured::from_surface(surface.into(), window.size().max(Vec2i::splat(1)));
                     window.replace_surface(Some(surface));
+                    window.lib_winit_window().set_visible(true);
                     native.graphics = Some(Graphics::new());
                     native.window = Some(window);
                 }
@@ -135,4 +179,5 @@ pub(crate) fn event(id: WinitWindowID, event: AppEventAction) -> Option<AppEvent
 
 pub(crate) fn clear() {
     WINDOWS.with_borrow_mut(HashMap::clear);
+    GEOMETRY.with_borrow_mut(HashMap::clear);
 }

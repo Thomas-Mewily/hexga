@@ -5,6 +5,12 @@ use crate::window::CursorIconFlags;
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[non_exhaustive]
 pub struct EventLoopParam {
+    /// On Linux, use the system's backend preference (normally Wayland) instead
+    /// of preferring X11/XWayland when DISPLAY is available. False by default so
+    /// detachable windows can read and preserve their desktop positions.
+    /// Wayland does not expose global window coordinates or placement requests.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub prefer_system_window_backend: bool,
     /// Controls the blocking behavior of the event loop
     pub control_flow: AppControlFlow,
     /// Translated unhandled KeyEvent into KeyboardEvent during event processing
@@ -655,7 +661,13 @@ where
         #[cfg(all(feature = "hot_reload", not(target_arch = "wasm32")))]
         dioxus_devtools::connect_subsecond();
 
-        let event_loop = WinitEventLoop::with_user_event().build().ok_or_void()?;
+        let mut builder = WinitEventLoop::with_user_event();
+        #[cfg(target_os = "linux")]
+        if !param.prefer_system_window_backend && std::env::var_os("DISPLAY").is_some_and(|display| !display.is_empty()) {
+            use winit::platform::x11::EventLoopBuilderExtX11;
+            builder.with_x11();
+        }
+        let event_loop = builder.build().ok_or_void()?;
         event_loop.set_control_flow(param.control_flow.into());
         let proxy = AppProxy::new(event_loop.create_proxy());
 

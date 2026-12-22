@@ -319,7 +319,7 @@ pub struct UiMemory {
     pub scrolls: BTreeMap<UiId, UiScroll>,
     /// What each scrolled list showed in the previous frame: to keep the same element in view when its layout changes.
     pub scroll_anchors: BTreeMap<UiId, UiScrollAnchor>,
-    /// The size of each resized area, in pixels.
+    /// The size of each resized area or window transferred from native mode, in pixels.
     pub sizes: BTreeMap<UiId, Vec2>,
     /// Where each window was moved: the offset of its center from the center of the viewport, in pixels.
     pub positions: BTreeMap<UiId, Vec2>,
