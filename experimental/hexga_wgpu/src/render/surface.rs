@@ -29,7 +29,10 @@ impl<'a> GpuSurfaceConfigured<'a> {
     pub fn from_surface(surface: GpuSurface<'a>, size: Vec2i) -> Self {
         let size = size.max(one());
         let mut configuration = surface.lib_wgpu.get_default_config(&Gpu.adapter(), size.x as _, size.y as _).unwrap();
-        configuration.present_mode = wgpu::PresentMode::AutoVsync;
+        // The newest frame at each refresh of the screen, without tearing: a frame never waits behind the others. Else (the web,
+        // some drivers) the frames wait for the screen one after the other.
+        let present_modes = surface.lib_wgpu.get_capabilities(&Gpu.adapter()).present_modes;
+        configuration.present_mode = if present_modes.iter().any(|mode| *mode == wgpu::PresentMode::Mailbox) { wgpu::PresentMode::Mailbox } else { wgpu::PresentMode::AutoVsync };
         let view_format = configuration.format;
         let mut configured = Self { surface, configuration, size, view_format };
         // Drawn in sRGB by default, like the pipelines expect it. Some surfaces have no sRGB format (the canvas of WebGPU):
