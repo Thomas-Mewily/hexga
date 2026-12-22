@@ -1,5 +1,5 @@
-//! A [`Font`] loaded from a `.ttf` / `.otf` file: its metrics, and a texture for each char (rasterized when it is first drawn).
-use super::*;
+// A [`Font`] loaded from a `.ttf` / `.otf` file: its metrics, and a texture for each char (rasterized when it is first drawn).
+use crate::*;
 use ab_glyph::{Font as _, ScaleFont as _};
 use std::collections::{BTreeMap, HashMap};
 use crate::texture::Texture;
@@ -347,8 +347,21 @@ impl GetFontMetrics for Font {
     }
 }
 
+
+stack_extension! {
+    /// The stack of the font of the next texts: `Draw.push_font(font)`, then `Draw.pop_font()`. Changing the font never splits a draw call.
+    pub stack(Font) {
+        FontStackPush::push_font(font: Font => font);
+        FontStackDup::dup_font;
+        FontStackPop::pop_font -> Font;
+        FontStackScope::{scope_font, scope_font_fn, with_font};
+        FontStackExtension;
+    }
+}
+
+
 #[cfg(test)]
-mod tests {
+mod ttf_tests {
     use super::*;
 
     #[test]
