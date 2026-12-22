@@ -166,6 +166,8 @@ fn write_site(workspace: &Workspace, out: &Path) -> Result {
     std::fs::write(out.join("search-index.js"), &search_index)?;
     let root_readme = std::fs::read_to_string(workspace.root.join("README.md")).ok();
     std::fs::write(out.join("index.html"), html::index(workspace, &crates, root_readme.as_deref()))?;
+    std::fs::create_dir_all(out.join("examples"))?;
+    std::fs::write(out.join("examples").join("index.html"), html::examples_page(workspace, &crates))?;
 
     for view in &crates {
         let crate_dir = out.join(&view.krate.name);

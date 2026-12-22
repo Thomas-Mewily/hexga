@@ -361,8 +361,8 @@ if (window.hljs) {
   });
 }
 
-// --- Crate page and home page: an example opens over the page, at `#example=<name>` (a crate page) or
-// `#example=<crate>/<name>` (the home page) ---
+// --- Crate page and examples page: an example opens over the page, at `#example=<name>` (a crate page) or
+// `#example=<crate>/<name>` (the examples page) ---
 const modal = document.getElementById("example-modal");
 if (modal) {
   const frame = document.getElementById("example-frame");
@@ -373,9 +373,9 @@ if (modal) {
   const urlOf = (name) => {
     const [crate, example] = name.includes("/") ? name.split("/") : [null, name];
     const path = `examples/${encodeURIComponent(example)}/`;
-    return new URL(crate ? `${encodeURIComponent(crate)}/${path}` : path, location.href).href;
+    return new URL(crate ? `${document.body.dataset.root ?? ""}${encodeURIComponent(crate)}/${path}` : path, location.href).href;
   };
-  // Another example of the same crate, chosen in the popup: with the crate of the current one on the home page.
+  // Another example of the same crate, chosen in the popup: with the crate of the current one on the examples page.
   const sibling = (name) => (current?.includes("/") ? current.split("/")[0] + "/" + name : name);
   // The example shown in the frame.
   let current = null;

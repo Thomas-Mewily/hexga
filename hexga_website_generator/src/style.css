@@ -63,6 +63,9 @@ code, pre { font-family: var(--mono); font-size: 13px }
 .brand { font-weight: 700; font-size: 18px; color: var(--text-strong); letter-spacing: .02em }
 .brand::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px; background: var(--accent-strong); vertical-align: 1px }
 .brand:hover { text-decoration: none; color: var(--accent) }
+.header-start { display: flex; align-items: center; gap: 20px }
+.header-link { font-weight: 600; color: var(--text) }
+.header-link:hover { text-decoration: none; color: var(--accent) }
 
 /* Buttons: square, neutral. `primary` is purple. */
 .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
