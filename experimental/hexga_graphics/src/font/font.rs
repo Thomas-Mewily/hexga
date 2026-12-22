@@ -1,19 +1,112 @@
-// A [`Font`] loaded from a `.ttf` / `.otf` file: its metrics, and a texture for each char (rasterized when it is first drawn).
+//! [`Font`]: the font of the font stack. An outline font (`.ttf`, `.otf`, `.woff`, `.woff2`), rasterized or drawn from signed
+//! distance fields, or a texture font (see [`BitmapFontFile`]).
 use crate::*;
-use ab_glyph::{Font as _, ScaleFont as _};
-use std::collections::{BTreeMap, HashMap};
 use crate::texture::Texture;
+use super::bitmap::BitmapFont;
+use super::outline::{OutlineFont, OutlineFormat, OUTLINE_EXTENSIONS};
+use hexga::encoding::{DeducedExtension, FromUrl};
 use std::cell::OnceCell;
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-/// A font loaded from a `.ttf` or `.otf` file. A handle: [`CloneHandle::clone_handle`] shares it (and its glyphs).
+/// How the chars of a [`Font`] are drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
+pub enum FontRender {
+    /// A texture for each char and font size (see [`RasterSize`]).
+    #[default]
+    Raster,
+    /// One multi-channel signed distance field for each char, drawn sharp at any size by a shader. For an outline font: a
+    /// texture font is drawn as it is.
+    #[cfg(feature = "font_sdf")]
+    Sdf,
+}
+
+/// How a [`Font`] is drawn: everything but its chars.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FontSettings {
+    pub render: FontRender,
+    /// At which size its chars are rasterized, with [`FontRender::Raster`].
+    pub raster: RasterSize,
+    /// How its textures are read. `None`: with the current sampler.
+    pub sampler: Option<Sampler>,
+    /// With [`RasterSize::Screen`], how long a text must be shown at a font size not made yet before it is made: until then,
+    /// the closest font size made is drawn (scaled). Avoids making a font size for each frame of a text that grows. `None`:
+    /// never, only the first font size of a char is made (then scaled).
+    pub auto_raster_delay: Option<Time>,
+    /// See [`IFont::continuity`].
+    pub continuity: Continuity,
+    /// See [`IFont::hint_size`].
+    pub hint_size: Option<FontSize>,
+}
+
+impl FontSettings {
+    pub const DEFAULT_AUTO_RASTER_DELAY: Time = Time::from_secs(0.25);
+
+    /// Rasterized at the size of the text on the screen, at any size: the settings of a font that is read.
+    pub const SMOOTH: Self = Self {
+        render: FontRender::Raster,
+        raster: RasterSize::Screen,
+        sampler: None,
+        auto_raster_delay: Some(Self::DEFAULT_AUTO_RASTER_DELAY),
+        continuity: Continuity::Continuous,
+        hint_size: None,
+    };
+
+    /// A pixel font whose line is `size` pixels high: rasterized once at this size, read with [`Sampler::NEAREST`], drawn at a
+    /// whole number of times its size, on whole pixels. The settings of a texture font.
+    pub const fn pixel(size: FontSize) -> Self {
+        Self {
+            render: FontRender::Raster,
+            raster: RasterSize::Fixed(size),
+            sampler: Some(Sampler::NEAREST),
+            auto_raster_delay: Some(Self::DEFAULT_AUTO_RASTER_DELAY),
+            continuity: Continuity::Discrete,
+            hint_size: Some(size),
+        }
+    }
+
+    pub const fn with_render(self, render: FontRender) -> Self {
+        Self { render, ..self }
+    }
+    pub const fn with_raster_size(self, raster: RasterSize) -> Self {
+        Self { raster, ..self }
+    }
+    pub const fn with_sampler(self, sampler: Option<Sampler>) -> Self {
+        Self { sampler, ..self }
+    }
+    pub const fn with_auto_raster_delay(self, auto_raster_delay: Option<Time>) -> Self {
+        Self { auto_raster_delay, ..self }
+    }
+    pub const fn with_continuity(self, continuity: Continuity) -> Self {
+        Self { continuity, ..self }
+    }
+    pub const fn with_hint_size(self, hint_size: Option<FontSize>) -> Self {
+        Self { hint_size, ..self }
+    }
+}
+impl Default for FontSettings {
+    /// [`Self::SMOOTH`]
+    fn default() -> Self {
+        Self::SMOOTH
+    }
+}
+
+/// The font of the font stack ([`FontStackExtension`]). A handle: [`CloneHandle::clone_handle`] shares it (and its glyphs).
+///
+/// - An outline font, loaded from a `.ttf` or `.otf` file (`.woff` and `.woff2` with the `font_woff2` feature):
+///   `Font::load("font.ttf")`. Rasterized at the size of the text on the screen ([`FontSettings::SMOOTH`]), or drawn from
+///   signed distance fields ([`FontRender::Sdf`], with the `font_sdf` feature).
+/// - A texture font: its chars drawn in an image, described by a data file (see [`BitmapFontFile`]): `Font::load("font.ron")`.
+///   Drawn as a pixel font ([`FontSettings::pixel`]).
 ///
 /// The `size` of its metrics ([`GetFontMetrics`]) is the height of a line without its gap (the ascent plus the descent), in any
-/// unit: the one of the current matrix when drawn.
+/// unit: the one of the current matrix when drawn. How it is drawn is its [`FontSettings`]: another one is a new font that
+/// shares the chars ([`Self::with_settings`]).
 ///
-/// A [`Glyph`] is a char rasterized at a [`FontSize`] (in pixels): made the first time it is asked ([`Font::glyph`]), then kept.
-/// To draw a text, [`Font::glyph_for_pixels`] chooses the font size from the size of the text on the screen (see
-/// [`RasterSize`]). Rasterizing needs the gpu, measuring doesn't.
+/// A [`Glyph`] is a char made at a [`FontSize`] (in pixels): made the first time it is asked ([`Font::glyph`]), then kept.
+/// Making one needs the gpu, measuring doesn't.
 ///
 /// [`Font::default`] is [`Font::hexga_pixel`].
 #[derive(Clone)]
@@ -22,122 +115,66 @@ pub struct Font {
 }
 impl CloneHandle for Font {}
 
-/// The size at which a [`Glyph`] is rasterized, in pixels: the height of a line without its gap.
-pub type FontSize = u32;
-
 struct FontInner {
-    font: ab_glyph::FontArc,
-    raster: RasterSize,
-    sampler: Option<Sampler>,
-    /// See [`Font::auto_raster_delay`].
-    auto_raster_delay: Option<Time>,
+    source: FontSource,
+    settings: FontSettings,
     state: Mutex<FontState>,
+}
+
+/// Where the chars come from.
+#[derive(Clone)]
+enum FontSource {
+    Outline(Arc<OutlineFont>),
+    Bitmap(Arc<BitmapFont>),
 }
 
 #[derive(Default)]
 struct FontState {
     /// The glyphs made, for each char, by font size.
     glyphs: HashMap<char, BTreeMap<FontSize, Glyph>>,
-    /// The measures of each char already asked, in font units: reading an outline parses it, and allocates.
-    unscaled: HashMap<char, GlyphMetrics>,
-    /// The font sizes asked by [`Font::glyph_for_pixels`] but not made yet: since when, and when it was last asked.
+    /// The font sizes asked by [`IFont::glyph_for_pixels`] but not made yet: since when, and when it was last asked.
     wanted: HashMap<FontSize, (Time, Time)>,
+    /// The signed distance field of each char.
+    #[cfg(feature = "font_sdf")]
+    sdf: HashMap<char, Glyph>,
 }
-
-/// At which [`FontSize`] the chars of a [`Font`] are rasterized to be drawn (see [`Font::glyph_for_pixels`]).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum RasterSize {
-    /// At the size of the text on the screen, rounded with [`RasterSize::bucket`]: sharp at any size. While that font size
-    /// isn't made, the closest one made is drawn instead, see [`Font::auto_raster_delay`].
-    Screen,
-    /// Always at this size, then stretched: one glyph per char. For a pixel font read with [`Sampler::NEAREST`], or to save memory.
-    Fixed(FontSize),
-}
-
-impl RasterSize {
-    /// The biggest font size made for the screen, in pixels: bigger texts are stretched.
-    pub const MAX: FontSize = 512;
-
-    /// The font size of a text of `pixels` on the screen: exact up to 24 pixels, then 8 sizes for each doubling (ex: 32,
-    /// 36, 40... 64, 72, 80...), up to [`Self::MAX`]. A text that grows or shrinks reuses a few font sizes.
-    pub fn bucket(pixels: float) -> FontSize {
-        let pixels = float::max(pixels, 1.).round() as FontSize;
-        if pixels <= 24 {
-            return pixels;
-        }
-        let step = ((1 as FontSize) << (31 - pixels.leading_zeros())) / 8;
-        Ord::min(((pixels + step / 2) / step) * step, Self::MAX)
-    }
-
-    /// The font size of a text of `pixels` on the screen.
-    pub fn for_pixels(self, pixels: float) -> FontSize {
-        match self {
-            Self::Screen => Self::bucket(pixels),
-            Self::Fixed(size) => Ord::max(size, 1),
-        }
-    }
-}
-
-/// A char of a [`Font`] rasterized at a [`FontSize`]: its texture, and its measures in pixels at this font size.
-///
-/// To draw it at another size, scale its measures (and its texture) by `size / font_size`: the same scale on both axes.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Glyph {
-    pub char: char,
-    /// The size it was rasterized at, in pixels.
-    pub font_size: FontSize,
-    /// In pixels at [`Self::font_size`]: how far the pen moves, and where the texture goes relative to the pen, y up. The
-    /// size of the bounds is the size of the texture.
-    pub metrics: GlyphMetrics,
-    /// White, its alpha is the coverage of the char: multiply it by a color. A char without ink (a space...) has
-    /// [`Texture::transparent_pixel`] and empty bounds. Read it with [`Font::sampler`].
-    pub texture: Texture,
-}
-
-impl Glyph {
-    /// The char has nothing to draw (a space, `\n`...).
-    pub fn is_empty(&self) -> bool {
-        self.metrics.bounds.size.x <= 0. || self.metrics.bounds.size.y <= 0.
-    }
-    /// How much its pixels are scaled to draw it at `size` (in any unit): the same on both axes.
-    pub fn scale_for(&self, size: float) -> float {
-        size / self.font_size as float
-    }
-}
-
-/// The bytes are not a font that can be read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InvalidFont;
-impl std::fmt::Display for InvalidFont {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("invalid font data")
-    }
-}
-impl std::error::Error for InvalidFont {}
 
 impl Font {
-    /// The [`Self::auto_raster_delay`] of a new font.
-    pub const DEFAULT_AUTO_RASTER_DELAY: Time = Time::from_secs(0.25);
-
-    /// Reads a `.ttf` or `.otf` font, rasterized at the size of the text on the screen ([`RasterSize::Screen`]), read with the
-    /// default sampler.
-    pub fn from_bytes(bytes: impl Into<Vec<u8>>) -> Result<Self, InvalidFont> {
-        let font = ab_glyph::FontArc::try_from_vec(bytes.into()).map_err(|_| InvalidFont)?;
-        Ok(Self::from_font(font, RasterSize::Screen, None, Some(Self::DEFAULT_AUTO_RASTER_DELAY)))
+    fn new(source: FontSource, settings: FontSettings) -> Self {
+        Self { inner: Arc::new(FontInner { source, settings, state: Mutex::new(FontState::default()) }) }
     }
 
-    fn from_font(font: ab_glyph::FontArc, raster: RasterSize, sampler: Option<Sampler>, auto_raster_delay: Option<Time>) -> Self {
-        Self { inner: Arc::new(FontInner { font, raster, sampler, auto_raster_delay, state: Mutex::new(FontState::default()) }) }
+    /// A texture font: the chars of `image` described by `file` (its [`BitmapFontFile::texture`] isn't read), drawn as a pixel
+    /// font ([`FontSettings::pixel`]).
+    pub fn from_bitmap(file: BitmapFontFile, image: Image) -> EncodeResult<Self> {
+        let font = BitmapFont::new(file, image).map_err(EncodeError::custom)?;
+        let settings = FontSettings::pixel(font.line_height());
+        Ok(Self::new(FontSource::Bitmap(Arc::new(font)), settings))
     }
-    /// The same font with other settings: a new font, its glyphs are made again.
-    fn rebuild(&self, raster: RasterSize, sampler: Option<Sampler>, auto_raster_delay: Option<Time>) -> Self {
-        Self::from_font(self.inner.font.clone(), raster, sampler, auto_raster_delay)
+
+    /// A texture font: `data` is the path of the data file, its image is relative to it.
+    fn from_bitmap_file(file: BitmapFontFile, data: &Path) -> FileResult<Self> {
+        let error = |reason: String| EncodeError::custom(reason).at_path(Some(data.to_path_buf()));
+        let dir = data.parent().unwrap_or(Path::new(""));
+        let image = match file.texture.as_deref() {
+            Some(url) if url.starts_with("data:") => Image::from_url(url).map_err(|e| error(e.to_string()))?,
+            Some(texture) => Image::load_from_fs_at(dir.join(texture))?,
+            // The image with the same name: `pixel.png` for `pixel.ron`.
+            None => {
+                let same_name = Image::load_custom_extensions().map(|extension| data.with_extension(extension)).find(|path| matches!(Fs.file_type_at(path), Ok(Some(hexga::io::FileKind::File))));
+                Image::load_from_fs_at(same_name.ok_or_else(|| error("A texture font has no `texture`, and no image with the same name".to_owned()))?)?
+            }
+        };
+        let font = BitmapFont::new(file, image).map_err(error)?;
+        let settings = FontSettings::pixel(font.line_height());
+        Ok(Self::new(FontSource::Bitmap(Arc::new(font)), settings))
     }
 
     /// The pixel font of Hexga, by Thomas Mewily, under the CC BY-SA 4.0 license (see `license.txt` next to it).
     ///
-    /// Rasterized once with one texel for each of its pixels ([`RasterSize::Fixed`]) and read with [`Sampler::NEAREST`]: it
-    /// stays sharp at any size. The same font is shared by every call.
+    /// A pixel font ([`FontSettings::pixel`]): rasterized once with one texel for each of its pixels, read with
+    /// [`Sampler::NEAREST`], drawn at a whole number of times its size on whole pixels: it stays sharp. The same font is
+    /// shared by every call. `Font::hexga_pixel().with_settings(FontSettings::SMOOTH)` is the same font, smooth at any size.
     pub fn hexga_pixel() -> Self {
         // A font holds gpu textures, which aren't `Send` on every target (ex: the web): one for each thread.
         thread_local! {
@@ -145,62 +182,94 @@ impl Font {
         }
         FONT.with(|font| {
             font.get_or_init(|| {
-                let font = ab_glyph::FontArc::try_from_slice(include_bytes!("hexga-pixel.ttf")).expect("the font of Hexga is valid");
-                // 11 pixels for each em: the height of a line, in pixels.
+                let outline = OutlineFont::from_bytes(Vec::from(include_bytes!("hexga-pixel.ttf").as_slice())).expect("the font of Hexga is valid");
+                // 11 pixels for each em.
                 const PIXELS_PER_EM: f32 = 11.;
-                let em = font.units_per_em().unwrap_or(2048.);
-                let height = font.ascent_unscaled() - font.descent_unscaled();
-                let size = (height * PIXELS_PER_EM / em).round() as FontSize;
-                Font::from_font(font, RasterSize::Fixed(size), Some(Sampler::NEAREST), Some(Self::DEFAULT_AUTO_RASTER_DELAY))
+                let (em, line) = outline.line_units();
+                let pixels = line * PIXELS_PER_EM / em;
+                let hint = pixels.round() as FontSize;
+                // A line is a bit less than 17 pixels high: rasterized at 17, a pixel of the font is exactly a texel.
+                let outline = outline.with_scale(pixels / hint as f32);
+                Font::new(FontSource::Outline(Arc::new(outline)), FontSettings::pixel(hint))
             })
             .clone_handle()
         })
     }
 
-    /// The same font, rasterized at another size. A new font: its glyphs are made again.
+    /// How it is drawn.
+    pub fn settings(&self) -> FontSettings {
+        self.inner.settings
+    }
+    /// The same chars, drawn with `settings`. A new font: its glyphs are made again.
+    pub fn with_settings(&self, settings: FontSettings) -> Self {
+        Self::new(self.inner.source.clone(), settings)
+    }
+    /// See [`FontSettings::render`].
+    pub fn with_render(&self, render: FontRender) -> Self {
+        self.with_settings(self.settings().with_render(render))
+    }
+    /// See [`FontSettings::raster`].
     pub fn with_raster_size(&self, raster: RasterSize) -> Self {
-        self.rebuild(raster, self.inner.sampler, self.inner.auto_raster_delay)
+        self.with_settings(self.settings().with_raster_size(raster))
     }
-    /// The same font, read with `sampler` (`None`: the current one when drawn). A new font: its glyphs are made again.
+    /// See [`FontSettings::sampler`].
     pub fn with_sampler(&self, sampler: impl Into<Option<Sampler>>) -> Self {
-        self.rebuild(self.inner.raster, sampler.into(), self.inner.auto_raster_delay)
+        self.with_settings(self.settings().with_sampler(sampler.into()))
     }
-    /// The same font, with another [`Self::auto_raster_delay`]. A new font: its glyphs are made again.
+    /// See [`FontSettings::auto_raster_delay`].
     pub fn with_auto_raster_delay(&self, delay: impl Into<Option<Time>>) -> Self {
-        self.rebuild(self.inner.raster, self.inner.sampler, delay.into())
+        self.with_settings(self.settings().with_auto_raster_delay(delay.into()))
+    }
+    /// See [`IFont::continuity`].
+    pub fn with_continuity(&self, continuity: Continuity) -> Self {
+        self.with_settings(self.settings().with_continuity(continuity))
+    }
+    /// See [`IFont::hint_size`].
+    pub fn with_hint_size(&self, hint_size: impl Into<Option<FontSize>>) -> Self {
+        self.with_settings(self.settings().with_hint_size(hint_size.into()))
     }
 
-    /// At which size the chars are rasterized to be drawn.
-    pub fn raster_size(&self) -> RasterSize {
-        self.inner.raster
-    }
-    /// How the glyph textures are read. `None`: with the current sampler.
-    pub fn sampler(&self) -> Option<Sampler> {
-        self.inner.sampler
-    }
-    /// With [`RasterSize::Screen`], how long a text must be shown at a font size not made yet before it is made: until
-    /// then, the closest font size made is drawn (scaled). Avoids making a font size for each frame of a text that grows.
-    /// `None`: never, only the first font size of a char is made (then scaled).
-    pub fn auto_raster_delay(&self) -> Option<Time> {
-        self.inner.auto_raster_delay
+    /// The data file of a texture font.
+    pub fn bitmap_file(&self) -> Option<&BitmapFontFile> {
+        match &self.inner.source {
+            FontSource::Bitmap(font) => Some(font.file()),
+            FontSource::Outline(_) => None,
+        }
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, FontState> {
         self.inner.state.lock().unwrap_or_else(|poison| poison.into_inner())
     }
 
-    /// The glyph of `c` at `font_size` pixels, made the first time.
+    /// The font size of a glyph: a texture font has one, the height of its line.
+    fn font_size(&self, font_size: FontSize) -> FontSize {
+        match &self.inner.source {
+            FontSource::Bitmap(font) => font.line_height(),
+            FontSource::Outline(_) => Ord::max(font_size, 1),
+        }
+    }
+
+    /// The glyph of `c` rasterized at `font_size` pixels, made the first time (a texture font has one size, the height of its
+    /// line).
     pub fn glyph(&self, c: char, font_size: FontSize) -> Glyph {
-        let font_size = Ord::max(font_size, 1);
+        let font_size = self.font_size(font_size);
         if let Some(glyph) = self.get_glyph(c, font_size) {
             return glyph;
         }
-        let glyph = self.rasterize(c, font_size);
+        let glyph = match &self.inner.source {
+            FontSource::Outline(font) => {
+                // A pixel font: each pixel fully drawn, or not.
+                let binarize = self.inner.settings.continuity == Continuity::Discrete && self.inner.settings.hint_size.is_some();
+                font.rasterize(c, font_size, binarize)
+            }
+            FontSource::Bitmap(font) => font.glyph(c),
+        };
         self.state().glyphs.entry(c).or_default().insert(font_size, glyph.clone());
         glyph
     }
     /// The glyph of `c` at `font_size` pixels, if it was made.
     pub fn get_glyph(&self, c: char, font_size: FontSize) -> Option<Glyph> {
+        let font_size = self.font_size(font_size);
         self.state().glyphs.get(&c)?.get(&font_size).cloned()
     }
     /// The glyph of `c` made at the font size closest to `font_size` (the bigger one if two are as close), if one was made.
@@ -220,14 +289,32 @@ impl Font {
         self.state().glyphs.get(&c).map(|sizes| sizes.keys().copied().collect()).unwrap_or_default()
     }
 
-    /// The glyph to draw `c` for a text of `pixels` on the screen (the height of a line without its gap).
-    ///
-    /// Its font size is [`RasterSize::for_pixels`], made the first time with [`RasterSize::Fixed`]. With [`RasterSize::Screen`],
-    /// while it isn't made: the closest font size made, until the text was shown at this size for [`Self::auto_raster_delay`]
-    /// (then it is made). The first glyph of a char is always made at once.
-    pub fn glyph_for_pixels(&self, c: char, pixels: float) -> Glyph {
-        let font_size = self.inner.raster.for_pixels(pixels);
-        if matches!(self.inner.raster, RasterSize::Fixed(_)) {
+    /// Drawn from signed distance fields.
+    fn is_sdf(&self) -> bool {
+        #[cfg(feature = "font_sdf")]
+        if self.inner.settings.render == FontRender::Sdf {
+            return matches!(self.inner.source, FontSource::Outline(_));
+        }
+        false
+    }
+
+    /// The signed distance field of `c`, made the first time.
+    #[cfg(feature = "font_sdf")]
+    fn sdf_glyph(&self, font: &OutlineFont, c: char) -> Glyph {
+        if let Some(glyph) = self.state().sdf.get(&c) {
+            return glyph.clone();
+        }
+        let glyph = font.sdf_glyph(c);
+        self.state().sdf.insert(c, glyph.clone());
+        glyph
+    }
+
+    /// With [`RasterSize::Screen`], the glyph made at the font size of `pixels`, or the closest one while it waits for
+    /// [`FontSettings::auto_raster_delay`]. The first glyph of a char is always made at once.
+    fn raster_glyph_for_pixels(&self, c: char, pixels: float) -> Glyph {
+        let settings = self.inner.settings;
+        let font_size = settings.raster.for_pixels(pixels);
+        if matches!(settings.raster, RasterSize::Fixed(_)) {
             return self.glyph(c, font_size);
         }
         if let Some(glyph) = self.get_glyph(c, font_size) {
@@ -236,7 +323,7 @@ impl Font {
         let Some(closest) = self.closest_glyph(c, font_size) else {
             return self.glyph(c, font_size);
         };
-        let Some(delay) = self.inner.auto_raster_delay else {
+        let Some(delay) = settings.auto_raster_delay else {
             return closest;
         };
         let now = Time::since_launch();
@@ -250,61 +337,230 @@ impl Font {
             *last = now;
             *since
         };
-        if now - since >= delay {
-            self.state().wanted.remove(&font_size);
-            self.glyph(c, font_size)
-        } else {
-            closest
+        // The wait is for the font size, not for each char: it stays in `wanted` (a few sizes at most, see
+        // `RasterSize::bucket`), else every other char of the text would wait again, one after the other.
+        if now - since >= delay { self.glyph(c, font_size) } else { closest }
+    }
+}
+
+impl GetFontMetrics for Font {
+    fn font_metrics(&self, size: float) -> FontMetrics {
+        match &self.inner.source {
+            FontSource::Outline(font) => font.font_metrics(size),
+            FontSource::Bitmap(font) => font.font_metrics(size),
         }
     }
+    fn glyph_metrics(&self, c: char, size: float) -> GlyphMetrics {
+        match &self.inner.source {
+            FontSource::Outline(font) => font.glyph_metrics(c, size),
+            FontSource::Bitmap(font) => font.glyph_metrics(c, size),
+        }
+    }
+    fn kerning(&self, left: char, right: char, size: float) -> float {
+        match &self.inner.source {
+            FontSource::Outline(font) => font.kerning(left, right, size),
+            FontSource::Bitmap(_) => 0.,
+        }
+    }
+}
 
-    fn rasterize(&self, c: char, font_size: FontSize) -> Glyph {
-        let inner = &*self.inner;
-        let scale = font_size as f32;
-        let id = inner.font.glyph_id(c);
-        let advance = inner.font.as_scaled(scale).h_advance(id) as float;
-        let empty = || Glyph { char: c, font_size, metrics: GlyphMetrics { advance, bounds: Rect2::new(Vec2::ZERO, Vec2::ZERO) }, texture: Texture::transparent_pixel() };
-        let Some(outline) = inner.font.outline_glyph(id.with_scale_and_position(scale, ab_glyph::point(0., 0.))) else {
-            return empty();
+impl IFont for Font {
+    type Glyph = Glyph;
+
+    /// A texture font has one glyph for each char. An outline font: its signed distance field ([`FontRender::Sdf`]), or the
+    /// glyph made at the font size of `pixels` (see [`FontSettings::raster`]).
+    fn glyph_for_pixels(&self, c: char, pixels: float) -> Glyph {
+        match &self.inner.source {
+            FontSource::Bitmap(font) => self.glyph(c, font.line_height()),
+            #[cfg(feature = "font_sdf")]
+            FontSource::Outline(font) if self.is_sdf() => self.sdf_glyph(font, c),
+            FontSource::Outline(_) => self.raster_glyph_for_pixels(c, pixels),
+        }
+    }
+    fn raster_glyph(&self, c: char, font_size: FontSize) -> Glyph {
+        self.glyph(c, font_size)
+    }
+    fn continuity(&self) -> Continuity {
+        self.inner.settings.continuity
+    }
+    fn hint_size(&self) -> Option<FontSize> {
+        self.inner.settings.hint_size
+    }
+    fn sampler(&self) -> Option<Sampler> {
+        self.inner.settings.sampler
+    }
+    fn text_shader(&self, pixels: float) -> Option<ShaderState> {
+        #[cfg(feature = "font_sdf")]
+        if self.is_sdf() {
+            use super::outline::{SDF_FONT_SIZE, SDF_RANGE};
+            // How many pixels of the screen the distance from 0 to 1 covers.
+            let range = float::max(SDF_RANGE * pixels / SDF_FONT_SIZE as float, 1.);
+            let mut params = [GVec4::ZERO; MAX_SHADER_PARAMS];
+            params[0] = gvec4(range as Gfloat, 0., 0., 0.);
+            return Some(ShaderState { shader: Some(sdf_shader()), params });
+        }
+        let _ = pixels;
+        None
+    }
+    fn draw_glyph<D: GraphicsDrawer>(&self, drawer: &mut D, glyph: &Glyph, pen: Vec2, size: float) {
+        let texture = match &glyph.image {
+            GlyphImage::None => return,
+            GlyphImage::Texture(texture) => match self.sampler() {
+                Some(sampler) => TextureSampled::new(texture.clone_handle(), sampler),
+                None => TextureSampled::from(texture.clone_handle()),
+            },
+            // A distance is read between its texels.
+            #[cfg(feature = "font_sdf")]
+            GlyphImage::Sdf { texture, .. } => TextureSampled::new(texture.clone_handle(), Sampler::LINEAR),
         };
-        let bounds = outline.px_bounds();
-        let size = vec2i(bounds.width().round() as int, bounds.height().round() as int);
-        if size.x <= 0 || size.y <= 0 {
-            return empty();
-        }
-        // Top row first, like the outline.
-        let mut pixels = vec![RgbaU8::new(255, 255, 255, 0); size.area_usize()];
-        outline.draw(|x, y, coverage| {
-            if let Some(pixel) = pixels.get_mut(y as usize * size.x as usize + x as usize) {
-                pixel.a = (coverage.clamp(0., 1.) * 255.).round() as u8;
-            }
-        });
-        let texture = Texture::<RgbaU8>::new(size);
-        texture.write_pixels(Rect2i::new(Vec2i::ZERO, size), &pixels);
-        // ab_glyph: y down from the baseline. Here: y up.
-        let pos = vec2(bounds.min.x as float, -(bounds.max.y as float));
-        Glyph { char: c, font_size, metrics: GlyphMetrics { advance, bounds: Rect2::new(pos, vec2(size.x as float, size.y as float)) }, texture }
+        let color = drawer.color();
+        glyph.rect_for(pen, size).with_texture(texture).with(color).draw_in(drawer);
+    }
+}
+
+/// Draws a multi-channel signed distance field (see [`GlyphImage::Sdf`]): `param(0).x` is how many pixels of the screen its
+/// distance from 0 to 1 covers.
+#[cfg(feature = "font_sdf")]
+const SDF_WGSL: &str = "
+fn median(r: f32, g: f32, b: f32) -> f32 { return max(min(r, g), min(max(r, g), b)); }
+fn fragment(in: Fragment) -> vec4<f32> {
+    let texel = sample_0(in.uv0).rgb;
+    let distance = median(texel.r, texel.g, texel.b) - 0.5;
+    let alpha = clamp(distance * param(0).x + 0.5, 0.0, 1.0);
+    return vec4<f32>(in.color.rgb, in.color.a * alpha);
+}";
+
+/// The shader of the fonts drawn from signed distance fields, made once.
+#[cfg(feature = "font_sdf")]
+fn sdf_shader() -> Shader {
+    // A shader holds a gpu pipeline, which isn't `Send` on every target (ex: the web): one for each thread.
+    thread_local! {
+        static SHADER: OnceCell<Shader> = const { OnceCell::new() };
+    }
+    SHADER.with(|shader| shader.get_or_init(|| Shader::wgsl(SDF_WGSL).unwrap_or_else(|e| panic!("the shader of the signed distance fields: {e}"))).clone())
+}
+
+impl MediaType for Font {
+    fn media_type() -> &'static str {
+        "font"
+    }
+}
+
+/// An outline font: a `.ttf` or `.otf` file (`.woff` and `.woff2` with the `font_woff2` feature), whatever its extension,
+/// with [`FontSettings::SMOOTH`]. A texture font: its data file (`.ron`, `.json`... see [`BitmapFontFile`]), its image being
+/// relative to it.
+impl Load for Font {
+    fn load_custom_extensions() -> impl Iterator<Item = &'static extension> {
+        OUTLINE_EXTENSIONS.iter().copied()
     }
 
-    /// The measures of `c` in font units: read from the font the first time only.
-    fn unscaled_glyph_metrics(&self, c: char) -> GlyphMetrics {
-        let font = &self.inner.font;
-        *self.state().unscaled.entry(c).or_insert_with(|| {
-            let id = font.glyph_id(c);
-            // The outline is in font units, y up: no rasterization, no gpu.
-            let bounds = match font.outline(id) {
-                Some(outline) => {
-                    let (min, max) = (outline.bounds.min, outline.bounds.max);
-                    Rect2::new(vec2(min.x as float, min.y as float), vec2((max.x - min.x) as float, (max.y - min.y) as float))
-                }
-                None => Rect2::new(Vec2::ZERO, Vec2::ZERO),
-            };
-            GlyphMetrics { advance: font.h_advance_unscaled(id) as float, bounds }
+    fn load_from_fs_at<P: AsRef<Path>>(path: P) -> FileResult<Self> {
+        let path = path.as_ref();
+        let bytes = Fs.read_bytes_at(path).map_err(|e| FileError::new(e).with_path(Some(path.to_path_buf())))?;
+        let outline = path.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| OutlineFormat::from_extension(extension).is_some());
+        if outline {
+            return Self::load_from_bytes_at(&bytes, path);
+        }
+        let file = BitmapFontFile::load_from_bytes_at(&bytes, path)?;
+        Self::from_bitmap_file(file, path)
+    }
+
+    fn load_from_reader_with_custom_extension<R>(mut reader: R, extension: Option<&extension>) -> EncodeResult<Self>
+    where
+        R: std::io::Read,
+    {
+        if extension.is_some_and(|extension| OutlineFormat::from_extension(extension).is_none()) {
+            return Err(EncodeError::load_unsupported_extension::<Self>(extension.map(|e| e.to_owned().into())));
+        }
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes)?;
+        Ok(Self::new(FontSource::Outline(Arc::new(OutlineFont::from_bytes(bytes)?)), FontSettings::SMOOTH))
+    }
+}
+
+/// An outline font writes the bytes it was read from (a `.woff2` stays a `.woff2`), or its `.ttf` / `.otf`. A texture font is
+/// saved as its data file (`.ron`, `.json`...), with its image as a data URL.
+impl Save for Font {
+    fn save_custom_extensions() -> impl Iterator<Item = &'static extension> {
+        OUTLINE_EXTENSIONS.iter().copied()
+    }
+
+    fn save_to_writer_with_custom_extension<'ext, W>(&self, mut writer: W, extension: Option<&'ext extension>) -> EncodeResult<DeducedExtension<'ext>>
+    where
+        W: std::io::Write,
+    {
+        let unsupported = || EncodeError::save_unsupported_extension::<Self>(extension.map(|e| e.to_owned().into()));
+        let FontSource::Outline(font) = &self.inner.source else {
+            return Err(unsupported());
+        };
+        let format = match extension {
+            Some(extension) => Some(OutlineFormat::from_extension(extension).ok_or_else(unsupported)?),
+            None => None,
+        };
+        writer.write_all(font.file_bytes(format).ok_or_else(unsupported)?)?;
+        Ok(match extension {
+            Some(extension) => extension.into(),
+            None => font.format().extension().into(),
         })
     }
+}
 
-    fn scaled(&self, size: float) -> ab_glyph::PxScaleFont<&ab_glyph::FontArc> {
-        self.inner.font.as_scaled(size as f32)
+/// [`Font`] in a binary format.
+#[cfg(feature = "serde")]
+#[derive(Serialize, Deserialize)]
+#[serde(rename = "Font", rename_all = "snake_case")]
+enum BinaryFont {
+    /// The bytes of its file.
+    Outline(Vec<u8>),
+    Bitmap(BitmapFontFile),
+}
+/// [`Font`] in a format made to be read.
+#[cfg(feature = "serde")]
+#[derive(Deserialize)]
+#[serde(untagged, rename_all = "snake_case")]
+enum WrittenFont {
+    /// A data URL of its file.
+    Url(String),
+    Bitmap(BitmapFontFile),
+}
+
+/// An outline font is serialized as a data URL of its file (like an [`Image`] is serialized as a data URL of a png), a texture
+/// font as its data file with a data URL of its image. Deserialized with the image of a texture font relative to the current
+/// directory (see [`Fs`]). The settings aren't serialized.
+#[cfg(feature = "serde")]
+impl Serialize for Font {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use hexga::encoding::{ToUrl, UrlSerializer};
+        match &self.inner.source {
+            FontSource::Outline(font) if serializer.is_human_readable() => serializer.serialize_with_encoding_and_extension(self, font.format().extension()),
+            FontSource::Outline(font) => BinaryFont::Outline(font.file_bytes(None).unwrap_or_default().to_vec()).serialize(serializer),
+            FontSource::Bitmap(font) => {
+                let url = font.image().to_url("png").map_err(serde::ser::Error::custom)?;
+                let file = BitmapFontFile { texture: Some(url), ..font.file().clone() };
+                match serializer.is_human_readable() {
+                    true => file.serialize(serializer),
+                    false => BinaryFont::Bitmap(file).serialize(serializer),
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> Deserialize<'de> for Font {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let data = Path::new("font");
+        if deserializer.is_human_readable() {
+            return match WrittenFont::deserialize(deserializer)? {
+                WrittenFont::Url(url) => Self::from_url(&url).map_err(D::Error::custom),
+                WrittenFont::Bitmap(file) => Self::from_bitmap_file(file, data).map_err(D::Error::custom),
+            };
+        }
+        match BinaryFont::deserialize(deserializer)? {
+            BinaryFont::Outline(bytes) => Self::load_from_reader_with_custom_extension(bytes.as_slice(), None).map_err(D::Error::custom),
+            BinaryFont::Bitmap(file) => Self::from_bitmap_file(file, data).map_err(D::Error::custom),
+        }
     }
 }
 
@@ -325,28 +581,13 @@ impl Eq for Font {}
 
 impl std::fmt::Debug for Font {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Font").field("raster_size", &self.inner.raster).field("sampler", &self.inner.sampler).finish_non_exhaustive()
+        let kind = match &self.inner.source {
+            FontSource::Outline(font) => font.format().extension(),
+            FontSource::Bitmap(_) => "texture",
+        };
+        f.debug_struct("Font").field("kind", &kind).field("settings", &self.inner.settings).finish_non_exhaustive()
     }
 }
-
-impl GetFontMetrics for Font {
-    fn font_metrics(&self, size: float) -> FontMetrics {
-        let font = self.scaled(size);
-        FontMetrics { ascent: font.ascent() as float, descent: -font.descent() as float, line_gap: font.line_gap() as float }
-    }
-
-    fn glyph_metrics(&self, c: char, size: float) -> GlyphMetrics {
-        let scale = self.scaled(size).scale_factor().horizontal as float;
-        let GlyphMetrics { advance, bounds } = self.unscaled_glyph_metrics(c);
-        GlyphMetrics { advance: advance * scale, bounds: Rect2::new(bounds.pos * scale, bounds.size * scale) }
-    }
-
-    fn kerning(&self, left: char, right: char, size: float) -> float {
-        let font = self.scaled(size);
-        font.kern(font.glyph_id(left), font.glyph_id(right)) as float
-    }
-}
-
 
 stack_extension! {
     /// The stack of the font of the next texts: `Draw.push_font(font)`, then `Draw.pop_font()`. Changing the font never splits a draw call.
@@ -359,38 +600,45 @@ stack_extension! {
     }
 }
 
-
 #[cfg(test)]
-mod ttf_tests {
+mod tests {
     use super::*;
 
     #[test]
-    fn cached_metrics_are_the_ones_of_the_font() {
-        let font = Font::hexga_pixel();
-        for size in [1., 13.5, 64.] {
-            let scaled = font.scaled(size);
-            for c in "Ag é\u{10FFFF}".chars() {
-                // Read from the font, then from the cache.
-                for _ in 0..2 {
-                    let metrics = font.glyph_metrics(c, size);
-                    assert!((metrics.advance - scaled.h_advance(scaled.glyph_id(c)) as float).abs() < 1e-4);
-                    let bounds = font.inner.font.outline(scaled.glyph_id(c)).map(|outline| outline.bounds);
-                    let height = bounds.map_or(0., |bounds| (bounds.max.y - bounds.min.y) * scaled.scale_factor().vertical);
-                    assert!((metrics.bounds.size.y - height as float).abs() < 1e-4);
-                }
-            }
-        }
+    fn save_writes_the_bytes_it_was_loaded_from() {
+        let bytes = include_bytes!("hexga-pixel.ttf");
+        let font = Font::load_from_bytes_with_extension(bytes, Some("ttf")).unwrap();
+        assert_eq!(font.settings(), FontSettings::SMOOTH);
+        assert_eq!(font.save_to_bytes_with_custom_extension(Some("ttf")).unwrap(), bytes);
+        assert!(Font::load_from_bytes_with_extension(b"not a font", Some("ttf")).is_err());
     }
 
     #[test]
-    fn raster_sizes_are_exact_when_small_then_8_for_each_doubling() {
-        assert_eq!(RasterSize::bucket(0.2), 1);
-        assert_eq!(RasterSize::bucket(13.4), 13);
-        assert_eq!(RasterSize::bucket(24.), 24);
-        assert_eq!(RasterSize::bucket(33.), 32);
-        assert_eq!(RasterSize::bucket(35.), 36);
-        assert_eq!(RasterSize::bucket(70.), 72);
-        assert_eq!(RasterSize::bucket(100_000.), RasterSize::MAX);
-        assert_eq!(RasterSize::Fixed(17).for_pixels(300.), 17);
+    fn the_pixels_of_hexga_pixel_are_whole_at_its_hint_size() {
+        let font = Font::hexga_pixel();
+        let hint = font.hint_size().unwrap();
+        assert_eq!(hint, 17);
+        assert_eq!(font.continuity(), Continuity::Discrete);
+        // `A` is 7 x 8 pixels of the font, and moves the pen by 8.
+        let a = font.glyph_metrics('A', hint as float);
+        assert!((a.advance - 8.).abs() < 0.01, "{a:?}");
+        assert!((a.bounds.size - vec2(7., 8.)).length() < 0.01, "{a:?}");
+        // Drawn on 40 pixels: on 34, twice its size.
+        assert!((font.draw_size(1., 40.) - 34. / 40.).abs() < 1e-5);
+        // Never smaller than its size.
+        assert!((font.draw_size(1., 5.) - 17. / 5.).abs() < 1e-5);
+        assert_eq!(font.with_settings(FontSettings::SMOOTH).draw_size(1., 40.), 1.);
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_texture_font_is_serialized_with_its_image() {
+        let image = Image::from_fn(vec2i(8, 4), |p: Vec2i| if p.x >= 4 && p.y >= 1 { ColorU8::rgba(255, 255, 255, 255) } else { ColorU8::rgba(0, 0, 0, 0) });
+        let font = Font::from_bitmap(BitmapFontFile::new(BitmapGrid { first: ' ', ..BitmapGrid::new(vec2i(4, 4)) }), image).unwrap();
+        assert_eq!(font.hint_size(), Some(4));
+        let ron = font.save_to_bytes_with_extension(Some("ron")).unwrap().0;
+        let back = Font::load_from_bytes_with_extension(&ron, Some("ron")).unwrap();
+        assert_eq!(back.bitmap_file().map(|file| file.grid.clone()), font.bitmap_file().map(|file| file.grid.clone()));
+        assert_eq!(back.glyph_metrics('!', 4.), font.glyph_metrics('!', 4.));
     }
 }

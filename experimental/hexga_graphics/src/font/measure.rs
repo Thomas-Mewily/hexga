@@ -1,4 +1,4 @@
-//! The items of the font API: the metrics, the glyphs, the stack of the font, and the [`Font`] loaded from a `.ttf` file.
+//! The measures of a font: [`GetFontMetrics`], and a text placed char by char ([`GetFontMetricsExt`]).
 use crate::*;
 
 /// Vertical metrics of a font at a given size.

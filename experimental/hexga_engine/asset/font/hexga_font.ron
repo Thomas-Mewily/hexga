@@ -1,0 +1,10 @@
+// The pixel font of Hexga, drawn in `hexga_font.png` (by Thomas / Mewily, under the CC BY-SA 4.0 license): 16 x 16 cells
+// of 20 x 20 pixels, the chars of the codes 0 to 255 in order (ascii, then latin-1). The cells without any pixel (the
+// control chars) are not chars. The first cell is the code 0: `first: '\0'`, the default, so it isn't written.
+//
+// The space is never drawn: its first pixel (pink) is the invisible color, its pink pixels give its width, and the top row
+// of its lowest pink line is the bottom row of the chars (the baseline). A pink pixel after a char gives it more space.
+(
+    texture: "hexga_font.png",
+    grid: (size: (20, 20), layout: (16, 16)),
+)

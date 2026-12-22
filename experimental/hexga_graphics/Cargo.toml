@@ -51,11 +51,22 @@ gpu_backend_noop = ["hexga_wgpu/gpu_backend_noop"]
 gpu_strict_asserts = ["hexga_wgpu/gpu_strict_asserts"]
 gpu_wgsl = ["hexga_wgpu/gpu_wgsl"]
 
+# Fonts drawn from a multi-channel signed distance field: sharp at any size with one texture per char (see `FontRender::Sdf`).
+font_sdf = ["dep:fdsm", "dep:fdsm-ttf-parser", "dep:ttf-parser", "dep:image", "dep:nalgebra"]
+# Fonts read from `.woff` and `.woff2` files (compressed `.ttf` / `.otf`).
+font_woff2 = ["dep:wuff"]
+
 [dependencies]
 hexga.workspace = true
 hexga_draw = { workspace = true, features = ["hexga_all"] }
 hexga_graphics_macro.workspace = true
 hexga_wgpu = { workspace = true }
 ab_glyph = "0.2"
+fdsm = { version = "0.8.0", optional = true }
+fdsm-ttf-parser = { version = "0.2.0", optional = true }
+ttf-parser = { version = "0.25", optional = true }
+image = { version = "0.25", default-features = false, optional = true }
+nalgebra = { version = "0.34", default-features = false, features = ["std"], optional = true }
+wuff = { version = "0.2", optional = true }
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 

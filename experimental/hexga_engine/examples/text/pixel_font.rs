@@ -8,6 +8,10 @@
 //! Run with `cargo run -p hexga_engine --example pixel_font`
 use hexga_engine::prelude::*;
 
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`. The aspect ratio is kept, so the pixels of the font
+/// stay square.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+
 /// The outline of `rect`, with lines of `thickness`.
 fn draw_box(rect: Rect2, thickness: float, color: Color) {
     let (min, max) = (rect.pos, rect.pos + rect.size);
@@ -20,19 +24,22 @@ fn draw_box(rect: Rect2, thickness: float, color: Color) {
 #[hexga_engine::main]
 async fn main() {
     let pixel = Font::hexga_pixel();
-    // The same font, smoothed: rasterized at the size it has on the screen (a texture for each size used) and read with a
-    // linear sampler.
-    let smooth = pixel.with_raster_size(RasterSize::Screen).with_sampler(Sampler::LINEAR);
+    // The same font, smoothed: rasterized at the size it has on the screen (a texture for each size used), read with a linear
+    // sampler, at any size (the pixel font is drawn at a whole number of times its size, on whole pixels).
+    let smooth = pixel.with_settings(FontSettings::SMOOTH.with_sampler(Some(Sampler::LINEAR)));
+    let left = WORLD.pos.x + 0.1;
     let mut time: float = 0.0;
 
     loop {
         let frame = AppLoop.next_frame().await;
         time += frame.dt.secs();
         Draw.clear_target(Color::BLACK);
+        let _focus = Draw.focus(WORLD);
 
         // A title, centered with `measure_text`, in a box.
         let title = "Hexga pixel font";
-        let size = 0.16;
+        // A pixel font is drawn at a whole number of times its size: measured at the size it is drawn at.
+        let size = pixel.draw_size_in(&Draw, 0.16);
         let measure = pixel.measure_text(title.chars(), size);
         let metrics = pixel.font_metrics(size);
         let pos = vec2(-measure.size.x / 2., 0.65);
@@ -43,14 +50,14 @@ async fn main() {
 
         // Several lines with the current color: `\n` goes to the next line.
         Draw.push_color(Color::CYAN);
-        Draw.text(DrawText::new("The quick brown fox\njumps over the lazy dog.\n0123456789 !?:;,.-+*/()[]{}<>='\"#&%$@", vec2(-0.9, 0.35), 0.08));
+        Draw.text(DrawText::new("The quick brown fox\njumps over the lazy dog.\n0123456789 !?:;,.-+*/()[]{}<>='\"#&%$@", vec2(left, 0.35), 0.08));
         Draw.pop_color();
 
         // The font stack: the smooth font for the texts drawn until it is popped.
         Draw.push_font(smooth.clone_handle());
-        DrawText::new("Smooth: the same font, linear sampler", vec2(-0.9, -0.05), 0.07).with_color(Color::YELLOW).draw();
+        DrawText::new("Smooth: the same font, linear sampler", vec2(left, -0.05), 0.07).with_color(Color::YELLOW).draw();
         Draw.pop_font();
-        DrawText::new("Sharp: back to the pixel font", vec2(-0.9, -0.15), 0.07).with_color(Color::YELLOW).draw();
+        DrawText::new("Sharp: back to the pixel font", vec2(left, -0.15), 0.07).with_color(Color::YELLOW).draw();
 
         // Several sizes of the smooth font: each one rasterized at its size on the screen.
         let mut x = 0.25;
@@ -59,21 +66,21 @@ async fn main() {
             x += smooth.measure_text("Aa".chars(), size).size.x + 0.03;
         }
 
-        // The ink bounds of each char, from `GlyphMeasure::bounds`.
+        // The ink bounds of each char, from `GlyphMeasure::bounds`: drawn over the text, they are on its edges.
         let sample = "Ink bounds: Agjy!";
-        let pos = vec2(-0.9, -0.4);
-        let size = 0.1;
+        let pos = vec2(left, -0.4);
+        let size = pixel.draw_size_in(&Draw, 0.1);
+        DrawText::new(sample, pos, size).with_color(Color::ORANGE).draw();
         for glyph in pixel.glyphs(sample.chars(), size) {
             let bounds = glyph.bounds();
             if bounds.size != Vec2::ZERO {
-                draw_box(Rect2::new(pos + bounds.pos, bounds.size), 0.003, Color::GRAY);
+                draw_box(Rect2::new(pos + bounds.pos, bounds.size), 0.003, Color::rgba(1., 1., 1., 0.35));
             }
         }
-        DrawText::new(sample, pos, size).with_color(Color::ORANGE).draw();
 
         // A wave: each char goes up and down with its own color, the size grows and shrinks.
         let wave = "Wave!";
-        let size = 0.12 + (time * 2.).sin() * 0.03;
+        let size = pixel.draw_size_in(&Draw, 0.12 + (time * 2.).sin() * 0.03);
         let width = pixel.measure_text(wave.chars(), size).size.x;
         let pos = vec2(-width / 2., -0.8);
         for glyph in pixel.glyphs(wave.chars(), size) {

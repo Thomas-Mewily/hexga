@@ -78,6 +78,10 @@ gpu_backend_noop = ["hexga_engine_core/gpu_backend_noop", "hexga_graphics/gpu_ba
 gpu_strict_asserts = ["hexga_engine_core/gpu_strict_asserts", "hexga_graphics/gpu_strict_asserts"]
 gpu_wgsl = ["hexga_engine_core/gpu_wgsl", "hexga_graphics/gpu_wgsl"]
 
+# Fonts drawn from signed distance fields (see `FontRender::Sdf`), and `.woff` / `.woff2` fonts: see `hexga_graphics`.
+font_sdf = ["hexga_graphics/font_sdf"]
+font_woff2 = ["hexga_graphics/font_woff2"]
+
 [dependencies]
 hexga.workspace = true
 hexga_engine_core.workspace = true
@@ -260,6 +264,19 @@ path = "examples/shader_effect/wobble.rs"
 [[example]]
 name = "pixel_font"
 path = "examples/text/pixel_font.rs"
+
+[[example]]
+name = "font_size"
+path = "examples/text/font_size.rs"
+
+[[example]]
+name = "texture_font"
+path = "examples/text/texture_font.rs"
+
+[[example]]
+name = "sdf_font"
+path = "examples/text/sdf_font.rs"
+required-features = ["font_sdf"]
 
 [[example]]
 name = "shapes"
