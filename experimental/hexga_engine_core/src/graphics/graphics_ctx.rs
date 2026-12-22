@@ -219,10 +219,11 @@ impl Graphics {
                         let Some(mesh) = self.immediate_mesh.as_ref() else {
                             continue;
                         };
-                        rpass.set_vertex_buffer(0, mesh.vertices.lib_wgpu_slice(im.vertices));
+                        // Indices address the full immediate mesh. Keep that vertex origin so the
+                        // base vertex stays zero, which also works on WebGL.
+                        rpass.set_vertex_buffer(0, mesh.vertices.lib_wgpu_slice(..));
                         rpass.set_index_buffer(mesh.indices.lib_wgpu_slice(im.indices), VertexIndex::INDEX_FORMAT);
-                        // Indice are relative to global big mesh, not relative to the current vertices slice passed to wgpu, hence the -(vertices_begin as i32)
-                        rpass.draw_indexed(0..((im.indices.end - im.indices.start) as _), -(im.vertices.start as i32), 0..1);
+                        rpass.draw_indexed(0..((im.indices.end - im.indices.start) as _), 0, 0..1);
                     }
                     DrawGeometry::Retain(mesh) => {
                         rpass.set_vertex_buffer(0, mesh.vertices.lib_wgpu_slice(..));
