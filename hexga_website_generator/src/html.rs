@@ -1,7 +1,7 @@
 //! The pages of the website.
 //!
 //! ```text
-//! index.html                          the crates
+//! index.html                          the examples of every crate (a gallery), the crates
 //! <crate>/index.html                  its readme, its website.md, its examples
 //! <crate>/#example=<example>          the same, with the page of an example opened over it
 //! <crate>/examples/<example>/
@@ -378,15 +378,16 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     body += r#"<main class="wide">"#;
     let total_loc: usize = crates.iter().map(|view| view.krate.loc).sum();
     body += &format!(
-        r#"<section class="hero"><h1>{}{}</h1><p class="lead">{} crates · {} examples · {} lines of code</p></section>
-<div class="tag-filter" id="tag-filter" hidden>Crates tagged <span class="tag" id="tag-filter-name"></span><span id="tag-filter-count"></span><a class="button small" href="./">✕ Show all the crates</a></div>
-<div class="sort-bar" id="sort-bar"><span>Sort by</span><button class="button small active" data-sort="examples">Examples</button><button class="button small" data-sort="locDeps" title="With the lines of the hexga crates it uses">Lines of code with dependencies</button><button class="button small" data-sort="loc">Lines of code</button><button class="button small" data-sort="name">Name</button><button class="button small" data-sort="random" title="Click again to shuffle again">Random</button><button class="button small" id="sort-direction" title="Ascending or descending">↓ Descending</button></div>"#,
+        r#"<section class="hero"><h1>{}{}</h1><p class="lead">{} crates · {} examples · {} lines of code</p></section>"#,
         escape(config::SITE_TITLE),
         status_badge(),
         crates.len(),
         example_count,
         format_count(total_loc),
     );
+    body += &example_gallery(crates);
+    body += r#"<div class="tag-filter" id="tag-filter" hidden>Crates tagged <span class="tag" id="tag-filter-name"></span><span id="tag-filter-count"></span><a class="button small" href="./">✕ Show all the crates</a></div>
+<div class="sort-bar" id="sort-bar"><span>Sort by</span><button class="button small active" data-sort="examples">Examples</button><button class="button small" data-sort="locDeps" title="With the lines of the hexga crates it uses">Lines of code with dependencies</button><button class="button small" data-sort="loc">Lines of code</button><button class="button small" data-sort="name">Name</button><button class="button small" data-sort="random" title="Click again to shuffle again">Random</button><button class="button small" id="sort-direction" title="Ascending or descending">↓ Descending</button></div>"#;
 
     // All the crates in one section, the experimental ones too. The default order, also without JavaScript: the most
     // examples first (see `site.js` for the others).
@@ -442,10 +443,79 @@ pub fn index(workspace: &Workspace, crates: &[CrateView<'_>], root_readme: Optio
     }
     body += "</main>";
     body += &footer("", None);
+    // The page of an example of the gallery, opened over this one (see `site.js`).
+    body += EXAMPLE_MODAL;
     let description = workspace.get(config::CRATE_PREFIX).map_or(String::new(), |krate| krate.description.clone());
     let description = format!("{} crates, {} examples. {description}", crates.len(), example_count);
     let image = crates.iter().find_map(|view| view.cover().map(|cover| format!("{}/{cover}", view.krate.name)));
     page(config::SITE_TITLE, "", "index-page", &Preview { description: description.trim(), path: String::new(), image, icon: None }, &body)
+}
+
+/// The popup where the page of an example opens, over a crate page or the home page (see `site.js`).
+const EXAMPLE_MODAL: &str = r#"<div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>"#;
+
+/// The home page's examples of every crate, to see them all at a glance: the ones that run in the browser first, then
+/// the other visual ones, then the console ones. A click opens one over the page (`#example=<crate>/<name>`).
+fn example_gallery(crates: &[CrateView<'_>]) -> String {
+    let rank = |view: &ExampleView<'_>| match () {
+        _ if view.runs_in_browser && view.has_cover => 0,
+        _ if view.has_cover => 1,
+        _ if view.runs_in_browser => 2,
+        _ if view.capture.status == RunStatus::Success => 3,
+        _ => 4,
+    };
+    let mut examples: Vec<(&Crate, &ExampleView<'_>)> = crates.iter().flat_map(|view| view.examples.iter().map(move |example| (view.krate, example))).collect();
+    examples.sort_by(|(a_crate, a), (b_crate, b)| rank(a).cmp(&rank(b)).then_with(|| a_crate.name.cmp(&b_crate.name)).then_with(|| a.example.name.cmp(&b.example.name)));
+    if examples.is_empty() {
+        return String::new();
+    }
+    let count = |keep: fn(&ExampleView<'_>) -> bool| examples.iter().filter(|(_, view)| keep(view)).count();
+    let console = |view: &ExampleView<'_>| view.runs_as_console || (!view.has_cover && view.capture.status == RunStatus::Success);
+
+    let mut html = format!(
+        r#"<details class="fold gallery" id="examples" data-fold="examples" open><summary class="group-title"><h2>Examples</h2></summary><div class="gallery-bar"><div class="gallery-filters"><button class="button small active" data-gallery="all">All <span class="count">{}</span></button><button class="button small" data-gallery="live" title="Run them here, without installing anything">Runs in the browser <span class="count">{}</span></button><button class="button small" data-gallery="visual" title="The ones with a window">Visual <span class="count">{}</span></button><button class="button small" data-gallery="console" title="The ones that write in a terminal">Console <span class="count">{}</span></button></div><input class="gallery-search" id="gallery-search" type="search" placeholder="Filter by name or crate" aria-label="Filter the examples by name or crate"></div><div class="grid gallery-grid" id="gallery-grid">"#,
+        examples.len(),
+        count(|view| view.runs_in_browser),
+        count(|view| view.has_cover),
+        count(console),
+    );
+    for (krate, view) in &examples {
+        let (crate_name, name) = (&krate.name, &view.example.name);
+        let thumb = if view.has_cover {
+            format!(r#"<img class="thumb" src="{crate_name}/examples/{name}/{COVER}" alt="" loading="lazy">"#)
+        } else {
+            let preview: Vec<&str> = view.capture.output.lines().take(10).collect();
+            let preview = if preview.is_empty() { "(no output)".to_owned() } else { preview.join("\n") };
+            format!(r#"<pre class="thumb thumb-console">{}</pre>"#, escape(&preview))
+        };
+        // Shorter than on the crate pages: the cards are smaller.
+        let (badge, badge_class) = match view.badge() {
+            (_, "live") => ("Live", "live"),
+            badge => badge,
+        };
+        let mut kinds = Vec::new();
+        if view.runs_in_browser {
+            kinds.push("live");
+        }
+        if view.has_cover {
+            kinds.push("visual");
+        }
+        if console(view) {
+            kinds.push("console");
+        }
+        html += &format!(
+            r##"<a class="card gallery-card" href="#example={crate_name}/{name}" title="{name} ({crate_name}): {summary}" data-search="{search}" data-kinds="{kinds}">{thumb}<div class="card-body"><h3>{name}</h3><div class="meta"><span class="gallery-crate">{short_crate}</span><span class="badge {badge_class}" title="{badge_title}">{badge}</span></div></div></a>"##,
+            crate_name = escape(crate_name),
+            short_crate = escape(crate_name.strip_prefix("hexga_").unwrap_or(crate_name)),
+            badge_title = escape(view.badge().0),
+            name = escape(name),
+            summary = escape(&view.example.summary()),
+            search = escape(&format!("{name} {crate_name}").to_lowercase()),
+            kinds = kinds.join(" "),
+        );
+    }
+    html += r#"</div><p class="muted gallery-empty" id="gallery-empty" hidden>No example matches.</p></details>"#;
+    html
 }
 
 /// The tags of a crate: a click on one shows the other crates with this tag (see `site.js`).
@@ -625,7 +695,7 @@ pub fn crate_page(workspace: &Workspace, crates: &[CrateView<'_>], view: &CrateV
     body += "</main></div>";
 
     // The page of an example, opened over this one (see `site.js`).
-    body += r#"<div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>"#;
+    body += EXAMPLE_MODAL;
     let preview = Preview { description: &krate.description, path: format!("{}/", krate.name), image: view.cover().map(|cover| format!("{}/{cover}", krate.name)), icon: crate_icon(krate) };
     page(&format!("{} · {}", krate.name, config::SITE_TITLE), "../", "crate-page", &preview, &body)
 }

@@ -27,4 +27,5 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::input::traits::*;
+    pub use super::window::traits::*;
 }

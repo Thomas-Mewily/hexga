@@ -244,6 +244,32 @@ document.querySelectorAll("button.tag[data-tag]").forEach((button) =>
   }
 }
 
+// --- Index: the gallery of the examples, filtered by kind (`data-kinds`) and by a text on their name and crate ---
+{
+  const grid = document.getElementById("gallery-grid");
+  if (grid) {
+    const search = document.getElementById("gallery-search");
+    const empty = document.getElementById("gallery-empty");
+    const buttons = document.querySelectorAll("[data-gallery]");
+    let kind = "all";
+    const filter = () => {
+      const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const card of grid.children) {
+        const show = (kind === "all" || card.dataset.kinds.split(" ").includes(kind)) && words.every((word) => card.dataset.search.includes(word));
+        card.hidden = !show;
+        shown += show;
+      }
+      empty.hidden = shown > 0;
+      buttons.forEach((button) => button.classList.toggle("active", button.dataset.gallery === kind));
+    };
+    buttons.forEach((button) => button.addEventListener("click", () => ((kind = button.dataset.gallery), filter())));
+    search.addEventListener("input", filter);
+    // Kept by the browser when coming back to the page.
+    filter();
+  }
+}
+
 document.querySelectorAll("[data-copy]").forEach((button) =>
   button.addEventListener("click", async () => {
     await navigator.clipboard.writeText(button.dataset.copy);
@@ -335,7 +361,8 @@ if (window.hljs) {
   });
 }
 
-// --- Crate page: an example opens over the page, at `#example=<name>` ---
+// --- Crate page and home page: an example opens over the page, at `#example=<name>` (a crate page) or
+// `#example=<crate>/<name>` (the home page) ---
 const modal = document.getElementById("example-modal");
 if (modal) {
   const frame = document.getElementById("example-frame");
@@ -343,7 +370,13 @@ if (modal) {
     const match = location.hash.match(/^#example=(.+)$/);
     return match ? decodeURIComponent(match[1]) : null;
   };
-  const urlOf = (name) => new URL(`examples/${encodeURIComponent(name)}/`, location.href).href;
+  const urlOf = (name) => {
+    const [crate, example] = name.includes("/") ? name.split("/") : [null, name];
+    const path = `examples/${encodeURIComponent(example)}/`;
+    return new URL(crate ? `${encodeURIComponent(crate)}/${path}` : path, location.href).href;
+  };
+  // Another example of the same crate, chosen in the popup: with the crate of the current one on the home page.
+  const sibling = (name) => (current?.includes("/") ? current.split("/")[0] + "/" + name : name);
   // The example shown in the frame.
   let current = null;
   // Whether the popup was opened from this page: closing it goes back in the history.
@@ -386,8 +419,8 @@ if (modal) {
     if (event.source !== frame.contentWindow) return;
     if (event.data?.hexga === "close") close();
     // Another example chosen in the popup: the url follows, without a new page in the history.
-    if (event.data?.hexga === "example" && event.data.name !== current) {
-      history.replaceState(null, "", "#example=" + encodeURIComponent(event.data.name));
+    if (event.data?.hexga === "example" && sibling(event.data.name) !== current) {
+      history.replaceState(null, "", "#example=" + encodeURIComponent(sibling(event.data.name)).replace("%2F", "/"));
       show();
     }
   });

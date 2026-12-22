@@ -83,7 +83,7 @@ struct Cursors {
     shown: Option<Shown>,
     /// Drawn by the app, not by the system.
     software: bool,
-    /// Asked by the app (see [`Windowable::set_cursor_visible`]).
+    /// Asked by the app (see [`WindowableNative::set_cursor_visible`]).
     visible: bool,
     /// Whether the cursor of the system is hidden on the window. `None`: to set again.
     hidden: Option<bool>,
@@ -91,7 +91,7 @@ struct Cursors {
     drawn: Option<SoftwareCursor>,
 }
 
-/// The mouse cursor. Which icon is shown is chosen with [`Windowable::set_cursor`].
+/// The mouse cursor. Which icon is shown is chosen with [`WindowableNative::set_cursor`].
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct CurrentCursor;
 
@@ -175,7 +175,7 @@ impl CurrentCursor {
         CURSORS.get_mut().drawn.clone()
     }
 
-    /// Shows or hides the cursor on this window (see [`Windowable::set_cursor_visible`]).
+    /// Shows or hides the cursor on this window (see [`WindowableNative::set_cursor_visible`]).
     pub(crate) fn set_visible(&self, window: &Arc<WinitWindow>, visible: bool) {
         self.attach(window);
         let mut cursors = CURSORS.get_mut();

@@ -471,3 +471,20 @@ button.tag.active { border-color: var(--accent-strong); background: var(--accent
 .hero::after { content: ""; position: absolute; z-index: -1; left: -10%; top: -60%; width: 60%; height: 160%; background: radial-gradient(closest-side, #7c3aed33, transparent); pointer-events: none }
 .hero h1 { font-size: clamp(56px, 8vw, 96px); line-height: 1.1; background: linear-gradient(100deg, var(--text-strong) 30%, var(--accent) 75%, var(--accent-strong)); -webkit-background-clip: text; background-clip: text; color: transparent }
 .card:hover { box-shadow: 0 0 0 1px var(--accent-strong), 0 8px 28px -12px #7c3aedaa }
+
+/* Home page: the gallery of the examples of every crate, smaller cards where the picture matters */
+.gallery-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px }
+.gallery-filters { display: flex; flex-wrap: wrap; gap: 6px }
+.gallery-filters .count { margin-left: 4px; color: var(--text-soft); font: 11px var(--mono) }
+.gallery-filters .active .count { color: inherit }
+.gallery-search { flex: 1; min-width: 180px; max-width: 320px; height: 30px; margin-left: auto; padding: 0 10px; border: 1px solid var(--border-strong); background: var(--bg-soft); color: var(--text-strong); font: inherit; font-size: 13px; outline: none }
+.gallery-search:focus { border-color: var(--accent-strong) }
+.gallery-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px }
+.gallery-card .card-body { padding: 8px 10px 10px }
+.gallery-card h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.gallery-card .meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px }
+.gallery-crate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono) }
+.gallery-card .thumb { transition: transform .2s }
+.gallery-card:hover .thumb { transform: scale(1.04) }
+.gallery-card .thumb-console { font-size: 9px }
+.gallery-empty[hidden] { display: none }

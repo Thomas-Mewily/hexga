@@ -4,7 +4,7 @@
 //! Escape quits with the default exit shortcut, because the events are returned unhandled.
 //!
 //! `cargo run -p hexga_engine --example event_handler`
-use hexga_engine::event_loop::window::traits::Windowable;
+use hexga_engine::event_loop::window::traits::WindowableNative;
 use hexga_engine::prelude::*;
 use std::convert::Infallible;
 

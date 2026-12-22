@@ -45,16 +45,18 @@ pub use element::*;
 
 pub mod prelude {
     pub use crate::ui_format;
+    pub use hexga_app_event::window::WindowLevel;
     pub use hexga_draw::ui::prelude::*;
     pub use super::traits::*;
     pub use super::{
         UiAlign, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiId, UiImage, UiInteraction, UiList, UiLook, UiMargin,
         UiOutput, UiPalette, UiProgressBar, UiRadio, UiRect, UiScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense, UiSeparator, UiSeparatorAxis, UiState, UiStyle,
-        UiStrID, UiSwitch, UiText, UiTextKind, UiToggled, UiVec, UiVecOf, UiWindow, UiWriter,
+        UiStrID, UiSwitch, UiText, UiTextKind, UiToggled, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
     };
 }
 
 pub mod traits {
     pub use hexga_draw::ui::traits::*;
+    pub use hexga_app_event::window::traits::Windowable;
     pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiFormat, UiPainter, UiResolutionMeasure, UiTheme};
 }

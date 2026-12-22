@@ -16,19 +16,50 @@ pub struct UiWindow<C = UiText> {
     pub title: C,
     /// `None`: the one of [`UiWindowStyle`].
     pub size: Option<UiVec>,
-    /// It has a button to close it.
+    /// It has a button to close it. See [`Windowable::set_closable`].
     pub closable: bool,
     /// Its title bar moves it.
     pub movable: bool,
+    /// It can be moved outside of the screen. `false`: its center stays on the screen.
+    pub outside_screen: bool,
+    /// How it is ordered with the other windows, in [`UiWindowMode::Native`]. See [`Windowable::set_level`].
+    ///
+    /// In [`UiWindowMode::Ui`], the windows are over the rest of the ui in the order they are drawn.
+    pub level: WindowLevel,
+    /// Drawn by the ui inside the window of the app, or in its own window.
+    pub mode: UiWindowMode,
     /// The axis along which its elements follow each other.
     pub axis: UiSeparatorAxis,
     /// Where it is at first in the viewport, before it is moved.
     pub align: UiAlign,
 }
+
+/// How a [`UiWindow`] is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum UiWindowMode {
+    /// Drawn by the ui, inside the window of the app.
+    #[default]
+    Ui,
+    /// In its own window of the platform, when the drawer can open one (see [`UiDrawer::ui_can_open_native_window`]):
+    /// else drawn by the ui, like [`UiWindowMode::Ui`].
+    Native,
+}
+
 impl<C> UiWindow<C> {
-    /// Movable, closable, and centered at first.
+    /// Movable (outside of the screen too), closable, drawn by the ui, and centered at first.
     pub const fn new(title: C) -> Self {
-        Self { title, size: None, closable: true, movable: true, axis: UiSeparatorAxis::Y, align: UiAlign::CENTER }
+        Self {
+            title,
+            size: None,
+            closable: true,
+            movable: true,
+            outside_screen: true,
+            level: WindowLevel::Normal,
+            mode: UiWindowMode::Ui,
+            axis: UiSeparatorAxis::Y,
+            align: UiAlign::CENTER,
+        }
     }
     /// Where it is at first in the viewport, before it is moved: ex: [`UiAlign::TOP_RIGHT`].
     pub fn with_align(self, align: UiAlign) -> Self {
@@ -37,14 +68,26 @@ impl<C> UiWindow<C> {
     pub fn with_size(self, size: UiVec) -> Self {
         Self { size: Some(size), ..self }
     }
-    pub fn with_closable(self, closable: bool) -> Self {
-        Self { closable, ..self }
-    }
     pub fn with_movable(self, movable: bool) -> Self {
         Self { movable, ..self }
     }
+    /// It can be moved outside of the screen. `false`: its center stays on the screen.
+    pub fn with_outside_screen(self, outside_screen: bool) -> Self {
+        Self { outside_screen, ..self }
+    }
+    pub fn with_mode(self, mode: UiWindowMode) -> Self {
+        Self { mode, ..self }
+    }
     pub fn with_axis(self, axis: UiSeparatorAxis) -> Self {
         Self { axis, ..self }
+    }
+
+    /// The mode it is shown in by `ui`: [`UiWindowMode::Native`] only if `ui` can open a native window.
+    pub fn shown_mode<D: UiDrawer>(&self, ui: &D) -> UiWindowMode {
+        match self.mode {
+            UiWindowMode::Native if ui.ui_can_open_native_window() => UiWindowMode::Native,
+            _ => UiWindowMode::Ui,
+        }
     }
 
     /// Draws it while `open`: the next elements go in it until the scope is dropped. Its close button sets `open` to `false`.
@@ -56,6 +99,7 @@ impl<C> UiWindow<C> {
         if !*open {
             return None;
         }
+        // Drawn by the ui in both modes: no drawer can open a native window yet (see `UiDrawer::ui_can_open_native_window`).
         let style = ui.ui_style();
         let size = ui.ui_world(&self.size.unwrap_or(style.window.size));
         let current = ui.ui_current();
@@ -72,7 +116,7 @@ impl<C> UiWindow<C> {
         if self.movable && ui.ui_active() == Some(title_id) {
             let half = viewport.size / 2.;
             let moved = offset + ui.ui_input().delta;
-            offset = vec2(moved.x.clamp(-half.x, half.x), moved.y.clamp(-half.y, half.y));
+            offset = if self.outside_screen { moved } else { vec2(moved.x.clamp(-half.x, half.x), moved.y.clamp(-half.y, half.y)) };
             ui.with_ui(|ui| ui.memory.positions.insert(id, offset));
         }
         let rect = Rect2::new_centered(ui.ui_pixel_to_world(viewport.pos + viewport.size / 2. + offset), size);
@@ -116,5 +160,25 @@ impl<C> UiWindow<C> {
         let inner = body.crop_margin_intersect(padding);
         let clip = ui.ui_clip_of(inner, alloc.clip);
         Some(ui.ui_push_container(UiContainer::new(id, inner, self.axis.resolve(inner.size, UiAxis::Y), y_up, clip)))
+    }
+}
+
+impl<C> Windowable for UiWindow<C> {
+    fn level(&self) -> WindowLevel {
+        self.level
+    }
+
+    fn set_level(&mut self, level: WindowLevel) -> &mut Self {
+        self.level = level;
+        self
+    }
+
+    fn is_closable(&self) -> bool {
+        self.closable
+    }
+
+    fn set_closable(&mut self, closable: bool) -> &mut Self {
+        self.closable = closable;
+        self
     }
 }

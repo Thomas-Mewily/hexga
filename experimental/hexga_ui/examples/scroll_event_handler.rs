@@ -8,7 +8,7 @@
 //! - Click an element to select it.
 //!
 //! Run with `cargo run -p hexga_ui --example scroll_event_handler`
-use hexga_engine::event_loop::window::traits::Windowable;
+use hexga_engine::event_loop::window::traits::WindowableNative;
 use hexga_engine::prelude::*;
 use std::convert::Infallible;
 

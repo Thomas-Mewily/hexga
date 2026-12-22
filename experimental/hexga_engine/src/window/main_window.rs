@@ -82,6 +82,26 @@ impl SingletonIsInit for CurrentWindow {
 }
 
 impl Windowable for CurrentWindow {
+    fn level(&self) -> WindowLevel {
+        Self::with(|window| window.level())
+    }
+
+    fn set_level(&mut self, level: WindowLevel) -> &mut Self {
+        Self::with_mut(|window| { window.set_level(level); });
+        self
+    }
+
+    fn is_closable(&self) -> bool {
+        Self::with(|window| window.is_closable())
+    }
+
+    fn set_closable(&mut self, closable: bool) -> &mut Self {
+        Self::with_mut(|window| { window.set_closable(closable); });
+        self
+    }
+}
+
+impl WindowableNative for CurrentWindow {
     fn request_draw(&mut self) -> &mut Self {
         Self::with_mut(|window| { window.request_draw(); });
         crate::app::diagnostics::draw_requested();
@@ -243,15 +263,6 @@ impl WindowAttribute for CurrentWindow {
 
     fn set_title(&mut self, title: String) -> &mut Self {
         Self::with_mut(|window| { window.set_title(title); });
-        self
-    }
-
-    fn level(&self) -> WindowLevel {
-        Self::with(|window| window.level())
-    }
-
-    fn set_level(&mut self, level: WindowLevel) -> &mut Self {
-        Self::with_mut(|window| { window.set_level(level); });
         self
     }
 

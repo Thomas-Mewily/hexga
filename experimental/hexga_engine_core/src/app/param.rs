@@ -1,6 +1,6 @@
 use super::*;
 use hexga_event_loop::app::EventLoopParam;
-use hexga_event_loop::window::traits::WindowAttribute;
+use hexga_event_loop::window::traits::{WindowAttribute, Windowable};
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct AppParam {
@@ -212,6 +212,26 @@ impl WithAppShortcut for AppParam {
     }
 }
 
+impl Windowable for AppParam {
+    fn level(&self) -> hexga_event_loop::window::WindowLevel {
+        self.window.level()
+    }
+
+    fn set_level(&mut self, level: hexga_event_loop::window::WindowLevel) -> &mut Self {
+        self.window.set_level(level);
+        self
+    }
+
+    fn is_closable(&self) -> bool {
+        self.window.is_closable()
+    }
+
+    fn set_closable(&mut self, closable: bool) -> &mut Self {
+        self.window.set_closable(closable);
+        self
+    }
+}
+
 impl WindowAttribute for AppParam {
     fn title(&self) -> String {
         self.window.title()
@@ -219,15 +239,6 @@ impl WindowAttribute for AppParam {
 
     fn set_title(&mut self, title: String) -> &mut Self {
         self.window.set_title(title);
-        self
-    }
-
-    fn level(&self) -> hexga_event_loop::window::WindowLevel {
-        self.window.level()
-    }
-
-    fn set_level(&mut self, level: hexga_event_loop::window::WindowLevel) -> &mut Self {
-        self.window.set_level(level);
         self
     }
 

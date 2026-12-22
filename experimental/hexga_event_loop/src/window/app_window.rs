@@ -35,8 +35,11 @@ pub trait WindowManager<Surface> {
     fn create_window(&mut self, param: WindowParam) -> WindowResult<Window<Surface>>;
 }
 
-pub trait Windowable {
-    /// Returns the list of all the monitors available on the system.
+/// What only a window of the platform can do: the monitors, the cursor, the taskbar, the focus...
+///
+/// What every window has, one drawn by a ui too, is in [`Windowable`].
+pub trait WindowableNative {
+    /// Returns the monitor the window is on.
     fn current_monitor(&self) -> Option<Monitor>;
 
     /// Gets whether the window has keyboard focus.
@@ -328,6 +331,28 @@ impl<Surface> Window<Surface> {
 }
 
 impl<Surface> Windowable for Window<Surface> {
+    fn level(&self) -> WindowLevel {
+        self.param.level()
+    }
+
+    fn set_level(&mut self, level: WindowLevel) -> &mut Self {
+        self.param.set_level(level);
+        self.window.set_window_level(level.into());
+        self
+    }
+
+    fn is_closable(&self) -> bool {
+        self.param.is_closable()
+    }
+
+    fn set_closable(&mut self, closable: bool) -> &mut Self {
+        self.param.set_closable(closable);
+        self.window.set_enabled_buttons(self.param.buttons.into());
+        self
+    }
+}
+
+impl<Surface> WindowableNative for Window<Surface> {
     fn current_monitor(&self) -> Option<Monitor> {
         self.window.current_monitor().map(Into::into)
     }
@@ -488,16 +513,6 @@ impl<Surface> WindowAttribute for Window<Surface> {
             self.param.set_title(title);
             self.show_title();
         }
-        self
-    }
-
-    fn level(&self) -> WindowLevel {
-        self.param.level()
-    }
-
-    fn set_level(&mut self, level: WindowLevel) -> &mut Self {
-        self.param.set_level(level);
-        self.window.set_window_level(level.into());
         self
     }
 
@@ -664,13 +679,6 @@ pub trait WindowAttribute: Sized {
         self
     }
 
-    fn level(&self) -> WindowLevel;
-    fn set_level(&mut self, level: WindowLevel) -> &mut Self;
-    fn with_level(mut self, level: WindowLevel) -> Self {
-        self.set_level(level);
-        self
-    }
-
     fn is_resizable(&self) -> bool;
     fn set_resizable(&mut self, resizable: bool) -> &mut Self;
     fn with_resizable(mut self, resizable: bool) -> Self {
@@ -716,7 +724,7 @@ pub trait WindowAttribute: Sized {
     fn have_decoration(&self) -> bool;
     fn set_decoration(&mut self, decorations: bool) -> &mut Self;
     fn with_decoration(mut self, decorations: bool) -> Self {
-        self.set_decoration(true);
+        self.set_decoration(decorations);
         self
     }
 
@@ -779,21 +787,33 @@ impl Default for WindowParam {
     }
 }
 
-impl WindowAttribute for WindowParam {
-    fn title(&self) -> String {
-        self.title.clone()
-    }
-    fn set_title(&mut self, title: String) -> &mut Self {
-        self.title = title;
-        self
-    }
-
+impl Windowable for WindowParam {
     fn level(&self) -> WindowLevel {
         self.level
     }
 
     fn set_level(&mut self, level: WindowLevel) -> &mut Self {
         self.level = level;
+        self
+    }
+
+    /// Its [`WindowButton::Close`].
+    fn is_closable(&self) -> bool {
+        self.buttons.contains(WindowButton::Close)
+    }
+
+    fn set_closable(&mut self, closable: bool) -> &mut Self {
+        self.buttons.set(WindowButton::Close, closable);
+        self
+    }
+}
+
+impl WindowAttribute for WindowParam {
+    fn title(&self) -> String {
+        self.title.clone()
+    }
+    fn set_title(&mut self, title: String) -> &mut Self {
+        self.title = title;
         self
     }
 
@@ -949,40 +969,6 @@ impl From<WindowParam> for WinitWindowAttributes {
     }
 }
 
-/// A window level groups windows with respect to their z-position.
-///
-/// The relative ordering between windows in different window levels is fixed.
-/// The z-order of a window within the same window level may change dynamically on user interaction.
-///
-/// ## Platform-specific
-///
-/// - **iOS / Android / Web / Wayland:** Unsupported.
-#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
-pub enum WindowLevel {
-    /// The window will always be below normal windows.
-    ///
-    /// This is useful for a widget-based app.
-    AlwaysOnBottom,
-
-    /// The default.
-    #[default]
-    Normal,
-
-    /// The window will always be on top of normal windows.
-    AlwaysOnTop,
-}
-impl From<WindowLevel> for winit::window::WindowLevel {
-    fn from(value: WindowLevel) -> Self {
-        use winit::window::WindowLevel as W;
-        match value {
-            WindowLevel::AlwaysOnBottom => W::AlwaysOnBottom,
-            WindowLevel::Normal => W::Normal,
-            WindowLevel::AlwaysOnTop => W::AlwaysOnTop,
-        }
-    }
-}
-
 /// ## Platform-specific
 ///
 /// - **X11:** Sets the WM's `XUrgencyHint`. No distinction between [`Critical`] and
@@ -1057,5 +1043,18 @@ impl From<winit::window::WindowButtons> for WindowButtonFlags {
             }
         }
         flags
+    }
+}
+
+#[cfg(test)]
+mod windowable_tests {
+    use super::*;
+
+    #[test]
+    fn the_close_button_follows_closable() {
+        let param = WindowParam::default().with_closable(false);
+        assert!(!param.is_closable());
+        assert!(param.buttons.contains(WindowButton::Minimize));
+        assert!(param.with_closable(true).is_closable());
     }
 }

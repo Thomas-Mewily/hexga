@@ -7,7 +7,7 @@
 //!   the ui from the keyboard (the mouse of the system is not given to the ui then).
 //!
 //! Run with `cargo run -p hexga_ui --example manual_events`
-use hexga_engine::event_loop::window::traits::Windowable;
+use hexga_engine::event_loop::window::traits::WindowableNative;
 use hexga_engine::prelude::*;
 use std::convert::Infallible;
 

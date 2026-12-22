@@ -5,7 +5,7 @@
 
 Generates the website of the Hexga crates in `docs/`, and publishes it on GitHub Pages: https://thomas-mewily.github.io/hexga/
 
-It has a page per crate (readme, examples, dependencies), a page per example (its source, and the example running in the
+It has a home page with every example of every crate (a gallery, filtered by kind or name), a page per crate (readme, examples, dependencies), a page per example (its source, and the example running in the
 browser, its screenshot or its output; the console ones run in a terminal), a search, and a dark / light theme.
 
 ## Commands

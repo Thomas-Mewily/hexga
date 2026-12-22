@@ -37,6 +37,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::app_window::{WindowAttribute, WindowManager, Windowable, WindowableSurface};
+    pub use hexga_app_event::window::traits::*;
+    pub use super::app_window::{WindowAttribute, WindowManager, WindowableNative, WindowableSurface};
     pub use super::current_cursor::CursorTheme;
 }

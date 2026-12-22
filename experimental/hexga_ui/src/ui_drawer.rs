@@ -160,6 +160,12 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         f(&*theme, self, &style)
     }
 
+    /// It can show a [`UiWindow`] in its own window of the platform ([`UiWindowMode::Native`]). `false` by default: the
+    /// native windows are drawn by the ui.
+    fn ui_can_open_native_window(&self) -> bool {
+        false
+    }
+
     // The memory.
 
     /// The time of the frame, in seconds.

@@ -18,7 +18,7 @@
 //! The controls are also in the window title.
 //!
 //! Run with `cargo run -p hexga_engine --example cursor`
-use hexga_engine::event_loop::window::{CursorIcon, Windowable};
+use hexga_engine::event_loop::window::{CursorIcon, WindowableNative};
 use hexga_engine::prelude::*;
 
 const COLUMNS: usize = 8;
