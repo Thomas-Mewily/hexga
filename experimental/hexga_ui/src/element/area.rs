@@ -95,7 +95,7 @@ impl UiArea {
         }
 
         let padding = ui.ui_world(&UiVec::splat(style.padding));
-        let inner = shrink_rect(rect, padding);
+        let inner = rect.crop_margin_intersect(padding);
         let clip = ui.ui_clip_of(inner, alloc.clip);
         ui.ui_container_in(&UiAlloc { rect: inner, clip, ..alloc }, self.axis)
     }

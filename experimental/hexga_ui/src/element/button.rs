@@ -47,7 +47,7 @@ impl<D: UiDrawer, C: UiElement<D>> Drawable<D> for UiButton<C> {
             Some(hover) if interaction.is_hot() || interaction.is_down() => hover,
             _ => &self.content,
         };
-        draw_content(ui, area.id, shrink_rect(rect, padding), clip, style.button.align, content);
+        draw_content(ui, area.id, rect.crop_margin_intersect(padding), clip, style.button.align, content);
         area
     }
 }

@@ -113,7 +113,7 @@ impl<C> UiWindow<C> {
 
         // The rest is its content.
         let body = Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y } else { rect.pos.y + title_height }), vec2(rect.size.x, (rect.size.y - title_height).max(0.)));
-        let inner = shrink_rect(body, padding);
+        let inner = body.crop_margin_intersect(padding);
         let clip = ui.ui_clip_of(inner, alloc.clip);
         Some(ui.ui_push_container(UiContainer::new(id, inner, self.axis.resolve(inner.size, UiAxis::Y), y_up, clip)))
     }

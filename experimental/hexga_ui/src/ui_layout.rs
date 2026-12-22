@@ -201,13 +201,6 @@ impl UiLayout {
     }
 }
 
-/// A rectangle smaller by `margin` on each side (never negative).
-pub(crate) fn shrink_rect(rect: Rect2, margin: Vec2) -> Rect2 {
-    let size = rect.size - margin * 2.;
-    let size = vec2(size.x.max(0.), size.y.max(0.));
-    Rect2::new(rect.pos + (rect.size - size) / 2., size)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,11 +260,5 @@ mod tests {
         assert_eq!(UiSeparatorAxis::Min.resolve(wide, UiAxis::Y), UiAxis::Y);
         assert_eq!(UiSeparatorAxis::Opposite.resolve(wide, UiAxis::Y), UiAxis::X);
         assert_eq!(UiSeparatorAxis::Current.resolve(wide, UiAxis::X), UiAxis::X);
-    }
-
-    #[test]
-    fn shrinking_stays_centered() {
-        assert_eq!(shrink_rect(rect2(0., 0., 10., 4.), vec2(1., 1.)), rect2(1., 1., 8., 2.));
-        assert_eq!(shrink_rect(rect2(0., 0., 2., 2.), vec2(3., 0.)), rect2(1., 0., 0., 2.));
     }
 }

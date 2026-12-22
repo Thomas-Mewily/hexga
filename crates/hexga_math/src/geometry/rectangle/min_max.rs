@@ -215,8 +215,8 @@ mod tests {
         assert_eq!(bounds.clamp_unchecked(vec2i(1, 0)), rect.clamp_unchecked(vec2i(1, 0)));
         assert_eq!(Rect::from(bounds.expand(2)), rect.expand(2));
         assert_eq!(
-            Rect::from(bounds.crop_margin_intersect(vec2i(1, 1), vec2i(1, 2))),
-            rect.crop_margin_intersect(vec2i(1, 1), vec2i(1, 2))
+            Rect::from(bounds.crop_margins_intersect(vec2i(1, 1), vec2i(1, 2))),
+            rect.crop_margins_intersect(vec2i(1, 1), vec2i(1, 2))
         );
         assert_eq!(Rect::from(MinMax::from_pos_to_pos(vec2i(3, 5), vec2i(1, 9))), Rect2i::from_pos_to_pos(vec2i(3, 5), vec2i(1, 9)));
         assert!(bounds.is_rect_inside(rect2i(4, 6, 2, 2)));

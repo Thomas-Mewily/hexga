@@ -390,7 +390,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
             };
             (id, outer)
         });
-        let rect = shrink_rect(outer, margin);
+        let rect = outer.crop_margin_intersect(margin);
         UiAlloc { id, outer, rect, clip: self.ui_clip_of(rect, container.clip), align: next.align }
     }
     /// [`Self::ui_alloc`] with a size in the world.
@@ -462,7 +462,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         }
         let padding = self.ui_style().padding;
         let padding = self.ui_world(&UiVec::splat(padding));
-        let inner = shrink_rect(alloc.rect, padding);
+        let inner = alloc.rect.crop_margin_intersect(padding);
         let clip = self.ui_clip_of(inner, alloc.clip);
         self.ui_container_in(&UiAlloc { rect: inner, clip, ..*alloc }, axis)
     }

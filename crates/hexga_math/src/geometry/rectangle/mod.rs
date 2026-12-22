@@ -21,7 +21,7 @@
 //! let rect = rect2i(0, 0, 10, 10);
 //! assert!(rect.is_inside(vec2i(5, 5)));
 //!
-//! let cropped = rect.crop_margin_intersect(vec2i(2, 2), vec2i(2, 2));
+//! let cropped = rect.crop_margins_intersect(vec2i(2, 2), vec2i(2, 2));
 //! assert_eq!(cropped, rect2i(2, 2, 6, 6));
 //! ```
 //!

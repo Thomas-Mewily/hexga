@@ -161,10 +161,23 @@ where
         Self::from(MinMax::new(self.min_corner() + margin_start, self.max_corner() - margin_end))
     }
 
+    /// Shrinks the rectangle by `margin` on every side, keeping it centered.
+    /// A margin bigger than half the size collapses that axis at the center, and a negative margin is ignored:
+    /// the result always stays inside `self`.
+    ///
+    /// See [`Self::crop_margins_intersect`] for a different margin at the start and at the end.
+    #[inline]
+    fn crop_margin_intersect(self, margin: Vector<T, N>) -> Self {
+        let margin = margin.max(zero()).min(self.size().map(|axis| axis.take_half()));
+        self.crop_margin_unchecked(margin, margin)
+    }
+
     /// Shrinks the rectangle by `margin_start` at its start and `margin_end` at its end.
     /// The result always stays inside `self`.
+    ///
+    /// See [`Self::crop_margin_intersect`] for the same margin on every side.
     #[inline]
-    fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
+    fn crop_margins_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         let cropped = Self::from(MinMax::new(self.min_corner() + margin_start, self.max_corner() - margin_end));
         self.intersect_or_empty(cropped)
     }
@@ -551,7 +564,7 @@ where
     ///
     /// The sub self will always be inside the self.
     #[inline]
-    fn crop_margin_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
+    fn crop_margins_intersect(self, margin_start: Vector<T, N>, margin_end: Vector<T, N>) -> Self {
         let size = self.size() - margin_start - margin_end;
         self.crop(Rect::new(margin_start, size))
     }
@@ -579,9 +592,20 @@ mod rect_crop_test {
     }
 
     #[test]
+    fn crop_margins_intersect() {
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margins_intersect(2.splat2(), 2.splat2()), rect2i(7, 7, 6, 6));
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margins_intersect(-1.splat2(), zero()), rect2i(5, 5, 10, 10));
+    }
+
+    #[test]
     fn crop_margin_intersect() {
-        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(2.splat2(), 2.splat2()), rect2i(7, 7, 6, 6));
-        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(-1.splat2(), zero()), rect2i(5, 5, 10, 10));
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(2.splat2()), rect2i(7, 7, 6, 6));
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(-1.splat2()), rect2i(5, 5, 10, 10));
+        assert_eq!(rect2(0., 0., 10., 4.).crop_margin_intersect(vec2(1., 1.)), rect2(1., 1., 8., 2.));
+        // Too big: collapses at the center
+        assert_eq!(rect2(0., 0., 2., 2.).crop_margin_intersect(vec2(3., 0.)), rect2(1., 0., 0., 2.));
+        // Unsigned: no overflow
+        assert_eq!(Rect2u::new(Vec2u::new(0, 0), Vec2u::new(4, 4)).crop_margin_intersect(Vec2u::new(10, 1)), Rect2u::new(Vec2u::new(2, 1), Vec2u::new(0, 2)));
     }
 }
 

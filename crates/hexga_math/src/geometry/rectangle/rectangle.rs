@@ -351,41 +351,41 @@ mod rect_test {
     }
 
     #[test]
-    fn crop_margin() {
-        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(2.splat2(), 2.splat2()), rect2i(7, 7, 6, 6));
+    fn crop_margins() {
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margins_intersect(2.splat2(), 2.splat2()), rect2i(7, 7, 6, 6));
 
-        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(2.splat2(), zero()), rect2i(7, 7, 8, 8));
-        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(zero(), 2.splat2()), rect2i(5, 5, 8, 8));
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margins_intersect(2.splat2(), zero()), rect2i(7, 7, 8, 8));
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margins_intersect(zero(), 2.splat2()), rect2i(5, 5, 8, 8));
 
-        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(-1.splat2(), zero()), rect2i(5, 5, 10, 10));
-        assert_eq!(rect2i(5, 5, 10, 10).crop_margin_intersect(zero(), -1.splat2()), rect2i(5, 5, 10, 10));
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margins_intersect(-1.splat2(), zero()), rect2i(5, 5, 10, 10));
+        assert_eq!(rect2i(5, 5, 10, 10).crop_margins_intersect(zero(), -1.splat2()), rect2i(5, 5, 10, 10));
     }
 
     #[test]
     fn crop_normal() {
         let rect = rect2i(0, 0, 10, 10);
-        let cropped = rect.crop_margin_intersect(vec2i(1, 1), vec2i(2, 2));
+        let cropped = rect.crop_margins_intersect(vec2i(1, 1), vec2i(2, 2));
         assert_eq!(cropped, rect2i(1, 1, 7, 7));
     }
 
     #[test]
     fn crop_to_much() {
         let rect = rect2i(0, 0, 10, 10);
-        let cropped = rect.crop_margin_intersect(vec2i(0, 0), vec2i(20, 20));
+        let cropped = rect.crop_margins_intersect(vec2i(0, 0), vec2i(20, 20));
         assert_eq!(cropped, zero());
     }
 
     #[test]
     fn crop_to_much_2() {
         let rect = rect2i(0, 0, 10, 10);
-        let cropped = rect.crop_margin_intersect(vec2i(20, 20), vec2i(0, 0));
+        let cropped = rect.crop_margins_intersect(vec2i(20, 20), vec2i(0, 0));
         assert_eq!(cropped, rect2i(20, 20, 0, 0));
     }
 
     #[test]
     fn crop_to_much_3() {
         let rect = rect2i(0, 0, 10, 10);
-        let cropped = rect.crop_margin_intersect(vec2i(20, 20), vec2i(20, 20));
+        let cropped = rect.crop_margins_intersect(vec2i(20, 20), vec2i(20, 20));
         assert_eq!(cropped, rect2i(20, 20, 0, 0));
     }
 

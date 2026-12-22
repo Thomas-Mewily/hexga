@@ -75,6 +75,9 @@ pub(crate) async fn async_init_gpu(instance: GpuInstance, param: GpuParam, surfa
         })
         .await?;
 
+    let info = adapter.get_info();
+    info!("gpu: {} ({:?}, {:?} backend)", info.name, info.device_type, info.backend);
+
     let (device, queue) = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: None,
