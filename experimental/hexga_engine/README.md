@@ -34,17 +34,19 @@ The allocations are counted like the ones of the memory (`Memory`, with the glob
 to the gpu and read back from it. `AllocationStats::since` gives what was allocated between two
 moments.
 
-`Control + Shift + F12` sends a `ProfilerEvent` for each profiler (`ProfilerEvent::ALL`), and
-each is exported in a new directory named after the time (in UTC, ex: `2026-12-12_14-03-22`),
-in the app's working directory. Open the `.html` pages in a browser:
+`Control + Shift + F12` sends a `ProfilerEvent` for each profiler (`ProfilerEvent::ALL`). Each run of
+the app has its directory in `diagnostics`, named after its launch (in UTC, ex: `2026-12-12_14-03-22`),
+in the app's working directory, with a directory for each kind of export inside. Every export of a run
+goes there, even when the exports take a few seconds; exporting again gives `profiler_1`,
+`alloc_1`... Open the `.html` pages in a browser:
 
-- `diagnostics/profiler/`: the zones, separators and logs of the profiler, `timeline.html`,
+- `diagnostics/<launch>/profiler/`: the zones, separators and logs of the profiler, `timeline.html`,
   and the raw `samples.tsv`.
-- `diagnostics/alloc/`: the counts of the allocations of the memory and of the gpu, and what was
+- `diagnostics/<launch>/alloc/`: the counts of the allocations of the memory and of the gpu, and what was
   sent to the gpu, `summary.txt`.
-- `diagnostics/file_system/`: what the file system has under its current directory,
+- `diagnostics/<launch>/file_system/`: what the file system has under its current directory,
   `file_system.html` (with the content of the small files) and `file_system.json`.
-- `diagnostics/texture_packer/`: the textures on the gpu and how they are packed,
+- `diagnostics/<launch>/texture_packer/`: the textures on the gpu and how they are packed,
   `texture_packer.html`, `texture_packer.json`, and the pixels of each page, `page_<id>.png`.
 
 The app can also send a `ProfilerEvent` itself, to export only a part: the timeline between
@@ -56,7 +58,7 @@ On the website, the examples have the same views live: the **Profiler**, **Files
 **Textures** buttons. The Profiler shows the allocations of the cpu (memory) and of the gpu
 under its title: active, per second and per frame.
 
-The default native logger writes messages to `diagnostics/logs/<launch>.log` in the
+The default native logger writes messages to `diagnostics/<launch>/logs/app.log` in the
 same directory (`Path::log_path()`, see `PathDiagnostics` in `hexga_io`).
 Its usual level and target filters still apply.
 

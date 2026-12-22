@@ -395,7 +395,7 @@ impl<Surface> Windowable for Window<Surface> {
     }
 
     fn set_cursor_visible(&mut self, visible: bool) -> &mut Self {
-        self.window.set_cursor_visible(visible);
+        CurrentCursor.set_visible(&self.window, visible);
         self
     }
 

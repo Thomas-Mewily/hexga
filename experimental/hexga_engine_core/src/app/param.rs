@@ -33,6 +33,15 @@ impl WithAppParam for AppParam {
         self
     }
 
+    fn software_cursor(&self) -> bool {
+        self.event_loop.software_cursor()
+    }
+
+    fn with_software_cursor(mut self, software_cursor: bool) -> Self {
+        self.event_loop = self.event_loop.with_software_cursor(software_cursor);
+        self
+    }
+
     fn with_control_flow(mut self, control_flow: hexga_event_loop::app::AppControlFlow) -> Self {
         self.event_loop = self.event_loop.with_control_flow(control_flow);
         self

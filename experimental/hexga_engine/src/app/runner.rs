@@ -112,6 +112,7 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
             #[cfg(not(target_arch = "wasm32"))]
             frame_end: Time::default(),
             screenshot,
+            software_cursor: SoftwareCursorDrawer::default(),
         }, p)
     }
 }
@@ -137,6 +138,8 @@ where
     frame_end: Time,
     /// Captures a frame then exits, when asked by the environment variables (see [`Screenshot`]).
     screenshot: Option<Screenshot>,
+    /// The cursor, when the engine draws it (see [`CurrentCursor::set_software`]).
+    software_cursor: SoftwareCursorDrawer,
 }
 
 /// The window is considered resized once it kept its size for this long: the surface then gets its exact size.
@@ -325,6 +328,13 @@ where
                 }
             }
         }
+        // The cursor drawn by the engine follows the mouse, even if the app only draws on its own events.
+        if matches!(ev, AppEventAction::Mouse(MouseEvent::Move(_) | MouseEvent::Focus(_)))
+            && CurrentCursor.is_software()
+            && let Ok(mut window) = WINDOW.try_get_mut()
+        {
+            window.request_draw();
+        }
         // Before the app, so `Input` already sees the event when the app receives it.
         let _ = INPUT.get_mut().handle_event(&ev);
         // Before the app: done even if the app fails.
@@ -390,6 +400,12 @@ where
             let send = || if lock_draw { Draw.batch(|_| self.send(event)) } else { self.send(event) };
             if lock_window { CurrentWindow.batch(|_| send()) } else { send() }
         };
+        // Over everything, at the mouse of this frame.
+        if self.software_cursor.draw()
+            && let Ok(mut window) = WINDOW.try_get_mut()
+        {
+            window.request_draw();
+        }
         diagnostics::record_draw_stats(Draw.draw_stats());
         // The draw calls are sent to the gpu, and the frame is presented (it can wait for the screen).
         let end_begin = Time::since_launch();

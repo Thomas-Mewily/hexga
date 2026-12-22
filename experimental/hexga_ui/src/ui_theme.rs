@@ -1,6 +1,7 @@
 //! [`UiTheme`]: the front end of the ui, as code. It draws each kind of element with a [`UiPainter`], from the [`UiStyle`] and
 //! from the state of the element ([`UiLook`]).
 use super::*;
+use hexga_easing::{back_out, cubic_in_out};
 use std::any::Any;
 
 /// The state of an element, made by the ui from the code and the input: what a [`UiTheme`] needs to draw it.
@@ -119,16 +120,16 @@ pub trait UiTheme {
     }
     /// The background of a button, behind its content.
     fn button(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2) {
-        painter.paint_rect(rect, faded(surface_color(style, look), look.fade(style.fade_in)));
+        painter.paint_rect(rect, style.color.surface_for(look).faded(look.fade(style.fade_in)));
     }
     /// The box of a checkbox, and its mark when it is checked. `checked` goes from `0` (unchecked) to `1` (checked), animated in
     /// [`UiToggleStyle::time`] when it changes: the mark pops in, and shrinks away.
     fn checkbox(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
         let fade = look.fade(style.fade_in);
-        painter.paint_rect(rect, faded(surface_color(style, look), fade));
+        painter.paint_rect(rect, style.color.surface_for(look).faded(fade));
         if checked > 0. {
-            let mark = Rect2::new_centered(rect.center(), rect.size * style.toggle.mark * pop(checked));
-            painter.paint_rect(mark, faded(style.color.accent, fade));
+            let mark = Rect2::new_centered(rect.center(), rect.size * style.toggle.mark * back_out(checked.clamp(0., 1.)));
+            painter.paint_rect(mark, style.color.accent.faded(fade));
         }
     }
     /// The circle of a radio, and its mark when it is the selected one. `selected` goes from `0` to `1`, animated like
@@ -136,9 +137,9 @@ pub trait UiTheme {
     fn radio(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, selected: float) {
         let fade = look.fade(style.fade_in);
         let (center, radius) = (rect.center(), rect.size / 2.);
-        painter.paint_ellipse(center, radius, faded(surface_color(style, look), fade));
+        painter.paint_ellipse(center, radius, style.color.surface_for(look).faded(fade));
         if selected > 0. {
-            painter.paint_ellipse(center, radius * style.toggle.mark * pop(selected), faded(style.color.accent, fade));
+            painter.paint_ellipse(center, radius * style.toggle.mark * back_out(selected.clamp(0., 1.)), style.color.accent.faded(fade));
         }
     }
     /// The track of a switch and its knob. `value` goes from `0` (off: the knob on the left) to `1` (on: on the right), animated
@@ -146,19 +147,18 @@ pub trait UiTheme {
     fn switch(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, value: float) {
         let fade = look.fade(style.fade_in);
         // Slow at both ends.
-        let t = value.clamp(0., 1.);
-        let t = t * t * (3. - 2. * t);
-        painter.paint_pill(rect, faded(lerp_color(surface_color(style, look), style.color.accent, t), fade));
+        let t = cubic_in_out(value.clamp(0., 1.));
+        painter.paint_pill(rect, style.color.surface_for(look).lerp(style.color.accent, t).faded(fade));
         let radius = rect.size.y.abs() / 2.;
         let knob = radius * (0.72 + 0.08 * look.hover);
         let center = vec2(rect.pos.x + radius + (rect.size.x - radius * 2.) * t, rect.center().y);
-        painter.paint_ellipse(center, Vec2::splat(knob), faded(lerp_color(style.color.text_dim, style.color.on_accent, t), fade));
+        painter.paint_ellipse(center, Vec2::splat(knob), style.color.text_dim.lerp(style.color.on_accent, t).faded(fade));
     }
     /// A bar filled from the left up to `value`, between `0` and `1`.
     fn progress_bar(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, value: float) {
         let fade = look.fade(style.fade_in);
-        painter.paint_rect(rect, faded(style.color.surface, fade));
-        painter.paint_rect(Rect2::new(rect.pos, vec2(rect.size.x * value.clamp(0., 1.), rect.size.y)), faded(style.color.accent, fade));
+        painter.paint_rect(rect, style.color.surface.faded(fade));
+        painter.paint_rect(Rect2::new(rect.pos, vec2(rect.size.x * value.clamp(0., 1.), rect.size.y)), style.color.accent.faded(fade));
     }
     /// A line across a container.
     fn separator(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
@@ -167,20 +167,20 @@ pub trait UiTheme {
     /// A scroll bar: its track, and its thumb (the visible part).
     fn scrollbar(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, track: Rect2, thumb: Rect2) {
         painter.paint_rect(track, style.color.active);
-        let color = if look.active { style.color.accent } else { lerp_color(style.color.surface, style.color.hot, look.hover) };
+        let color = if look.active { style.color.accent } else { style.color.surface.lerp(style.color.hot, look.hover) };
         painter.paint_rect(thumb, color);
     }
     /// A window: its background, its title bar (its title is a text drawn after), and its outline.
     fn window(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, title_bar: Rect2) {
         let fade = look.fade(style.fade_in);
-        painter.paint_rect(rect, faded(style.color.background, fade));
-        painter.paint_rect(title_bar, faded(if look.active { style.color.active } else { style.color.surface }, fade));
+        painter.paint_rect(rect, style.color.background.faded(fade));
+        painter.paint_rect(title_bar, (if look.active { style.color.active } else { style.color.surface }).faded(fade));
         let line = painter.paint_world(style.line);
-        painter.paint_outline(rect, line, faded(style.color.border, fade));
+        painter.paint_outline(rect, line, style.color.border.faded(fade));
     }
     /// The handle that resizes an area, in its corner.
     fn resize_handle(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2) {
-        let color = if look.active { style.color.accent } else { lerp_color(style.color.border, style.color.hot, look.hover) };
+        let color = if look.active { style.color.accent } else { style.color.border.lerp(style.color.hot, look.hover) };
         // A staircase, toward the corner.
         let step = rect.size / 3.;
         for i in 0..3 {
@@ -194,7 +194,7 @@ pub trait UiTheme {
             UiTextKind::Caption => style.color.text_dim,
             _ => style.color.text,
         };
-        painter.paint_text(text, pos, size, faded(color, look.fade(style.fade_in)));
+        painter.paint_text(text, pos, size, color.faded(look.fade(style.fade_in)));
     }
 }
 
@@ -203,23 +203,3 @@ pub trait UiTheme {
 pub struct UiDefaultTheme;
 impl UiTheme for UiDefaultTheme {}
 
-/// The color of an element that can be hot or active: [`UiPalette::surface`], toward [`UiPalette::hot`] when it is hot.
-pub fn surface_color(style: &UiStyle, look: &UiLook) -> Color {
-    if look.active { style.color.active } else { lerp_color(style.color.surface, style.color.hot, look.hover) }
-}
-/// From `0` (`t = 0`) to `1` (`t = 1`), a little past `1` before it settles: the size of a mark that pops in.
-pub fn pop(t: float) -> float {
-    let t = t.clamp(0., 1.) - 1.;
-    // The ease out back.
-    let back = 1.70158;
-    1. + (back + 1.) * t * t * t + back * t * t
-}
-/// `color` with its alpha multiplied by `alpha`.
-pub fn faded(color: Color, alpha: float) -> Color {
-    Color::rgba(color.r, color.g, color.b, color.a * alpha)
-}
-/// From `a` (`coef = 0`) to `b` (`coef = 1`).
-pub fn lerp_color(a: Color, b: Color, coef: float) -> Color {
-    let mix = |a: float, b: float| a + (b - a) * coef;
-    Color::rgba(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b), mix(a.a, b.a))
-}

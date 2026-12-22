@@ -54,7 +54,7 @@ impl UiStyle {
         margin_coef: 1.,
         padding: UiFloat::monitor_min(0.01),
         line: UiFloat::monitor_min(0.002),
-        fade_in: 0.25,
+        fade_in: 4.0 / 60.,
         hover_time: 0.08,
         button: UiButtonStyle::DEFAULT,
         toggle: UiToggleStyle::DEFAULT,
@@ -119,6 +119,12 @@ impl UiPalette {
         border: Color::rgba(0.3, 0.32, 0.38, 1.),
         on_accent: Color::rgba(1., 1., 1., 1.),
     };
+
+    /// The color of an element that can be hot or active: [`Self::surface`], toward [`Self::hot`] when it is hot, and
+    /// [`Self::active`] while it is held down.
+    pub fn surface_for(&self, look: &UiLook) -> Color {
+        if look.active { self.active } else { self.surface.lerp(self.hot, look.hover) }
+    }
 }
 
 /// What a text is: the back end chooses it, the [`UiTextStyle`] gives its size.

@@ -14,6 +14,10 @@ pub struct EventLoopParam {
     /// without a Chromium image, are the ones of the system. All of them by default.
     #[cfg_attr(feature = "serde", serde(default))]
     pub custom_cursor: CursorIconFlags,
+    /// The app draws the cursor in its frames instead of the system (see [`CurrentCursor::set_software`]): it then moves
+    /// with what is drawn under the mouse, without being a frame ahead. Off by default.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub software_cursor: bool,
     /// How often the app is updated ([`AppFlow::Update`]): 60 times per second by default.
     #[cfg_attr(feature = "serde", serde(default))]
     pub update_rate: UpdateRate,
@@ -139,6 +143,9 @@ pub trait WithAppParam: WithAppShortcut {
     /// See [`EventLoopParam::custom_cursor`].
     fn custom_cursor(&self) -> CursorIconFlags;
     fn with_custom_cursor(self, custom_cursor: CursorIconFlags) -> Self;
+    /// See [`EventLoopParam::software_cursor`].
+    fn software_cursor(&self) -> bool;
+    fn with_software_cursor(self, software_cursor: bool) -> Self;
     /// See [`EventLoopParam::manual_ui_events`].
     fn manual_ui_events(&self) -> bool;
     fn with_manual_ui_events(self, manual_ui_events: bool) -> Self;
@@ -301,6 +308,15 @@ impl WithAppParam for EventLoopParam {
 
     fn with_custom_cursor(mut self, custom_cursor: CursorIconFlags) -> Self {
         self.custom_cursor = custom_cursor;
+        self
+    }
+
+    fn software_cursor(&self) -> bool {
+        self.software_cursor
+    }
+
+    fn with_software_cursor(mut self, software_cursor: bool) -> Self {
+        self.software_cursor = software_cursor;
         self
     }
 
@@ -918,6 +934,7 @@ where
     fn new_events(&mut self, active: &WinitEventLoopActive, cause: winit::event::StartCause) {
         if cause == winit::event::StartCause::Init {
             CurrentCursor.set_bundled(self.param.custom_cursor);
+            CurrentCursor.set_software(self.param.software_cursor);
         }
     }
 

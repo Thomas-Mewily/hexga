@@ -6,12 +6,14 @@ pub mod prelude {
         Color, ColorF32, ColorF64, ColorFloat, ColorU8, ColorU16,
         hsla::{Hsla, HslaF32, HslaF64, HslaFloat, HslaOf, hsl, hsla},
         icolor::{ArrayToColor, IColor, ToColor},
+        fade::ColorFade,
         rgba::{Rgba, RgbaFloat, RgbaF32, RgbaF64, RgbaU8, RgbaU16, rgb, rgba},
     };
 }
 
 pub mod traits {
     pub use super::icolor::{ArrayToColor, IColor, ToColor};
+    pub use super::fade::ColorFade;
 }
 
 pub type Color = RgbaFloat;
@@ -29,3 +31,6 @@ pub use hsla::*;
 
 mod icolor;
 pub use icolor::*;
+
+mod fade;
+pub use fade::*;

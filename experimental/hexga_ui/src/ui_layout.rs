@@ -202,7 +202,7 @@ impl UiLayout {
 }
 
 /// A rectangle smaller by `margin` on each side (never negative).
-pub fn shrink_rect(rect: Rect2, margin: Vec2) -> Rect2 {
+pub(crate) fn shrink_rect(rect: Rect2, margin: Vec2) -> Rect2 {
     let size = rect.size - margin * 2.;
     let size = vec2(size.x.max(0.), size.y.max(0.));
     Rect2::new(rect.pos + (rect.size - size) / 2., size)

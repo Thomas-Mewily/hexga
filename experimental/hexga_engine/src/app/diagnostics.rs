@@ -272,7 +272,8 @@ fn gpu_stats_json(total_frames: usize) -> String {
     )
 }
 
-/// Exports what a profiler recorded (see [`ProfilerEvent`]), in a new directory of [`PathDiagnostics::diagnostics_dir`].
+/// Exports what a profiler recorded (see [`ProfilerEvent`]), in the directory of its kind in [`PathDiagnostics::run_dir`]:
+/// every export of a run is in the same directory, however long they take.
 /// Returns the path of the page that shows it (or of the summary of the allocations).
 ///
 /// Done by the engine when it gets the event, before the app.
@@ -299,7 +300,7 @@ pub fn export_profiler(event: &ProfilerEvent) -> IoResult<PathBuf> {
 
 /// What the engine adds to the [`Profiler`] singleton.
 pub trait ProfilerEngineExtension {
-    /// Writes what was recorded in a new directory of [`PathDiagnostics::profiler_dir`], named after the launch of the app:
+    /// Writes what was recorded in [`PathDiagnostics::profiler_dir`] (`profiler_1`, `profiler_2`... for the next exports):
     /// `timeline.html` to see it in a browser, and the raw samples in `samples.tsv`.
     ///
     /// Returns the path of the timeline.
@@ -540,15 +541,15 @@ impl FrameCounter {
 
 static FRAME_COUNTER: SingletonMutex<FrameCounter> = SingletonMutex::new(FrameCounter::NEW);
 
-/// Writes the counts of the allocations in `summary.txt`, in a new directory of [`PathDiagnostics::alloc_dir`] named after
-/// the time: the ones of the [`Memory`], then the ones of the gpu, starting with `gpu ` (see [`GpuMemory`] and
+/// Writes the counts of the allocations in `summary.txt`, in [`PathDiagnostics::alloc_dir`] (`alloc_1`, `alloc_2`... for the
+/// next exports): the ones of the [`Memory`], then the ones of the gpu, starting with `gpu ` (see [`GpuMemory`] and
 /// [`Gpu::transfer_stats`]). Returns the directory.
 pub fn export_allocations() -> IoResult<PathBuf> {
     write_allocations(&Fs, Path::alloc_dir())
 }
 
 fn write_allocations(fs: &impl FileSystemWrite, directory: &Path) -> IoResult<PathBuf> {
-    let export = fs.free_path_now_at(directory, "")?;
+    let export = fs.free_path_incremented_at(directory)?;
     let mut summary = String::new();
     allocation_lines(&mut summary, "", &Memory.allocation_stats());
     allocation_lines(&mut summary, "gpu ", &Gpu.allocation_stats());
@@ -579,32 +580,32 @@ fn allocation_lines(summary: &mut String, prefix: &str, stats: &AllocationStats)
     }
 }
 
-/// Writes the export of [`ProfilerEngineExtension::export_files`] in a new directory of `directory`, named after the launch:
+/// Writes the export of [`ProfilerEngineExtension::export_files`] in `directory`, or the next free one (`directory_1`...):
 /// only between `begin` and `end` (see [`ProfilerExport::to_timeline_json_between`]). Returns the path of the timeline.
 fn write_profiler(fs: &impl FileSystemWrite, directory: &Path, profiler: &ProfilerZones, begin: Option<Duration>, end: Option<Duration>) -> IoResult<PathBuf> {
-    let export = fs.free_path_now_at(directory, "")?;
+    let export = fs.free_path_incremented_at(directory)?;
     fs.write_bytes_at(export.join("samples.tsv"), profiler.to_tsv_between(begin, end).into_bytes())?;
     let timeline = export.join("timeline.html");
     fs.write_bytes_at(&timeline, profiler.to_timeline_html_between(begin, end).into_bytes())?;
     Ok(timeline)
 }
 
-/// Writes a snapshot of a file system in a new directory of `directory`: `file_system.html` to see it in a browser, and
+/// Writes a snapshot of a file system in `directory`, or the next free one (`directory_1`...): `file_system.html` to see it in a browser, and
 /// `file_system.json` (see [`FsSnapshot::to_json`](hexga::io::FsSnapshot::to_json)). Returns the path of the page.
 fn write_file_system(fs: &impl FileSystemWrite, directory: &Path, snapshot: &hexga::io::FsSnapshot) -> IoResult<PathBuf> {
-    let export = fs.free_path_now_at(directory, "")?;
+    let export = fs.free_path_incremented_at(directory)?;
     fs.write_bytes_at(export.join("file_system.json"), snapshot.to_json().into_bytes())?;
     let page = export.join("file_system.html");
     fs.write_bytes_at(&page, snapshot.to_html().into_bytes())?;
     Ok(page)
 }
 
-/// Writes the pages of the texture packer in a new directory of `directory`: `texture_packer.html` to see them in a browser,
+/// Writes the pages of the texture packer in `directory`, or the next free one (`directory_1`...): `texture_packer.html` to see them in a browser,
 /// `texture_packer.json` (see [`TexturePackerSnapshot::to_json`]) and the pixels of each page that can be read back,
 /// `page_<id>.png`. Returns the path of the page.
 fn write_texture_packer(fs: &impl FileSystemWrite, directory: &Path, snapshot: &TexturePackerSnapshot) -> IoResult<PathBuf> {
     use hexga::encoding::Save;
-    let export = fs.free_path_now_at(directory, "")?;
+    let export = fs.free_path_incremented_at(directory)?;
     let mut images = std::collections::HashSet::new();
     if hexga_graphics::gpu::Gpu::is_init() {
         for page in &snapshot.pages {
@@ -643,13 +644,12 @@ mod tests {
         scopes.scope_fn_with(ZoneName::Borrowed("frame/draw"), |_| {});
 
         let fs = FsMemory::default();
-        let launch = TimeOf::<f64>::launch_since_unix_epoch().to_utc_path_name();
-        let timeline = write_profiler(&fs, Path::new("diagnostics"), &profiler, None, None).expect("export profiler");
-        let export = Path::new("diagnostics").join(&launch);
+        let export = Path::new("diagnostics/run/profiler");
+        let timeline = write_profiler(&fs, export, &profiler, None, None).expect("export profiler");
         assert_eq!(timeline, export.join("timeline.html"));
         // A second export doesn't replace the first one.
-        let second = write_profiler(&fs, Path::new("diagnostics"), &profiler, None, None).expect("export profiler again");
-        assert_eq!(second, Path::new("diagnostics").join(format!("{launch}_1")).join("timeline.html"));
+        let second = write_profiler(&fs, export, &profiler, None, None).expect("export profiler again");
+        assert_eq!(second, Path::new("diagnostics/run/profiler_1/timeline.html"));
 
         assert_eq!(&*fs.read_bytes_at(export.join("samples.tsv")).unwrap(), profiler.to_tsv().as_bytes());
         assert_eq!(&*fs.read_bytes_at(&timeline).unwrap(), profiler.to_timeline_html().as_bytes());

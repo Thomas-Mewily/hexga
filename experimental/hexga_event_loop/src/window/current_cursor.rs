@@ -39,6 +39,16 @@ pub trait CursorTheme: Send + 'static {
 
 static CURSORS: SingletonLazyMutex<Cursors> = SingletonLazyMutex::new(Cursors::new);
 
+/// The cursor that the app draws itself (see [`CurrentCursor::set_software`]): its image at the mouse, its center on it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SoftwareCursor {
+    pub image: Arc<CursorImage>,
+    /// How much bigger to draw the image, in pixels of the window.
+    pub scale: float,
+    /// The image changes with the time: draw again even if nothing else moves.
+    pub animated: bool,
+}
+
 /// What is shown: a cursor of the system, or one of an image.
 #[derive(Clone, Copy, PartialEq)]
 enum Shown {
@@ -71,6 +81,14 @@ struct Cursors {
     time: Duration,
     /// `None`: to set again on the window.
     shown: Option<Shown>,
+    /// Drawn by the app, not by the system.
+    software: bool,
+    /// Asked by the app (see [`Windowable::set_cursor_visible`]).
+    visible: bool,
+    /// Whether the cursor of the system is hidden on the window. `None`: to set again.
+    hidden: Option<bool>,
+    /// What the app draws, with `software`.
+    drawn: Option<SoftwareCursor>,
 }
 
 /// The mouse cursor. Which icon is shown is chosen with [`Windowable::set_cursor`].
@@ -126,6 +144,48 @@ impl CurrentCursor {
         CURSORS.get_mut().icon
     }
 
+    /// The app draws the cursor in its frames, instead of the system: the cursor of the system is hidden on the window,
+    /// and [`Self::software`] gives what to draw (the engine draws it at the end of each frame).
+    ///
+    /// The cursor of the system is drawn by the screen itself, about a frame before the frame of the app is shown: what
+    /// is drawn under the mouse (ex: something dragged) is late on it. Drawn by the app, the cursor is as late, and stays
+    /// on it. It looks the same: the image of the theme, the bundled one, or the one of the system (only read on Windows,
+    /// elsewhere it is the bundled one).
+    ///
+    /// Off by default (see [`EventLoopParam::software_cursor`](crate::app::EventLoopParam::software_cursor)).
+    pub fn set_software(&mut self, software: bool) -> &mut Self {
+        let mut cursors = CURSORS.get_mut();
+        if cursors.software != software {
+            cursors.software = software;
+            cursors.shown = None;
+            cursors.hidden = None;
+            cursors.drawn = None;
+        }
+        self
+    }
+
+    /// See [`Self::set_software`].
+    pub fn is_software(&self) -> bool {
+        CURSORS.get_mut().software
+    }
+
+    /// The cursor to draw at the mouse, when the app draws it (see [`Self::set_software`]). `None` when the system draws
+    /// it, or when it is hidden.
+    pub fn software(&self) -> Option<SoftwareCursor> {
+        CURSORS.get_mut().drawn.clone()
+    }
+
+    /// Shows or hides the cursor on this window (see [`Windowable::set_cursor_visible`]).
+    pub(crate) fn set_visible(&self, window: &Arc<WinitWindow>, visible: bool) {
+        self.attach(window);
+        let mut cursors = CURSORS.get_mut();
+        cursors.visible = visible;
+        cursors.apply_hidden(window);
+        if !visible {
+            cursors.drawn = None;
+        }
+    }
+
     /// The bundled cursors used (see [`EventLoopParam::custom_cursor`](crate::app::EventLoopParam::custom_cursor)).
     pub(crate) fn set_bundled(&self, replaced: CursorIconFlags) {
         let mut cursors = CURSORS.get_mut();
@@ -140,6 +200,7 @@ impl CurrentCursor {
         if !cursors.window.ptr_eq(&window) {
             cursors.window = window;
             cursors.shown = None;
+            cursors.hidden = None;
         }
     }
 
@@ -182,6 +243,19 @@ impl Cursors {
             system: Vec::new(),
             time: Duration::default(),
             shown: None,
+            software: false,
+            visible: true,
+            hidden: None,
+            drawn: None,
+        }
+    }
+
+    /// Hides the cursor of the system on the window when the app draws it, or doesn't want it.
+    fn apply_hidden(&mut self, window: &WinitWindow) {
+        let hidden = self.software || !self.visible;
+        if self.hidden != Some(hidden) {
+            window.set_cursor_visible(!hidden);
+            self.hidden = Some(hidden);
         }
     }
 
@@ -235,6 +309,18 @@ impl Cursors {
         Some(image)
     }
 
+    /// The bundled image of the icon, even when the system has the cursor: drawn by the app when the one of the system
+    /// can't be read.
+    fn any_bundled_image(&mut self) -> Option<Arc<CursorImage>> {
+        let icon = self.icon;
+        if let Some((_, image)) = self.bundled.iter().find(|(bundled, _)| *bundled == icon) {
+            return Some(image.clone());
+        }
+        let image = Arc::new(CursorImage::from_icon(icon)?);
+        self.bundled.push((icon, image.clone()));
+        Some(image)
+    }
+
     /// The cursor of the system shown for the icon.
     fn system_icon(&self) -> winit::window::CursorIcon {
         // The four arrows, which Windows has.
@@ -250,6 +336,12 @@ impl Cursors {
         if self.scale() == self.system_scale() {
             return None;
         }
+        self.system_image(size)
+    }
+
+    /// The image of the cursor of the system, read from its file, `size` pixels wide. Returns the image, how much to
+    /// scale it, and whether it is animated.
+    fn system_image(&mut self, size: usize) -> Option<(Arc<CursorImage>, float, bool)> {
         let icon = self.system_icon();
         let index = match self.system.iter().position(|(loaded, _)| *loaded == icon) {
             Some(index) => index,
@@ -279,8 +371,10 @@ impl Cursors {
         let Some(window) = self.window.upgrade() else {
             return false;
         };
-        // On macOS and on the web, the size of a cursor is already in logical pixels.
-        let screen_scale = if cfg!(any(target_os = "macos", target_arch = "wasm32")) { 1. } else { window.scale_factor() as float };
+        self.apply_hidden(&window);
+        // On macOS and on the web, the size of a cursor of the system is already in logical pixels. The app draws in
+        // pixels.
+        let screen_scale = if !self.software && cfg!(any(target_os = "macos", target_arch = "wasm32")) { 1. } else { window.scale_factor() as float };
         let scale = screen_scale * self.scale();
         if scale != self.made_scale {
             self.made.clear();
@@ -291,14 +385,29 @@ impl Cursors {
 
         let image = self.image(dt);
         let mut animated = self.themed && self.theme.as_ref().is_some_and(|theme| theme.is_animated());
+        let size = (cursor_image::NORMAL_SIZE as float * scale).round() as usize;
         // With how much to scale it.
         let image = match image {
             Some(image) => Some((image, scale)),
-            None => self.resized_system_image((cursor_image::NORMAL_SIZE as float * scale).round() as usize).map(|(image, factor, moving)| {
+            None if self.software => match self.system_image(size) {
+                Some((image, factor, moving)) => {
+                    animated |= moving;
+                    Some((image, factor))
+                }
+                None => self.any_bundled_image().map(|image| (image, scale)),
+            },
+            None => self.resized_system_image(size).map(|(image, factor, moving)| {
                 animated |= moving;
                 (image, factor)
             }),
         };
+
+        if self.software {
+            self.drawn = image.filter(|_| self.visible).map(|(image, scale)| SoftwareCursor { image, scale, animated });
+            // Set again if the system draws it later.
+            self.shown = None;
+            return animated;
+        }
 
         let shown = match &image {
             Some((image, _)) => Shown::Image(Arc::as_ptr(image) as usize),
@@ -352,6 +461,30 @@ mod tests {
         assert!(shown(&mut cursors, CursorIcon::PanNorth).is_none());
         cursors.set_theme(None);
         assert!(shown(&mut cursors, CursorIcon::Pointer).is_none());
+    }
+
+    #[test]
+    fn the_app_has_an_image_to_draw_for_every_cursor() {
+        let mut cursors = Cursors::new();
+        for icon in CursorIcon::ALL {
+            cursors.icon = icon;
+            let bundled = cursors.any_bundled_image().unwrap_or_else(|| panic!("{icon}"));
+            // Decoded once, and the same as the one that replaces a missing cursor.
+            assert!(Arc::ptr_eq(&cursors.any_bundled_image().unwrap(), &bundled), "{icon}");
+            if let Some(replacing) = cursors.bundled_image() {
+                assert!(Arc::ptr_eq(&replacing, &bundled), "{icon}");
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_app_draws_the_cursor_of_the_system_at_its_size() {
+        let mut cursors = Cursors::new();
+        cursors.system_scale = Some(1.);
+        // Read even at the size of the system, unlike for the system to show it.
+        let (image, factor, _) = cursors.system_image(32).unwrap();
+        assert!(image.image.width() as float * factor >= 32.);
     }
 
     #[cfg(windows)]

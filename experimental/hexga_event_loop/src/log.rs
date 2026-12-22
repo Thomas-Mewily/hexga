@@ -1,7 +1,7 @@
 pub use hexga_core::log::*;
 
 /// The settings of the logger of an app (used by [`Log::init_if_needed_with`] unless logging is already configured):
-/// quiet gpu crates and winit, and a log file named after the launch on native (see [`hexga_io::PathDiagnostics::log_path`]).
+/// quiet gpu crates and winit, and a log file in the diagnostics of the run on native (see [`hexga_io::PathDiagnostics::log_path`]).
 /// On the web, the info too, even in release: there is no `RUST_LOG` to ask for it, and the console is where it is read.
 pub fn app_log_config() -> LogConfig
 {

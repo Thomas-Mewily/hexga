@@ -1,4 +1,4 @@
-//! Press Control + Shift + F12 to export the profiler to `diagnostics/profiler`.
+//! Press Control + Shift + F12 to export the profiler to `diagnostics/<launch>/profiler`.
 //! Run with `cargo run -p hexga_engine --example crab_mark --release`.
 use hexga_engine::random::RngDummy64;
 use hexga_engine::prelude::*;

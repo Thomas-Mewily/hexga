@@ -1834,6 +1834,7 @@ dependencies = [
  "hexga_app_event",
  "hexga_core",
  "hexga_draw",
+ "hexga_easing",
  "hexga_engine",
  "hexga_event",
  "hexga_image",

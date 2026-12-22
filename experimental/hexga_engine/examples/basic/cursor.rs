@@ -12,6 +12,9 @@
 //! **Up / Down** change the size of the cursors, **R** goes back to the size of the system. On Windows every cursor
 //! changes, elsewhere only the bundled ones (of Chromium): the system draws its own at its size.
 //!
+//! **S** switches to the cursor drawn by the engine (see [`CurrentCursor::set_software`]): the circle under the mouse then
+//! stays on its tip, instead of being a frame behind the cursor of the system.
+//!
 //! The controls are also in the window title.
 //!
 //! Run with `cargo run -p hexga_engine --example cursor`
@@ -23,7 +26,7 @@ const COLUMNS: usize = 8;
 const DEAD_ZONE: float = 16.0;
 /// How much the size changes each time.
 const SIZE_STEP: float = 0.25;
-const CONTROLS: &str = "Hover: cursor | Middle drag: pan | Up/Down: size | R: system size";
+const CONTROLS: &str = "Hover: cursor | Middle drag: pan | Up/Down: size | R: system size | S: software cursor";
 
 /// The cursor while scrolling with the middle button, the mouse being `offset` pixels away from where it started (y goes
 /// down).
@@ -85,8 +88,13 @@ async fn main() {
         if Input.is_pressed(KeyCode::R) {
             CurrentCursor.reset_scale();
         }
+        if Input.is_pressed(KeyCode::S) {
+            let software = !CurrentCursor.is_software();
+            CurrentCursor.set_software(software);
+        }
 
-        let new_title = format!("{} x{:.2} (system x{:.2}) | {CONTROLS}", cursor.name(), CurrentCursor.scale(), CurrentCursor.system_scale());
+        let drawn_by = if CurrentCursor.is_software() { "engine" } else { "system" };
+        let new_title = format!("{} x{:.2} (system x{:.2}, drawn by the {drawn_by}) | {CONTROLS}", cursor.name(), CurrentCursor.scale(), CurrentCursor.system_scale());
         if new_title != title {
             title = new_title;
             CurrentWindow.set_title(title.clone());
@@ -119,5 +127,9 @@ async fn main() {
             let radius = vec2(10.0 / window.x.max(1.0), 10.0 / window.y.max(1.0));
             Draw.ellipse(center, radius);
         }
+
+        // Under the mouse: on the tip of the cursor drawn by the engine, a frame behind the one of the system.
+        //let _red = Draw.scope_color(Color::RED);
+        //Draw.ellipse(Input.mouse_pos_world(), vec2(16.0 / window.x.max(1.0), 16.0 / window.y.max(1.0)));
     }
 }

@@ -45,71 +45,97 @@ impl PathCommon for PathBuf {
     }
 }
 
-/// The folder of [`PathDiagnostics::diagnostics_dir`]: a macro and not a `const`, so that `concat!` accepts it.
-macro_rules! diagnostics {
-    () => {
-        "diagnostics"
-    };
-}
-
 /// Where the diagnostics of the app are written (its logs, the exports of its profiler and of its allocations), in the
-/// current directory.
+/// current directory: a directory for each run of the app, named after its launch, with a directory for each kind of
+/// diagnostic inside.
+///
+/// ```text
+/// diagnostics/
+///     2026-12-12_14-03-22/    the run (see `run_dir`)
+///         logs/app.log
+///         profiler/           the first export of each kind
+///         alloc/
+///         file_system/
+///         texture_packer/
+///         profiler_1/         the next export of the same run
+/// ```
+///
+/// Every export of a run goes in its directory, however long the exports take: they don't get another name when the
+/// clock goes past a second.
 ///
 /// Implemented for [`Path`]: `Path::log_path()`.
 pub trait PathDiagnostics {
-    /// `diagnostics`: contains all the diagnostics.
+    /// `diagnostics`: contains all the diagnostics, of every run.
     fn diagnostics_dir() -> &'static Path;
 
-    /// `diagnostics/logs`
+    /// The diagnostics of this run: `diagnostics/<launch>` (see [`FileSystemFreePath::free_path_launch_time_at`]).
+    ///
+    /// The same during the whole run: computed the first time, with an increment if it already exists (ex: another app
+    /// launched in the same second).
+    fn run_dir() -> &'static Path;
+
+    /// `diagnostics/<launch>/logs`
     fn log_dir() -> &'static Path;
 
-    /// The file of the logs of this run: `diagnostics/logs/<launch>.log`
-    /// (see [`FileSystemFreePath::free_path_launch_time_at`]).
-    ///
-    /// The same during the whole run: computed the first time, with an increment if the file already exists.
+    /// The file of the logs of this run: `diagnostics/<launch>/logs/app.log`.
     fn log_path() -> &'static Path;
 
-    /// `diagnostics/profiler`
+    /// `diagnostics/<launch>/profiler`: the exports of the timeline of the profiler.
     fn profiler_dir() -> &'static Path;
 
-    /// `diagnostics/alloc`: the exports of the allocations.
+    /// `diagnostics/<launch>/alloc`: the exports of the allocations.
     fn alloc_dir() -> &'static Path;
 
-    /// `diagnostics/file_system`: the exports of what the file system has.
+    /// `diagnostics/<launch>/file_system`: the exports of what the file system has.
     fn file_system_dir() -> &'static Path;
 
-    /// `diagnostics/texture_packer`: the exports of the textures on the gpu, and how they are packed.
+    /// `diagnostics/<launch>/texture_packer`: the exports of the textures on the gpu, and how they are packed.
     fn texture_packer_dir() -> &'static Path;
+}
+
+/// A directory of [`PathDiagnostics::run_dir`], computed once.
+macro_rules! run_subdir {
+    ($name:literal) => {{
+        static PATH: OnceLock<PathBuf> = OnceLock::new();
+        PATH.get_or_init(|| Self::run_dir().join($name))
+    }};
 }
 
 impl PathDiagnostics for Path {
     fn diagnostics_dir() -> &'static Path {
-        Path::new(diagnostics!())
+        Path::new("diagnostics")
+    }
+
+    fn run_dir() -> &'static Path {
+        static PATH: OnceLock<PathBuf> = OnceLock::new();
+        PATH.get_or_init(|| {
+            let launch = TimeOf::<f64>::launch_since_unix_epoch().to_utc_path_name();
+            Fs.free_path_launch_time_at(Self::diagnostics_dir(), "").unwrap_or_else(|_| Self::diagnostics_dir().join(launch))
+        })
     }
 
     fn log_dir() -> &'static Path {
-        Path::new(concat!(diagnostics!(), "/logs"))
+        run_subdir!("logs")
     }
 
     fn log_path() -> &'static Path {
-        static PATH: OnceLock<PathBuf> = OnceLock::new();
-        PATH.get_or_init(|| Fs.free_path_launch_time_at(Self::log_dir(), "log").unwrap_or_else(|_| Self::log_dir().join("app.log")))
+        run_subdir!("logs/app.log")
     }
 
     fn profiler_dir() -> &'static Path {
-        Path::new(concat!(diagnostics!(), "/profiler"))
+        run_subdir!("profiler")
     }
 
     fn alloc_dir() -> &'static Path {
-        Path::new(concat!(diagnostics!(), "/alloc"))
+        run_subdir!("alloc")
     }
 
     fn file_system_dir() -> &'static Path {
-        Path::new(concat!(diagnostics!(), "/file_system"))
+        run_subdir!("file_system")
     }
 
     fn texture_packer_dir() -> &'static Path {
-        Path::new(concat!(diagnostics!(), "/texture_packer"))
+        run_subdir!("texture_packer")
     }
 }
 
@@ -384,5 +410,15 @@ mod tests {
         let log = Path::log_path();
         assert_eq!(log, Path::log_path());
         assert!(log.starts_with(Path::log_dir()) && log.extension().unwrap() == "log");
+    }
+
+    #[test]
+    fn every_diagnostic_of_a_run_is_in_its_directory() {
+        let run = Path::run_dir();
+        assert_eq!(run, Path::run_dir());
+        assert_eq!(run.parent(), Some(Path::diagnostics_dir()));
+        for dir in [Path::log_dir(), Path::profiler_dir(), Path::alloc_dir(), Path::file_system_dir(), Path::texture_packer_dir()] {
+            assert_eq!(dir.parent(), Some(run), "{}", dir.display());
+        }
     }
 }
