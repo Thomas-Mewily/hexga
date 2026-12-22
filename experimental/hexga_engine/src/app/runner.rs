@@ -254,6 +254,7 @@ where
                 };
                 let size = window.size();
                 let mut surface = GpuSurfaceConfigured::from_surface(surface, size);
+                surface.set_frame_latency(self.param.gpu.frame_latency);
                 // The format chosen by the app, if any (see `CurrentWindow::set_surface_format`).
                 if let Some(format) = *crate::window::SURFACE_FORMAT.lock().unwrap() {
                     surface.set_format(format);
@@ -335,7 +336,7 @@ where
         }
         // The ui takes the mouse and the touches over what it drew: a click on a button isn't for the game behind it. Unless the
         // app passes the events to the ui itself.
-        let ev = if self.param.manual_ui_events {
+        let ev = if self.param.event_loop.manual_ui_events {
             ev
         } else {
             let Ok(Some(ev)) = Draw.handle_event(ev) else {

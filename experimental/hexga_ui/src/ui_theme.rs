@@ -105,7 +105,7 @@ impl<D: Drawer + DrawerText + GetUiResolution + 'static> UiPainter for D {
 /// ```ignore
 /// struct Square;
 /// impl UiTheme for Square {
-///     fn radio(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, selected: bool) {
+///     fn radio(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, selected: float) {
 ///         // A radio drawn like a checkbox.
 ///         self.checkbox(painter, style, look, rect, selected);
 ///     }
@@ -121,22 +121,24 @@ pub trait UiTheme {
     fn button(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2) {
         painter.paint_rect(rect, faded(surface_color(style, look), look.fade(style.fade_in)));
     }
-    /// The box of a checkbox, and its mark when it is checked.
-    fn checkbox(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: bool) {
+    /// The box of a checkbox, and its mark when it is checked. `checked` goes from `0` (unchecked) to `1` (checked), animated in
+    /// [`UiToggleStyle::time`] when it changes: the mark pops in, and shrinks away.
+    fn checkbox(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
         let fade = look.fade(style.fade_in);
         painter.paint_rect(rect, faded(surface_color(style, look), fade));
-        if checked {
-            let mark = Rect2::new_centered(rect.center(), rect.size * style.toggle.mark);
+        if checked > 0. {
+            let mark = Rect2::new_centered(rect.center(), rect.size * style.toggle.mark * pop(checked));
             painter.paint_rect(mark, faded(style.color.accent, fade));
         }
     }
-    /// The circle of a radio, and its mark when it is the selected one.
-    fn radio(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, selected: bool) {
+    /// The circle of a radio, and its mark when it is the selected one. `selected` goes from `0` to `1`, animated like
+    /// [`Self::checkbox`].
+    fn radio(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, selected: float) {
         let fade = look.fade(style.fade_in);
         let (center, radius) = (rect.center(), rect.size / 2.);
         painter.paint_ellipse(center, radius, faded(surface_color(style, look), fade));
-        if selected {
-            painter.paint_ellipse(center, radius * style.toggle.mark, faded(style.color.accent, fade));
+        if selected > 0. {
+            painter.paint_ellipse(center, radius * style.toggle.mark * pop(selected), faded(style.color.accent, fade));
         }
     }
     /// The track of a switch and its knob. `value` goes from `0` (off: the knob on the left) to `1` (on: on the right), animated
@@ -204,6 +206,13 @@ impl UiTheme for UiDefaultTheme {}
 /// The color of an element that can be hot or active: [`UiPalette::surface`], toward [`UiPalette::hot`] when it is hot.
 pub fn surface_color(style: &UiStyle, look: &UiLook) -> Color {
     if look.active { style.color.active } else { lerp_color(style.color.surface, style.color.hot, look.hover) }
+}
+/// From `0` (`t = 0`) to `1` (`t = 1`), a little past `1` before it settles: the size of a mark that pops in.
+pub fn pop(t: float) -> float {
+    let t = t.clamp(0., 1.) - 1.;
+    // The ease out back.
+    let back = 1.70158;
+    1. + (back + 1.) * t * t * t + back * t * t
 }
 /// `color` with its alpha multiplied by `alpha`.
 pub fn faded(color: Color, alpha: float) -> Color {

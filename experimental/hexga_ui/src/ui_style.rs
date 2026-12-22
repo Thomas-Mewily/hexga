@@ -185,9 +185,11 @@ pub struct UiToggleStyle {
     pub mark: float,
     /// Between the box and the label.
     pub gap: UiFloat,
+    /// The time the mark takes to appear or to go away, in seconds. `0`: no animation.
+    pub time: float,
 }
 impl UiToggleStyle {
-    pub const DEFAULT: Self = Self { size: UiFloat::monitor_min(0.03), mark: 0.55, gap: UiFloat::monitor_min(0.008) };
+    pub const DEFAULT: Self = Self { size: UiFloat::monitor_min(0.03), mark: 0.55, gap: UiFloat::monitor_min(0.008), time: 0.12 };
 }
 
 /// The switches of a [`UiStyle`] (see [`UiSwitch`]). Their label is [`UiToggleStyle::gap`] after them.

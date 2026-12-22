@@ -40,8 +40,10 @@ impl<D: UiDrawer, T: PartialEq + Clone, C: UiElement<D>> Drawable<D> for UiRadio
         let area = UiAreaPressable::new(size).draw_in(ui);
         let selected = if area.value.clicked { self.value.clone() } else { self.selected.clone() };
         let (look, is_selected) = (area.value.look, selected == self.value);
-        let side = UiVec::splat(ui.ui_style().toggle.size);
-        draw_toggle(ui, &area, side, self.label.as_ref(), |theme, painter, style, rect| theme.radio(painter, style, &look, rect, is_selected));
+        let style = ui.ui_style().toggle;
+        // The mark of the new one pops in, the one of the old one shrinks away.
+        let is_selected = ui.ui_animate(area.id, if is_selected { 1. } else { 0. }, style.time);
+        draw_toggle(ui, &area, UiVec::splat(style.size), self.label.as_ref(), |theme, painter, style, rect| theme.radio(painter, style, &look, rect, is_selected));
         area.map(|_| selected)
     }
 }

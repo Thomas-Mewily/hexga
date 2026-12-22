@@ -160,6 +160,14 @@ impl<'a> GpuSurfaceConfigured<'a> {
         true
     }
 
+    /// How many frames the cpu can prepare before the screen shows them (at least `1`, see [`GpuParam::frame_latency`]).
+    /// Reconfigures the surface.
+    pub fn set_frame_latency(&mut self, frame_latency: u32) -> &mut Self {
+        self.configuration.desired_maximum_frame_latency = Ord::max(frame_latency, 1);
+        self.reconfigure();
+        self
+    }
+
     /// Applies again the current configuration, e.g. when the surface is outdated or lost.
     pub fn reconfigure(&self) {
         self.surface.lib_wgpu.configure(&Gpu.device(), &self.configuration);

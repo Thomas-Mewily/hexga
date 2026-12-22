@@ -114,6 +114,10 @@ pub struct GpuParam {
     ///
     /// The other threads that need to draw then need to wait for the end of the frame.
     pub lock_draw: bool,
+    /// How many frames the cpu can prepare before the screen shows them. `1` by default: what the screen shows is the most
+    /// recent (a dragged window follows the cursor closely). `2` (the default of wgpu) lets the cpu prepare the next frame while
+    /// the gpu draws the current one: smoother when the frames are heavy, but one frame late.
+    pub frame_latency: u32,
 }
 impl Default for GpuParam {
     fn default() -> Self {
@@ -122,6 +126,7 @@ impl Default for GpuParam {
             lib_wgpu_instance: Default::default(),
             power_preference: Default::default(),
             lock_draw: true,
+            frame_latency: 1,
         }
     }
 }
@@ -131,6 +136,7 @@ impl Debug for GpuParam {
             .field("instance", &self.instance)
             .field("power_preference", &self.power_preference)
             .field("lock_draw", &self.lock_draw)
+            .field("frame_latency", &self.frame_latency)
             .finish()
     }
 }

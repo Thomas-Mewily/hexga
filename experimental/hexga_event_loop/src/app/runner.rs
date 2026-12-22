@@ -17,6 +17,11 @@ pub struct EventLoopParam {
     /// How often the app is updated ([`AppFlow::Update`]): 60 times per second by default.
     #[cfg_attr(feature = "serde", serde(default))]
     pub update_rate: UpdateRate,
+    /// The app passes the events to the ui itself (with `Draw.handle_event` in `hexga_engine`): it chooses which ones the ui
+    /// sees, and what to do with the ones it doesn't take. Off by default: the engine gives each event to the ui first, and the
+    /// app only receives the ones the ui didn't take (a click on a button isn't for the game behind it).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub manual_ui_events: bool,
 }
 
 /// How often the app is updated ([`AppFlow::Update`]): 60 times per second by default ([`UpdateRate::per_second`]).
@@ -134,6 +139,9 @@ pub trait WithAppParam: WithAppShortcut {
     /// See [`EventLoopParam::custom_cursor`].
     fn custom_cursor(&self) -> CursorIconFlags;
     fn with_custom_cursor(self, custom_cursor: CursorIconFlags) -> Self;
+    /// See [`EventLoopParam::manual_ui_events`].
+    fn manual_ui_events(&self) -> bool;
+    fn with_manual_ui_events(self, manual_ui_events: bool) -> Self;
 }
 
 impl WithAppShortcut for EventLoopParam {
@@ -307,6 +315,15 @@ impl WithAppParam for EventLoopParam {
 
     fn with_update_rate(mut self, update_rate: UpdateRate) -> Self {
         self.update_rate = update_rate;
+        self
+    }
+
+    fn manual_ui_events(&self) -> bool {
+        self.manual_ui_events
+    }
+
+    fn with_manual_ui_events(mut self, manual_ui_events: bool) -> Self {
+        self.manual_ui_events = manual_ui_events;
         self
     }
 }

@@ -4,6 +4,7 @@
 //!   changes with it.
 //! - "Dark" and "Light" choose the palette, "-" and "+" the hue of its accent color.
 //! - "-" and "+" change a number of the style. The sizes are a part of the smallest side of the monitor.
+//! - The marks of the checkboxes and of the radios pop in, and shrink away.
 //! - The switches slide when they change: click them, the checkbox "Sound", or "Flip the switches".
 //! - "Reset" goes back to `UiStyle::DEFAULT`.
 //! - Drag the title bar of the window, and the corner of the area.
@@ -39,10 +40,11 @@ const TEXT: [Setting; 3] = [
     Setting::size("Title", 0.002, 0.016, 0.06, |style| &mut style.text.title.monitor_min),
     Setting::size("Caption", 0.002, 0.01, 0.03, |style| &mut style.text.caption.monitor_min),
 ];
-const ANIMATION: [Setting; 3] = [
+const ANIMATION: [Setting; 4] = [
     Setting::time("Fade in", 0.05, 1., |style| &mut style.fade_in),
     Setting::time("Hover", 0.02, 0.5, |style| &mut style.hover_time),
     Setting::time("Switch slide", 0.05, 1., |style| &mut style.switch.time),
+    Setting::time("Toggle pop", 0.04, 1., |style| &mut style.toggle.time),
 ];
 const SIZES: [Setting; 12] = [
     Setting { name: "Margin", unit: "x", shown: 1., step: 0.25, min: 0., max: 3., field: |style| &mut style.margin_coef },

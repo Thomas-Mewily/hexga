@@ -36,8 +36,10 @@ impl<D: UiDrawer, C: UiElement<D>> Drawable<D> for UiCheckbox<C> {
         let size = self.ui_size(ui);
         let toggled = UiAreaToggle::new(self.checked, size).draw_in(ui);
         let (look, checked) = (toggled.value.interaction.look, toggled.value.checked);
-        let side = UiVec::splat(ui.ui_style().toggle.size);
-        draw_toggle(ui, &toggled, side, self.label.as_ref(), |theme, painter, style, rect| theme.checkbox(painter, style, &look, rect, checked));
+        let style = ui.ui_style().toggle;
+        // The mark pops in, whatever checked it: a click, or the code.
+        let checked = ui.ui_animate(toggled.id, if checked { 1. } else { 0. }, style.time);
+        draw_toggle(ui, &toggled, UiVec::splat(style.size), self.label.as_ref(), |theme, painter, style, rect| theme.checkbox(painter, style, &look, rect, checked));
         toggled
     }
 }
