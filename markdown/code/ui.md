@@ -128,3 +128,11 @@ move window in 0 frame. We know the old window position, we know the mouse move 
 Can detach an ui window to be a standalone application window (if supported by the platform, ie not web.)
 
 also make text area/input text for ui
+
+
+
+
+# Ui Window
+
+can be minised ?
+should support hidding the top like in paint/bordeless ?
