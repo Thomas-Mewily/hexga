@@ -386,6 +386,7 @@ where
             return Ok(());
         }
         Profiler.separator("frame");
+        let frame_begin = Time::since_launch();
         diagnostics::draw_begins();
         let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
         self.fit_surface();
@@ -424,6 +425,10 @@ where
         let screen_wait = Profiler.scope_fn_with(ZoneName::Borrowed("graphics/end_frame"), |_| Self::end_graphics_frame());
         diagnostics::record_frame_time(diagnostics::ENGINE, Time::since_launch() - end_begin - screen_wait);
         diagnostics::draw_ends();
+        // The curves of the next frames: fewer segments while the frames are too long.
+        if let Ok(mut graphics) = GRAPHICS.try_get_mut() {
+            graphics.adapt_detail(Time::since_launch() - frame_begin - screen_wait, diagnostics::frame_budget());
+        }
         if capture && let Some(screenshot) = self.screenshot.take() {
             let frame = GRAPHICS.try_get_mut().ok().and_then(|mut graphics| graphics.take_captured_frame());
             screenshot.save(frame.unwrap_or_else(|| Err(EncodeError::custom("the frame was not presented"))));

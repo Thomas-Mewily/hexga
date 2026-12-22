@@ -57,30 +57,73 @@ pub trait DrawPolygonExt: Drawer + Sized {
             }
             return;
         }
-        if (0..nb).map(|i| corners[i].cross(corners[(i + 1) % nb])).sum::<Gfloat>() < 0. {
+        self.stroke_path::<Gfloat>(&corners, true, thickness, 0., color);
+    }
+
+    /// A line along `points`, `thickness` wide, with sharp corners: closed (the last point goes back to the first one) or not.
+    ///
+    /// `align` places it across the points: `0` centered on them, `1` outside a closed line (whatever its winding) and on the
+    /// side of the normal of an open one (its left side: above a line going right), `-1` on the other side, between them a mix.
+    fn stroke_path<T>(&mut self, points: &[Vector2<T>], closed: bool, thickness: float, align: float, color: Color)
+    where
+        T: Number,
+        Gfloat: CastFrom<T>,
+    {
+        // A repeated point has no direction.
+        let mut corners: Vec<GVec2> = Vec::with_capacity(points.len());
+        for &point in points {
+            let point = point.cast_into();
+            if corners.last() != Some(&point) {
+                corners.push(point);
+            }
+        }
+        if closed {
+            while corners.len() > 1 && corners.first() == corners.last() {
+                corners.pop();
+            }
+        }
+        let nb = corners.len();
+        if nb < 2 {
+            return;
+        }
+        let closed = closed && nb >= 3;
+        // Counterclockwise: the right side of each edge is the outside.
+        if closed && (0..nb).map(|i| corners[i].cross(corners[(i + 1) % nb])).sum::<Gfloat>() < 0. {
             corners.reverse();
         }
+        // The side of `align = 1`: outside a closed line, on the left of an open one.
+        let side = |from: GVec2, to: GVec2| {
+            let direction = to - from;
+            let right = gvec2(direction.y, -direction.x) / direction.length();
+            if closed { right } else { -right }
+        };
+        let (outer, inner) = (((1. + align) / 2. * thickness) as Gfloat, ((1. - align) / 2. * thickness) as Gfloat);
 
         let color = color.cast_into();
-        let normal = |from: GVec2, to: GVec2| {
-            let direction = to - from;
-            gvec2(direction.y, -direction.x) / direction.length()
-        };
         let mut vertices = Vec::with_capacity(nb * 2);
         for i in 0..nb {
-            let before = normal(corners[(i + nb - 1) % nb], corners[i]);
-            let after = normal(corners[i], corners[(i + 1) % nb]);
+            let before = (closed || i > 0).then(|| side(corners[(i + nb - 1) % nb], corners[i]));
+            let after = (closed || i + 1 < nb).then(|| side(corners[i], corners[(i + 1) % nb]));
             // The corner of the two offset edges. Limited: it goes to the infinite when the edges fold back.
-            let corner = (before + after) / Gfloat::max(1. + before.dot(after), 0.25) * (thickness as Gfloat / 2.);
-            for pos in [corners[i] + corner, corners[i] - corner] {
+            let corner = match (before, after) {
+                (Some(before), Some(after)) => (before + after) / Gfloat::max(1. + before.dot(after), 0.25),
+                (Some(side), None) | (None, Some(side)) => side,
+                (None, None) => GVec2::ZERO,
+            };
+            for pos in [corners[i] + corner * outer, corners[i] - corner * inner] {
                 vertices.push(Vertex::new().with_position(pos.with_z(0.)).with_color(color));
             }
         }
-        let mut indices = Vec::with_capacity(nb * 6);
-        for i in 0..nb {
-            let (outside, inside) = ((i * 2) as VertexIndex, (i * 2 + 1) as VertexIndex);
-            let (next_outside, next_inside) = (((i + 1) % nb * 2) as VertexIndex, ((i + 1) % nb * 2 + 1) as VertexIndex);
-            indices.extend([outside, next_outside, next_inside, outside, next_inside, inside]);
+        let edges = if closed { nb } else { nb - 1 };
+        let mut indices = Vec::with_capacity(edges * 6);
+        for i in 0..edges {
+            let (side, other) = ((i * 2) as VertexIndex, (i * 2 + 1) as VertexIndex);
+            let (next_side, next_other) = (((i + 1) % nb * 2) as VertexIndex, ((i + 1) % nb * 2 + 1) as VertexIndex);
+            // Counterclockwise: the other side isn't visible.
+            match closed {
+                true => indices.extend([side, next_side, next_other, side, next_other, other]),
+                false => indices.extend([side, next_other, next_side, side, other, next_other]),
+            }
         }
         self.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &indices);
     }
@@ -281,12 +324,31 @@ where
     }
 }
 
-/// A shape with a closed outline, see [`DrawOutline`].
+/// A line of an outline: its points, linked in order.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OutlinePath {
+    pub points: Vec<GVec2>,
+    /// The last point is linked to the first one.
+    pub closed: bool,
+}
+impl OutlinePath {
+    /// The last point linked to the first one.
+    pub fn closed(points: Vec<GVec2>) -> Self {
+        Self { points, closed: true }
+    }
+    pub fn open(points: Vec<GVec2>) -> Self {
+        Self { points, closed: false }
+    }
+}
+
+/// What has an outline, see [`DrawOutline`]: closed (a rectangle, a circle, a polygon...) or not (a segment, a line, a ray, a
+/// trajectory: see [`Curve`]).
 pub trait Outline {
     /// The number of its thickness: the one of the shape for a float, `f64` for an integer.
     type Precision: Float;
-    /// The points of the outline, in order. The last one is linked to the first one.
-    fn outline(&self) -> Vec<GVec2>;
+    /// The lines of the outline, in the unit of the current matrix of `drawer`. `segments`: for a curve (its size on the screen
+    /// with [`Segments::Auto`]).
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath>;
 }
 impl<T> Outline for Rect<T, 2>
 where
@@ -294,9 +356,9 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline(&self) -> Vec<GVec2> {
+    fn outline_in<D: Drawer>(&self, _: &D, _: Segments) -> Vec<OutlinePath> {
         let (pos, size): (GVec2, GVec2) = (self.pos.cast_into(), self.size.cast_into());
-        vec![pos, pos + gvec2(size.x, 0.), pos + size, pos + gvec2(0., size.y)]
+        vec![OutlinePath::closed(vec![pos, pos + gvec2(size.x, 0.), pos + size, pos + gvec2(0., size.y)])]
     }
 }
 impl<T> Outline for Circle<T, 2>
@@ -305,8 +367,8 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline(&self) -> Vec<GVec2> {
-        Ellipse::new(self.value, Vector::splat(self.radius)).outline()
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath> {
+        Ellipse::new(self.value, Vector::splat(self.radius)).outline_in(drawer, segments)
     }
 }
 impl<T> Outline for Ellipse<T, 2>
@@ -315,15 +377,16 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline(&self) -> Vec<GVec2> {
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath> {
         let (center, radius): (GVec2, GVec2) = (self.value.cast_into(), self.radius.cast_into());
-        let segments = DrawEllipse::<Gfloat>::DEFAULT_SEGMENTS;
-        (0..segments)
+        let segments = segments.for_arc(drawer, Gfloat::max(radius.x.abs(), radius.y.abs()) as float, std::f64::consts::TAU as float, 3);
+        let points = (0..segments)
             .map(|i| {
                 let angle = std::f64::consts::TAU as Gfloat * (i as Gfloat / segments as Gfloat);
                 center + gvec2(angle.cos() * radius.x, angle.sin() * radius.y)
             })
-            .collect()
+            .collect();
+        vec![OutlinePath::closed(points)]
     }
 }
 impl<T, const N: usize> Outline for Geometry<Vector<T, 2>, N>
@@ -332,13 +395,53 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline(&self) -> Vec<GVec2> {
-        self.points.iter().map(|pos| (*pos).cast_into()).collect()
+    fn outline_in<D: Drawer>(&self, _: &D, _: Segments) -> Vec<OutlinePath> {
+        vec![OutlinePath::closed(self.points.iter().map(|pos| (*pos).cast_into()).collect())]
     }
 }
-/// The edges of a shape: a rectangle, a circle, an ellipse, a [`Triangle`], any polygon.
+/// Open: its normal is on its left (above a segment going right).
+impl<T> Outline for Segment<T, 2>
+where
+    T: DistanceScalar,
+    Gfloat: CastFrom<T>,
+{
+    type Precision = T::Float;
+    fn outline_in<D: Drawer>(&self, _: &D, _: Segments) -> Vec<OutlinePath> {
+        vec![OutlinePath::open(vec![self.0.cast_into(), self.1.cast_into()])]
+    }
+}
+macro_rules! impl_outline_infinite_line {
+    ($($line:ident),*) => {
+        $(
+            /// Open, up to the sides of the viewport: its normal is on its left (above a line going right).
+            impl<T> Outline for $line<T, 2>
+            where
+                T: DistanceScalar,
+                float: CastFrom<T>,
+            {
+                type Precision = T::Float;
+                fn outline_in<D: Drawer>(&self, drawer: &D, _: Segments) -> Vec<OutlinePath> {
+                    match drawer.visible_segment(*self, drawer.thickness()) {
+                        Some(segment) => vec![OutlinePath::open(vec![segment.0.cast_into(), segment.1.cast_into()])],
+                        None => Vec::new(),
+                    }
+                }
+            }
+        )*
+    };
+}
+impl_outline_infinite_line!(Line, Ray);
+/// The edges of anything with an [`Outline`]: a rectangle, a circle, an ellipse, a [`Triangle`], any polygon, a segment, a line,
+/// a ray, a trajectory ([`Curve`])... The shape itself isn't changed: this is a line along its edges.
 ///
-/// The line is centered on the edges: half of the thickness is outside of the shape.
+/// [`Self::align`] places the line: centered on the edges by default (half of it outside, like a [`Tickness`]), outside, inside.
+///
+/// ```ignore
+/// // Outside of the circle, 0.05 wide.
+/// DrawOutline::new(Circle2::new(vec2(0., 0.), 1.)).with_thickness(0.05).with_align(1.).draw();
+/// // A thick segment: its radius is half of the line.
+/// DrawOutline::from_tickness(Tickness::new(Segment2::new(a, b), 0.02)).draw();
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawOutline<S: Outline> {
     pub shape: S,
@@ -346,16 +449,33 @@ pub struct DrawOutline<S: Outline> {
     pub color: Option<Color>,
     /// `None` for the current thickness.
     pub thickness: Option<S::Precision>,
+    /// Where the line is across the edges: `0` centered on them, `1` outside (on the side of the normal of an open shape: the
+    /// left of a segment), `-1` inside (the other side), between them a mix.
+    pub align: float,
+    /// The segments of the curves of the shape.
+    pub segments: Segments,
 }
 impl<S: Outline> DrawOutline<S> {
     pub const fn new(shape: S) -> Self {
-        Self { shape, color: None, thickness: None }
+        Self { shape, color: None, thickness: None, align: 0., segments: Segments::Auto }
+    }
+    /// The edges of the value of `tickness`, with a line of twice its radius, centered: like the `tickness` is drawn.
+    pub fn from_tickness(tickness: Tickness<S, S::Precision>) -> Self {
+        let radius = tickness.radius;
+        Self::new(tickness.value).with_thickness(radius + radius)
     }
     pub fn with_color(self, color: impl Into<Option<Color>>) -> Self {
         Self { color: color.into(), ..self }
     }
     pub fn with_thickness(self, thickness: impl Into<Option<S::Precision>>) -> Self {
         Self { thickness: thickness.into(), ..self }
+    }
+    /// `0` centered on the edges, `1` outside, `-1` inside: see [`Self::align`].
+    pub fn with_align(self, align: float) -> Self {
+        Self { align, ..self }
+    }
+    pub fn with_segments(self, segments: impl Into<Segments>) -> Self {
+        Self { segments: segments.into(), ..self }
     }
 }
 impl<D: Drawer, S: Outline> Drawable<D> for DrawOutline<S>
@@ -366,7 +486,9 @@ where
     fn draw_in(&self, drawer: &mut D) {
         let color = drawer.color_mix().apply(self.color.unwrap_or_else(|| drawer.color()));
         let thickness = self.thickness.map_or_else(|| drawer.thickness(), float::cast_from);
-        drawer.stroke_polygon::<Gfloat>(&self.shape.outline(), thickness, color);
+        for path in self.shape.outline_in(drawer, self.segments) {
+            drawer.stroke_path::<Gfloat>(&path.points, path.closed, thickness, self.align, color);
+        }
     }
 }
 

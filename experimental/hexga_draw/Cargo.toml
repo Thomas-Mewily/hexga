@@ -29,21 +29,22 @@ hexga_asset = ["dep:hexga_asset", "dep:hexga_encoding"]
 # `Animation`
 hexga_animation = ["dep:hexga_animation"]
 
-int_are_8_bits = ["hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_time?/int_are_8_bits", "hexga_asset?/int_are_8_bits", "hexga_animation?/int_are_8_bits"]
-int_are_16_bits = ["hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_time?/int_are_16_bits", "hexga_asset?/int_are_16_bits", "hexga_animation?/int_are_16_bits"]
-int_are_32_bits = ["hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_time?/int_are_32_bits", "hexga_asset?/int_are_32_bits", "hexga_animation?/int_are_32_bits"]
-int_are_64_bits = ["hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_time?/int_are_64_bits", "hexga_asset?/int_are_64_bits", "hexga_animation?/int_are_64_bits"]
-int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_time?/int_are_size_bits", "hexga_asset?/int_are_size_bits", "hexga_animation?/int_are_size_bits"]
-float_are_32_bits = ["hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_time?/float_are_32_bits", "hexga_asset?/float_are_32_bits", "hexga_animation?/float_are_32_bits"]
-float_are_64_bits = ["hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_time?/float_are_64_bits", "hexga_asset?/float_are_64_bits", "hexga_animation?/float_are_64_bits"]
-float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_time?/float_are_size_bits", "hexga_asset?/float_are_size_bits", "hexga_animation?/float_are_size_bits"]
+int_are_8_bits = ["hexga_math/int_are_8_bits", "hexga_trajectory/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_time?/int_are_8_bits", "hexga_asset?/int_are_8_bits", "hexga_animation?/int_are_8_bits"]
+int_are_16_bits = ["hexga_math/int_are_16_bits", "hexga_trajectory/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_time?/int_are_16_bits", "hexga_asset?/int_are_16_bits", "hexga_animation?/int_are_16_bits"]
+int_are_32_bits = ["hexga_math/int_are_32_bits", "hexga_trajectory/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_time?/int_are_32_bits", "hexga_asset?/int_are_32_bits", "hexga_animation?/int_are_32_bits"]
+int_are_64_bits = ["hexga_math/int_are_64_bits", "hexga_trajectory/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_time?/int_are_64_bits", "hexga_asset?/int_are_64_bits", "hexga_animation?/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits", "hexga_trajectory/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_time?/int_are_size_bits", "hexga_asset?/int_are_size_bits", "hexga_animation?/int_are_size_bits"]
+float_are_32_bits = ["hexga_math/float_are_32_bits", "hexga_trajectory/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_time?/float_are_32_bits", "hexga_asset?/float_are_32_bits", "hexga_animation?/float_are_32_bits"]
+float_are_64_bits = ["hexga_math/float_are_64_bits", "hexga_trajectory/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_time?/float_are_64_bits", "hexga_asset?/float_are_64_bits", "hexga_animation?/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits", "hexga_trajectory/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_time?/float_are_size_bits", "hexga_asset?/float_are_size_bits", "hexga_animation?/float_are_size_bits"]
 
-serde = ["dep:serde", "hexga_core/serde", "hexga_math/serde", "hexga_image/serde", "hexga_time?/serde", "hexga_asset?/serde", "hexga_encoding?/serde", "hexga_animation?/serde"]
+serde = ["dep:serde", "hexga_core/serde", "hexga_math/serde", "hexga_trajectory/serde", "hexga_image/serde", "hexga_time?/serde", "hexga_asset?/serde", "hexga_encoding?/serde", "hexga_animation?/serde"]
 serde_rc = ["serde/rc", "hexga_core/serde_rc", "hexga_math/serde_rc", "hexga_image/serde_rc", "hexga_time?/serde_rc", "hexga_asset?/serde_rc", "hexga_encoding?/serde_rc", "hexga_animation?/serde_rc"]
 
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
 hexga_math.workspace = true
+hexga_trajectory.workspace = true
 hexga_image.workspace = true
 hexga_time = { workspace = true, optional = true }
 hexga_asset = { workspace = true, optional = true }

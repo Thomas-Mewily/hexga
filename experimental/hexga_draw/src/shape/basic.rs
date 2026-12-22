@@ -50,23 +50,24 @@ impl<F: Float> EllipseRadius<F> for Vector2<F> {
     }
 }
 
-/// A filled ellipse, made of `segments` triangles, in the current color. A texture is stretched on its bounding box, see [`Textured`].
+/// A filled ellipse, made of triangles (see [`Segments`]: chosen from its size on the screen by default), in the current color. A texture is stretched on its bounding box, see [`Textured`].
 ///
 /// `R` is the radius (see [`EllipseRadius`]): a vector for an ellipse, the same for both axes for a [`DrawCircle`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawEllipse<F: Float = float, R = Vector2<F>> {
     /// The center and the radius.
     pub ellipse: Tickness<Vector2<F>, R>,
-    /// The number of triangles. At least 3.
-    pub segments: usize, // Todo: a policy depending on the radius / the size on the screen ?
+    /// The number of triangles (at least 3). By default, chosen from its size on the screen.
+    pub segments: Segments,
 }
 
-/// A filled circle, made of `segments` triangles: a [`DrawEllipse`] with the same radius on both axes.
+/// A filled circle, made of triangles (see [`Segments`]): a [`DrawEllipse`] with the same radius on both axes.
 ///
 /// In normalized device coordinates, a circle is stretched like the viewport: use a [`DrawEllipse`] to correct it.
 pub type DrawCircle<F = float> = DrawEllipse<F, F>;
 
 impl<F: Float, R> DrawEllipse<F, R> {
+    /// The segments of an ellipse without a drawer to choose them.
     pub const DEFAULT_SEGMENTS: usize = 32;
 
     pub fn new(center: Vector2<F>, radius: R) -> Self {
@@ -74,10 +75,11 @@ impl<F: Float, R> DrawEllipse<F, R> {
     }
     /// From an [`Ellipse`] or a [`Circle`].
     pub fn from_ellipse(ellipse: Tickness<Vector2<F>, R>) -> Self {
-        Self { ellipse, segments: Self::DEFAULT_SEGMENTS }
+        Self { ellipse, segments: Segments::Auto }
     }
-    pub fn with_segments(self, segments: usize) -> Self {
-        Self { segments, ..self }
+    /// A number of triangles (`with_segments(6)`), or [`Segments::Auto`].
+    pub fn with_segments(self, segments: impl Into<Segments>) -> Self {
+        Self { segments: segments.into(), ..self }
     }
 }
 /// A circle as an ellipse.
@@ -105,9 +107,9 @@ where
     Gfloat: CastFrom<F>,
 {
     fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
-        let segments = Ord::max(self.segments, 3);
         let color = renderer.mixed_color().cast_into();
         let (center, radius): (GVec2, GVec2) = (self.ellipse.value.cast_into(), self.ellipse.radius.radius_xy().cast_into());
+        let segments = self.segments.for_arc(renderer, Gfloat::max(radius.x.abs(), radius.y.abs()) as float, std::f64::consts::TAU as float, 3);
         let vertex = |pos: GVec2| {
             // From the top left corner of the bounding box.
             let local = |offset: Gfloat, radius: Gfloat| if radius == 0. { 0.5 } else { offset / radius / 2. + 0.5 };

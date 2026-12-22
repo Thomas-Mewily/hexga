@@ -3,6 +3,7 @@ use hexga_core::prelude::*;
 use hexga_core::{stack_extension, utils::ScopeWith};
 use hexga_image::prelude::*;
 use hexga_math::prelude::*;
+use hexga_trajectory::prelude::*;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
@@ -62,6 +63,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTexture, DrawTextures, DrawTriangle, DrawWith, Textured,
+        Curve, DrawAlong, DrawOn, DrawTextAlong, DrawTextInRect, OutlinePath, Segments, Spread,
         state::style::prelude::*, geometry::typedef::*, geometry::vertex::prelude::*, state::viewport::prelude::*, state::scissor::prelude::*, ui::prelude::*,
     };
     #[cfg(feature = "hexga_time")]
@@ -70,7 +72,7 @@ pub mod prelude {
 
 pub mod traits {
     pub use super::{
-        DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawPolygonExt, DrawQuadExt, DrawShape, DrawStack, DrawState, DrawTriangleExt, Drawable, DrawableInRect, Drawer, DrawerCore, DrawerGet, DrawerSet, DrawerMesh, DrawerStack, DrawerState, IntoDrawTexture, TexturedMeshExtend, Outline,
+        DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawPolygonExt, DrawQuadExt, DrawShape, DrawStack, DrawState, DrawTriangleExt, Drawable, DrawableInRect, Drawer, DrawerCore, DrawerGet, DrawerSet, DrawerMesh, DrawerStack, DrawerState, IntoDrawTexture, TexturedMeshExtend, Outline, PixelsPerUnitExt,
         StackState,
         geometry::mesh::{MeshExtend, MeshExtendTriangle},
         state::style::traits::*, state::viewport::traits::*, state::scissor::traits::*, ui::traits::*, text::traits::*,

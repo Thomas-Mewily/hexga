@@ -1,0 +1,383 @@
+//! Drawing along a trajectory ([`ITrajectory`]): its line ([`Curve`], with [`DrawOutline`]), any shape on its points
+//! ([`DrawOn`]), a texture bent along it ([`DrawAlong`]).
+use super::*;
+
+/// Where the copies of a [`DrawOn`] are along its trajectory.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
+pub enum Spread {
+    /// One, at this distance from the start (the laps after the first one included).
+    At(float),
+    /// That many, the same distance between them on a lap: at its start and at its end if it is open, and its end left out if it
+    /// is closed (it is its start).
+    Count(usize),
+    /// One every this distance on a lap, from its start.
+    Every(float),
+    /// Side by side on a lap, each one as long as the size of the shape (its `x`): as many as fit, the gap between them
+    /// shared out so they cover the lap.
+    #[default]
+    Fit,
+}
+
+/// Any shape drawn on points of a trajectory: a circle, a texture, a text... It is drawn around its origin, which is moved on
+/// the trajectory, its `x` turned along the tangent there and its `y` along the normal.
+///
+/// Where it is from that point: [`Self::align`] times half its [`Self::size`] (`(0, 0)` centered on it, `(0, 1)` on it on the
+/// side of the normal, `(-1, 0)` before it...). How many there are: [`Self::spread`].
+///
+/// Each one is drawn with its own matrix (pushed then popped): a draw call each. To bend a texture with the trajectory, see
+/// [`DrawAlong`].
+///
+/// ```ignore
+/// // A circle every 0.1 along the curve.
+/// DrawOn::new(&trajectory, Circle::new(Vec2::ZERO, 0.02)).with_spread(Spread::Every(0.1)).draw();
+/// // Rocks side by side, on the curve.
+/// let rock = Rect2::new_centered(Vec2::ZERO, vec2(0.1, 0.1)).with_texture(&rock);
+/// DrawOn::new(&trajectory, rock).with_size(vec2(0.1, 0.1)).with_align(vec2(0., 1.)).draw();
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawOn<P, S> {
+    pub trajectory: P,
+    /// Drawn around its origin.
+    pub shape: S,
+    pub spread: Spread,
+    /// Added to the distance of each copy. On a closed trajectory ([`ITrajectory::is_lap_closed`]), they go around (to make them move along it); on an open
+    /// one, the ones past its ends aren't drawn.
+    pub offset: float,
+    /// The size of the shape, around its origin: [`Self::align`] moves it by half of it, and [`Spread::Fit`] puts them side by
+    /// side.
+    pub size: Vec2,
+    /// Where the shape is from its point, times half [`Self::size`]: `x` along the tangent (`1` after it), `y` along the normal
+    /// (`1` on the side of the normal, `-1` on the other side).
+    pub align: Vec2,
+    /// How it turns with the trajectory: `1` its `x` along the tangent, `0` not turned (its `y` up), between them a part of the
+    /// angle.
+    pub turn: float,
+}
+
+impl<P, S> DrawOn<P, S> {
+    /// Side by side on `trajectory` ([`Spread::Fit`], so give it a [`Self::size`]), turned with it, centered on it.
+    pub const fn new(trajectory: P, shape: S) -> Self {
+        Self { trajectory, shape, spread: Spread::Fit, offset: 0., size: Vec2::ZERO, align: Vec2::ZERO, turn: 1. }
+    }
+    /// One, at `distance` from the start.
+    pub fn at(trajectory: P, shape: S, distance: float) -> Self {
+        Self::new(trajectory, shape).with_spread(Spread::At(distance))
+    }
+    pub fn with_spread(self, spread: Spread) -> Self {
+        Self { spread, ..self }
+    }
+    /// That many on a lap: see [`Spread::Count`].
+    pub fn with_count(self, count: usize) -> Self {
+        self.with_spread(Spread::Count(count))
+    }
+    /// One every `spacing` on a lap: see [`Spread::Every`].
+    pub fn with_every(self, spacing: float) -> Self {
+        self.with_spread(Spread::Every(spacing))
+    }
+    pub fn with_offset(self, offset: float) -> Self {
+        Self { offset, ..self }
+    }
+    pub fn with_size(self, size: Vec2) -> Self {
+        Self { size, ..self }
+    }
+    /// `(0, 0)` centered on its point, `(0, 1)` on it on the side of the normal: see [`Self::align`].
+    pub fn with_align(self, align: Vec2) -> Self {
+        Self { align, ..self }
+    }
+    /// `1` turned with the trajectory, `0` not turned: see [`Self::turn`].
+    pub fn with_turn(self, turn: float) -> Self {
+        Self { turn, ..self }
+    }
+    pub fn with_shape<S2>(self, shape: S2) -> DrawOn<P, S2> {
+        let Self { trajectory, shape: _, spread, offset, size, align, turn } = self;
+        DrawOn { trajectory, shape, spread, offset, size, align, turn }
+    }
+}
+
+impl<P: ITrajectory<float, 2>, S> DrawOn<P, S> {
+    /// Calls `f` with the distance of each copy, from the start of the trajectory.
+    pub fn for_each_distance(&self, mut f: impl FnMut(float)) {
+        let lap = self.trajectory.lap_length();
+        let closed = self.trajectory.is_lap_closed();
+        let place = |distance: float| -> Option<float> {
+            let distance = distance + self.offset;
+            if lap <= 0. {
+                None
+            } else if closed {
+                Some(distance.rem_euclid(lap))
+            } else {
+                let margin = lap * 1e-5;
+                (distance >= -margin && distance <= lap + margin).then(|| distance.clamp(0., lap))
+            }
+        };
+        match self.spread {
+            // Around a closed lap: the same point.
+            Spread::At(distance) => f(if closed && lap > 0. { (distance + self.offset).rem_euclid(lap) } else { distance + self.offset }),
+            Spread::Count(0) => {}
+            Spread::Count(count) => {
+                let gaps = if closed || count == 1 { count } else { count - 1 };
+                for i in 0..count {
+                    place(lap * i as float / gaps as float).map(&mut f);
+                }
+            }
+            Spread::Every(spacing) => {
+                if spacing <= 0. || lap <= 0. {
+                    return;
+                }
+                let ratio = lap / spacing;
+                // On a closed one, the last one isn't on the first one.
+                let count = if closed { (ratio - 1e-4).ceil() as usize } else { (ratio + 1e-4).floor() as usize + 1 };
+                for i in 0..count {
+                    place(spacing * i as float).map(&mut f);
+                }
+            }
+            Spread::Fit => {
+                if self.size.x <= 0. || lap <= 0. {
+                    return;
+                }
+                let count = Ord::max((lap / self.size.x).round() as usize, 1);
+                let each = lap / count as float;
+                for i in 0..count {
+                    place(each * (i as float + 0.5)).map(&mut f);
+                }
+            }
+        }
+    }
+
+    /// The matrix that moves the origin of the shape to where it is drawn at `distance` (multiplied with the current one).
+    pub fn matrix_at(&self, distance: float) -> Mat4 {
+        let sample = self.trajectory.sample(distance);
+        let angle = if sample.tangent == Vec2::ZERO { 0.0.radian() } else { sample.angle() * self.turn };
+        let (sin, cos) = angle.sin_cos();
+        let (x, y) = (vec2(cos, sin), vec2(-sin, cos));
+        let offset = self.align * self.size / 2.;
+        let pos = sample.pos + x * offset.x + y * offset.y;
+        let mut matrix = Mat4::IDENTITY;
+        matrix[0][0] = x.x;
+        matrix[0][1] = x.y;
+        matrix[1][0] = y.x;
+        matrix[1][1] = y.y;
+        matrix[3][0] = pos.x;
+        matrix[3][1] = pos.y;
+        matrix
+    }
+}
+
+impl<D: Drawer, P: ITrajectory<float, 2>, S: Drawable<D>> Drawable<D> for DrawOn<P, S> {
+    type Output = ();
+    fn draw_in(&self, drawer: &mut D) {
+        self.for_each_distance(|distance| {
+            let matrix = drawer.matrix() * self.matrix_at(distance);
+            drawer.push_matrix(matrix);
+            self.shape.draw_in(drawer);
+            drawer.pop_matrix();
+        });
+    }
+}
+
+/// A trajectory as a line: its [`Outline`], cut at its jumps. Drawn with [`DrawOutline`] (its thickness, its color, its
+/// [`DrawOutline::align`]: `1` on the side of its normal).
+///
+/// ```ignore
+/// DrawOutline::new(Curve::new(&trajectory)).with_thickness(0.02).draw();
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Curve<P> {
+    pub trajectory: P,
+    /// The part drawn, from the start of a lap. `None`: a lap.
+    pub range: Option<(float, float)>,
+}
+impl<P> Curve<P> {
+    pub const fn new(trajectory: P) -> Self {
+        Self { trajectory, range: None }
+    }
+    /// Only from `from` to `to`, from the start of a lap.
+    pub fn with_range(self, from: float, to: float) -> Self {
+        Self { range: Some((from, to)), ..self }
+    }
+}
+
+impl<P: ITrajectory<float, 2>> Outline for Curve<P> {
+    type Precision = float;
+    /// With [`Segments::Auto`], a point every 4 pixels of its length on the screen.
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath> {
+        let lap = self.trajectory.lap_length();
+        let (from, to) = self.range.unwrap_or((0., lap));
+        let (from, to) = (from.clamp(0., lap), to.clamp(0., lap));
+        let length = to - from;
+        if length <= 0. {
+            return Vec::new();
+        }
+        let step = length / segments.for_length(drawer, length, 4., 1) as float;
+        // Just before a jump: at the jump, the trajectory is already somewhere else.
+        let before_jump = float::max(length * 1e-5, 1e-6);
+        let mut paths = Vec::new();
+        let mut start = from;
+        loop {
+            let jump = self.trajectory.next_jump(start).filter(|jump| *jump < to);
+            let end = jump.unwrap_or(to);
+            let count = Ord::max(((end - start) / step).ceil() as usize, 1);
+            let points = (0..=count)
+                .map(|i| {
+                    let distance = start + (end - start) * i as float / count as float;
+                    let distance = if i == count && jump.is_some() { distance - before_jump } else { distance };
+                    self.trajectory.lap_sample(distance).pos.cast_into()
+                })
+                .collect();
+            paths.push(OutlinePath::open(points));
+            match jump {
+                Some(jump) => start = jump,
+                None => break,
+            }
+        }
+        // A whole lap that ends where it starts: closed.
+        if let [path] = &mut paths[..] {
+            let (first, last) = (path.points[0], path.points[path.points.len() - 1]);
+            if self.range.is_none() && path.points.len() > 3 && (first - last).length() <= (step * 1e-3) as Gfloat {
+                path.points.pop();
+                path.closed = true;
+            }
+        }
+        paths
+    }
+}
+
+/// A texture bent along a trajectory (or a quad in the current color): its length along it, its height across it.
+///
+/// Its points are on the trajectory from `distance - size.x / 2` to `distance + size.x / 2`, each one going across along the
+/// normal of the trajectory there (see [`Self::bend`]). So it is a deformed quad, cut in [`Self::splits`] parts.
+///
+/// ```ignore
+/// // A rock rolling on a curve.
+/// DrawAlong::new(&trajectory, distance, vec2(0.2, 0.2)).with_align(1.).with_texture(&rock).draw();
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawAlong<P> {
+    pub trajectory: P,
+    /// Where its middle is, from the start of the trajectory.
+    pub distance: float,
+    /// Its length along the trajectory (`x`), and its height across it (`y`).
+    pub size: Vec2,
+    /// How many times it is cut along its length. `Count(0)`: one quad, its 4 corners on the trajectory (its sides straight).
+    /// By default, from its length on the screen.
+    pub splits: Segments,
+    /// How its sides follow the trajectory: `1` along its normal (bent with it), `0` straight up (the `y` axis, the one of the
+    /// texture), between them a mix.
+    pub bend: float,
+    /// Where it is across the trajectory: `0` centered on it, `1` on it (its bottom on the trajectory, on the side of the normal),
+    /// `-1` under it (its top on the trajectory).
+    pub align: float,
+}
+
+impl<P> DrawAlong<P> {
+    /// Its middle at `distance` along `trajectory`, bent with it, centered on it.
+    pub const fn new(trajectory: P, distance: float, size: Vec2) -> Self {
+        Self { trajectory, distance, size, splits: Segments::Auto, bend: 1., align: 0. }
+    }
+    /// How many times it is cut along its length (`0`: one quad), or [`Segments::Auto`].
+    pub fn with_splits(self, splits: impl Into<Segments>) -> Self {
+        Self { splits: splits.into(), ..self }
+    }
+    /// `1` its sides along the normal of the trajectory, `0` straight up: see [`Self::bend`].
+    pub fn with_bend(self, bend: float) -> Self {
+        Self { bend, ..self }
+    }
+    /// `0` centered on the trajectory, `1` on it, `-1` under it: see [`Self::align`].
+    pub fn with_align(self, align: float) -> Self {
+        Self { align, ..self }
+    }
+    pub fn with_distance(self, distance: float) -> Self {
+        Self { distance, ..self }
+    }
+}
+
+impl<D: Drawer, P: ITrajectory<float, 2>> Drawable<D> for DrawAlong<P> {
+    type Output = ();
+    fn draw_in(&self, drawer: &mut D) {
+        self.draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], drawer);
+    }
+}
+
+/// The texture goes from its left (the start of the part of the trajectory) to its right, from its bottom (`-align`) to its top.
+impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
+    /// With [`Segments::Auto`], a cut every 8 pixels of its length on the screen.
+    fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
+        let quads = self.splits.for_length(renderer, self.size.x, 8., 0) + 1;
+        let color = renderer.mixed_color().cast_into();
+        let (bottom, top) = (self.size.y * (self.align - 1.) / 2., self.size.y * (self.align + 1.) / 2.);
+        let up = vec2(0., 1.);
+
+        let mut vertices = Vec::with_capacity((quads + 1) * 2);
+        for i in 0..=quads {
+            let coef = i as float / quads as float;
+            let sample = self.trajectory.sample(self.distance + self.size.x * (coef - 0.5));
+            let across = (up + (sample.normal() - up) * self.bend).normalized_euclid();
+            let across = if across == Vec2::ZERO { up } else { across };
+            for (offset, v) in [(bottom, 1.), (top, 0.)] {
+                let pos: GVec2 = (sample.pos + across * offset).cast_into();
+                vertices.push(Vertex { pos: pos.with_z(0.), color, uv: std::array::from_fn(|t| textures[t].uv_of(UV::new(coef as Gfloat, v))) });
+            }
+        }
+        // Counterclockwise, even where the trajectory turns back: the other side isn't visible.
+        let counterclockwise = |[a, b, c]: [VertexIndex; 3]| {
+            let pos = |i: VertexIndex| vertices[i as usize].pos;
+            let (a, b, c) = (pos(a), pos(b), pos(c));
+            (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) >= 0.
+        };
+        let mut indices = Vec::with_capacity(quads * 6);
+        for i in 0..quads as VertexIndex {
+            let (low, high, next_low, next_high) = (i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+            for triangle in [[low, next_low, next_high], [low, next_high, high]] {
+                let [a, b, c] = triangle;
+                indices.extend(if counterclockwise(triangle) { [a, b, c] } else { [a, c, b] });
+            }
+        }
+        renderer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &indices);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn distances<P: ITrajectory<float, 2>>(on: DrawOn<P, ()>) -> Vec<float> {
+        let mut distances = Vec::new();
+        on.for_each_distance(|distance| distances.push((distance * 1000.).round() / 1000.));
+        distances
+    }
+
+    #[test]
+    fn spread_on_an_open_trajectory_includes_its_ends() {
+        let segment = Segment::new(vec2(0., 0.), vec2(4., 0.));
+        assert_eq!(distances(DrawOn::new(segment, ()).with_count(3)), [0., 2., 4.]);
+        assert_eq!(distances(DrawOn::new(segment, ()).with_every(1.5)), [0., 1.5, 3.]);
+        assert_eq!(distances(DrawOn::new(segment, ()).with_size(vec2(1., 1.))), [0.5, 1.5, 2.5, 3.5]);
+        // Past its ends: not drawn.
+        assert_eq!(distances(DrawOn::new(segment, ()).with_count(3).with_offset(1.)), [1., 3.]);
+    }
+
+    #[test]
+    fn spread_on_a_closed_lap_goes_around() {
+        let square = Rect2::new(vec2(0., 0.), vec2(1., 1.));
+        // Its end is its start: left out.
+        assert_eq!(distances(DrawOn::new(square, ()).with_count(4)), [0., 1., 2., 3.]);
+        assert_eq!(distances(DrawOn::new(square, ()).with_every(1.)), [0., 1., 2., 3.]);
+        assert_eq!(distances(DrawOn::new(square, ()).with_count(4).with_offset(3.5)), [3.5, 0.5, 1.5, 2.5]);
+        assert_eq!(distances(DrawOn::at(square, (), -1.)), [3.]);
+    }
+
+    #[test]
+    fn a_shape_on_a_point_is_turned_and_aligned() {
+        // Going up: `x` along the tangent (up), `y` along the normal (left).
+        let segment = Segment::new(vec2(1., 0.), vec2(1., 2.));
+        let on = DrawOn::at(segment, (), 1.).with_size(vec2(0.5, 0.5)).with_align(vec2(0., 1.));
+        let origin = on.matrix_at(1.) * vec4(0., 0., 0., 1.);
+        assert!((vec2(origin.x, origin.y) - vec2(0.75, 1.)).length() < 1e-5);
+        let x = on.matrix_at(1.) * vec4(1., 0., 0., 0.);
+        assert!((vec2(x.x, x.y) - vec2(0., 1.)).length() < 1e-5);
+        // Not turned: its `x` stays along `x`.
+        let x = on.with_turn(0.).matrix_at(1.) * vec4(1., 0., 0., 0.);
+        assert!((vec2(x.x, x.y) - vec2(1., 0.)).length() < 1e-5);
+    }
+}

@@ -59,6 +59,81 @@ pub trait IteratorStep {
     {
         self.step_with(Self::Step::ONE)
     }
+
+    /// Goes back and forth: at an end, the rest of the step goes the other way (see [`PingPong`]).
+    fn ping_pong(self) -> PingPong<Self>
+    where
+        Self: Sized,
+    {
+        PingPong::new(self)
+    }
+}
+
+/// An [`IteratorStep`] that goes back and forth between the ends of another one: when a step goes past an end, the rest of it
+/// goes the other way, and so do the next steps. A positive step goes forward, then backward after an end.
+///
+/// The iterator goes as far as it can and gives back the step it didn't use, or refuses a step at an end ([`None`]): either
+/// way, the rest of the step goes the other way (like the walk of a trajectory).
+///
+/// ```ignore
+/// // 0, 1, 2, 3, 2, 1, 0, 1...
+/// let mut cursor = trajectory.iter_step().ping_pong();
+/// cursor.next_step(1.);
+/// ```
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct PingPong<I> {
+    pub iter: I,
+    /// Going back: the steps are given to the iterator negated.
+    pub backward: bool,
+}
+impl<I> PingPong<I> {
+    /// The most ends a step turns back at: for a step much longer than the iterator, or an iterator almost without length.
+    pub const MAX_BOUNCES: usize = 1024;
+
+    pub const fn new(iter: I) -> Self {
+        Self { iter, backward: false }
+    }
+    pub fn into_inner(self) -> I {
+        self.iter
+    }
+}
+impl<I> IteratorStep for PingPong<I>
+where
+    I: IteratorStep,
+    I::Step: Zero + Copy + PartialEq + Neg<Output = I::Step>,
+{
+    type Step = I::Step;
+    type Item = I::Item;
+    /// The step given back is not zero only when the iterator can't move (no length), or after [`Self::MAX_BOUNCES`]. [`None`]
+    /// when the iterator refuses the step both ways.
+    fn next_step(&mut self, step: Self::Step) -> Option<(Self::Item, Self::Step)> {
+        let oriented = |backward: bool, step: I::Step| if backward { -step } else { step };
+        let mut rest = step;
+        // The last try used nothing (on an end): the other way is tried once.
+        let mut stuck = false;
+        let mut last = None;
+        for _ in 0..Self::MAX_BOUNCES {
+            match self.iter.next_step(oriented(self.backward, rest)) {
+                Some((item, unused)) if unused.is_zero() => return Some((item, unused)),
+                Some((item, unused)) => {
+                    let unused = oriented(self.backward, unused);
+                    let moved = unused != rest;
+                    last = Some((item, unused));
+                    rest = unused;
+                    if !moved && stuck {
+                        return last;
+                    }
+                    stuck = !moved;
+                }
+                // Refused: on an end.
+                None if stuck => return last,
+                None => stuck = true,
+            }
+            self.backward = !self.backward;
+        }
+        last
+    }
 }
 
 impl<I> IteratorStep for &mut I

@@ -1,0 +1,12 @@
+# hexga_trajectory
+
+Trajectories, in any dimension, generic over the float.
+
+- [`ITrajectory`]: anything that can be gone along: its length, the point and the direction at a distance (or a coef), the
+  closest point to another one, where it jumps, how many laps. Everything is computed when it is asked: a circle, a segment,
+  a rectangle, the lines of a text in a rectangle ([`RectLines`]) are trajectories without storing anything.
+- [`Trajectory`]: points to reach, and how to go from one to the next ([`TrajectoryInterpolation`]: in a straight line, axis by
+  axis, along a smooth spline...). A point can jump somewhere else once reached, and the trajectory can be closed, gone along
+  several times, or forever ([`Laps`]).
+- [`TrajectoryCursor`]: a place on a trajectory (given to each of its methods): to move along it, toward a point...
+  [`TrajectoryWalk`] is the same with the trajectory, an `IteratorStep` (see `ping_pong` to go back and forth).

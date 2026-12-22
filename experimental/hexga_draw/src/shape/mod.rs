@@ -11,6 +11,12 @@ pub use math_shape::*;
 mod texture;
 pub use texture::*;
 
+mod segments;
+pub use segments::*;
+
+mod along;
+pub use along::*;
+
 #[cfg(feature = "hexga_time")]
 mod dashed;
 #[cfg(feature = "hexga_time")]

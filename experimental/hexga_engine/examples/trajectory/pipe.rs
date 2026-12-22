@@ -1,0 +1,62 @@
+//! A pipe along a curve: the 3 parts of `asset/pipe.png` (its start, its middle, its end, 32 x 32 pixels each) bent along it
+//! with [`DrawAlong`].
+//!
+//! - The start and the end are drawn once, the middle as many times as it fits between them (stretched a bit, so they
+//!   join).
+//! - Drag the white points with the mouse to change the curve (a Catmull-Rom curve through them).
+//! - Below, the same pipe with one deformed quad for each part (`Count(0)`): straight parts, the joins on the curve.
+//!
+//! Run with `cargo run -p hexga_engine --example pipe`
+use hexga_engine::prelude::*;
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+/// The height of the pipe: each part is as long as high (its pixels are square).
+const THICKNESS: float = 0.16;
+
+#[hexga_engine::main]
+async fn main() {
+    wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
+    let pipe = Texture::load("experimental/hexga_engine/asset/pipe").expect("failed to read the pipe");
+    let part = |i: float| TextureRegion::new(pipe.clone_handle(), Rect2::new(vec2(i * 32., 0.), vec2(32., 32.)));
+    let parts = [part(0.), part(1.), part(2.)];
+    let mut curve = Trajectory::from_points([vec2(-1.5, 0.1), vec2(-0.9, 0.7), vec2(-0.1, 0.2), vec2(0.6, 0.75), vec2(1.4, 0.3)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
+    let mut low = Trajectory::from_points(curve.points().iter().map(|p| p.pos - vec2(0., 1.))).with_interpolation(TrajectoryInterpolation::CatmullRom);
+    let mut dragged: Option<usize> = None;
+
+    loop {
+        AppLoop.next_frame().await;
+        Draw.clear_target(Color::rgb(0.06, 0.07, 0.1));
+        let _focus = Draw.focus(WORLD);
+
+        // Dragging the closest point.
+        let mouse = Input.mouse_pos_world();
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = curve.points().iter().position(|p| (p.pos - mouse).length() < 0.08);
+        }
+        if !Input.is_down(MouseButton::Left) {
+            dragged = None;
+        }
+        if let Some(i) = dragged {
+            curve.points_mut()[i].pos = mouse;
+            low.points_mut()[i].pos = mouse - vec2(0., 1.);
+        }
+
+        for (trajectory, splits) in [(&curve, Segments::Auto), (&low, Segments::Count(0))] {
+            // The start, the middles, the end: their lengths.
+            let length = trajectory.lap_length();
+            let middles = float::max(((length - 2. * THICKNESS) / THICKNESS).round(), 0.) as usize;
+            let each = length / (middles + 2) as float;
+            for i in 0..middles + 2 {
+                let region = if i == 0 { &parts[0] } else if i == middles + 1 { &parts[2] } else { &parts[1] };
+                let middle = each * (i as float + 0.5);
+                DrawAlong::new(trajectory, middle, vec2(each, THICKNESS)).with_splits(splits).with_texture(region).with(Sampler::NEAREST).draw();
+            }
+            DrawOutline::new(Curve::new(trajectory)).with_thickness(0.004).with_color(Color::rgba(1., 1., 1., 0.4)).draw();
+        }
+        for (i, p) in curve.points().iter().enumerate() {
+            DrawCircle::new(p.pos, 0.025).with_color(if dragged == Some(i) { Color::YELLOW } else { Color::WHITE }).draw();
+        }
+        DrawText::new("drag the white points", vec2(WORLD.pos.x + 0.08, 0.9), 0.045).with_color(Color::GRAY).draw();
+    }
+}

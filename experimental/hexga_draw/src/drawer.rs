@@ -9,6 +9,12 @@ use super::*;
 pub trait Drawer<F: Float = float>: DrawerCore<F> + DrawerStack<F> {
     /// Adds `mesh` to the current frame. Clone its handle to draw it again later.
     fn draw_mesh(&mut self, mesh: Self::Mesh) -> &mut Self;
+
+    /// How detailed the curves are with [`Segments::Auto`]: `1` by default. Lower, they have fewer segments (the engine lowers
+    /// it when the frames take too long, and raises it back).
+    fn detail(&self) -> float {
+        1.
+    }
 }
 
 /// What takes the geometry of a [`Drawer`]: with or without its own textures.

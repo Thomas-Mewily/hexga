@@ -55,6 +55,13 @@ impl Draw {
         f(self)
     }
 
+    /// How detailed the curves drawn with [`Segments::Auto`] are (circles, ellipses, trajectories...): `Some` a fixed one (`1`
+    /// the default one, lower fewer segments), `None` chosen by the engine (the default): lowered while the frames take more than
+    /// 80% of the time between two frames of the screen, raised back after. See [`Drawer::detail`].
+    pub fn set_detail(&mut self, detail: Option<float>) {
+        Self::with(|g| g.set_detail(detail))
+    }
+
     /// Runs `f` with the graphics: the ones of the running [`Self::batch`], else locked for the call.
     pub(crate) fn with<O>(f: impl FnOnce(&mut Graphics) -> O) -> O {
         BATCH.with_borrow_mut(|batch| match batch {
@@ -103,6 +110,12 @@ impl Drawer for Draw {
             g.draw_mesh(mesh);
         });
         self
+    }
+    /// Chosen by the engine from the time of the frames, to keep them under 80% of the frame budget: see
+    /// [`Draw::set_detail`].
+    #[inline]
+    fn detail(&self) -> float {
+        Self::with(|g| g.detail())
     }
 }
 impl DrawerText for Draw {

@@ -1,0 +1,40 @@
+[package]
+name = "hexga_trajectory"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+keywords = ["trajectory", "curve", "spline", "path", "interpolation"]
+description = "Trajectories: points to reach and how to go from one to the next (lines, axis by axis, splines), with jumps and laps, in any dimension"
+categories = ["mathematics", "game-development"]
+
+[features]
+default = [
+    "serde",
+    "int_are_32_bits", "float_are_32_bits"
+]
+
+int_are_8_bits    = ["hexga_math/int_are_8_bits"]
+int_are_16_bits   = ["hexga_math/int_are_16_bits"]
+int_are_32_bits   = ["hexga_math/int_are_32_bits"]
+int_are_64_bits   = ["hexga_math/int_are_64_bits"]
+int_are_size_bits = ["hexga_math/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_math/float_are_32_bits"]
+float_are_64_bits   = ["hexga_math/float_are_64_bits"]
+float_are_size_bits = ["hexga_math/float_are_size_bits"]
+
+serde = ["dep:serde", "hexga_math/serde"]
+
+[dependencies]
+hexga_core = { workspace = true, features = ["std"] }
+hexga_math.workspace = true
+
+serde = { version = "1.0.0", features = ["derive"], optional = true }
+
+[dev-dependencies]
+ron = "0.12.2"

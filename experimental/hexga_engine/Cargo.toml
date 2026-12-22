@@ -279,6 +279,46 @@ path = "examples/text/sdf_font.rs"
 required-features = ["font_sdf"]
 
 [[example]]
+name = "font_file"
+path = "examples/text/font_file.rs"
+
+[[example]]
+name = "trajectory_interpolation"
+path = "examples/trajectory/interpolation.rs"
+
+[[example]]
+name = "trajectory_cursor"
+path = "examples/trajectory/cursor.rs"
+
+[[example]]
+name = "text_along"
+path = "examples/trajectory/text_along.rs"
+
+[[example]]
+name = "rock_along"
+path = "examples/trajectory/rock_along.rs"
+
+[[example]]
+name = "pipe"
+path = "examples/trajectory/pipe.rs"
+
+[[example]]
+name = "outline_align"
+path = "examples/trajectory/outline_align.rs"
+
+[[example]]
+name = "outline_lines"
+path = "examples/trajectory/outline_lines.rs"
+
+[[example]]
+name = "segments"
+path = "examples/trajectory/segments.rs"
+
+[[example]]
+name = "draw_on"
+path = "examples/trajectory/draw_on.rs"
+
+[[example]]
 name = "shapes"
 path = "examples/rendering/shapes.rs"
 

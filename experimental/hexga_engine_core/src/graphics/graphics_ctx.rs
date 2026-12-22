@@ -17,6 +17,11 @@ pub struct Graphics {
     /// The depth of the window, and its size: kept while the surface has the same size.
     depth: Option<(Vec2i, GpuTexture)>,
 
+    /// How detailed the curves are (see [`Drawer::detail`]): chosen from the time of the frames, see [`Graphics::adapt_detail`].
+    detail: float,
+    /// The detail set by [`Graphics::set_detail`]: `None`, chosen by the engine.
+    fixed_detail: Option<float>,
+
     /// See [`Graphics::capture_next_frame`].
     capture: FrameCapture,
 }
@@ -46,7 +51,43 @@ impl Graphics {
             render: GpuRender::new(),
             depth: None,
             capture: FrameCapture::None,
+            detail: 1.,
+            fixed_detail: None,
         }
+    }
+
+    /// The lowest detail [`Self::adapt_detail`] gives: the curves are still smooth (a segment is at most a pixel away from
+    /// the true curve).
+    pub const MIN_DETAIL: float = 0.25;
+    /// The part of the frame budget the work of a frame aims at: [`Self::adapt_detail`] lowers the detail above it.
+    pub const DETAIL_BUDGET: float = 0.8;
+
+    /// How detailed the curves are with [`Segments::Auto`]: `Some` a fixed one (`1` by default for a drawer), `None` chosen
+    /// by the engine from the time of the frames (see [`Self::adapt_detail`]).
+    pub fn set_detail(&mut self, detail: Option<float>) {
+        self.fixed_detail = detail;
+        self.detail = detail.unwrap_or(1.);
+    }
+
+    /// Changes the detail chosen by the engine after a frame whose work took `work`, the screen showing a frame every `budget`:
+    /// lowered while the work takes more than [`Self::DETAIL_BUDGET`] of it, raised back (up to `1`) when it is well under it.
+    /// A frame much longer than the budget (a loading, a shader compiled...) isn't from the detail: it changes nothing.
+    pub fn adapt_detail(&mut self, work: Time, budget: Time) {
+        if self.fixed_detail.is_some() || budget.secs() <= 0. {
+            return;
+        }
+        let load = work.secs() / budget.secs();
+        if !load.is_finite() || load > 3. {
+            return;
+        }
+        let detail = if load > Self::DETAIL_BUDGET {
+            self.detail * 0.95
+        } else if load < Self::DETAIL_BUDGET * 0.7 {
+            self.detail * 1.02
+        } else {
+            self.detail
+        };
+        self.detail = detail.clamp(Self::MIN_DETAIL, 1.);
     }
 
     /// Reads back the next frame presented by [`Self::end_draw`], to get it with [`Self::take_captured_frame`].
@@ -294,6 +335,11 @@ impl Drawer for Graphics {
     fn draw_mesh(&mut self, mesh: GMesh) -> &mut Self {
         self.immediate.draw_mesh(mesh);
         self
+    }
+    /// Chosen by the engine from the time of the frames, see [`Graphics::adapt_detail`] and [`Graphics::set_detail`].
+    #[inline]
+    fn detail(&self) -> float {
+        self.detail
     }
 }
 impl DrawerText for Graphics {
