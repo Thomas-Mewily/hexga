@@ -7,7 +7,8 @@ use super::*;
 pub struct TrajectoryPoint<T = float, const N: usize = 2> {
     pub pos: Vector<T, N>,
     /// Once reached, the trajectory goes on from there: a jump, without length. `None`: from the point itself.
-    #[cfg_attr(feature = "serde", serde(default))]
+    /// Its own default: no bound on `T` to read it.
+    #[cfg_attr(feature = "serde", serde(default = "Option::default", skip_serializing_if = "Option::is_none"))]
     pub teleport: Option<Vector<T, N>>,
     /// How the trajectory goes to the next point. `None`: the one of the trajectory.
     #[cfg_attr(feature = "serde", serde(default))]
@@ -58,8 +59,8 @@ pub struct Trajectory<T = float, const N: usize = 2> {
     closed: bool,
     #[cfg_attr(feature = "serde", serde(default))]
     laps: Laps,
-    /// The points along it, computed when it is first gone along.
-    #[cfg_attr(feature = "serde", serde(skip))]
+    /// The points along it, computed when it is first gone along. Its own default: no bound on `T` to read it.
+    #[cfg_attr(feature = "serde", serde(skip, default = "OnceLock::new"))]
     flat: OnceLock<Flat<T, N>>,
 }
 

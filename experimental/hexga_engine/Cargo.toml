@@ -319,6 +319,14 @@ name = "draw_on"
 path = "examples/trajectory/draw_on.rs"
 
 [[example]]
+name = "network_movers"
+path = "examples/trajectory/network_movers.rs"
+
+[[example]]
+name = "network_texture"
+path = "examples/trajectory/network_texture.rs"
+
+[[example]]
 name = "shapes"
 path = "examples/rendering/shapes.rs"
 

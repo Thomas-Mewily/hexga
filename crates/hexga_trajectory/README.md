@@ -10,3 +10,6 @@ Trajectories, in any dimension, generic over the float.
   several times, or forever ([`Laps`]).
 - [`TrajectoryCursor`]: a place on a trajectory (given to each of its methods): to move along it, toward a point...
   [`TrajectoryWalk`] is the same with the trajectory, an `IteratorStep` (see `ping_pong` to go back and forth).
+- [`TrajectoryNetwork`]: trajectories joined at their ends, branching at junctions. A [`NetworkCursor`] goes along it: at a
+  junction, along the switch of the node for the edge it comes from, or toward a target by the shortest way
+  ([`NetworkDistances`]). [`NetworkPath`] makes several of its edges one trajectory (to bend a texture across junctions...).

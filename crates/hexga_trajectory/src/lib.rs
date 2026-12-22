@@ -30,9 +30,15 @@ pub use shapes::*;
 mod walk;
 pub use walk::*;
 
+mod network;
+pub use network::*;
+
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{AxisOrder, Laps, RectLines, Reversed, Trajectory, TrajectoryCursor, TrajectoryInterpolation, TrajectoryNearest, TrajectoryPoint, TrajectorySample, TrajectoryWalk};
+    pub use super::{
+        AxisOrder, EdgeId, Laps, NetworkCursor, NetworkDistances, NetworkPath, NetworkPos, NetworkWay, NodeId, RectLines, Reversed, Trajectory, TrajectoryCursor, TrajectoryInterpolation, TrajectoryNearest, TrajectoryNetwork, TrajectoryPoint,
+        TrajectorySample, TrajectoryWalk,
+    };
 }
 
 pub mod traits {
