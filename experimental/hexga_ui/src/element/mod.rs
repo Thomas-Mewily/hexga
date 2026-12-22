@@ -22,6 +22,9 @@ pub use checkbox::*;
 mod radio;
 pub use radio::*;
 
+mod switch;
+pub use switch::*;
+
 mod progress_bar;
 pub use progress_bar::*;
 

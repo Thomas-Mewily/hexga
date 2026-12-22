@@ -178,6 +178,11 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_visible_time(&mut self, id: UiId) -> float {
         self.with_ui(|ui| ui.memory.visible_time(id))
     }
+    /// A number of the element `id` that goes toward `target`, a change of `1` taking `duration` seconds: ex: the knob of a
+    /// switch. See [`UiMemory::animate`].
+    fn ui_animate(&mut self, id: UiId, target: float, duration: float) -> float {
+        self.with_ui(|ui| ui.memory.animate(id, target, duration))
+    }
     /// The element under the cursor.
     fn ui_hot(&mut self) -> Option<UiId> {
         self.with_ui(|ui| ui.memory.hot)
@@ -358,13 +363,20 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// Its margin is `UiStyle::margin * margin_coef + the margin asked for it`. A side of `0` takes all the remaining space on this
     /// side.
     fn ui_alloc(&mut self, size: UiVec) -> UiAlloc {
+        self.ui_alloc_exact(size, Vector2::splat(false))
+    }
+    /// [`Self::ui_alloc`], but a side of `0` where `exact` is `true` stays `0` (the element only takes its margin there), instead
+    /// of taking all the remaining space: for a size measured from the style or the content (a line of `0`, an empty text...),
+    /// not asked. A size asked with [`Self::ui_set_next_size`] is never exact.
+    fn ui_alloc_exact(&mut self, size: UiVec, exact: Vector2<bool>) -> UiAlloc {
         let container = self.ui_current();
         let style = self.ui_style();
         let next = self.with_ui(|ui| std::mem::take(&mut ui.layout.next));
+        let exact = if next.size.is_some() { Vector2::splat(false) } else { exact };
         let size = self.ui_world(&next.size.unwrap_or(size));
         let coef = next.margin_coef.unwrap_or(style.margin_coef);
         let margin = self.ui_world(&UiVec::new(style.margin.x * coef + next.margin.x, style.margin.y * coef + next.margin.y));
-        let with_margin = |wanted: float, margin: float| if wanted > 0. { wanted + margin * 2. } else { 0. };
+        let with_margin = |wanted: float, margin: float, exact: bool| if wanted > 0. || exact { wanted.max(0.) + margin * 2. } else { 0. };
         let (id, outer) = self.with_ui(|ui| {
             let container = ui.layout.containers.last_mut().expect("the root container");
             let id = match next.id {
@@ -374,7 +386,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
             container.children += 1;
             let outer = match next.rect {
                 Some(rect) => rect,
-                None => container.alloc(vec2(with_margin(size.x, margin.x), with_margin(size.y, margin.y))),
+                None => container.alloc_exact(vec2(with_margin(size.x, margin.x, exact.x), with_margin(size.y, margin.y, exact.y)), exact),
             };
             (id, outer)
         });
@@ -503,6 +515,13 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         let label = self.ui_str(label);
         let output = self.ui_add(UiCheckbox::new(*checked).with_text(label));
         *checked = output.value.checked;
+        output.map(|toggled| toggled.changed)
+    }
+    /// A [`UiSwitch`] with a label, that changes `on` when clicked. Gives `true` when it changed.
+    fn ui_switch<T: UiFormat>(&mut self, on: &mut bool, label: T) -> UiOutput<bool> {
+        let label = self.ui_str(label);
+        let output = self.ui_add(UiSwitch::new(*on).with_text(label));
+        *on = output.value.checked;
         output.map(|toggled| toggled.changed)
     }
     /// A [`UiRadio`] with a label, that selects `value` in `selected` when clicked. Gives `true` when it changed.

@@ -55,12 +55,28 @@ impl UiArea {
             };
             vec2(side(size.x, min.x, max.map(|max| max.x)), side(size.y, min.y, max.map(|max| max.y)))
         };
-        let size = match ui.with_ui(|ui| ui.memory.sizes.get(&id).copied()) {
+        let mut size = match ui.with_ui(|ui| ui.memory.sizes.get(&id).copied()) {
             Some(pixel) => clamp(vec2(to_world(pixel.x, pixel_per_unit.x), to_world(pixel.y, pixel_per_unit.y))),
             None => clamp(min),
         };
+        // Its handle is dragged: it is resized before it is placed, to follow the cursor in this frame.
+        let y_up = ui.ui_current().y_up;
+        let handle_id = id.child_hint(UiId::hash_hint("resize"));
+        let resized = self.resizable && ui.ui_active() == Some(handle_id);
+        if resized {
+            let input = ui.ui_input();
+            if let Some(cursor) = input.cursor {
+                let delta = ui.ui_pixel_to_world(cursor) - ui.ui_pixel_to_world(cursor - input.delta);
+                // Toward the bottom right.
+                size = clamp(size + vec2(delta.x, if y_up { -delta.y } else { delta.y }));
+            }
+        }
         let alloc = ui.ui_alloc(UiFloat::value_vec(size));
         let rect = alloc.rect;
+        if resized {
+            // The size it got: smaller than the one asked when there is no room for it.
+            ui.with_ui(|ui| ui.memory.sizes.insert(id, rect.size * pixel_per_unit));
+        }
         ui.ui_interact(&alloc, UiSense::CLICK);
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
@@ -69,17 +85,9 @@ impl UiArea {
 
         if self.resizable {
             let handle = ui.ui_world(&UiVec::splat(style.area.handle));
-            let y_up = ui.ui_current().y_up;
             let corner = Rect2::new(vec2(rect.pos.x + rect.size.x - handle.x, if y_up { rect.pos.y } else { rect.pos.y + rect.size.y - handle.y }), handle);
-            let handle = UiAlloc { id: id.child_hint(UiId::hash_hint("resize")), outer: corner, rect: corner, clip: ui.ui_clip_of(corner, alloc.clip), align: None };
+            let handle = UiAlloc { id: handle_id, outer: corner, rect: corner, clip: ui.ui_clip_of(corner, alloc.clip), align: None };
             let interaction = ui.ui_interact(&handle, UiSense::CLICK);
-            let input = ui.ui_input();
-            if let (true, Some(cursor)) = (interaction.is_down(), input.cursor) {
-                let delta = ui.ui_pixel_to_world(cursor) - ui.ui_pixel_to_world(cursor - input.delta);
-                // Toward the bottom right.
-                let resized = clamp(rect.size + vec2(delta.x, if y_up { -delta.y } else { delta.y }));
-                ui.with_ui(|ui| ui.memory.sizes.insert(id, resized * pixel_per_unit));
-            }
             if handle.is_visible() {
                 let mut clip = ui.ui_clip(handle.clip);
                 clip.ui_paint(|theme, painter, style| theme.resize_handle(painter, style, &interaction.look, corner));

@@ -48,6 +48,21 @@ pub trait UiPainter: GetUiResolution {
         self.paint_rect(Rect2::new(vec2(min.x, min.y + t), vec2(t, rect.size.y - 2. * t)), color);
         self.paint_rect(Rect2::new(vec2(max.x - t, min.y + t), vec2(t, rect.size.y - 2. * t)), color);
     }
+    /// A rectangle with round ends: a half circle on each of its shortest sides.
+    fn paint_pill(&mut self, rect: Rect2, color: Color) {
+        let radius = rect.size.x.min(rect.size.y).abs() / 2.;
+        let (min, max) = (rect.min_corner(), rect.max_corner());
+        let center = rect.center();
+        if rect.size.x >= rect.size.y {
+            self.paint_rect(Rect2::new(vec2(min.x + radius, min.y), vec2(rect.size.x - radius * 2., rect.size.y)), color);
+            self.paint_ellipse(vec2(min.x + radius, center.y), Vec2::splat(radius), color);
+            self.paint_ellipse(vec2(max.x - radius, center.y), Vec2::splat(radius), color);
+        } else {
+            self.paint_rect(Rect2::new(vec2(min.x, min.y + radius), vec2(rect.size.x, rect.size.y - radius * 2.)), color);
+            self.paint_ellipse(vec2(center.x, min.y + radius), Vec2::splat(radius), color);
+            self.paint_ellipse(vec2(center.x, max.y - radius), Vec2::splat(radius), color);
+        }
+    }
     /// A [`UiFloat`], a [`UiVec`] or a [`UiRect`] in the current world.
     fn paint_world(&self, value: UiFloat) -> float {
         value.to_world_in(&self.ui_resolution())
@@ -123,6 +138,19 @@ pub trait UiTheme {
         if selected {
             painter.paint_ellipse(center, radius * style.toggle.mark, faded(style.color.accent, fade));
         }
+    }
+    /// The track of a switch and its knob. `value` goes from `0` (off: the knob on the left) to `1` (on: on the right), animated
+    /// in [`UiSwitchStyle::time`] when it changes.
+    fn switch(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, value: float) {
+        let fade = look.fade(style.fade_in);
+        // Slow at both ends.
+        let t = value.clamp(0., 1.);
+        let t = t * t * (3. - 2. * t);
+        painter.paint_pill(rect, faded(lerp_color(surface_color(style, look), style.color.accent, t), fade));
+        let radius = rect.size.y.abs() / 2.;
+        let knob = radius * (0.72 + 0.08 * look.hover);
+        let center = vec2(rect.pos.x + radius + (rect.size.x - radius * 2.) * t, rect.center().y);
+        painter.paint_ellipse(center, Vec2::splat(knob), faded(lerp_color(style.color.text_dim, style.color.on_accent, t), fade));
     }
     /// A bar filled from the left up to `value`, between `0` and `1`.
     fn progress_bar(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, value: float) {

@@ -36,21 +36,23 @@ impl<D: UiDrawer, C: UiElement<D>> Drawable<D> for UiCheckbox<C> {
         let size = self.ui_size(ui);
         let toggled = UiAreaToggle::new(self.checked, size).draw_in(ui);
         let (look, checked) = (toggled.value.interaction.look, toggled.value.checked);
-        draw_toggle(ui, &toggled, self.label.as_ref(), |theme, painter, style, rect| theme.checkbox(painter, style, &look, rect, checked));
+        let side = UiVec::splat(ui.ui_style().toggle.size);
+        draw_toggle(ui, &toggled, side, self.label.as_ref(), |theme, painter, style, rect| theme.checkbox(painter, style, &look, rect, checked));
         toggled
     }
 }
 impl<D: UiDrawer, C: UiElement<D>> UiElement<D> for UiCheckbox<C> {
     /// The box, the gap and the label side by side.
     fn ui_size(&self, ui: &mut D) -> UiVec {
-        toggle_size(ui, self.label.as_ref())
+        let side = UiVec::splat(ui.ui_style().toggle.size);
+        toggle_size(ui, side, self.label.as_ref())
     }
 }
 
-/// The size of a box of [`UiToggleStyle`] and its label after it, in the world.
-pub(crate) fn toggle_size<D: UiDrawer, C: UiElement<D>>(ui: &mut D, label: Option<&C>) -> UiVec {
+/// The size of a box of `side` and its label after it, in the world.
+pub(crate) fn toggle_size<D: UiDrawer, C: UiElement<D>>(ui: &mut D, side: UiVec, label: Option<&C>) -> UiVec {
     let style = ui.ui_style();
-    let side = ui.ui_world(&UiVec::splat(style.toggle.size));
+    let side = ui.ui_world(&side);
     let size = match label {
         Some(label) => {
             let label = label.ui_size(ui);
@@ -63,17 +65,18 @@ pub(crate) fn toggle_size<D: UiDrawer, C: UiElement<D>>(ui: &mut D, label: Optio
     UiFloat::value_vec(size)
 }
 
-/// Draws the box of a toggle at the left of its space (with `paint`), and its label after it.
+/// Draws the box of a toggle (of `side`) at the left of its space (with `paint`), and its label after it.
 pub(crate) fn draw_toggle<D: UiDrawer, C: Drawable<D>, O>(
     ui: &mut D,
     output: &UiOutput<O>,
+    side: UiVec,
     label: Option<&C>,
     paint: impl FnOnce(&dyn UiTheme, &mut dyn UiPainter, &UiStyle, Rect2),
 ) {
     let rect = output.rect;
     let clip = current_clip(ui, rect);
     let style = ui.ui_style();
-    let side = ui.ui_world(&UiVec::splat(style.toggle.size));
+    let side = ui.ui_world(&side);
     let side = side.min(rect.size);
     let box_rect = Rect2::new(vec2(rect.pos.x, rect.pos.y + (rect.size.y - side.y) / 2.), side);
     if clip.size.x > 0 && clip.size.y > 0 {

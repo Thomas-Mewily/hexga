@@ -44,7 +44,8 @@ impl<D: UiDrawer, T: UiFormat> Drawable<D> for UiText<T> {
         let text = ui.with_ui(|ui| ui.text.write(&self.text));
         ui.with_ui_str(text, |ui, text| {
             let size = ui.ui_text_size(text, self.kind);
-            let alloc = ui.ui_alloc(UiFloat::value_vec(size));
+            // Measured: an empty text takes no space (only its margin).
+            let alloc = ui.ui_alloc_exact(UiFloat::value_vec(size), Vector2::splat(true));
             let look = ui.ui_look(&alloc);
             if alloc.is_visible() {
                 let rect = alloc.align.unwrap_or(UiAlign::LEFT).place(alloc.rect, size);

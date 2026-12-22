@@ -9,12 +9,20 @@ pub struct AppParam {
     pub event_loop: EventLoopParam,
     /// The statistics shown after the title of the window.
     pub diagnostic: DiagnosticParam,
+    /// The app passes the events to the ui itself, with `Draw.handle_event` (it chooses which ones the ui sees, and what to do
+    /// with the ones it doesn't take). Off by default: the engine gives each event to the ui first, and the app only receives
+    /// the ones the ui didn't take (a click on a button isn't for the game behind it).
+    pub manual_ui_events: bool,
 }
 
 impl AppParam {
     /// Ex: `AppParam::default().with_diagnostic(DiagnosticParam::NONE)`.
     pub fn with_diagnostic(self, diagnostic: DiagnosticParam) -> Self {
         Self { diagnostic, ..self }
+    }
+    /// Ex: `AppParam::default().with_manual_ui_events(true)`: see [`Self::manual_ui_events`].
+    pub fn with_manual_ui_events(self, manual_ui_events: bool) -> Self {
+        Self { manual_ui_events, ..self }
     }
 }
 

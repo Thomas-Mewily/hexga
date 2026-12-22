@@ -38,6 +38,7 @@ pub struct UiStyle {
     pub button: UiButtonStyle,
     /// The checkboxes and the radios.
     pub toggle: UiToggleStyle,
+    pub switch: UiSwitchStyle,
     pub progress_bar: UiProgressBarStyle,
     pub scroll: UiScrollStyle,
     pub window: UiWindowStyle,
@@ -57,6 +58,7 @@ impl UiStyle {
         hover_time: 0.08,
         button: UiButtonStyle::DEFAULT,
         toggle: UiToggleStyle::DEFAULT,
+        switch: UiSwitchStyle::DEFAULT,
         progress_bar: UiProgressBarStyle::DEFAULT,
         scroll: UiScrollStyle::DEFAULT,
         window: UiWindowStyle::DEFAULT,
@@ -90,6 +92,8 @@ pub struct UiPalette {
     pub text_dim: Color,
     /// An outline: around a window.
     pub border: Color,
+    /// What is drawn over [`Self::accent`]: the knob of a switch that is on.
+    pub on_accent: Color,
 }
 impl UiPalette {
     /// The colors are linear: they look lighter on the screen.
@@ -102,6 +106,7 @@ impl UiPalette {
         text: Color::rgba(0.9, 0.92, 0.95, 1.),
         text_dim: Color::rgba(0.35, 0.37, 0.42, 1.),
         border: Color::rgba(0.15, 0.17, 0.22, 1.),
+        on_accent: Color::rgba(0.95, 0.96, 1., 1.),
     };
     pub const LIGHT: Self = Self {
         background: Color::rgba(0.8, 0.82, 0.86, 1.),
@@ -112,6 +117,7 @@ impl UiPalette {
         text: Color::rgba(0.01, 0.01, 0.015, 1.),
         text_dim: Color::rgba(0.15, 0.16, 0.2, 1.),
         border: Color::rgba(0.3, 0.32, 0.38, 1.),
+        on_accent: Color::rgba(1., 1., 1., 1.),
     };
 }
 
@@ -182,6 +188,19 @@ pub struct UiToggleStyle {
 }
 impl UiToggleStyle {
     pub const DEFAULT: Self = Self { size: UiFloat::monitor_min(0.03), mark: 0.55, gap: UiFloat::monitor_min(0.008) };
+}
+
+/// The switches of a [`UiStyle`] (see [`UiSwitch`]). Their label is [`UiToggleStyle::gap`] after them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiSwitchStyle {
+    /// The size of the track: its knob is a circle as high as it.
+    pub size: UiVec,
+    /// The time the knob takes to go from one side to the other, in seconds. `0`: no animation.
+    pub time: float,
+}
+impl UiSwitchStyle {
+    pub const DEFAULT: Self = Self { size: UiVec::new(UiFloat::monitor_min(0.054), UiFloat::monitor_min(0.03)), time: 0.15 };
 }
 
 /// The progress bars of a [`UiStyle`].

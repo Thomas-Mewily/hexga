@@ -333,9 +333,15 @@ where
                 Err(error) => error!("failed to export {export:?}: {error}"),
             }
         }
-        // The ui takes the mouse and the touches over what it drew: a click on a button isn't for the game behind it.
-        let Ok(Some(ev)) = Draw.handle_event(ev) else {
-            return Ok(None);
+        // The ui takes the mouse and the touches over what it drew: a click on a button isn't for the game behind it. Unless the
+        // app passes the events to the ui itself.
+        let ev = if self.param.manual_ui_events {
+            ev
+        } else {
+            let Ok(Some(ev)) = Draw.handle_event(ev) else {
+                return Ok(None);
+            };
+            ev
         };
         drop(engine);
         let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);

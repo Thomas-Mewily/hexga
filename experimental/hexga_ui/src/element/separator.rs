@@ -20,7 +20,9 @@ impl<D: UiDrawer> Drawable<D> for UiSeparator {
     type Output = UiOutput;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
         let size = self.ui_size(ui);
-        let alloc = ui.ui_alloc(size);
+        // A thickness of `0` takes no space along the axis (only the margin), instead of all of it.
+        let exact = ui.ui_axis().vector(true, false);
+        let alloc = ui.ui_alloc_exact(size, exact);
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
             clip.ui_paint(|theme, painter, style| theme.separator(painter, style, alloc.rect));

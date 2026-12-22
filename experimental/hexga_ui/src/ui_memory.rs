@@ -177,6 +177,8 @@ struct UiSeen {
     frame: FrameIndex,
     /// How much it is hot, from `0` to `1`: [`UiLook::hover`].
     hover: float,
+    /// A number that follows a target ([`UiMemory::animate`]): ex: the knob of a switch. `None` before its first animation.
+    animated: Option<float>,
 }
 
 /// What the ui remembers from one frame to the next, and its input: the hot and the active elements, since when each element is
@@ -266,9 +268,26 @@ impl UiMemory {
     /// The element was seen in this frame: its [`UiLook`], without the input.
     pub fn see(&mut self, id: UiId) -> UiLook {
         let (time, frame) = (self.time, self.frame);
-        let seen = self.seen.entry(id).or_insert(UiSeen { since: time, frame, hover: 0. });
+        let seen = self.seen.entry(id).or_insert(UiSeen { since: time, frame, hover: 0., animated: None });
         seen.frame = frame;
         UiLook { id, hot: false, active: self.active == Some(id), hover: seen.hover, visible: time - seen.since }
+    }
+
+    /// A number of the element `id` that goes toward `target`, a change of `1` taking `duration` seconds (`0`: at once): ex: the
+    /// knob of a switch, from `0` (off) to `1` (on). It is at `target` the first time, and is forgotten with the element.
+    pub fn animate(&mut self, id: UiId, target: float, duration: float) -> float {
+        let (time, frame, dt) = (self.time, self.frame, self.dt);
+        let seen = self.seen.entry(id).or_insert(UiSeen { since: time, frame, hover: 0., animated: None });
+        seen.frame = frame;
+        let value = match seen.animated {
+            Some(value) if duration > 0. => {
+                let step = dt / duration;
+                value + (target - value).clamp(-step, step)
+            }
+            _ => target,
+        };
+        seen.animated = Some(value);
+        value
     }
 
     /// For how long the element has been visible, in seconds. `0` when it wasn't drawn in the previous frame.
@@ -311,7 +330,7 @@ impl UiMemory {
         }
         // The hover follows the hot state.
         let (dt, frame) = (self.dt, self.frame);
-        let seen = self.seen.entry(id).or_insert(UiSeen { since: self.time, frame, hover: 0. });
+        let seen = self.seen.entry(id).or_insert(UiSeen { since: self.time, frame, hover: 0., animated: None });
         let step = if hover_time > 0. { dt / hover_time } else { 1. };
         seen.hover = if hot || active { (seen.hover + step).min(1.) } else { (seen.hover - step).max(0.) };
         look.hot = hot;

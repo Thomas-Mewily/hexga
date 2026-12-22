@@ -66,7 +66,15 @@ impl<C> UiWindow<C> {
         let pixel_size = vec2((size.x * pixel_per_unit.x).abs(), (size.y * pixel_per_unit.y).abs());
         // The pixels go down.
         let first = vec2((self.align.0.x - 0.5) * (viewport.size.x - pixel_size.x), (0.5 - self.align.0.y) * (viewport.size.y - pixel_size.y));
-        let offset = ui.with_ui(|ui| ui.memory.positions.get(&id).copied()).unwrap_or(first);
+        let mut offset = ui.with_ui(|ui| ui.memory.positions.get(&id).copied()).unwrap_or(first);
+        // Its title bar is dragged: it moves before it is placed, to follow the cursor in this frame.
+        let title_id = id.child_hint(UiId::hash_hint("title"));
+        if self.movable && ui.ui_active() == Some(title_id) {
+            let half = viewport.size / 2.;
+            let moved = offset + ui.ui_input().delta;
+            offset = vec2(moved.x.clamp(-half.x, half.x), moved.y.clamp(-half.y, half.y));
+            ui.with_ui(|ui| ui.memory.positions.insert(id, offset));
+        }
         let rect = Rect2::new_centered(ui.ui_pixel_to_world(viewport.pos + viewport.size / 2. + offset), size);
         // Over the rest: clipped by the screen only.
         let screen = ui.with_ui(|ui| ui.layout.containers.first().map(|root| root.clip)).unwrap_or(current.clip);
@@ -78,15 +86,8 @@ impl<C> UiWindow<C> {
         // The title bar moves it.
         let title_height = ui.ui_world(&style.window.title).min(rect.size.y);
         let title_bar = Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y + rect.size.y - title_height } else { rect.pos.y }), vec2(rect.size.x, title_height));
-        let title_alloc = UiAlloc { id: id.child_hint(UiId::hash_hint("title")), outer: title_bar, rect: title_bar, clip: ui.ui_clip_of(title_bar, alloc.clip), align: None };
+        let title_alloc = UiAlloc { id: title_id, outer: title_bar, rect: title_bar, clip: ui.ui_clip_of(title_bar, alloc.clip), align: None };
         let title = ui.ui_interact(&title_alloc, UiSense::CLICK);
-        if self.movable && title.is_down() {
-            let delta = ui.ui_input().delta;
-            let half = viewport.size / 2.;
-            let moved = offset + delta;
-            let moved = vec2(moved.x.clamp(-half.x, half.x), moved.y.clamp(-half.y, half.y));
-            ui.with_ui(|ui| ui.memory.positions.insert(id, moved));
-        }
         if alloc.is_visible() {
             let look = UiLook { active: title.is_down(), ..body.look };
             let mut clip = ui.ui_clip(alloc.clip);

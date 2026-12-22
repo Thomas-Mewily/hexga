@@ -40,13 +40,15 @@ impl<D: UiDrawer, T: PartialEq + Clone, C: UiElement<D>> Drawable<D> for UiRadio
         let area = UiAreaPressable::new(size).draw_in(ui);
         let selected = if area.value.clicked { self.value.clone() } else { self.selected.clone() };
         let (look, is_selected) = (area.value.look, selected == self.value);
-        draw_toggle(ui, &area, self.label.as_ref(), |theme, painter, style, rect| theme.radio(painter, style, &look, rect, is_selected));
+        let side = UiVec::splat(ui.ui_style().toggle.size);
+        draw_toggle(ui, &area, side, self.label.as_ref(), |theme, painter, style, rect| theme.radio(painter, style, &look, rect, is_selected));
         area.map(|_| selected)
     }
 }
 impl<D: UiDrawer, T: PartialEq + Clone, C: UiElement<D>> UiElement<D> for UiRadio<T, C> {
     /// The circle, the gap and the label side by side.
     fn ui_size(&self, ui: &mut D) -> UiVec {
-        toggle_size(ui, self.label.as_ref())
+        let side = UiVec::splat(ui.ui_style().toggle.size);
+        toggle_size(ui, side, self.label.as_ref())
     }
 }

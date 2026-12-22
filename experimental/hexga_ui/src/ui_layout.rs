@@ -132,13 +132,17 @@ impl UiContainer {
     ///
     /// A side of `0` (or less) takes all the remaining space on this side.
     pub fn alloc(&mut self, size: Vec2) -> Rect2 {
+        self.alloc_exact(size, Vector2::splat(false))
+    }
+    /// [`Self::alloc`], but a side of `0` (or less) where `exact` is `true` stays `0`, instead of taking all the remaining space.
+    pub fn alloc_exact(&mut self, size: Vec2, exact: Vector2<bool>) -> Rect2 {
         self.placed += 1;
         if let Some(cells) = self.cells {
             return self.alloc_cell(cells);
         }
         let remaining = self.remaining();
-        let fill = |wanted: float, available: float| if wanted > 0. { wanted } else { available.max(0.) };
-        let size = vec2(fill(size.x, remaining.size.x), fill(size.y, remaining.size.y));
+        let fill = |wanted: float, available: float, exact: bool| if exact { wanted.max(0.) } else if wanted > 0. { wanted } else { available.max(0.) };
+        let size = vec2(fill(size.x, remaining.size.x, exact.x), fill(size.y, remaining.size.y, exact.y));
         let y = if self.y_up { remaining.pos.y + remaining.size.y - size.y } else { remaining.pos.y };
         self.used += self.axis.of(size);
         Rect2::new(vec2(remaining.pos.x, y), size)
@@ -223,6 +227,15 @@ mod tests {
         // All the remaining height.
         assert_eq!(column.alloc(vec2(0., 0.)), rect2(0., 0., 10., 5.));
         assert!(column.is_full());
+    }
+
+    #[test]
+    fn an_exact_side_of_0_takes_no_space() {
+        let mut column = container(rect2(0., 0., 10., 10.), UiAxis::Y, true);
+        // A line of 0: no height, but all the width.
+        assert_eq!(column.alloc_exact(vec2(0., 0.), Vector2::new(false, true)), rect2(0., 10., 10., 0.));
+        assert_eq!(column.remaining(), rect2(0., 0., 10., 10.));
+        assert_eq!(column.alloc_exact(vec2(0., 2.), Vector2::splat(true)), rect2(0., 8., 0., 2.));
     }
 
     #[test]
