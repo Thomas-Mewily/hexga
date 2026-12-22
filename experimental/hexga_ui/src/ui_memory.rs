@@ -91,50 +91,163 @@ impl<F: Float> Default for UiScrollParam<F> {
     }
 }
 
-/// The scroll of an element: where it is, in elements, on both axes (a grid scrolls by rows and by columns). Get and set it with
-/// [`UiDrawer::ui_scroll`] and [`UiDrawer::ui_set_scroll`].
+/// What a scrolled list showed in a frame: when its layout changes (the size of the list, its number of columns, the size of its
+/// slots...), it scrolls to keep [`Self::item`] at the same place of its view.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UiScrollAnchor {
+    /// The number of elements in a line: the columns of a grid.
+    pub columns: usize,
+    /// The number of lines shown.
+    pub visible: float,
+    /// The element kept in view: the focused one when it was visible, else the one in the middle.
+    pub item: usize,
+    /// Where the middle of its line was in the view: from `0` (at the start) to `1` (at the end).
+    pub place: float,
+}
+
+/// A position in a list that scrolls by lines (the rows of a grid): the line of the element [`Self::index`], and the part
+/// [`Self::fract`] of that line past its start.
+///
+/// The element and the part are apart: a `float` alone loses its precision far in a long list (an `f32` only has steps of
+/// `0.0625` after a million lines), and the element stays the same when the number of elements in a line changes (the columns
+/// of a grid change with the size of the list).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiScrollPos<I = usize, F = float> {
+    /// An element of the line.
+    pub index: I,
+    /// The part of the line past its start, from `0` (included) to `1` (excluded).
+    pub fract: F,
+}
+impl<I, F> UiScrollPos<I, F> {
+    pub const fn new(index: I, fract: F) -> Self {
+        Self { index, fract }
+    }
+}
+impl<I: Zero, F: Zero> UiScrollPos<I, F> {
+    /// The start of the list.
+    pub const ZERO: Self = Self { index: I::ZERO, fract: F::ZERO };
+    /// The start of the line of the element `index`.
+    pub const fn at(index: I) -> Self {
+        Self { index, fract: F::ZERO }
+    }
+}
+impl<I, F> UiScrollPos<I, F>
+where
+    I: IntegerUnsigned + CastFrom<F>,
+    F: Float + CastFrom<I>,
+{
+    /// The line of [`Self::index`], with `columns` elements in a line.
+    pub fn line(&self, columns: I) -> I {
+        self.index / Ord::max(columns, I::ONE)
+    }
+    /// The same element at the start of `line`, plus `fract` of it.
+    fn with_line(self, line: I, fract: F, columns: I) -> Self {
+        let columns = Ord::max(columns, I::ONE);
+        Self { index: line * columns + self.index % columns, fract }
+    }
+    /// The number of lines from `self` to `other`: negative when `other` is before. Precise, however far in the list.
+    pub fn lines_to(&self, other: &Self, columns: I) -> F {
+        let (from, to) = (self.line(columns), other.line(columns));
+        let lines = if to >= from { F::cast_from(to - from) } else { -F::cast_from(from - to) };
+        lines + other.fract - self.fract
+    }
+    /// Moved by `lines` (negative: toward the start), not before the start of the list.
+    pub fn add_lines(self, lines: F, columns: I) -> Self {
+        let total = self.fract + lines;
+        let whole = total.floor();
+        let fract = total - whole;
+        let line = self.line(columns);
+        if whole >= F::ZERO {
+            return self.with_line(line + I::cast_from(whole), fract, columns);
+        }
+        let back = I::cast_from(-whole);
+        if back > line { self.with_line(I::ZERO, F::ZERO, columns) } else { self.with_line(line - back, fract, columns) }
+    }
+    /// `lines` lines from the start of the list: less precise far in the list.
+    pub fn from_lines(lines: F, columns: I) -> Self {
+        Self { index: I::ZERO, fract: F::ZERO }.add_lines(lines, columns)
+    }
+    /// The number of lines from the start of the list: less precise far in the list (ex: to place a scroll bar).
+    pub fn to_lines(&self, columns: I) -> F {
+        F::cast_from(self.line(columns)) + self.fract
+    }
+    /// At the start of the nearest line.
+    pub fn round(self, columns: I) -> Self {
+        let line = self.line(columns);
+        if self.fract >= F::HALF { self.with_line(line + I::ONE, F::ZERO, columns) } else { self.with_line(line, F::ZERO, columns) }
+    }
+    /// Not after `max`.
+    pub fn min(self, max: Self, columns: I) -> Self {
+        if self.lines_to(&max, columns) < F::ZERO { max } else { self }
+    }
+}
+
+/// The scroll of a list: where it is, as the first element shown and the part of its line scrolled out (see [`UiScrollPos`]).
+/// Get and set it with [`UiDrawer::ui_scroll`] and [`UiDrawer::ui_set_scroll`].
+///
+/// It is kept in elements, not in lines: when the layout of the list changes (the columns of a grid), it shows the same
+/// elements, and its animation goes on.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UiScroll<F: Float = float> {
-    /// Where it is: the index of the first element shown, with the part of it scrolled out.
-    pub value: Vector2<F>,
+    /// Where it is.
+    pub value: UiScrollPos<usize, F>,
     /// Where it goes: [`Self::value`] follows it, as [`UiScrollParam::lerp`] says.
-    pub target: Vector2<F>,
+    pub target: UiScrollPos<usize, F>,
     pub param: UiScrollParam<F>,
 }
 impl<F: Float> UiScroll<F> {
     pub const fn new(param: UiScrollParam<F>) -> Self {
-        Self { value: Vector2::ZERO, target: Vector2::ZERO, param }
+        Self { value: UiScrollPos::ZERO, target: UiScrollPos::ZERO, param }
     }
-    /// Goes to `target`, smoothly.
-    pub fn scroll_to(&mut self, target: Vector2<F>) -> &mut Self {
+    /// Goes to `target`, smoothly: ex: `UiScrollPos::at(1000)`, the line of the element `1000`.
+    pub fn scroll_to(&mut self, target: UiScrollPos<usize, F>) -> &mut Self {
         self.target = target;
         self
     }
     /// Is at `value` at once.
-    pub fn jump_to(&mut self, value: Vector2<F>) -> &mut Self {
+    pub fn jump_to(&mut self, value: UiScrollPos<usize, F>) -> &mut Self {
         self.target = value;
         self.value = value;
         self
     }
-    /// What is shown: [`Self::value`], rounded with [`Continuity::Discrete`].
-    pub fn shown(&self) -> Vector2<F> {
+}
+impl<F: Float + CastFrom<usize>> UiScroll<F>
+where
+    usize: CastFrom<F>,
+{
+    /// What is shown, with `columns` elements in a line: [`Self::value`], at the start of a line with [`Continuity::Discrete`].
+    pub fn shown(&self, columns: usize) -> UiScrollPos<usize, F> {
         match self.param.continuity {
-            Continuity::Discrete => self.value.round(),
+            Continuity::Discrete => self.value.round(columns),
             Continuity::Continuous => self.value,
         }
     }
-    /// Keeps the target between `0` and `max`, and moves the value toward it, after `dt` seconds.
-    pub fn update(&mut self, dt: F, max: Vector2<F>) {
-        let clamp = |v: Vector2<F>| vector2(v.x.clamp(F::ZERO, max.x.max(F::ZERO)), v.y.clamp(F::ZERO, max.y.max(F::ZERO)));
-        self.target = clamp(self.target);
+    /// Moves the value and the target by `lines`: the animation goes on.
+    pub fn shift(&mut self, lines: F, columns: usize) -> &mut Self {
+        self.value = self.value.add_lines(lines, columns);
+        self.target = self.target.add_lines(lines, columns);
+        self
+    }
+    /// Keeps the value and the target between the start and `max`.
+    pub fn clamp(&mut self, max: UiScrollPos<usize, F>, columns: usize) -> &mut Self {
+        self.value = self.value.min(max, columns);
+        self.target = self.target.min(max, columns);
+        self
+    }
+    /// Keeps the target between the start and `max`, and moves the value toward it, after `dt` seconds. `columns` elements in a
+    /// line.
+    pub fn update(&mut self, dt: F, max: UiScrollPos<usize, F>, columns: usize) {
+        self.target = self.target.min(max, columns);
         if matches!(self.param.continuity, Continuity::Discrete) {
-            self.target = self.target.round();
+            self.target = self.target.round(columns).min(max, columns);
         }
         let lerp = self.param.lerp.clamp_unit();
         let coef = if lerp >= F::ONE { F::ONE } else { F::ONE - (F::ONE - lerp).pow(dt * F::SIXTY) };
-        self.value = clamp(self.value + (self.target - self.value) * coef);
-        if (self.target - self.value).length() < F::cast_from(0.001_f64) {
+        let distance = self.value.lines_to(&self.target, columns);
+        self.value = self.value.add_lines(distance * coef, columns).min(max, columns);
+        if (distance * (F::ONE - coef)).abs() < F::cast_from(0.001_f64) {
             self.value = self.target;
         }
     }
@@ -204,6 +317,8 @@ pub struct UiMemory {
     seen: BTreeMap<UiId, UiSeen>,
     /// The scroll of each scrolled element.
     pub scrolls: BTreeMap<UiId, UiScroll>,
+    /// What each scrolled list showed in the previous frame: to keep the same element in view when its layout changes.
+    pub scroll_anchors: BTreeMap<UiId, UiScrollAnchor>,
     /// The size of each resized area, in pixels.
     pub sizes: BTreeMap<UiId, Vec2>,
     /// Where each window was moved: the offset of its center from the center of the viewport, in pixels.
@@ -227,6 +342,7 @@ impl UiMemory {
             scroll_hot_next: None,
             seen: BTreeMap::new(),
             scrolls: BTreeMap::new(),
+            scroll_anchors: BTreeMap::new(),
             sizes: BTreeMap::new(),
             positions: BTreeMap::new(),
             hits: Vec::new(),
@@ -457,19 +573,54 @@ mod tests {
     #[test]
     fn a_scroll_follows_its_target() {
         let mut scroll = UiScroll::new(UiScrollParam::DEFAULT.with_lerp(1.));
-        scroll.scroll_to(vec2(0., 50.)).update(1. / 60., vec2(0., 20.));
-        assert_eq!(scroll.value, vec2(0., 20.));
+        scroll.scroll_to(UiScrollPos::at(50)).update(1. / 60., UiScrollPos::at(20), 1);
+        assert_eq!(scroll.value, UiScrollPos::at(20));
         let mut discrete = UiScroll::new(UiScrollParam::DEFAULT.with_continuity(Continuity::Discrete).with_lerp(0.5));
-        discrete.scroll_to(vec2(0., 2.6)).update(1. / 60., vec2(0., 10.));
-        assert_eq!(discrete.target, vec2(0., 3.));
-        assert_eq!(discrete.shown(), vec2(0., 2.));
+        discrete.scroll_to(UiScrollPos::new(2, 0.6)).update(1. / 60., UiScrollPos::at(10), 1);
+        assert_eq!(discrete.target, UiScrollPos::at(3));
+        assert_eq!(discrete.shown(1), UiScrollPos::at(2));
     }
 
     #[test]
     fn a_scroll_in_double_precision() {
         let mut scroll = UiScroll::<f64>::new(UiScrollParam::DEFAULT);
         assert_eq!((scroll.param.lerp, scroll.param.step), (0.25, 3.));
-        scroll.scroll_to(vector2(0., 8.)).update(1. / 60., vector2(0., 20.));
-        assert!((scroll.value.y - 2.).abs() < 1e-9);
+        scroll.scroll_to(UiScrollPos::at(8)).update(1. / 60., UiScrollPos::at(20), 1);
+        assert_eq!(scroll.value.index, 2);
+        assert!(scroll.value.fract.abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_position_stays_precise_far_in_a_list() {
+        // An `f32` alone only has steps of 0.0625 lines there.
+        let far = UiScrollPos::<usize, f32>::at(10_000_000).add_lines(0.25, 1);
+        assert_eq!(far, UiScrollPos::new(10_000_000, 0.25));
+        assert_eq!(far.lines_to(&UiScrollPos::new(10_000_003, 0.5), 1), 3.25);
+        assert_eq!(UiScrollPos::new(10_000_003, 0.5).lines_to(&far, 1), -3.25);
+    }
+
+    #[test]
+    fn a_position_is_an_element_whatever_the_columns() {
+        let pos = UiScrollPos::<usize, f32>::new(14, 0.5);
+        // The element 14 is on the line 2 with 7 columns, and on the line 4 with 3.
+        assert_eq!((pos.line(7), pos.line(3)), (2, 4));
+        // Moved by lines, it keeps its column.
+        assert_eq!(pos.add_lines(1.75, 3), UiScrollPos::new(20, 0.25));
+        assert_eq!(pos.add_lines(-0.75, 3), UiScrollPos::new(11, 0.75));
+        // Not before the start of the list.
+        assert_eq!(pos.add_lines(-10., 3), UiScrollPos::new(2, 0.));
+        assert_eq!(UiScrollPos::<usize, f32>::new(5, 0.5).round(1), UiScrollPos::at(6));
+        assert_eq!(UiScrollPos::<usize, f32>::at(usize::MAX).min(UiScrollPos::at(100), 1), UiScrollPos::at(100));
+    }
+
+    #[test]
+    fn a_shifted_scroll_keeps_its_animation() {
+        let mut scroll = UiScroll::<f32>::new(UiScrollParam::DEFAULT);
+        scroll.value = UiScrollPos::at(10);
+        scroll.scroll_to(UiScrollPos::at(40));
+        scroll.shift(5.5, 1);
+        assert_eq!((scroll.value, scroll.target), (UiScrollPos::new(15, 0.5), UiScrollPos::new(45, 0.5)));
+        // Still on its way.
+        assert_eq!(scroll.value.lines_to(&scroll.target, 1), 30.);
     }
 }

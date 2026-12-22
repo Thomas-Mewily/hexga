@@ -49,7 +49,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         UiAlign, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiId, UiImage, UiInteraction, UiList, UiLook, UiMargin,
-        UiOutput, UiPalette, UiProgressBar, UiRadio, UiRect, UiScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiSense, UiSeparator, UiSeparatorAxis, UiState, UiStyle,
+        UiOutput, UiPalette, UiProgressBar, UiRadio, UiRect, UiScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense, UiSeparator, UiSeparatorAxis, UiState, UiStyle,
         UiStrID, UiSwitch, UiText, UiTextKind, UiToggled, UiVec, UiVecOf, UiWindow, UiWriter,
     };
 }

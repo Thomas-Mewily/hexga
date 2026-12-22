@@ -34,7 +34,7 @@ impl Default for UiScrollLayout {
 /// }
 /// // Back to the first one.
 /// let mut scroll = ui.ui_scroll(output.id).unwrap_or_default();
-/// ui.ui_set_scroll(output.id, *scroll.scroll_to(Vec2::ZERO));
+/// ui.ui_set_scroll(output.id, *scroll.scroll_to(UiScrollPos::ZERO));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UiScrollList<I> {
@@ -49,11 +49,18 @@ pub struct UiScrollList<I> {
     pub len: Option<usize>,
     /// How it scrolls. `None`: the one it has (see [`UiDrawer::ui_set_scroll`]), the one of the [`UiScrollStyle`] at first.
     pub param: Option<UiScrollParam>,
+    /// The element kept in view when the layout changes (the size of the list, its number of columns, its slots...), if it was
+    /// visible: ex: the selected one. Else, the element in the middle of the view stays there.
+    pub focus: Option<usize>,
 }
 impl<I> UiScrollList<I> {
     /// In all the remaining space, along the axis of the current container.
     pub const fn new(items: I, item_size: UiVec) -> Self {
-        Self { items, item_size, size: UiVec::ZERO, layout: UiScrollLayout::Line(UiSeparatorAxis::Current), len: None, param: None }
+        Self { items, item_size, size: UiVec::ZERO, layout: UiScrollLayout::Line(UiSeparatorAxis::Current), len: None, param: None, focus: None }
+    }
+    /// The element kept in view when the layout changes, if it was visible: ex: the selected one. See [`Self::focus`].
+    pub fn with_focus(self, focus: Option<usize>) -> Self {
+        Self { focus, ..self }
     }
     pub fn with_size(self, size: UiVec) -> Self {
         Self { size, ..self }
@@ -117,7 +124,7 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
             let (_, high) = self.items.clone().into_iter().size_hint();
             high.unwrap_or(usize::MAX)
         });
-        let lines = len.div_ceil(columns) as float;
+        let lines = len.div_ceil(columns);
         let visible = axis.of(content.size) / step;
 
         // The scroll.
@@ -125,19 +132,38 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
         if let Some(param) = self.param {
             scroll.param = param;
         }
-        let max = match scroll.param.continuity {
-            Continuity::Discrete => (lines - visible).ceil(),
-            Continuity::Continuous => lines - visible,
+        // The farthest it goes: the last lines fill the view (with Discrete, the last one is shown whole).
+        let max = if lines as float <= visible {
+            UiScrollPos::ZERO
+        } else {
+            match scroll.param.continuity {
+                Continuity::Discrete => UiScrollPos::at((lines - visible.floor() as usize) * columns),
+                Continuity::Continuous => {
+                    let whole = visible.ceil();
+                    UiScrollPos::new((lines - whole as usize) * columns, whole - visible)
+                }
+            }
+        };
+        // The layout changed since the previous frame (the size of the list, its columns...): the anchor stays at its place in the
+        // view. The value and the target move together: an animation goes on.
+        // A target past the end (ex: `UiScrollPos::at(usize::MAX)`) is the end.
+        scroll.clamp(max, columns);
+        let previous = ui.with_ui(|ui| ui.memory.scroll_anchors.get(&id).copied());
+        if let Some(previous) = previous
+            && (previous.columns != columns || (previous.visible - visible).abs() > 1e-4)
+        {
+            let anchor = scroll.value.lines_to(&UiScrollPos::at(previous.item), columns) + 0.5;
+            scroll.shift(anchor - previous.place * visible, columns);
         }
-        .max(0.);
+        scroll.clamp(max, columns);
         let input = ui.ui_input();
         if ui.with_ui(|ui| ui.memory.scroll_hot == Some(id)) && input.wheel.y != 0. {
             // The wheel turned up: toward the start.
-            scroll.target -= axis.vector(input.wheel.y * scroll.param.step, 0.);
+            scroll.target = scroll.target.add_lines(-input.wheel.y * scroll.param.step, columns);
         }
         // The track takes the clicks: the thumb follows the cursor.
         let track_len = axis.of(track.size);
-        let thumb_len = if lines > 0. { (track_len * (visible / lines).min(1.)).max(axis.of(bar) * 2.).min(track_len) } else { track_len };
+        let thumb_len = if lines > 0 { (track_len * (visible / lines as float).min(1.)).max(axis.of(bar) * 2.).min(track_len) } else { track_len };
         let track_alloc = UiAlloc { id: id.child_hint(UiId::hash_hint("scrollbar")), outer: track, rect: track, clip: ui.ui_clip_of(track, alloc.clip), align: None };
         let bar_interaction = ui.ui_interact(&track_alloc, UiSense::CLICK);
         if bar_interaction.is_down() && track_len > thumb_len {
@@ -149,18 +175,27 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
                     UiAxis::Y => cursor.y - track.pos.y,
                 };
                 let progress = ((from_start - thumb_len / 2.) / (track_len - thumb_len)).clamp(0., 1.);
-                let along = axis.of(scroll.target);
-                scroll.scroll_to(scroll.target + axis.vector(progress * max - along, 0.));
+                scroll.scroll_to(UiScrollPos::from_lines(progress * max.to_lines(columns), columns));
             }
         }
-        scroll.update(ui.ui_dt(), axis.vector(max, 0.));
+        scroll.update(ui.ui_dt(), max, columns);
         ui.ui_set_scroll(id, scroll);
 
+        // The element to keep at its place if the layout changes: the focused one if it is visible, else the one in the middle.
+        if len > 0 {
+            // From the start of the view to the middle of the line of `item`, in lines.
+            let place = |item: usize| scroll.value.lines_to(&UiScrollPos::at(item), columns) + 0.5;
+            let middle_line = scroll.value.add_lines(visible / 2., columns).line(columns);
+            let middle = Ord::min(middle_line.saturating_mul(columns).saturating_add(columns / 2), len - 1);
+            let item = self.focus.filter(|&focus| focus < len && place(focus) > 0. && place(focus) < visible).unwrap_or(middle);
+            let place = if visible > 0. { place(item) / visible } else { 0.5 };
+            ui.with_ui(|ui| ui.memory.scroll_anchors.insert(id, UiScrollAnchor { columns, visible, item, place }));
+        }
+
         // The visible elements: the others are skipped.
-        let shown = axis.of(scroll.shown()).max(0.);
-        let first_line = shown.floor() as usize;
-        let offset = (shown - first_line as float) * step;
-        let first = first_line.saturating_mul(columns);
+        let shown = scroll.shown(columns);
+        let offset = shown.fract * step;
+        let first = shown.line(columns).saturating_mul(columns);
         let count = ((axis.of(content.size) / step).ceil() as usize + 1) * columns;
         let clip = ui.ui_clip_of(content, alloc.clip);
         let mut outputs = Vec::with_capacity(Ord::min(count, 1024));
@@ -181,7 +216,8 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
 
         // The scroll bar, over them.
         if track_alloc.is_visible() {
-            let progress = if max > 0. { (axis.of(scroll.value) / max).clamp(0., 1.) } else { 0. };
+            let max = max.to_lines(columns);
+            let progress = if max > 0. { (scroll.value.to_lines(columns) / max).clamp(0., 1.) } else { 0. };
             let from_start = (track_len - thumb_len) * progress;
             let thumb = match axis {
                 UiAxis::X => Rect2::new(vec2(track.pos.x + from_start, track.pos.y), vec2(thumb_len, track.size.y)),

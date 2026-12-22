@@ -46,7 +46,7 @@ impl ScrollApp {
     fn draw_settings(&mut self, ui: &mut Draw) {
         let mut scroll = self.list_id.and_then(|id| ui.ui_scroll(id)).unwrap_or_default();
         // Where the buttons want the list to go, in rows from its start.
-        let mut go_to: Option<float> = None;
+        let mut go_to: Option<UiScrollPos> = None;
 
         let mut panel = ui.ui_panel(UiVec::new(UiFloat::monitor_min(0.4), UiFloat::ZERO), UiSeparatorAxis::Y);
         panel.ui_title("A million elements");
@@ -55,7 +55,7 @@ impl ScrollApp {
             Some(index) => panel.ui_text(ui_format!("Selected: {index}")),
             None => panel.ui_text("Click an element."),
         };
-        panel.ui_add(UiText::caption(ui_format!("Scroll: row {:.2}, going to {:.0}", scroll.value.y, scroll.target.y)));
+        panel.ui_add(UiText::caption(ui_format!("Scroll: element {} (+{:.2} line), going to {}", scroll.value.index, scroll.value.fract, scroll.target.index)));
         panel.ui_separator();
         panel.ui_checkbox(&mut self.grid, "Grid");
         panel.ui_checkbox(&mut self.discrete, "Discrete");
@@ -69,18 +69,19 @@ impl ScrollApp {
         }
         panel.ui_separator();
         if panel.ui_button("To the start").is_clicked() {
-            go_to = Some(0.);
+            go_to = Some(UiScrollPos::ZERO);
         }
-        if panel.ui_button("1000 rows forward").is_clicked() {
-            go_to = Some(scroll.target.y + 1000.);
+        if panel.ui_button("1000 elements forward").is_clicked() {
+            go_to = Some(UiScrollPos::at(scroll.target.index.saturating_add(1000)));
         }
         if panel.ui_button("To the end").is_clicked() {
-            go_to = Some(float::MAX);
+            // Past the end: the last line.
+            go_to = Some(UiScrollPos::at(usize::MAX));
         }
 
         // The scroll of the list is kept by the drawer: set it before drawing the list.
         if let (Some(id), Some(go_to)) = (self.list_id, go_to) {
-            panel.ui_set_scroll(id, *scroll.scroll_to(vec2(0., go_to)));
+            panel.ui_set_scroll(id, *scroll.scroll_to(go_to));
         }
     }
 
@@ -92,7 +93,9 @@ impl ScrollApp {
         } else {
             UiScrollList::new(0..LEN, UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)))
         }
-        .with_param(UiScrollParam::DEFAULT.with_lerp(self.lerp).with_continuity(continuity));
+        .with_param(UiScrollParam::DEFAULT.with_lerp(self.lerp).with_continuity(continuity))
+        // Kept in view when the window is resized, or when the list becomes a grid. Else: the element in the middle.
+        .with_focus(self.selected);
 
         // Called only for the visible elements.
         let output = panel.ui_scroll_list(&list, |ui, index, _| {

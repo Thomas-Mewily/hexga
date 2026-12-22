@@ -8,6 +8,7 @@
 //! - "Fade in": the elements that scroll into view fade in (`UiStyle::fade_in`). Off: they are shown at once.
 //! - The smoothness is how the scroll follows its target (`UiScrollParam::lerp`).
 //! - The buttons set the scroll of the list, kept by the drawer (`ui_scroll` and `ui_set_scroll`).
+//! - Resize the window, or switch to the grid: the selected element stays in view (`with_focus`), else the one in the middle.
 //!
 //! Run with `cargo run -p hexga_ui --example scroll`
 use hexga_engine::prelude::*;
@@ -34,7 +35,7 @@ async fn main() {
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
 
         // Where the buttons want the list to go, in rows from its start.
-        let mut go_to: Option<float> = None;
+        let mut go_to: Option<UiScrollPos> = None;
         let mut scroll = list_id.and_then(|id| columns.ui_scroll(id)).unwrap_or_default();
         {
             let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.4), UiFloat::ZERO), UiSeparatorAxis::Y);
@@ -45,8 +46,7 @@ async fn main() {
                 None => left.ui_text("Click an element."),
             };
             if let Some(scroll) = list_id.and_then(|id| left.ui_scroll(id)) {
-                let row = if grid { scroll.value.y } else { scroll.value.y };
-                left.ui_add(UiText::caption(ui_format!("Scroll: row {row:.2}, going to {:.0}", scroll.target.y)));
+                left.ui_add(UiText::caption(ui_format!("Scroll: element {} (+{:.2} line), going to {}", scroll.value.index, scroll.value.fract, scroll.target.index)));
             }
             left.ui_separator();
             left.ui_checkbox(&mut grid, "Grid");
@@ -62,19 +62,20 @@ async fn main() {
             }
             left.ui_separator();
             if left.ui_button("To the start").is_clicked() {
-                go_to = Some(0.);
+                go_to = Some(UiScrollPos::ZERO);
             }
-            if left.ui_button("1000 rows forward").is_clicked() {
-                go_to = Some(scroll.target.y + 1000.);
+            if left.ui_button("1000 elements forward").is_clicked() {
+                go_to = Some(UiScrollPos::at(scroll.target.index.saturating_add(1000)));
             }
             if left.ui_button("To the end").is_clicked() {
-                go_to = Some(float::MAX);
+                // Past the end: the last line.
+                go_to = Some(UiScrollPos::at(usize::MAX));
             }
         }
 
         // Set the scroll of the list before drawing it: it is kept by the drawer.
         if let (Some(id), Some(go_to)) = (list_id, go_to) {
-            columns.ui_set_scroll(id, *scroll.scroll_to(vec2(0., go_to)));
+            columns.ui_set_scroll(id, *scroll.scroll_to(go_to));
         }
         made = 0;
         if !hidden {
@@ -85,7 +86,9 @@ async fn main() {
             } else {
                 UiScrollList::new(0..LEN, UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)))
             }
-            .with_param(param);
+            .with_param(param)
+            // Kept in view when the window is resized, or when the list becomes a grid. Else: the element in the middle.
+            .with_focus(selected);
             // Called only for the visible elements.
             let output = right.ui_scroll_list(&list, |ui, index, _| {
                 if selected == Some(index) { ui.ui_button(ui_format!("> {index} <")) } else { ui.ui_button(ui_format!("Element {index}")) }
