@@ -151,6 +151,7 @@ impl UiTextInput {
             let button = Rect2::new(vec2(rect.pos.x + rect.size.x - padding.x * 0.5 - side, rect.pos.y + (rect.size.y - side) / 2.), Vec2::splat(side));
             let alloc = UiAlloc { id: id.child_hint(UiID::hash_hint("clear")), outer: button, rect: button, clip: ui.ui_clip_of(button, alloc.clip), align: None };
             let interaction = ui.ui_interact(&alloc, UiSense::KEY);
+            ui.ui_cursor_over(&interaction, UiCursor::Pointer);
             if interaction.is_clicked() {
                 let mut edit = UiTextEdit::new(id, text);
                 edit.select_all(text);
@@ -542,6 +543,14 @@ impl UiNumberInput {
         let edited = UiTextInput::new().with_filter(filter).show(&mut *row, &mut text).value;
         let input = row.ui_input();
         let down = row.ui_active() == Some(field);
+        // Not typed in: dragged to change it, the cursor of something to drag instead of the one of a text.
+        if !was_focused || drag.is_some() {
+            if down {
+                row.ui_set_cursor(UiCursor::Grabbing);
+            } else if row.ui_active().is_none() && row.ui_hot() == Some(field) {
+                row.ui_set_cursor(UiCursor::Grab);
+            }
+        }
         match drag {
             None if edited.focused && !was_focused && down => {
                 row.with_ui(|ui| ui.memory.positions.insert(field, Vec2::ZERO));

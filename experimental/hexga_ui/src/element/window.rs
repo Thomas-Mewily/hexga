@@ -148,6 +148,9 @@ impl<C> UiWindow<C> {
         let title_bar = Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y + rect.size.y - title_height } else { rect.pos.y }), vec2(rect.size.x, title_height));
         let title_alloc = UiAlloc { id: title_id, outer: title_bar, rect: title_bar, clip: ui.ui_clip_of(title_bar, alloc.clip), align: None };
         let title = ui.ui_interact(&title_alloc, UiSense::BLOCK);
+        if self.movable {
+            ui.ui_cursor_drag(&title);
+        }
         if alloc.is_visible() {
             let look = UiLook { active: title.is_down(), ..body.look };
             let mut clip = ui.ui_clip(alloc.clip);

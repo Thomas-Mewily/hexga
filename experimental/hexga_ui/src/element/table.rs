@@ -97,6 +97,7 @@ impl<'a> UiTable<'a> {
             let cell_rect = Rect2::new(vec2(x, header.pos.y), vec2(shares[column] * width, row_height));
             let cell_alloc = UiAlloc { id: id.child(column as u32), outer: cell_rect, rect: cell_rect, clip: ui.ui_clip_of(cell_rect, alloc.clip), align: None };
             let interaction = ui.ui_interact(&cell_alloc, UiSense::CLICK);
+            ui.ui_cursor_over(&interaction, UiCursor::Pointer);
             if interaction.is_clicked() {
                 output.sort = match output.sort {
                     Some((sorted, true)) if sorted == column => Some((column, false)),
@@ -170,6 +171,7 @@ impl<'a> UiTable<'a> {
             let thumb_length = (track.size.y * body_height / content).max(bar).min(track.size.y);
             let track_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint("bar")), outer: track, rect: track, clip: ui.ui_clip_of(track, alloc.clip), align: None };
             let interaction = ui.ui_interact(&track_alloc, UiSense::BLOCK);
+            ui.ui_cursor_drag(&interaction);
             if interaction.is_down()
                 && let Some(cursor) = cursor
             {

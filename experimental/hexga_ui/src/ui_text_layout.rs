@@ -453,6 +453,7 @@ impl<D: UiDrawer> InlineSink for UiTextLayout<'_, D> {
         self.x = start;
         let alloc = UiAlloc { id: paint.id.child_hint(index), outer: rect, rect, clip: self.ui.ui_clip_of(rect, paint.clip), align: None };
         let interaction = self.ui.ui_interact(&alloc, UiSense::CLICK);
+        self.ui.ui_cursor_over(&interaction, UiCursor::Pointer);
         if interaction.clicked {
             self.clicked = Some(url.to_owned());
         }

@@ -2039,6 +2039,7 @@ name = "hexga_trajectory"
 version = "0.0.14-beta.0"
 dependencies = [
  "hexga_core",
+ "hexga_engine",
  "hexga_math",
  "ron",
  "serde",

@@ -94,6 +94,10 @@ pub(crate) fn toggle_look_size<D: UiDrawer, C: UiElement<D>>(ui: &mut D, label: 
 /// Draws a toggle that isn't a [`UiToggleLook::Mark`]: its look, and its label centered in it.
 pub(crate) fn draw_toggle_look<D: UiDrawer, C: Drawable<D>, O>(ui: &mut D, output: &UiOutput<O>, kind: UiToggleLook, look: &UiLook, checked: float, label: Option<&C>) {
     let rect = output.rect;
+    // A button, a tab or a chip: something to click.
+    if look.hot || look.active {
+        ui.ui_set_cursor(UiCursor::Pointer);
+    }
     let clip = current_clip(ui, rect);
     if clip.size.x > 0 && clip.size.y > 0 {
         let y_up = ui.ui_current().y_up;

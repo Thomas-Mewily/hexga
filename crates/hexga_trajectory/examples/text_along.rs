@@ -8,7 +8,7 @@
 //!
 //! With the `font_sdf` feature, the font is drawn from signed distance fields: sharp, even turned.
 //!
-//! Run with `cargo run -p hexga_engine --example text_along` (and `--features font_sdf`)
+//! Run with `cargo run -p hexga_trajectory --example text_along` (and `--features font_sdf`)
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.

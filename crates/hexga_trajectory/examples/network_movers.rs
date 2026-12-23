@@ -7,7 +7,7 @@
 //! - The orange train goes along the network by itself: at a junction, along its switch (the yellow dot), else along the
 //!   first other way. Click near a junction to change its switch.
 //!
-//! Run with `cargo run -p hexga_engine --example network_movers`
+//! Run with `cargo run -p hexga_trajectory --example network_movers`
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.

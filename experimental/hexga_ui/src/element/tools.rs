@@ -258,6 +258,7 @@ pub(crate) fn viewport<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, camera: &mut
     let (id, rect) = (alloc.id, alloc.rect);
     let y_up = ui.ui_current().y_up;
     let interaction = ui.ui_interact(&alloc, UiSense { click: true, scroll: true, ..UiSense::NONE });
+    ui.ui_cursor_drag(&interaction);
     let input = ui.ui_input();
     let to_world = |ui: &D, pixel: Vec2| ui.ui_pixel_to_world(pixel);
     camera.zoom = camera.zoom.max(0.0001);

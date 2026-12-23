@@ -7,7 +7,7 @@
 //!   outside the loop).
 //! - Turned with the trajectory (`turn = 1`), or not (`turn = 0`, the squares and the letters of the wave).
 //!
-//! Run with `cargo run -p hexga_engine --example draw_on`
+//! Run with `cargo run -p hexga_trajectory --example draw_on`
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.

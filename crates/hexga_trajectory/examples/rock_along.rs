@@ -6,7 +6,7 @@
 //!   bent (`bend = 0`: its sides stay upright), and one deformed quad (`Count(0)`: its 4 corners on the hill).
 //! - When the mouse doesn't move, it follows a figure eight.
 //!
-//! Run with `cargo run -p hexga_engine --example rock_along`
+//! Run with `cargo run -p hexga_trajectory --example rock_along`
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.

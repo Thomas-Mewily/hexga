@@ -6,7 +6,7 @@
 //! - The shape itself is drawn under its outline, darker: the outline grows from its edge.
 //! - The thickness of the outlines follows the mouse (up: thicker).
 //!
-//! Run with `cargo run -p hexga_engine --example outline_align`
+//! Run with `cargo run -p hexga_trajectory --example outline_align`
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.

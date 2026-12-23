@@ -123,6 +123,7 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
         };
 
         let interaction = ui.ui_interact(&alloc, UiSense::FIELD);
+        ui.ui_cursor_drag(&interaction);
         // Which thumb moves: `1` for the second one.
         let thumb_id = id.child_hint(UiID::hash_hint("thumb"));
         let saved = ui.with_ui(|ui| ui.memory.numbers.get(&thumb_id).copied()).unwrap_or(0.);
@@ -136,8 +137,11 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
             let coef = coef_at(cursor);
             let target = self.fix(self.min + coef * (self.max - self.min));
             if interaction.pressed && self.end.is_some() {
-                // Clicking an overlapping pair waits for motion, even when the press is off-center within the thumb.
-                pending = value == end && (cursor - along(self.coef(value))).length() <= thumb * 1.5;
+                // Thumbs on each other (the same value, or close ones): the one held is known from where it goes first, to the
+                // min or to the max. Even when the press is off-center within them.
+                let (low, high) = (along(self.coef(value)), along(self.coef(end)));
+                let on_them = (cursor - low).length() <= thumb * 1.5 || (cursor - high).length() <= thumb * 1.5;
+                pending = (low - high).length() < thumb && on_them;
                 ui.with_ui(|ui| ui.memory.numbers.insert(origin_id, coef));
                 if !pending { second = nearest_thumb(value, end, target); }
             } else if pending {
@@ -148,7 +152,17 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
                 }
             }
             if !pending {
-                if second && self.end.is_some() { end = target.max(value); } else { value = if self.end.is_some() { target.min(end) } else { target }; }
+                if self.end.is_some() {
+                    // Dragged past the other thumb: the other one stays there, the one held takes its side.
+                    if second && target < value {
+                        (end, second) = (value, false);
+                    } else if !second && target > end {
+                        (value, second) = (end, true);
+                    }
+                    if second { end = target.max(value) } else { value = target.min(end) }
+                } else {
+                    value = target;
+                }
             }
         }
         // The keys, while focused.

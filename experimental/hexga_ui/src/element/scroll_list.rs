@@ -166,6 +166,7 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
         let thumb_len = if lines > 0 { (track_len * (visible / lines as float).min(1.)).max(axis.of(bar) * 2.).min(track_len) } else { track_len };
         let track_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint("scrollbar")), outer: track, rect: track, clip: ui.ui_clip_of(track, alloc.clip), align: None };
         let bar_interaction = ui.ui_interact(&track_alloc, UiSense::BLOCK);
+        ui.ui_cursor_drag(&bar_interaction);
         if bar_interaction.is_down() && track_len > thumb_len {
             if let Some(cursor) = input.cursor {
                 let cursor = ui.ui_pixel_to_world(cursor);

@@ -58,6 +58,7 @@ pub(crate) fn scroll_area<D: UiDrawer>(ui: &mut D, size: UiVec) -> UiScope<'_, D
         };
         let thumb_alloc = UiAlloc { id: id.child(axis as u32), outer: track, rect: track, clip: ui.ui_clip_of(track, alloc.clip), align: None };
         let thumb_interaction = ui.ui_interact(&thumb_alloc, UiSense::BLOCK);
+        ui.ui_cursor_drag(&thumb_interaction);
         if thumb_interaction.is_down() && length > thumb_length {
             let ratio = (total - visible) / (length - thumb_length);
             if axis == 0 {

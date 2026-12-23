@@ -7,7 +7,7 @@
 //! - The detail ([`Drawer::detail`]) follows the mouse, from `0.1` on the left of the window to `2` on its right. Without the
 //!   mouse in the window, the engine chooses it: `1`, lowered while the frames take more than 80% of their time.
 //!
-//! Run with `cargo run -p hexga_engine --example segments`
+//! Run with `cargo run -p hexga_trajectory --example segments`
 use hexga_engine::prelude::*;
 use std::fmt::Write;
 

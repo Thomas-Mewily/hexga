@@ -1042,6 +1042,7 @@ impl<D: UiDrawer> Drawable<D> for UiVirtualJoystick {
         let (id, rect) = (alloc.id, alloc.rect);
         let y_up = ui.ui_current().y_up;
         let interaction = ui.ui_interact(&alloc, UiSense::BLOCK);
+        ui.ui_cursor_drag(&interaction);
         let radius = rect.size.x.min(rect.size.y) / 2.;
         let center = rect.center();
         let mut direction = Vec2::ZERO;

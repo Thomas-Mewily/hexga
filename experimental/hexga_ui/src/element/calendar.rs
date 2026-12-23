@@ -59,6 +59,10 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
         let month_id = id.child_hint(UiID::hash_hint("month"));
         let selected = self.date.year * 12 + self.date.month as i32 - 1;
         let mut shown = ui.with_ui(|ui| ui.memory.numbers.get(&month_id).map(|month| *month as i32)).unwrap_or(selected);
+        // What is shown, kept too: the days of the month (`0`), the months of its year (`1`), or 12 years around it (`2`). A click
+        // on the title goes from one to the next, a click on a year or on a month goes back.
+        let view_id = id.child_hint(UiID::hash_hint("view"));
+        let mut view = ui.with_ui(|ui| ui.memory.numbers.get(&view_id).map(|view| Ord::min(*view as u8, 2))).unwrap_or(0);
 
         // From the top: the month, the days of the week, the 6 weeks.
         let header = rect.size.y / 8.5;
@@ -76,8 +80,10 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
             let button = Rect2::new(vec2(title.pos.x + side * (title.size.x - header), title.pos.y), Vec2::splat(header));
             let button_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint(&("arrow", index))), outer: button, rect: button, clip: ui.ui_clip_of(button, alloc.clip), align: None };
             let interaction = ui.ui_interact(&button_alloc, UiSense::CLICK);
+            ui.ui_cursor_over(&interaction, UiCursor::Pointer);
             if interaction.is_clicked() {
-                shown += delta;
+                // A month, a year, or 12 years.
+                shown += delta * [1, 12, 144][view as usize];
             }
             if button_alloc.is_visible() {
                 let look = interaction.look;
@@ -90,7 +96,38 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
                 });
             }
         }
+        // The title, between the arrows: to choose a month, then a year.
+        let name_rect = Rect2::new(vec2(title.pos.x + header, title.pos.y), vec2((title.size.x - header * 2.).max(0.), header));
+        let name_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint("title")), outer: name_rect, rect: name_rect, clip: ui.ui_clip_of(name_rect, alloc.clip), align: None };
+        let name_interaction = ui.ui_interact(&name_alloc, UiSense::CLICK);
+        if view < 2 {
+            ui.ui_cursor_over(&name_interaction, UiCursor::Pointer);
+            if name_interaction.is_clicked() {
+                view += 1;
+            }
+        }
         let (year, month) = month_of(shown);
+        let page = year.div_euclid(12) * 12;
+
+        // The months or the years: 3 columns, 4 rows, under the title.
+        let drawn = view;
+        let tile = vec2(rect.size.x / 3., (rect.size.y - header * 1.25) / 4.);
+        let mut tiles = [(0i32, false, UiLook::default(), Rect2::ZERO); 12];
+        if drawn > 0 {
+            for (k, slot) in tiles.iter_mut().enumerate() {
+                let line = row(header * 1.25 + (k / 3) as float * tile.y, tile.y);
+                let tile_rect = Rect2::new(vec2(rect.pos.x + (k % 3) as float * tile.x, line.pos.y), tile);
+                let tile_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint(&("tile", k))), outer: tile_rect, rect: tile_rect, clip: ui.ui_clip_of(tile_rect, alloc.clip), align: None };
+                let interaction = ui.ui_interact(&tile_alloc, UiSense::CLICK);
+                ui.ui_cursor_over(&interaction, UiCursor::Pointer);
+                let (value, selected) = if drawn == 1 { (k as i32, year == self.date.year && k as i32 + 1 == self.date.month as i32) } else { (page + k as i32, page + k as i32 == self.date.year) };
+                if interaction.is_clicked() {
+                    // A month: its days. A year: its months.
+                    (shown, view) = if drawn == 1 { (year * 12 + value, 0) } else { (value * 12 + month as i32 - 1, 1) };
+                }
+                *slot = (value, selected, interaction.look, tile_rect);
+            }
+        }
 
         // The days.
         let first = Date::new(year, month, 1).map_or(0, |date| date.weekday() as i32);
@@ -100,7 +137,8 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
         let previous_days = days_in_month(previous_year, previous_month) as i32;
         let cell = vec2(rect.size.x / 7., week);
         let mut cells = [(Date::default(), false, UiLook::default(), Rect2::ZERO); 42];
-        for (k, slot) in cells.iter_mut().enumerate() {
+        // Only in the view of the days: else they are not drawn, and not clicked.
+        for (k, slot) in cells.iter_mut().enumerate().filter(|_| drawn == 0) {
             let n = k as i32 - first + 1;
             let (date, inside) = if n < 1 {
                 (Date { year: previous_year, month: previous_month, day: (previous_days + n) as u8 }, false)
@@ -113,6 +151,7 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
             let day_rect = Rect2::new(vec2(rect.pos.x + (k % 7) as float * cell.x, line.pos.y), cell);
             let day_alloc = UiAlloc { id: id.child(k as u32), outer: day_rect, rect: day_rect, clip: ui.ui_clip_of(day_rect, alloc.clip), align: None };
             let interaction = ui.ui_interact(&day_alloc, UiSense::CLICK);
+            ui.ui_cursor_over(&interaction, UiCursor::Pointer);
             if interaction.is_clicked() {
                 picked = UiDatePicked { date, changed: date != self.date, picked: true };
                 if !inside {
@@ -122,22 +161,40 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
             *slot = (date, inside, interaction.look, day_rect);
         }
         ui.with_ui(|ui| ui.memory.numbers.insert(month_id, shown as float));
+        ui.with_ui(|ui| ui.memory.numbers.insert(view_id, view as float));
 
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
             let look = clip.ui_look(&alloc);
-            let name = clip.ui_str(ui_format!("{} {}", MONTHS[(month - 1) as usize], year));
+            if drawn < 2 {
+                let (name_look, inset) = (name_interaction.look, name_rect.crop_margin_intersect(Vec2::splat(header * 0.1)));
+                clip.ui_paint(|theme, painter, style| theme.list_item(painter, style, &name_look, inset, false));
+            }
+            let name = match drawn {
+                0 => clip.ui_str(ui_format!("{} {}", MONTHS[(month - 1) as usize], year)),
+                1 => clip.ui_str(year),
+                _ => clip.ui_str(ui_format!("{} - {}", page, page + 11)),
+            };
             clip.with_ui_str(name, |clip, name| {
                 let pos = centered(clip, name, title.center(), text_size);
                 clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, name, pos, text_size));
             });
+            for (value, selected, look, tile_rect) in tiles.into_iter().filter(|_| drawn > 0) {
+                let inset = tile_rect.crop_margin_intersect(Vec2::splat(tile.x.min(tile.y) * 0.06));
+                clip.ui_paint(|theme, painter, style| theme.list_item(painter, style, &look, inset, selected));
+                let label = if drawn == 1 { clip.ui_str(&MONTHS[value as usize][..3]) } else { clip.ui_str(value) };
+                clip.with_ui_str(label, |clip, label| {
+                    let pos = centered(clip, label, tile_rect.center(), text_size);
+                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, label, pos, text_size));
+                });
+            }
             let weekdays = row(header, header * 1.5);
-            for (i, weekday) in WEEKDAYS.iter().enumerate() {
+            for (i, weekday) in WEEKDAYS.iter().enumerate().filter(|_| drawn == 0) {
                 let center = vec2(rect.pos.x + (i as float + 0.5) * cell.x, weekdays.center().y);
                 let pos = centered(&mut *clip, weekday, center, text_size * 0.85);
                 clip.ui_paint(|theme, painter, style| theme.hint_text(painter, style, &look, weekday, pos, text_size * 0.85));
             }
-            for (date, inside, look, day_rect) in cells {
+            for (date, inside, look, day_rect) in cells.into_iter().filter(|_| drawn == 0) {
                 let selected = date == picked.date;
                 let inset = day_rect.crop_margin_intersect(Vec2::splat(cell.x.min(cell.y) * 0.06));
                 clip.ui_paint(|theme, painter, style| theme.list_item(painter, style, &look, inset, selected));

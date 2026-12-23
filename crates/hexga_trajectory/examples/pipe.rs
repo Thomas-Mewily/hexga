@@ -6,7 +6,7 @@
 //! - Drag the white points with the mouse to change the curve (a Catmull-Rom curve through them).
 //! - Below, the same pipe with one deformed quad for each part (`Count(0)`): straight parts, the joins on the curve.
 //!
-//! Run with `cargo run -p hexga_engine --example pipe`
+//! Run with `cargo run -p hexga_trajectory --example pipe`
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.

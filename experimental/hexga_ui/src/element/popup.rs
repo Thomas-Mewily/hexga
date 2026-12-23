@@ -31,6 +31,7 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiComboBox<'_, T> {
         let alloc = ui.ui_alloc(size);
         let (id, rect) = (alloc.id, alloc.rect);
         let interaction = ui.ui_interact(&alloc, UiSense::CLICK);
+        ui.ui_cursor_over(&interaction, UiCursor::Pointer);
         let mut selected = self.selected;
         if let Some(UiOverlayResult::Item(path)) = ui.with_ui(|ui| ui.memory.take_overlay_result(id))
             && let Some(&index) = path.first()

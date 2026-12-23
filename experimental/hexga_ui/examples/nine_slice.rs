@@ -2,7 +2,7 @@
 //! What is inside is generic: anything drawn in a rectangle ([`DrawableInRect`]).
 //!
 //! - "Stretched or sliced": the same texture of 16 x 16 pixels, stretched on the left, sliced on the right: its corners and its
-//!   border stay crisp at any size.
+//!   border stay crisp at any size. Then `9slice.png` (48 x 48 pixels), the same way.
 //! - "Anything inside": a gif (its frames chosen by the time), and shapes drawn in a rectangle, cut by the scissor.
 //! - "A theme": the panel, the window, the buttons, the fields and the tooltips drawn with nine slices ([`UiSliceTheme`]), the
 //!   rest by the default theme. Hover the button for its tooltip.
@@ -25,6 +25,12 @@ fn pixel_art(size: int, pixel: impl Fn(int, int) -> ColorU8) -> Pixels {
 fn ring(size: int, x: int, y: int) -> (int, bool) {
     let ring = Ord::min(Ord::min(x, y), Ord::min(size - 1 - x, size - 1 - y));
     (ring, Ord::min(x, y) == ring)
+}
+
+/// `9slice.png`: 48 x 48 pixels, 3 x 3 cells of 16 (a border of a third), drawn crisp. In the binary: it works on the web too.
+fn checker() -> Pixels {
+    let texture = Texture::load_from_bytes(include_bytes!("9slice.png")).expect("failed to read 9slice.png");
+    TextureRegion::whole(Sampled::new(texture, Sampler::NEAREST))
 }
 
 /// A frame of stone with gold corners: 16 pixels, a border of 5.
@@ -134,7 +140,7 @@ impl DrawableInRect<Draw> for Shapes {
 async fn main() {
     CurrentWindow.set_title("hexga_ui: nine slices".to_string());
     let m = UiFloat::monitor_min;
-    let (stone, wood, field, gif) = (stone(), wood(), field(), Gif::new());
+    let (stone, wood, field, gif, checker) = (stone(), wood(), field(), Gif::new(), checker());
     let theme: Rc<dyn UiTheme> = Rc::new(
         UiSliceTheme::<Draw, Pixels>::new(Rc::new(UiDefaultTheme))
             .with_panel(UiSlice::new(NineSlice::uniform(stone.clone_handle(), 5. / 16.), m(0.03)).with_color(Color::WHITE))
@@ -165,6 +171,12 @@ async fn main() {
                 row.ui_add(UiImage::new(&stone, size));
                 row.ui_add(UiImage::new(sliced, size));
             }
+            panel.ui_add(UiText::caption("9slice.png: 48 x 48 pixels, cells of 16"));
+            let sliced = NineSlice::uniform(&checker, 1. / 3.).with_corner(Vec2::splat(corner * 1.5));
+            let size = UiVec::new(m(0.24), m(0.1));
+            let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, size.y), UiSeparatorAxis::X);
+            row.ui_add(UiImage::new(&checker, size));
+            row.ui_add(UiImage::new(sliced, size));
         }
 
         // What is sliced is generic.

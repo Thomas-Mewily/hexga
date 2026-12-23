@@ -54,6 +54,7 @@ pub(crate) fn rating<D: UiDrawer>(ui: &mut D, value: &mut u32, max: u32) -> UiOu
         let rect = Rect2::new(vec2(alloc.rect.pos.x + i as float * side_world, alloc.rect.pos.y), vec2(side_world, alloc.rect.size.y));
         let star_alloc = UiAlloc { id: alloc.id.child(i), outer: rect, rect, clip: ui.ui_clip_of(rect, alloc.clip), align: None };
         let interaction = ui.ui_interact(&star_alloc, UiSense::CLICK);
+        ui.ui_cursor_over(&interaction, UiCursor::Pointer);
         if interaction.is_clicked() {
             // A click on the current one removes it.
             *value = if *value == i + 1 { i } else { i + 1 };
@@ -122,6 +123,9 @@ pub(crate) fn stepper<D: UiDrawer, T: std::fmt::Display>(ui: &mut D, steps: &[T]
         let part_alloc = UiAlloc { id: id.child(i as u32), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None };
         let interaction = ui.ui_interact(&part_alloc, UiSense::CLICK);
         // Only the steps already done can be clicked: to go back.
+        if i < current {
+            ui.ui_cursor_over(&interaction, UiCursor::Pointer);
+        }
         if interaction.is_clicked() && i < current {
             clicked = Some(i);
         }
@@ -173,6 +177,7 @@ pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut u
     let dots = arrow * 0.6;
     // A swipe changes the page.
     let interaction = ui.ui_interact(&alloc, UiSense::BLOCK);
+    ui.ui_cursor_drag(&interaction);
     let swipe_id = id.child_hint(UiID::hash_hint("swipe"));
     let input = ui.ui_input();
     if interaction.is_down() {
@@ -191,6 +196,9 @@ pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut u
         let button_alloc = UiAlloc { id: id.child(index as u32), outer: button, rect: button, clip: ui.ui_clip_of(button, alloc.clip), align: None };
         let enabled = if delta < 0 { *page > 0 } else { *page + 1 < pages };
         let interaction = ui.ui_interact(&button_alloc, UiSense::CLICK);
+        if enabled {
+            ui.ui_cursor_over(&interaction, UiCursor::Pointer);
+        }
         if interaction.is_clicked() && enabled {
             *page = (*page as i32 + delta) as usize;
         }

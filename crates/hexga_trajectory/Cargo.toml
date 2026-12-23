@@ -29,6 +29,9 @@ float_are_64_bits   = ["hexga_math/float_are_64_bits"]
 float_are_size_bits = ["hexga_math/float_are_size_bits"]
 
 serde = ["dep:serde", "hexga_math/serde"]
+# For the examples only (`text_along`): the font drawn from signed distance fields. `cargo publish` makes it empty, with the
+# engine it enables.
+font_sdf = ["hexga_engine/font_sdf"]
 
 [dependencies]
 hexga_core = { workspace = true, features = ["std"] }
@@ -38,3 +41,5 @@ serde = { version = "1.0.0", features = ["derive"], optional = true }
 
 [dev-dependencies]
 ron = "0.12.2"
+# The examples draw with the engine. Path only, no version: `cargo publish` strips it (hexga_engine depends on this crate, so it can't be published first).
+hexga_engine = { path = "../../experimental/hexga_engine", features = ["default"] }

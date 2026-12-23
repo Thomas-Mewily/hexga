@@ -8,7 +8,7 @@
 //! - The train follows the ways its engine went along ([`NetworkPath`]: several edges as one trajectory), so each rock is bent
 //!   across the junctions too ([`DrawAlong`]). At a junction, the engine goes along its switch, else the first other way.
 //!
-//! Run with `cargo run -p hexga_engine --example network_texture`
+//! Run with `cargo run -p hexga_trajectory --example network_texture`
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.

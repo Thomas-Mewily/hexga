@@ -252,6 +252,17 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         }
         self
     }
+    /// The element of `interaction` can be dragged: asks for the cursor of something to drag while it is under the cursor
+    /// ([`UiCursor::Grab`]), and of something dragged while it is held ([`UiCursor::Grabbing`]). A window by its title bar, a
+    /// handle, a slider... ([`Self::ui_drag`] does it.)
+    fn ui_cursor_drag(&mut self, interaction: &UiInteraction) -> &mut Self {
+        if interaction.is_down() {
+            self.ui_set_cursor(UiCursor::Grabbing);
+        } else if interaction.is_hot() {
+            self.ui_set_cursor(UiCursor::Grab);
+        }
+        self
+    }
     /// For how long an element has been visible, in seconds: ex: to fade it in. `0` when it wasn't drawn in the previous frame.
     fn ui_visible_time(&mut self, id: UiID) -> float {
         self.with_ui(|ui| ui.memory.visible_time(id))
@@ -954,15 +965,18 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_resettable<T: Clone + PartialEq>(&mut self, value: &mut T, default: T, edit: impl FnOnce(&mut Self, &mut T) -> UiOutput<bool>) -> UiOutput<bool> {
         let old = value.clone();
         let style = self.ui_style();
-        let button = UiButton::new(UiText::new("<-")).ui_size(self);
+        let button = UiButton::new(UiText::new("")).ui_size(self);
         let height = if self.ui_axis() == UiAxis::X { UiFloat::ZERO } else { UiFloat::value(self.ui_world(&style.field.size.y).max(self.ui_world(&button).y) + self.ui_world(&style.margin.y) * style.margin_coef * 2.) };
         self.ui_set_margin_coef(0.);
         let mut row = self.ui_container(UiVec::new(UiFloat::ZERO, height), UiSeparatorAxis::X);
         let side = UiFloat::value(row.rect().size.y);
         row.ui_id("reset").ui_at_end().ui_set_margin_coef(0.).ui_set_next_size(UiVec::new(side, UiFloat::ZERO));
-        if row.ui_button("<-").is_clicked() {
+        let reset = row.ui_add(UiButton::new(UiText::new("")));
+        if reset.is_clicked() {
             *value = default;
         }
+        let (look, rect, y_up) = (reset.value.look, reset.rect, row.ui_current().y_up);
+        row.ui_paint(|_, painter, style| paint_reset_arrow(painter, rect, y_up, style.color.text_dim.lerp(style.color.text, look.hover)));
         row.ui_id("editor").ui_set_next_size(UiVec::ZERO);
         edit(&mut *row, value);
         UiOutput::new(*value != old, row.id(), row.rect())
@@ -1011,9 +1025,11 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     // Drag and drop.
 
     /// The element of `interaction`, in `rect`, can be dragged with `payload` (an index, an id...): when it is held down and
-    /// moved ([`UiDrag::THRESHOLD`]). Gives `true` while it is dragged: its ghost follows the cursor (see [`UiDrag`]).
+    /// moved ([`UiDrag::THRESHOLD`]). Gives `true` while it is dragged: its ghost follows the cursor (see [`UiDrag`]). The cursor
+    /// shows it ([`Self::ui_cursor_drag`]).
     fn ui_drag(&mut self, interaction: &UiInteraction, rect: Rect2, payload: u64) -> bool {
         let pixel = self.ui_rect_to_pixel(rect);
+        self.ui_cursor_drag(interaction);
         self.with_ui(|ui| {
             let memory = &mut ui.memory;
             let cursor = memory.input.cursor.unwrap_or_default();

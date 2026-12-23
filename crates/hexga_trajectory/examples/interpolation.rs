@@ -8,7 +8,7 @@
 //! On each one, a dot goes back and forth (ping-pong, see [`IteratorStep::ping_pong`]), with its tangent (red) and its normal
 //! (green, the tangent turned left).
 //!
-//! Run with `cargo run -p hexga_engine --example trajectory_interpolation`
+//! Run with `cargo run -p hexga_trajectory --example interpolation`
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`. The aspect ratio is kept, so the curves aren't stretched.

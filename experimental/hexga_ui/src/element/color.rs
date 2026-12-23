@@ -66,6 +66,7 @@ impl<D: UiDrawer> Drawable<D> for UiColorPicker {
         let part = |ui: &mut D, index: u32, part: Rect2| -> (UiLook, Option<Vec2>) {
             let alloc = UiAlloc { id: id.child(index), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None };
             let interaction = ui.ui_interact(&alloc, UiSense::BLOCK);
+            ui.ui_cursor_drag(&interaction);
             let at = cursor.filter(|_| interaction.is_down()).map(|cursor| from_corner(part, y_up, cursor));
             (interaction.look, at)
         };
@@ -201,6 +202,7 @@ impl<D: UiDrawer> Drawable<D> for UiColorButton {
         let size = self.ui_size(ui);
         let alloc = ui.ui_alloc(size);
         let interaction = ui.ui_interact(&alloc, UiSense::CLICK);
+        ui.ui_cursor_over(&interaction, UiCursor::Pointer);
         let mut color = self.color;
         if let Some(UiOverlayResult::Color(picked)) = ui.with_ui(|ui| ui.memory.take_overlay_result(alloc.id)) {
             color = picked;

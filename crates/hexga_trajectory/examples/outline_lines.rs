@@ -8,7 +8,7 @@
 //!   [`Tickness`] drawn as it is (on its left).
 //! - The ray and the line go to the edges of the window.
 //!
-//! Run with `cargo run -p hexga_engine --example outline_lines`
+//! Run with `cargo run -p hexga_trajectory --example outline_lines`
 use hexga_engine::prelude::*;
 use std::fmt::Write;
 
