@@ -376,6 +376,87 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         self.with_ui(|ui| ui.layout.next.align = Some(align));
         self
     }
+    /// The next element goes at the end of the container (at the bottom, or on the right), instead of after the previous
+    /// elements: a status bar, a button "Quit" at the bottom of a menu. The next ones at the end go before it.
+    fn ui_at_end(&mut self) -> &mut Self {
+        self.with_ui(|ui| ui.layout.next.at_end = true);
+        self
+    }
+    /// Leaves an empty space until only `keep` is left in the container, along its axis: the next elements, `keep` long, are at
+    /// its end. See also [`Self::ui_at_end`].
+    fn ui_spacer(&mut self, keep: UiFloat) -> &mut Self {
+        let keep = self.ui_world(&keep);
+        let current = self.ui_current();
+        let left = current.axis.of(current.remaining().size);
+        self.with_ui(|ui| ui.layout.containers.last_mut().map(|container| container.space((left - keep).max(0.))));
+        self
+    }
+
+    // The focus.
+
+    /// The focused element: the one `Enter` clicks, or the text input that takes the keys.
+    fn ui_focus(&mut self) -> Option<UiID> {
+        self.with_ui(|ui| ui.memory.focus)
+    }
+    /// Focuses an element (ex: the id of a [`UiTextInput`], in its [`UiOutput`]), or removes the focus with `None`.
+    fn ui_set_focus(&mut self, id: Option<UiID>) -> &mut Self {
+        self.with_ui(|ui| match id {
+            Some(id) => ui.memory.focus = Some(id),
+            None => ui.memory.unfocus(),
+        });
+        self
+    }
+    /// The focus moves in `direction` (in pixels, `y` going down) at the next frame, as with the arrows.
+    fn ui_navigate(&mut self, direction: Vec2) -> &mut Self {
+        self.with_ui(|ui| ui.memory.navigate_to(direction));
+        self
+    }
+    /// The device used last: to show the prompt of the right one ([`UiInputIcon::prompt`]).
+    fn ui_device(&mut self) -> UiDevice {
+        self.with_ui(|ui| ui.memory.device)
+    }
+
+    // Over the rest.
+
+    /// Shows `text` next to the cursor when the element `id` stays hot for a moment ([`UiPopupStyle::tooltip_delay`]): after
+    /// it, with the id in its output. `ui.ui_tooltip(ui.ui_button("Save").id, "Ctrl + S")`.
+    fn ui_tooltip<T: UiFormat>(&mut self, id: UiID, text: T) -> &mut Self {
+        let delay = self.ui_style().popup.tooltip_delay;
+        let shown = self.with_ui(|ui| {
+            let memory = &ui.memory;
+            let visible = memory.time - memory.hot_since - delay;
+            (memory.hot == Some(id) && visible >= 0. && memory.active.is_none()).then_some((memory.input.cursor.unwrap_or_default(), visible))
+        });
+        if let Some((at, visible)) = shown {
+            let text = self.ui_str(text);
+            self.with_ui(|ui| {
+                let text = ui.text.get(&text).to_string();
+                ui.memory.tooltip = Some(UiTooltip { text, at, visible });
+            });
+        }
+        self
+    }
+    /// Shows a short message in a corner for a moment ([`UiPopupStyle::toast_time`]): ex: "Saved".
+    fn ui_toast<T: UiFormat>(&mut self, text: T) -> &mut Self {
+        let duration = self.ui_style().popup.toast_time;
+        let text = self.ui_str(text);
+        self.with_ui(|ui| {
+            let text = ui.text.get(&text).to_string();
+            let since = ui.memory.time;
+            ui.memory.toasts.push(UiToast { text, since, duration });
+        });
+        self
+    }
+    /// Puts a text in the clipboard of the platform: taken by the drawer at the next frame ([`UiState::take_clipboard`]).
+    fn ui_set_clipboard(&mut self, text: String) -> &mut Self {
+        self.with_ui(|ui| ui.memory.clipboard = Some(text));
+        self
+    }
+    /// Ends a frame: draws over the rest what must be on top (the popups, the tooltip, the toasts, the focus, what is dragged).
+    /// `hexga_engine` calls it after the frame of the app: else, call it after the ui of the frame.
+    fn ui_end_frame(&mut self) {
+        draw_overlays(self);
+    }
 
     // The elements.
 
@@ -405,9 +486,30 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
                 None => container.id.child(container.children),
             };
             container.children += 1;
+            let wanted = vec2(with_margin(size.x, margin.x, exact.x), with_margin(size.y, margin.y, exact.y));
+            // With an alignment, a measured side takes all the room across the container (and along it, on top of the others),
+            // and the element is placed in it: a text centered in a column, or over an image.
+            let room = match (next.align, container.flow, container.cells) {
+                (Some(_), UiFlow::Stack, None) => Vector2::splat(false),
+                (Some(_), UiFlow::Line, None) => match container.axis {
+                    UiAxis::X => Vector2::new(exact.x, false),
+                    UiAxis::Y => Vector2::new(false, exact.y),
+                },
+                _ => exact,
+            };
+            // The sides that take all the room ask for nothing.
+            let asked = vec2(if room.x == exact.x { wanted.x } else { 0. }, if room.y == exact.y { wanted.y } else { 0. });
             let outer = match next.rect {
                 Some(rect) => rect,
-                None => container.alloc_exact(vec2(with_margin(size.x, margin.x, exact.x), with_margin(size.y, margin.y, exact.y)), exact),
+                None if next.at_end => container.alloc_end(asked, room),
+                None => container.alloc_exact(asked, room),
+            };
+            let outer = match next.align {
+                Some(align) if room != exact && next.rect.is_none() => {
+                    let measured = vec2(if exact.x { wanted.x } else { outer.size.x }, if exact.y { wanted.y } else { outer.size.y });
+                    align.place(outer, measured)
+                }
+                _ => outer,
             };
             (id, outer)
         });
@@ -476,7 +578,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     }
     /// A [`Self::ui_panel`] in a space taken with [`Self::ui_alloc`].
     fn ui_panel_in(&mut self, alloc: &UiAlloc, axis: UiSeparatorAxis) -> UiScope<'_, Self> {
-        self.ui_interact(alloc, UiSense::CLICK);
+        self.ui_interact(alloc, UiSense::BLOCK);
         if alloc.is_visible() {
             let mut clip = self.ui_clip(alloc.clip);
             clip.ui_paint(|theme, painter, style| theme.panel(painter, style, alloc.rect));
@@ -558,6 +660,148 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         *selected = output.value.clone();
         output.map(|_| changed)
     }
+    /// A row of [`UiRadio`] drawn with `look`, all the width of the container: one for each `(value, label)` of `choices`. A
+    /// segmented control ([`UiToggleLook::Button`]), tabs ([`UiToggleLook::Tab`], draw the content of the selected one after),
+    /// chips... Gives `true` when it changed.
+    fn ui_radios<T: PartialEq + Clone, L: std::fmt::Display>(&mut self, selected: &mut T, choices: &[(T, L)], look: UiToggleLook) -> UiOutput<bool> {
+        let height = self.ui_style().button.size.y;
+        let before = selected.clone();
+        let mut row = self.ui_container(UiVec::new(UiFloat::ZERO, height), UiSeparatorAxis::X);
+        let (id, rect) = (row.id(), row.rect());
+        for (value, label) in choices {
+            let label = row.ui_str(label);
+            if matches!(look, UiToggleLook::Button | UiToggleLook::Tab) {
+                row.ui_set_margin_coef(0.);
+            }
+            *selected = row.ui_add(UiRadio::new(value.clone(), selected.clone()).with_text(label).with_look(look)).value;
+        }
+        drop(row);
+        UiOutput::new(*selected != before, id, rect)
+    }
+    /// A [`UiCollapsing`] with a text: its content is in the scope while `open`.
+    fn ui_collapsing<T: UiFormat>(&mut self, label: T, open: &mut bool) -> Option<UiScope<'_, Self>> {
+        let label = self.ui_str(label);
+        UiCollapsing::new(UiText::new(label)).with_indent(false).show(self, open)
+    }
+    /// A [`UiCollapsing`] of an accordion: the part `index` is open when `open` is `Some(index)`. Opening it closes the others.
+    ///
+    /// ```ignore
+    /// for (i, (title, text)) in parts.iter().enumerate() {
+    ///     if let Some(mut content) = ui.ui_accordion(&mut open, i, title) {
+    ///         content.ui_text(text);
+    ///     }
+    /// }
+    /// ```
+    fn ui_accordion<T: UiFormat>(&mut self, open: &mut Option<usize>, index: usize, label: T) -> Option<UiScope<'_, Self>> {
+        let mut is_open = *open == Some(index);
+        let label = self.ui_str(label);
+        let scope = UiCollapsing::new(UiText::new(label)).with_indent(false).show(self, &mut is_open);
+        if is_open {
+            *open = Some(index);
+        } else if *open == Some(index) {
+            *open = None;
+        }
+        scope
+    }
+
+    // The containers.
+
+    /// Scrolls any content on both axes, in the next space of this size: the wheel (`Shift` for the other axis), and the bars
+    /// on the sides when the content is bigger. The next elements go in it until the scope is dropped. Its content is measured
+    /// at each frame.
+    fn ui_scroll_area(&mut self, size: UiVec) -> UiScope<'_, Self> {
+        scroll_area(self, size)
+    }
+    /// Two parts side by side along `axis` (the first one on the left, or at the top), in the next space of this size, separated
+    /// by a bar dragged to change `part`: the share of the first one, from `0` to `1`. Gives their spaces, for
+    /// [`Self::ui_container_in`] or [`Self::ui_panel_in`].
+    fn ui_splitter(&mut self, size: UiVec, axis: UiSeparatorAxis, part: &mut float) -> [UiAlloc; 2] {
+        splitter(self, size, axis, part)
+    }
+    /// A border with a title, around the next elements until the scope is dropped: to group them.
+    fn ui_group_box<T: UiFormat>(&mut self, size: UiVec, title: T) -> UiScope<'_, Self> {
+        group_box(self, size, title)
+    }
+    /// A container in the next space of this size, with its elements placed by `flow`: going to the next line when the line is
+    /// full ([`UiFlow::WRAP`]: tags, chips), on top of each other ([`UiFlow::Stack`]: a text over an image), or in the columns of
+    /// a masonry ([`UiFlow::masonry`]: a Pinterest grid).
+    fn ui_flow(&mut self, size: UiVec, flow: UiFlow) -> UiScope<'_, Self> {
+        let alloc = self.ui_alloc(size);
+        let current = self.ui_current();
+        let axis = match flow {
+            UiFlow::Wrap { .. } => UiAxis::X,
+            _ => UiAxis::Y,
+        };
+        self.ui_push_container(UiContainer::new(alloc.id, alloc.rect, axis, current.y_up, alloc.clip).with_flow(flow))
+    }
+    /// A container at `ratio` (its width divided by its height), as big as it fits in the next space of this size, placed with
+    /// `align`: a screen of a game in the ui.
+    fn ui_aspect_ratio(&mut self, size: UiVec, ratio: float, align: UiAlign) -> UiScope<'_, Self> {
+        aspect_ratio(self, size, ratio, align)
+    }
+    /// A bar across the current container, its elements side by side: a toolbar here, or a status bar at the end of the
+    /// container (`at_end`). A button takes all the room left in a row: give it a size (`bar.ui_set_next_size(...)`).
+    fn ui_bar(&mut self, at_end: bool) -> UiScope<'_, Self> {
+        bar(self, at_end)
+    }
+    /// A panel that slides in from a side of the current container while `open`, `size` wide, over the rest: draw it last.
+    /// `Escape` (or `East`) hides it.
+    fn ui_side_panel(&mut self, side: UiSide, size: UiFloat, open: &mut bool) -> Option<UiScope<'_, Self>> {
+        side_panel(self, side, size, open)
+    }
+    /// A row of a property grid: its name on the left ([`UiListStyle::label`] of the width), and its value in the scope, on the
+    /// right (an input with a size of `0` takes all the space).
+    fn ui_property<T: UiFormat>(&mut self, name: T) -> UiScope<'_, Self> {
+        property(self, name)
+    }
+    /// Darkens the whole screen, and blocks the clicks on what is behind: draw it just before a modal window.
+    fn ui_dim(&mut self, amount: float) -> &mut Self {
+        dim(self, amount);
+        self
+    }
+
+    /// A small badge on the top right corner of an element (its [`UiOutput::rect`]): a number (unread messages), or a dot
+    /// with an empty text.
+    fn ui_badge<T: UiFormat>(&mut self, element: Rect2, text: T) -> &mut Self {
+        badge(self, element, text);
+        self
+    }
+    /// A row of `max` stars to click, to give a score: `value` of them are filled. Gives `true` when it changed.
+    fn ui_rating(&mut self, value: &mut u32, max: u32) -> UiOutput<bool> {
+        rating(self, value, max)
+    }
+    /// A path of parts to click (`Folder > Sub > File`), to go back to a parent: gives the index of the part clicked.
+    fn ui_breadcrumb<T: std::fmt::Display>(&mut self, parts: &[T]) -> UiOutput<Option<usize>> {
+        breadcrumb(self, parts)
+    }
+    /// The steps of a process (a wizard), `current` highlighted, the ones before it done: gives the step done clicked, to go
+    /// back to it.
+    fn ui_stepper<T: std::fmt::Display>(&mut self, steps: &[T], current: usize) -> UiOutput<Option<usize>> {
+        stepper(self, steps, current)
+    }
+    /// Pages shown one at a time, in the next space of this size: arrows on the sides and a swipe change `page`, dots show it.
+    /// The content of the page goes in the scope: `match page { ... }`.
+    fn ui_carousel(&mut self, size: UiVec, page: &mut usize, pages: usize) -> UiScope<'_, Self> {
+        carousel(self, size, page, pages)
+    }
+    /// A text at `pos` (in the world) that rises and fades out during `duration` seconds, `age` seconds after it appeared:
+    /// damage, points. Keep its age.
+    fn ui_floating_text<T: UiFormat>(&mut self, pos: Vec2, text: T, age: float, duration: float) -> &mut Self {
+        floating_text(self, pos, text, age, duration);
+        self
+    }
+
+    /// The editor of `value`, named `name` ([`UiInspect`]). Gives `true` when it changed.
+    fn ui_inspect<T: UiInspect + ?Sized>(&mut self, value: &mut T, name: &str) -> bool {
+        value.ui_inspect(self, name)
+    }
+    /// A view of another world in the next space of this size, seen by `camera`: dragged, it moves; the wheel zooms at the
+    /// cursor. The next elements are drawn in its world until the scope is dropped (a scene, a map, a render target as an
+    /// image...).
+    fn ui_viewport(&mut self, size: UiVec, camera: &mut UiCamera) -> UiScope<'_, Self> {
+        viewport(self, size, camera)
+    }
+
     /// A [`UiProgressBar`] filled up to `value`, between `0` and `1`.
     fn ui_progress_bar(&mut self, value: float) -> UiOutput {
         self.ui_add(UiProgressBar::new(value))
@@ -579,6 +823,109 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// A [`UiScrollList`]: `item` draws the element of this index in its slot, only for the visible ones.
     fn ui_scroll_list<I: IntoIterator + Clone, O>(&mut self, list: &UiScrollList<I>, item: impl FnMut(&mut Self, usize, I::Item) -> O) -> UiOutput<Vec<(usize, O)>> {
         list.show(self, item)
+    }
+    /// A [`UiTextInput`] on one line, that edits `text`.
+    fn ui_text_input(&mut self, text: &mut String) -> UiOutput<UiTextEdited> {
+        UiTextInput::new().show(self, text)
+    }
+    /// A [`UiNumberInput`] between `min` and `max`, that changes `value`: dragged, or typed. Gives `true` when it changed.
+    fn ui_number(&mut self, value: &mut float, min: float, max: float) -> UiOutput<bool> {
+        let output = UiNumberInput::new(*value).with_range(min, max).show(self);
+        *value = output.value.value;
+        output.map(|edited| edited.changed)
+    }
+    /// A [`UiColorButton`] that changes `color` with a picker in a popup. Gives `true` when it changed.
+    fn ui_color(&mut self, color: &mut Color) -> UiOutput<bool> {
+        let output = self.ui_add(UiColorButton::new(*color));
+        let changed = output.value != *color;
+        *color = output.value;
+        output.map(|_| changed)
+    }
+    /// A [`UiSlider`] from `min` to `max`, that changes `value`. Gives `true` when it changed.
+    fn ui_slider(&mut self, value: &mut float, min: float, max: float) -> UiOutput<bool> {
+        let output = self.ui_add(UiSlider::new(*value, min, max));
+        *value = output.value.value;
+        output.map(|slid| slid.changed)
+    }
+    /// A [`UiSlider`] with two thumbs from `min` to `max`, that changes `low` and `high`. Gives `true` when it changed.
+    fn ui_range_slider(&mut self, low: &mut float, high: &mut float, min: float, max: float) -> UiOutput<bool> {
+        let output = self.ui_add(UiSlider::range(*low, *high, min, max));
+        (*low, *high) = (output.value.value, output.value.end);
+        output.map(|slid| slid.changed)
+    }
+    /// A [`UiComboBox`] of `choices`, that changes the index `selected`. Gives `true` when it changed.
+    fn ui_combo_box<T: std::fmt::Display>(&mut self, selected: &mut usize, choices: &[T]) -> UiOutput<bool> {
+        let output = self.ui_add(UiComboBox::new(*selected, choices));
+        let changed = output.value != *selected;
+        *selected = output.value;
+        output.map(|_| changed)
+    }
+    /// A bar of menus (`File`, `Edit`...), all the width of the current container: each one opens its [`UiMenuItem`]s in a popup.
+    /// Gives the item chosen.
+    ///
+    /// ```ignore
+    /// const FILE: &[UiMenuItem] = &[UiMenuItem::new("Open").with_shortcut("Ctrl+O"), UiMenuItem::SEPARATOR, UiMenuItem::new("Quit")];
+    /// const EDIT: &[UiMenuItem] = &[UiMenuItem::new("Undo"), UiMenuItem::new("Redo")];
+    /// match ui.ui_menu_bar(&[("File", FILE), ("Edit", EDIT)]).map(|item| item.label) {
+    ///     Some("Quit") => quit(),
+    ///     _ => {}
+    /// }
+    /// ```
+    fn ui_menu_bar<'a>(&mut self, menus: &'a [(&'a str, &'a [UiMenuItem<'a>])]) -> Option<&'a UiMenuItem<'a>> {
+        menu_bar(self, menus)
+    }
+    /// The [`UiMenuItem`]s in a popup at the cursor, opened by a click with the other button (the right one, or a long touch) on
+    /// the element of `interaction`. Gives the item chosen: `ui.ui_context_menu(&ui.ui_button("File").value, ITEMS)`.
+    fn ui_context_menu<'a>(&mut self, interaction: &UiInteraction, items: &'a [UiMenuItem<'a>]) -> Option<&'a UiMenuItem<'a>> {
+        context_menu(self, interaction, items)
+    }
+    /// A [`UiPopup`] next to `source` (a rectangle of the world) while `open`. Draw it last.
+    fn ui_popup(&mut self, source: Rect2, open: &mut bool) -> Option<UiScope<'_, Self>> {
+        UiPopup::new(source).show(self, open)
+    }
+    /// A [`UiDatePicker`] that changes `date` with a calendar in a popup. Gives `true` when it changed.
+    fn ui_date(&mut self, date: &mut Date) -> UiOutput<bool> {
+        let output = self.ui_add(UiDatePicker::new(*date));
+        *date = output.value.date;
+        output.map(|picked| picked.changed)
+    }
+
+    // Drag and drop.
+
+    /// The element of `interaction`, in `rect`, can be dragged with `payload` (an index, an id...): when it is held down and
+    /// moved ([`UiDrag::THRESHOLD`]). Gives `true` while it is dragged: its ghost follows the cursor.
+    fn ui_drag(&mut self, interaction: &UiInteraction, rect: Rect2, payload: u64) -> bool {
+        let pixel = self.ui_rect_to_pixel(rect);
+        self.with_ui(|ui| {
+            let memory = &mut ui.memory;
+            let cursor = memory.input.cursor.unwrap_or_default();
+            if interaction.pressed {
+                memory.drag = Some(UiDrag { source: interaction.id, payload, grab: cursor - pixel.pos, size: pixel.size, start: cursor, moved: false });
+            }
+            match &mut memory.drag {
+                Some(drag) if drag.source == interaction.id => {
+                    drag.moved |= (cursor - drag.start).length() > UiDrag::THRESHOLD;
+                    drag.moved
+                }
+                _ => false,
+            }
+        })
+    }
+    /// What is dragged, while it is over `rect`: to show where it would go.
+    fn ui_drag_over(&mut self, rect: Rect2) -> Option<UiDrag> {
+        let pixel = self.ui_rect_to_pixel(rect);
+        self.with_ui(|ui| {
+            let memory = &ui.memory;
+            let cursor = memory.input.cursor?;
+            memory.drag.filter(|drag| drag.moved && contains(pixel, cursor))
+        })
+    }
+    /// What is dragged, released over `rect`: given once.
+    fn ui_drop(&mut self, rect: Rect2) -> Option<UiDrag> {
+        let released = self.ui_input().released;
+        let drag = self.ui_drag_over(rect).filter(|_| released)?;
+        self.with_ui(|ui| ui.memory.drag = None);
+        Some(drag)
     }
 }
 
@@ -626,7 +973,7 @@ impl<D: UiDrawer> DerefMut for UiScope<'_, D> {
 impl<D: UiDrawer> Drop for UiScope<'_, D> {
     fn drop(&mut self) {
         if self.container {
-            self.drawer.with_ui(|ui| ui.layout.containers.pop());
+            self.drawer.with_ui(|ui| ui.layout.last_popped = ui.layout.containers.pop());
         }
         if self.scissor {
             self.drawer.pop_scissor();

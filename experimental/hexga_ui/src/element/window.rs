@@ -141,13 +141,13 @@ impl<C> UiWindow<C> {
         ui.ui_set_margin_coef(0.).ui_set_next_world(Some(rect));
         let alloc = ui.ui_alloc(UiVec::ZERO);
         let alloc = UiAlloc { clip: ui.ui_clip_of(rect, screen), ..alloc };
-        let body = ui.ui_interact(&alloc, UiSense::CLICK);
+        let body = ui.ui_interact(&alloc, UiSense::BLOCK);
 
         // The title bar moves it.
         let title_height = ui.ui_world(&style.window.title).min(rect.size.y);
         let title_bar = Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y + rect.size.y - title_height } else { rect.pos.y }), vec2(rect.size.x, title_height));
         let title_alloc = UiAlloc { id: title_id, outer: title_bar, rect: title_bar, clip: ui.ui_clip_of(title_bar, alloc.clip), align: None };
-        let title = ui.ui_interact(&title_alloc, UiSense::CLICK);
+        let title = ui.ui_interact(&title_alloc, UiSense::BLOCK);
         if alloc.is_visible() {
             let look = UiLook { active: title.is_down(), ..body.look };
             let mut clip = ui.ui_clip(alloc.clip);

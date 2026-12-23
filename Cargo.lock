@@ -2055,6 +2055,7 @@ dependencies = [
  "hexga_app_event",
  "hexga_bit_flags",
  "hexga_bit_set",
+ "hexga_calendar",
  "hexga_core",
  "hexga_draw",
  "hexga_easing",

@@ -12,6 +12,8 @@ pub struct UiLook {
     pub hot: bool,
     /// Held down: the active element. There is at most one.
     pub active: bool,
+    /// Focused without the mouse (see [`UiNavigation`]): its focus is drawn over it ([`UiTheme::focus`]). There is at most one.
+    pub focused: bool,
     /// How much it is hot, from `0` to `1`: it follows [`Self::hot`] in [`UiStyle::hover_time`], for a smooth color.
     pub hover: float,
     /// For how long it has been visible, in seconds (see [`UiDrawer::ui_visible_time`]).
@@ -39,6 +41,33 @@ pub trait UiPainter: GetUiResolution {
     fn paint_text(&mut self, text: &str, pos: Vec2, size: float, color: Color);
     /// The drawer, to downcast it: `painter.as_any_mut().downcast_mut::<Draw>()`.
     fn as_any_mut(&mut self) -> &mut dyn Any;
+    /// Fills a convex polygon of the world, whatever its winding.
+    fn paint_polygon(&mut self, points: &[Vec2], color: Color);
+    /// A line through `points`, `thickness` wide, back to the first point if `closed`.
+    fn paint_polyline(&mut self, points: &[Vec2], closed: bool, thickness: float, color: Color);
+
+    /// A filled triangle.
+    fn paint_triangle(&mut self, a: Vec2, b: Vec2, c: Vec2, color: Color) {
+        self.paint_polygon(&[a, b, c], color);
+    }
+    /// A line from `from` to `to`, `thickness` wide.
+    fn paint_line(&mut self, from: Vec2, to: Vec2, thickness: float, color: Color) {
+        self.paint_polyline(&[from, to], false, thickness, color);
+    }
+    /// A part of a ring around `center`, from the angle `start` to `end` (in radians, from the axis `x`, toward the axis `y` of
+    /// the world). `inner` is the part of the radius that is empty: `0` for a part of a disc (a pie), near `1` for a thin ring.
+    fn paint_arc(&mut self, center: Vec2, radius: Vec2, inner: float, start: float, end: float, color: Color) {
+        let segments = (((end - start).abs() / std::f32::consts::TAU as float) * 64.).ceil().max(1.) as usize;
+        let at = |angle: float, scale: float| center + vec2(angle.cos() * radius.x, angle.sin() * radius.y) * scale;
+        for i in 0..segments {
+            let (a, b) = (start + (end - start) * i as float / segments as float, start + (end - start) * (i + 1) as float / segments as float);
+            if inner <= 0. {
+                self.paint_triangle(center, at(a, 1.), at(b, 1.), color);
+            } else {
+                self.paint_polygon(&[at(a, inner), at(a, 1.), at(b, 1.), at(b, inner)], color);
+            }
+        }
+    }
 
     /// [`Self::paint_text`], slanted like an italic: the chars lean `slant` times their height to the right, around the middle
     /// of the line (`0.2` for an italic). Not slanted by default.
@@ -101,6 +130,16 @@ impl<D: Drawer + DrawerText + GetUiResolution + 'static> UiPainter for D {
     }
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
+    }
+    fn paint_polygon(&mut self, points: &[Vec2], color: Color) {
+        self.fill_polygon(points, color);
+    }
+    fn paint_polyline(&mut self, points: &[Vec2], closed: bool, thickness: float, color: Color) {
+        if points.len() == 2 {
+            DrawWith::new((color, LineThickness(thickness)), DrawLine::new(points[0], points[1])).draw_in(self);
+        } else {
+            self.stroke_path(points, closed, thickness, 0., color);
+        }
     }
     fn paint_text_slanted(&mut self, text: &str, pos: Vec2, size: float, color: Color, slant: float) {
         if slant == 0. {
@@ -276,6 +315,143 @@ pub trait UiTheme {
                     painter.paint_rect(Rect2::new_centered(rect.center(), rect.size * 0.55), style.color.accent.faded(fade));
                 }
             }
+        }
+    }
+
+    /// Over the element focused without the mouse (see [`UiNavigation`]): drawn over the rest at the end of the frame.
+    fn focus(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
+        let line = painter.paint_world(style.line) * 1.5;
+        let ring = Rect2::new(rect.pos - Vec2::splat(line), rect.size + Vec2::splat(line * 2.));
+        painter.paint_outline(ring, line, style.color.accent);
+    }
+    /// The background of a field: a text input, a number input. `focused`: it takes the keys.
+    fn field(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, focused: bool) {
+        let fade = look.fade(style.fade_in);
+        painter.paint_rect(rect, style.color.active.lerp(style.color.surface, look.hover * 0.5).faded(fade));
+        let line = painter.paint_world(style.line);
+        let border = if focused { style.color.accent } else { style.color.border };
+        painter.paint_outline(rect, line, border.faded(fade));
+    }
+    /// Behind the selected part of a text.
+    fn text_selection(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
+        painter.paint_rect(rect, style.color.accent.faded(0.45));
+    }
+    /// The cursor of a text: where the next char goes.
+    fn text_cursor(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
+        painter.paint_rect(rect, style.color.text);
+    }
+    /// A text that tells what to write in an empty field (its placeholder), or a hint.
+    fn hint_text(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, text: &str, pos: Vec2, size: float) {
+        painter.paint_text(text, pos, size, style.color.text_dim.faded(look.fade(style.fade_in)));
+    }
+    /// The track of a slider, and the part of it that is filled (from the start to the thumb, or between the two thumbs).
+    fn slider(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, track: Rect2, fill: Rect2) {
+        let fade = look.fade(style.fade_in);
+        painter.paint_pill(track, style.color.surface.faded(fade));
+        if fill.size.x > 0. && fill.size.y > 0. {
+            painter.paint_pill(fill, style.color.accent.faded(fade));
+        }
+    }
+    /// The thumb of a slider, dragged.
+    fn slider_thumb(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, center: Vec2, radius: Vec2) {
+        let fade = look.fade(style.fade_in);
+        painter.paint_ellipse(center, radius * (1. + 0.15 * look.hover), style.color.on_accent.lerp(style.color.text, 0.2).faded(fade));
+        painter.paint_ellipse(center, radius * 0.45, (if look.active { style.color.accent } else { style.color.border }).faded(fade));
+    }
+    /// The background of a popup (a list of choices, a menu, a tooltip...), and its arrow toward what opened it: a triangle.
+    fn popup(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2, arrow: Option<[Vec2; 3]>) {
+        if let Some([a, b, c]) = arrow {
+            painter.paint_triangle(a, b, c, style.color.border);
+        }
+        painter.paint_rect(rect, style.color.background);
+        let line = painter.paint_world(style.line);
+        painter.paint_outline(rect, line, style.color.border);
+    }
+    /// An item of a list: a choice of a popup, a row of a table, a node of a tree, a file. Highlighted when hot or `selected`.
+    fn list_item(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, selected: bool) {
+        let fade = look.fade(style.fade_in);
+        if selected {
+            painter.paint_rect(rect, style.color.accent.faded(fade * (0.55 + 0.25 * look.hover)));
+        } else if look.hover > 0. || look.active {
+            painter.paint_rect(rect, style.color.surface_for(look).faded(fade * look.hover.max(look.active as u8 as float)));
+        }
+    }
+    /// Behind a tooltip.
+    fn tooltip(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2, fade: float) {
+        painter.paint_rect(rect, style.color.surface.faded(fade));
+        let line = painter.paint_world(style.line);
+        painter.paint_outline(rect, line, style.color.border.faded(fade));
+    }
+    /// Behind a short message in a corner ([`UiDrawer::ui_toast`]): `fade` from `0` (gone) to `1`.
+    fn toast(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2, fade: float) {
+        painter.paint_rect(rect, style.color.surface.lerp(style.color.hot, 0.5).faded(fade));
+        let line = painter.paint_world(style.line);
+        painter.paint_outline(rect, line, style.color.accent.faded(fade));
+    }
+    /// A toggle drawn as a button ([`UiToggleLook::Button`]): a toggle button, a part of a segmented button. `checked` from `0`
+    /// to `1`.
+    fn toggle_button(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
+        let fade = look.fade(style.fade_in);
+        painter.paint_rect(rect, style.color.surface_for(look).lerp(style.color.accent, checked.clamp(0., 1.)).faded(fade));
+        let line = painter.paint_world(style.line) * 0.5;
+        painter.paint_outline(rect, line, style.color.border.faded(fade));
+    }
+    /// A tab ([`UiToggleLook::Tab`]): `underline` is the line under it, `selected` from `0` to `1`.
+    fn tab(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, underline: Rect2, selected: float) {
+        let fade = look.fade(style.fade_in);
+        painter.paint_rect(rect, style.color.background.lerp(style.color.surface_for(look), 0.5 + 0.5 * selected).faded(fade));
+        painter.paint_rect(underline, style.color.border.lerp(style.color.accent, selected.clamp(0., 1.)).faded(fade));
+    }
+    /// A chip ([`UiToggleLook::Chip`]): a small pill, filled when `checked` (from `0` to `1`).
+    fn chip(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
+        let fade = look.fade(style.fade_in);
+        let line = painter.paint_world(style.line);
+        painter.paint_pill(rect, style.color.border.lerp(style.color.accent, checked.clamp(0., 1.)).faded(fade));
+        let inner = rect.crop_margin_intersect(Vec2::splat(line));
+        painter.paint_pill(inner, style.color.surface_for(look).lerp(style.color.accent, checked.clamp(0., 1.) * 0.7).faded(fade));
+    }
+    /// An arrow: a triangle that shows if a part is open (a collapsing header, a node of a tree, a submenu...).
+    fn arrow(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, points: [Vec2; 3]) {
+        let color = style.color.text_dim.lerp(style.color.text, look.hover).faded(look.fade(style.fade_in));
+        painter.paint_triangle(points[0], points[1], points[2], color);
+    }
+    /// A group: an outline around elements, cut where its title is.
+    fn group_box(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2, title: Rect2) {
+        let line = painter.paint_world(style.line);
+        painter.paint_outline(rect, line, style.color.border);
+        painter.paint_rect(title, style.color.background);
+    }
+    /// A small badge on the corner of an element: a number, a dot.
+    fn badge(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
+        painter.paint_pill(rect, style.color.accent);
+    }
+    /// Over what is behind a modal window: `amount` from `0` to `1`.
+    fn dim(&self, painter: &mut dyn UiPainter, _style: &UiStyle, rect: Rect2, amount: float) {
+        // Black: the background is often the color of the panels.
+        painter.paint_rect(rect, Color::rgba(0., 0., 0., amount));
+    }
+    /// A progress drawn on a ring (`inner` near `1`) or a disc (`inner` at `0`): the whole track, and the part from the angle
+    /// `start` to `end` (see [`UiPainter::paint_arc`]).
+    fn progress_ring(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, center: Vec2, radius: Vec2, inner: float, start: float, end: float) {
+        let fade = look.fade(style.fade_in);
+        let tau = std::f32::consts::TAU as float;
+        painter.paint_arc(center, radius, inner, 0., tau, style.color.surface.faded(fade));
+        if end != start {
+            painter.paint_arc(center, radius, inner, start, end, style.color.accent.faded(fade));
+        }
+    }
+    /// A key of a keyboard, a button of a mouse or of a gamepad, with its name drawn after ([`UiInputIcon`]). `round`: a button
+    /// of a gamepad. `color`: its own color (the face buttons of a gamepad), else the one of the style.
+    fn input_icon(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, round: bool, color: Option<Color>) {
+        let fade = look.fade(style.fade_in);
+        let line = painter.paint_world(style.line);
+        let fill = color.unwrap_or(style.color.surface).lerp(style.color.hot, look.hover * 0.5);
+        if round {
+            painter.paint_ellipse(rect.center(), rect.size / 2., style.color.border.faded(fade));
+            painter.paint_ellipse(rect.center(), rect.size / 2. - Vec2::splat(line), fill.faded(fade));
+        } else {
+            painter.paint_rect(rect, style.color.border.faded(fade));
+            painter.paint_rect(rect.crop_margin_intersect(Vec2::splat(line)), fill.faded(fade));
         }
     }
 }

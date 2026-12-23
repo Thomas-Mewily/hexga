@@ -3,7 +3,8 @@
 use super::*;
 use std::collections::BTreeMap;
 
-/// The main button (the left button of the mouse, or a finger) in a frame, made from the events: see [`UiMemory::input`].
+/// The input of a frame, made from the events: the main button (the left button of the mouse, or a finger), the keyboard and
+/// the gamepads. See [`UiMemory::input`].
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UiInput {
     /// The cursor, in pixels (`y` going down). `None` when it is outside of the window.
@@ -16,12 +17,90 @@ pub struct UiInput {
     pub pressed: bool,
     /// The main button was released since the previous frame.
     pub released: bool,
+    /// The main button was pressed twice quickly at the same place: [`Self::pressed`] is `true` too.
+    pub double_pressed: bool,
+    /// The other button was pressed since the previous frame: the right button of the mouse, or a long touch. Opens a context
+    /// menu.
+    pub secondary_pressed: bool,
     /// How much the wheel of the mouse turned since the previous frame, in lines (`y` is positive up).
     pub wheel: Vec2,
+    /// The modifiers of the keyboard held down (shift, control...).
+    pub modifiers: KeyModifiersFlags,
+    /// The focused element is clicked: `Enter` or `Space` on the keyboard, `South` (A) on a gamepad.
+    pub activate: bool,
+    /// Goes back: `Escape` on the keyboard, `East` (B) on a gamepad. Closes a popup, and removes the focus.
+    pub cancel: bool,
+    /// The focused text asks to copy its selection (the shortcut of the app: `Ctrl + C`).
+    pub copy: bool,
+    /// The focused text asks to cut its selection (`Ctrl + X`).
+    pub cut: bool,
+    /// The focused text asks to undo its last change (`Ctrl + Z`).
+    pub undo: bool,
+    /// The focused text asks to redo its last undone change (`Ctrl + Y`).
+    pub redo: bool,
+    /// The left stick of the gamepads, from `-1` to `1` (`y` going down, as the pixels): ex: to choose in a [`UiRadialMenu`].
+    pub stick: Vec2,
 }
 
-/// The pointer between two frames: updated by the events.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// A key pressed in a frame (or repeated while held), as a focused text reads it: [`UiMemory::keys`]. A text pasted, or typed
+/// on a [`UiVirtualKeyboard`], is a key with a [`Self::text`] and the code [`KeyCode::Unknow`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiKeyPress {
+    pub code: KeyCode,
+    pub modifiers: KeyModifiersFlags,
+    /// What it types.
+    pub text: Option<KeyText>,
+}
+impl UiKeyPress {
+    /// A text to type, without a key: pasted, or from a [`UiVirtualKeyboard`].
+    pub fn text(text: impl Into<KeyText>) -> Self {
+        Self { code: KeyCode::Unknow(KeyCodeNative::Unknow), modifiers: KeyModifiersFlags::EMPTY, text: Some(text.into()) }
+    }
+    /// A key, without a text: ex: [`KeyCode::Backspace`].
+    pub const fn key(code: KeyCode) -> Self {
+        Self { code, modifiers: KeyModifiersFlags::EMPTY, text: None }
+    }
+}
+
+/// The device the user used last: what a prompt shows ([`UiInputIcon::prompt`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum UiDevice {
+    #[default]
+    Mouse,
+    Keyboard,
+    Touch,
+    Gamepad,
+}
+
+/// How the focus moves without the mouse: with `Tab`, the arrows and a gamepad. The field [`UiMemory::navigation`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiNavigation {
+    /// `Tab` goes to the next element (`Shift + Tab` to the previous one), and the arrows move the focus once an element is
+    /// focused. `Enter` and `Space` click it.
+    pub keyboard: bool,
+    /// The d-pad and the left stick move the focus (the first one focuses the first element), `South` (A) clicks it, `East` (B)
+    /// goes back.
+    pub gamepad: bool,
+    /// Held, a direction moves the focus again after this delay, in seconds...
+    pub repeat_delay: float,
+    /// ...then each time this time passes.
+    pub repeat_rate: float,
+    /// How far the stick goes before it moves the focus, from `0` to `1`.
+    pub stick_threshold: float,
+}
+impl UiNavigation {
+    pub const DEFAULT: Self = Self { keyboard: true, gamepad: true, repeat_delay: 0.4, repeat_rate: 0.12, stick_threshold: 0.5 };
+}
+impl Default for UiNavigation {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// The pointer, the keyboard and the gamepads between two frames: updated by the events.
+#[derive(Clone, Debug, Default, PartialEq)]
 struct UiPointer {
     cursor: Option<Vec2>,
     /// Where the cursor was at the previous frame.
@@ -30,7 +109,28 @@ struct UiPointer {
     was_down: bool,
     presses: u32,
     releases: u32,
+    secondary_presses: u32,
     wheel: Vec2,
+    /// The time and the place of the last press: for a double press.
+    last_press: Option<(float, Vec2)>,
+    double: bool,
+    /// When the touch began: a long touch is a secondary press.
+    touch_since: Option<float>,
+    modifiers: KeyModifiersFlags,
+    keys: Vec<UiKeyPress>,
+    /// `Tab` (`1`) and `Shift + Tab` (`-1`).
+    tab: i32,
+    /// A direction asked by an arrow, the d-pad or the stick, in pixels (`y` going down).
+    direction: Option<Vec2>,
+    /// The direction held on a gamepad: it repeats.
+    held: Option<Vec2>,
+    stick: Vec2,
+    activate: bool,
+    cancel: bool,
+    copy: bool,
+    cut: bool,
+    undo: bool,
+    redo: bool,
 }
 
 /// What a part of the ui reacts to: it then takes the events over it (see [`UiMemory::consumes`]).
@@ -41,11 +141,25 @@ pub struct UiSense {
     pub click: bool,
     /// The wheel of the mouse: a scrolled list.
     pub scroll: bool,
+    /// It can be focused without the mouse: with `Tab`, the arrows or a gamepad (see [`UiNavigation`]). Then `Enter`, `Space` or
+    /// `South` click it.
+    pub focus: bool,
+    /// It takes the keys while it is focused: a text input, a slider. A click focuses it.
+    pub keyboard: bool,
+    /// A click on it keeps the focus where it is (else a click removes it): the keys of a [`UiVirtualKeyboard`].
+    pub keep_focus: bool,
 }
 impl UiSense {
-    pub const NONE: Self = Self { click: false, scroll: false };
-    pub const CLICK: Self = Self { click: true, scroll: false };
-    pub const SCROLL: Self = Self { click: false, scroll: true };
+    pub const NONE: Self = Self { click: false, scroll: false, focus: false, keyboard: false, keep_focus: false };
+    /// Something to click: a button. It can be focused.
+    pub const CLICK: Self = Self { click: true, focus: true, ..Self::NONE };
+    /// The clicks don't go through it, but it can't be focused: a panel, a title bar.
+    pub const BLOCK: Self = Self { click: true, focus: false, ..Self::NONE };
+    pub const SCROLL: Self = Self { scroll: true, ..Self::NONE };
+    /// Takes the keys while focused: a text input.
+    pub const FIELD: Self = Self { click: true, focus: true, keyboard: true, ..Self::NONE };
+    /// A key of a [`UiVirtualKeyboard`]: a click keeps the focus of the text input.
+    pub const KEY: Self = Self { click: true, focus: true, keep_focus: true, ..Self::NONE };
 }
 
 /// A part of the ui of a frame, in pixels: the events over it are consumed in the next frame.
@@ -263,8 +377,14 @@ pub struct UiInteraction {
     pub pressed: bool,
     /// Released in this frame, after it was pressed.
     pub released: bool,
-    /// Released over it, after it was pressed: a click.
+    /// Released over it, after it was pressed: a click. Or clicked without the mouse while focused (`Enter`, `Space`, `South`).
     pub clicked: bool,
+    /// Pressed twice quickly: a double click (ex: to open a file).
+    pub double_clicked: bool,
+    /// Pressed with the other button: the right button of the mouse, or a long touch (ex: to open a context menu).
+    pub secondary_clicked: bool,
+    /// It is the focused element (see [`UiSense::focus`]).
+    pub focused: bool,
 }
 impl UiInteraction {
     /// Clicked: pressed, then released over it.
@@ -278,6 +398,10 @@ impl UiInteraction {
     /// Held down: the active element.
     pub fn is_down(&self) -> bool {
         self.look.active
+    }
+    /// The focused element.
+    pub fn is_focused(&self) -> bool {
+        self.focused
     }
 }
 
@@ -294,8 +418,8 @@ struct UiSeen {
     animated: Option<float>,
 }
 
-/// What the ui remembers from one frame to the next, and its input: the hot and the active elements, since when each element is
-/// visible, the scrolls, the sizes of the areas and the places of the windows.
+/// What the ui remembers from one frame to the next, and its input: the hot, the active and the focused elements, since when
+/// each element is visible, the scrolls, the sizes of the areas, the places of the windows, the popups...
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UiMemory {
     /// The number of the frame.
@@ -306,26 +430,65 @@ pub struct UiMemory {
     pub dt: float,
     /// The input of the frame.
     pub input: UiInput,
+    /// The keys pressed since the previous frame: what a focused text reads.
+    pub keys: Vec<UiKeyPress>,
     /// The element under the cursor: the last one drawn under it, at the previous frame (it is on top of the others).
     pub hot: Option<UiID>,
     hot_next: Option<UiID>,
+    /// Since when [`Self::hot`] is the hot element, in seconds: a tooltip shows after a moment.
+    pub hot_since: float,
     /// The element held down, until the main button is released.
     pub active: Option<UiID>,
     /// The scrolled element under the cursor: it takes the wheel.
     pub scroll_hot: Option<UiID>,
     scroll_hot_next: Option<UiID>,
+    /// The focused element: the one `Enter` clicks, or the text input that takes the keys. See [`UiNavigation`].
+    pub focus: Option<UiID>,
+    /// The focus was moved without the mouse: it is shown over the focused element ([`UiTheme::focus`]).
+    pub focus_visible: bool,
+    /// The text input that the keys of a [`UiVirtualKeyboard`] type in: the last one focused.
+    pub text_target: Option<UiID>,
+    /// How the focus moves without the mouse.
+    pub navigation: UiNavigation,
+    /// The device used last.
+    pub device: UiDevice,
     seen: BTreeMap<UiID, UiSeen>,
     /// The scroll of each scrolled element.
     pub scrolls: BTreeMap<UiID, UiScroll>,
     /// What each scrolled list showed in the previous frame: to keep the same element in view when its layout changes.
     pub scroll_anchors: BTreeMap<UiID, UiScrollAnchor>,
-    /// The size of each resized area or window transferred from native mode, in pixels.
+    /// The size of each resized area or window transferred from native mode, in pixels. The size of the content of a scroll
+    /// area, or of a part that opens.
     pub sizes: BTreeMap<UiID, Vec2>,
-    /// Where each window was moved: the offset of its center from the center of the viewport, in pixels.
+    /// Where each window was moved: the offset of its center from the center of the viewport, in pixels. The scroll of a
+    /// scroll area, the camera of a viewport...
     pub positions: BTreeMap<UiID, Vec2>,
+    /// A number kept for an element: if a part is open, the page of a list, the part of a splitter, the sorted column of a
+    /// table...
+    pub numbers: BTreeMap<UiID, float>,
+    /// A text kept for the focused element: ex: what is typed in a [`UiNumberInput`] (it may not be a number yet).
+    pub texts: BTreeMap<UiID, String>,
+    /// The focused text: its cursor, its selection and its history.
+    pub edit: Option<UiTextEdit>,
+    /// A text to put in the clipboard (copied from a text input): taken by the drawer, with [`UiState::take_clipboard`].
+    pub clipboard: Option<String>,
+    /// The popup open over the rest of the ui (a list of choices, a menu, a color picker...): drawn at the end of the frame.
+    pub overlay: Option<UiOverlay>,
+    /// The tooltip of the frame: drawn at the end of the frame.
+    pub tooltip: Option<UiTooltip>,
+    /// The short messages shown in a corner ([`UiDrawer::ui_toast`]).
+    pub toasts: Vec<UiToast>,
+    /// What is dragged ([`UiDrawer::ui_drag`]).
+    pub drag: Option<UiDrag>,
+    /// The focused element takes the keys: they are consumed. Set while it is drawn.
+    pub(crate) focus_keyboard: bool,
+    /// Where the focused element was drawn, in pixels: its focus is drawn over it at the end of the frame.
+    pub(crate) focus_rect: Option<Rect2>,
     /// The parts of the ui of the frame drawn last: they take the events received before the next one.
     hits: Vec<UiHit>,
     pointer: UiPointer,
+    /// When a held direction repeats.
+    repeat_at: Option<float>,
 }
 
 impl UiMemory {
@@ -334,34 +497,97 @@ impl UiMemory {
             frame: 0,
             time: 0.,
             dt: 0.,
-            input: UiInput { cursor: None, delta: Vec2::ZERO, down: false, pressed: false, released: false, wheel: Vec2::ZERO },
+            input: UiInput {
+                cursor: None,
+                delta: Vec2::ZERO,
+                down: false,
+                pressed: false,
+                released: false,
+                double_pressed: false,
+                secondary_pressed: false,
+                wheel: Vec2::ZERO,
+                modifiers: KeyModifiersFlags::EMPTY,
+                activate: false,
+                cancel: false,
+                copy: false,
+                cut: false,
+                undo: false,
+                redo: false,
+                stick: Vec2::ZERO,
+            },
+            keys: Vec::new(),
             hot: None,
             hot_next: None,
+            hot_since: 0.,
             active: None,
             scroll_hot: None,
             scroll_hot_next: None,
+            focus: None,
+            focus_visible: false,
+            text_target: None,
+            navigation: UiNavigation::DEFAULT,
+            device: UiDevice::Mouse,
             seen: BTreeMap::new(),
             scrolls: BTreeMap::new(),
             scroll_anchors: BTreeMap::new(),
             sizes: BTreeMap::new(),
             positions: BTreeMap::new(),
+            numbers: BTreeMap::new(),
+            texts: BTreeMap::new(),
+            edit: None,
+            clipboard: None,
+            overlay: None,
+            tooltip: None,
+            toasts: Vec::new(),
+            drag: None,
+            focus_keyboard: false,
+            focus_rect: None,
             hits: Vec::new(),
-            pointer: UiPointer { cursor: None, old_cursor: None, down: false, was_down: false, presses: 0, releases: 0, wheel: Vec2::ZERO },
+            pointer: UiPointer {
+                cursor: None,
+                old_cursor: None,
+                down: false,
+                was_down: false,
+                presses: 0,
+                releases: 0,
+                secondary_presses: 0,
+                wheel: Vec2::ZERO,
+                last_press: None,
+                double: false,
+                touch_since: None,
+                modifiers: KeyModifiersFlags::EMPTY,
+                keys: Vec::new(),
+                tab: 0,
+                direction: None,
+                held: None,
+                stick: Vec2::ZERO,
+                activate: false,
+                cancel: false,
+                copy: false,
+                cut: false,
+                undo: false,
+                redo: false,
+            },
+            repeat_at: None,
         }
     }
 
     /// Starts a frame at `time`, in seconds: the input of the frame is made from the events received since the previous one, and
-    /// what was drawn in the previous frame becomes what takes the events.
+    /// what was drawn in the previous frame becomes what takes the events. The focus moves (`Tab`, the arrows, a gamepad).
     pub fn begin_frame(&mut self, time: float) {
         self.frame += 1;
         self.dt = if self.frame == 1 { 0. } else { (time - self.time).max(0.) };
         self.time = time;
-        self.hot = self.hot_next.take();
+        let hot = self.hot_next.take();
+        if hot != self.hot {
+            self.hot_since = time;
+        }
+        self.hot = hot;
         self.scroll_hot = self.scroll_hot_next.take();
-        self.hits.clear();
         let frame = self.frame;
         self.seen.retain(|_, seen| seen.frame + 1 >= frame);
 
+        let over_ui = self.is_hovered();
         let pointer = &mut self.pointer;
         let pressed = pointer.presses > 0 || (pointer.down && !pointer.was_down);
         let released = pointer.releases > 0 || (!pointer.down && pointer.was_down);
@@ -369,15 +595,139 @@ impl UiMemory {
             (Some(cursor), Some(old)) => cursor - old,
             _ => Vec2::ZERO,
         };
-        self.input = UiInput { cursor: pointer.cursor, delta, down: pointer.down, pressed, released, wheel: pointer.wheel };
+        // Twice quickly at the same place.
+        let mut double_pressed = false;
+        if pressed {
+            let at = pointer.cursor.unwrap_or_default();
+            double_pressed = pointer.last_press.is_some_and(|(when, pos)| time - when < 0.4 && (at - pos).length() < 8.);
+            pointer.last_press = if double_pressed { None } else { Some((time, at)) };
+            pointer.touch_since = (self.device == UiDevice::Touch).then_some(time);
+        }
+        // A long touch is the other button.
+        let mut secondary_pressed = pointer.secondary_presses > 0;
+        if !pointer.down || delta.length() > 6. {
+            pointer.touch_since = None;
+        } else if let Some(since) = pointer.touch_since
+            && time - since > 0.5
+        {
+            pointer.touch_since = None;
+            secondary_pressed = true;
+            // Its release is not a click.
+            self.active = None;
+        }
+        self.input = UiInput {
+            cursor: pointer.cursor,
+            delta,
+            down: pointer.down,
+            pressed,
+            released,
+            double_pressed,
+            secondary_pressed,
+            wheel: pointer.wheel,
+            modifiers: pointer.modifiers,
+            activate: std::mem::take(&mut pointer.activate),
+            cancel: std::mem::take(&mut pointer.cancel),
+            copy: std::mem::take(&mut pointer.copy),
+            cut: std::mem::take(&mut pointer.cut),
+            undo: std::mem::take(&mut pointer.undo),
+            redo: std::mem::take(&mut pointer.redo),
+            stick: pointer.stick,
+        };
+        self.keys = std::mem::take(&mut pointer.keys);
         pointer.old_cursor = pointer.cursor;
         pointer.was_down = pointer.down;
         pointer.presses = 0;
         pointer.releases = 0;
+        pointer.secondary_presses = 0;
         pointer.wheel = Vec2::ZERO;
         // An element released out of the ui.
         if !self.input.down && !self.input.released {
             self.active = None;
+        }
+        if !self.input.down && !self.input.released {
+            self.drag = None;
+        }
+
+        // The focus, among what was drawn last.
+        self.navigate();
+        if (self.input.pressed && !over_ui) || (self.input.cancel && self.overlay.is_none()) {
+            self.unfocus();
+        }
+        if self.input.cancel {
+            self.overlay = None;
+        }
+        self.hits.clear();
+        self.focus_keyboard = false;
+        self.focus_rect = None;
+        self.tooltip = None;
+        let time = self.time;
+        self.toasts.retain(|toast| time - toast.since < toast.duration);
+        let focus = self.focus;
+        self.texts.retain(|id, _| Some(*id) == focus);
+    }
+
+    /// Removes the focus.
+    pub fn unfocus(&mut self) {
+        self.focus = None;
+        self.focus_visible = false;
+        self.text_target = None;
+    }
+
+    /// Moves the focus as the keys and the gamepads asked, among the elements drawn last that can be focused (in the order they
+    /// were drawn).
+    fn navigate(&mut self) {
+        let tab = std::mem::take(&mut self.pointer.tab);
+        let mut direction = self.pointer.direction.take();
+        match (self.pointer.held, self.repeat_at) {
+            (None, _) => self.repeat_at = None,
+            (Some(_), None) => self.repeat_at = Some(self.time + self.navigation.repeat_delay),
+            (Some(held), Some(at)) if self.time >= at => {
+                direction = Some(held);
+                self.repeat_at = Some(self.time + self.navigation.repeat_rate.max(0.01));
+            }
+            _ => {}
+        }
+        let focusables = || self.hits.iter().filter(|hit| hit.sense.focus);
+        let current = self.focus.and_then(|focus| focusables().position(|hit| hit.id == focus));
+        // The focused element is gone.
+        if self.focus.is_some() && current.is_none() && !self.hits.is_empty() {
+            self.focus = None;
+        }
+        let count = focusables().count();
+        if count == 0 {
+            return;
+        }
+        let mut next = None;
+        if tab != 0 {
+            let index = match current {
+                Some(index) => (index as i64 + tab as i64).rem_euclid(count as i64) as usize,
+                None if tab > 0 => 0,
+                None => count - 1,
+            };
+            next = focusables().nth(index).map(|hit| hit.id);
+        }
+        if let Some(direction) = direction {
+            next = match current.and_then(|index| focusables().nth(index)) {
+                None => focusables().next().map(|hit| hit.id),
+                Some(from) => {
+                    let center = from.rect.center();
+                    focusables()
+                        .filter(|hit| hit.id != from.id)
+                        .filter_map(|hit| {
+                            let delta = hit.rect.center() - center;
+                            let along = delta.x * direction.x + delta.y * direction.y;
+                            let across = (delta - direction * along).length();
+                            (along > 0.5).then_some((along + across * 2., hit.id))
+                        })
+                        .min_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+                        .map(|(_, id)| id)
+                        .or(Some(from.id))
+                }
+            };
+        }
+        if let Some(next) = next {
+            self.focus = Some(next);
+            self.focus_visible = true;
         }
     }
 
@@ -386,7 +736,7 @@ impl UiMemory {
         let (time, frame) = (self.time, self.frame);
         let seen = self.seen.entry(id).or_insert(UiSeen { since: time, frame, hover: 0., animated: None });
         seen.frame = frame;
-        UiLook { id, hot: false, active: self.active == Some(id), hover: seen.hover, visible: time - seen.since }
+        UiLook { id, hot: false, active: self.active == Some(id), focused: false, hover: seen.hover, visible: time - seen.since }
     }
 
     /// A number of the element `id` that goes toward `target`, a change of `1` taking `duration` seconds (`0`: at once): ex: the
@@ -436,7 +786,16 @@ impl UiMemory {
         if hot && input.pressed {
             self.active = Some(id);
             interaction.pressed = true;
+            interaction.double_clicked = input.double_pressed;
+            // A click focuses what takes the keys, and removes the focus from the rest.
+            if sense.keyboard {
+                self.focus = Some(id);
+                self.focus_visible = false;
+            } else if !sense.keep_focus {
+                self.unfocus();
+            }
         }
+        interaction.secondary_clicked = hot && input.secondary_pressed;
         let mut active = self.active == Some(id);
         if active && input.released {
             interaction.released = true;
@@ -444,16 +803,45 @@ impl UiMemory {
             self.active = None;
             active = false;
         }
+        // Without the mouse: the focused element is clicked by `Enter`, `Space` or `South`.
+        let focused = sense.focus && self.focus == Some(id);
+        if focused {
+            if input.activate && !sense.keyboard {
+                interaction.pressed = true;
+                interaction.released = true;
+                interaction.clicked = true;
+            }
+            if sense.keyboard {
+                self.focus_keyboard = true;
+                self.text_target = Some(id);
+            }
+            if self.focus_visible && visible {
+                self.focus_rect = Some(rect);
+            }
+        }
+        interaction.focused = focused;
         // The hover follows the hot state.
+        let shown = hot || active || (focused && self.focus_visible);
         let (dt, frame) = (self.dt, self.frame);
         let seen = self.seen.entry(id).or_insert(UiSeen { since: self.time, frame, hover: 0., animated: None });
         let step = if hover_time > 0. { dt / hover_time } else { 1. };
-        seen.hover = if hot || active { (seen.hover + step).min(1.) } else { (seen.hover - step).max(0.) };
+        seen.hover = if shown { (seen.hover + step).min(1.) } else { (seen.hover - step).max(0.) };
         look.hot = hot;
         look.active = active;
+        look.focused = focused && self.focus_visible;
         look.hover = seen.hover;
         interaction.look = look;
         interaction
+    }
+
+    /// Asks the focus to move in `direction` (in pixels, `y` going down) at the next frame: ex: a slider gives the arrows up and
+    /// down to the navigation.
+    pub fn navigate_to(&mut self, direction: Vec2) {
+        self.pointer.direction = Some(direction);
+    }
+    /// Types `key` in the focused text input (or in [`Self::text_target`]) at the next frame: a key of a [`UiVirtualKeyboard`].
+    pub fn type_key(&mut self, key: UiKeyPress) {
+        self.pointer.keys.push(key);
     }
 
     /// The cursor is over a part of the ui of the frame drawn last that reacts to `sense`.
@@ -466,9 +854,13 @@ impl UiMemory {
     pub fn is_hovered(&self) -> bool {
         self.pointer.cursor.is_some_and(|cursor| self.hits.iter().any(|hit| contains(hit.rect, cursor)))
     }
+    /// Something of the ui drawn last can be focused.
+    fn is_focusable(&self) -> bool {
+        self.hits.iter().any(|hit| hit.sense.focus)
+    }
 
-    /// Reads an event: the mouse, the touches. Gives `true` if the ui takes it (based on the ui of the frame drawn last): a click
-    /// on a button, the wheel over a list...
+    /// Reads an event: the mouse, the touches, the keys, the gamepads. Gives `true` if the ui takes it (based on the ui of the
+    /// frame drawn last): a click on a button, the wheel over a list, a key typed in a text input...
     pub fn consumes(&mut self, event: &AppEventAction) -> bool {
         match event {
             AppEventAction::Mouse(MouseEvent::Move(pos)) => {
@@ -488,13 +880,17 @@ impl UiMemory {
                 self.is_over(UiSense::SCROLL)
             }
             AppEventAction::Mouse(MouseEvent::Click(click)) => {
+                self.device = UiDevice::Mouse;
                 let consumed = self.is_over(UiSense::CLICK) || self.active.is_some();
-                if click.button == MouseButton::Left {
-                    self.press(click.state.is_down());
+                match click.button {
+                    MouseButton::Left => self.press(click.state.is_down()),
+                    MouseButton::Right if click.state.is_down() => self.pointer.secondary_presses += 1,
+                    _ => {}
                 }
                 consumed
             }
             AppEventAction::Touch(touch) => {
+                self.device = UiDevice::Touch;
                 self.pointer.cursor = Some(touch.pos);
                 let consumed = self.is_over(UiSense::CLICK) || self.active.is_some();
                 match touch.phase {
@@ -503,6 +899,172 @@ impl UiMemory {
                     TouchPhase::Move => {}
                 }
                 consumed
+            }
+            AppEventAction::Key(key) => self.key(key),
+            AppEventAction::KeyModifiers(modifiers) => {
+                self.pointer.modifiers = *modifiers;
+                false
+            }
+            AppEventAction::Clipboard(clipboard) if self.focus_keyboard => {
+                match clipboard {
+                    ClipboardEvent::Paste(text) => self.pointer.keys.push(UiKeyPress::text(text.as_str())),
+                    ClipboardEvent::Copy => self.pointer.copy = true,
+                    ClipboardEvent::Cut => self.pointer.cut = true,
+                }
+                true
+            }
+            AppEventAction::Action(ActionEvent::Undo) if self.focus_keyboard => {
+                self.pointer.undo = true;
+                true
+            }
+            AppEventAction::Action(ActionEvent::Redo) if self.focus_keyboard => {
+                self.pointer.redo = true;
+                true
+            }
+            #[cfg(feature = "gamepad")]
+            AppEventAction::Gamepad(gamepad) => self.gamepad(gamepad),
+            _ => false,
+        }
+    }
+
+    /// A key: typed in the focused text input, or it moves the focus.
+    fn key(&mut self, key: &KeyEvent) -> bool {
+        self.device = UiDevice::Keyboard;
+        self.pointer.modifiers = key.modifiers;
+        let down = key.state.is_down();
+        let shortcut = key.modifiers.is_control() || key.modifiers.is_super();
+        if self.focus_keyboard {
+            // The shortcuts of the app go through (copy, paste, undo...): they come back as events. Not the ones of a text.
+            let text_shortcut = matches!(
+                key.code,
+                KeyCode::A | KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down | KeyCode::Backspace | KeyCode::Delete | KeyCode::Home | KeyCode::End
+            );
+            if shortcut && !text_shortcut && !key.modifiers.is_alt() {
+                return false;
+            }
+            if down {
+                match key.code {
+                    KeyCode::Escape => self.pointer.cancel = true,
+                    KeyCode::Tab if self.navigation.keyboard => self.pointer.tab += if key.modifiers.is_shift() { -1 } else { 1 },
+                    _ => self.pointer.keys.push(UiKeyPress { code: key.code, modifiers: key.modifiers, text: key.text.clone() }),
+                }
+            }
+            return true;
+        }
+        if !self.navigation.keyboard || shortcut {
+            return false;
+        }
+        let focused = self.focus.is_some();
+        let direction = match key.code {
+            KeyCode::Up => Some(vec2(0., -1.)),
+            KeyCode::Down => Some(vec2(0., 1.)),
+            KeyCode::Left => Some(vec2(-1., 0.)),
+            KeyCode::Right => Some(vec2(1., 0.)),
+            _ => None,
+        };
+        match key.code {
+            KeyCode::Tab if self.is_focusable() => {
+                if down {
+                    self.pointer.tab += if key.modifiers.is_shift() { -1 } else { 1 };
+                }
+                true
+            }
+            _ if direction.is_some() && focused => {
+                if down {
+                    self.pointer.direction = direction;
+                }
+                true
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space if focused && self.focus_visible => {
+                if down && key.repeat.is_not_repeated() {
+                    self.pointer.activate = true;
+                }
+                true
+            }
+            KeyCode::Escape if focused || self.overlay.is_some() => {
+                if down {
+                    self.pointer.cancel = true;
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// A gamepad: the d-pad and the left stick move the focus, `South` clicks, `East` goes back.
+    #[cfg(feature = "gamepad")]
+    fn gamepad(&mut self, event: &GamepadEvent) -> bool {
+        if !self.navigation.gamepad {
+            return false;
+        }
+        let focusable = self.is_focusable();
+        let pointer = &mut self.pointer;
+        match event.kind {
+            GamepadEventKind::Button(button) => {
+                self.device = UiDevice::Gamepad;
+                let down = button.state.is_down();
+                let direction = match button.button {
+                    GamepadButton::DPadUp => Some(vec2(0., -1.)),
+                    GamepadButton::DPadDown => Some(vec2(0., 1.)),
+                    GamepadButton::DPadLeft => Some(vec2(-1., 0.)),
+                    GamepadButton::DPadRight => Some(vec2(1., 0.)),
+                    _ => None,
+                };
+                if let Some(direction) = direction {
+                    if down {
+                        pointer.direction = Some(direction);
+                        pointer.held = Some(direction);
+                        self.repeat_at = None;
+                    } else if pointer.held == Some(direction) {
+                        pointer.held = None;
+                    }
+                    return focusable;
+                }
+                match button.button {
+                    GamepadButton::South if self.focus.is_some() => {
+                        if down {
+                            pointer.activate = true;
+                        }
+                        true
+                    }
+                    GamepadButton::East if self.focus.is_some() || self.overlay.is_some() => {
+                        if down {
+                            pointer.cancel = true;
+                        }
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            GamepadEventKind::Axis(axis) => {
+                match axis.axis {
+                    GamepadAxis::LeftStickX => pointer.stick.x = axis.value,
+                    // The pixels go down.
+                    GamepadAxis::LeftStickY => pointer.stick.y = -axis.value,
+                    _ => return false,
+                }
+                let threshold = self.navigation.stick_threshold;
+                let stick = pointer.stick;
+                let direction = if stick.x.abs() >= stick.y.abs() {
+                    if stick.x > threshold { Some(vec2(1., 0.)) } else if stick.x < -threshold { Some(vec2(-1., 0.)) } else { None }
+                } else if stick.y > threshold {
+                    Some(vec2(0., 1.))
+                } else if stick.y < -threshold {
+                    Some(vec2(0., -1.))
+                } else {
+                    None
+                };
+                match direction {
+                    Some(direction) if pointer.held != Some(direction) => {
+                        self.device = UiDevice::Gamepad;
+                        pointer.direction = Some(direction);
+                        pointer.held = Some(direction);
+                        self.repeat_at = None;
+                    }
+                    None => pointer.held = None,
+                    _ => {}
+                }
+                focusable && self.focus.is_some()
             }
             _ => false,
         }

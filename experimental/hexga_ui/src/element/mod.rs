@@ -46,6 +46,51 @@ pub use area::*;
 mod window;
 pub use window::*;
 
+mod text_input;
+pub use text_input::*;
+
+mod drag;
+pub use drag::*;
+
+mod color;
+pub use color::*;
+
+mod calendar;
+pub use calendar::*;
+
+mod slider;
+pub use slider::*;
+
+mod popup;
+pub use popup::*;
+
+mod collapsing;
+pub use collapsing::*;
+
+mod containers;
+pub(crate) use containers::*;
+
+mod plot;
+pub use plot::*;
+
+mod input_icon;
+pub use input_icon::*;
+
+mod table;
+pub use table::*;
+
+mod misc;
+pub use misc::*;
+
+mod tools;
+pub use tools::*;
+
+mod editors;
+pub use editors::*;
+
+mod file_dialog;
+pub use file_dialog::*;
+
 /// The size of `content` with `padding` on each side, at least `min` (a side of `0` in `min` takes all the remaining space), as a
 /// size of the world.
 pub(crate) fn padded_size<D: UiDrawer>(ui: &mut D, content: UiVec, padding: UiVec, min: UiVec) -> UiVec {
@@ -74,4 +119,11 @@ pub(crate) fn draw_content<D: UiDrawer, C: Drawable<D> + ?Sized>(ui: &mut D, id:
 pub(crate) fn current_clip<D: UiDrawer>(ui: &mut D, rect: Rect2) -> Rect2i {
     let parent = ui.ui_current().clip;
     ui.ui_clip_of(rect, parent)
+}
+
+/// The top of a line of text of `size`, centered on `center_y`. Measured as it is drawn: a pixel font is drawn at a whole number
+/// of times its size, so its line can be higher (or lower) than `size`.
+pub(crate) fn text_top<D: DrawerText<float> + ?Sized>(ui: &D, center_y: float, size: float, y_up: bool) -> float {
+    let height = ui.text_size("A", size).y;
+    center_y + if y_up { height / 2. } else { -height / 2. }
 }

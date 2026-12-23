@@ -7,6 +7,8 @@ use hexga_event::prelude::*;
 use hexga_image::prelude::*;
 use hexga_math::prelude::*;
 use hexga_utils::focus::{Continuity, FocusScaling};
+use hexga_calendar::{Date, days_in_month};
+use hexga_app_event::input::KeyText;
 
 /// What the units depend on, defined in `hexga_draw`.
 pub use hexga_draw::ui::{GetUiResolution, UiResolution};
@@ -32,6 +34,12 @@ pub use ui_layout::*;
 mod ui_memory;
 pub use ui_memory::*;
 
+mod ui_text_edit;
+pub use ui_text_edit::*;
+
+mod ui_overlay;
+pub use ui_overlay::*;
+
 mod ui_text_buffer;
 pub use ui_text_buffer::*;
 
@@ -53,14 +61,26 @@ pub mod prelude {
     pub use hexga_draw::ui::prelude::*;
     pub use super::traits::*;
     pub use super::{
-        UiAlign, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiID, UiImage, UiInteraction, UiList, UiLook, UiMargin,
-        UiOutput, UiPalette, UiProgressBar, UiRadio, UiRect, UiScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense, UiSeparator, UiSeparatorAxis, UiState, UiStyle,
-        UiStrID, UiSwitch, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind, UiTextSpan, UiToggled, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
+        UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiID, UiImage, UiInteraction, UiList, UiListed, UiLook,
+        UiMargin, UiOutput, UiPalette, UiProgressBar, UiProgressShape, UiRadio, UiRect, UiScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense,
+        UiSeparator, UiSeparatorAxis, UiState, UiStyle, UiStrID, UiSwitch, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind,
+        UiTextSpan, UiToggled, UiToggleLook, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
     };
+    pub use super::{UiDevice, UiDrag, UiFlow, UiKeyPress, UiMenuItem, UiSide};
+    pub use super::{UiNumberEdited, UiNumberInput, UiSlid, UiSlider, UiTextEdited, UiTextInput};
+    pub use super::{UiCalendar, UiColorButton, UiColorPicker, UiComboBox, UiDatePicked, UiDatePicker, UiPopup};
+    pub use super::{UiCollapsing, UiPlot, UiPlotKind, UiRepartition, UiRepartitionShape, UiTable, UiTabled};
+    pub use super::{UiInputButton, UiInputIcon, UiKeyBinding, UiMouse, UiVirtualJoystick, UiVirtualKeyboard};
+    #[cfg(feature = "gamepad")]
+    pub use super::UiController;
+    pub use super::{UiDialogue, UiDialogueBox, UiRadial, UiRadialMenu};
+    pub use super::{UiBytes, UiCamera, UiConsole, UiCurveEditor, UiFileDialog, UiFileEntry, UiGradientEditor, UiGraphed, UiLink, UiMemoryFileSystem, UiNode, UiNodeGraph, UiPath, UiTimeline, UiTrack};
+    #[cfg(not(target_arch = "wasm32"))]
+    pub use super::UiStdFileSystem;
 }
 
 pub mod traits {
     pub use hexga_draw::ui::traits::*;
     pub use hexga_app_event::window::traits::Windowable;
-    pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiFormat, UiPainter, UiResolutionMeasure, UiTheme};
+    pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiFileSystem, UiFormat, UiInspect, UiPainter, UiResolutionMeasure, UiTheme};
 }

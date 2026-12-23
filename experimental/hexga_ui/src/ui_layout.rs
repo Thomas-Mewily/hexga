@@ -77,6 +77,40 @@ pub struct UiCells {
     pub columns: usize,
 }
 
+/// How the elements of a container are placed, when it isn't a grid ([`UiCells`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum UiFlow {
+    /// One after the other along the axis.
+    #[default]
+    Line,
+    /// Side by side, going to the next line when there is no more room on the line (ex: tags, words).
+    Wrap {
+        /// From the top to the current line.
+        line: float,
+        /// The height of the current line: its highest element.
+        height: float,
+    },
+    /// On top of each other, in the same space (ex: a text over an image).
+    Stack,
+    /// In columns, each element under the shortest column: a masonry (like Pinterest). Up to [`UiFlow::MASONRY`] columns.
+    Masonry {
+        columns: u8,
+        /// The height of each column.
+        heights: [float; UiFlow::MASONRY],
+    },
+}
+impl UiFlow {
+    /// The most columns of a [`UiFlow::Masonry`].
+    pub const MASONRY: usize = 12;
+    pub const WRAP: Self = Self::Wrap { line: 0., height: 0. };
+    /// A masonry of `columns` columns (at most [`Self::MASONRY`]).
+    pub const fn masonry(columns: usize) -> Self {
+        let columns = if columns == 0 { 1 } else if columns > Self::MASONRY { Self::MASONRY } else { columns };
+        Self::Masonry { columns: columns as u8, heights: [0.; Self::MASONRY] }
+    }
+}
+
 /// A part of the screen where elements are laid out, one after the other, in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -99,32 +133,61 @@ pub struct UiContainer {
     pub cells: Option<UiCells>,
     /// Where its elements can be seen, in pixels: the scissor of its elements.
     pub clip: Rect2i,
+    /// How its elements are placed, when it isn't a grid.
+    pub flow: UiFlow,
+    /// Its elements can go past its end along its axis: they are placed anyway, out of it (the content of a scroll area).
+    pub overflow: bool,
+    /// The length taken at its end along the axis, by the elements placed there ([`UiDrawer::ui_at_end`]).
+    pub used_end: float,
+    /// The largest size of an element across the axis: the width of the content of a scroll area.
+    pub extent: float,
 }
 impl UiContainer {
     pub fn new(id: UiID, rect: Rect2, axis: UiAxis, y_up: bool, clip: Rect2i) -> Self {
-        Self { id, rect, axis, used: 0., y_up, children: 0, placed: 0, cells: None, clip }
+        Self { id, rect, axis, used: 0., y_up, children: 0, placed: 0, cells: None, clip, flow: UiFlow::Line, overflow: false, used_end: 0., extent: 0. }
     }
     /// A grid of cells of `cell`, as many in a row as it fits (at least one).
     pub fn with_cells(self, cell: Vec2) -> Self {
         let columns = if cell.x > 0. { Ord::max((self.rect.size.x / cell.x).floor() as usize, 1) } else { 1 };
         Self { cells: Some(UiCells { cell, columns }), axis: UiAxis::Y, ..self }
     }
+    pub fn with_flow(self, flow: UiFlow) -> Self {
+        Self { flow, ..self }
+    }
+    /// Its elements can go past its end along its axis.
+    pub fn with_overflow(self, overflow: bool) -> Self {
+        Self { overflow, ..self }
+    }
+
+    /// The length used along the axis: by the elements at its start, and at its end.
+    fn used_len(&self) -> float {
+        let len = self.axis.of(self.rect.size);
+        if self.overflow { self.used } else { self.used.min(len).max(0.) }
+    }
 
     /// The space not taken yet.
     pub fn remaining(&self) -> Rect2 {
         let (pos, size) = (self.rect.pos, self.rect.size);
-        let used = self.used.min(self.axis.of(size)).max(0.);
+        let used = self.used_len();
+        let left = (self.axis.of(size) - used - self.used_end).max(0.);
         match self.axis {
-            UiAxis::X => Rect2::new(vec2(pos.x + used, pos.y), vec2(size.x - used, size.y)),
-            UiAxis::Y => Rect2::new(vec2(pos.x, if self.y_up { pos.y } else { pos.y + used }), vec2(size.x, size.y - used)),
+            UiAxis::X => Rect2::new(vec2(pos.x + used, pos.y), vec2(left, size.y)),
+            UiAxis::Y => Rect2::new(vec2(pos.x, if self.y_up { pos.y + self.used_end } else { pos.y + used }), vec2(size.x, left)),
         }
     }
 
-    /// No space left along the axis. In a grid: the next cell would be out of it.
+    /// No space left along the axis. In a grid: the next cell would be out of it. Never in a container that overflows, or that
+    /// stacks its elements.
     pub fn is_full(&self) -> bool {
-        match self.cells {
-            Some(UiCells { cell, columns }) => (self.placed as usize / Ord::max(columns, 1) + 1) as float * cell.y > self.rect.size.y + 1e-4,
-            None => self.used >= self.axis.of(self.rect.size),
+        if self.overflow {
+            return false;
+        }
+        match (self.cells, self.flow) {
+            (Some(UiCells { cell, columns }), _) => (self.placed as usize / Ord::max(columns, 1) + 1) as float * cell.y > self.rect.size.y + 1e-4,
+            (None, UiFlow::Line) => self.used + self.used_end >= self.axis.of(self.rect.size),
+            (None, UiFlow::Wrap { line, .. }) => line >= self.rect.size.y,
+            (None, UiFlow::Stack) => false,
+            (None, UiFlow::Masonry { columns, heights }) => heights[..columns as usize].iter().all(|height| *height >= self.rect.size.y),
         }
     }
 
@@ -140,12 +203,73 @@ impl UiContainer {
         if let Some(cells) = self.cells {
             return self.alloc_cell(cells);
         }
-        let remaining = self.remaining();
         let fill = |wanted: float, available: float, exact: bool| if exact { wanted.max(0.) } else if wanted > 0. { wanted } else { available.max(0.) };
-        let size = vec2(fill(size.x, remaining.size.x, exact.x), fill(size.y, remaining.size.y, exact.y));
-        let y = if self.y_up { remaining.pos.y + remaining.size.y - size.y } else { remaining.pos.y };
-        self.used += self.axis.of(size);
-        Rect2::new(vec2(remaining.pos.x, y), size)
+        let (pos, full) = (self.rect.pos, self.rect.size);
+        // The top of a place `down` from the top, for something `height` high.
+        let top = |down: float, height: float| if self.y_up { pos.y + full.y - down - height } else { pos.y + down };
+        match self.flow {
+            UiFlow::Stack => {
+                let size = vec2(fill(size.x, full.x, exact.x), fill(size.y, full.y, exact.y));
+                Rect2::new(vec2(pos.x, top(0., size.y)), size)
+            }
+            UiFlow::Wrap { mut line, mut height } => {
+                let mut size = vec2(fill(size.x, full.x - self.used, exact.x), size.y);
+                if self.used > 0. && self.used + size.x > full.x + 1e-4 {
+                    line += height;
+                    height = 0.;
+                    self.used = 0.;
+                    size.x = fill(size.x, full.x, exact.x);
+                }
+                size.y = fill(size.y, full.y - line, exact.y);
+                let rect = Rect2::new(vec2(pos.x + self.used, top(line, size.y)), size);
+                self.used += size.x;
+                height = height.max(size.y);
+                self.extent = self.extent.max(line + height);
+                self.flow = UiFlow::Wrap { line, height };
+                rect
+            }
+            UiFlow::Masonry { columns, mut heights } => {
+                let columns = Ord::max(columns as usize, 1);
+                let width = full.x / columns as float;
+                let (column, _) = heights[..columns].iter().enumerate().fold((0, float::MAX), |best, (i, h)| if *h < best.1 { (i, *h) } else { best });
+                let height = if size.y > 0. { size.y } else { width };
+                let rect = Rect2::new(vec2(pos.x + width * column as float, top(heights[column], height)), vec2(width, height));
+                heights[column] += height;
+                self.used = heights[..columns].iter().fold(0., |a: float, b| a.max(*b));
+                self.flow = UiFlow::Masonry { columns: columns as u8, heights };
+                rect
+            }
+            UiFlow::Line => {
+                let axis = self.axis;
+                let used = self.used_len();
+                let available = (axis.of(full) - used - self.used_end).max(0.);
+                let along = fill(axis.of(size), available, axis.of(exact));
+                let across = fill(axis.opposite().of(size), axis.opposite().of(full), axis.opposite().of(exact));
+                self.used = used + along;
+                self.extent = self.extent.max(across);
+                match axis {
+                    UiAxis::X => Rect2::new(vec2(pos.x + used, top(0., across)), vec2(along, across)),
+                    UiAxis::Y => Rect2::new(vec2(pos.x, top(used, along)), vec2(across, along)),
+                }
+            }
+        }
+    }
+    /// Takes the space of the next element at the end of what remains, along the axis: on the right, or at the bottom. The
+    /// next ones at the end go before it.
+    pub fn alloc_end(&mut self, size: Vec2, exact: Vector2<bool>) -> Rect2 {
+        self.placed += 1;
+        let fill = |wanted: float, available: float, exact: bool| if exact { wanted.max(0.) } else if wanted > 0. { wanted } else { available.max(0.) };
+        let (pos, full) = (self.rect.pos, self.rect.size);
+        let axis = self.axis;
+        let available = (axis.of(full) - self.used_len() - self.used_end).max(0.);
+        let along = fill(axis.of(size), available, axis.of(exact));
+        let across = fill(axis.opposite().of(size), axis.opposite().of(full), axis.opposite().of(exact));
+        let end = self.used_end;
+        self.used_end += along;
+        match axis {
+            UiAxis::X => Rect2::new(vec2(pos.x + full.x - end - along, if self.y_up { pos.y + full.y - across } else { pos.y }), vec2(along, across)),
+            UiAxis::Y => Rect2::new(vec2(pos.x, if self.y_up { pos.y + end } else { pos.y + full.y - end - along }), vec2(across, along)),
+        }
     }
 
     /// The next cell of a grid: [`Self::placed`] was just counted.
@@ -179,6 +303,9 @@ pub struct UiNext {
     pub margin_coef: Option<float>,
     /// Where it goes in its space when it is smaller ([`UiDrawer::ui_align`]).
     pub align: Option<UiAlign>,
+    /// At the end of the container, instead of after the previous elements ([`UiDrawer::ui_at_end`]).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub at_end: bool,
 }
 
 /// The layout of a frame: the stack of the containers, and what is asked for the next element.
@@ -189,15 +316,22 @@ pub struct UiLayout {
     /// The current container is the last one.
     pub containers: Vec<UiContainer>,
     pub next: UiNext,
+    /// The container of the last scope dropped: what its content took (ex: to scroll it, or to open it smoothly).
+    pub last_popped: Option<UiContainer>,
 }
 impl UiLayout {
     pub const fn new() -> Self {
-        Self { containers: Vec::new(), next: UiNext { id: None, rect: None, size: None, margin: UiVec::ZERO, margin_coef: None, align: None } }
+        Self {
+            containers: Vec::new(),
+            next: UiNext { id: None, rect: None, size: None, margin: UiVec::ZERO, margin_coef: None, align: None, at_end: false },
+            last_popped: None,
+        }
     }
     /// For a new frame: removes the containers and what was asked for the next element.
     pub fn clear(&mut self) {
         self.containers.clear();
         self.next = UiNext::default();
+        self.last_popped = None;
     }
 }
 

@@ -43,6 +43,15 @@ pub struct UiStyle {
     pub scroll: UiScrollStyle,
     pub window: UiWindowStyle,
     pub area: UiAreaStyle,
+    /// The text inputs and the number inputs.
+    pub field: UiFieldStyle,
+    pub slider: UiSliderStyle,
+    /// The popups, the tooltips and the toasts.
+    pub popup: UiPopupStyle,
+    /// The items of the lists: the choices of a popup, the rows of a table, the nodes of a tree...
+    pub list: UiListStyle,
+    /// The plots and the charts.
+    pub plot: UiPlotStyle,
 }
 
 impl UiStyle {
@@ -63,6 +72,11 @@ impl UiStyle {
         scroll: UiScrollStyle::DEFAULT,
         window: UiWindowStyle::DEFAULT,
         area: UiAreaStyle::DEFAULT,
+        field: UiFieldStyle::DEFAULT,
+        slider: UiSliderStyle::DEFAULT,
+        popup: UiPopupStyle::DEFAULT,
+        list: UiListStyle::DEFAULT,
+        plot: UiPlotStyle::DEFAULT,
     };
     /// [`Self::DEFAULT`] with the light colors.
     pub const LIGHT: Self = Self { color: UiPalette::LIGHT, ..Self::DEFAULT };
@@ -257,6 +271,89 @@ pub struct UiAreaStyle {
 }
 impl UiAreaStyle {
     pub const DEFAULT: Self = Self { handle: UiFloat::monitor_min(0.018) };
+}
+
+/// The text inputs and the number inputs of a [`UiStyle`] (see [`UiTextInput`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiFieldStyle {
+    /// The size of a field on one line. A side of `0` takes all the remaining space on this side.
+    pub size: UiVec,
+    /// Between the edge of a field and its text.
+    pub padding: UiVec,
+    /// The width of the cursor.
+    pub cursor: UiFloat,
+    /// The cursor blinks: shown, then hidden, for this time each, in seconds. `0`: it doesn't blink.
+    pub blink: float,
+}
+impl UiFieldStyle {
+    pub const DEFAULT: Self = Self {
+        size: UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.04)),
+        padding: UiVec::new(UiFloat::monitor_min(0.008), UiFloat::monitor_min(0.006)),
+        cursor: UiFloat::monitor_min(0.0018),
+        blink: 0.5,
+    };
+}
+
+/// The sliders of a [`UiStyle`] (see [`UiSlider`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiSliderStyle {
+    /// The size of a slider. A side of `0` takes all the remaining space on this side.
+    pub size: UiVec,
+    /// The thickness of its track.
+    pub track: UiFloat,
+    /// The radius of its thumbs.
+    pub thumb: UiFloat,
+}
+impl UiSliderStyle {
+    pub const DEFAULT: Self =
+        Self { size: UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.035)), track: UiFloat::monitor_min(0.008), thumb: UiFloat::monitor_min(0.011) };
+}
+
+/// The popups of a [`UiStyle`]: the lists of choices, the menus, the tooltips, the toasts...
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiPopupStyle {
+    /// The size of the arrow of a popup toward what opened it.
+    pub arrow: UiFloat,
+    /// The smallest width of a list of choices, of a menu.
+    pub width: UiFloat,
+    /// The time the cursor stays over an element before its tooltip shows, in seconds.
+    pub tooltip_delay: float,
+    /// The time a toast stays, in seconds.
+    pub toast_time: float,
+}
+impl UiPopupStyle {
+    pub const DEFAULT: Self = Self { arrow: UiFloat::monitor_min(0.012), width: UiFloat::monitor_min(0.16), tooltip_delay: 0.5, toast_time: 3. };
+}
+
+/// The lists of a [`UiStyle`]: the choices of a popup, the rows of a table, the nodes of a tree, the files...
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiListStyle {
+    /// The height of an item.
+    pub item: UiFloat,
+    /// How much a sub tree is shifted to the right.
+    pub indent: UiFloat,
+    /// The part of the width of a row of properties for its name ([`UiDrawer::ui_property`]), from `0` to `1`.
+    pub label: float,
+}
+impl UiListStyle {
+    pub const DEFAULT: Self = Self { item: UiFloat::monitor_min(0.034), indent: UiFloat::monitor_min(0.02), label: 0.4 };
+}
+
+/// The plots and the charts of a [`UiStyle`] (see [`UiPlot`] and [`UiRepartition`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct UiPlotStyle {
+    /// The size of a plot or of a chart that doesn't ask for one. A side of `0` takes all the remaining space on this side.
+    pub size: UiVec,
+    /// The thickness of the line of a plot.
+    pub line: UiFloat,
+}
+impl UiPlotStyle {
+    pub const DEFAULT: Self = Self { size: UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.16)), line: UiFloat::monitor_min(0.003) };
 }
 
 /// Where an element smaller than its space goes in it: the part of the extra space on the left (`x`) and below (`y`, in a world

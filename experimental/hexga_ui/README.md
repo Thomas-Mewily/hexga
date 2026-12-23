@@ -31,6 +31,25 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
   `UiProgressBar`, `UiSeparator`, `UiList`, `UiScrollList` (only the visible elements are made: a million is fine), `UiArea`
   (resizable), `UiWindow` (a popup that can be moved and closed). `UiAreaPressable` and `UiAreaToggle` are the invisible parts
   that read the input. `ui_enable(false, element)` keeps the space of an element without drawing it. Each one gives a `UiOutput`.
+  Few types, with long parameters: the look of a toggle (`UiToggleLook`: a box, a button, a tab, a chip) makes a segmented
+  control or tabs of radios, a password is a `UiTextInput`, a list can be dragged to swap its elements or shown by pages, a
+  progress is a bar, a ring, a pie or a cooldown.
+  - Inputs: `UiTextInput` (a line, a password, a search, several lines, some code), `UiNumberInput` (dragged or typed, a spin
+    box), `UiSlider` (one or two thumbs, by steps, vertical), `UiComboBox`, `UiColorButton` and `UiColorPicker`, `UiDatePicker`
+    and `UiCalendar`, `UiKeyBinding`, `ui_rating`, `UiVirtualKeyboard`, `UiVirtualJoystick`.
+  - Containers: `ui_scroll_area`, `UiCollapsing` (a tree, `ui_accordion`), `ui_splitter`, `ui_group_box`, `ui_flow` (wrap, stack,
+    masonry), `ui_aspect_ratio`, `ui_bar` (a toolbar, a status bar), `ui_side_panel`, `ui_property` (a property grid),
+    `ui_carousel`, `ui_breadcrumb`, `ui_stepper`.
+  - Over the rest: `ui_menu_bar`, `ui_context_menu` (`UiMenuItem`s), `UiPopup` (a popover with an arrow), `ui_tooltip`,
+    `ui_toast`, `ui_dim` (before a modal window), drag and drop (`ui_drag`, `ui_drop`).
+  - Display: `UiPlot` (a line, bars, a sparkline), `UiRepartition` (a pie, a donut, a bar of parts), `UiTable` (sorted,
+    resized columns), `ui_badge`, `UiInputIcon` (a key, a button of the mouse or of a gamepad, a prompt for the device used
+    last), `UiController`, `UiMouse`.
+  - Games and tools: `UiRadialMenu`, `UiDialogueBox`, `ui_floating_text`, `UiInspect` (an inspector made from the types),
+    `UiConsole`, `ui_viewport` (a camera), `UiCurveEditor`, `UiGradientEditor`, `UiNodeGraph`, `UiTimeline`, `UiFileDialog`
+    (on any `UiFileSystem`: the disk, files in memory).
+- **Navigation**: `Tab` (and `Shift + Tab`) goes to the next element, the arrows, the d-pad and the stick of a gamepad move the
+  focus around, `Enter`, `Space` or `South` click it.
 
 ```ignore
 let ui = &mut Draw;
@@ -44,7 +63,8 @@ panel.ui_add(UiProgressBar::new(0.7));
 ```
 
 See the examples: `widgets`, `scroll` (a million elements), `scroll_event_handler` (the same, the app being a struct) and `glass_theme` (a custom theme of frosted glass):
-`cargo run -p hexga_ui --example widgets`.
+`cargo run -p hexga_ui --example widgets`. All the elements are shown in `inputs`, `containers`, `popups`, `display`,
+`game_ui` and `tools`, and `file_explorer` is a simple file explorer.
 
 ```rust
 use hexga_ui::prelude::*;

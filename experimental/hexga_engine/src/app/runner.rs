@@ -431,7 +431,10 @@ where
             crate::ui::begin_ui_frame();
             let event = AppEvent::Flow(AppFlow::Draw(dt));
             let send = || if lock_draw { Draw.batch(|_| self.send(event)) } else { self.send(event) };
-            if lock_window { CurrentWindow.batch(|_| send()) } else { send() }
+            let result = if lock_window { CurrentWindow.batch(|_| send()) } else { send() };
+            // The popups, the tooltip, the toasts: over the frame of the app.
+            crate::ui::end_ui_frame();
+            result
         };
         // Over everything, at the mouse of this frame.
         if self.software_cursor.draw()

@@ -56,6 +56,11 @@ impl UiState {
         self.style = Some(Rc::new(style));
     }
 
+    /// The text to put in the clipboard of the platform, copied from a text input: the drawer puts it there.
+    pub fn take_clipboard(&mut self) -> Option<String> {
+        self.memory.clipboard.take()
+    }
+
     /// The theme: shared, cheap to clone.
     pub fn theme(&mut self) -> Rc<dyn UiTheme> {
         self.theme.get_or_insert_with(|| Rc::new(UiDefaultTheme)).clone_handle()

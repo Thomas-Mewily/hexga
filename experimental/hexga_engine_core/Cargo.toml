@@ -61,7 +61,7 @@ log_env = ["hexga_event_loop/log_env"]
 hot_reload = ["hexga_event_loop/hot_reload"]
 
 # Gamepads: forwarded to `hexga_event_loop`, which reads them with gilrs.
-gamepad = ["hexga_event_loop/gamepad"]
+gamepad = ["hexga_event_loop/gamepad", "hexga_ui/gamepad"]
 
 # Load the Aseprite files (`.aseprite`, `.ase`) as animations of textures.
 aseprite = ["hexga/aseprite"]

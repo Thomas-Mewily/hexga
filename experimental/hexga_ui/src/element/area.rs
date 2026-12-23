@@ -77,7 +77,7 @@ impl UiArea {
             // The size it got: smaller than the one asked when there is no room for it.
             ui.with_ui(|ui| ui.memory.sizes.insert(id, rect.size * pixel_per_unit));
         }
-        ui.ui_interact(&alloc, UiSense::CLICK);
+        ui.ui_interact(&alloc, UiSense::BLOCK);
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
             clip.ui_paint(|theme, painter, style| theme.panel(painter, style, rect));
@@ -87,7 +87,7 @@ impl UiArea {
             let handle = ui.ui_world(&UiVec::splat(style.area.handle));
             let corner = Rect2::new(vec2(rect.pos.x + rect.size.x - handle.x, if y_up { rect.pos.y } else { rect.pos.y + rect.size.y - handle.y }), handle);
             let handle = UiAlloc { id: handle_id, outer: corner, rect: corner, clip: ui.ui_clip_of(corner, alloc.clip), align: None };
-            let interaction = ui.ui_interact(&handle, UiSense::CLICK);
+            let interaction = ui.ui_interact(&handle, UiSense::BLOCK);
             if handle.is_visible() {
                 let mut clip = ui.ui_clip(handle.clip);
                 clip.ui_paint(|theme, painter, style| theme.resize_handle(painter, style, &interaction.look, corner));
