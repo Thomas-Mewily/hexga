@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 use hexga_app_event::prelude::*;
+use hexga_bit_flags::bit_index;
 use hexga_core::prelude::*;
 use hexga_draw::prelude::*;
 use hexga_event::prelude::*;
@@ -37,6 +38,9 @@ pub use ui_text_buffer::*;
 mod ui_state;
 pub use ui_state::*;
 
+mod ui_text_layout;
+pub use ui_text_layout::*;
+
 mod ui_drawer;
 pub use ui_drawer::*;
 
@@ -51,7 +55,7 @@ pub mod prelude {
     pub use super::{
         UiAlign, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiId, UiImage, UiInteraction, UiList, UiLook, UiMargin,
         UiOutput, UiPalette, UiProgressBar, UiRadio, UiRect, UiScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense, UiSeparator, UiSeparatorAxis, UiState, UiStyle,
-        UiStrID, UiSwitch, UiText, UiTextKind, UiToggled, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
+        UiStrID, UiSwitch, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind, UiTextSpan, UiToggled, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
     };
 }
 

@@ -16,10 +16,10 @@ cargo run -p hexga_website_generator --release -- --edited --background
 
 # Publish: Generate everything, then publish it on GitHub Pages (pushes the `gh-pages` branch)
 cargo run -p hexga_website_generator --release -- --publish --background
+cargo run -p hexga_website_generator --release -- --edited --publish --background
 
 # To test locally the website, use a local dev server, like
 npx serve 
-
 
 # other:
 

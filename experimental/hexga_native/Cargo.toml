@@ -1,0 +1,48 @@
+[package]
+name = "hexga_native"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+keywords = ["dialog", "file", "download", "browser", "open"]
+description = "What the platform does for the app outside of its window: open a file or a link in another app, the open / save as dialogs, the downloads. Also on the web"
+categories = ["gui", "filesystem", "wasm"]
+
+[features]
+default = ["dialog", "int_are_32_bits", "float_are_32_bits"]
+
+# The open / save as dialogs of the platform (with rfd). Without it, they answer nothing (a save on the web still downloads).
+dialog = ["dep:rfd", "dep:hexga_async"]
+
+int_are_8_bits    = ["hexga_encoding/int_are_8_bits"]
+int_are_16_bits   = ["hexga_encoding/int_are_16_bits"]
+int_are_32_bits   = ["hexga_encoding/int_are_32_bits"]
+int_are_64_bits   = ["hexga_encoding/int_are_64_bits"]
+int_are_size_bits = ["hexga_encoding/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_encoding/float_are_32_bits"]
+float_are_64_bits   = ["hexga_encoding/float_are_64_bits"]
+float_are_size_bits = ["hexga_encoding/float_are_size_bits"]
+
+[dependencies]
+hexga_core = { workspace = true, features = ["std"] }
+hexga_io.workspace = true
+hexga_encoding.workspace = true
+hexga_async = { workspace = true, optional = true }
+# The window the dialogs open over.
+raw-window-handle = "0.6"
+rfd = { version = "0.18.0", optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# ShellExecute on Windows: no console, and the paths and the links are given as they are.
+open = { version = "5.3.0", features = ["shellexecute-on-windows"] }
+dirs = "7.0.0"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlAnchorElement", "Blob", "BlobPropertyBag", "Url"] }

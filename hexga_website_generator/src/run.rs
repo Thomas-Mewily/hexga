@@ -51,7 +51,7 @@ pub enum RunStatus {
     /// Never run: the website was generated with `--no-run`.
     #[default]
     NotRun,
-    /// The example didn't compile (or needs features not enabled by default).
+    /// The example didn't compile.
     NotBuilt,
     Success,
     Failure,
@@ -93,17 +93,8 @@ pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Examp
     }
     println!("Building {} example(s)...", examples.len());
     let mut built = HashMap::new();
-    for batch in batches(examples, |_| true) {
-        let mut args: Vec<String> = Vec::new();
-        let mut packages: Vec<&str> = batch.iter().map(|(krate, _)| krate.name.as_str()).collect();
-        packages.dedup();
-        for package in packages {
-            args.extend(["-p".into(), package.to_owned()]);
-        }
-        for (_, example) in &batch {
-            args.extend(["--example".into(), example.name.clone()]);
-        }
-        built.extend(cargo_build(&workspace.root, &args, &[])?);
+    for batch in batches(examples, |example| example.required_features.is_empty()) {
+        built.extend(cargo_build(&workspace.root, &example_args(&batch), &[])?);
     }
 
     // All the examples run at the same time (see [`config::PARALLEL_EXAMPLES`]), each in its own process
@@ -158,7 +149,10 @@ pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Examp
 
 /// The examples in groups that one `cargo build` can build: the ones with the same `key`, and without two examples with the
 /// same name (`--example` would be ambiguous: then one group per crate).
-fn batches<'a>(examples: &[(&'a Crate, &'a Example)], key: impl Fn(&Example) -> bool) -> Vec<Vec<(&'a Crate, &'a Example)>> {
+///
+/// The keys keep the examples with required features apart: their features change the build of the crates they use, it would
+/// build the others again.
+fn batches<'a, K: PartialEq>(examples: &[(&'a Crate, &'a Example)], key: impl Fn(&Example) -> K) -> Vec<Vec<(&'a Crate, &'a Example)>> {
     let mut names: Vec<&str> = examples.iter().map(|(_, example)| example.name.as_str()).collect();
     names.sort_unstable();
     let unique = names.windows(2).all(|pair| pair[0] != pair[1]);
@@ -172,18 +166,31 @@ fn batches<'a>(examples: &[(&'a Crate, &'a Example)], key: impl Fn(&Example) -> 
     batches
 }
 
-/// The arguments of `cargo build` for a batch, for the browser.
-fn batch_args(batch: &[(&Crate, &Example)], target: &str) -> Vec<String> {
-    // Release: the debug `.wasm` is much bigger and slower. Its path is the one cargo gives (`target/<target>/release/examples/`)
-    let mut args: Vec<String> = ["--release", "--target", target].map(String::from).into();
+/// The arguments of `cargo build` for a batch: its packages, its examples, and their required features.
+///
+/// Without its required features, cargo refuses to build an example it is asked for, and with it the whole build (even with
+/// `--keep-going`). A feature is written `crate/feature`: a build can have several packages.
+fn example_args(batch: &[(&Crate, &Example)]) -> Vec<String> {
+    let mut args = Vec::new();
     let mut packages: Vec<&str> = batch.iter().map(|(krate, _)| krate.name.as_str()).collect();
     packages.dedup();
     for package in packages {
         args.extend(["-p".into(), package.to_owned()]);
     }
-    for (_, example) in batch {
+    for (krate, example) in batch {
         args.extend(["--example".into(), example.name.clone()]);
+        for feature in &example.required_features {
+            args.extend(["--features".into(), format!("{}/{feature}", krate.name)]);
+        }
     }
+    args
+}
+
+/// The arguments of `cargo build` for a batch, for the browser.
+fn batch_args(batch: &[(&Crate, &Example)], target: &str) -> Vec<String> {
+    // Release: the debug `.wasm` is much bigger and slower. Its path is the one cargo gives (`target/<target>/release/examples/`)
+    let mut args: Vec<String> = ["--release", "--target", target].map(String::from).into();
+    args.extend(example_args(batch));
     args
 }
 
@@ -198,7 +205,7 @@ pub fn build_console(workspace: &Workspace, examples: &[(&Crate, &Example)], out
         eprintln!("warning: the console examples won't run in the browser: `rustup target add {CONSOLE_TARGET}`");
         return Ok(());
     }
-    for batch in batches(examples, |_| true) {
+    for batch in batches(examples, |example| example.required_features.is_empty()) {
         println!("Building {} console example(s) for the browser...", batch.len());
         let built = cargo_build(&workspace.root, &batch_args(&batch, CONSOLE_TARGET), &[("CARGO_PROFILE_RELEASE_STRIP", "symbols".to_owned())])?;
         for (krate, example) in batch {
@@ -225,7 +232,7 @@ pub fn build_wasm(workspace: &Workspace, examples: &[(&Crate, &Example)], out: &
     // The examples without their own `#[global_allocator]` get `AllocDebug` (see `HEXGA_GLOBAL_ALLOCATOR` in `hexga_core`),
     // for the allocation statistics of the page: built apart from the others (another `RUSTFLAGS`).
     let own_allocator = |example: &Example| example.source.contains("#[global_allocator]");
-    for batch in batches(examples, own_allocator) {
+    for batch in batches(examples, |example| (own_allocator(example), example.required_features.is_empty())) {
         println!("Building {} example(s) for the browser...", batch.len());
         // Added to the `RUSTFLAGS` of the user.
         let rustflags = (!own_allocator(batch[0].1)).then(|| ("RUSTFLAGS", format!("{} --cfg hexga_global_alloc_debug", std::env::var("RUSTFLAGS").unwrap_or_default()).trim().to_owned()));

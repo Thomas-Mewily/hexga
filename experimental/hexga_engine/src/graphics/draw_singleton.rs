@@ -62,6 +62,18 @@ impl Draw {
         Self::with(|g| g.set_detail(detail))
     }
 
+    /// The biggest font size rasterized for a text, in pixels ([`RasterSize::max`]): a text up to twice as big stretches the
+    /// chars rasterized at this size (a new char is made fast), a bigger one is rasterized at its size (sharp). A font can have
+    /// its own ([`FontSettings::max_raster`]). By default [`RasterSize::DEFAULT_MAX`].
+    pub fn max_raster_size(&self) -> FontSize {
+        RasterSize::max()
+    }
+    /// See [`Self::max_raster_size`]: lower, a new char is made faster and a big text is less sharp. For every font and every
+    /// thread. The chars already rasterized are kept.
+    pub fn set_max_raster_size(&mut self, max: FontSize) {
+        RasterSize::set_max(max);
+    }
+
     /// Runs `f` with the graphics: the ones of the running [`Self::batch`], else locked for the call.
     pub(crate) fn with<O>(f: impl FnOnce(&mut Graphics) -> O) -> O {
         BATCH.with_borrow_mut(|batch| match batch {

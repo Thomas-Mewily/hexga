@@ -27,7 +27,7 @@ float_are_32_bits = ["hexga_app_event/float_are_32_bits", "hexga_math/float_are_
 float_are_64_bits = ["hexga_app_event/float_are_64_bits", "hexga_math/float_are_64_bits", "hexga_utils/float_are_64_bits", "hexga_draw/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_easing/float_are_64_bits"]
 float_are_size_bits = ["hexga_app_event/float_are_size_bits", "hexga_math/float_are_size_bits", "hexga_utils/float_are_size_bits", "hexga_draw/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_easing/float_are_size_bits"]
 
-serde = ["dep:serde", "hexga_app_event/serde", "hexga_core/serde", "hexga_math/serde", "hexga_utils/serde", "hexga_draw/serde", "hexga_image/serde", "hexga_easing/serde"]
+serde = ["dep:serde", "hexga_app_event/serde", "hexga_bit_flags/serde", "hexga_core/serde", "hexga_math/serde", "hexga_utils/serde", "hexga_draw/serde", "hexga_image/serde", "hexga_easing/serde"]
 serde_rc = ["serde/rc", "hexga_app_event/serde_rc", "hexga_core/serde_rc", "hexga_math/serde_rc", "hexga_utils/serde_rc", "hexga_draw/serde_rc", "hexga_image/serde_rc"]
 
 [dependencies]
@@ -41,6 +41,9 @@ hexga_easing.workspace = true
 # The events of the app: the ui reads the mouse and the touches with them, and tells if it consumed them.
 hexga_event.workspace = true
 hexga_app_event.workspace = true
+# The flags of a text (`UiTextAllow`...).
+hexga_bit_flags.workspace = true
+hexga_bit_set.workspace = true
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 
 [dev-dependencies]

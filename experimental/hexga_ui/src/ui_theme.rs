@@ -40,6 +40,13 @@ pub trait UiPainter: GetUiResolution {
     /// The drawer, to downcast it: `painter.as_any_mut().downcast_mut::<Draw>()`.
     fn as_any_mut(&mut self) -> &mut dyn Any;
 
+    /// [`Self::paint_text`], slanted like an italic: the chars lean `slant` times their height to the right, around the middle
+    /// of the line (`0.2` for an italic). Not slanted by default.
+    fn paint_text_slanted(&mut self, text: &str, pos: Vec2, size: float, color: Color, slant: float) {
+        let _ = slant;
+        self.paint_text(text, pos, size, color);
+    }
+
     /// The outline of a rectangle, inside it.
     fn paint_outline(&mut self, rect: Rect2, thickness: float, color: Color) {
         let (min, max) = (rect.min_corner(), rect.max_corner());
@@ -94,6 +101,21 @@ impl<D: Drawer + DrawerText + GetUiResolution + 'static> UiPainter for D {
     }
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
+    }
+    fn paint_text_slanted(&mut self, text: &str, pos: Vec2, size: float, color: Color, slant: float) {
+        if slant == 0. {
+            return self.paint_text(text, pos, size, color);
+        }
+        // `x += slant * (y - middle)`, `y` going up on the screen.
+        let matrix = self.matrix();
+        let up = if matrix[1][1] >= 0. { 1. } else { -1. };
+        let middle = pos.y - up * size / 2.;
+        let mut shear = Mat4::IDENTITY;
+        shear[1][0] = slant * up;
+        shear[3][0] = -slant * up * middle;
+        self.push_matrix(matrix * shear);
+        self.paint_text(text, pos, size, color);
+        self.pop_matrix();
     }
 }
 
@@ -195,6 +217,66 @@ pub trait UiTheme {
             _ => style.color.text,
         };
         painter.paint_text(text, pos, size, color.faded(look.fade(style.fade_in)));
+    }
+    /// A piece of a text with a format: bold, a link... (see [`UiTextAllow::Markdown`] and [`UiTextAllow::Url`]). `look` is the
+    /// one of the whole text, the one of a link is in it ([`UiTextSpan::link`]).
+    ///
+    /// Bold is drawn twice, the second time [`UiTextSpan::BOLD`] times its size to the right: the space of the piece counts it.
+    fn text_span(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, kind: UiTextKind, span: &UiTextSpan) {
+        let fade = look.fade(style.fade_in);
+        let format = span.format;
+        let dim = kind == UiTextKind::Caption || format.is_quote() || span.heading == 6;
+        let color = match span.link {
+            // Toward the color of the text while hot.
+            Some(link) => style.color.accent.lerp(style.color.text, if link.active { 0.8 } else { link.hover * 0.5 }),
+            None if dim => style.color.text_dim,
+            None => style.color.text,
+        };
+        if format.is_code() {
+            painter.paint_rect(span.rect, style.color.surface.faded(fade));
+        }
+        if format.is_highlight() {
+            painter.paint_rect(span.rect, style.color.accent.faded(fade * 0.35));
+        }
+        let color = color.faded(fade);
+        let slant = if format.is_italic() { 0.2 } else { 0. };
+        painter.paint_text_slanted(span.text, span.pos, span.size, color, slant);
+        if format.is_bold() {
+            painter.paint_text_slanted(span.text, span.pos + vec2(span.size * UiTextSpan::BOLD, 0.), span.size, color, slant);
+        }
+        // A line across the piece, `down` times the height of its line under its top. From the height of the line, as drawn: a
+        // pixel font is drawn at a whole number of times its size, not at the size of the text.
+        let height = span.rect.size.y.abs();
+        let thickness = height * 0.065;
+        let mut line = |down: float| {
+            let y = if span.y_up { span.pos.y - height * down - thickness } else { span.pos.y + height * down };
+            painter.paint_rect(Rect2::new(vec2(span.pos.x, y), vec2(span.rect.max_corner().x - span.pos.x, thickness)), color);
+        };
+        if format.is_link() {
+            line(0.76);
+        }
+        if format.is_strike() {
+            line(0.53);
+        }
+    }
+    /// What goes around the texts in markdown ([`UiTextAllow::Markdown`]): the background of a code block, the bar of a quote...
+    fn text_block(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, block: UiTextBlock, rect: Rect2) {
+        let fade = look.fade(style.fade_in);
+        match block {
+            UiTextBlock::Code => painter.paint_rect(rect, style.color.surface.faded(fade)),
+            UiTextBlock::Quote | UiTextBlock::Rule => painter.paint_rect(rect, style.color.border.faded(fade)),
+            // A disc, then a square in a sub list.
+            UiTextBlock::Bullet { level } => match level % 2 {
+                0 => painter.paint_ellipse(rect.center(), rect.size / 2., style.color.text.faded(fade)),
+                _ => painter.paint_rect(Rect2::new_centered(rect.center(), rect.size * 0.8), style.color.text_dim.faded(fade)),
+            },
+            UiTextBlock::Task { checked } => {
+                painter.paint_outline(rect, rect.size.x.abs() * 0.12, style.color.text_dim.faded(fade));
+                if checked {
+                    painter.paint_rect(Rect2::new_centered(rect.center(), rect.size * 0.55), style.color.accent.faded(fade));
+                }
+            }
+        }
     }
 }
 

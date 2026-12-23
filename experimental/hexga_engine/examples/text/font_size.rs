@@ -4,6 +4,8 @@
 //!   sizes get as much room as the big ones.
 //! - Above, the font is smooth ([`FontSettings::SMOOTH`]): rasterized at the size it has on the screen, sharp at any size.
 //!   While a size isn't made yet, the closest one is stretched (see [`FontSettings::auto_raster_delay`]).
+//!   Up doubles and Down halves the biggest size it is rasterized at ([`Draw::max_raster_size`]): a text up to twice as big
+//!   stretches the chars made at this size (a new char is made faster), a bigger one is rasterized at its size.
 //! - Below, the same font as a pixel font ([`FontSettings::pixel`], the default font): drawn at a whole number of times its
 //!   size, on whole pixels. Its size goes by steps, each pixel of the font stays a square of whole pixels.
 //!
@@ -25,6 +27,14 @@ async fn main() {
 
     loop {
         AppLoop.next_frame().await;
+        if Input.is_pressed(KeyCode::Up) {
+            let max = Draw.max_raster_size();
+            Draw.set_max_raster_size(max * 2);
+        }
+        if Input.is_pressed(KeyCode::Down) {
+            let max = Draw.max_raster_size();
+            Draw.set_max_raster_size(max / 2);
+        }
         Draw.clear_target(Color::BLACK);
         let _focus = Draw.focus(WORLD);
 
@@ -43,6 +53,9 @@ async fn main() {
             DrawText::new(text, pos, size).with_font(font.clone_handle()).with_color(color).draw();
         }
 
-        DrawText::new(format!("size: {size:.4}  (move the mouse left and right)"), vec2(WORLD.pos.x + 0.08, -0.92), 0.05).with_color(Color::GRAY).draw();
+        // The font sizes made for a char of the smooth text, the biggest one last.
+        let made = smooth.font_sizes('H');
+        let biggest = made.last().copied().unwrap_or_default();
+        DrawText::new(format!("size: {size:.4}  (move the mouse left and right)   max raster: {} px (up / down)   biggest made: {biggest} px", Draw.max_raster_size()), vec2(WORLD.pos.x + 0.08, -0.92), 0.05).with_color(Color::GRAY).draw();
     }
 }

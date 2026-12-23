@@ -102,17 +102,20 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
         if let Some(screenshot) = &screenshot {
             screenshot.in_background(&mut param.window);
         }
-        AppRunner::<F, Self>::run_raw_with_param(|proxy| AppRunner {
-            init,
-            app: None,
-            param,
-            proxy,
-            last_resize: None,
-            shown_stats: None,
-            #[cfg(not(target_arch = "wasm32"))]
-            frame_end: Time::default(),
-            screenshot,
-            software_cursor: SoftwareCursorDrawer::default(),
+        AppRunner::<F, Self>::run_raw_with_param(|proxy| {
+            super::native::init(&proxy);
+            AppRunner {
+                init,
+                app: None,
+                param,
+                proxy,
+                last_resize: None,
+                shown_stats: None,
+                #[cfg(not(target_arch = "wasm32"))]
+                frame_end: Time::default(),
+                screenshot,
+                software_cursor: SoftwareCursorDrawer::default(),
+            }
         }, p)
     }
 }
@@ -167,6 +170,7 @@ where
 
     fn exit(&mut self) {
         crate::ui::native::clear();
+        super::native::window_destroyed();
         WINDOW.reset();
         self.app = None;
     }
@@ -278,6 +282,12 @@ where
                 self.init_stuff_if_needed()
             }
             AppCustomEvent::GpuError(_) => panic!("Can't init the gpu"),
+            AppCustomEvent::Wake => {
+                if let Ok(mut window) = WINDOW.try_get_mut() {
+                    window.request_draw();
+                }
+                Ok(())
+            }
         }
     }
 
@@ -520,6 +530,9 @@ where
 
         if created && let Some(size) = self.screenshot.as_ref().and_then(Screenshot::window_size) {
             window.set_size(size);
+        }
+        if created {
+            super::native::window_created(&window);
         }
         if created || window.surface().is_none() {
             window.initialize_surface(&self.param.gpu, event_loop).expect("failed to init the surface");

@@ -48,6 +48,7 @@ hexga_io_macro         = { path = "./experimental/hexga_io_macro",       version
 hexga_io               = { path = "./experimental/hexga_io",             version = "0.0.14-beta.0", default-features = false }
 #hexga_save             = { path = "./experimental/hexga_save",           version = "0.0.14-beta.0", default-features = false }
 hexga_asset            = { path = "./experimental/hexga_asset",          version = "0.0.14-beta.0", default-features = false }
+hexga_native           = { path = "./experimental/hexga_native",         version = "0.0.14-beta.0", default-features = false }
 
 hexga_bit_flags        = { path = "./crates/hexga_bit_flags",            version = "0.0.14-beta.0", default-features = false }
 hexga_arena            = { path = "./experimental/hexga_arena",          version = "0.0.14-beta.0", default-features = false }

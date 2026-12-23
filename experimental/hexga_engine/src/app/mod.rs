@@ -20,6 +20,8 @@ pub(crate) use screenshot::Screenshot;
 mod software_cursor;
 pub(crate) use software_cursor::SoftwareCursorDrawer;
 
+pub(crate) mod native;
+
 pub use crate::event_loop::app::{AppRunRaw, AppSendEvent, AsyncEvent, WithAppParam, WithAppShortcut};
 pub use crate::event_loop::app::{AppControlFlow, AppError, AppEvent, AppEventAction, AppFlow, AppEventCustom, AppProxy, AppResult, AppShortcut, EventLoop, AppEventLoopPlatform, EventLoopParam, EventResult};
 

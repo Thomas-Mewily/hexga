@@ -3,7 +3,7 @@
 //!
 //! - The image is a grid of 16 x 16 cells of 20 x 20 pixels: the chars of the codes 0 to 255, in order (ascii, then latin-1).
 //! - The space is never drawn. Its first pixel (pink) is the invisible color: a pink pixel isn't drawn, but counts in the
-//!   width of its char. The pink pixels of the space give its width, and its lowest pink         DrawText::new(every_char.as_str(),  the baseline.
+//!   width of its char. The pink pixels of the space give its width, and its lowest pink pixel the baseline.
 //! - A texture font is a pixel font ([`FontSettings::pixel`]): drawn at a whole number of times its size, on whole pixels.
 //!
 //! On the right, the image itself. Below, how far each char moves the pen (from its last pixel, pink ones included).

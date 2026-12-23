@@ -29,6 +29,9 @@ pub struct FontSettings {
     pub render: FontRender,
     /// At which size its chars are rasterized, with [`FontRender::Raster`].
     pub raster: RasterSize,
+    /// With [`RasterSize::Screen`], the biggest font size made for a text on the screen (see [`RasterSize::for_screen`]). `None`:
+    /// the one of every font, [`RasterSize::max`].
+    pub max_raster: Option<FontSize>,
     /// How its textures are read. `None`: with the current sampler.
     pub sampler: Option<Sampler>,
     /// With [`RasterSize::Screen`], how long a text must be shown at a font size not made yet before it is made: until then,
@@ -48,6 +51,7 @@ impl FontSettings {
     pub const SMOOTH: Self = Self {
         render: FontRender::Raster,
         raster: RasterSize::Screen,
+        max_raster: None,
         sampler: None,
         auto_raster_delay: Some(Self::DEFAULT_AUTO_RASTER_DELAY),
         continuity: Continuity::Continuous,
@@ -60,6 +64,7 @@ impl FontSettings {
         Self {
             render: FontRender::Raster,
             raster: RasterSize::Fixed(size),
+            max_raster: None,
             sampler: Some(Sampler::NEAREST),
             auto_raster_delay: Some(Self::DEFAULT_AUTO_RASTER_DELAY),
             continuity: Continuity::Discrete,
@@ -72,6 +77,9 @@ impl FontSettings {
     }
     pub const fn with_raster_size(self, raster: RasterSize) -> Self {
         Self { raster, ..self }
+    }
+    pub const fn with_max_raster(self, max_raster: Option<FontSize>) -> Self {
+        Self { max_raster, ..self }
     }
     pub const fn with_sampler(self, sampler: Option<Sampler>) -> Self {
         Self { sampler, ..self }
@@ -212,6 +220,10 @@ impl Font {
     pub fn with_raster_size(&self, raster: RasterSize) -> Self {
         self.with_settings(self.settings().with_raster_size(raster))
     }
+    /// See [`FontSettings::max_raster`].
+    pub fn with_max_raster(&self, max_raster: impl Into<Option<FontSize>>) -> Self {
+        self.with_settings(self.settings().with_max_raster(max_raster.into()))
+    }
     /// See [`FontSettings::sampler`].
     pub fn with_sampler(&self, sampler: impl Into<Option<Sampler>>) -> Self {
         self.with_settings(self.settings().with_sampler(sampler.into()))
@@ -313,7 +325,7 @@ impl Font {
     /// [`FontSettings::auto_raster_delay`]. The first glyph of a char is always made at once.
     fn raster_glyph_for_pixels(&self, c: char, pixels: float) -> Glyph {
         let settings = self.inner.settings;
-        let font_size = settings.raster.for_pixels(pixels);
+        let font_size = settings.raster.for_pixels(pixels, settings.max_raster.unwrap_or_else(RasterSize::max));
         if matches!(settings.raster, RasterSize::Fixed(_)) {
             return self.glyph(c, font_size);
         }

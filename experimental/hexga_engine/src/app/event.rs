@@ -12,6 +12,8 @@ pub(crate) enum AppCustomEvent {
     SurfaceReady(GpuSurface<'static>),
     GpuReady(GpuContext),
     GpuError(GpuError),
+    /// A dialog of `Native` answered: draws a new frame, so the app sees the answer (see `app::native`).
+    Wake,
 }
 
 /*

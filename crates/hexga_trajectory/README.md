@@ -1,3 +1,10 @@
+🚧 **Warning: Experimental Crate!** 🚧
+
+This crate is currently in **beta** and **experimental**.
+It is subject to **breaking changes** in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.
+
+
 # hexga_trajectory
 
 Trajectories, in any dimension, generic over the float.
@@ -13,3 +20,7 @@ Trajectories, in any dimension, generic over the float.
 - [`TrajectoryNetwork`]: trajectories joined at their ends, branching at junctions. A [`NetworkCursor`] goes along it: at a
   junction, along the switch of the node for the edge it comes from, or toward a target by the shortest way
   ([`NetworkDistances`]). [`NetworkPath`] makes several of its edges one trajectory (to bend a texture across junctions...).
+
+## Main Hexga crate
+
+Check `hexga` : <https://crates.io/crates/hexga> if you are interested in a quick start, it regroup multiple hexga crates.

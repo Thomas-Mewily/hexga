@@ -17,6 +17,8 @@ use std::sync::{Arc, LazyLock};
 pub use hexga::*;
 pub use hexga_engine_core::event_loop;
 pub use hexga_engine_macro::main;
+/// Open a file or a link in another app, the open / save as dialogs, the downloads: see [`Native`](native::Native).
+pub use hexga_native as native;
 pub mod app;
 pub mod experimental;
 pub mod graphics;
@@ -34,6 +36,8 @@ pub mod prelude {
     // The animations of textures: `SpriteAnimation`, `TextureAnimation`...
     pub use hexga_engine_core::animation::prelude::*;
     pub use hexga_engine_core::cursor::prelude::*;
+    // Open a file or a link in another app, the dialogs, the downloads: `Native`, `FileDialog`...
+    pub use hexga_native::prelude::*;
 }
 
 pub mod traits {

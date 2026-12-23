@@ -24,7 +24,11 @@ default = [
             "gpu_backend_vulkan", "gpu_backend_dx12", "gpu_backend_metal", "gpu_backend_gles", "gpu_backend_noop",
             "gpu_strict_asserts", "gpu_wgsl",
             "fs_crossplatform", "fs_atomic_create", "fs_backup_corrupted",
+            "native_dialog",
           ]
+
+# The open / save as dialogs of the platform (`Native::open_file`, `Native::save_file`...): see `hexga_native`.
+native_dialog = ["hexga_native/dialog"]
 
 # The file system (see `hexga_io` and `hexga_asset`): the written paths are valid on every platform, writing a file is atomic,
 # and `load_or_create` moves a corrupted file to a `.corrupted` directory instead of overwriting it
@@ -36,15 +40,15 @@ fs_backup_corrupted = ["hexga_engine_core/fs_backup_corrupted", "hexga/fs_backup
 
 
 
-int_are_8_bits    = ["hexga_engine_core/int_are_8_bits", "hexga/int_are_8_bits", "hexga_graphics/int_are_8_bits", "hexga_profiler/int_are_8_bits"]
-int_are_16_bits   = ["hexga_engine_core/int_are_16_bits", "hexga/int_are_16_bits", "hexga_graphics/int_are_16_bits", "hexga_profiler/int_are_16_bits"]
-int_are_32_bits   = ["hexga_engine_core/int_are_32_bits", "hexga/int_are_32_bits", "hexga_graphics/int_are_32_bits", "hexga_profiler/int_are_32_bits"]
-int_are_64_bits   = ["hexga_engine_core/int_are_64_bits", "hexga/int_are_64_bits", "hexga_graphics/int_are_64_bits", "hexga_profiler/int_are_64_bits"]
-int_are_size_bits = ["hexga_engine_core/int_are_size_bits", "hexga/int_are_size_bits", "hexga_graphics/int_are_size_bits", "hexga_profiler/int_are_size_bits"]
+int_are_8_bits    = ["hexga_engine_core/int_are_8_bits", "hexga_native/int_are_8_bits", "hexga/int_are_8_bits", "hexga_graphics/int_are_8_bits", "hexga_profiler/int_are_8_bits"]
+int_are_16_bits   = ["hexga_engine_core/int_are_16_bits", "hexga_native/int_are_16_bits", "hexga/int_are_16_bits", "hexga_graphics/int_are_16_bits", "hexga_profiler/int_are_16_bits"]
+int_are_32_bits   = ["hexga_engine_core/int_are_32_bits", "hexga_native/int_are_32_bits", "hexga/int_are_32_bits", "hexga_graphics/int_are_32_bits", "hexga_profiler/int_are_32_bits"]
+int_are_64_bits   = ["hexga_engine_core/int_are_64_bits", "hexga_native/int_are_64_bits", "hexga/int_are_64_bits", "hexga_graphics/int_are_64_bits", "hexga_profiler/int_are_64_bits"]
+int_are_size_bits = ["hexga_engine_core/int_are_size_bits", "hexga_native/int_are_size_bits", "hexga/int_are_size_bits", "hexga_graphics/int_are_size_bits", "hexga_profiler/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_engine_core/float_are_32_bits", "hexga/float_are_32_bits", "hexga_graphics/float_are_32_bits", "hexga_profiler/float_are_32_bits"]
-float_are_64_bits   = ["hexga_engine_core/float_are_64_bits", "hexga/float_are_64_bits", "hexga_graphics/float_are_64_bits", "hexga_profiler/float_are_64_bits"]
-float_are_size_bits = ["hexga_engine_core/float_are_size_bits", "hexga/float_are_size_bits", "hexga_graphics/float_are_size_bits", "hexga_profiler/float_are_size_bits"]
+float_are_32_bits   = ["hexga_engine_core/float_are_32_bits", "hexga_native/float_are_32_bits", "hexga/float_are_32_bits", "hexga_graphics/float_are_32_bits", "hexga_profiler/float_are_32_bits"]
+float_are_64_bits   = ["hexga_engine_core/float_are_64_bits", "hexga_native/float_are_64_bits", "hexga/float_are_64_bits", "hexga_graphics/float_are_64_bits", "hexga_profiler/float_are_64_bits"]
+float_are_size_bits = ["hexga_engine_core/float_are_size_bits", "hexga_native/float_are_size_bits", "hexga/float_are_size_bits", "hexga_graphics/float_are_size_bits", "hexga_profiler/float_are_size_bits"]
 
 serde = ["dep:serde", "hexga_engine_core/serde", "hexga/serde", "hexga_graphics/serde"]
 serde_rc = ["serde/rc", "hexga_engine_core/serde_rc", "hexga/serde_rc", "hexga_graphics/serde_rc"]
@@ -89,6 +93,8 @@ hexga_engine_macro.workspace = true
 hexga_profiler.workspace = true
 hexga_graphics = { workspace = true }
 hexga_image = { workspace = true }
+# Open a file or a link in another app, the open / save as dialogs, the downloads.
+hexga_native = { workspace = true }
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -370,3 +376,11 @@ path = "examples/rendering/textured_circle.rs"
 name = "texture"
 path = "examples/rendering/texture.rs"
 
+
+[[example]]
+name = "native"
+path = "examples/native/native.rs"
+
+[[example]]
+name = "image_viewer"
+path = "examples/native/image_viewer.rs"

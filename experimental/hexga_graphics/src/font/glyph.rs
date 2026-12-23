@@ -2,6 +2,7 @@
 //! [`IFontExt::draw_text_in`] (what [`DrawText`] does).
 use crate::*;
 use crate::texture::Texture;
+use std::sync::atomic::{AtomicU32, Ordering as AtomicOrdering};
 
 /// The size at which a [`Glyph`] is made, in pixels: the height of a line without its gap.
 pub type FontSize = u32;
@@ -9,32 +10,64 @@ pub type FontSize = u32;
 /// At which [`FontSize`] the chars of a font are rasterized to be drawn (see [`IFont::glyph_for_pixels`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RasterSize {
-    /// At the size of the text on the screen, rounded with [`RasterSize::bucket`]: sharp at any size. While that font size
-    /// isn't made, the closest one made is drawn instead, see [`FontSettings::auto_raster_delay`].
+    /// At the size of the text on the screen, rounded with [`RasterSize::bucket`], up to a max (see [`RasterSize::for_screen`]).
+    /// While that font size isn't made, the closest one made is drawn instead, see [`FontSettings::auto_raster_delay`].
     Screen,
     /// Always at this size, then stretched: one glyph per char. For a pixel font read with [`Sampler::NEAREST`], or to save memory.
     Fixed(FontSize),
 }
 
+/// See [`RasterSize::max`].
+static MAX_RASTER_SIZE: AtomicU32 = AtomicU32::new(RasterSize::DEFAULT_MAX);
+
 impl RasterSize {
-    /// The biggest font size made for the screen, in pixels: bigger texts are stretched.
-    pub const MAX: FontSize = 512;
+    /// The biggest font size ever made, in pixels: bigger texts are stretched.
+    pub const LIMIT: FontSize = 1024;
+    /// The default of [`Self::max`].
+    pub const DEFAULT_MAX: FontSize = 256;
+
+    /// The biggest font size made for a text on the screen, for the fonts without their own ([`FontSettings::max_raster`]).
+    /// Up to twice as big, a text stretches the glyph made at this size: a new char is made fast. A bigger text is made at its
+    /// size, to stay sharp (see [`Self::for_screen`]). By default [`Self::DEFAULT_MAX`].
+    ///
+    /// The same for every font and every thread.
+    pub fn max() -> FontSize {
+        MAX_RASTER_SIZE.load(AtomicOrdering::Relaxed)
+    }
+    /// See [`Self::max`]: between `1` and [`Self::LIMIT`]. Lower: a new char is made faster, a big text is less sharp. The
+    /// glyphs already made are kept.
+    pub fn set_max(max: FontSize) {
+        MAX_RASTER_SIZE.store(Ord::clamp(max, 1, Self::LIMIT), AtomicOrdering::Relaxed);
+    }
 
     /// The font size of a text of `pixels` on the screen: exact up to 24 pixels, then 8 sizes for each doubling (ex: 32,
-    /// 36, 40... 64, 72, 80...), up to [`Self::MAX`]. A text that grows or shrinks reuses a few font sizes.
+    /// 36, 40... 64, 72, 80...), up to [`Self::LIMIT`]. A text that grows or shrinks reuses a few font sizes.
     pub fn bucket(pixels: float) -> FontSize {
         let pixels = float::max(pixels, 1.).round() as FontSize;
         if pixels <= 24 {
             return pixels;
         }
         let step = ((1 as FontSize) << (31 - pixels.leading_zeros())) / 8;
-        Ord::min(((pixels + step / 2) / step) * step, Self::MAX)
+        Ord::min(((pixels + step / 2) / step) * step, Self::LIMIT)
     }
 
-    /// The font size of a text of `pixels` on the screen.
-    pub fn for_pixels(self, pixels: float) -> FontSize {
+    /// The font size of a text of `pixels` on the screen, made at most at `max` pixels ([`Self::max`]): its
+    /// [bucket](Self::bucket) when it is smaller, `max` itself up to twice as big (the text stretches it: a new char is made
+    /// fast), its bucket again when it is even bigger (sharp, a big text has few chars).
+    pub fn for_screen(pixels: float, max: FontSize) -> FontSize {
+        let max = Ord::clamp(max, 1, Self::LIMIT);
+        let bucket = Self::bucket(pixels);
+        match bucket <= max || pixels > 2. * max as float {
+            true => bucket,
+            false => max,
+        }
+    }
+
+    /// The font size of a text of `pixels` on the screen, made at most at `max` pixels for [`Self::Screen`] (see
+    /// [`Self::for_screen`]).
+    pub fn for_pixels(self, pixels: float, max: FontSize) -> FontSize {
         match self {
-            Self::Screen => Self::bucket(pixels),
+            Self::Screen => Self::for_screen(pixels, max),
             Self::Fixed(size) => Ord::max(size, 1),
         }
     }
@@ -293,8 +326,22 @@ mod tests {
         assert_eq!(RasterSize::bucket(33.), 32);
         assert_eq!(RasterSize::bucket(35.), 36);
         assert_eq!(RasterSize::bucket(70.), 72);
-        assert_eq!(RasterSize::bucket(100_000.), RasterSize::MAX);
-        assert_eq!(RasterSize::Fixed(17).for_pixels(300.), 17);
+        assert_eq!(RasterSize::bucket(100_000.), RasterSize::LIMIT);
+        assert_eq!(RasterSize::Fixed(17).for_pixels(300., 64), 17);
+    }
+
+    #[test]
+    fn a_text_up_to_twice_the_max_stretches_it_a_bigger_one_is_made_at_its_size() {
+        assert_eq!(RasterSize::for_screen(40., 64), 40);
+        assert_eq!(RasterSize::for_screen(64., 64), 64);
+        assert_eq!(RasterSize::for_screen(100., 64), 64);
+        assert_eq!(RasterSize::for_screen(128., 64), 64);
+        assert_eq!(RasterSize::for_screen(130., 64), 128);
+        assert_eq!(RasterSize::for_screen(300., 64), RasterSize::bucket(300.));
+        assert_eq!(RasterSize::for_screen(100_000., 64), RasterSize::LIMIT);
+        // Never above the limit, never below one pixel.
+        assert_eq!(RasterSize::for_screen(5000., 100_000), RasterSize::LIMIT);
+        assert_eq!(RasterSize::for_screen(3., 0), 3);
     }
 
     #[test]

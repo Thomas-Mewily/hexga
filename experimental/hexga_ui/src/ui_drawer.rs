@@ -519,12 +519,17 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     // The common elements.
 
     /// A [`UiText`].
-    fn ui_text<T: UiFormat>(&mut self, text: T) -> UiOutput {
+    fn ui_text<T: UiFormat>(&mut self, text: T) -> UiOutput<Option<String>> {
         self.ui_add(UiText::new(text))
     }
     /// A [`UiText`] of the kind [`UiTextKind::Title`].
-    fn ui_title<T: UiFormat>(&mut self, text: T) -> UiOutput {
+    fn ui_title<T: UiFormat>(&mut self, text: T) -> UiOutput<Option<String>> {
         self.ui_add(UiText::title(text))
+    }
+    /// A [`UiText`] in markdown, with links to click ([`UiText::markdown`]): gives the link clicked in it
+    /// ([`UiOutput::clicked_link`]).
+    fn ui_markdown<T: UiFormat>(&mut self, text: T) -> UiOutput<Option<String>> {
+        self.ui_add(UiText::markdown(text))
     }
     /// A [`UiButton`] with a text.
     fn ui_button<T: UiFormat>(&mut self, text: T) -> UiOutput<UiInteraction> {
