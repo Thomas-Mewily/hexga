@@ -1,20 +1,11 @@
-//! The ui of a game with `hexga_ui`: an arena where a click shows a floating damage, a stick on the screen that moves the
-//! player, a health bar, abilities with a cooldown over their icon (a stack), a prompt that follows the device used last, a
-//! dialogue revealed char by char with choices, and a radial menu.
+//! The hud of a game with `hexga_ui`: an arena where a click shows a floating damage, a health bar, abilities with a cooldown
+//! over their icon (a stack), and a stick on the screen that moves the player.
 //!
 //! - Drag the stick on the screen to move the player (a touch screen works too).
 //! - Click the arena to hit it, click an ability to use it.
-//! - Click the dialogue (or press `Enter`) to show the whole line, then to go on.
 //!
-//! Run with `cargo run -p hexga_ui --example game_ui`
+//! Run with `cargo run -p hexga_ui --example game_hud`
 use hexga_engine::prelude::*;
-
-/// Who speaks, and the line.
-const LINES: &[(&str, &str)] = &[
-    ("Guard", "Halt! Who goes there?"),
-    ("You", "A traveler, looking for the old tower in the north."),
-    ("Guard", "The tower? Nobody came back from it. Do you still want to go?"),
-];
 
 struct Ability {
     name: &'static str,
@@ -27,7 +18,7 @@ struct Ability {
 
 #[hexga_engine::main]
 async fn main() {
-    CurrentWindow.set_title("hexga_ui: game ui".to_string());
+    CurrentWindow.set_title("hexga_ui: game hud".to_string());
     let m = UiFloat::monitor_min;
     // From 0 to 1 in the arena, `y` going up.
     let mut player = vec2(0.5, 0.5);
@@ -39,8 +30,6 @@ async fn main() {
         Ability { name: "Ice", key: KeyCode::W, color: Color::rgba(0.3, 0.6, 0.9, 1.), cooldown: 4., used: -10. },
         Ability { name: "Heal", key: KeyCode::E, color: Color::rgba(0.35, 0.75, 0.4, 1.), cooldown: 6., used: -10. },
     ];
-    let mut line = 0;
-    let mut pointed = None;
     let mut first = true;
 
     loop {
@@ -55,13 +44,12 @@ async fn main() {
         }
         ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
-        let column = UiVec::new(m(0.6), UiFloat::ZERO);
 
         // The arena, the health, the abilities.
         {
-            let mut left = columns.ui_panel(column, UiSeparatorAxis::Y);
+            let mut left = columns.ui_panel(UiVec::new(m(1.05), UiFloat::ZERO), UiSeparatorAxis::Y);
             left.ui_title("Arena");
-            let arena = left.ui_alloc(UiVec::new(UiFloat::ZERO, m(0.5)));
+            let arena = left.ui_alloc(UiVec::new(UiFloat::ZERO, m(0.55)));
             let interaction = left.ui_interact(&arena, UiSense::BLOCK);
             let y_up = left.ui_y_up();
             let to_world = |p: Vec2| vec2(arena.rect.pos.x + arena.rect.size.x * p.x, if y_up { arena.rect.pos.y + arena.rect.size.y * p.y } else { arena.rect.pos.y + arena.rect.size.y * (1. - p.y) });
@@ -119,40 +107,11 @@ async fn main() {
             }
         }
 
-        // A dialogue, a radial menu, a stick.
+        // A stick.
         let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
-        right.ui_title("Dialogue");
-        let (speaker, text) = LINES[line];
-        let last = line + 1 == LINES.len();
-        let choices: &[&str] = if last { &["Yes, I go", "No, I stay"] } else { &[] };
-        right.ui_id(line);
-        let dialogue = right.ui_add(UiDialogueBox::new(text).with_speaker(speaker).with_choices(choices).with_speed(30.)).value;
-        if dialogue.next {
-            line += 1;
-        }
-        if let Some(choice) = dialogue.choice {
-            right.ui_toast(ui_format!("You chose: {}", choices[choice]));
-            line = 0;
-        }
-        {
-            let device = right.ui_device();
-            right.ui_add(UiInputIcon::prompt(device, KeyCode::Enter, GamepadButton::South).with_text("Go on"));
-        }
-        let mut row = right.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
-        {
-            let mut menu = row.ui_container(UiVec::new(m(0.38), UiFloat::ZERO), UiSeparatorAxis::Y);
-            menu.ui_title("Radial menu");
-            let radial = menu.ui_add(UiRadialMenu::new(&["Heal", "Attack", "Defend", "Flee", "Item", "Magic"]).with_size(UiVec::new(m(0.3), m(0.3)))).value;
-            pointed = radial.hot.or(pointed);
-            if let Some(chosen) = radial.chosen {
-                menu.ui_toast(ui_format!("Action {chosen}"));
-            }
-            menu.ui_add(UiText::caption(ui_format!("Pointed at: {pointed:?}")));
-        }
-        let mut stick = row.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
-        stick.ui_title("Stick");
-        let direction = stick.ui_add(UiVirtualJoystick::new().with_size(UiVec::new(m(0.22), m(0.22)))).value;
+        right.ui_title("Stick");
+        let direction = right.ui_add(UiVirtualJoystick::new().with_size(UiVec::new(m(0.3), m(0.3)))).value;
         player = (player + direction * dt * 0.5).clamp(Vec2::ZERO, Vec2::ONE);
-        stick.ui_add(UiText::caption(ui_format!("{:.2}, {:.2}", direction.x, direction.y)));
+        right.ui_add(UiText::caption(ui_format!("{:.2}, {:.2}", direction.x, direction.y)));
     }
 }

@@ -39,7 +39,8 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
     and `UiCalendar`, `UiKeyBinding`, `ui_rating`, `UiVirtualKeyboard`, `UiVirtualJoystick`.
   - Containers: `ui_scroll_area`, `UiCollapsing` (a tree, `ui_accordion`), `ui_splitter`, `ui_group_box`, `ui_flow` (wrap, stack,
     masonry), `ui_aspect_ratio`, `ui_bar` (a toolbar, a status bar), `ui_side_panel`, `ui_property` (a property grid),
-    `ui_carousel`, `ui_breadcrumb`, `ui_stepper`.
+    `ui_carousel`, `ui_breadcrumb`, `ui_stepper`, `UiDock` (`ui_dock`: tabs in splits that are resized, moved by their title,
+    and detached in windows, like in an IDE).
   - Over the rest: `ui_menu_bar`, `ui_context_menu` (`UiMenuItem`s), `UiPopup` (a popover with an arrow), `ui_tooltip`,
     `ui_toast`, `ui_dim` (before a modal window), drag and drop (`ui_drag`, `ui_drop`).
   - Display: `UiPlot` (a line, bars, a sparkline), `UiRepartition` (a pie, a donut, a bar of parts), `UiTable` (sorted,
@@ -63,8 +64,16 @@ panel.ui_add(UiProgressBar::new(0.7));
 ```
 
 See the examples: `widgets`, `scroll` (a million elements), `scroll_event_handler` (the same, the app being a struct) and `glass_theme` (a custom theme of frosted glass):
-`cargo run -p hexga_ui --example widgets`. All the elements are shown in `inputs`, `containers`, `popups`, `display`,
-`game_ui` and `tools`, and `file_explorer` is a simple file explorer.
+`cargo run -p hexga_ui --example widgets`. Each group of elements has its own small example:
+- inputs: `text_input`, `numbers`, `pickers`, `toggles`;
+- containers: `tabs`, `collapsing`, `navigation`, `lists`, `layouts`, `bars`;
+- over the rest: `menus`, `popups`, `drag_and_drop`;
+- display: `plots`, `progress`, `table`, `input_icons`;
+- tools: `inspector`, `viewport`, `node_graph`, `editors`;
+- games: `game_hud`, `game_menus`.
+
+`file_explorer` is a simple file explorer, and `ide` the layout of an IDE (a dock: a file explorer, two codes side by side, a
+terminal under them), both made from many of them.
 
 ```rust
 use hexga_ui::prelude::*;

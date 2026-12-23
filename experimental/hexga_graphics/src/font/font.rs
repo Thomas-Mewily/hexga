@@ -191,12 +191,16 @@ impl Font {
         FONT.with(|font| {
             font.get_or_init(|| {
                 let outline = OutlineFont::from_bytes(Vec::from(include_bytes!("hexga-pixel.ttf").as_slice())).expect("the font of Hexga is valid");
-                // 11 pixels for each em.
-                const PIXELS_PER_EM: f32 = 11. * 2.;
+                // 11 pixels of the font for each em (2048 units: a pixel is 2048 / 11 units).
+                const PIXELS_PER_EM: f32 = 11.;
                 let (em, line) = outline.line_units();
                 let pixels = line * PIXELS_PER_EM / em;
                 let hint = pixels.round() as FontSize;
                 // A line is a bit less than 17 pixels high: rasterized at 17, a pixel of the font is exactly a texel.
+                //
+                // Not scaled here for the screen: its size on the screen is chosen when it is drawn, a whole number of times its
+                // line, the closest to the size asked (see `IFontExt::draw_size`). Bigger on a bigger screen: ask for a size that
+                // depends on the screen (like the texts of `hexga_ui`, from the size of the monitor).
                 let outline = outline.with_scale(pixels / hint as f32);
                 Font::new(FontSource::Outline(Arc::new(outline)), FontSettings::pixel(hint))
             })

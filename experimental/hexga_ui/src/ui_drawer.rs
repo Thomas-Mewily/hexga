@@ -718,6 +718,11 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_splitter(&mut self, size: UiVec, axis: UiSeparatorAxis, part: &mut float) -> [UiAlloc; 2] {
         splitter(self, size, axis, part)
     }
+    /// A [`UiDock`] in all the room left: its tabs in splits that are resized, moved by their title, and detached in windows,
+    /// like in an IDE. `content` draws the shown tab of each leaf. Draw it after the rest: its windows are over it.
+    fn ui_dock<T: UiFormat + Hash>(&mut self, dock: &mut UiDock<T>, content: impl FnMut(&mut Self, &mut T)) {
+        dock.show(self, UiVec::ZERO, content)
+    }
     /// A border with a title, around the next elements until the scope is dropped: to group them.
     fn ui_group_box<T: UiFormat>(&mut self, size: UiVec, title: T) -> UiScope<'_, Self> {
         group_box(self, size, title)

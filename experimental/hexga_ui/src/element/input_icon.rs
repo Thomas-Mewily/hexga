@@ -1,5 +1,8 @@
 use super::*;
 
+/// The line of the name of an icon, for its height: a capital letter about half of it.
+const ICON_TEXT: float = 0.85;
+
 /// A button of any device: a key of the keyboard (where it is, or what it types), a button of the mouse, or of a gamepad.
 /// Shown by a [`UiInputIcon`], changed by a [`UiKeyBinding`].
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -171,8 +174,7 @@ impl<D: UiDrawer> Drawable<D> for UiInputIcon {
             let y_up = ui.ui_current().y_up;
             let height = alloc.rect.size.y;
             let name = self.button.name();
-            let text_size = height * 0.5;
-            let width = (ui.text_size(&name, text_size).x + height * 0.5).max(height);
+            let width = (ui.text_size(&name, height * ICON_TEXT).x + height * 0.5).max(height);
             let icon = Rect2::new(alloc.rect.pos, vec2(width, height));
             let mut look = interaction.look;
             look.active |= self.pressed;
@@ -196,7 +198,7 @@ impl<D: UiDrawer> UiElement<D> for UiInputIcon {
         let style = ui.ui_style();
         let height = ui.ui_world(&style.button.size.y);
         let name = self.button.name();
-        let mut width = (ui.text_size(&name, height * 0.5).x + height * 0.5).max(height);
+        let mut width = (ui.text_size(&name, height * ICON_TEXT).x + height * 0.5).max(height);
         if self.text != UiStrID::EMPTY {
             let text = ui.ui_str(&self.text);
             let body = ui.ui_world(&style.text.body);
@@ -212,7 +214,7 @@ pub(crate) fn paint_input_icon<D: UiDrawer>(ui: &mut D, look: &UiLook, button: &
     let round = button.is_round();
     let rect = if round { Rect2::new(rect.pos, Vec2::splat(rect.size.y)) } else { rect };
     // Smaller when the name is wider than the icon (`Select` on a small button).
-    let size = rect.size.y * if round { 0.55 } else { 0.5 };
+    let size = rect.size.y * ICON_TEXT;
     let width = ui.text_size(&name, size).x;
     let size = if width > rect.size.x * 0.9 { size * rect.size.x * 0.9 / width } else { size };
     let width = ui.text_size(&name, size).x;
@@ -297,7 +299,7 @@ impl<D: UiDrawer> Drawable<D> for UiKeyBinding {
                 let shown = chosen.as_ref().unwrap_or(&self.button);
                 let height = rect.size.y - padding.y * 2.;
                 let name = shown.name();
-                let width = (clip.text_size(&name, height * 0.5).x + height * 0.5).max(height);
+                let width = (clip.text_size(&name, height * ICON_TEXT).x + height * 0.5).max(height);
                 paint_input_icon(&mut *clip, &look, shown, Rect2::new(vec2(rect.pos.x + padding.x, rect.pos.y + padding.y), vec2(width, height)), y_up);
             }
         }
@@ -604,7 +606,8 @@ impl<D: UiDrawer> Drawable<D> for UiVirtualKeyboard {
         for (from, to, label) in [(0., 1.5, "Shift"), (1.5, 6.5, "Space"), (6.5, 8.25, "Back"), (8.25, 10., "Enter")] {
             keys.push((Rect2::new(vec2(rect.pos.x + from * key_width, y), vec2((to - from) * key_width, key_height)), None, label));
         }
-        let text_size = key_height * 0.45;
+        // A capital letter about a third of a key.
+        let text_size = key_height * 0.7;
         for (i, (key, c, label)) in keys.iter().enumerate() {
             let key = key.crop_margin_intersect(Vec2::splat(key_height * 0.05));
             let key_alloc = UiAlloc { id: id.child(i as u32), outer: key, rect: key, clip: ui.ui_clip_of(key, alloc.clip), align: None };

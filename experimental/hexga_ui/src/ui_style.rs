@@ -165,7 +165,9 @@ pub struct UiTextStyle {
     pub caption: UiFloat,
 }
 impl UiTextStyle {
-    pub const DEFAULT: Self = Self { body: UiFloat::monitor_min(0.022), title: UiFloat::monitor_min(0.03), caption: UiFloat::monitor_min(0.017) };
+    /// On a monitor 1080 pixels high: 34, 40 and 28 pixels. The pixel font of Hexga (a line of 17 pixels) is drawn at a whole
+    /// number of times its line, the closest: twice for each one (34 pixels). Twice as big on a monitor 2160 pixels high.
+    pub const DEFAULT: Self = Self { body: UiFloat::monitor_min(0.0315), title: UiFloat::monitor_min(0.037), caption: UiFloat::monitor_min(0.026) };
     /// The height of a line of this kind.
     pub const fn size(&self, kind: UiTextKind) -> UiFloat {
         match kind {

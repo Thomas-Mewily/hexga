@@ -249,6 +249,32 @@ pub trait UiTheme {
             painter.paint_rect(Rect2::new(vec2(rect.pos.x + step.x * i, rect.pos.y), vec2(rect.size.x - step.x * i, step.y * (3. - i) / 3.)), color);
         }
     }
+    /// The bar of a splitter, between its two parts: a line along it, in its middle.
+    fn splitter(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2) {
+        let color = if look.active { style.color.accent } else { style.color.border.lerp(style.color.hot, look.hover) };
+        let thickness = painter.paint_world(style.line) * 2.;
+        let line = if rect.size.x < rect.size.y {
+            Rect2::new(vec2(rect.pos.x + (rect.size.x - thickness) / 2., rect.pos.y), vec2(thickness, rect.size.y))
+        } else {
+            Rect2::new(vec2(rect.pos.x, rect.pos.y + (rect.size.y - thickness) / 2.), vec2(rect.size.x, thickness))
+        };
+        painter.paint_rect(line, color);
+    }
+    /// A square of the cross in the middle of a leaf of a [`UiDock`], while a tab is dragged over it. Dropped on it, the tab goes
+    /// in `part` (a part of the square: a half for a new leaf on this side, all of it for a new tab). `hot`: under the cursor.
+    fn dock_target(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2, part: Rect2, hot: bool) {
+        let line = painter.paint_world(style.line);
+        painter.paint_rect(rect, style.color.background);
+        painter.paint_rect(part, if hot { style.color.accent } else { style.color.background.lerp(style.color.accent, 0.45) });
+        painter.paint_outline(rect, line, if hot { style.color.accent } else { style.color.border });
+    }
+    /// Where a dragged tab of a [`UiDock`] would go: a half of a leaf (a new leaf there), all of it (a new tab), or a line between
+    /// two titles.
+    fn dock_preview(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
+        painter.paint_rect(rect, style.color.accent.faded(0.2));
+        let line = painter.paint_world(style.line);
+        painter.paint_outline(rect, line, style.color.accent.faded(0.8));
+    }
     /// A text, a line being `size` high, the top left corner of its first line at `pos`.
     fn text(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, kind: UiTextKind, text: &str, pos: Vec2, size: float) {
         let color = match kind {

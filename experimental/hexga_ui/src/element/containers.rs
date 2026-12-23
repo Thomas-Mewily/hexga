@@ -117,7 +117,7 @@ pub(crate) fn splitter<D: UiDrawer>(ui: &mut D, size: UiVec, axis: UiSeparatorAx
     if handle_alloc.is_visible() {
         let look = interaction.look;
         let mut clip = ui.ui_clip(handle_alloc.clip);
-        clip.ui_paint(|theme, painter, style| theme.resize_handle(painter, style, &look, handle_rect));
+        clip.ui_paint(|theme, painter, style| theme.splitter(painter, style, &look, handle_rect));
     }
     let first_length = ((length - handle) * *part).max(0.);
     let second_length = (length - handle - first_length).max(0.);

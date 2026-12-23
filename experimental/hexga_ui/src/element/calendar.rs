@@ -65,7 +65,7 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
         let week = (rect.size.y - header * 2.5) / 6.;
         let row = |top: float, height: float| Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y + rect.size.y - top - height } else { rect.pos.y + top }), vec2(rect.size.x, height));
         let title = row(0., header);
-        let text_size = (header * 0.55).min(ui.ui_world(&style.text.body));
+        let text_size = (header * 0.8).min(ui.ui_world(&style.text.body));
         let centered = |ui: &mut D, text: &str, center: Vec2, size: float| {
             let width = ui.text_size(text, size).x;
             vec2(center.x - width / 2., text_top(&*ui, center.y, size, y_up))

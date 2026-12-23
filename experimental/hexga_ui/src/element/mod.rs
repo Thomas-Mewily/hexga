@@ -70,6 +70,9 @@ pub use collapsing::*;
 mod containers;
 pub(crate) use containers::*;
 
+mod dock;
+pub use dock::*;
+
 mod plot;
 pub use plot::*;
 

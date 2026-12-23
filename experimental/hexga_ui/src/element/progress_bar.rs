@@ -51,7 +51,7 @@ impl UiProgressBar {
     pub const fn with_shape(self, shape: UiProgressShape) -> Self {
         Self { shape, ..self }
     }
-    /// The part left shades what is behind: a cooldown.
+    /// The part left shades what is behind: a cooldown. Without a size, it takes all the room: the whole icon of a stack.
     pub const fn with_shade(self, shade: bool) -> Self {
         Self { shade, ..self }
     }
@@ -93,8 +93,9 @@ impl<D: UiDrawer> Drawable<D> for UiProgressBar {
                         }
                     };
                     if self.shade {
-                        // The part left, shaded.
-                        painter.paint_arc(rect.center(), radius, inner, end, top + turn * tau, style.color.background.faded(0.65));
+                        // The part left, shaded: a disc around the whole rect, cut by it (the corners of an icon too).
+                        let cover = Vec2::splat(rect.size.length() / 2.);
+                        painter.paint_arc(rect.center(), cover, inner, end, top + turn * tau, style.color.background.faded(0.65));
                     } else {
                         theme.progress_ring(painter, style, &look, rect.center(), radius, inner, start, end);
                     }
@@ -111,6 +112,8 @@ impl<D: UiDrawer> UiElement<D> for UiProgressBar {
         }
         match self.shape {
             UiProgressShape::Bar => ui.ui_style().progress_bar.size,
+            // A shade covers what is behind it: all the room (of a stack).
+            _ if self.shade => UiVec::ZERO,
             _ => UiVec::splat(ui.ui_style().button.size.y),
         }
     }

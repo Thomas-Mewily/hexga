@@ -65,7 +65,10 @@ impl UiInspect for Color {
 impl UiInspect for Vec2 {
     fn ui_inspect<D: UiDrawer>(&mut self, ui: &mut D, name: &str) -> bool {
         let mut row = ui.ui_property(name);
-        let half = UiVec::new(UiFloat::value(row.ui_remaining().size.x / 2.), UiFloat::ZERO);
+        let style = row.ui_style();
+        // Half of the row, with the margins on each side of each number.
+        let margin = row.ui_world(&style.margin.x) * style.margin_coef;
+        let half = UiVec::new(UiFloat::value((row.ui_remaining().size.x / 2. - margin * 2.).max(0.)), UiFloat::ZERO);
         let mut changed = false;
         let mut xy = [self.x, self.y];
         for (i, value) in xy.iter_mut().enumerate() {

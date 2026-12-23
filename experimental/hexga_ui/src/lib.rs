@@ -69,7 +69,7 @@ pub mod prelude {
     pub use super::{UiDevice, UiDrag, UiFlow, UiKeyPress, UiMenuItem, UiSide};
     pub use super::{UiNumberEdited, UiNumberInput, UiSlid, UiSlider, UiTextEdited, UiTextInput};
     pub use super::{UiCalendar, UiColorButton, UiColorPicker, UiComboBox, UiDatePicked, UiDatePicker, UiPopup};
-    pub use super::{UiCollapsing, UiPlot, UiPlotKind, UiRepartition, UiRepartitionShape, UiTable, UiTabled};
+    pub use super::{UiCollapsing, UiDock, UiDockNode, UiDockWindow, UiPlot, UiPlotKind, UiRepartition, UiRepartitionShape, UiTable, UiTabled};
     pub use super::{UiInputButton, UiInputIcon, UiKeyBinding, UiMouse, UiVirtualJoystick, UiVirtualKeyboard};
     #[cfg(feature = "gamepad")]
     pub use super::UiController;
