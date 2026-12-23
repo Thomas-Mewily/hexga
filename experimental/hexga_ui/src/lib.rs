@@ -87,5 +87,5 @@ pub mod prelude {
 pub mod traits {
     pub use hexga_draw::ui::traits::*;
     pub use hexga_app_event::window::traits::Windowable;
-    pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiFileSystem, UiFormat, UiInspect, UiPainter, UiResolutionMeasure, UiTheme};
+    pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiFileSystem, UiFormat, UiInspect, UiResolutionMeasure, UiPainter, UiTheme};
 }
