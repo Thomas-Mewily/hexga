@@ -1,4 +1,4 @@
-button to toggle some debug menu ui I guess.
+a button to toggle some debug menu ui I guess.
 
 can be enable with some debug key (configurable in the engine, F7 by default to toggle it.)
 
@@ -6,7 +6,7 @@ Should expose similar api than the web one
 - toggle see fps 
 - display the alloc cpu/gpu/memory info... 
 check the texture pages, the timeline, some draw stat, enable/disable wireframe with wireframe param.
-
+- also take a screenshoot (still in the diagnostic folder).
 
 For every element it should be possible to configure it if you also see them while the debug menu is not show.
 
