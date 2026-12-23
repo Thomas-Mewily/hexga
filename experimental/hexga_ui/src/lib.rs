@@ -13,6 +13,9 @@ use hexga_app_event::input::KeyText;
 /// What the units depend on, defined in `hexga_draw`.
 pub use hexga_draw::ui::{GetUiResolution, UiResolution};
 
+mod ui_range;
+pub use ui_range::*;
+
 mod ui_float;
 pub use ui_float::*;
 
@@ -61,7 +64,7 @@ pub mod prelude {
     pub use hexga_draw::ui::prelude::*;
     pub use super::traits::*;
     pub use super::{
-        UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiID, UiImage, UiInteraction, UiList, UiListed, UiLook,
+        UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiID, UiImage, UiInteraction, UiList, UiListed, UiLook,
         UiMargin, UiOutput, UiPalette, UiProgressBar, UiProgressShape, UiRadio, UiRect, UiScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense,
         UiSeparator, UiSeparatorAxis, UiState, UiStyle, UiStrID, UiSwitch, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind,
         UiTextSpan, UiToggled, UiToggleLook, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
@@ -74,7 +77,7 @@ pub mod prelude {
     #[cfg(feature = "gamepad")]
     pub use super::UiController;
     pub use super::{UiDialogue, UiDialogueBox, UiRadial, UiRadialMenu};
-    pub use super::{UiBytes, UiCamera, UiConsole, UiCurveEditor, UiFileDialog, UiFileEntry, UiGradientEditor, UiGraphed, UiLink, UiMemoryFileSystem, UiNode, UiNodeGraph, UiPath, UiTimeline, UiTrack};
+    pub use super::{UiBytes, UiCamera, UiConsole, UiCurveEditor, UiFileDialog, UiFileEntry, UiGradientEditor, UiGraphed, UiLink, UiMemoryFileSystem, UiFs, UiFileExplorer, UiNode, UiNodeGraph, UiPath, UiTimeline, UiTrack};
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::UiStdFileSystem;
 }

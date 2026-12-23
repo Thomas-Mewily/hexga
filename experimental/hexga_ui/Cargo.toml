@@ -39,6 +39,7 @@ hexga_math.workspace = true
 hexga_utils.workspace = true
 hexga_draw.workspace = true
 hexga_image.workspace = true
+hexga_io.workspace = true
 # The easing of the animations.
 hexga_easing.workspace = true
 # The events of the app: the ui reads the mouse and the touches with them, and tells if it consumed them.

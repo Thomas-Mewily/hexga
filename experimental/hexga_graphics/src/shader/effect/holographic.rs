@@ -15,7 +15,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
     let rainbow = fx_rainbow(phase);
     // Stronger where the texture is bright: the light reflected by a print.
     let luminance = fx_luminance(fx_to_perceptual(color.rgb));
-    let foil = color.rgb * (0.55 + 0.9 * rainbow) + rainbow * (0.06 + 0.3 * luminance);
+    let foil = color.rgb * (0.85 + 0.3 * rainbow) + rainbow * (0.015 + 0.06 * luminance);
 
     // The glint: a band of light across the diagonal, at the light.
     let along = dot(uv - light, vec2<f32>(0.8, -0.6));
@@ -26,10 +26,10 @@ fn fragment(in: Fragment) -> vec4<f32> {
     let cell = floor(uv * fx_texture_size() / 3.0);
     let random = fx_hash(cell);
     let twinkle = step(1.0 - 0.08 * clamp(param(1).z, 0.0, 1.0), random) * (0.5 + 0.5 * pow_sin(time() * 5.0 + random * 60.0, 3.0));
-    let sparkles = twinkle * (0.25 + 2.0 * glint);
+    let sparkles = twinkle * (0.04 + 0.15 * glint);
 
     let light_color = mix(vec3<f32>(1.0), rainbow, 0.35);
-    let rgb = foil + light_color * (glint * 0.7 + sparkles);
+    let rgb = foil + light_color * (glint * 0.18 + sparkles);
     return vec4<f32>(mix(color.rgb, rgb, strength), color.a);
 }";
 
@@ -79,9 +79,9 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Holographic<T> {
     fn effect_passes(&self) -> Vec<ShaderState> {
         if self.is_neutral() { return Vec::new(); }
         let field = ScalarField { center: self.light, ..Default::default() };
-        let mut passes = Rainbow { strength: self.strength, scale: self.scale, speed: self.speed, field, ..Default::default() }.effect_passes();
-        passes.extend(Iridescence { strength: self.strength * self.shine, width: self.shine_width, field, ..Default::default() }.effect_passes());
-        passes.extend(Stars { strength: self.strength * self.sparkle, field, ..Default::default() }.effect_passes());
+        let mut passes = Rainbow { strength: self.strength, scale: self.scale, speed: self.speed, plastic: effect_value(0.9), distortion: effect_value(0.12), field, ..Default::default() }.effect_passes();
+        passes.extend(Iridescence { strength: self.strength * self.shine * effect_value(0.18), width: self.shine_width, field, ..Default::default() }.effect_passes());
+        passes.extend(Stars { strength: self.strength * self.sparkle * effect_value(0.3), count: effect_value(28.), min_size: effect_value(0.6), max_size: effect_value(3.), field, ..Default::default() }.effect_passes());
         passes
     }
 

@@ -37,8 +37,8 @@ async fn main() {
                 0 => {
                     {
                         let mut volume = left.ui_group_box(group, "Volume");
-                        volume.ui_property("Music").ui_slider(&mut music, 0., 1.);
-                        volume.ui_property("Effects").ui_slider(&mut effects, 0., 1.);
+                        volume.ui_property("Music").ui_slider(&mut music, 0. ..=1.);
+                        volume.ui_property("Effects").ui_slider(&mut effects, 0. ..=1.);
                     }
                     let mut out = left.ui_group_box(group, "Output");
                     out.ui_radio(&mut output, Output::Speakers, "Speakers");
@@ -51,7 +51,7 @@ async fn main() {
                 }
                 _ => {
                     let mut mouse = left.ui_group_box(group, "Mouse");
-                    mouse.ui_property("Sensitivity").ui_slider(&mut sensitivity, 0., 1.);
+                    mouse.ui_property("Sensitivity").ui_slider(&mut sensitivity, 0. ..=1.);
                     mouse.ui_switch(&mut invert, "Invert the y axis");
                 }
             }

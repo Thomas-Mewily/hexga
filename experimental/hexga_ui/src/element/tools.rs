@@ -73,7 +73,7 @@ impl UiInspect for Vec2 {
         let mut xy = [self.x, self.y];
         for (i, value) in xy.iter_mut().enumerate() {
             row.ui_id(i).ui_set_next_size(half);
-            changed |= row.ui_number(value, float::MIN, float::MAX).value;
+            changed |= row.ui_number(value, float::MIN..=float::MAX).value;
         }
         *self = vec2(xy[0], xy[1]);
         changed

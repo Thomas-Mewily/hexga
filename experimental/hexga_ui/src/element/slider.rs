@@ -17,8 +17,8 @@ pub struct UiSlid {
 /// 10 steps, `Home` and `End` to the min and the max): the other arrows move the focus.
 ///
 /// ```ignore
-/// ui.ui_slider(&mut volume, 0., 1.);
-/// ui.ui_range_slider(&mut low, &mut high, 0., 100.);
+/// ui.ui_slider(&mut volume, 0. ..=1.);
+/// ui.ui_range_slider(&mut low, &mut high, 0. ..=100.);
 /// let level = UiSlider::new(level as float, 1., 10.).with_continuity(Continuity::Discrete).with_value_shown(0);
 /// let level = ui.ui_add(level).value.value as u32;
 /// ```
@@ -76,7 +76,7 @@ impl UiSlider {
             Continuity::Discrete if self.step > 0. => self.min + ((value - self.min) / self.step).round() * self.step,
             _ => value,
         };
-        value.clamp(low, high)
+        if value.is_finite() { value.clamp(low, high) } else { low }
     }
     /// Where `value` is, from `0` (the min) to `1` (the max).
     fn coef(&self, value: float) -> float {
@@ -94,8 +94,8 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
         let thumb = ui.ui_world(&style.slider.thumb);
         let track = ui.ui_world(&style.slider.track);
         let text_size = ui.ui_world(&style.text.body);
-        let mut value = self.value;
-        let mut end = self.end.unwrap_or(self.value);
+        let mut value = self.fix(self.value);
+        let mut end = self.fix(self.end.unwrap_or(value)).max(value);
 
         // The value shown takes the end of its space.
         let shown_width = match self.shown {
@@ -125,7 +125,10 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
         let interaction = ui.ui_interact(&alloc, UiSense::FIELD);
         // Which thumb moves: `1` for the second one.
         let thumb_id = id.child_hint(UiID::hash_hint("thumb"));
-        let mut second = ui.with_ui(|ui| ui.memory.numbers.get(&thumb_id).copied()).unwrap_or(0.) > 0.5;
+        let saved = ui.with_ui(|ui| ui.memory.numbers.get(&thumb_id).copied()).unwrap_or(0.);
+        let mut second = saved > 0.5;
+        let mut pending = saved < 0.;
+        let origin_id = id.child_hint(UiID::hash_hint("thumb origin"));
         let input = ui.ui_input();
         if let Some(cursor) = input.cursor.map(|cursor| ui.ui_pixel_to_world(cursor))
             && (interaction.pressed || interaction.is_down())
@@ -133,9 +136,20 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
             let coef = coef_at(cursor);
             let target = self.fix(self.min + coef * (self.max - self.min));
             if interaction.pressed && self.end.is_some() {
-                second = (target - end).abs() < (target - value).abs() || (target > end);
+                // Clicking an overlapping pair waits for motion, even when the press is off-center within the thumb.
+                pending = value == end && (cursor - along(self.coef(value))).length() <= thumb * 1.5;
+                ui.with_ui(|ui| ui.memory.numbers.insert(origin_id, coef));
+                if !pending { second = nearest_thumb(value, end, target); }
+            } else if pending {
+                let origin = ui.with_ui(|ui| ui.memory.numbers.get(&origin_id).copied()).unwrap_or(coef);
+                if (coef - origin).abs() > 0.00001 {
+                    second = coef > origin;
+                    pending = false;
+                }
             }
-            if second && self.end.is_some() { end = target.max(value) } else { value = if self.end.is_some() { target.min(end) } else { target } }
+            if !pending {
+                if second && self.end.is_some() { end = target.max(value); } else { value = if self.end.is_some() { target.min(end) } else { target }; }
+            }
         }
         // The keys, while focused.
         if interaction.focused {
@@ -170,12 +184,16 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
                     _ => None,
                 };
                 if let Some(change) = change {
+                    if self.end.is_some() && value == end {
+                        second = change > 0.;
+                        pending = false;
+                    }
                     let moved = |from: float| self.fix(if change.abs() >= float::MAX { change.signum() * float::MAX } else { from + change });
                     if second && self.end.is_some() { end = moved(end).max(value) } else { value = if self.end.is_some() { moved(value).min(end) } else { moved(value) } }
                 }
             }
         }
-        ui.with_ui(|ui| ui.memory.numbers.insert(thumb_id, if second { 1. } else { 0. }));
+        ui.with_ui(|ui| ui.memory.numbers.insert(thumb_id, if pending { -1. } else if second { 1. } else { 0. }));
         if self.end.is_none() {
             end = value;
         }
@@ -215,5 +233,28 @@ impl<D: UiDrawer> UiElement<D> for UiSlider {
         }
         let size = ui.ui_style().slider.size;
         if self.vertical { UiVec::new(size.y, size.x) } else { size }
+    }
+}
+
+
+fn nearest_thumb(low: float, high: float, target: float) -> bool {
+    (target - high).abs() < (target - low).abs() || target > high
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn overlapping_thumbs_follow_the_drag_direction() {
+        assert!(!nearest_thumb(0.5, 0.5, 0.4));
+        assert!(nearest_thumb(0.5, 0.5, 0.6));
+        assert!(!nearest_thumb(0.2, 0.8, 0.3));
+        assert!(nearest_thumb(0.2, 0.8, 0.7));
+    }
+    #[test]
+    fn invalid_or_out_of_range_values_are_fixed() {
+        let slider = UiSlider::new(1., 0., 1.);
+        assert_eq!(slider.fix(float::NAN), 0.);
+        assert_eq!(slider.fix(2.), 1.);
     }
 }

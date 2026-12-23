@@ -9,10 +9,25 @@ use hexga_engine::prelude::*;
 #[hexga_engine::main]
 async fn main() {
     CurrentWindow.set_title("hexga_ui: numbers".to_string());
-    let m = UiFloat::monitor_min;
+    Draw.ui_style_mut(|s| {
+        let v = UiFloat::viewport_min;
+        s.text.body = v(0.025);
+        s.text.title = v(0.035);
+        s.text.caption = v(0.022);
+        s.field.size.y = v(0.065);
+        s.slider.size.y = v(0.04);
+        s.slider.thumb = v(0.01);
+        s.button.size.y = v(0.05);
+        s.button.padding = UiVec::splat(v(0.004));
+        s.margin = UiVec::splat(v(0.003));
+    });
+    let m = UiFloat::viewport_min;
     let mut speed = 1.5;
     let mut lives = 3.;
-    let (mut volume, mut low, mut high, mut level, mut height) = (0.7, 20., 80., 3., 0.4);
+    let (mut volume, mut low, mut high, mut level, mut height) = (0.7, 50., 50., 3., 0.4);
+
+    let mut bounds = UiRange::new(0. ..=100.).with_ui(20. ..=80.);
+    let mut adjustable = 0. ..=1.;
 
     loop {
         AppLoop.next_frame().await;
@@ -23,17 +38,19 @@ async fn main() {
 
         // The numbers, the sliders.
         {
-            let mut left = columns.ui_panel(UiVec::new(m(0.95), UiFloat::ZERO), UiSeparatorAxis::Y);
+            let width = columns.rect().size.x * 0.58;
+            let mut left = columns.ui_panel(UiVec::new(UiFloat::value(width), UiFloat::ZERO), UiSeparatorAxis::Y);
             left.ui_title("Numbers");
-            left.ui_property("Speed").ui_number(&mut speed, 0., 10.);
+            left.ui_property("Speed").ui_number(&mut speed, 0. ..=10.);
             {
                 let mut row = left.ui_property("Lives (spin box)");
                 let output = UiNumberInput::new(lives).with_range(0., 9.).with_continuity(Continuity::Discrete).with_buttons().show(&mut *row);
                 lives = output.value.value;
             }
             left.ui_title("Sliders");
-            left.ui_property("Volume").ui_slider(&mut volume, 0., 1.);
-            left.ui_property("Range").ui_range_slider(&mut low, &mut high, 0., 100.);
+            left.ui_property("Volume (reset)").ui_slider_default(&mut volume, &mut adjustable, 0.7);
+            left.ui_property("Editable bounds").ui_range_slider(&mut low, &mut high, &mut bounds);
+            left.ui_add(UiText::caption("Overlap: drag left for min, right for max."));
             {
                 let mut row = left.ui_property("Level (by steps)");
                 level = row.ui_add(UiSlider::new(level, 1., 10.).with_continuity(Continuity::Discrete).with_value_shown(0)).value.value;

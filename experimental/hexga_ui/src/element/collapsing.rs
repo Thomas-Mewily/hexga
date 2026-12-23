@@ -8,7 +8,7 @@ use super::*;
 ///
 /// ```ignore
 /// if let Some(mut content) = ui.ui_collapsing("Audio", &mut audio_open) {
-///     content.ui_slider(&mut volume, 0., 1.);
+///     content.ui_slider(&mut volume, 0. ..=1.);
 /// }
 /// // A node of a tree, without the content when it is a leaf.
 /// if let Some(mut children) = UiCollapsing::new(UiText::new(&node.name)).with_leaf(node.children.is_empty()).show(ui, &mut node.open) {

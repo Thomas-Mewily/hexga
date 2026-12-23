@@ -834,9 +834,10 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_text_input(&mut self, text: &mut String) -> UiOutput<UiTextEdited> {
         UiTextInput::new().show(self, text)
     }
-    /// A [`UiNumberInput`] between `min` and `max`, that changes `value`: dragged, or typed. Gives `true` when it changed.
-    fn ui_number(&mut self, value: &mut float, min: float, max: float) -> UiOutput<bool> {
-        let output = UiNumberInput::new(*value).with_range(min, max).show(self);
+    /// A number dragged or typed within the range's hard limits. Shared with sliders through [`UiRangeSource`].
+    fn ui_number(&mut self, value: &mut float, range: impl UiRangeSource) -> UiOutput<bool> {
+        let bounds = range.bounds();
+        let output = UiNumberInput::new(*value).with_range(bounds.min, bounds.max).show(self);
         *value = output.value.value;
         output.map(|edited| edited.changed)
     }
@@ -847,17 +848,66 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         *color = output.value;
         output.map(|_| changed)
     }
-    /// A [`UiSlider`] from `min` to `max`, that changes `value`. Gives `true` when it changed.
-    fn ui_slider(&mut self, value: &mut float, min: float, max: float) -> UiOutput<bool> {
-        let output = self.ui_add(UiSlider::new(*value, min, max));
-        *value = output.value.value;
-        output.map(|slid| slid.changed)
+    /// A slider using range endpoints. `&mut range` also shows editable bounds; [`UiRange`] keeps them inside hard limits.
+    fn ui_slider(&mut self, value: &mut float, mut range: impl UiRangeSource) -> UiOutput<bool> {
+        if !range.is_editable() {
+            let bounds = range.bounds();
+            let slider = UiSlider::new(*value, bounds.ui_min, bounds.ui_max);
+            let slider = if self.ui_axis() == UiAxis::X { slider.with_size(UiVec::ZERO) } else { slider };
+            let output = self.ui_add(slider);
+            *value = output.value.value;
+            return output.map(|slid| slid.changed);
+        }
+        let old_bounds = range.bounds();
+        let style = self.ui_style();
+        let height = if self.ui_axis() == UiAxis::X { UiFloat::ZERO } else { UiFloat::value(self.ui_world(&style.slider.size.y).max(self.ui_world(&style.field.size.y))) };
+        self.ui_set_margin_coef(0.);
+        let mut row = self.ui_container(UiVec::new(UiFloat::ZERO, height), UiSeparatorAxis::X);
+        let bounds = crate::ui_range::edit_range_bounds(&mut *row, &mut range);
+        row.ui_id("value").ui_set_next_size(UiVec::ZERO);
+        let output = row.ui_slider(value, bounds.ui_min..=bounds.ui_max);
+        UiOutput::new(output.value || bounds != old_bounds, row.id(), row.rect())
     }
-    /// A [`UiSlider`] with two thumbs from `min` to `max`, that changes `low` and `high`. Gives `true` when it changed.
-    fn ui_range_slider(&mut self, low: &mut float, high: &mut float, min: float, max: float) -> UiOutput<bool> {
-        let output = self.ui_add(UiSlider::range(*low, *high, min, max));
-        (*low, *high) = (output.value.value, output.value.end);
-        output.map(|slid| slid.changed)
+    /// A two-thumb slider. An overlapping pair selects its thumb from the first direction of movement.
+    fn ui_range_slider(&mut self, low: &mut float, high: &mut float, mut range: impl UiRangeSource) -> UiOutput<bool> {
+        if !range.is_editable() {
+            let bounds = range.bounds();
+            let slider = UiSlider::range(*low, *high, bounds.ui_min, bounds.ui_max);
+            let slider = if self.ui_axis() == UiAxis::X { slider.with_size(UiVec::ZERO) } else { slider };
+            let output = self.ui_add(slider);
+            (*low, *high) = (output.value.value, output.value.end);
+            return output.map(|slid| slid.changed);
+        }
+        let old_bounds = range.bounds();
+        let style = self.ui_style();
+        let height = if self.ui_axis() == UiAxis::X { UiFloat::ZERO } else { UiFloat::value(self.ui_world(&style.slider.size.y).max(self.ui_world(&style.field.size.y))) };
+        self.ui_set_margin_coef(0.);
+        let mut row = self.ui_container(UiVec::new(UiFloat::ZERO, height), UiSeparatorAxis::X);
+        let bounds = crate::ui_range::edit_range_bounds(&mut *row, &mut range);
+        row.ui_id("value").ui_set_next_size(UiVec::ZERO);
+        let output = row.ui_range_slider(low, high, bounds.ui_min..=bounds.ui_max);
+        UiOutput::new(output.value || bounds != old_bounds, row.id(), row.rect())
+    }
+    /// An editor followed by a small reset arrow. The default belongs to the caller, so any editable value can use it.
+    fn ui_resettable<T: Clone + PartialEq>(&mut self, value: &mut T, default: T, edit: impl FnOnce(&mut Self, &mut T) -> UiOutput<bool>) -> UiOutput<bool> {
+        let old = value.clone();
+        let style = self.ui_style();
+        let button = UiButton::new(UiText::new("<-")).ui_size(self);
+        let height = if self.ui_axis() == UiAxis::X { UiFloat::ZERO } else { UiFloat::value(self.ui_world(&style.field.size.y).max(self.ui_world(&button).y) + self.ui_world(&style.margin.y) * style.margin_coef * 2.) };
+        self.ui_set_margin_coef(0.);
+        let mut row = self.ui_container(UiVec::new(UiFloat::ZERO, height), UiSeparatorAxis::X);
+        let side = UiFloat::value(row.rect().size.y);
+        row.ui_id("reset").ui_at_end().ui_set_margin_coef(0.).ui_set_next_size(UiVec::new(side, UiFloat::ZERO));
+        if row.ui_button("<-").is_clicked() {
+            *value = default;
+        }
+        row.ui_id("editor").ui_set_next_size(UiVec::ZERO);
+        edit(&mut *row, value);
+        UiOutput::new(*value != old, row.id(), row.rect())
+    }
+    /// A slider with a reset arrow restoring `default`.
+    fn ui_slider_default(&mut self, value: &mut float, range: impl UiRangeSource, default: float) -> UiOutput<bool> {
+        self.ui_resettable(value, default, |ui, value| ui.ui_slider(value, range))
     }
     /// A [`UiComboBox`] of `choices`, that changes the index `selected`. Gives `true` when it changed.
     fn ui_combo_box<T: std::fmt::Display>(&mut self, selected: &mut usize, choices: &[T]) -> UiOutput<bool> {

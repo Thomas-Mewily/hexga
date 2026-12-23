@@ -443,7 +443,7 @@ pub struct UiNumberEdited {
 /// [`Continuity::Discrete`] for an integer: it changes by whole steps.
 ///
 /// ```ignore
-/// ui.ui_number(&mut volume, 0., 100.);
+/// ui.ui_number(&mut volume, 0. ..=100.);
 /// let count = UiNumberInput::new(lives as float).with_range(0., 9.).with_continuity(Continuity::Discrete).with_buttons();
 /// lives = count.show(ui).value.value as u32;
 /// ```

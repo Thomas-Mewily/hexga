@@ -161,6 +161,9 @@ impl UiFileDialog {
     pub fn with_folders(self, folders: bool) -> Self {
         Self { folders, ..self }
     }
+    /// Reload the entries on the next draw.
+    pub fn refresh(&mut self) { self.entries = None; }
+
     /// Goes in the folder `dir`.
     pub fn open(&mut self, dir: impl Into<String>) {
         self.dir = dir.into();

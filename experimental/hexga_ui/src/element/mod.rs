@@ -130,3 +130,6 @@ pub(crate) fn text_top<D: DrawerText<float> + ?Sized>(ui: &D, center_y: float, s
     let height = ui.text_size("A", size).y;
     center_y + if y_up { height / 2. } else { -height / 2. }
 }
+
+mod file_explorer;
+pub use file_explorer::*;

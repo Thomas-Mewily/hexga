@@ -57,8 +57,8 @@ async fn main() {
         if let Some(mut side) = ui.ui_side_panel(UiSide::Right, m(0.5), &mut panel) {
             side.ui_title("Side panel");
             side.ui_add(UiText::caption("It slides in from the side. Escape hides it."));
-            side.ui_property("Music").ui_slider(&mut music, 0., 1.);
-            side.ui_property("Effects").ui_slider(&mut effects, 0., 1.);
+            side.ui_property("Music").ui_slider(&mut music, 0. ..=1.);
+            side.ui_property("Effects").ui_slider(&mut effects, 0. ..=1.);
         }
     }
 }

@@ -31,8 +31,10 @@ An explicit `EffectStack` remains available. Push typed effects to preserve thei
 
 # Examples
 
-Run `cargo run -p hexga_engine --example shader_lab` for sliders and a draggable effect-order list. Individual starting views: `rainbow`, `stars`, `iridescence`, `glass`, `coverage_dither`, `shader_clip`, `hollow`, `waveforms`, and `vignette`. The waveform example overlays a CPU curve on a GPU waveform visualization.
+Run `cargo run -p hexga_engine --example shader_lab` for sliders and a draggable effect-order list. The demos live in `experimental/hexga_engine/examples/shader_lab/`. Individual starting views: `rainbow`, `stars`, `iridescence`, `glass`, `coverage_dither`, `shader_clip`, `hollow`, `waveforms`, and `vignette`. The waveform example overlays a CPU curve on a GPU waveform visualization.
 
 The list already returns `Option<(usize, usize)>` as `UiListed::swap`. Apply the swap after drawing its rows. Draggable rows own their pointer interaction; embedded buttons do not also activate.
 
 Mouse-wheel events use line units. Platform pixel deltas are normalized at 100 pixels per line (including small touchpad deltas), and the shader examples use smaller adjustment increments.
+
+Star density reveals fixed candidates without moving existing stars. `Stars::scale` changes the candidate plane separately; `count` is the approximate population within that plane. Size controls change the star shapes, not their positions. The holographic preset uses restrained foil color, reflection and sparse glints to preserve the artwork.

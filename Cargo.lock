@@ -2062,6 +2062,7 @@ dependencies = [
  "hexga_engine",
  "hexga_event",
  "hexga_image",
+ "hexga_io",
  "hexga_math",
  "hexga_utils",
  "serde",

@@ -253,7 +253,7 @@ path = "examples/shader_effect/toon.rs"
 
 [[example]]
 name = "vignette"
-path = "examples/shader_effect/vignette.rs"
+path = "examples/shader_lab/vignette.rs"
 
 [[example]]
 name = "voronoi"
@@ -387,36 +387,36 @@ path = "examples/native/image_viewer.rs"
 
 [[example]]
 name = "rainbow"
-path = "examples/shader_effect/rainbow.rs"
+path = "examples/shader_lab/rainbow.rs"
 
 [[example]]
 name = "stars"
-path = "examples/shader_effect/stars.rs"
+path = "examples/shader_lab/stars.rs"
 
 [[example]]
 name = "iridescence"
-path = "examples/shader_effect/iridescence.rs"
+path = "examples/shader_lab/iridescence.rs"
 
 [[example]]
 name = "glass"
-path = "examples/shader_effect/glass.rs"
+path = "examples/shader_lab/glass.rs"
 
 [[example]]
 name = "coverage_dither"
-path = "examples/shader_effect/coverage_dither.rs"
+path = "examples/shader_lab/coverage_dither.rs"
 
 [[example]]
 name = "shader_clip"
-path = "examples/shader_effect/shader_clip.rs"
+path = "examples/shader_lab/shader_clip.rs"
 
 [[example]]
 name = "hollow"
-path = "examples/shader_effect/hollow.rs"
+path = "examples/shader_lab/hollow.rs"
 
 [[example]]
 name = "waveforms"
-path = "examples/shader_effect/waveforms.rs"
+path = "examples/shader_lab/waveforms.rs"
 
 [[example]]
 name = "shader_lab"
-path = "examples/shader_effect/shader_lab.rs"
+path = "examples/shader_lab/shader_lab.rs"

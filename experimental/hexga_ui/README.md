@@ -105,3 +105,28 @@ placement and do not expose global window coordinates.
 ## Main Hexga crate
 
 Check `hexga` : <https://crates.io/crates/hexga> if you are interested in a quick start, it regroup multiple hexga crates.
+
+## Ranges and defaults
+
+Slider helpers take a range: `ui.ui_slider(&mut value, 0.0..=1.0)`.
+Owned ranges and shared references have fixed bounds. A mutable reference adds editable min/max fields:
+
+```rust,ignore
+let mut bounds = UiRange::new(0.0..=100.0).with_ui(20.0..=80.0);
+ui.ui_slider(&mut value, &mut bounds);
+ui.ui_range_slider(&mut low, &mut high, &bounds);
+ui.ui_slider_default(&mut volume, 0.0..=1.0, 0.7);
+```
+
+Hard limits always contain the editable UI bounds. Mutable standard ranges (`&mut (0.0..=1.0)`) edit their own endpoints;
+use `UiRange` when those edits need fixed hard limits. Floating-point `a..b` also uses both endpoints as slider limits.
+Overlapping range thumbs wait for movement: left/down selects the minimum, right/up selects the maximum.
+`ui_resettable` adds a small reset arrow to an arbitrary editor, with a caller-provided default.
+The `numbers` example demonstrates all three reference forms and resetting.
+
+## Filesystem explorer
+
+`UiFileExplorer::show` accepts any `FileSystemRead` backend for browsing and a bounded UTF-8 preview.
+`show_writable` adds an editor, Save, New file and Create folder using `FileSystemWrite`. Errors are shown in the component;
+unsaved text is preserved until saved or explicitly discarded. Paths are passed to the supplied filesystem exactly.
+The `fs_explorer` example uses `FsMemory` on desktop and web. `UiFs(&files)` also adapts these backends to `UiFileDialog`.

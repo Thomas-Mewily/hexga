@@ -9,7 +9,11 @@ fn fragment(in: Fragment) -> vec4<f32> {
     let along = mix(dot(delta, direction), distance, clamp(param(1).x, 0.0, 1.0));
     let phase = (along * param(0).z + time() * param(0).w + (fx_noise(in.uv0 * 8.0) - 0.5) * param(1).y) * 6.2831853;
     let rainbow = vec3<f32>(waveform(phase, param(5)), waveform(phase + 2.0943951, param(5)), waveform(phase + 4.1887902, param(5))) * 0.5 + 0.5;
-    let foil = mix(rainbow * rainbow, color.rgb * (0.55 + rainbow) + rainbow * 0.2, clamp(param(1).z, 0.0, 1.0));
+    let luminance = fx_luminance(color.rgb);
+    // Preserve the artwork: pigment modulation blends towards a thin, glossy reflected film.
+    let pigment = color.rgb * (0.55 + rainbow * 0.9);
+    let glossy = color.rgb + rainbow * (0.025 + 0.16 * sqrt(max(luminance, 0.0)));
+    let foil = mix(pigment, glossy, clamp(param(1).z, 0.0, 1.0));
     let amount = max(param(0).x, 0.0) * scalar_field(in.uv0, param(3), param(4));
     return vec4<f32>(mix(color.rgb, foil, amount), color.a);
 }

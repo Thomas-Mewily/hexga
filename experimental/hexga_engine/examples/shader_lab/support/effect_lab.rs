@@ -7,7 +7,9 @@ fn slider(ui: &mut Draw, name: &str, value: &mut float, min: float, max: float) 
     ui.ui_id((name, "label"));
     ui.ui_text(ui_format!("{name}: {value:.2}"));
     ui.ui_id(name);
-    ui.ui_slider(value, min, max);
+    let default_id = ui.ui_next_id().child_hint(UiID::hash_hint("default"));
+    let default = ui.with_ui(|ui| *ui.memory.numbers.entry(default_id).or_insert(*value));
+    ui.ui_slider_default(value, min..=max, default);
 }
 
 fn scene(rect: Rect2, time: float, transparent: bool) {
@@ -40,6 +42,7 @@ pub async fn run(mut mode: usize) {
         s.padding = v(0.008);
         s.button.size.y = v(0.045);
         s.button.padding = UiVec::splat(v(0.006));
+        s.field.size.y = v(0.045);
         s.slider.size.y = v(0.028);
         s.slider.thumb = v(0.009);
         s.slider.track = v(0.005);
@@ -54,7 +57,8 @@ pub async fn run(mut mode: usize) {
     let mut radial = 0.;
     let mut distortion = 0.2;
     let mut plastic = 0.6;
-    let mut count = 70.;
+    let mut density = 0.3;
+    let mut star_scale = 16.;
     let mut min_size = 1.;
     let mut max_size = 10.;
     let mut width = 0.12;
@@ -106,7 +110,8 @@ fn fragment(in: Fragment) -> vec4<f32> {
                     slider(&mut ui, "Plastic gloss", &mut plastic, 0., 1.);
                 }
                 1 => {
-                    slider(&mut ui, "Star count", &mut count, 0., 400.);
+                    slider(&mut ui, "Star density", &mut density, 0., 1.);
+                    slider(&mut ui, "Star plane scale", &mut star_scale, 2., 40.);
                     slider(&mut ui, "Minimum size", &mut min_size, 0.5, 15.);
                     slider(&mut ui, "Maximum size", &mut max_size, 1., 30.);
                     ui.ui_color(&mut star_color);
@@ -165,7 +170,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
         // A visible background makes the coverage and clip masks easy to inspect.
         preview.with_color(Color::rgb(0.2, 0.12, 0.16)).draw();
         let rainbow = Rainbow { strength, direction, scale, speed, radial, distortion, plastic, field, wave };
-        let stars = Stars { strength, count, min_size, max_size, speed: speed * 10., color: star_color, field, wave };
+        let stars = Stars { strength, count: density * star_scale * star_scale, scale: star_scale, min_size, max_size, speed: speed * 10., color: star_color, field, wave };
         let reflection = Iridescence { strength, direction, width, speed, color: star_color, radial, field, wave };
         let vignette = Vignette { center: field.center, radius: Vec2::splat(field.radius), strength, hollow: clip.hollow,
             shape_mix: field.shape_mix, exponent: wave.exponent, wave_shape: wave.shape, wave_absolute: wave.absolute,
