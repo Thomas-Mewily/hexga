@@ -81,3 +81,5 @@ vm
 widget
 profiler
 telemetry
+curve
+path

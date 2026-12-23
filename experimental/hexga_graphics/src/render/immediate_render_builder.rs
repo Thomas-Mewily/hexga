@@ -477,6 +477,11 @@ impl<F: Float, const N: usize> SetRenderState for ImmediateRenderBuilder<F, N> {
         self
     }
     #[inline]
+    fn set_keep_depth(&mut self, keep: bool) -> &mut Self {
+        self.set_param(|p| &mut p.render_state.keep_depth, keep);
+        self
+    }
+    #[inline]
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self {
         self.set_param(|p| &mut p.render_state.cull_mode, mode);
         self

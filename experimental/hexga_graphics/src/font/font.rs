@@ -192,7 +192,7 @@ impl Font {
             font.get_or_init(|| {
                 let outline = OutlineFont::from_bytes(Vec::from(include_bytes!("hexga-pixel.ttf").as_slice())).expect("the font of Hexga is valid");
                 // 11 pixels for each em.
-                const PIXELS_PER_EM: f32 = 11.;
+                const PIXELS_PER_EM: f32 = 11. * 2.;
                 let (em, line) = outline.line_units();
                 let pixels = line * PIXELS_PER_EM / em;
                 let hint = pixels.round() as FontSize;

@@ -730,6 +730,8 @@ impl SetRenderState for Graphics {
     #[inline]
     fn set_depth_test(&mut self, test: DepthTest) -> &mut Self { self.immediate.set_depth_test(test); self }
     #[inline]
+    fn set_keep_depth(&mut self, keep: bool) -> &mut Self { self.immediate.set_keep_depth(keep); self }
+    #[inline]
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { self.immediate.set_cull_mode(mode); self }
 }
 

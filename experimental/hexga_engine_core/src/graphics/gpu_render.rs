@@ -160,7 +160,7 @@ impl GpuRender {
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: RenderTarget::DEPTH_FORMAT,
-                depth_write_enabled: state.depth_test != DepthTest::Disabled,
+                depth_write_enabled: state.depth_test != DepthTest::Disabled && !state.keep_depth,
                 depth_compare: state.depth_test.convert(),
                 stencil: Default::default(),
                 bias: Default::default(),

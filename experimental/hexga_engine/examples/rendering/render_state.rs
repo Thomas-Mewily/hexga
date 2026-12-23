@@ -22,7 +22,7 @@ async fn main() {
         AppLoop.next_frame().await;
 
         // A dark target makes the difference between alpha and additive blending visible.
-        Draw.set_render_state(RenderState { blend_mode: BlendMode::OPAQUE, depth_test: DepthTest::Disabled, cull_mode: CullMode::None });
+        Draw.set_render_state(RenderState { blend_mode: BlendMode::OPAQUE, depth_test: DepthTest::Disabled, keep_depth: false, cull_mode: CullMode::None });
         for y in [0.35, -0.25, -0.85] {
             panel(-0.85, y);
             panel(0.1, y);

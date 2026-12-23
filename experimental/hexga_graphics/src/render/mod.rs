@@ -37,7 +37,7 @@ stack_extension! {
 
 /// When a pixel is drawn, from its depth and the one already in the target: the smallest is the nearest.
 ///
-/// A pixel that is drawn also writes its depth, except with [`Self::Disabled`].
+/// A pixel that is drawn also writes its depth, except with [`Self::Disabled`] (or [`RenderState::keep_depth`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 pub enum DepthTest {
@@ -70,6 +70,9 @@ pub enum CullMode { None, Front, #[default] Back }
 pub struct RenderState {
     pub blend_mode: BlendMode,
     pub depth_test: DepthTest,
+    /// The pixels drawn are tested with [`Self::depth_test`], but keep the depth of the target: what is drawn after them isn't hidden
+    /// by them (the transparent things, the hidden lines of a wireframe...).
+    pub keep_depth: bool,
     pub cull_mode: CullMode,
 }
 
@@ -327,6 +330,8 @@ pub trait GetRenderState {
     fn render_state(&self) -> RenderState;
     fn blend_mode(&self) -> BlendMode { self.render_state().blend_mode }
     fn depth_test(&self) -> DepthTest { self.render_state().depth_test }
+    /// See [`RenderState::keep_depth`].
+    fn keep_depth(&self) -> bool { self.render_state().keep_depth }
     fn cull_mode(&self) -> CullMode { self.render_state().cull_mode }
 }
 /// Changes blend, depth and culling settings for subsequent draw calls.
@@ -334,6 +339,8 @@ pub trait SetRenderState {
     fn set_render_state(&mut self, state: RenderState) -> &mut Self;
     fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self;
     fn set_depth_test(&mut self, test: DepthTest) -> &mut Self;
+    /// See [`RenderState::keep_depth`].
+    fn set_keep_depth(&mut self, keep: bool) -> &mut Self;
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self;
 }
 impl<F: Float> GetRenderState for DrawParam<F> {
@@ -343,6 +350,7 @@ impl<F: Float> SetRenderState for DrawParam<F> {
     fn set_render_state(&mut self, state: RenderState) -> &mut Self { self.render_state = state; self }
     fn set_blend_mode(&mut self, mode: BlendMode) -> &mut Self { self.render_state.blend_mode = mode; self }
     fn set_depth_test(&mut self, test: DepthTest) -> &mut Self { self.render_state.depth_test = test; self }
+    fn set_keep_depth(&mut self, keep: bool) -> &mut Self { self.render_state.keep_depth = keep; self }
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self { self.render_state.cull_mode = mode; self }
 }
 

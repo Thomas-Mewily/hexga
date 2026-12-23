@@ -565,6 +565,13 @@ impl SetRenderState for Draw {
         self
     }
     #[inline]
+    fn set_keep_depth(&mut self, keep: bool) -> &mut Self {
+        Self::with(|g| {
+            g.set_keep_depth(keep);
+        });
+        self
+    }
+    #[inline]
     fn set_cull_mode(&mut self, mode: CullMode) -> &mut Self {
         Self::with(|g| {
             g.set_cull_mode(mode);
