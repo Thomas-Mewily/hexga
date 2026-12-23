@@ -47,12 +47,45 @@ fn time() -> f32 { return draw_uniform.uv_addresses[1].x; }
 // Sign-preserving powers of cosine and sine. The exponent should be nonnegative.
 fn pow_cos(x: f32, exponent: f32) -> f32 {
     let value = cos(x);
-    return sign(value) * pow(abs(value), exponent);
+    return sign(value) * pow(abs(value), max(exponent, 0.0));
 }
 
 fn pow_sin(x: f32, exponent: f32) -> f32 {
     let value = sin(x);
-    return sign(value) * pow(abs(value), exponent);
+    return sign(value) * pow(abs(value), max(exponent, 0.0));
+}
+
+// Radian waveforms: the CPU equivalents are in hexga_math.
+fn sawtooth(angle: f32) -> f32 {
+    return fract(angle / 6.28318530718 + 0.5) * 2.0 - 1.0;
+}
+fn triangle_wave(angle: f32) -> f32 {
+    return 1.0 - 2.0 * abs(sawtooth(angle + 1.57079632679));
+}
+fn square_wave(angle: f32) -> f32 { return sign(sin(angle)); }
+fn abs_pow_sin(angle: f32, exponent: f32) -> f32 { return pow(abs(sin(angle)), max(exponent, 0.0)); }
+fn abs_pow_cos(angle: f32, exponent: f32) -> f32 { return pow(abs(cos(angle)), max(exponent, 0.0)); }
+// settings: shape (sine/triangle/saw/square = 0/1/2/3), exponent, absolute blend, phase.
+fn waveform(angle: f32, settings: vec4<f32>) -> f32 {
+    let x = angle + settings.w;
+    let shape = clamp(settings.x, 0.0, 3.0);
+    var value = 0.0;
+    if (shape < 1.0) { value = mix(sin(x), triangle_wave(x), shape); }
+    else if (shape < 2.0) { value = mix(triangle_wave(x), sawtooth(x), shape - 1.0); }
+    else { value = mix(sawtooth(x), square_wave(x), shape - 2.0); }
+    let magnitude = pow(abs(value), max(settings.y, 0.0));
+    return mix(sign(value) * magnitude, magnitude, clamp(settings.z, 0.0, 1.0));
+}
+// a: center.xy, dead zone, radius; b: falloff, radial/square blend, intensity, unused.
+fn scalar_field(point: vec2<f32>, a: vec4<f32>, b: vec4<f32>) -> f32 {
+    let delta = abs(point - a.xy);
+    let distance = mix(length(delta), max(delta.x, delta.y), clamp(b.y, 0.0, 1.0));
+    let dead = max(a.z, 0.0);
+    let t = clamp((distance - dead) / max(a.w - dead, 0.00001), 0.0, 1.0);
+    var weight = 1.0;
+    if (b.x > 0.0) { weight = pow(1.0 - t, b.x); }
+    else if (b.x < 0.0) { weight = pow(t, -b.x); }
+    return weight * max(b.z, 0.0);
 }
 
 struct VertexInput {

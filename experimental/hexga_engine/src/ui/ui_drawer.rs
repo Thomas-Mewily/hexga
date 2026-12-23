@@ -56,3 +56,13 @@ impl EventHandler<AppEventAction> for Draw {
         UI.with_borrow_mut(|ui| ui.handle_event(event))
     }
 }
+
+/// Pass the app's event directly to the ui. `Ok(None)` means it was consumed; `Ok(Some(event))` lets the app handle it.
+/// Flow events pass through unchanged: the engine still manages the ui frame boundaries.
+/// Enable `AppParam::with_manual_ui_events(true)` when forwarding events from the app to avoid processing input twice.
+impl EventHandler<AppEvent> for Draw {
+    type Error = ();
+    fn handle_event(&mut self, event: AppEvent) -> EventResult<AppEvent, Self::Error> {
+        UI.with_borrow_mut(|ui| ui.handle_event(event))
+    }
+}

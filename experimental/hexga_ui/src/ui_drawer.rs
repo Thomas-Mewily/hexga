@@ -58,7 +58,8 @@ impl UiAlloc {
 /// - **The layout**: the current container gives the space of each element, one after the other along its axis (see
 ///   [`UiSeparatorAxis`]), or in its cells. Change it for the next element only: its place ([`Self::ui_set_next`]), its size
 ///   ([`Self::ui_set_next_size`]), its margin ([`Self::ui_margin`]), its alignment ([`Self::ui_align`]), its id ([`Self::ui_id`]).
-/// - **The input** comes from the events ([`EventHandler<AppEventAction>`]): the ui consumes the ones over what it drew last.
+/// - **The input** comes from [`EventHandler<AppEvent>`] or [`EventHandler<AppEventAction>`]: the ui consumes the ones over
+///   what it drew last. `Ok(None)` means consumed; `Ok(Some(event))` returns an unhandled event. Flow events pass through.
 ///   There is one hot element (under the cursor), and one active element (held down).
 /// - **The front end**: the [`UiStyle`] (data) and the [`UiTheme`] (code) draw each element from its back end (its text, if it
 ///   is checked...) and its state ([`UiLook`]). Change them with [`Self::ui_style_mut`] and [`Self::ui_set_theme`].
@@ -77,7 +78,7 @@ impl UiAlloc {
 /// panel.ui_checkbox(&mut sound, "Sound");
 /// panel.ui_progress_bar(0.7);
 /// ```
-pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEventAction> + Sized + 'static {
+pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEventAction> + EventHandler<AppEvent> + Sized + 'static {
     /// Runs `f` with the state of the ui of this drawer. Don't draw in `f`: the state may be borrowed.
     fn with_ui<O>(&mut self, f: impl FnOnce(&mut UiState) -> O) -> O;
 

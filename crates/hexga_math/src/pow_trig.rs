@@ -12,12 +12,12 @@ macro_rules! impl_scalar {
             impl PowTrig for $float {
                 fn pow_sin(self, exponent: Self) -> Self {
                     let value = self.sin();
-                    value.signum() * value.abs().powf(exponent)
+                    if value == 0. { 0. } else { value.signum() * value.abs().powf(exponent.max(0.)) }
                 }
 
                 fn pow_cos(self, exponent: Self) -> Self {
                     let value = self.cos();
-                    value.signum() * value.abs().powf(exponent)
+                    if value == 0. { 0. } else { value.signum() * value.abs().powf(exponent.max(0.)) }
                 }
             }
         )*

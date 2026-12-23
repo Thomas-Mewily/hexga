@@ -78,3 +78,64 @@ impl EventHandler<AppEventAction> for UiState {
         Ok(if self.memory.consumes(&event) { None } else { Some(event) })
     }
 }
+
+/// Accepts the app's full event stream. Input uses the hit regions from the previous frame; flow events are returned
+/// unchanged. Frame setup and drawing remain the caller's responsibility.
+impl EventHandler<AppEvent> for UiState {
+    type Error = ();
+    fn handle_event(&mut self, event: AppEvent) -> EventResult<AppEvent, Self::Error> {
+        match event {
+            AppEvent::Event(action) => self.handle_event(action).map(|event| event.map(AppEvent::Event)),
+            event => Ok(Some(event)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hexga_utils::button::prelude::*;
+
+    fn click(state: ButtonState) -> AppEvent {
+        AppEvent::Event(AppEventAction::Mouse(MouseEvent::Click(MouseClick {
+            button: MouseButton::Left,
+            state,
+            repeat: ButtonRepeat::NotRepeated,
+        })))
+    }
+
+    #[test]
+    fn full_events_use_the_drawn_hit_regions_and_preserve_unhandled_events() {
+        let mut ui = UiState::new();
+        let id = UiID(7);
+        let rect = rect2(10., 10., 20., 20.);
+        let move_inside = AppEvent::Event(AppEventAction::Mouse(MouseEvent::Move(vec2(15., 15.))));
+        assert_eq!(ui.handle_event(move_inside.clone()), Ok(Some(move_inside)));
+        ui.begin_frame(0.);
+        ui.memory.interact(id, rect, UiSense::CLICK, 0.);
+
+        assert_eq!(ui.handle_event(click(ButtonState::Down)), Ok(None));
+        ui.begin_frame(0.1);
+        assert!(ui.memory.interact(id, rect, UiSense::CLICK, 0.).pressed);
+        assert_eq!(ui.handle_event(click(ButtonState::Up)), Ok(None));
+        ui.begin_frame(0.2);
+        assert!(ui.memory.interact(id, rect, UiSense::CLICK, 0.).clicked);
+
+        let move_outside = AppEvent::Event(AppEventAction::Mouse(MouseEvent::Move(vec2(100., 100.))));
+        assert_eq!(ui.handle_event(move_outside.clone()), Ok(Some(move_outside)));
+        let outside_click = click(ButtonState::Down);
+        assert_eq!(ui.handle_event(outside_click.clone()), Ok(Some(outside_click)));
+    }
+
+    #[test]
+    fn flow_events_pass_through_without_resetting_the_ui_frame() {
+        let mut ui = UiState::new();
+        ui.begin_frame(1.);
+        let frame = ui.memory.frame;
+        for flow in [AppFlow::Draw(Default::default()), AppFlow::Update(Default::default())] {
+            let event = AppEvent::Flow(flow);
+            assert_eq!(ui.handle_event(event.clone()), Ok(Some(event)));
+            assert_eq!(ui.memory.frame, frame);
+        }
+    }
+}

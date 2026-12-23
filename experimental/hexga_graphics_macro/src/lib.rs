@@ -183,7 +183,7 @@ fn expr_wgsl(expr: &Expr) -> syn::Result<String> {
 fn function_name(name: &str) -> syn::Result<&str> {
     match name {
         "gvec2" => Ok("vec2<f32>"), "gvec3" => Ok("vec3<f32>"), "gvec4" => Ok("vec4<f32>"),
-        "pow_sin" | "pow_cos" | "sin" | "cos" | "abs" | "pow" | "min" | "max" | "clamp" |
+        "waveform" | "scalar_field" | "sawtooth" | "triangle_wave" | "square_wave" | "abs_pow_sin" | "abs_pow_cos" | "pow_sin" | "pow_cos" | "sin" | "cos" | "abs" | "pow" | "min" | "max" | "clamp" |
         "mix" | "length" | "normalize" | "dot" | "time" | "param" | "sample_0" | "sample_1" |
         "sample_2" | "sample_3" => Ok(name),
         _ => Err(syn::Error::new(proc_macro::Span::call_site().into(), format!("unsupported shader function `{name}`"))),

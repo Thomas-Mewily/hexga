@@ -9,7 +9,6 @@ use hexga_engine::prelude::*;
 #[hexga_engine::main]
 async fn main() {
     CurrentWindow.set_title("hexga_ui: drag and drop".to_string());
-    let m = UiFloat::monitor_min;
     let lanes = ["To do", "Doing", "Done"];
     // Each task, and its column.
     let mut tasks = vec![("Draw the hero", 0), ("Write the music", 0), ("Fix the jump", 1), ("Add a menu", 0), ("Test on the web", 2), ("Make a level", 1)];
@@ -20,10 +19,12 @@ async fn main() {
         let ui = &mut Draw;
         ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let board = columns.rect();
+        let width = board.size.x / lanes.len() as float;
         for (lane, title) in lanes.into_iter().enumerate() {
-            // The last one takes the room left.
-            let width = if lane + 1 < lanes.len() { m(0.59) } else { UiFloat::ZERO };
-            let mut column = columns.ui_panel(UiVec::new(width, UiFloat::ZERO), UiSeparatorAxis::Y);
+            // Share the available width, including each panel's margin, even in a small window.
+            columns.ui_set_next_world(Some(Rect2::new(board.pos + vec2(width * lane as float, 0.), vec2(width, board.size.y))));
+            let mut column = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
             let rect = column.rect();
             column.ui_title(title);
             for (index, (task, at)) in tasks.iter().enumerate() {

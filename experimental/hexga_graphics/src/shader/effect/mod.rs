@@ -70,6 +70,16 @@ pub use wireframe::*;
 mod wobble;
 pub use wobble::*;
 
+/// Packs a shared field into two shader parameters; see `scalar_field` in the default shader.
+pub fn scalar_field_params<T: Float + CastInto<GpuFloat>>(field: ScalarField<T>) -> [GVec4; 2] {
+    [effect_param(field.center.x, field.center.y, field.dead_zone, field.radius),
+     effect_param(field.falloff, field.shape_mix, field.intensity, T::ZERO)]
+}
+/// Packs a waveform for the default shader's `waveform(angle, settings)` function.
+pub fn waveform_params<T: Float + CastInto<GpuFloat>>(wave: Waveform<T>) -> GVec4 {
+    effect_param(wave.shape, wave.exponent, wave.absolute, wave.phase)
+}
+
 /// 4 values of an effect, as a parameter of its shader.
 fn effect_param<T: CastInto<GpuFloat>>(x: T, y: T, z: T, w: T) -> GVec4 {
     gvec4(x.cast_into(), y.cast_into(), z.cast_into(), w.cast_into())

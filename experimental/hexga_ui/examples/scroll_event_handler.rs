@@ -2,7 +2,8 @@
 //! [`EventHandler`], run with [`AppRun::run_with_param`], instead of a `#[hexga_engine::main]`.
 //!
 //! The state of the ui (the checkboxes, the selected element...) lives in the struct, and the ui is drawn at each
-//! [`AppFlow::Draw`]. The events over the ui are consumed by it: the app doesn't receive them.
+//! [`AppFlow::Draw`]. The app forwards events to `Draw.handle_event`: the ui consumes input over its interactive regions,
+//! and returns unhandled events for the app to process.
 //!
 //! - Scroll with the mouse wheel over the list, or drag its scroll bar.
 //! - Click an element to select it.
@@ -10,7 +11,6 @@
 //! Run with `cargo run -p hexga_ui --example scroll_event_handler`
 use hexga_engine::event_loop::window::traits::WindowableNative;
 use hexga_engine::prelude::*;
-use std::convert::Infallible;
 
 const LEN: usize = 1_000_000;
 
@@ -112,9 +112,12 @@ impl ScrollApp {
 }
 
 impl EventHandler<AppEvent> for ScrollApp {
-    type Error = Infallible;
+    type Error = ();
 
     fn handle_event(&mut self, event: AppEvent) -> EventResult<AppEvent, Self::Error> {
+        let Some(event) = Draw.handle_event(event)? else {
+            return Ok(None);
+        };
         match event {
             AppEvent::Flow(AppFlow::Draw(_)) => {
                 self.draw();
@@ -129,5 +132,5 @@ impl EventHandler<AppEvent> for ScrollApp {
 }
 
 fn main() -> AppResult {
-    ScrollApp::run_with_param(ScrollApp::new, AppParam::default().with_title(format!("hexga_ui: {LEN} elements, with an event handler")))
+    ScrollApp::run_with_param(ScrollApp::new, AppParam::default().with_title(format!("hexga_ui: {LEN} elements, with an event handler")).with_manual_ui_events(true))
 }
