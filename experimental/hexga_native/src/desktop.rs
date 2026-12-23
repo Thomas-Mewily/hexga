@@ -1,7 +1,7 @@
 //! Windows, macOS, Linux...: the apps of the platform open the files and the links, and the files are on the disk.
 use super::*;
 use hexga_io::FsGlobal;
-use std::process::Command;
+//use std::process::Command;
 
 /// The path on the disk: an absolute one as it is, a relative one as [`Fs`] reads it.
 fn on_disk(path: &Path) -> IoResult<PathBuf> {
