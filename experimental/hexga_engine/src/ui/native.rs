@@ -16,12 +16,12 @@ struct Native {
     closed: bool,
 }
 thread_local! {
-    static WINDOWS: RefCell<HashMap<UiId, Native>> = RefCell::new(HashMap::new());
-    static GEOMETRY: RefCell<HashMap<UiId, Rect2>> = RefCell::new(HashMap::new());
-    static ACTIVE: RefCell<Vec<UiId>> = const { RefCell::new(Vec::new()) };
+    static WINDOWS: RefCell<HashMap<UiID, Native>> = RefCell::new(HashMap::new());
+    static GEOMETRY: RefCell<HashMap<UiID, Rect2>> = RefCell::new(HashMap::new());
+    static ACTIVE: RefCell<Vec<UiID>> = const { RefCell::new(Vec::new()) };
 }
 
-fn scoped_id(id: UiId) -> UiId {
+fn scoped_id(id: UiID) -> UiID {
     ACTIVE.with_borrow(|stack| stack.last().map_or(id, |parent| parent.child_hint(id.0)))
 }
 
@@ -36,7 +36,7 @@ fn parent_position() -> Option<Vec2> {
     CurrentWindow::try_with(client_position).flatten()
 }
 
-pub(crate) fn geometry(local_id: UiId, _mode: UiWindowMode, proposed: Rect2) -> Rect2 {
+pub(crate) fn geometry(local_id: UiID, _mode: UiWindowMode, proposed: Rect2) -> Rect2 {
     let id = scoped_id(local_id);
     let origin = parent_position();
     let actual = WINDOWS.with_borrow(|windows| windows.get(&id).and_then(|native| native.window.as_ref())

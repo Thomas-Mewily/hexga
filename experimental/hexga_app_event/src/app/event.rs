@@ -91,12 +91,35 @@ pub enum ClipboardEvent {
     Copy,
 }
 
-/// A file dragged over the window.
+/// A file dragged over the window, or dropped on it: one event for each file.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FileEvent {
-    Drop(PathBuf),
-    Hover(PathBuf),
+    /// The file is dropped on the window: it can be read at its [`DroppedFile::path`].
+    Drop(DroppedFile),
+    /// The file is dragged over the window. On the web, only its [`DroppedFile::mime`] is known (the browser gives the rest on the
+    /// drop).
+    Hover(DroppedFile),
+    /// The files dragged over the window left it, or their drag was cancelled.
     HoveredCancel,
+}
+
+/// A file dragged over the window, or dropped on it (see [`FileEvent`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct DroppedFile {
+    /// Where to read it, with the file system of the app (`Fs`): its own path on desktop. On the web, the browser gives its content,
+    /// copied in `.dropped/<name>` before the drop event (replacing the file dropped before with the same name).
+    ///
+    /// Empty while it is dragged over the web page.
+    pub path: PathBuf,
+    /// Its name, with its extension. Empty while it is dragged over the web page.
+    pub name: String,
+    /// Its [media type](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/MIME_types/Common_types) (`image/png`...): from
+    /// its extension on desktop, given by the browser on the web, where it is empty when the browser doesn't know it.
+    pub mime: String,
+}
+impl DroppedFile {
+    /// On the web, where the dropped files are copied: in the file system in memory (`Fs`).
+    pub const WEB_DIR_NAME: &str = ".dropped";
 }
 
 impl From<KeyEvent> for AppEventAction {

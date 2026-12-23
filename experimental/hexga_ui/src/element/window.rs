@@ -112,7 +112,7 @@ impl<C> UiWindow<C> {
         let first = vec2((self.align.0.x - 0.5) * (viewport.size.x - pixel_size.x), (0.5 - self.align.0.y) * (viewport.size.y - pixel_size.y));
         let mut offset = ui.with_ui(|ui| ui.memory.positions.get(&id).copied()).unwrap_or(first);
         // Its title bar is dragged: it moves before it is placed, to follow the cursor in this frame.
-        let title_id = id.child_hint(UiId::hash_hint("title"));
+        let title_id = id.child_hint(UiID::hash_hint("title"));
         if self.movable && ui.ui_active() == Some(title_id) {
             let half = viewport.size / 2.;
             let moved = offset + ui.ui_input().delta;

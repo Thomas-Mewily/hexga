@@ -50,6 +50,9 @@ where
             Ok(window) => {
                 let size = window.inner_size().convert();
                 let pos = window.inner_position().map(|w| w.convert()).unwrap_or_default();
+                // The files dropped on it: winit only sees them on desktop.
+                #[cfg(target_arch = "wasm32")]
+                crate::window::web_drop::listen(&window, self.proxy);
                 let window = Arc::new(window);
                 crate::window::CurrentCursor.attach(&window);
                 Ok(Window {

@@ -62,7 +62,7 @@ pub(crate) fn max_size<D: UiDrawer>(ui: &mut D, a: UiVec, b: UiVec) -> UiVec {
 
 /// Draws `content` exactly in `rect` (without its made margin), placed with `align`: the content of the element `id` (its id is
 /// made from it). Clipped to `clip`.
-pub(crate) fn draw_content<D: UiDrawer, C: Drawable<D> + ?Sized>(ui: &mut D, id: UiId, rect: Rect2, clip: Rect2i, align: UiAlign, content: &C) -> C::Output {
+pub(crate) fn draw_content<D: UiDrawer, C: Drawable<D> + ?Sized>(ui: &mut D, id: UiID, rect: Rect2, clip: Rect2i, align: UiAlign, content: &C) -> C::Output {
     let current = ui.ui_current();
     let clip = ui.ui_clip_of(rect, clip);
     let mut inside = ui.ui_push_container(UiContainer::new(id, rect, current.axis, current.y_up, clip));

@@ -61,7 +61,7 @@ impl UiArea {
         };
         // Its handle is dragged: it is resized before it is placed, to follow the cursor in this frame.
         let y_up = ui.ui_current().y_up;
-        let handle_id = id.child_hint(UiId::hash_hint("resize"));
+        let handle_id = id.child_hint(UiID::hash_hint("resize"));
         let resized = self.resizable && ui.ui_active() == Some(handle_id);
         if resized {
             let input = ui.ui_input();

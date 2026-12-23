@@ -299,8 +299,11 @@ where
                 crate::ui::native::finish_frame(event_loop);
                 result
             },
-            // To the app, as it is: nothing to do for the engine.
-            AppFlow::Wait(dt) => self.send(AppEvent::Flow(AppFlow::Wait(dt))).map(|_| ()),
+            // To the app, as it is.
+            AppFlow::Wait(dt) => {
+                Self::redraw_if_lost();
+                self.send(AppEvent::Flow(AppFlow::Wait(dt))).map(|_| ())
+            }
             AppFlow::Resume(dt) => {
                 let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);
                 self.resume(dt, event_loop)
@@ -349,6 +352,13 @@ where
                     warn!("Can't reload asset: {error:?}");
                 }
             }
+        }
+        // A file dragged over the window, or dropped on it: drawn right away. The platform may not wake the loop for it (on
+        // Windows, the drag and drop of the shell is driven by the app the file comes from).
+        if matches!(ev, AppEventAction::File(_))
+            && let Ok(mut window) = WINDOW.try_get_mut()
+        {
+            window.request_draw();
         }
         // The cursor drawn by the engine follows the mouse, even if the app only draws on its own events.
         if matches!(ev, AppEventAction::Mouse(MouseEvent::Move(_) | MouseEvent::Focus(_)))
@@ -451,6 +461,20 @@ where
         #[cfg(not(target_arch = "wasm32"))]
         self.limit_frame_rate();
         Ok(())
+    }
+
+    /// Asks again for the frame the app is waiting for when it doesn't come: the platform can lose a request (seen on Windows,
+    /// after a drop of a file, until the window was resized). Checked each time the event loop waits.
+    fn redraw_if_lost() {
+        let Some(since) = diagnostics::draw_requested_since() else {
+            return;
+        };
+        let lost_after = Time::from_secs((diagnostics::frame_budget().secs() * 4.).max(0.1));
+        if Time::since_launch() - since > lost_after
+            && let Ok(mut window) = WINDOW.try_get_mut()
+        {
+            window.request_draw();
+        }
     }
 
     /// Shows the statistics asked by the [`DiagnosticParam`] after the title of the window, when they change: once per second.

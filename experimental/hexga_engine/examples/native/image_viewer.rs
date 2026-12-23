@@ -2,7 +2,8 @@
 //! in another format, download it, open it in another app. Also on the web.
 //!
 //! - O, "Open...": pick an image (png, jpg, gif, bmp, webp, ico).
-//! - Drop an image file on the window: opens it (not on the web).
+//! - Drop an image file on the window: opens it. On the web, the browser gives its content: it is copied in the file system in
+//!   memory (see `DroppedFile::path`).
 //! - I, "Invert the colors": a change, to have something to save.
 //! - S, "Save as...": where to save it. Its format is the extension of the file: `.png`, `.jpg`, `.bmp`... (`SaveTarget::save`).
 //! - D, "Download": as a png, in the download folder (on the web: the browser downloads it).
@@ -73,15 +74,25 @@ async fn main() {
     let mut status = format!("Opened {}", name(Path::new(START)));
     let mut open: DialogAnswer<PathBuf> = DialogAnswer::default();
     let mut save_as: DialogAnswer<SaveTarget> = DialogAnswer::default();
+    // Files dragged over the window: whether one is an image.
+    let mut hovered: Option<bool> = None;
 
     loop {
         let frame = AppLoop.next_frame().await;
 
         // A dropped file, or the answer of a dialog: the image to show.
-        let mut to_open = frame.events.iter().find_map(|event| match event {
-            AppEventAction::File(FileEvent::Drop(path)) => Some(path.to_path_buf()),
-            _ => None,
-        });
+        let mut to_open = None;
+        for event in &frame.events {
+            match event {
+                AppEventAction::File(FileEvent::Drop(file)) => {
+                    to_open = to_open.or_else(|| Some(file.path.clone()));
+                    hovered = None;
+                }
+                AppEventAction::File(FileEvent::Hover(file)) => hovered = Some(hovered == Some(true) || file.mime.starts_with("image/")),
+                AppEventAction::File(FileEvent::HoveredCancel) => hovered = None,
+                _ => {}
+            }
+        }
         match open.take_answer() {
             Some(Some(path)) => to_open = Some(path),
             Some(None) => status = "Open: cancelled".to_owned(),
@@ -131,7 +142,13 @@ async fn main() {
             let size = viewer.image.size();
             panel.ui_text(ui_format!("{}{}", name(&viewer.path), if viewer.changed { " (changed)" } else { "" }));
             panel.ui_add(UiText::caption(ui_format!("{} x {} pixels", size.x, size.y)));
-            panel.ui_add(UiText::caption(if waiting { "A dialog is open" } else { "Or drop an image on the window" }));
+            let hint = match (waiting, hovered) {
+                (true, _) => "A dialog is open",
+                (false, Some(true)) => "Drop it to open it",
+                (false, Some(false)) => "Not an image",
+                (false, None) => "Or drop an image on the window",
+            };
+            panel.ui_add(UiText::caption(hint));
             panel.ui_separator();
             panel.ui_add(UiText::caption(status.as_str()));
         }
@@ -179,6 +196,10 @@ async fn main() {
         }
         Draw.set_sampler(if viewer.image.size().x < 128 { Sampler::NEAREST } else { Sampler::LINEAR });
         rect.with_texture(&viewer.texture).draw();
+        // Where it goes.
+        if hovered == Some(true) {
+            area.with_color(rgba(0.3, 0.55, 1., 0.25)).draw();
+        }
         drop(focused);
     }
 }

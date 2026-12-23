@@ -14,25 +14,13 @@ fn window() -> IoResult<web_sys::Window> {
     web_sys::window().ok_or_else(|| IoError::new(IoErrorKind::Unsupported, "No window"))
 }
 
-/// The type of the file, for the browser to show it: what it doesn't know is downloaded.
+/// The type of the file, for the browser to show it (see [`PathMimeType`]): what it doesn't know is downloaded. The text is read
+/// in utf-8.
 fn mime(path: &Path) -> &'static str {
-    let extension = path.extension().and_then(|extension| extension.to_str()).unwrap_or_default().to_ascii_lowercase();
-    match extension.as_str() {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "bmp" => "image/bmp",
-        "svg" => "image/svg+xml",
-        "txt" | "ron" | "toml" | "md" | "rs" | "csv" | "log" => "text/plain;charset=utf-8",
-        "json" => "application/json",
-        "html" | "htm" => "text/html",
-        "pdf" => "application/pdf",
-        "wav" => "audio/wav",
-        "mp3" => "audio/mpeg",
-        "ogg" => "audio/ogg",
-        "mp4" => "video/mp4",
-        _ => "application/octet-stream",
+    match path.mime_type() {
+        "text/plain" => "text/plain;charset=utf-8",
+        "text/html" => "text/html;charset=utf-8",
+        mime => mime,
     }
 }
 

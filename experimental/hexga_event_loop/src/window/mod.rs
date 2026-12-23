@@ -20,6 +20,9 @@ mod system_cursor;
 mod cursor;
 pub use cursor::*;
 
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod web_drop;
+
 pub use hexga_app_event::window::*;
 
 pub mod prelude {

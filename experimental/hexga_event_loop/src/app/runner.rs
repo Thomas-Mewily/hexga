@@ -938,6 +938,13 @@ where
     }
 }
 
+/// A file of the disk, dragged over a window or dropped on it.
+fn dropped_file(path: PathBuf) -> DroppedFile {
+    use hexga_io::traits::PathMimeType;
+    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    DroppedFile { mime: path.mime_type().to_owned(), name, path }
+}
+
 impl<H, CustomEvent> ::winit::application::ApplicationHandler<AppEventCustom<CustomEvent>> for AppRunner<H, CustomEvent>
 where
     H: for<'a> EventHandler<AppEventLoopPlatform<'a, CustomEvent>, Error = AppError>,
@@ -1035,11 +1042,12 @@ where
                 WinitWindowEvent::Moved(physical_position) => {}
                 WinitWindowEvent::CloseRequested => {}
                 WinitWindowEvent::Destroyed => {}
+                // Desktop only: on the web, see `crate::window::web_drop`.
                 WinitWindowEvent::DroppedFile(path_buf) => {
-                    self.event(active, AppEventAction::File(FileEvent::Drop(path_buf)));
+                    self.event(active, AppEventAction::File(FileEvent::Drop(dropped_file(path_buf))));
                 }
                 WinitWindowEvent::HoveredFile(path_buf) => {
-                    self.event(active, AppEventAction::File(FileEvent::Hover(path_buf)));
+                    self.event(active, AppEventAction::File(FileEvent::Hover(dropped_file(path_buf))));
                 }
                 WinitWindowEvent::HoveredFileCancelled => {
                     self.event(active, AppEventAction::File(FileEvent::HoveredCancel));

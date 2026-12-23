@@ -7,7 +7,7 @@ use std::any::Any;
 /// The state of an element, made by the ui from the code and the input: what a [`UiTheme`] needs to draw it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UiLook {
-    pub id: UiId,
+    pub id: UiID,
     /// Under the cursor: the hot element. There is at most one.
     pub hot: bool,
     /// Held down: the active element. There is at most one.

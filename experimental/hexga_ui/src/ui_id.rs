@@ -1,4 +1,4 @@
-//! [`UiId`]: the identity of an element, the same from one frame to the next.
+//! [`UiID`]: the identity of an element, the same from one frame to the next.
 use super::*;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -9,9 +9,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 /// ([`UiDrawer::ui_id`]): a hint keeps the id when the elements before it change.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct UiId(pub u64);
+pub struct UiID(pub u64);
 
-impl UiId {
+impl UiID {
     /// The whole screen: the first container of a frame.
     pub const ROOT: Self = Self(0);
 

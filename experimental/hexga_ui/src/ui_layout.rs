@@ -82,7 +82,7 @@ pub struct UiCells {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UiContainer {
     /// The id of the container: the ids of its elements are made from it.
-    pub id: UiId,
+    pub id: UiID,
     /// Where its elements go.
     pub rect: Rect2,
     /// The axis along which its elements follow each other.
@@ -101,7 +101,7 @@ pub struct UiContainer {
     pub clip: Rect2i,
 }
 impl UiContainer {
-    pub fn new(id: UiId, rect: Rect2, axis: UiAxis, y_up: bool, clip: Rect2i) -> Self {
+    pub fn new(id: UiID, rect: Rect2, axis: UiAxis, y_up: bool, clip: Rect2i) -> Self {
         Self { id, rect, axis, used: 0., y_up, children: 0, placed: 0, cells: None, clip }
     }
     /// A grid of cells of `cell`, as many in a row as it fits (at least one).
@@ -206,7 +206,7 @@ mod tests {
     use super::*;
 
     fn container(rect: Rect2, axis: UiAxis, y_up: bool) -> UiContainer {
-        UiContainer::new(UiId::ROOT, rect, axis, y_up, Rect2i::ZERO)
+        UiContainer::new(UiID::ROOT, rect, axis, y_up, Rect2i::ZERO)
     }
 
     #[test]

@@ -1807,9 +1807,12 @@ dependencies = [
  "hexga_math",
  "hexga_spatial",
  "hexga_utils",
+ "js-sys",
  "serde",
  "subsecond",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
  "winit",
  "winreg",
 ]

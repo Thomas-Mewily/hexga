@@ -70,6 +70,10 @@ gilrs = { version = "0.11.2", optional = true }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2"
+# The files dropped on the canvas (winit doesn't see them on the web): their content, read by the browser.
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["DragEvent", "DataTransfer", "DataTransferItemList", "DataTransferItem", "File", "FileList", "Blob", "EventTarget", "HtmlCanvasElement"] }
 
 [target."cfg(windows)".dependencies]
 winreg = "0.56.0"

@@ -83,7 +83,7 @@ pub(crate) struct UiTextPaint {
     pub y_up: bool,
     pub look: UiLook,
     /// The id of the text: the ids of its links are made from it.
-    pub id: UiId,
+    pub id: UiID,
     /// Where it can be seen, in pixels.
     pub clip: Rect2i,
     /// The width of the text, measured: a rule goes across it.

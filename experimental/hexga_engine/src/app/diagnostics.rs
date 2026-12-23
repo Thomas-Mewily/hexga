@@ -376,6 +376,11 @@ pub(crate) fn draw_requested() {
     }
 }
 
+/// Since when the app waits for the frame it asked for, if it waits for one.
+pub(super) fn draw_requested_since() -> Option<Time> {
+    FRAME_COUNTER.try_get_mut().ok().and_then(|counter| counter.draw_requested)
+}
+
 /// A frame begins.
 pub(super) fn draw_begins() {
     if let Ok(mut counter) = FRAME_COUNTER.try_get_mut() {

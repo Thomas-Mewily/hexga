@@ -370,6 +370,45 @@ impl SetPath for String {
     }
 }
 
+/// The [media type](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/MIME_types/Common_types) of a file, from its
+/// extension (case ignored): `image/png`, `text/plain`... `application/octet-stream` when it isn't known.
+///
+/// Implemented for [`Path`]: `Path::new("ferris.png").mime_type()`.
+pub trait PathMimeType {
+    fn mime_type(&self) -> &'static str;
+}
+impl PathMimeType for Path {
+    fn mime_type(&self) -> &'static str {
+        let Some(extension) = self.extension().and_then(OsStr::to_str) else {
+            return "application/octet-stream";
+        };
+        match extension.to_ascii_lowercase().as_str() {
+            "png" => "image/png",
+            "jpg" | "jpeg" => "image/jpeg",
+            "gif" => "image/gif",
+            "webp" => "image/webp",
+            "bmp" => "image/bmp",
+            "ico" => "image/x-icon",
+            "svg" => "image/svg+xml",
+            "txt" | "ron" | "toml" | "md" | "rs" | "csv" | "log" => "text/plain",
+            "json" => "application/json",
+            "html" | "htm" => "text/html",
+            "css" => "text/css",
+            "js" => "text/javascript",
+            "wasm" => "application/wasm",
+            "pdf" => "application/pdf",
+            "zip" => "application/zip",
+            "ttf" => "font/ttf",
+            "otf" => "font/otf",
+            "wav" => "audio/wav",
+            "mp3" => "audio/mpeg",
+            "ogg" => "audio/ogg",
+            "mp4" => "video/mp4",
+            _ => "application/octet-stream",
+        }
+    }
+}
+
 /*
 pub trait PathExtension
 {
@@ -404,6 +443,14 @@ impl<P> FsPath for P where P: AsRef<Path> //+ Into<PathBuf> {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mime_type_comes_from_the_extension() {
+        assert_eq!(Path::new("assets/ferris.PNG").mime_type(), "image/png");
+        assert_eq!(Path::new("notes.md").mime_type(), "text/plain");
+        assert_eq!(Path::new("no_extension").mime_type(), "application/octet-stream");
+        assert_eq!(Path::new("archive.unknown").mime_type(), "application/octet-stream");
+    }
 
     #[test]
     fn the_log_path_stays_the_same() {

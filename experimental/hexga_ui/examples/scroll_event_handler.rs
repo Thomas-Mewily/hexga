@@ -21,7 +21,7 @@ struct ScrollApp {
     hidden: bool,
     /// How the scroll follows its target.
     lerp: float,
-    list_id: Option<UiId>,
+    list_id: Option<UiID>,
     /// The number of elements made in the last frame.
     made: usize,
 }

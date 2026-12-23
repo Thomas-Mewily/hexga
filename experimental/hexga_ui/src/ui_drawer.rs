@@ -8,12 +8,12 @@ use std::rc::Rc;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UiOutput<T = ()> {
     pub value: T,
-    pub id: UiId,
+    pub id: UiID,
     /// Where it was drawn, in the world (inside its margin).
     pub rect: Rect2,
 }
 impl<T> UiOutput<T> {
-    pub const fn new(value: T, id: UiId, rect: Rect2) -> Self {
+    pub const fn new(value: T, id: UiID, rect: Rect2) -> Self {
         Self { value, id, rect }
     }
     /// The same element, with another value.
@@ -31,7 +31,7 @@ impl UiOutput<UiInteraction> {
 /// The space given to an element by [`UiDrawer::ui_alloc`].
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UiAlloc {
-    pub id: UiId,
+    pub id: UiID,
     /// The space taken in its container, with its margin, in the world.
     pub outer: Rect2,
     /// The element, inside its margin, in the world.
@@ -167,7 +167,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     }
 
     /// Synchronizes a window's client rectangle in viewport pixels when changing modes.
-    fn ui_window_geometry(&mut self, _id: UiId, _mode: UiWindowMode, rect: Rect2) -> Rect2 {
+    fn ui_window_geometry(&mut self, _id: UiID, _mode: UiWindowMode, rect: Rect2) -> Rect2 {
         rect
     }
 
@@ -196,20 +196,20 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         self.with_ui(|ui| ui.memory.input)
     }
     /// For how long an element has been visible, in seconds: ex: to fade it in. `0` when it wasn't drawn in the previous frame.
-    fn ui_visible_time(&mut self, id: UiId) -> float {
+    fn ui_visible_time(&mut self, id: UiID) -> float {
         self.with_ui(|ui| ui.memory.visible_time(id))
     }
     /// A number of the element `id` that goes toward `target`, a change of `1` taking `duration` seconds: ex: the knob of a
     /// switch. See [`UiMemory::animate`].
-    fn ui_animate(&mut self, id: UiId, target: float, duration: float) -> float {
+    fn ui_animate(&mut self, id: UiID, target: float, duration: float) -> float {
         self.with_ui(|ui| ui.memory.animate(id, target, duration))
     }
     /// The element under the cursor.
-    fn ui_hot(&mut self) -> Option<UiId> {
+    fn ui_hot(&mut self) -> Option<UiID> {
         self.with_ui(|ui| ui.memory.hot)
     }
     /// The element held down.
-    fn ui_active(&mut self) -> Option<UiId> {
+    fn ui_active(&mut self) -> Option<UiID> {
         self.with_ui(|ui| ui.memory.active)
     }
     /// The cursor is over the ui drawn last: a click there is for the ui, not for the game behind it.
@@ -217,11 +217,11 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         self.with_ui(|ui| ui.memory.is_hovered() || ui.memory.active.is_some())
     }
     /// The scroll of an element (ex: the id of a [`UiScrollList`], in its [`UiOutput`]). `None` if it never scrolled.
-    fn ui_scroll(&mut self, id: UiId) -> Option<UiScroll> {
+    fn ui_scroll(&mut self, id: UiID) -> Option<UiScroll> {
         self.with_ui(|ui| ui.memory.scrolls.get(&id).copied())
     }
     /// Changes the scroll of an element: where it is, where it goes, and how it moves ([`UiScrollParam`]).
-    fn ui_set_scroll(&mut self, id: UiId, scroll: UiScroll) -> &mut Self {
+    fn ui_set_scroll(&mut self, id: UiID, scroll: UiScroll) -> &mut Self {
         self.with_ui(|ui| ui.memory.scrolls.insert(id, scroll));
         self
     }
@@ -273,7 +273,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         }
         let rect = self.ui_root();
         let clip = self.ui_clip_of(rect, self.scissor());
-        let container = UiContainer::new(UiId::ROOT, rect, UiSeparatorAxis::Min.resolve(rect.size, UiAxis::Y), self.ui_y_up(), clip);
+        let container = UiContainer::new(UiID::ROOT, rect, UiSeparatorAxis::Min.resolve(rect.size, UiAxis::Y), self.ui_y_up(), clip);
         self.with_ui(|ui| ui.layout.containers.push(container));
         container
     }
@@ -313,12 +313,12 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// The id of the next element is made from `hint`, instead of from its index in its container: it is kept when the elements
     /// before it change. `ui.ui_id("settings").ui_button("Settings")`.
     fn ui_id(&mut self, hint: impl Hash) -> &mut Self {
-        let hint = UiId::hash_hint(&hint);
+        let hint = UiID::hash_hint(&hint);
         self.with_ui(|ui| ui.layout.next.id = Some(hint));
         self
     }
     /// The id the next element will have.
-    fn ui_next_id(&mut self) -> UiId {
+    fn ui_next_id(&mut self) -> UiID {
         let container = self.ui_current();
         self.with_ui(|ui| match ui.layout.next.id {
             Some(hint) => container.id.child_hint(hint),
@@ -432,7 +432,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// Clips what is drawn to `clip`, in pixels, until the scope is dropped: ex: [`UiAlloc::clip`].
     fn ui_clip(&mut self, clip: Rect2i) -> UiScope<'_, Self> {
         self.push_scissor(clip);
-        UiScope { drawer: self, id: UiId::ROOT, rect: Rect2::ZERO, container: false, scissor: true, on_end: None }
+        UiScope { drawer: self, id: UiID::ROOT, rect: Rect2::ZERO, container: false, scissor: true, on_end: None }
     }
     /// The size of a text of this kind, in the world.
     fn ui_text_size(&mut self, text: &str, kind: UiTextKind) -> Vec2 {
@@ -589,7 +589,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
 #[must_use = "the container ends when the scope is dropped"]
 pub struct UiScope<'a, D: UiDrawer> {
     drawer: &'a mut D,
-    id: UiId,
+    id: UiID,
     rect: Rect2,
     container: bool,
     scissor: bool,
@@ -608,7 +608,7 @@ impl<D: UiDrawer> UiScope<'_, D> {
         self.rect
     }
     /// The id of the container.
-    pub fn id(&self) -> UiId {
+    pub fn id(&self) -> UiID {
         self.id
     }
 }

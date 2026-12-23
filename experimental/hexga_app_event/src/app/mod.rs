@@ -8,6 +8,6 @@ mod theme;
 pub use theme::*;
 
 pub mod prelude {
-    pub use super::event::{ActionEvent, AppEvent, AppEventAction, AppEventCustom, AppFlow, AppTime, ClipboardEvent, FileEvent, ProfilerEvent};
+    pub use super::event::{ActionEvent, AppEvent, AppEventAction, AppEventCustom, AppFlow, AppTime, ClipboardEvent, DroppedFile, FileEvent, ProfilerEvent};
     pub use super::theme::AppTheme;
 }

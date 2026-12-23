@@ -51,7 +51,7 @@ impl UiSense {
 /// A part of the ui of a frame, in pixels: the events over it are consumed in the next frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UiHit {
-    pub id: UiId,
+    pub id: UiID,
     /// In pixels, `y` going down.
     pub rect: Rect2,
     pub sense: UiSense,
@@ -256,7 +256,7 @@ where
 /// What an element did with the input in this frame (see [`UiDrawer::ui_interact`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UiInteraction {
-    pub id: UiId,
+    pub id: UiID,
     /// Its state, to draw it.
     pub look: UiLook,
     /// Pressed in this frame: it became the active element.
@@ -307,22 +307,22 @@ pub struct UiMemory {
     /// The input of the frame.
     pub input: UiInput,
     /// The element under the cursor: the last one drawn under it, at the previous frame (it is on top of the others).
-    pub hot: Option<UiId>,
-    hot_next: Option<UiId>,
+    pub hot: Option<UiID>,
+    hot_next: Option<UiID>,
     /// The element held down, until the main button is released.
-    pub active: Option<UiId>,
+    pub active: Option<UiID>,
     /// The scrolled element under the cursor: it takes the wheel.
-    pub scroll_hot: Option<UiId>,
-    scroll_hot_next: Option<UiId>,
-    seen: BTreeMap<UiId, UiSeen>,
+    pub scroll_hot: Option<UiID>,
+    scroll_hot_next: Option<UiID>,
+    seen: BTreeMap<UiID, UiSeen>,
     /// The scroll of each scrolled element.
-    pub scrolls: BTreeMap<UiId, UiScroll>,
+    pub scrolls: BTreeMap<UiID, UiScroll>,
     /// What each scrolled list showed in the previous frame: to keep the same element in view when its layout changes.
-    pub scroll_anchors: BTreeMap<UiId, UiScrollAnchor>,
+    pub scroll_anchors: BTreeMap<UiID, UiScrollAnchor>,
     /// The size of each resized area or window transferred from native mode, in pixels.
-    pub sizes: BTreeMap<UiId, Vec2>,
+    pub sizes: BTreeMap<UiID, Vec2>,
     /// Where each window was moved: the offset of its center from the center of the viewport, in pixels.
-    pub positions: BTreeMap<UiId, Vec2>,
+    pub positions: BTreeMap<UiID, Vec2>,
     /// The parts of the ui of the frame drawn last: they take the events received before the next one.
     hits: Vec<UiHit>,
     pointer: UiPointer,
@@ -382,7 +382,7 @@ impl UiMemory {
     }
 
     /// The element was seen in this frame: its [`UiLook`], without the input.
-    pub fn see(&mut self, id: UiId) -> UiLook {
+    pub fn see(&mut self, id: UiID) -> UiLook {
         let (time, frame) = (self.time, self.frame);
         let seen = self.seen.entry(id).or_insert(UiSeen { since: time, frame, hover: 0., animated: None });
         seen.frame = frame;
@@ -391,7 +391,7 @@ impl UiMemory {
 
     /// A number of the element `id` that goes toward `target`, a change of `1` taking `duration` seconds (`0`: at once): ex: the
     /// knob of a switch, from `0` (off) to `1` (on). It is at `target` the first time, and is forgotten with the element.
-    pub fn animate(&mut self, id: UiId, target: float, duration: float) -> float {
+    pub fn animate(&mut self, id: UiID, target: float, duration: float) -> float {
         let (time, frame, dt) = (self.time, self.frame, self.dt);
         let seen = self.seen.entry(id).or_insert(UiSeen { since: time, frame, hover: 0., animated: None });
         seen.frame = frame;
@@ -407,7 +407,7 @@ impl UiMemory {
     }
 
     /// For how long the element has been visible, in seconds. `0` when it wasn't drawn in the previous frame.
-    pub fn visible_time(&self, id: UiId) -> float {
+    pub fn visible_time(&self, id: UiID) -> float {
         match self.seen.get(&id) {
             Some(seen) if seen.frame + 1 >= self.frame => self.time - seen.since,
             _ => 0.,
@@ -416,7 +416,7 @@ impl UiMemory {
 
     /// The element `id`, at `rect` in pixels (where it can be seen: clipped by its containers), reads the input. `hover_time`:
     /// see [`UiStyle::hover_time`].
-    pub fn interact(&mut self, id: UiId, rect: Rect2, sense: UiSense, hover_time: float) -> UiInteraction {
+    pub fn interact(&mut self, id: UiID, rect: Rect2, sense: UiSense, hover_time: float) -> UiInteraction {
         let mut look = self.see(id);
         let input = self.input;
         let visible = rect.size.x > 0. && rect.size.y > 0.;
@@ -536,7 +536,7 @@ mod tests {
     #[test]
     fn a_click_is_a_press_then_a_release_over_the_same_element() {
         let mut memory = UiMemory::new();
-        let button = UiId(7);
+        let button = UiID(7);
         let rect = rect2(10., 10., 20., 20.);
         memory.consumes(&AppEventAction::Mouse(MouseEvent::Move(vec2(15., 15.))));
         memory.begin_frame(0.);
@@ -560,14 +560,14 @@ mod tests {
     fn an_element_is_visible_since_it_was_drawn() {
         let mut memory = UiMemory::new();
         memory.begin_frame(1.);
-        memory.see(UiId(1));
+        memory.see(UiID(1));
         memory.begin_frame(1.5);
-        assert_eq!(memory.see(UiId(1)).visible, 0.5);
+        assert_eq!(memory.see(UiID(1)).visible, 0.5);
         // Not drawn for a frame: visible again from now.
         memory.begin_frame(2.);
         memory.begin_frame(2.5);
-        assert_eq!(memory.visible_time(UiId(1)), 0.);
-        assert_eq!(memory.see(UiId(1)).visible, 0.);
+        assert_eq!(memory.visible_time(UiID(1)), 0.);
+        assert_eq!(memory.see(UiID(1)).visible, 0.);
     }
 
     #[test]
