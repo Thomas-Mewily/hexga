@@ -41,11 +41,27 @@ impl<D: Drawer<Texture = TextureSampled>> DrawableInRect<D> for Texture {
     fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut D) {
         rect.with_texture(self).draw_in(drawer);
     }
+    /// Only the pixels of the part: nothing is cut.
+    fn draw_part_in_rect_in(&self, part: Rect2, rect: Rect2, drawer: &mut D) {
+        rect.with_texture(draw_texture_part(self, part)).draw_in(drawer);
+    }
 }
 impl<D: Drawer<Texture = TextureSampled>, T: ITexture, Q: ITextureRect> DrawableInRect<D> for TextureRegion<T, Q> {
     fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut D) {
         rect.with_texture(self).draw_in(drawer);
     }
+    /// Only the pixels of the part: nothing is cut.
+    fn draw_part_in_rect_in(&self, part: Rect2, rect: Rect2, drawer: &mut D) {
+        rect.with_texture(draw_texture_part(self, part)).draw_in(drawer);
+    }
+}
+
+/// The part `part` of a texture (from `(0, 0)`, the min corner of the rectangle it is drawn on, to `(1, 1)`), as the uv of its
+/// region: the top left corner of the image is the uv `(0, 0)`, at the max `y` of the rectangle.
+fn draw_texture_part(texture: &impl ITexture, part: Rect2) -> DrawTexture<TextureSampled> {
+    let uv = texture.texture_uv();
+    let local = UVRect::new(UV::new(part.pos.x as Gfloat, (1. - part.pos.y - part.size.y) as Gfloat), UV::new(part.size.x as Gfloat, part.size.y as Gfloat));
+    DrawTexture::from_uv(texture.texture_sampled(), UVRect::new(uv.pos + local.pos * uv.size, local.size * uv.size))
 }
 
 /// The texture and the part of it of any [`ITexture`], to stretch it on a shape: for your own types, the textures and the

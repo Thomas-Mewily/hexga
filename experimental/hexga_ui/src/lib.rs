@@ -64,7 +64,7 @@ pub mod prelude {
     pub use hexga_draw::ui::prelude::*;
     pub use super::traits::*;
     pub use super::{
-        UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiID, UiImage, UiInteraction, UiList, UiListed, UiLook,
+        UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiID, UiImage, UiSlice, UiSliceTheme, UiInteraction, UiList, UiListed, UiLook,
         UiMargin, UiOutput, UiPalette, UiProgressBar, UiProgressShape, UiRadio, UiRect, UiScope, UiStyleScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense,
         UiSeparator, UiSeparatorAxis, UiState, UiStyle, UiStrID, UiSwitch, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind,
         UiTextSpan, UiToggled, UiToggleLook, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
@@ -80,6 +80,8 @@ pub mod prelude {
     pub use super::{UiBytes, UiCamera, UiConsole, UiCurveEditor, UiFileDialog, UiFileEntry, UiGradientEditor, UiGraphed, UiHistory, UiLink, UiPathBar, UiMemoryFileSystem, UiFs, UiFileExplorer, UiNode, UiNodeGraph, UiPath, UiTimeline, UiTrack};
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::UiStdFileSystem;
+    #[cfg(feature = "serde")]
+    pub use super::{UiSerdeEditor, UiSerdeFormat, UiSerdeInspector};
 }
 
 pub mod traits {

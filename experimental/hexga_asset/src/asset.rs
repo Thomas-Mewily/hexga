@@ -685,6 +685,20 @@ where
     fn try_auto_save_dyn(&mut self, duration: Duration) -> FileResult {
         self.save_if_unchanged_for(duration)
     }
+
+    fn info_dyn(&self) -> AssetInfo {
+        let asset = self.get();
+        let file_size = asset.path.as_ref().and_then(|path| asset.cursor.metadata(path).ok()).map(|metadata| metadata.len());
+        AssetInfo {
+            type_name: std::any::type_name::<T>(),
+            path: asset.path.clone(),
+            file_size,
+            loaded: asset.loaded,
+            // Without the one of this function.
+            handles: self.strong_count().saturating_sub(1),
+            lifetime: self.lifetime(),
+        }
+    }
 }
 
 impl<T> FileSystemLoadSave<T> for Asset<T>

@@ -857,6 +857,12 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_inspect<T: UiInspect + ?Sized>(&mut self, value: &mut T, name: &str) -> bool {
         value.ui_inspect(self, name)
     }
+    /// The fields of `value` in a tree named `name`, each one with its editor, from its serde serialization
+    /// ([`UiSerdeInspector`]): an edit is applied when the value deserializes with it. Gives `true` when it changed.
+    #[cfg(feature = "serde")]
+    fn ui_serde<T: serde::Serialize + serde::de::DeserializeOwned>(&mut self, value: &mut T, name: &str) -> bool {
+        UiSerdeInspector::new(name).show(self, value)
+    }
     /// A view of another world in the next space of this size, seen by `camera`: dragged, it moves; the wheel zooms at the
     /// cursor. The next elements are drawn in its world until the scope is dropped (a scene, a map, a render target as an
     /// image...).

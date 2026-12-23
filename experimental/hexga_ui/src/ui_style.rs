@@ -80,6 +80,42 @@ impl UiStyle {
     };
     /// [`Self::DEFAULT`] with the light colors.
     pub const LIGHT: Self = Self { color: UiPalette::LIGHT, ..Self::DEFAULT };
+
+    /// Every size multiplied by `coef`: the texts, the elements, the margins, the lines... `0.5` gives a compact ui, like a debug
+    /// menu. The colors and the times are kept.
+    ///
+    /// The pixel font of Hexga is drawn at a whole number of times its line (17 pixels): its texts take the closest one.
+    ///
+    /// ```ignore
+    /// let compact = Draw.ui_style().scaled(0.5);
+    /// let mut ui = Draw.ui_scope_style(compact);
+    /// ```
+    pub fn scaled(&self, coef: float) -> Self {
+        let f = |value: UiFloat| value * coef;
+        let v = |value: UiVec| value.map(f);
+        Self {
+            color: self.color.clone(),
+            text: UiTextStyle { body: f(self.text.body), title: f(self.text.title), caption: f(self.text.caption) },
+            margin: v(self.margin),
+            margin_coef: self.margin_coef,
+            padding: f(self.padding),
+            line: f(self.line),
+            fade_in: self.fade_in,
+            hover_time: self.hover_time,
+            button: UiButtonStyle { size: v(self.button.size), padding: v(self.button.padding), ..self.button },
+            toggle: UiToggleStyle { size: f(self.toggle.size), gap: f(self.toggle.gap), ..self.toggle },
+            switch: UiSwitchStyle { size: v(self.switch.size), ..self.switch },
+            progress_bar: UiProgressBarStyle { size: v(self.progress_bar.size) },
+            scroll: UiScrollStyle { bar: f(self.scroll.bar), ..self.scroll },
+            window: UiWindowStyle { title: f(self.window.title), size: v(self.window.size) },
+            area: UiAreaStyle { handle: f(self.area.handle) },
+            field: UiFieldStyle { size: v(self.field.size), padding: v(self.field.padding), cursor: f(self.field.cursor), ..self.field },
+            slider: UiSliderStyle { size: v(self.slider.size), track: f(self.slider.track), thumb: f(self.slider.thumb) },
+            popup: UiPopupStyle { arrow: f(self.popup.arrow), width: f(self.popup.width), ..self.popup },
+            list: UiListStyle { item: f(self.list.item), indent: f(self.list.indent), ..self.list },
+            plot: UiPlotStyle { size: v(self.plot.size), line: f(self.plot.line) },
+        }
+    }
 }
 impl Default for UiStyle {
     fn default() -> Self {

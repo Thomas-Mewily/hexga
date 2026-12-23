@@ -45,6 +45,10 @@ pub enum ActionEvent {
     Reload,
     /// Hot reload the assets
     HotReload,
+    /// Opens or closes the debug menu of the engine (`DebugMenu` of `hexga_engine`).
+    DebugMenu,
+    /// Takes a screenshot of the next frame, in the diagnostics of the app (`PathDiagnostics::screenshot_dir` of `hexga_io`).
+    Screenshot,
 
     // Todo: SaveAs(Path) ??? should take a path ?
     // GetPath : Get the current item path ? Absolute ? Relative ?

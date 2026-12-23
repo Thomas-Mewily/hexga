@@ -9,12 +9,19 @@ pub struct AppParam {
     pub event_loop: EventLoopParam,
     /// The statistics shown after the title of the window.
     pub diagnostic: DiagnosticParam,
+    /// The debug menu of the engine, opened with `F7` (see [`AppShortcut::debug_menu`]).
+    pub debug_menu: DebugMenuParam,
 }
 
 impl AppParam {
     /// Ex: `AppParam::default().with_diagnostic(DiagnosticParam::NONE)`.
     pub fn with_diagnostic(self, diagnostic: DiagnosticParam) -> Self {
         Self { diagnostic, ..self }
+    }
+
+    /// Ex: `AppParam::default().with_debug_menu(DebugMenuParam::DEBUG.with_open(true))`.
+    pub fn with_debug_menu(self, debug_menu: DebugMenuParam) -> Self {
+        Self { debug_menu, ..self }
     }
 }
 
@@ -208,6 +215,24 @@ impl WithAppShortcut for AppParam {
 
     fn with_redo_shortcut(mut self, redo: Option<KeyShortcut>) -> Self {
         self.event_loop = self.event_loop.with_redo_shortcut(redo);
+        self
+    }
+
+    fn debug_menu_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.debug_menu_shortcut()
+    }
+
+    fn with_debug_menu_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_debug_menu_shortcut(shortcut);
+        self
+    }
+
+    fn screenshot_shortcut(&self) -> Option<KeyShortcut> {
+        self.event_loop.screenshot_shortcut()
+    }
+
+    fn with_screenshot_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.event_loop = self.event_loop.with_screenshot_shortcut(shortcut);
         self
     }
 }

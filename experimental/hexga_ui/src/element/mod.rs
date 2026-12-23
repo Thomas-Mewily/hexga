@@ -13,6 +13,9 @@ pub use text::*;
 mod image;
 pub use image::*;
 
+mod nine_slice;
+pub use nine_slice::*;
+
 mod button;
 pub use button::*;
 
@@ -93,6 +96,11 @@ pub use editors::*;
 
 mod file_dialog;
 pub use file_dialog::*;
+
+#[cfg(feature = "serde")]
+mod serde_inspect;
+#[cfg(feature = "serde")]
+pub use serde_inspect::*;
 
 /// The size of `content` with `padding` on each side, at least `min` (a side of `0` in `min` takes all the remaining space), as a
 /// size of the world.

@@ -29,12 +29,56 @@ pub trait Drawable<D> {
 /// Drawn stretched on a rectangle: a texture, a part of one, or an animation of them.
 pub trait DrawableInRect<D> {
     fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut D);
+
+    /// Only the part `part` of it, stretched on `rect`: `part` goes from `(0, 0)` (the min corner of the rectangle it is drawn
+    /// on) to `(1, 1)` (its max corner). What a [`NineSlice`] draws in each of its cells.
+    ///
+    /// By default, all of it is drawn so that `part` covers `rect`, and the rest is cut by the scissor (to the pixels of `rect`,
+    /// rounded: two parts side by side share their edge). So anything drawn in a rectangle can be cut, ex: what a closure draws.
+    /// A texture only draws its part.
+    fn draw_part_in_rect_in(&self, part: Rect2, rect: Rect2, drawer: &mut D)
+    where
+        D: Drawer,
+    {
+        if part.size.x <= 0. || part.size.y <= 0. {
+            return;
+        }
+        let whole_size = rect.size / part.size;
+        let whole = Rect2::new(rect.pos - part.pos * whole_size, whole_size);
+        // The pixels of `rect` (`y` going down), rounded the same for every part.
+        let viewport = drawer.viewport().rect;
+        let matrix = drawer.matrix();
+        let pixel = |pos: Vec2| {
+            let clip = matrix * vec4(pos.x, pos.y, 0., 1.);
+            let w = if clip.w == 0. { 1. } else { clip.w };
+            let pixel = viewport.pos + viewport.size * vec2((clip.x / w + 1.) / 2., (1. - clip.y / w) / 2.);
+            vec2i(pixel.x.round() as int, pixel.y.round() as int)
+        };
+        let (a, b) = (pixel(rect.min_corner()), pixel(rect.max_corner()));
+        let cut = Rect2i::from_corners(a, b);
+        let scissor = drawer.scissor().intersect_or_empty(cut);
+        if scissor.size.x <= 0 || scissor.size.y <= 0 {
+            return;
+        }
+        drawer.push_scissor(scissor);
+        self.draw_in_rect_in(whole, drawer);
+        drawer.pop_scissor();
+    }
 }
 impl<D, T: DrawableInRect<D> + ?Sized> DrawableInRect<D> for &T {
     fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut D) {
         T::draw_in_rect_in(self, rect, drawer)
     }
+    fn draw_part_in_rect_in(&self, part: Rect2, rect: Rect2, drawer: &mut D)
+    where
+        D: Drawer,
+    {
+        T::draw_part_in_rect_in(self, part, rect, drawer)
+    }
 }
+
+mod nine_slice;
+pub use nine_slice::*;
 
 mod drawer;
 pub use drawer::*;
@@ -62,7 +106,7 @@ mod tests;
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTexture, DrawTextures, DrawTriangle, DrawWith, Textured,
+        DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTexture, DrawTextures, DrawTriangle, DrawWith, NineSlice, Textured,
         Curve, DrawAlong, DrawOn, DrawTextAlong, DrawTextInRect, OutlinePath, Segments, Spread,
         state::style::prelude::*, geometry::typedef::*, geometry::vertex::prelude::*, state::viewport::prelude::*, state::scissor::prelude::*, ui::prelude::*,
     };

@@ -42,6 +42,8 @@ pub(super) fn event_action_zone(action: &AppEventAction) -> (&'static str, Optio
             ActionEvent::Search => "search",
             ActionEvent::Reload => "reload",
             ActionEvent::HotReload => "hot_reload",
+            ActionEvent::DebugMenu => "debug_menu",
+            ActionEvent::Screenshot => "screenshot",
         })),
         AppEventAction::Profiler(profiler) => ("profiler", Some(match profiler {
             ProfilerEvent::Timeline { .. } => "timeline",
@@ -97,6 +99,8 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
         F: AppInit<Self>,
     {
         diagnostics::init_profiler_if_needed();
+        // The shortcuts remapped by the player in the debug menu, over the ones of the app.
+        param.event_loop.shortcut = DebugMenu::init(param.debug_menu, param.event_loop.shortcut);
         let p = param.event_loop.clone();
         let screenshot = Screenshot::from_env();
         if let Some(screenshot) = &screenshot {
@@ -328,6 +332,19 @@ where
             request_exit();
         }
         let engine = diagnostics::FrameGuard::new(diagnostics::ENGINE);
+        // Before the rest: a key remapped in the debug menu is only for it. Its shortcuts (open it, screenshot) are still sent to
+        // the app.
+        if DebugMenu::event(&ev) {
+            if let Ok(mut window) = WINDOW.try_get_mut() {
+                window.request_draw();
+            }
+            return Ok(None);
+        }
+        if matches!(ev, AppEventAction::Action(ActionEvent::DebugMenu | ActionEvent::Screenshot))
+            && let Ok(mut window) = WINDOW.try_get_mut()
+        {
+            window.request_draw();
+        }
         if matches!(ev, AppEventAction::Window(WindowEvent::Resize(_)))
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
@@ -420,7 +437,9 @@ where
             return Ok(());
         }
         let capture = self.screenshot.as_mut().is_some_and(Screenshot::next_frame_is_captured);
-        if capture && let Ok(mut graphics) = GRAPHICS.try_get_mut() {
+        // A screenshot of the debug menu: after the one of the environment, which exits.
+        let user_capture = !capture && DebugMenu::capture_frame();
+        if (capture || user_capture) && let Ok(mut graphics) = GRAPHICS.try_get_mut() {
             graphics.capture_next_frame();
         }
         drop(engine);
@@ -432,6 +451,9 @@ where
             let event = AppEvent::Flow(AppFlow::Draw(dt));
             let send = || if lock_draw { Draw.batch(|_| self.send(event)) } else { self.send(event) };
             let result = if lock_window { CurrentWindow.batch(|_| send()) } else { send() };
+            // The wireframe of the frame of the app, and the debug menu over it. Its button isn't on the screenshots of the
+            // environment (the pictures of the examples).
+            DebugMenu::draw(self.screenshot.is_none());
             // The popups, the tooltip, the toasts: over the frame of the app.
             crate::ui::end_ui_frame();
             result
@@ -457,6 +479,8 @@ where
             screenshot.save(frame.unwrap_or_else(|| Err(EncodeError::custom("the frame was not presented"))));
             request_exit();
         }
+        let frame = if user_capture { GRAPHICS.try_get_mut().ok().and_then(|mut graphics| graphics.take_captured_frame()) } else { None };
+        DebugMenu::end_frame(frame);
         // The frame is over: the presses and releases of `Input` are reset.
         INPUT.get_mut().end_frame();
         self.show_diagnostic();

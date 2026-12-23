@@ -747,6 +747,45 @@ impl<F: Float, const N: usize> ImmediateRenderBuilder<F, N> {
 }
 
 impl ImmediateRenderBuilder {
+    /// Draws the edges of the triangles of the draw calls from the `first` one, over them, with `wire` (the [`Wireframe`]
+    /// effect): to see what a frame draws, ex: the wireframe of the debug menu of `hexga_engine`. Each draw call keeps its
+    /// target, its camera, its viewport and its scissor.
+    ///
+    /// Only their immediate geometry: not their meshes ([`Drawer::draw_mesh`]). Every edge is drawn, the ones between two
+    /// triangles in the same plane too: it shows the triangles drawn.
+    pub fn draw_wireframe_of_calls(&mut self, first: usize, wire: Wireframe) {
+        let count = self.render.draw_call.len();
+        if first >= count {
+            return;
+        }
+        // The shader of the effect and its parameters, put on each draw call.
+        wire.push_in(self);
+        let effect = self.param();
+        self.pop_shader();
+        let (mut vertices, mut indices) = (Vec::new(), Vec::new());
+        for i in first..count {
+            let (range, mut param) = match &self.render.draw_call[i] {
+                DrawCall { geometry: DrawGeometry::Immediate(range), param } if !range.is_empty() => (range.clone(), param.clone()),
+                _ => continue,
+            };
+            vertices.clear();
+            crate::draw::wireframe::wireframe_vertices(self.render.geometry.vertices(), &self.render.geometry.indices()[range.indices.start..range.indices.end], true, &mut vertices);
+            indices.clear();
+            indices.extend(0..vertices.len() as VertexIndex);
+            param.shader = effect.shader.clone_handle();
+            param.shader_params = effect.shader_params;
+            // Each triangle is drawn once (see `wireframe_vertices`): seen from behind too.
+            param.render_state.cull_mode = CullMode::None;
+            let (vertex_start, index_start) = (self.render.geometry.nb_vertex(), self.render.geometry.nb_index());
+            self.render.geometry.geometry_indexed(&vertices, &indices);
+            let geometry = DrawGeometryImmediate { vertices: Range { start: vertex_start, end: self.render.geometry.nb_vertex() }, indices: Range { start: index_start, end: self.render.geometry.nb_index() } };
+            self.render.draw_call.push(DrawCall { geometry: DrawGeometry::Immediate(geometry), param });
+        }
+        // The next geometry starts its own draw call.
+        self.page_batch = None;
+        self.param_changed = true;
+    }
+
     /// The whole gpu texture of the geometry added from `vertex_start` with `textures`, if it can be joined with the geometries of
     /// the other textures of its gpu texture: then its uv are moved in it. See [`Self::set_page_batching`].
     fn page_texture(&mut self, textures: SampledTexturesRef<'_>, vertex_start: usize) -> Option<TextureSampled> {

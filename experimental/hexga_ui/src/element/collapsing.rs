@@ -47,6 +47,14 @@ impl<C> UiCollapsing<C> {
     where
         C: UiElement<D>,
     {
+        self.show_with_header(ui, open).1
+    }
+
+    /// [`Self::show`], with what happened to its header: clicked, double clicked... Ex: to select a node of a tree.
+    pub fn show_with_header<'a, D: UiDrawer>(&self, ui: &'a mut D, open: &mut bool) -> (UiInteraction, Option<UiScope<'a, D>>)
+    where
+        C: UiElement<D>,
+    {
         let style = ui.ui_style();
         let item = style.list.item;
         let header = ui.ui_alloc(UiVec::new(UiFloat::ZERO, item));
@@ -76,7 +84,7 @@ impl<C> UiCollapsing<C> {
         let label_rect = Rect2::new(vec2(rect.pos.x + side, rect.pos.y), vec2((rect.size.x - side).max(0.), rect.size.y));
         draw_content(ui, header.id, label_rect, header.clip, UiAlign::LEFT, &self.label);
         if opened <= 0. {
-            return None;
+            return (interaction, None);
         }
 
         // The content, as high as it was in the previous frame, times how much it is open.
@@ -88,7 +96,7 @@ impl<C> UiCollapsing<C> {
         let indent = if self.indent { ui.ui_world(&style.list.indent) } else { 0. };
         let inner = Rect2::new(vec2(alloc.rect.pos.x + indent, alloc.rect.pos.y), vec2((alloc.rect.size.x - indent).max(0.), alloc.rect.size.y));
         let container = UiContainer::new(content_id, inner, UiAxis::Y, y_up, ui.ui_clip_of(inner, alloc.clip)).with_overflow(true);
-        Some(ui.ui_push_container(container).with_on_end(remember_content_size::<D>))
+        (interaction, Some(ui.ui_push_container(container).with_on_end(remember_content_size::<D>)))
     }
 }
 

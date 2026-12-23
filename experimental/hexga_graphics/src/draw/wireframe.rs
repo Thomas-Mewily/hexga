@@ -105,7 +105,7 @@ where
 ///
 /// A triangle drawn on both sides (a face in 3D) is kept once: the wireframe is drawn without culling, so its lines and its fill
 /// would be drawn twice.
-fn wireframe_vertices(all: &[Vertex], indices: &[VertexIndex], triangles: bool, vertices: &mut Vec<Vertex>) {
+pub(crate) fn wireframe_vertices(all: &[Vertex], indices: &[VertexIndex], triangles: bool, vertices: &mut Vec<Vertex>) {
     let mut seen = HashSet::new();
     let corners: Vec<[Vertex; 3]> = indices
         .chunks_exact(3)

@@ -2059,6 +2059,7 @@ dependencies = [
  "hexga_core",
  "hexga_draw",
  "hexga_easing",
+ "hexga_encoding",
  "hexga_engine",
  "hexga_event",
  "hexga_image",

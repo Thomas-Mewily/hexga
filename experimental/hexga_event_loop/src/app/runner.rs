@@ -167,6 +167,24 @@ impl WithAppShortcut for EventLoopParam {
         self
     }
 
+    fn debug_menu_shortcut(&self) -> Option<KeyShortcut> {
+        self.shortcut.debug_menu_shortcut()
+    }
+
+    fn with_debug_menu_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.shortcut = self.shortcut.with_debug_menu_shortcut(shortcut);
+        self
+    }
+
+    fn screenshot_shortcut(&self) -> Option<KeyShortcut> {
+        self.shortcut.screenshot_shortcut()
+    }
+
+    fn with_screenshot_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.shortcut = self.shortcut.with_screenshot_shortcut(shortcut);
+        self
+    }
+
     fn exit_shortcut(&self) -> Option<KeyShortcut> {
         self.shortcut.exit_shortcut()
     }
@@ -367,6 +385,14 @@ impl HasMut<AppShortcut> for EventLoopParam {
 pub struct AppShortcut {
     /// Default: `Control + Shift + F12`
     pub export_profiler: Option<KeyShortcut>,
+    /// Default: `F7`. Asks for [`ActionEvent::DebugMenu`], even when the app consumes the key: the engine opens or closes its
+    /// debug menu.
+    #[cfg_attr(feature = "serde", serde(default = "AppShortcut::default_debug_menu"))]
+    pub debug_menu: Option<KeyShortcut>,
+    /// Default: `F12` (not with the modifiers of [`Self::export_profiler`]). Asks for [`ActionEvent::Screenshot`], even when the
+    /// app consumes the key: the engine takes a screenshot of the next frame.
+    #[cfg_attr(feature = "serde", serde(default = "AppShortcut::default_screenshot"))]
+    pub screenshot: Option<KeyShortcut>,
     /// Default: `Alt + F4`
     pub exit: Option<KeyShortcut>,
     /// Default: `F5`
@@ -407,6 +433,24 @@ impl WithAppShortcut for AppShortcut {
 
     fn with_export_profiler_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
         self.export_profiler = shortcut;
+        self
+    }
+
+    fn debug_menu_shortcut(&self) -> Option<KeyShortcut> {
+        self.debug_menu
+    }
+
+    fn with_debug_menu_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.debug_menu = shortcut;
+        self
+    }
+
+    fn screenshot_shortcut(&self) -> Option<KeyShortcut> {
+        self.screenshot
+    }
+
+    fn with_screenshot_shortcut(mut self, shortcut: Option<KeyShortcut>) -> Self {
+        self.screenshot = shortcut;
         self
     }
 
@@ -550,6 +594,12 @@ pub trait WithAppShortcut {
     fn export_profiler_shortcut(&self) -> Option<KeyShortcut>;
     fn with_export_profiler_shortcut(self, shortcut: Option<KeyShortcut>) -> Self;
 
+    fn debug_menu_shortcut(&self) -> Option<KeyShortcut>;
+    fn with_debug_menu_shortcut(self, shortcut: Option<KeyShortcut>) -> Self;
+
+    fn screenshot_shortcut(&self) -> Option<KeyShortcut>;
+    fn with_screenshot_shortcut(self, shortcut: Option<KeyShortcut>) -> Self;
+
     fn exit_shortcut(&self) -> Option<KeyShortcut>;
     fn with_exit_shortcut(self, exit: Option<KeyShortcut>) -> Self;
 
@@ -596,10 +646,60 @@ pub trait WithAppShortcut {
     fn with_redo_shortcut(self, redo: Option<KeyShortcut>) -> Self;
 }
 
+/// The shortcuts used by the event loop that runs: see [`AppShortcut::current`].
+static CURRENT_SHORTCUT: std::sync::RwLock<Option<AppShortcut>> = std::sync::RwLock::new(None);
+
+impl AppShortcut {
+    /// The shortcuts used now: the ones of the [`EventLoopParam`] when the app starts, until [`Self::set_current`] changes them
+    /// (ex: remapped by the player, in the debug menu of `hexga_engine`). The default ones before the app starts.
+    pub fn current() -> Self {
+        CURRENT_SHORTCUT.read().ok().and_then(|current| *current).unwrap_or_default()
+    }
+    /// Uses these shortcuts from now on.
+    pub fn set_current(shortcut: Self) {
+        if let Ok(mut current) = CURRENT_SHORTCUT.write() {
+            *current = Some(shortcut);
+        }
+    }
+
+    /// The name of each action and its shortcut: to show them, and to change them.
+    pub fn actions_mut(&mut self) -> [(&'static str, &mut Option<KeyShortcut>); 18] {
+        [
+            ("Debug menu", &mut self.debug_menu),
+            ("Screenshot", &mut self.screenshot),
+            ("Export the profiler", &mut self.export_profiler),
+            ("Fullscreen", &mut self.fullscreen),
+            ("Exit", &mut self.exit),
+            ("Reload", &mut self.reload),
+            ("Hot reload", &mut self.hot_reload),
+            ("Copy", &mut self.copy),
+            ("Paste", &mut self.paste),
+            ("Cut", &mut self.cut),
+            ("Undo", &mut self.undo),
+            ("Redo", &mut self.redo),
+            ("New", &mut self.new),
+            ("Open", &mut self.open),
+            ("Save", &mut self.save),
+            ("Save as", &mut self.save_as),
+            ("Print", &mut self.print),
+            ("Search", &mut self.search),
+        ]
+    }
+
+    fn default_debug_menu() -> Option<KeyShortcut> {
+        Some(KeyShortcut::DEBUG_MENU)
+    }
+    fn default_screenshot() -> Option<KeyShortcut> {
+        Some(KeyShortcut::SCREENSHOT)
+    }
+}
+
 impl Default for AppShortcut {
     fn default() -> Self {
         Self {
             export_profiler: Some(KeyShortcut::EXPORT_PROFILER),
+            debug_menu: Self::default_debug_menu(),
+            screenshot: Self::default_screenshot(),
             exit: Some(KeyShortcut::EXIT),
             reload: Some(KeyShortcut::RELOAD),
             hot_reload: Some(KeyShortcut::HOT_RELOAD),
@@ -656,6 +756,7 @@ where
         F: FnOnce(AppProxy<CustomEvent>) -> Self,
     {
         crate::app::init_if_needed();
+        AppShortcut::set_current(param.shortcut);
 
         // Hot reload: connects to `dx serve --hotpatch` (see `how_to_hot_reload_code.md` in hexga_engine).
         #[cfg(all(feature = "hot_reload", not(target_arch = "wasm32")))]
@@ -787,13 +888,22 @@ where
                     k.modifiers = self.state.key_modifiers;
                     // Before the app: always available, even when the app consumes the key (the async `main` of the
                     // engine keeps them all).
-                    if k.is_down() && k.is_not_repeated() && self.param.shortcut.export_profiler.is_requested_in(&*k) {
+                    let shortcut = AppShortcut::current();
+                    let export_profiler = shortcut.export_profiler.is_requested_in(&*k);
+                    if k.is_down() && k.is_not_repeated() && export_profiler {
                         for export in ProfilerEvent::ALL {
                             let _ = self.send_event(AppEventAction::Profiler(export));
                         }
                     }
-                    if k.is_down() && k.is_not_repeated() && self.param.shortcut.fullscreen.is_requested_in(&*k) {
+                    if k.is_down() && k.is_not_repeated() && shortcut.fullscreen.is_requested_in(&*k) {
                         let _ = self.send_event(AppEventAction::Window(WindowEvent::ToggleFullScreen));
+                    }
+                    if k.is_down() && k.is_not_repeated() && shortcut.debug_menu.is_requested_in(&*k) {
+                        let _ = self.send_event(AppEventAction::Action(ActionEvent::DebugMenu));
+                    }
+                    // `F12` also matches `Control + Shift + F12`: the export of the profiler takes priority.
+                    if k.is_down() && k.is_not_repeated() && !export_profiler && shortcut.screenshot.is_requested_in(&*k) {
+                        let _ = self.send_event(AppEventAction::Action(ActionEvent::Screenshot));
                     }
                 }
                 _ => {}
@@ -811,48 +921,48 @@ where
                 }
                 AppEventAction::Key(k) => {
                     if k.is_down() && k.is_not_repeated() {
-                        if self.param.shortcut.exit.is_requested_in(&k) {
+                        if AppShortcut::current().exit.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Window(WindowEvent::Close));
                         }
-                        if self.param.shortcut.copy.is_requested_in(&k) {
+                        if AppShortcut::current().copy.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Copy));
                         }
-                        if self.param.shortcut.paste.is_requested_in(&k)
+                        if AppShortcut::current().paste.is_requested_in(&k)
                             && let Some(txt) = self.state.get_clipboard()
                         {
                             let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Paste(txt)));
                         }
-                        if self.param.shortcut.cut.is_requested_in(&k) {
+                        if AppShortcut::current().cut.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Cut));
                         }
                         // `F5` also matches `Control + F5`: Hot Reload takes priority.
-                        if self.param.shortcut.hot_reload.is_requested_in(&k) {
+                        if AppShortcut::current().hot_reload.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::HotReload));
-                        } else if self.param.shortcut.reload.is_requested_in(&k) {
+                        } else if AppShortcut::current().reload.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Reload));
                         }
-                        if self.param.shortcut.open.is_requested_in(&k) {
+                        if AppShortcut::current().open.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Open));
                         }
                         // `Control + S` also matches `Control + Shift + S`: Save As takes priority.
-                        if self.param.shortcut.save_as.is_requested_in(&k) {
+                        if AppShortcut::current().save_as.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::SaveAs));
-                        } else if self.param.shortcut.save.is_requested_in(&k) {
+                        } else if AppShortcut::current().save.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Save));
                         }
-                        if self.param.shortcut.new.is_requested_in(&k) {
+                        if AppShortcut::current().new.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::New));
                         }
-                        if self.param.shortcut.print.is_requested_in(&k) {
+                        if AppShortcut::current().print.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Print));
                         }
-                        if self.param.shortcut.search.is_requested_in(&k) {
+                        if AppShortcut::current().search.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Search));
                         }
-                        if self.param.shortcut.undo.is_requested_in(&k) {
+                        if AppShortcut::current().undo.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Undo));
                         }
-                        if self.param.shortcut.redo.is_requested_in(&k) {
+                        if AppShortcut::current().redo.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Action(ActionEvent::Redo));
                         }
                     }

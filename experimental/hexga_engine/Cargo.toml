@@ -123,6 +123,10 @@ name = "custom_cursor"
 path = "examples/basic/custom_cursor.rs"
 
 [[example]]
+name = "debug_menu"
+path = "examples/basic/debug_menu.rs"
+
+[[example]]
 name = "draw_state"
 path = "examples/draw_stack/draw_state.rs"
 

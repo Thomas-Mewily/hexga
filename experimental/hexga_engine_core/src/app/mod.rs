@@ -3,6 +3,9 @@ use super::*;
 mod diagnostics;
 pub use diagnostics::*;
 
+mod debug_menu;
+pub use debug_menu::*;
+
 mod param;
 pub use param::*;
 

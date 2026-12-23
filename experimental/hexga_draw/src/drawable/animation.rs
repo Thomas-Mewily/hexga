@@ -28,4 +28,11 @@ where
             None => DrawWith::new(Color::MAGENTA, rect).draw_in(drawer),
         }
     }
+    /// The part of the current frame: a texture is not cut.
+    fn draw_part_in_rect_in(&self, part: Rect2, rect: Rect2, drawer: &mut D) {
+        match self.value() {
+            Some(frame) => frame.draw_part_in_rect_in(part, rect, drawer),
+            None => DrawWith::new(Color::MAGENTA, rect).draw_in(drawer),
+        }
+    }
 }

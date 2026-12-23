@@ -34,6 +34,11 @@ impl TexturePage {
         self.raw.gpu_bytes()
     }
 
+    /// The whole page, to draw it (ex: in a debug menu). It doesn't add a page to the [`TexturePacker`].
+    pub fn texture(&self) -> Texture {
+        Texture::whole_gpu_texture(&self.raw)
+    }
+
     /// Its pixels, read back from the gpu (it waits for the gpu, so never in a browser): only for the 8 bits formats (see
     /// [`Image::try_from`]).
     pub fn to_image(&self) -> EncodeResult<Image> {

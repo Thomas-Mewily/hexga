@@ -15,6 +15,8 @@ where
     pub(crate) cursor: CurrentWorkingDirectory,
     /// `None`: the one of its type (see [`GetAutoResolve`]).
     pub(crate) auto_resolve: Option<bool>,
+    /// When it was loaded (or made), since the launch of the app: see [`AssetInfo::loaded`].
+    pub(crate) loaded: Time,
 }
 
 impl<T> Hash for AssetValue<T>
@@ -88,6 +90,7 @@ where
             value: Some(value),
             cursor: fs,
             auto_resolve: None,
+            loaded: Time::since_launch(),
         }
     }
 

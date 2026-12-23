@@ -61,7 +61,7 @@ pub use asset_value::*;
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{File, 
-        AssetLifetime,
+        AssetInfo, AssetLifetime,
         Asset, Portion, ByReference, ByValue, /* AssetCow, */ AssetsOfType, Assets,
         embbed_dir, embbed_file, map_on_dir, map_on_file, on_wasm, wasm_embbed_dir, wasm_embbed_file,
     };

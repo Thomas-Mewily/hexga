@@ -435,6 +435,70 @@ struct FrameCounter {
     last_draw: DrawStats,
     /// The most of each count of the frames of the current second.
     second_draw: DrawStats,
+    /// The times of the current frame, summed like `sums`.
+    frame: Option<FrameStats>,
+    /// The times of the last frames: see [`FrameHistory::get`].
+    history: Option<FrameHistory>,
+}
+
+/// The number of frames in a [`FrameHistory`]: 4 seconds at 60 frames per second.
+pub const FRAME_HISTORY: usize = 240;
+
+/// Where the time of one frame went: see [`FrameHistory`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FrameTimes {
+    /// The time of the app to draw.
+    pub draw: Duration,
+    /// The time of the app to update: all its updates since the previous frame.
+    pub update: Duration,
+    /// The time of the app to handle the other events.
+    pub event: Duration,
+    /// The time of the engine itself, without the wait for the screen.
+    pub engine: Duration,
+    /// From the previous frame to this one, waits included: `0` when unknown (after a pause, or when the app only draws from
+    /// time to time).
+    pub interval: Duration,
+}
+impl FrameTimes {
+    /// The work of the frame: [`Self::draw`], [`Self::update`], [`Self::event`] and [`Self::engine`], without the waits.
+    pub fn total(&self) -> Duration {
+        self.draw + self.update + self.event + self.engine
+    }
+}
+
+/// The times of the last [`FRAME_HISTORY`] frames, to show them like a timeline: see [`Self::get`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameHistory {
+    frames: [FrameTimes; FRAME_HISTORY],
+    len: usize,
+    /// Where the next frame goes.
+    next: usize,
+}
+impl FrameHistory {
+    fn new() -> Self {
+        Self { frames: [FrameTimes::default(); FRAME_HISTORY], len: 0, next: 0 }
+    }
+    fn push(&mut self, frame: FrameTimes) {
+        self.frames[self.next] = frame;
+        self.next = (self.next + 1) % FRAME_HISTORY;
+        self.len = Ord::min(self.len + 1, FRAME_HISTORY);
+    }
+    /// The last frames drawn, without the current one: empty before the second one.
+    pub fn get() -> Self {
+        FRAME_COUNTER.try_get_mut().ok().and_then(|counter| counter.history).unwrap_or_else(Self::new)
+    }
+    /// The number of frames.
+    pub fn len(&self) -> usize {
+        self.len
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+    /// The frames, the oldest one first.
+    pub fn iter(&self) -> impl Iterator<Item = &FrameTimes> + Clone {
+        let start = (self.next + FRAME_HISTORY - self.len) % FRAME_HISTORY;
+        (0..self.len).map(move |i| &self.frames[(start + i) % FRAME_HISTORY])
+    }
 }
 
 /// What the memory and the gpu counted at one moment: see [`FrameStats::memory`].
@@ -477,7 +541,7 @@ impl AllocationCounts {
 }
 
 impl FrameCounter {
-    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0, total_frames: 0, second_counts: None, last_draw: DrawStats::ZERO, second_draw: DrawStats::ZERO };
+    const NEW: Self = Self { second_begin: None, sums: None, last: None, draw_begin: None, draw_end: None, draw_requested: None, intervals: 0, total_frames: 0, second_counts: None, last_draw: DrawStats::ZERO, second_draw: DrawStats::ZERO, frame: None, history: None };
 
     fn draw_begins(&mut self, now: Time) {
         if self.total_frames == 0 {
@@ -487,12 +551,19 @@ impl FrameCounter {
         self.total_frames += 1;
         let begin = self.draw_begin.replace(now);
         let end = self.draw_end.take();
+        let mut frame_interval = Duration::default();
         if let (Some(begin), Some(requested)) = (begin, self.draw_requested.take())
             && let Some(interval) = Self::interval(begin, end.unwrap_or(begin), requested, now)
         {
             let sums = self.sums.get_or_insert_default();
             sums.interval = sums.interval + interval;
             self.intervals += 1;
+            frame_interval = interval;
+        }
+        // The previous frame is over: with the time from it to this one.
+        if let Some(frame) = self.frame.take() {
+            let times = FrameTimes { draw: frame.draw, update: frame.update, event: frame.event, engine: frame.engine, interval: frame_interval };
+            self.history.get_or_insert_with(FrameHistory::new).push(times);
         }
     }
 
@@ -541,6 +612,7 @@ impl FrameCounter {
             self.second_begin = Some(now);
         }
         record(self.sums.get_or_insert_default(), duration);
+        record(self.frame.get_or_insert_default(), duration);
     }
 }
 
@@ -823,3 +895,21 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+
+    #[test]
+    fn the_history_keeps_the_last_frames_oldest_first() {
+        let mut history = FrameHistory::new();
+        let frame = |ms: float| FrameTimes { draw: Duration::from_secs(ms / 1000.), ..Default::default() };
+        for i in 0..FRAME_HISTORY + 2 {
+            history.push(frame(i as float));
+        }
+        assert_eq!(history.len(), FRAME_HISTORY);
+        let draws: Vec<_> = history.iter().map(|frame| (frame.draw.secs() * 1000.).round() as usize).collect();
+        assert_eq!(draws[0], 2);
+        assert_eq!(*draws.last().unwrap(), FRAME_HISTORY + 1);
+    }
+}

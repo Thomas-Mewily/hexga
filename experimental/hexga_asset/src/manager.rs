@@ -17,6 +17,42 @@ pub(crate) static ASSET: SingletonLazyRw<AssetsManager> = SingletonLazyRw::defau
 pub(crate) trait AssetDyn {
     fn try_hot_reload_dyn(&mut self) -> Result<(), FileError>;
     fn try_auto_save_dyn(&mut self, duration: Duration) -> FileResult;
+    fn info_dyn(&self) -> AssetInfo;
+}
+
+/// What a loaded asset is: its type, its file, when it was loaded... See [`Assets::infos`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct AssetInfo {
+    /// The name of its type, with its path: `hexga_graphics::texture::Texture` (see [`Self::short_type_name`]).
+    pub type_name: &'static str,
+    /// Its file, relative to the current directory of its file system. `None` for a value without a file.
+    pub path: Option<PathBuf>,
+    /// The size of its file in bytes, when the file system knows it.
+    pub file_size: Option<u64>,
+    /// When it was loaded (or made), since the launch of the app.
+    pub loaded: Time,
+    /// The handles to it, the one of the manager included when it keeps it loaded ([`AssetLifetime::Persistent`]).
+    pub handles: usize,
+    pub lifetime: AssetLifetime,
+}
+impl AssetInfo {
+    /// The name of its type without the paths: `Texture`, `Vec<u8>`, `Animation<Texture>`...
+    pub fn short_type_name(&self) -> String {
+        let mut short = String::with_capacity(self.type_name.len());
+        let mut word = String::new();
+        for c in self.type_name.chars().chain(std::iter::once(' ')) {
+            if c.is_alphanumeric() || c == '_' || c == ':' {
+                word.push(c);
+            } else {
+                short.push_str(word.rsplit("::").next().unwrap_or(&word));
+                word.clear();
+                if c != ' ' || !short.is_empty() {
+                    short.push(c);
+                }
+            }
+        }
+        short.trim_end().to_string()
+    }
 }
 
 /// Loaded assets of one type, and their auto save duration.
@@ -650,6 +686,14 @@ impl Assets {
     {
         AssetsOfType::new_in(fs)
     }
+
+    /// What each loaded asset of every type is: its type, its file, its size, when it was loaded... To show them, ex: in the
+    /// debug menu of `hexga_engine`.
+    pub fn infos(&self) -> Vec<AssetInfo> {
+        // The handles are taken under the global lock, then read without it (see the lock order of `ASSET`).
+        let loaded = ASSET.get().loaded_dyn();
+        loaded.iter().flat_map(|(_, assets)| assets.iter().map(|asset| asset.info_dyn())).collect()
+    }
 }
 
 impl HotReload for Assets {
@@ -703,5 +747,18 @@ impl SetAutoResolve for Assets {
     /// For the asset types and the files that don't define it. `None`: [`RESOLVE`].
     fn set_auto_resolve(&mut self, resolve: Option<bool>) {
         ASSET.get_mut().auto_resolve = resolve.unwrap_or(RESOLVE);
+    }
+}
+
+#[cfg(test)]
+mod info_tests {
+    use super::*;
+
+    #[test]
+    fn the_short_type_name_has_no_path() {
+        let info = |type_name| AssetInfo { type_name, path: None, file_size: None, loaded: Time::from_secs(0.), handles: 0, lifetime: AssetLifetime::Persistent };
+        assert_eq!(info("hexga_graphics::texture::Texture").short_type_name(), "Texture");
+        assert_eq!(info("alloc::vec::Vec<u8>").short_type_name(), "Vec<u8>");
+        assert_eq!(info("hexga_animation::Animation<hexga_graphics::texture::Texture, hexga::P>").short_type_name(), "Animation<Texture, P>");
     }
 }

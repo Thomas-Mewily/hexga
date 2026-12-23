@@ -121,6 +121,16 @@ impl Graphics {
         Ok(image)
     }
 
+    /// The number of draw calls of the frame so far: where [`Self::draw_wireframe_since`] starts.
+    pub fn draw_call_count(&self) -> usize {
+        self.immediate.render.draw_call.len()
+    }
+    /// Draws the edges of the triangles drawn since the draw call `first` (see [`Self::draw_call_count`]), over them: the
+    /// wireframe of the frame (see [`ImmediateRenderBuilder::draw_wireframe_of_calls`]).
+    pub fn draw_wireframe_since(&mut self, first: usize, wire: Wireframe) {
+        self.immediate.draw_wireframe_of_calls(first, wire);
+    }
+
     /// Starts a frame drawn on `surface`: the viewport and the scissor cover the whole surface.
     pub fn begin_draw(&mut self, surface: &GpuSurfaceConfigured<'_>) {
         self.immediate.clear();

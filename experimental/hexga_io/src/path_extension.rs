@@ -57,6 +57,7 @@ impl PathCommon for PathBuf {
 ///         alloc/
 ///         file_system/
 ///         texture_packer/
+///         screenshots/        the screenshots of the run, named after when they were taken
 ///         profiler_1/         the next export of the same run
 /// ```
 ///
@@ -91,6 +92,9 @@ pub trait PathDiagnostics {
 
     /// `diagnostics/<launch>/texture_packer`: the exports of the textures on the gpu, and how they are packed.
     fn texture_packer_dir() -> &'static Path;
+
+    /// `diagnostics/<launch>/screenshots`: the screenshots taken while the app runs (`F12` in `hexga_engine`).
+    fn screenshot_dir() -> &'static Path;
 }
 
 /// A directory of [`PathDiagnostics::run_dir`], computed once.
@@ -136,6 +140,34 @@ impl PathDiagnostics for Path {
 
     fn texture_packer_dir() -> &'static Path {
         run_subdir!("texture_packer")
+    }
+
+    fn screenshot_dir() -> &'static Path {
+        run_subdir!("screenshots")
+    }
+}
+
+/// Where the configuration of the user is kept, relative to the app (to its current directory): what the user chose, kept
+/// between the runs, unlike the [`PathDiagnostics`].
+///
+/// ```text
+/// config/
+///     shortcut.ron    the keys of the shortcuts (`AppShortcut` of `hexga_event_loop`), remapped in the debug menu of `hexga_engine`
+/// ```
+///
+/// Implemented for [`Path`]: `Path::config_dir()`.
+pub trait PathConfig {
+    /// `config`: the configuration of the user.
+    fn config_dir() -> &'static Path;
+    /// `config/shortcut.ron`: the keys of the shortcuts.
+    fn shortcut_path() -> &'static Path;
+}
+impl PathConfig for Path {
+    fn config_dir() -> &'static Path {
+        Path::new("config")
+    }
+    fn shortcut_path() -> &'static Path {
+        Path::new("config/shortcut.ron")
     }
 }
 
