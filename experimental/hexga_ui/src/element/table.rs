@@ -129,6 +129,7 @@ impl<'a> UiTable<'a> {
                 let handle = Rect2::new(vec2(x + shares[column] * width - text_size * 0.2, header.pos.y), vec2(text_size * 0.4, row_height));
                 let handle_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint(&("resize", column))), outer: handle, rect: handle, clip: ui.ui_clip_of(handle, alloc.clip), align: None };
                 let interaction = ui.ui_interact(&handle_alloc, UiSense::BLOCK);
+                ui.ui_cursor_over(&interaction, UiCursor::ColResize);
                 if interaction.is_down()
                     && let Some(cursor) = cursor
                 {

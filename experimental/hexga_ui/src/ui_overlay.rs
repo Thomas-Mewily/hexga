@@ -202,17 +202,14 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
             root.ui_paint(|theme, painter, style| theme.focus(painter, style, rect));
         }
 
-        // What is dragged follows the cursor.
-        let (drag, input) = root.with_ui(|ui| (ui.memory.drag, ui.memory.input));
-        if let (Some(drag), Some(cursor)) = (drag, input.cursor)
+        // What is dragged follows the cursor: unless the caller drew it there.
+        let (drag, ghost_drawn, frame) = root.with_ui(|ui| (ui.memory.drag, ui.memory.drops.ghost_drawn, ui.memory.frame));
+        if let Some(drag) = drag
             && drag.moved
+            && ghost_drawn != Some(frame)
         {
-            let rect = Rect2::new(cursor - drag.grab, drag.size);
-            root.ui_paint(|_, painter, style| {
-                painter.paint_rect(rect, style.color.accent.faded(0.25));
-                let line = painter.paint_world(style.line);
-                painter.paint_outline(rect, line, style.color.accent.faded(0.8));
-            });
+            let rect = drag.rect();
+            root.ui_paint(|theme, painter, style| theme.drag_ghost(painter, style, rect, false));
         }
 
         // The popup.

@@ -70,6 +70,14 @@ impl Native {
         platform::download_dir()
     }
 
+    /// The language of the user and its region: a tag like `fr-FR`, `en-US` or `de-CH`. `None` if the platform doesn't say.
+    ///
+    /// From the settings of the system on Windows and macOS, else from the variables `LC_ALL`, `LC_MESSAGES` or `LANG`
+    /// (`fr_FR.UTF-8` is `fr-FR`), and from the browser on the web.
+    pub fn locale(self) -> Option<String> {
+        platform::locale()
+    }
+
     /// Where to save a file named `name` in the download folder of the user, without asking: there, or with an increment if
     /// a file already has this name (`scores_1.txt`...). Write it with [`SaveTarget::write`] or [`SaveTarget::save`].
     ///

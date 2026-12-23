@@ -557,27 +557,273 @@ impl<D: UiDrawer> UiElement<D> for UiMouse<'_> {
     }
 }
 
+/// The keys of a [`UiVirtualKeyboard`], in [`UiKeyboardAllowFlags`]: all of them but [`Self::Emoji`] by default. Backspace and
+/// Enter are always there.
+///
+/// ```ignore
+/// // A code: only the digits.
+/// ui.ui_add(UiVirtualKeyboard::new().with_allow(UiKeyboardAllow::Number));
+/// // A name: the letters, with their capitals and their accents, and the space bar.
+/// ui.ui_add(UiVirtualKeyboard::new().with_allow(UiKeyboardAllow::Letter | UiKeyboardAllow::Shift | UiKeyboardAllow::Accent | UiKeyboardAllow::Space));
+/// ```
+#[bit_index(default = !Self::Emoji)]
+#[repr(u8)]
+#[serde(rename_all = "snake_case")]
+pub enum UiKeyboardAllow {
+    /// The row of the digits, on top: `1234567890`.
+    Number,
+    /// The letters, in the order of the [`UiKeyboardLayout`].
+    Letter,
+    /// The key Shift: the next letter is a capital one (also with an accent).
+    Shift,
+    /// A page of punctuation and of symbols: `.,;:!?'"-_()[]{}<>@#+*/=%&$€\|`.
+    Punctuation,
+    /// A page of letters with an accent: `éèêëàâäæçñùûü...`.
+    Accent,
+    /// A page of emojis, typed as they are. Not by default: the font of Hexga has no emojis, its keys would show its fallback
+    /// char. For a font that has them.
+    Emoji,
+    /// The space bar.
+    Space,
+}
+
+/// The order of the letters of a [`UiVirtualKeyboard`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum UiKeyboardLayout {
+    /// The one of the user, from the language and the region of the system ([`UiDrawer::ui_keyboard_layout`]): AZERTY in
+    /// France, QWERTZ in Germany... QWERTY when the drawer doesn't know them.
+    #[default]
+    System,
+    /// `qwertyuiop`: English, and most of the languages.
+    Qwerty,
+    /// `azertyuiop`: France and Belgium.
+    Azerty,
+    /// `qwertzuiop`: Germany, Austria, Switzerland, and Central Europe.
+    Qwertz,
+}
+impl UiKeyboardLayout {
+    /// The layout used where `locale` is spoken: a tag with a language and a region, like `fr-FR`, `de-CH`, or `fr_BE.UTF-8`
+    /// (the variable `LANG`). The region comes first: French in Switzerland is QWERTZ, in Canada QWERTY. [`Self::Qwerty`] when
+    /// it doesn't know it.
+    pub fn from_locale(locale: &str) -> Self {
+        let mut parts = locale.split(['-', '_', '.', '@']);
+        let language = parts.next().unwrap_or_default();
+        // After the language: maybe a script (`Latn`), then the region in 2 letters (`CH`).
+        let region = parts.find(|part| part.len() == 2).unwrap_or_default();
+        let is = |part: &str, names: &[&str]| names.iter().any(|name| part.eq_ignore_ascii_case(name));
+        if is(region, &["CH", "LI", "LU"]) {
+            Self::Qwertz
+        } else if is(region, &["FR", "BE", "MC"]) {
+            Self::Azerty
+        } else if is(region, &["CA"]) {
+            Self::Qwerty
+        } else if is(language, &["fr", "br"]) {
+            Self::Azerty
+        } else if is(language, &["de", "cs", "sk", "hu", "sl", "hr", "bs", "sr", "sq", "lb", "rm"]) {
+            Self::Qwertz
+        } else {
+            Self::Qwerty
+        }
+    }
+    /// The 3 rows of letters. [`Self::System`] is QWERTY here: the keyboard asks the drawer what it is.
+    pub const fn letters(self) -> [&'static str; 3] {
+        match self {
+            Self::System | Self::Qwerty => ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+            Self::Azerty => ["azertyuiop", "qsdfghjklm", "wxcvbn"],
+            Self::Qwertz => ["qwertzuiop", "asdfghjkl", "yxcvbnm"],
+        }
+    }
+}
+
+/// The keys shown in the 3 rows of letters of a [`UiVirtualKeyboard`]: one page at a time, a key of the last row shows another
+/// one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum KeyboardPage {
+    Letters,
+    Punctuation,
+    Accents,
+    Emojis,
+}
+impl KeyboardPage {
+    const ALL: [Self; 4] = [Self::Letters, Self::Punctuation, Self::Accents, Self::Emojis];
+
+    fn is_allowed(self, allow: UiKeyboardAllowFlags) -> bool {
+        match self {
+            Self::Letters => allow.is_letter(),
+            Self::Punctuation => allow.is_punctuation(),
+            Self::Accents => allow.is_accent(),
+            Self::Emojis => allow.is_emoji(),
+        }
+    }
+    /// The one saved at `index`, else the first one allowed. `None`: no page, only the digits and the last row.
+    fn saved(index: Option<float>, allow: UiKeyboardAllowFlags) -> Option<Self> {
+        let saved = index.and_then(|index| Self::ALL.get(index as usize).copied());
+        saved.filter(|page| page.is_allowed(allow)).or_else(|| Self::ALL.into_iter().find(|page| page.is_allowed(allow)))
+    }
+    fn rows(self, layout: UiKeyboardLayout) -> [&'static str; 3] {
+        match self {
+            Self::Letters => layout.letters(),
+            Self::Punctuation => [".,;:!?'\"-_", "()[]{}<>@#", "+*/=%&$€\\|"],
+            Self::Accents => ["éèêëàâäæçñ", "ùûüúôöóœøå", "îïíìòõãÿß"],
+            Self::Emojis => ["😀😂😍😎😢😡👍👎👏🙏", "\u{2764}🔥⭐🎉✅❌💯🤔😴🤖", "🐱🐶🍕🍺⚽🎮🚀🌈\u{2600}🌙"],
+        }
+    }
+    /// On the key that shows it.
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Letters => "abc",
+            Self::Punctuation => "?!#",
+            Self::Accents => "àé",
+            Self::Emojis => ":)",
+        }
+    }
+    /// Shift changes its keys: they have capitals.
+    const fn has_case(self) -> bool {
+        matches!(self, Self::Letters | Self::Accents)
+    }
+}
+
+/// What a key of a [`UiVirtualKeyboard`] does.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum KeyboardKey {
+    Char(char),
+    Shift,
+    Page(KeyboardPage),
+    Space,
+    Backspace,
+    Enter,
+}
+impl KeyboardKey {
+    /// The char it types: its capital with Shift (if it is only one char: `ß` stays `ß`).
+    fn char(self, shift: bool) -> Option<char> {
+        let Self::Char(c) = self else { return None };
+        let mut upper = c.to_uppercase();
+        Some(match (shift, upper.next(), upper.next()) {
+            (true, Some(upper), None) => upper,
+            _ => c,
+        })
+    }
+}
+
+/// A frame of a [`UiVirtualKeyboard`]: its keys are drawn one by one.
+struct KeyboardFrame {
+    id: UiID,
+    clip: Rect2i,
+    shift: bool,
+    /// Chosen by a click on a key of a page: shown at the next frame.
+    next_page: Option<KeyboardPage>,
+    typed: Option<UiKeyPress>,
+    /// The number of the next key: its id.
+    count: u32,
+}
+impl KeyboardFrame {
+    /// A row of keys that type `chars`, centered, as wide as the keys of a row of 10.
+    fn chars<D: UiDrawer>(&mut self, ui: &mut D, row: Rect2, chars: &str) {
+        let count = chars.chars().count();
+        let width = row.size.x / (count as float).max(10.);
+        let offset = (row.size.x - width * count as float) / 2.;
+        for (i, c) in chars.chars().enumerate() {
+            self.key(ui, Rect2::new(vec2(row.pos.x + offset + width * i as float, row.pos.y), vec2(width, row.size.y)), KeyboardKey::Char(c));
+        }
+    }
+    fn key<D: UiDrawer>(&mut self, ui: &mut D, rect: Rect2, key: KeyboardKey) {
+        let text_size = rect.size.y.abs() * 0.7;
+        let rect = rect.crop_margin_intersect(Vec2::splat(rect.size.y.abs() * 0.05));
+        let alloc = UiAlloc { id: self.id.child(self.count), outer: rect, rect, clip: ui.ui_clip_of(rect, self.clip), align: None };
+        self.count += 1;
+        let interaction = ui.ui_interact(&alloc, UiSense::KEY);
+        let mut buffer = [0; 4];
+        let text: &str = match key.char(self.shift) {
+            Some(c) => c.encode_utf8(&mut buffer),
+            None => match key {
+                KeyboardKey::Page(page) => page.label(),
+                KeyboardKey::Shift => "Shift",
+                KeyboardKey::Space => "Space",
+                KeyboardKey::Backspace => "Back",
+                _ => "Enter",
+            },
+        };
+        if interaction.is_clicked() {
+            let press = match key {
+                KeyboardKey::Char(_) => Some(UiKeyPress::text(text)),
+                KeyboardKey::Space => Some(UiKeyPress::text(" ")),
+                KeyboardKey::Backspace => Some(UiKeyPress::key(KeyCode::Backspace)),
+                KeyboardKey::Enter => Some(UiKeyPress::key(KeyCode::Enter)),
+                KeyboardKey::Shift => {
+                    self.shift = !self.shift;
+                    None
+                }
+                KeyboardKey::Page(page) => {
+                    self.next_page = Some(page);
+                    None
+                }
+            };
+            if let Some(press) = press {
+                // Shift is for the next letter only.
+                if matches!(key, KeyboardKey::Char(_)) {
+                    self.shift = false;
+                }
+                ui.with_ui(|ui| ui.memory.type_key(press.clone()));
+                self.typed = Some(press);
+            }
+        }
+        if alloc.is_visible() {
+            let mut look = interaction.look;
+            look.active |= key == KeyboardKey::Shift && self.shift;
+            let y_up = ui.ui_current().y_up;
+            let width = ui.text_size(text, text_size).x;
+            let pos = vec2(rect.center().x - width / 2., text_top(&*ui, rect.center().y, text_size, y_up));
+            let mut clip = ui.ui_clip(alloc.clip);
+            clip.ui_paint(|theme, painter, style| {
+                theme.button(painter, style, &look, rect);
+                theme.text(painter, style, &look, UiTextKind::Body, text, pos, text_size);
+            });
+        }
+    }
+}
+
 /// A keyboard on the screen, to type with the mouse, a finger or a gamepad. Its keys type in the text input focused last (they
 /// don't take the focus), and are given back.
+///
+/// Its keys are the ones of its [`UiKeyboardAllowFlags`]: the digits, the letters, Shift, the space bar, and the keys that show
+/// the pages of punctuation and of accents instead of the letters by default (and of emojis, if allowed). Its letters are in
+/// the order of its [`UiKeyboardLayout`]: the one of the system by default.
 ///
 /// ```ignore
 /// ui.ui_text_input(&mut name);
 /// ui.ui_add(UiVirtualKeyboard::new());
+/// // A code, with the digits only.
+/// ui.ui_add(UiVirtualKeyboard::new().with_allow(UiKeyboardAllow::Number));
+/// ui.ui_add(UiVirtualKeyboard::new().with_layout(UiKeyboardLayout::Azerty));
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UiVirtualKeyboard {
-    /// `None`: all the width, 5 rows of keys.
+    /// `None`: all the width, and a row of keys as high as a button.
     pub size: Option<UiVec>,
+    pub allow: UiKeyboardAllowFlags,
+    pub layout: UiKeyboardLayout,
 }
 impl UiVirtualKeyboard {
     pub const fn new() -> Self {
-        Self { size: None }
+        Self { size: None, allow: UiKeyboardAllowFlags::DEFAULT, layout: UiKeyboardLayout::System }
     }
     pub const fn with_size(self, size: UiVec) -> Self {
         Self { size: Some(size), ..self }
     }
+    /// Only these keys: `UiVirtualKeyboard::new().with_allow(UiKeyboardAllow::Number | UiKeyboardAllow::Punctuation)`.
+    pub fn with_allow(self, allow: impl Into<UiKeyboardAllowFlags>) -> Self {
+        Self { allow: allow.into(), ..self }
+    }
+    pub const fn with_layout(self, layout: UiKeyboardLayout) -> Self {
+        Self { layout, ..self }
+    }
+    /// The digits, the 3 rows of a page, and the last row.
+    fn rows(&self) -> usize {
+        let pages = KeyboardPage::ALL.into_iter().any(|page| page.is_allowed(self.allow));
+        self.allow.is_number() as usize + if pages { 3 } else { 0 } + 1
+    }
 }
-const KEYBOARD_ROWS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
 impl<D: UiDrawer> Drawable<D> for UiVirtualKeyboard {
     /// The key typed in this frame.
     type Output = UiOutput<Option<UiKeyPress>>;
@@ -586,77 +832,65 @@ impl<D: UiDrawer> Drawable<D> for UiVirtualKeyboard {
         let alloc = ui.ui_alloc(size);
         let (id, rect) = (alloc.id, alloc.rect);
         let y_up = ui.ui_current().y_up;
-        let shift_id = id.child_hint(UiID::hash_hint("shift"));
-        let mut shift = ui.with_ui(|ui| ui.memory.numbers.get(&shift_id).copied()).unwrap_or(0.) > 0.5;
-        let key_height = rect.size.y / 5.;
-        let key_width = rect.size.x / 10.;
-        let mut typed = None;
-        // Each row, then the last one: shift, space, backspace, enter.
-        let mut keys: Vec<(Rect2, Option<char>, &str)> = Vec::with_capacity(44);
-        for (row, chars) in KEYBOARD_ROWS.iter().enumerate() {
-            let offset = (10 - chars.len()) as float * key_width / 2.;
-            let top = row as float * key_height;
-            for (i, c) in chars.chars().enumerate() {
-                let x = rect.pos.x + offset + i as float * key_width;
-                let y = if y_up { rect.pos.y + rect.size.y - top - key_height } else { rect.pos.y + top };
-                keys.push((Rect2::new(vec2(x, y), vec2(key_width, key_height)), Some(c), ""));
+        let layout = match self.layout {
+            UiKeyboardLayout::System => ui.ui_keyboard_layout(),
+            layout => layout,
+        };
+        let (shift_id, page_id) = (id.child_hint(UiID::hash_hint("shift")), id.child_hint(UiID::hash_hint("page")));
+        let (shift, page) = ui.with_ui(|ui| (ui.memory.numbers.get(&shift_id).copied(), ui.memory.numbers.get(&page_id).copied()));
+        let page = KeyboardPage::saved(page, self.allow);
+        let shift = self.allow.is_shift() && shift.is_some_and(|shift| shift > 0.5);
+        let mut frame = KeyboardFrame { id, clip: alloc.clip, shift, next_page: None, typed: None, count: 0 };
+
+        let rows = self.rows();
+        let height = rect.size.y / rows as float;
+        let row_rect = |row: usize| {
+            let y = if y_up { rect.pos.y + rect.size.y - (row + 1) as float * height } else { rect.pos.y + row as float * height };
+            Rect2::new(vec2(rect.pos.x, y), vec2(rect.size.x, height))
+        };
+        let mut row = 0;
+        if self.allow.is_number() {
+            frame.chars(ui, row_rect(row), "1234567890");
+            row += 1;
+        }
+        if let Some(page) = page {
+            for chars in page.rows(layout) {
+                frame.chars(ui, row_rect(row), chars);
+                row += 1;
             }
         }
-        let y = if y_up { rect.pos.y } else { rect.pos.y + key_height * 4. };
-        for (from, to, label) in [(0., 1.5, "Shift"), (1.5, 6.5, "Space"), (6.5, 8.25, "Back"), (8.25, 10., "Enter")] {
-            keys.push((Rect2::new(vec2(rect.pos.x + from * key_width, y), vec2((to - from) * key_width, key_height)), None, label));
+        // The last row: Shift, the keys of the other pages, the space bar (what is left), Backspace and Enter, in the width of
+        // 10 keys.
+        let shift_key = (self.allow.is_shift() && page.is_some_and(KeyboardPage::has_case)).then_some((KeyboardKey::Shift, 1.25));
+        let pages = KeyboardPage::ALL.map(|other| (other.is_allowed(self.allow) && Some(other) != page).then_some((KeyboardKey::Page(other), 1.)));
+        let space = self.allow.is_space().then_some((KeyboardKey::Space, 0.));
+        let keys = [shift_key, pages[0], pages[1], pages[2], pages[3], space, Some((KeyboardKey::Backspace, 1.25)), Some((KeyboardKey::Enter, 1.5))];
+        let fixed: float = keys.iter().flatten().map(|(_, width)| width).sum();
+        let space_width = if space.is_some() { (10. - fixed).max(2.) } else { 0. };
+        let unit = rect.size.x / (fixed + space_width);
+        let last = row_rect(row);
+        let mut x = last.pos.x;
+        for (key, width) in keys.into_iter().flatten() {
+            let width = if key == KeyboardKey::Space { space_width } else { width } * unit;
+            frame.key(ui, Rect2::new(vec2(x, last.pos.y), vec2(width, last.size.y)), key);
+            x += width;
         }
-        // A capital letter about a third of a key.
-        let text_size = key_height * 0.7;
-        for (i, (key, c, label)) in keys.iter().enumerate() {
-            let key = key.crop_margin_intersect(Vec2::splat(key_height * 0.05));
-            let key_alloc = UiAlloc { id: id.child(i as u32), outer: key, rect: key, clip: ui.ui_clip_of(key, alloc.clip), align: None };
-            let interaction = ui.ui_interact(&key_alloc, UiSense::KEY);
-            if interaction.is_clicked() {
-                let press = match (c, *label) {
-                    (Some(c), _) => Some(UiKeyPress::text(if shift { c.to_ascii_uppercase() } else { *c }.to_string())),
-                    (None, "Shift") => {
-                        shift = !shift;
-                        None
-                    }
-                    (None, "Space") => Some(UiKeyPress::text(" ")),
-                    (None, "Back") => Some(UiKeyPress::key(KeyCode::Backspace)),
-                    _ => Some(UiKeyPress::key(KeyCode::Enter)),
-                };
-                if let Some(press) = press {
-                    if c.is_some() && shift {
-                        shift = false;
-                    }
-                    ui.with_ui(|ui| ui.memory.type_key(press.clone()));
-                    typed = Some(press);
-                }
+
+        let page = frame.next_page.or(page).map(|page| KeyboardPage::ALL.iter().position(|other| *other == page).unwrap_or(0) as float);
+        ui.with_ui(|ui| {
+            ui.memory.numbers.insert(shift_id, if frame.shift { 1. } else { 0. });
+            if let Some(page) = page {
+                ui.memory.numbers.insert(page_id, page);
             }
-            if key_alloc.is_visible() {
-                let mut look = interaction.look;
-                look.active |= *label == "Shift" && shift;
-                let mut buffer = [0; 4];
-                let text: &str = match c {
-                    Some(c) => (if shift { c.to_ascii_uppercase() } else { *c }).encode_utf8(&mut buffer),
-                    None => label,
-                };
-                let width = ui.text_size(text, text_size).x;
-                let pos = vec2(key.center().x - width / 2., text_top(&*ui, key.center().y, text_size, y_up));
-                let mut clip = ui.ui_clip(key_alloc.clip);
-                clip.ui_paint(|theme, painter, style| {
-                    theme.button(painter, style, &look, key);
-                    theme.text(painter, style, &look, UiTextKind::Body, text, pos, text_size);
-                });
-            }
-        }
-        ui.with_ui(|ui| ui.memory.numbers.insert(shift_id, if shift { 1. } else { 0. }));
-        UiOutput::new(typed, id, rect)
+        });
+        UiOutput::new(frame.typed, id, rect)
     }
 }
 impl<D: UiDrawer> UiElement<D> for UiVirtualKeyboard {
     fn ui_size(&self, ui: &mut D) -> UiVec {
         self.size.unwrap_or_else(|| {
             let height = ui.ui_style().button.size.y;
-            UiVec::new(UiFloat::ZERO, UiFloat::value(ui.ui_world(&height) * 5.))
+            UiVec::new(UiFloat::ZERO, UiFloat::value(ui.ui_world(&height) * self.rows() as float))
         })
     }
 }
@@ -714,5 +948,45 @@ impl<D: UiDrawer> Drawable<D> for UiVirtualJoystick {
 impl<D: UiDrawer> UiElement<D> for UiVirtualJoystick {
     fn ui_size(&self, ui: &mut D) -> UiVec {
         self.size.unwrap_or_else(|| UiVec::splat(ui.ui_style().plot.size.y))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_layout_comes_from_the_region_then_the_language() {
+        let layout = UiKeyboardLayout::from_locale;
+        assert_eq!(layout("fr-FR"), UiKeyboardLayout::Azerty);
+        assert_eq!(layout("fr_BE.UTF-8"), UiKeyboardLayout::Azerty);
+        assert_eq!(layout("nl-BE"), UiKeyboardLayout::Azerty);
+        assert_eq!(layout("fr"), UiKeyboardLayout::Azerty);
+        assert_eq!(layout("fr-CH"), UiKeyboardLayout::Qwertz);
+        assert_eq!(layout("fr-CA"), UiKeyboardLayout::Qwerty);
+        assert_eq!(layout("de_DE@euro"), UiKeyboardLayout::Qwertz);
+        assert_eq!(layout("sr-Latn-RS"), UiKeyboardLayout::Qwertz);
+        assert_eq!(layout("en-US"), UiKeyboardLayout::Qwerty);
+        assert_eq!(layout("zh-Hant-TW"), UiKeyboardLayout::Qwerty);
+        assert_eq!(layout(""), UiKeyboardLayout::Qwerty);
+        assert_eq!(layout("C"), UiKeyboardLayout::Qwerty);
+    }
+
+    #[test]
+    fn shift_types_a_capital_if_it_is_one_char() {
+        assert_eq!(KeyboardKey::Char('e').char(true), Some('E'));
+        assert_eq!(KeyboardKey::Char('é').char(true), Some('É'));
+        assert_eq!(KeyboardKey::Char('ß').char(true), Some('ß'));
+        assert_eq!(KeyboardKey::Char('e').char(false), Some('e'));
+        assert_eq!(KeyboardKey::Enter.char(true), None);
+    }
+
+    #[test]
+    fn the_rows_depend_on_the_keys_allowed() {
+        assert_eq!(UiVirtualKeyboard::new().rows(), 5);
+        assert_eq!(UiVirtualKeyboard::new().with_allow(UiKeyboardAllow::Number).rows(), 2);
+        assert_eq!(UiVirtualKeyboard::new().with_allow(UiKeyboardAllow::Letter | UiKeyboardAllow::Space).rows(), 4);
+        assert_eq!(KeyboardPage::saved(Some(3.), UiKeyboardAllow::Letter.into()), Some(KeyboardPage::Letters));
+        assert_eq!(KeyboardPage::saved(None, UiKeyboardAllow::Number.into()), None);
     }
 }

@@ -103,6 +103,7 @@ pub(crate) fn splitter<D: UiDrawer>(ui: &mut D, size: UiVec, axis: UiSeparatorAx
     };
     let handle_alloc = UiAlloc { id: id.child(2), outer: handle_rect, rect: handle_rect, clip: ui.ui_clip_of(handle_rect, alloc.clip), align: None };
     let interaction = ui.ui_interact(&handle_alloc, UiSense::BLOCK);
+    ui.ui_cursor_over(&interaction, if axis == UiAxis::X { UiCursor::ColResize } else { UiCursor::RowResize });
     if interaction.is_down()
         && let Some(cursor) = ui.ui_input().cursor.map(|cursor| ui.ui_pixel_to_world(cursor))
         && length > handle
@@ -235,9 +236,13 @@ pub(crate) fn property<D: UiDrawer, T: UiFormat>(ui: &mut D, name: T) -> UiScope
     let name = ui.ui_str(name);
     let label = Rect2::new(rect.pos, vec2(label_width, rect.size.y));
     draw_content(ui, alloc.id, label, alloc.clip, UiAlign::LEFT, &UiText::new(name));
-    let value = Rect2::new(vec2(rect.pos.x + label_width, rect.pos.y), vec2((rect.size.x - label_width).max(0.), rect.size.y));
-    let clip = ui.ui_clip_of(value, alloc.clip);
+    // The value takes its margin in the row, like out of it: its container has the margins of the row, so a field in it is as
+    // high as the row, not clipped.
+    let outer = alloc.outer;
+    let x = rect.pos.x + label_width;
+    let value = Rect2::new(vec2(x, outer.pos.y), vec2((outer.pos.x + outer.size.x - x).max(0.), outer.size.y));
     let current = ui.ui_current();
+    let clip = ui.ui_clip_of(value, current.clip);
     ui.ui_push_container(UiContainer::new(alloc.id.child_hint(UiID::hash_hint("value")), value, UiAxis::X, current.y_up, clip))
 }
 

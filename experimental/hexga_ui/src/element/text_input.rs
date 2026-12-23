@@ -12,8 +12,9 @@ pub struct UiTextEdited {
 }
 
 /// A text to edit: on one line, or on several ([`Self::multiline`]). A click focuses it, then it takes the keys: a cursor, a
-/// selection (with the mouse, or `Shift` and the arrows), copy, cut and paste (the shortcuts of the app), undo and redo, `Ctrl`
-/// and the arrows to go from word to word...
+/// selection (with the mouse, or `Shift` and the arrows), copy, cut and paste (`Ctrl + C`, `X`, `V`, the letters of the layout of
+/// the keyboard: the drawer reads and writes the clipboard, see [`UiState::take_clipboard`]), undo and redo (`Ctrl + Z`, `Y`),
+/// `Ctrl` and the arrows to go from word to word...
 ///
 /// One type for every kind of field: a password ([`Self::password`]), a search ([`Self::search`]: an icon and a button to clear
 /// it), some code ([`Self::code`]: the numbers of the lines, and colors), a placeholder, a max length, the chars it accepts...
@@ -171,6 +172,8 @@ impl UiTextInput {
         }
 
         let interaction = ui.ui_interact(&alloc, UiSense { scroll: self.multiline, ..UiSense::FIELD });
+        // Its text can be selected, even read only.
+        ui.ui_cursor_over(&interaction, UiCursor::Text);
         let look = interaction.look;
         let (focused, input, keys, time, target) = ui.with_ui(|ui| {
             let memory = &ui.memory;

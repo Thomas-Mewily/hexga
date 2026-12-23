@@ -1,8 +1,9 @@
 //! Textures on a network of trajectories ([`TrajectoryNetwork`]): pipes on connected curves, crossing ones, and a train of
 //! rocks bent along them across the junctions.
 //!
-//! - Each edge is a pipe (`asset/pipe.png`, see the `pipe` example): its end drawn only at a dead end, its middle elsewhere,
-//!   a joint over each junction.
+//! - Each edge is a pipe (`asset/pipe.png`, see the `pipe` example): its end drawn only at a dead end, its middle elsewhere.
+//! - The pipes merge at the junctions: near them, the colors of the pipes are drawn one after the other, from their rim to their
+//!   middle, with a round joint at the junction. Each point has the color of the pipe it is the most inside of.
 //! - The two diagonals cross without a junction: one pipe goes over the other.
 //! - The train follows the ways its engine went along ([`NetworkPath`]: several edges as one trajectory), so each rock is bent
 //!   across the junctions too ([`DrawAlong`]). At a junction, the engine goes along its switch, else the first other way.
@@ -14,6 +15,8 @@ use hexga_engine::prelude::*;
 const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
 /// The height of a pipe: each part is as long as high (its pixels are square).
 const THICKNESS: float = 0.13;
+/// How many parts of a pipe merge with the others, from a junction.
+const NEAR: usize = 3;
 /// The length and the height of a rock of the train.
 const WAGON: Vec2 = vec2(0.2, 0.1);
 const WAGONS: usize = 5;
@@ -56,6 +59,10 @@ async fn main() {
     let rock = Texture::load("experimental/hexga_engine/asset/rock").expect("failed to read the rock");
     let part = |i: float| TextureRegion::new(pipe.clone_handle(), Rect2::new(vec2(i * 32., 0.), vec2(32., 32.)));
     let parts = [part(0.), part(1.), part(2.)];
+    // The colors across the middle part of a pipe (32 pixels high), from its rim to its middle: how far from its middle each one
+    // goes, in its pixels, and one of its pixels of this color (to draw with it: the same color).
+    let pixel = |y: float| TextureRegion::new(pipe.clone_handle(), Rect2::new(vec2(48., y), vec2(1., 1.)));
+    let bands = [(15., pixel(1.)), (14., pixel(2.)), (12., pixel(4.)), (9., pixel(7.)), (4., pixel(12.))];
     let network = network();
 
     // The engine of the train, and the ways it went along (the last one: where it is).
@@ -74,13 +81,22 @@ async fn main() {
         Draw.clear_target(Color::rgb(0.06, 0.07, 0.1));
         let _focus = Draw.focus(WORLD);
 
-        // The pipes: the end of a pipe only at a dead end.
         let dead_end = |node: NodeId| network.edges().iter().filter(|edge| edge.from == node || edge.to == node).count() == 1;
-        for edge in network.edges() {
-            let length = edge.trajectory.lap_length();
+        // How many parts a pipe of this length has, and how long each is.
+        let split = |length: float| {
             let count = Ord::max((length / THICKNESS).round() as usize, 1);
-            let each = length / count as float;
+            (count, length / count as float)
+        };
+        // The parts of a pipe near a junction: where two pipes meeting with a small angle still are one over the other.
+        let near = |from: NodeId, to: NodeId, i: usize, count: usize| (i < NEAR && !dead_end(from)) || (i + NEAR >= count && !dead_end(to));
+
+        // The pipes, except near the junctions: the end of a pipe only at a dead end.
+        for edge in network.edges() {
+            let (count, each) = split(edge.trajectory.lap_length());
             for i in 0..count {
+                if near(edge.from, edge.to, i, count) {
+                    continue;
+                }
                 let region = match i {
                     0 if dead_end(edge.from) => &parts[0],
                     i if i + 1 == count && dead_end(edge.to) => &parts[2],
@@ -89,12 +105,20 @@ async fn main() {
                 DrawAlong::new(&edge.trajectory, each * (i as float + 0.5), vec2(each, THICKNESS)).with_texture(region).with(Sampler::NEAREST).draw();
             }
         }
-        // A joint over each junction.
-        for node in network.node_ids() {
-            if !dead_end(node) {
-                let pos = network.node(node).pos;
-                DrawCircle::new(pos, THICKNESS * 0.62).with_color(Color::rgb(0.02, 0.25, 0.05)).draw();
-                DrawCircle::new(pos, THICKNESS * 0.45).with_color(Color::rgb(0.1, 0.6, 0.15)).draw();
+        // Near the junctions, the pipes merge. Their colors one after the other, from their rim to their middle: a band of each
+        // color along the pipes, and a disc at the junction (a round joint, it fills the outside of the bends). Each one over all the
+        // bands and discs of the colors before it, so each point has the color of the pipe (or joint) it is the most inside of.
+        for (radius, color) in &bands {
+            for node in network.node_ids() {
+                if !dead_end(node) {
+                    DrawCircle::new(network.node(node).pos, THICKNESS * radius / 32.).with_texture(color).with(Sampler::NEAREST).draw();
+                }
+            }
+            for edge in network.edges() {
+                let (count, each) = split(edge.trajectory.lap_length());
+                for i in (0..count).filter(|&i| near(edge.from, edge.to, i, count)) {
+                    DrawAlong::new(&edge.trajectory, each * (i as float + 0.5), vec2(each, THICKNESS * radius * 2. / 32.)).with_texture(color).with(Sampler::NEAREST).draw();
+                }
             }
         }
 

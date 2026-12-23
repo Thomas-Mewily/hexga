@@ -1,7 +1,8 @@
 //! Windows, macOS, Linux...: the apps of the platform open the files and the links, and the files are on the disk.
 use super::*;
 use hexga_io::FsGlobal;
-//use std::process::Command;
+#[cfg(any(windows, target_os = "macos"))]
+use std::process::Command;
 
 /// The path on the disk: an absolute one as it is, a relative one as [`Fs`] reads it.
 fn on_disk(path: &Path) -> IoResult<PathBuf> {
@@ -49,6 +50,36 @@ fn wait_in_background(mut child: std::process::Child) {
 
 pub(crate) fn download_dir() -> Option<PathBuf> {
     dirs::download_dir()
+}
+
+pub(crate) fn locale() -> Option<String> {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetUserDefaultLocaleName(name: *mut u16, len: i32) -> i32;
+        }
+        // LOCALE_NAME_MAX_LENGTH, with the 0 at the end.
+        let mut name = [0u16; 85];
+        // SAFETY: the buffer has the length given, the name is written in it.
+        let len = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
+        // Without its 0.
+        if len > 1 {
+            return Some(String::from_utf16_lossy(&name[..len as usize - 1]));
+        }
+    }
+    // The apps opened from the Finder have no `LANG`: the settings of the system, like `fr_FR`.
+    #[cfg(target_os = "macos")]
+    if let Ok(output) = Command::new("defaults").args(["read", "-g", "AppleLocale"]).output() {
+        let locale = String::from_utf8_lossy(&output.stdout).trim().replace('_', "-");
+        if output.status.success() && !locale.is_empty() {
+            return Some(locale);
+        }
+    }
+    // POSIX: `fr_FR.UTF-8` becomes `fr-FR`. `C` and `POSIX` say nothing.
+    let value = ["LC_ALL", "LC_MESSAGES", "LANG"].into_iter().filter_map(|name| std::env::var(name).ok()).find(|value| !value.is_empty())?;
+    let tag = value.split(['.', '@']).next().unwrap_or_default().replace('_', "-");
+    (!tag.is_empty() && tag != "C" && tag != "POSIX").then_some(tag)
 }
 
 pub(crate) fn download(name: &Path) -> IoResult<PathBuf> {

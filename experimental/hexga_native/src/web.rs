@@ -64,6 +64,11 @@ pub(crate) fn download_dir() -> Option<PathBuf> {
     None
 }
 
+/// The first language of the browser.
+pub(crate) fn locale() -> Option<String> {
+    web_sys::window()?.navigator().language()
+}
+
 /// The browser chooses where it goes: only the name.
 pub(crate) fn download(name: &Path) -> IoResult<PathBuf> {
     Ok(name.to_path_buf())

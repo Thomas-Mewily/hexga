@@ -1,4 +1,5 @@
 use super::*;
+use crate::event_loop::window::CursorIcon;
 use std::cell::RefCell;
 
 thread_local! {
@@ -10,25 +11,53 @@ thread_local! {
 }
 
 /// For a new frame: the first container is the whole screen again, and the input of the frame is made from the events received
-/// since the previous one. The style, the theme and the memory are kept. A text copied in the ui goes to the clipboard.
+/// since the previous one. The style, the theme and the memory are kept. A text copied in the ui goes to the clipboard, and the
+/// clipboard is pasted in the focused text that asks for it.
 pub(crate) fn begin_ui_frame() {
     super::native::begin_frame();
     let time = Time::since_launch().secs();
-    let copied = UI.with_borrow_mut(|ui| {
-        ui.begin_frame(time);
-        ui.take_clipboard()
-    });
-    if let Some(text) = copied {
-        CLIPBOARD.with_borrow_mut(|clipboard| {
-            let _ = clipboard.get_or_insert_with(Clipboard::new).set_clipboard(text);
+    let (copied, paste) = UI.with_borrow_mut(|ui| (ui.take_clipboard(), ui.take_paste_request()));
+    if copied.is_some() || paste {
+        let pasted = CLIPBOARD.with_borrow_mut(|clipboard| {
+            let clipboard = clipboard.get_or_insert_with(Clipboard::new);
+            if let Some(text) = copied {
+                let _ = clipboard.set_clipboard(text);
+            }
+            paste.then(|| clipboard.get_clipboard()).flatten()
         });
+        if let Some(text) = pasted {
+            UI.with_borrow_mut(|ui| ui.paste(&text));
+        }
     }
+    UI.with_borrow_mut(|ui| ui.begin_frame(time));
 }
 
 /// After the frame of the app: what goes over the rest of the ui (the popups, the tooltip, the toasts, the focus, what is
 /// dragged).
+///
+/// Drawn in pixels, `y` going down: its triangles turn the other way, and would be culled by the default [`CullMode::Back`].
+/// Over the depth of the app too.
+///
+/// Then the cursor the ui asks for ([`UiCursor`]: a bar to resize...) is shown on the window, instead of the one of the app.
 pub(crate) fn end_ui_frame() {
+    let state = Draw.render_state();
+    Draw.set_render_state(RenderState { depth_test: DepthTest::Disabled, cull_mode: CullMode::None, ..state });
     Draw.ui_end_frame();
+    Draw.set_render_state(state);
+    let cursor = match UI.with_borrow(UiState::cursor) {
+        UiCursor::Default => None,
+        UiCursor::Pointer => Some(CursorIcon::Pointer),
+        UiCursor::Text => Some(CursorIcon::Text),
+        UiCursor::Grab => Some(CursorIcon::Grab),
+        UiCursor::Grabbing => Some(CursorIcon::Grabbing),
+        UiCursor::Move => Some(CursorIcon::Move),
+        UiCursor::NotAllowed => Some(CursorIcon::NotAllowed),
+        UiCursor::ColResize => Some(CursorIcon::ColResize),
+        UiCursor::RowResize => Some(CursorIcon::RowResize),
+        UiCursor::NwseResize => Some(CursorIcon::NwseResize),
+        UiCursor::NeswResize => Some(CursorIcon::NeswResize),
+    };
+    CurrentWindow.show_ui_cursor(cursor);
 }
 
 /// The ui in the current world: in a `Draw.focus`, the whole screen is the visible part of the world.
@@ -38,6 +67,11 @@ impl UiDrawer for Draw {
     }
     fn ui_can_open_native_window(&self) -> bool {
         !cfg!(target_arch = "wasm32")
+    }
+    /// From the language and the region of the system (`Native.locale`), read once.
+    fn ui_keyboard_layout(&self) -> UiKeyboardLayout {
+        static LAYOUT: std::sync::OnceLock<UiKeyboardLayout> = std::sync::OnceLock::new();
+        *LAYOUT.get_or_init(|| Native.locale().map_or(UiKeyboardLayout::Qwerty, |locale| UiKeyboardLayout::from_locale(&locale)))
     }
     fn ui_native_window<C: Drawable<Self>>(&mut self, window: &UiWindow<C>, open: &mut bool) -> Option<UiScope<'_, Self>> {
         super::native::begin(self, window, open)

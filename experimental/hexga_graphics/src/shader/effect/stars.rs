@@ -3,25 +3,7 @@ use super::*;
 const SOURCE: &str = r#"
 fn fragment(in: Fragment) -> vec4<f32> {
     let color = sample_0(in.uv0) * in.color;
-    let count = clamp(param(0).y, 0.0, 4096.0);
-    let grid = clamp(param(2).y, 1.0, 64.0);
-    let cell = floor(in.uv0 * grid);
-    let size = fx_texture_size();
-    var light = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let id = cell + vec2<f32>(f32(x), f32(y));
-            if (any(id < vec2<f32>(0.0)) || any(id >= vec2<f32>(grid))) { continue; }
-            if (fx_hash(id + 19.0) > count / (grid * grid)) { continue; }
-            let random = fx_hash(id);
-            let center = (id + 0.15 + fx_hash2(id) * 0.7) / grid;
-            let radius = clamp(mix(max(param(0).z, 0.1), max(param(0).w, param(0).z), random), 0.1, max(min(size.x, size.y) / grid * 0.45, 0.1));
-            let d = abs((in.uv0 - center) * size) / max(radius, 0.1);
-            let cross_light = exp(-24.0 * min(d.x, d.y)) * pow(max(1.0 - max(d.x, d.y), 0.0), 2.0);
-            let twinkle = max(waveform(time() * param(2).x + random * 6.2831853, param(5)), 0.0);
-            light += (cross_light + exp(-12.0 * dot(d, d))) * twinkle;
-        }
-    }
+    let light = fx_stars(in.uv0, param(0).y, param(2).y, param(0).zw, param(2).x, param(5));
     let amount = max(param(0).x, 0.0) * scalar_field(in.uv0, param(3), param(4));
     return vec4<f32>(color.rgb + param(1).rgb * param(1).a * light * amount, color.a);
 }

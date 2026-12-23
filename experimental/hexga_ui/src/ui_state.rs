@@ -52,13 +52,29 @@ impl UiState {
     pub fn style_mut(&mut self) -> &mut UiStyle {
         Rc::make_mut(self.style.get_or_insert_with(|| Rc::new(UiStyle::DEFAULT)))
     }
-    pub fn set_style(&mut self, style: UiStyle) {
-        self.style = Some(Rc::new(style));
+    /// A [`UiStyle`], or an `Rc<UiStyle>` kept to share it without cloning it.
+    pub fn set_style(&mut self, style: impl Into<Rc<UiStyle>>) {
+        self.style = Some(style.into());
+    }
+
+    /// The cursor of the mouse the elements asked for in this frame ([`UiDrawer::ui_set_cursor`]): the drawer shows it on the
+    /// window, after the frame. [`UiCursor::Default`]: the cursor of the app.
+    pub fn cursor(&self) -> UiCursor {
+        self.memory.cursor
     }
 
     /// The text to put in the clipboard of the platform, copied from a text input: the drawer puts it there.
     pub fn take_clipboard(&mut self) -> Option<String> {
         self.memory.clipboard.take()
+    }
+    /// The focused text asks for the text of the clipboard of the platform (`Ctrl + V`): the drawer reads it, and gives it with
+    /// [`Self::paste`] before the next frame.
+    pub fn take_paste_request(&mut self) -> bool {
+        std::mem::take(&mut self.memory.paste)
+    }
+    /// Types `text` in the focused text at the next frame: the text of the clipboard, pasted.
+    pub fn paste(&mut self, text: &str) {
+        self.memory.type_key(UiKeyPress::text(text));
     }
 
     /// The theme: shared, cheap to clone.

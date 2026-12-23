@@ -7,7 +7,9 @@ fn fragment(in: Fragment) -> vec4<f32> {
     let direction = vec2<f32>(cos(param(0).y), sin(param(0).y));
     let distance = mix(length(delta), max(abs(delta.x), abs(delta.y)), clamp(param(4).y, 0.0, 1.0));
     let along = mix(dot(delta, direction), distance, clamp(param(1).x, 0.0, 1.0));
-    let phase = (along * param(0).z + time() * param(0).w + (fx_noise(in.uv0 * 8.0) - 0.5) * param(1).y) * 6.2831853;
+    // The bands bend like on a crumpled foil: 4 folds across the height, smaller ones in them.
+    let bend = fx_crumple(in.uv0 * vec2<f32>(fx_aspect(), 1.0) * 4.0);
+    let phase = (along * param(0).z + time() * param(0).w + bend * param(1).y) * 6.2831853;
     let rainbow = vec3<f32>(waveform(phase, param(5)), waveform(phase + 2.0943951, param(5)), waveform(phase + 4.1887902, param(5))) * 0.5 + 0.5;
     let luminance = fx_luminance(color.rgb);
     // Preserve the artwork: pigment modulation blends towards a thin, glossy reflected film.
@@ -33,7 +35,7 @@ pub struct Rainbow<T: Float = GpuFloat> {
     pub speed: T,
     /// 0 directional bands, 1 distance from the field center.
     pub radial: T,
-    /// Noise bending of the bands.
+    /// How much the bands bend, like on a crumpled foil, in bands: `0` straight.
     pub distortion: T,
     /// 0 flat colors, 1 glossy modulation by the source image.
     pub plastic: T,

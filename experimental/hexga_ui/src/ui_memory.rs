@@ -30,16 +30,32 @@ pub struct UiInput {
     pub activate: bool,
     /// Goes back: `Escape` on the keyboard, `East` (B) on a gamepad. Closes a popup, and removes the focus.
     pub cancel: bool,
-    /// The focused text asks to copy its selection (the shortcut of the app: `Ctrl + C`).
+    /// The focused text asks to copy its selection: `Ctrl + C` (`Cmd + C`, `Ctrl + Insert`), or a [`ClipboardEvent::Copy`].
     pub copy: bool,
-    /// The focused text asks to cut its selection (`Ctrl + X`).
+    /// The focused text asks to cut its selection: `Ctrl + X` (`Shift + Delete`), or a [`ClipboardEvent::Cut`].
     pub cut: bool,
-    /// The focused text asks to undo its last change (`Ctrl + Z`).
+    /// The focused text asks to undo its last change: `Ctrl + Z`, or an [`ActionEvent::Undo`].
     pub undo: bool,
-    /// The focused text asks to redo its last undone change (`Ctrl + Y`).
+    /// The focused text asks to redo its last undone change: `Ctrl + Y` (`Ctrl + Shift + Z`), or an [`ActionEvent::Redo`].
     pub redo: bool,
+    /// Goes back in a history (a file explorer, a browser...): the button `Back` of the mouse, `Alt + Left`, or the key
+    /// `BrowserBack`. Not consumed: the app sees it too.
+    pub back: bool,
+    /// Goes forward in a history: the button `Forward` of the mouse, `Alt + Right`, or the key `BrowserForward`.
+    pub forward: bool,
     /// The left stick of the gamepads, from `-1` to `1` (`y` going down, as the pixels): ex: to choose in a [`UiRadialMenu`].
     pub stick: Vec2,
+}
+
+/// A shortcut of a focused text, read by [`UiMemory`] (see [`UiMemory::text_shortcut`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum UiTextShortcut {
+    Copy,
+    Cut,
+    Paste,
+    Undo,
+    Redo,
+    SelectAll,
 }
 
 /// A key pressed in a frame (or repeated while held), as a focused text reads it: [`UiMemory::keys`]. A text pasted, or typed
@@ -71,6 +87,37 @@ pub enum UiDevice {
     Keyboard,
     Touch,
     Gamepad,
+}
+
+/// The cursor of the mouse an element asks for, while it is under it or held ([`UiDrawer::ui_set_cursor`]): a bar to resize
+/// gives [`Self::ColResize`]... The drawer shows it on the window ([`UiState::cursor`]), and gives back the cursor of the app
+/// when the ui no longer asks for one.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum UiCursor {
+    /// The ui asks for nothing: the cursor of the app.
+    #[default]
+    Default,
+    /// Something to click: a link.
+    Pointer,
+    /// A text to select or to edit.
+    Text,
+    /// Something to drag.
+    Grab,
+    /// Something dragged.
+    Grabbing,
+    /// Something to move in any direction.
+    Move,
+    /// Something that can't be used.
+    NotAllowed,
+    /// A bar between two columns, to resize them: left and right.
+    ColResize,
+    /// A bar between two rows, to resize them: up and down.
+    RowResize,
+    /// A corner to resize: the top left and the bottom right.
+    NwseResize,
+    /// A corner to resize: the top right and the bottom left.
+    NeswResize,
 }
 
 /// How the focus moves without the mouse: with `Tab`, the arrows and a gamepad. The field [`UiMemory::navigation`].
@@ -131,6 +178,8 @@ struct UiPointer {
     cut: bool,
     undo: bool,
     redo: bool,
+    back: bool,
+    forward: bool,
 }
 
 /// What a part of the ui reacts to: it then takes the events over it (see [`UiMemory::consumes`]).
@@ -472,6 +521,11 @@ pub struct UiMemory {
     pub edit: Option<UiTextEdit>,
     /// A text to put in the clipboard (copied from a text input): taken by the drawer, with [`UiState::take_clipboard`].
     pub clipboard: Option<String>,
+    /// The focused text asks for the text of the clipboard (`Ctrl + V`): the drawer reads it, and types it with
+    /// [`UiState::paste`] before the next frame (see [`UiState::take_paste_request`]).
+    pub paste: bool,
+    /// The cursor of the mouse asked for by the elements in this frame ([`UiDrawer::ui_set_cursor`]): the drawer shows it.
+    pub cursor: UiCursor,
     /// The popup open over the rest of the ui (a list of choices, a menu, a color picker...): drawn at the end of the frame.
     pub overlay: Option<UiOverlay>,
     /// The tooltip of the frame: drawn at the end of the frame.
@@ -480,6 +534,8 @@ pub struct UiMemory {
     pub toasts: Vec<UiToast>,
     /// What is dragged ([`UiDrawer::ui_drag`]).
     pub drag: Option<UiDrag>,
+    /// The drop zones of the frame, and of the previous one ([`UiDrawer::ui_drop_zone`]).
+    pub(crate) drops: UiDrops,
     /// The focused element takes the keys: they are consumed. Set while it is drawn.
     pub(crate) focus_keyboard: bool,
     /// Where the focused element was drawn, in pixels: its focus is drawn over it at the end of the frame.
@@ -513,6 +569,8 @@ impl UiMemory {
                 cut: false,
                 undo: false,
                 redo: false,
+                back: false,
+                forward: false,
                 stick: Vec2::ZERO,
             },
             keys: Vec::new(),
@@ -536,10 +594,13 @@ impl UiMemory {
             texts: BTreeMap::new(),
             edit: None,
             clipboard: None,
+            paste: false,
+            cursor: UiCursor::Default,
             overlay: None,
             tooltip: None,
             toasts: Vec::new(),
             drag: None,
+            drops: UiDrops::new(),
             focus_keyboard: false,
             focus_rect: None,
             hits: Vec::new(),
@@ -567,6 +628,8 @@ impl UiMemory {
                 cut: false,
                 undo: false,
                 redo: false,
+                back: false,
+                forward: false,
             },
             repeat_at: None,
         }
@@ -586,6 +649,7 @@ impl UiMemory {
         self.scroll_hot = self.scroll_hot_next.take();
         let frame = self.frame;
         self.seen.retain(|_, seen| seen.frame + 1 >= frame);
+        self.cursor = UiCursor::Default;
 
         let over_ui = self.is_hovered();
         let pointer = &mut self.pointer;
@@ -631,6 +695,8 @@ impl UiMemory {
             cut: std::mem::take(&mut pointer.cut),
             undo: std::mem::take(&mut pointer.undo),
             redo: std::mem::take(&mut pointer.redo),
+            back: std::mem::take(&mut pointer.back),
+            forward: std::mem::take(&mut pointer.forward),
             stick: pointer.stick,
         };
         self.keys = std::mem::take(&mut pointer.keys);
@@ -643,6 +709,12 @@ impl UiMemory {
         // Update before any drop targets are drawn, including targets preceding the source in a list.
         if let (Some(drag), Some(cursor)) = (&mut self.drag, self.input.cursor) {
             drag.moved |= (cursor - drag.start).length() > UiDrag::THRESHOLD;
+            drag.pos = cursor;
+        }
+        // Where it would go: among the drop zones drawn last.
+        self.drops.begin_frame();
+        if let Some(drag) = &mut self.drag {
+            drag.over = if drag.moved { self.drops.over(drag.pos) } else { None };
         }
         // An element released out of the ui.
         if !self.input.down && !self.input.released {
@@ -888,6 +960,8 @@ impl UiMemory {
                 match click.button {
                     MouseButton::Left => self.press(click.state.is_down()),
                     MouseButton::Right if click.state.is_down() => self.pointer.secondary_presses += 1,
+                    MouseButton::Back if click.state.is_down() => self.pointer.back = true,
+                    MouseButton::Forward if click.state.is_down() => self.pointer.forward = true,
                     _ => {}
                 }
                 consumed
@@ -937,11 +1011,23 @@ impl UiMemory {
         let down = key.state.is_down();
         let shortcut = key.modifiers.is_control() || key.modifiers.is_super();
         if self.focus_keyboard {
-            // The shortcuts of the app go through (copy, paste, undo...): they come back as events. Not the ones of a text.
-            let text_shortcut = matches!(
-                key.code,
-                KeyCode::A | KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down | KeyCode::Backspace | KeyCode::Delete | KeyCode::Home | KeyCode::End
-            );
+            // Copy, cut, paste, undo, redo and select all: for the text, whatever the app does with the key.
+            if let Some(edit) = Self::text_shortcut(key) {
+                if down {
+                    match edit {
+                        UiTextShortcut::Copy => self.pointer.copy = true,
+                        UiTextShortcut::Cut => self.pointer.cut = true,
+                        UiTextShortcut::Paste => self.paste = true,
+                        UiTextShortcut::Undo => self.pointer.undo = true,
+                        UiTextShortcut::Redo => self.pointer.redo = true,
+                        // `A` as the text reads it, wherever it is on the keyboard.
+                        UiTextShortcut::SelectAll => self.pointer.keys.push(UiKeyPress { code: KeyCode::A, modifiers: key.modifiers, text: None }),
+                    }
+                }
+                return true;
+            }
+            // The other shortcuts go through, for the app (save, quit...). Not the ones that move in a text.
+            let text_shortcut = matches!(key.code, KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down | KeyCode::Backspace | KeyCode::Delete | KeyCode::Home | KeyCode::End);
             if shortcut && !text_shortcut && !key.modifiers.is_alt() {
                 return false;
             }
@@ -953,6 +1039,16 @@ impl UiMemory {
                 }
             }
             return true;
+        }
+        // Back and forward in a history: noted, but not consumed (nothing says an element uses them).
+        let back = matches!(key.key, Key::Named(KeyNamed::BrowserBack | KeyNamed::GoBack)) || (key.modifiers.is_alt() && key.code == KeyCode::Left);
+        let forward = matches!(key.key, Key::Named(KeyNamed::BrowserForward)) || (key.modifiers.is_alt() && key.code == KeyCode::Right);
+        if back || forward {
+            if down {
+                self.pointer.back |= back;
+                self.pointer.forward |= forward;
+            }
+            return false;
         }
         if !self.navigation.keyboard || shortcut {
             return false;
@@ -991,6 +1087,46 @@ impl UiMemory {
                 true
             }
             _ => false,
+        }
+    }
+
+    /// The letter of a key, in lower case: the one of the layout of the keyboard (its [`KeyEvent::key`]: `Z` on the key `W` of
+    /// an azerty keyboard), else the one of its place ([`KeyEvent::code`]).
+    fn letter(key: &KeyEvent) -> Option<char> {
+        if let Key::Text(text) = &key.key
+            && let Some(c) = text.chars().next().filter(char::is_ascii_alphabetic)
+        {
+            return Some(c.to_ascii_lowercase());
+        }
+        Some(match key.code {
+            KeyCode::A => 'a',
+            KeyCode::C => 'c',
+            KeyCode::V => 'v',
+            KeyCode::X => 'x',
+            KeyCode::Y => 'y',
+            KeyCode::Z => 'z',
+            _ => return None,
+        })
+    }
+    /// The shortcut of a text of `key`: `Ctrl` (`Cmd` on macOS) and `C`, `X`, `V`, `Z`, `Y`, `Shift + Z`, `A`. And the old ones:
+    /// `Ctrl + Insert`, `Shift + Insert`, `Shift + Delete`.
+    fn text_shortcut(key: &KeyEvent) -> Option<UiTextShortcut> {
+        let modifiers = key.modifiers;
+        let command = (modifiers.is_control() || modifiers.is_super()) && !modifiers.is_alt();
+        let shift = modifiers.is_shift();
+        match (key.code, Self::letter(key)) {
+            (KeyCode::Insert, _) if command && !shift => Some(UiTextShortcut::Copy),
+            (KeyCode::Insert, _) if shift && !command => Some(UiTextShortcut::Paste),
+            (KeyCode::Delete, _) if shift && !command => Some(UiTextShortcut::Cut),
+            _ if !command => None,
+            (_, Some('c')) => Some(UiTextShortcut::Copy),
+            (_, Some('x')) => Some(UiTextShortcut::Cut),
+            (_, Some('v')) => Some(UiTextShortcut::Paste),
+            (_, Some('z')) if shift => Some(UiTextShortcut::Redo),
+            (_, Some('z')) => Some(UiTextShortcut::Undo),
+            (_, Some('y')) => Some(UiTextShortcut::Redo),
+            (_, Some('a')) => Some(UiTextShortcut::SelectAll),
+            _ => None,
         }
     }
 
@@ -1204,5 +1340,45 @@ mod tests {
         assert_eq!((scroll.value, scroll.target), (UiScrollPos::new(15, 0.5), UiScrollPos::new(45, 0.5)));
         // Still on its way.
         assert_eq!(scroll.value.lines_to(&scroll.target, 1), 30.);
+    }
+
+    /// `code` pressed with `modifiers`, typing the letter `key` of the layout.
+    fn key_down(code: KeyCode, key: &str, modifiers: KeyModifiersFlags) -> AppEventAction {
+        AppEventAction::Key(KeyEvent {
+            code,
+            state: KeyState::Down,
+            modifiers,
+            repeat: ButtonRepeat::NotRepeated,
+            key: Key::Text(key.into()),
+            location: KeyLocation::Standard,
+            text: None,
+        })
+    }
+
+    #[test]
+    fn a_focused_text_takes_its_shortcuts_by_the_letters_of_the_layout() {
+        let mut memory = UiMemory::new();
+        memory.focus_keyboard = true;
+        let control = KeyModifiersFlags::Control;
+        assert!(memory.consumes(&key_down(KeyCode::C, "c", control)));
+        assert!(memory.consumes(&key_down(KeyCode::V, "v", control)));
+        // The key `W` of an azerty keyboard is its `Z`.
+        assert!(memory.consumes(&key_down(KeyCode::W, "z", control)));
+        assert!(memory.paste);
+        // Not a shortcut of a text: for the app.
+        assert!(!memory.consumes(&key_down(KeyCode::A, "q", control)));
+        memory.begin_frame(0.);
+        assert!(memory.input.copy && memory.input.undo && !memory.input.cut);
+    }
+
+    #[test]
+    fn back_and_forward_are_seen_but_not_consumed() {
+        let mut memory = UiMemory::new();
+        assert!(!memory.consumes(&key_down(KeyCode::Left, "", KeyModifiersFlags::Alt)));
+        memory.consumes(&AppEventAction::Mouse(MouseEvent::Click(MouseClick { button: MouseButton::Forward, state: ButtonState::Down, repeat: ButtonRepeat::NotRepeated })));
+        memory.begin_frame(0.);
+        assert!(memory.input.back && memory.input.forward);
+        memory.begin_frame(0.1);
+        assert!(!memory.input.back);
     }
 }

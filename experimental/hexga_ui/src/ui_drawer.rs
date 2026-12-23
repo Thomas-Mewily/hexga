@@ -139,9 +139,36 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_style(&mut self) -> Rc<UiStyle> {
         self.with_ui(|ui| ui.style())
     }
-    fn ui_set_style(&mut self, style: UiStyle) -> &mut Self {
+    /// A [`UiStyle`], or an `Rc<UiStyle>` kept to share it without cloning it.
+    fn ui_set_style(&mut self, style: impl Into<Rc<UiStyle>>) -> &mut Self {
         self.with_ui(|ui| ui.set_style(style));
         self
+    }
+    /// The elements drawn while the scope lives have this style, the others keep theirs: different looks on the same screen.
+    /// Dropped: back to the previous style. The scopes can be nested.
+    /// The menus and the lists of choices are drawn at the end of the frame, over the rest: they have the style of the ui.
+    ///
+    /// Keep the style in an `Rc<UiStyle>` to use it each frame without allocating:
+    ///
+    /// ```ignore
+    /// let light = Rc::new(UiStyle::LIGHT);
+    /// let mut panel = Draw.ui_scope_style(light.clone_handle());
+    /// panel.ui_button("Drawn with the light style");
+    /// ```
+    fn ui_scope_style(&mut self, style: impl Into<Rc<UiStyle>>) -> UiStyleScope<'_, Self> {
+        let previous = self.with_ui(|ui| {
+            let previous = ui.style();
+            ui.set_style(style);
+            previous
+        });
+        UiStyleScope { drawer: self, style: Some(previous), theme: None }
+    }
+    /// Changes the style while the scope lives, from the current one: `ui.ui_scope_style_mut(|style| style.margin_coef = 0.)`.
+    /// It clones the style: for each frame, prefer an `Rc<UiStyle>` made once with [`Self::ui_scope_style`].
+    fn ui_scope_style_mut(&mut self, f: impl FnOnce(&mut UiStyle)) -> UiStyleScope<'_, Self> {
+        let mut style = (*self.ui_style()).clone();
+        f(&mut style);
+        self.ui_scope_style(style)
     }
     /// Changes the style: `Draw.ui_style_mut(|style| style.margin_coef = 2.)`.
     fn ui_style_mut<O>(&mut self, f: impl FnOnce(&mut UiStyle) -> O) -> O {
@@ -155,6 +182,16 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         self.with_ui(|ui| ui.set_theme(Rc::new(theme)));
         self
     }
+    /// The elements drawn while the scope lives are drawn by this theme, like [`Self::ui_scope_style`]. Keep the theme in an
+    /// `Rc<dyn UiTheme>` to use it each frame without allocating.
+    fn ui_scope_theme(&mut self, theme: Rc<dyn UiTheme>) -> UiStyleScope<'_, Self> {
+        let previous = self.with_ui(|ui| {
+            let previous = ui.theme();
+            ui.set_theme(theme);
+            previous
+        });
+        UiStyleScope { drawer: self, style: None, theme: Some(previous) }
+    }
     /// Draws with the theme, the drawer as its painter, and the style: `ui.ui_paint(|theme, painter, style| theme.panel(painter, style, rect))`.
     fn ui_paint<O>(&mut self, f: impl FnOnce(&dyn UiTheme, &mut dyn UiPainter, &UiStyle) -> O) -> O {
         let (theme, style) = self.with_ui(|ui| (ui.theme(), ui.style()));
@@ -165,6 +202,12 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// native windows are drawn by the ui.
     fn ui_can_open_native_window(&self) -> bool {
         false
+    }
+    /// The order of the letters of the keyboard of the user: what [`UiKeyboardLayout::System`] is for a [`UiVirtualKeyboard`].
+    /// [`UiKeyboardLayout::Qwerty`] by default: the drawer of a platform knows it from the language and the region of the
+    /// system ([`UiKeyboardLayout::from_locale`]).
+    fn ui_keyboard_layout(&self) -> UiKeyboardLayout {
+        UiKeyboardLayout::Qwerty
     }
 
     /// Synchronizes a window's client rectangle in viewport pixels when changing modes.
@@ -195,6 +238,19 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// The input of the frame: the cursor and the main button, in pixels.
     fn ui_input(&mut self) -> UiInput {
         self.with_ui(|ui| ui.memory.input)
+    }
+    /// Asks for this cursor of the mouse in this frame: for an element under the cursor, or held (a bar to resize...). The last
+    /// one asked wins. The drawer shows it (see [`UiCursor`]).
+    fn ui_set_cursor(&mut self, cursor: UiCursor) -> &mut Self {
+        self.with_ui(|ui| ui.memory.cursor = cursor);
+        self
+    }
+    /// Asks for this cursor of the mouse while the element of `interaction` is under it or held (see [`Self::ui_set_cursor`]).
+    fn ui_cursor_over(&mut self, interaction: &UiInteraction, cursor: UiCursor) -> &mut Self {
+        if interaction.is_hot() || interaction.is_down() {
+            self.ui_set_cursor(cursor);
+        }
+        self
     }
     /// For how long an element has been visible, in seconds: ex: to fade it in. `0` when it wasn't drawn in the previous frame.
     fn ui_visible_time(&mut self, id: UiID) -> float {
@@ -949,23 +1005,96 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     // Drag and drop.
 
     /// The element of `interaction`, in `rect`, can be dragged with `payload` (an index, an id...): when it is held down and
-    /// moved ([`UiDrag::THRESHOLD`]). Gives `true` while it is dragged: its ghost follows the cursor.
+    /// moved ([`UiDrag::THRESHOLD`]). Gives `true` while it is dragged: its ghost follows the cursor (see [`UiDrag`]).
     fn ui_drag(&mut self, interaction: &UiInteraction, rect: Rect2, payload: u64) -> bool {
         let pixel = self.ui_rect_to_pixel(rect);
         self.with_ui(|ui| {
             let memory = &mut ui.memory;
             let cursor = memory.input.cursor.unwrap_or_default();
             if interaction.pressed {
-                memory.drag = Some(UiDrag { source: interaction.id, payload, grab: cursor - pixel.pos, size: pixel.size, start: cursor, moved: false });
+                memory.drag = Some(UiDrag { source: interaction.id, payload, grab: cursor - pixel.pos, size: pixel.size, start: cursor, pos: cursor, moved: false, over: None });
             }
-            match &mut memory.drag {
+            let dragged = match &mut memory.drag {
                 Some(drag) if drag.source == interaction.id => {
                     drag.moved |= (cursor - drag.start).length() > UiDrag::THRESHOLD;
+                    drag.pos = cursor;
                     drag.moved
                 }
                 _ => false,
+            };
+            if dragged {
+                memory.cursor = UiCursor::Grabbing;
             }
+            dragged
         })
+    }
+    /// What is dragged (it moved far enough), with where it would go ([`UiDrag::over`]): known from the start of the frame, to
+    /// show it before drawing the drop zones.
+    fn ui_dragged(&mut self) -> Option<UiDrag> {
+        self.with_ui(|ui| ui.memory.drag.filter(|drag| drag.moved))
+    }
+    /// What is dragged, released in this frame (anywhere): given once. Its [`UiDrag::over`] says in which drop zone, and where.
+    fn ui_dropped(&mut self) -> Option<UiDrag> {
+        self.with_ui(|ui| {
+            let memory = &mut ui.memory;
+            let drag = memory.drag.filter(|drag| drag.moved && memory.input.released)?;
+            memory.drag = None;
+            Some(drag)
+        })
+    }
+    /// `rect` takes what is dragged: a list, a column, the slots of an inventory. Its elements are given next, in their order,
+    /// with [`Self::ui_drop_item`]: what is dragged over it knows where it would go among them ([`UiDrag::over`], from the next
+    /// frame). `axis`: how they follow each other, `None` for a grid (in rows). `zone` is the key of the zone, for the caller.
+    fn ui_drop_zone(&mut self, zone: u64, rect: Rect2, axis: Option<UiAxis>) {
+        let clip = current_clip(self, rect);
+        let rect = Rect2::new(clip.pos.to_float(), clip.size.to_float());
+        self.with_ui(|ui| ui.memory.drops.zone(zone, rect, axis));
+    }
+    /// The next element of the last drop zone ([`Self::ui_drop_zone`]), in `rect`.
+    fn ui_drop_item(&mut self, rect: Rect2) {
+        let pixel = self.ui_rect_to_pixel(rect);
+        self.with_ui(|ui| ui.memory.drops.item(pixel));
+    }
+    /// While something is dragged: a container at the cursor, as big as its source, over what was drawn before it. To draw the
+    /// element itself there, instead of the ghost of the theme ([`UiTheme::drag_ghost`]). Call it after the rest of the ui, to be
+    /// over it.
+    ///
+    /// ```ignore
+    /// if let Some(drag) = ui.ui_dragged()
+    ///     && let Some(mut ghost) = ui.ui_drag_ghost()
+    /// {
+    ///     ghost.ui_button(tasks[drag.payload as usize]);
+    /// }
+    /// ```
+    fn ui_drag_ghost(&mut self) -> Option<UiScope<'_, Self>> {
+        let drag = self.ui_dragged()?;
+        let pixel = drag.rect();
+        let rect = Rect2::from_corners(self.ui_pixel_to_world(pixel.min_corner()), self.ui_pixel_to_world(pixel.max_corner()));
+        self.with_ui(|ui| ui.memory.drops.ghost_drawn = Some(ui.memory.frame));
+        let screen = self.ui_clip_of(self.ui_root(), Rect2i::new(vec2i(-100_000, -100_000), vec2i(200_000, 200_000)));
+        let clip = self.ui_clip_of(rect, screen);
+        let mut whole = self.ui_clip(screen);
+        whole.ui_paint(|theme, painter, style| theme.drag_ghost(painter, style, rect, true));
+        drop(whole);
+        let current = self.ui_current();
+        let id = UiID(UiID::hash_hint(&("drag ghost", drag.source.0)));
+        let mut ghost = self.ui_push_container(UiContainer::new(id, rect, current.axis, current.y_up, clip));
+        // The element fills it, as its source.
+        ghost.ui_place_next(rect);
+        Some(ghost)
+    }
+    /// The space of what is dragged, in the next place of the current container: the gap where it would go
+    /// ([`UiTheme::drop_target`]). Nothing if nothing is dragged.
+    fn ui_drag_placeholder(&mut self) -> Option<UiAlloc> {
+        let drag = self.ui_dragged()?;
+        let size = self.ui_pixel_to_world(drag.size) - self.ui_pixel_to_world(Vec2::ZERO);
+        let alloc = self.ui_alloc_world(size.abs());
+        if alloc.is_visible() {
+            let rect = alloc.rect;
+            let mut clip = self.ui_clip(alloc.clip);
+            clip.ui_paint(|theme, painter, style| theme.drop_target(painter, style, rect));
+        }
+        Some(alloc)
     }
     /// What is dragged, while it is over `rect`: to show where it would go.
     fn ui_drag_over(&mut self, rect: Rect2) -> Option<UiDrag> {
@@ -1037,6 +1166,42 @@ impl<D: UiDrawer> Drop for UiScope<'_, D> {
         if let Some(callback) = self.on_end {
             callback(self.drawer);
         }
+    }
+}
+
+/// While it lives, the elements are drawn with another style or theme ([`UiDrawer::ui_scope_style`],
+/// [`UiDrawer::ui_scope_theme`]): different looks on the same screen. Dropped: back to the previous ones.
+///
+/// It is the drawer through [`Deref`], so the scopes can be nested, with the containers.
+#[must_use = "the style ends when the scope is dropped"]
+pub struct UiStyleScope<'a, D: UiDrawer> {
+    drawer: &'a mut D,
+    /// To put back.
+    style: Option<Rc<UiStyle>>,
+    theme: Option<Rc<dyn UiTheme>>,
+}
+impl<D: UiDrawer> Deref for UiStyleScope<'_, D> {
+    type Target = D;
+    fn deref(&self) -> &D {
+        self.drawer
+    }
+}
+impl<D: UiDrawer> DerefMut for UiStyleScope<'_, D> {
+    fn deref_mut(&mut self) -> &mut D {
+        self.drawer
+    }
+}
+impl<D: UiDrawer> Drop for UiStyleScope<'_, D> {
+    fn drop(&mut self) {
+        let (style, theme) = (self.style.take(), self.theme.take());
+        self.drawer.with_ui(|ui| {
+            if let Some(style) = style {
+                ui.set_style(style);
+            }
+            if let Some(theme) = theme {
+                ui.set_theme(theme);
+            }
+        });
     }
 }
 

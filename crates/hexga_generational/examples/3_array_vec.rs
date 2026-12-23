@@ -18,8 +18,7 @@ fn main() {
     entities.push(Entity { hp: 99 });
     entities.push(Entity { hp: 99 });
     entities.push(Entity { hp: 99 });
-    entities.push(Entity { hp: 99 });
-    entities.push(Entity { hp: 99 });
+    //entities.push(Entity { hp: 404 }); // will crash, use try_push() instead
     println!("{:?}", entities);
 
     increase_hp(entities.as_mut());

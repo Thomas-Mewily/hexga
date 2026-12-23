@@ -8,6 +8,11 @@ pub struct UiListed<O> {
     /// An element was dragged on another one ([`UiList::draggable`]): their indexes, to swap them (or to move the first one
     /// there). The list doesn't change anything itself.
     pub swap: Option<(usize, usize)>,
+    /// While an element is dragged ([`UiList::draggable`]): its index.
+    pub dragged: Option<usize>,
+    /// While an element is dragged over another one: the index of this other one, the one it would be swapped with. To show
+    /// what would happen.
+    pub over: Option<usize>,
     /// The page shown, changed by its arrows ([`UiList::per_page`]).
     pub page: usize,
     /// The number of pages.
@@ -18,7 +23,9 @@ pub struct UiListed<O> {
 /// is full. In a grid with [`Self::with_cells`].
 ///
 /// - [`Self::draggable`]: an element can be dragged on another one: the list gives the indexes to swap
-///   ([`UiListed::swap`]): an inventory, a list to reorder.
+///   ([`UiListed::swap`]): an inventory, a list to reorder. While it is dragged, it follows the cursor (its place is dimmed),
+///   and the element under it is highlighted ([`UiTheme::drop_target`]): the list gives both ([`UiListed::dragged`],
+///   [`UiListed::over`]).
 /// - [`Self::per_page`]: only the elements of a page, with arrows to change it at the end ([`UiListed::page`]).
 ///
 /// To scroll a very long list, see [`UiScrollList`].
@@ -88,7 +95,11 @@ where
             None => ui.ui_container(self.size, self.axis),
         };
         let (id, rect) = (list.id(), list.rect());
-        let mut listed = UiListed { outputs: Vec::new(), swap: None, page: 0, pages: 1 };
+        let mut listed = UiListed { outputs: Vec::new(), swap: None, dragged: None, over: None, page: 0, pages: 1 };
+        // The element of this list dragged, known from the start of the frame.
+        let source = |drag: &UiDrag| drag.source == id.child_hint(UiID::hash_hint(&("drag", drag.payload as usize)));
+        let dragged = if self.draggable { list.ui_dragged().filter(source) } else { None };
+        listed.dragged = dragged.map(|drag| drag.payload as usize);
         // The arrows of the pages take the end.
         let skip = if self.per_page > 0 {
             let count = self.items.clone().into_iter().count();
@@ -128,22 +139,30 @@ where
             list.ui_place_next(alloc.rect);
             listed.outputs.push(item.draw_in(&mut *list));
             let interaction = list.ui_interact(&alloc, UiSense::BLOCK);
-            let dragged = list.ui_drag(&interaction, alloc.rect, index as u64);
-            let over = list.ui_drag_over(alloc.rect).filter(|drag| drag.source == id.child_hint(UiID::hash_hint(&("drag", drag.payload as usize))));
+            let is_dragged = list.ui_drag(&interaction, alloc.rect, index as u64);
+            let over = list.ui_drag_over(alloc.rect).filter(source).filter(|drag| drag.payload as usize != index);
             if over.is_some()
-                && let Some(drag) = list.ui_drop(alloc.rect).filter(|drag| drag.source == id.child_hint(UiID::hash_hint(&("drag", drag.payload as usize))))
-                && drag.payload as usize != index
+                && let Some(drag) = list.ui_drop(alloc.rect).filter(source)
             {
                 listed.swap = Some((drag.payload as usize, index));
             }
-            if alloc.is_visible() && (dragged || over.is_some_and(|drag| drag.payload as usize != index)) {
+            listed.over = listed.over.or(over.map(|_| index));
+            // Its place is dimmed while it is dragged, the one under it highlighted.
+            if alloc.is_visible() && (is_dragged || over.is_some()) {
+                let rect = alloc.rect;
                 let mut clip = list.ui_clip(alloc.clip);
-                clip.ui_paint(|_, painter, style| {
-                    let line = painter.paint_world(style.line) * 1.5;
-                    let color = if dragged { style.color.text_dim } else { style.color.accent };
-                    painter.paint_outline(alloc.rect, line, color);
+                clip.ui_paint(|theme, painter, style| match is_dragged {
+                    true => theme.dim(painter, style, rect, 0.6),
+                    false => theme.drop_target(painter, style, rect),
                 });
             }
+        }
+        // The element dragged follows the cursor.
+        if let Some(drag) = dragged
+            && let Some(item) = self.items.clone().into_iter().nth(drag.payload as usize)
+            && let Some(mut ghost) = list.ui_drag_ghost()
+        {
+            item.draw_in(&mut *ghost);
         }
         drop(list);
         UiOutput::new(listed, id, rect)

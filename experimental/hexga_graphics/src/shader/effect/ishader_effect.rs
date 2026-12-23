@@ -33,7 +33,10 @@ pub trait IShaderEffect: PartialEq + Default {
     /// - `fx_texture_size()`: the size of the first texture in pixels, and `fx_texel()`: one of its pixels, in its uv.
     /// - `fx_aspect()`: the width over the height of the first texture.
     /// - `fx_luminance(rgb)`, `fx_to_perceptual(rgb)` and `fx_to_linear(rgb)`: the colors of a shader are linear.
-    /// - `fx_hash(p)`, `fx_hash2(p)`: pseudo random values from 0 to 1, and `fx_noise(p)`: a smooth one.
+    /// - `fx_hash(p)`, `fx_hash2(p)`: pseudo random values from 0 to 1, and `fx_noise(p)`: a smooth one. `fx_crumple(p)`: the bends of
+    ///   a crumpled foil, a noise from about -0.5 to 0.5.
+    /// - `fx_star(p, radius)`: the light of a star of 4 rays, `p` from its center in pixels, and `fx_stars(uv, ...)`: twinkling ones
+    ///   (see [`Stars`]).
     /// - `fx_rainbow(t)`: a color of the rainbow, `fx_vogel(i, count)`: points spread on a disk of radius 1.
     /// - `fx_edge(uv, spacing)`: how much the first texture changes around `uv` (0 when it is flat).
     ///

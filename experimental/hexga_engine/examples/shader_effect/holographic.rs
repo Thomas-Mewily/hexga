@@ -34,12 +34,15 @@ fn draw_card(index: usize, ferris: &Texture, guard: &Texture) {
             (Rect2::new_centered(picture.center(), vec2(16. * size.x / size.y, 16.))).with_texture(guard).draw();
         }
         _ => {
-            // A sun.
+            // A sun. Its color and thickness only for its rays: the current color would tint all the next drawings, the cards too.
+            let _gold = Draw.scope_color(gold);
+            let thickness = Draw.thickness();
+            Draw.set_thickness(1.);
             for ray in 0..12 {
                 let direction = (ray as float / 12.).turn().to_vec2(1.);
-                Draw.set_color(gold).set_thickness(1.);
                 Segment2::new(picture.center() + direction * 5., picture.center() + direction * 8.5).draw();
             }
+            Draw.set_thickness(thickness);
             DrawCircle::new(picture.center(), 4.5).with(gold).draw();
         }
     }

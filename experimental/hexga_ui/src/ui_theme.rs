@@ -125,7 +125,19 @@ impl<D: Drawer + DrawerText + GetUiResolution + 'static> UiPainter for D {
     }
     fn paint_text(&mut self, text: &str, pos: Vec2, size: float, color: Color) {
         self.push_color(color);
-        self.draw_text(text, pos, size);
+        // A text is drawn with `y` going up (see `DrawerText`): in a mirrored world (`y` going down, like the pixels of the popups),
+        // it is mirrored back around `pos`.
+        let matrix = self.matrix();
+        if matrix[0][0] * matrix[1][1] - matrix[1][0] * matrix[0][1] < 0. {
+            let mut mirror = Mat4::IDENTITY;
+            mirror[1][1] = -1.;
+            mirror[3][1] = pos.y * 2.;
+            self.push_matrix(matrix * mirror);
+            self.draw_text(text, pos, size);
+            self.pop_matrix();
+        } else {
+            self.draw_text(text, pos, size);
+        }
         self.pop_color();
     }
     fn as_any_mut(&mut self) -> &mut dyn Any {
@@ -450,6 +462,25 @@ pub trait UiTheme {
     /// A small badge on the corner of an element: a number, a dot.
     fn badge(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
         painter.paint_pill(rect, style.color.accent);
+    }
+    /// What is dragged, following the cursor ([`UiDrag`]). `content`: the caller draws the element over it
+    /// ([`UiDrawer::ui_drag_ghost`]), only its shadow is drawn. Else it is the whole ghost, drawn at the end of the frame.
+    fn drag_ghost(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2, content: bool) {
+        let line = painter.paint_world(style.line) * 1.5;
+        let grown = |by: float| Rect2::new(rect.pos - Vec2::splat(by), rect.size + Vec2::splat(by * 2.));
+        painter.paint_rect(grown(line * 4.), Color::rgba(0., 0., 0., 0.3));
+        if !content {
+            painter.paint_rect(rect, style.color.accent.faded(0.3));
+        }
+        // Around it: the element drawn in it doesn't hide it.
+        painter.paint_outline(grown(line), line, style.color.accent);
+    }
+    /// Where what is dragged would go ([`UiDrag::over`]): a gap in a list ([`UiDrawer::ui_drag_placeholder`]), the slot under it in
+    /// an inventory.
+    fn drop_target(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
+        let line = painter.paint_world(style.line);
+        painter.paint_rect(rect, style.color.accent.faded(0.18));
+        painter.paint_outline(rect, line * 1.5, style.color.accent.faded(0.9));
     }
     /// Over what is behind a modal window: `amount` from `0` to `1`.
     fn dim(&self, painter: &mut dyn UiPainter, _style: &UiStyle, rect: Rect2, amount: float) {

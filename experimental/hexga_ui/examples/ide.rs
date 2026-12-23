@@ -1,7 +1,8 @@
 //! The layout of an IDE with a dock of `hexga_ui`: a file explorer on the left, two codes side by side on the right, a
 //! terminal under them. The parts are resized, moved, and detached in windows.
 //!
-//! - Drag a bar between two parts to resize them.
+//! - Drag a bar between two parts to resize them: over it, the cursor shows which way ([`UiCursor`]: the ui asks for it, the
+//!   engine shows it), like over a text or while a tab is dragged.
 //! - Drag a tab by its title: drop it on a square of the cross shown in a part (a side to split it, the middle to add a tab),
 //!   or among the titles of a part.
 //! - Drop it anywhere else to detach it in a window. Tabs can be dropped in a window too.

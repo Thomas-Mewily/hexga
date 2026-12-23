@@ -3,6 +3,9 @@
 //!
 //! - Click a text: it takes the keys. Select with the mouse or `Shift` and the arrows, copy and paste, undo with `Ctrl + Z`.
 //! - `Tab` (and `Shift + Tab`) goes from a text to the next one.
+//! - The keyboard on the screen: "Shift" for a capital, "?!#" and "àé" show the punctuation and the accents.
+//!   Its layout is the one of the system by default (`UiKeyboardLayout::System`: AZERTY in France...), or the one chosen.
+//! - The second keyboard only has the digits (`UiKeyboardAllow::Number`): for the code.
 //!
 //! Run with `cargo run -p hexga_ui --example text_input`
 use hexga_engine::prelude::*;
@@ -14,6 +17,9 @@ async fn main() {
     let (mut name, mut password, mut search) = ("Ada".to_string(), "secret".to_string(), String::new());
     let mut notes = "Several lines.\nThe text scrolls\nto keep the cursor in view.".to_string();
     let mut code = "fn main() {\n    // A comment.\n    let answer = 42;\n    println!(\"{answer}\");\n}".to_string();
+    let mut pin = String::new();
+    let mut layout = UiKeyboardLayout::System;
+    let layouts = [(UiKeyboardLayout::System, "System"), (UiKeyboardLayout::Qwerty, "QWERTY"), (UiKeyboardLayout::Azerty, "AZERTY"), (UiKeyboardLayout::Qwertz, "QWERTZ")];
     let fruits = ["Apple", "Banana", "Cherry", "Grape", "Lemon", "Mango", "Orange", "Peach"];
 
     loop {
@@ -33,6 +39,7 @@ async fn main() {
                 row.ui_set_next_size(UiVec::ZERO);
                 UiTextInput::password().show(&mut *row, &mut password);
             }
+            left.ui_property("Code").ui_text_input(&mut pin);
             left.ui_title("Search");
             UiTextInput::search().with_placeholder("Search a fruit").show(&mut *left, &mut search);
             {
@@ -51,7 +58,10 @@ async fn main() {
         let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         right.ui_title("Keyboard");
         right.ui_add(UiText::caption("It types in the text focused last."));
-        right.ui_add(UiVirtualKeyboard::new());
+        right.ui_radios(&mut layout, &layouts, UiToggleLook::Button);
+        right.ui_add(UiVirtualKeyboard::new().with_layout(layout));
+        right.ui_add(UiText::caption("Only the digits, for the code:"));
+        right.ui_add(UiVirtualKeyboard::new().with_allow(UiKeyboardAllow::Number));
         right.ui_separator();
         right.ui_add(UiText::caption(ui_format!("Hello {name}!")));
         right.ui_add(UiText::caption(ui_format!("The password has {} chars", password.len())));

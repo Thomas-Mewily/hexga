@@ -1,7 +1,7 @@
 use super::*;
 use crate::guard::GuardedMut;
 use std::cell::RefCell;
-use crate::event_loop::window::{UserAttentionType, WindowButtonFlags, WindowLevel};
+use crate::event_loop::window::{CursorIcon, UserAttentionType, WindowButtonFlags, WindowLevel};
 
 singleton_zst!(
     /// The window of the app.
@@ -17,6 +17,10 @@ type WindowGuard = <SingletonOptionRw<AppWindow> as GuardedMut<AppWindow>>::Guar
 thread_local! {
     /// The window locked by the [`CurrentWindow::batch`] running on this thread: the [`CurrentWindow`] calls of this thread use it.
     static BATCH: RefCell<Option<WindowGuard>> = const { RefCell::new(None) };
+    /// The cursor the app asked for last: shown again when the ui no longer asks for one.
+    static APP_CURSOR: std::cell::Cell<CursorIcon> = const { std::cell::Cell::new(CursorIcon::Default) };
+    /// The cursor the ui asks for, shown instead of the one of the app (a bar to resize...).
+    static UI_CURSOR: std::cell::Cell<Option<CursorIcon>> = const { std::cell::Cell::new(None) };
 }
 
 impl CurrentWindow {
@@ -43,6 +47,17 @@ impl CurrentWindow {
         BATCH.set(Some(window));
         let _end = EndBatch;
         f(self)
+    }
+
+    /// Shows the cursor the ui asks for instead of the one of the app, `None` for the one of the app. Changes the window only when
+    /// it changes.
+    pub(crate) fn show_ui_cursor(&mut self, cursor: Option<CursorIcon>) {
+        if UI_CURSOR.get() == cursor {
+            return;
+        }
+        UI_CURSOR.set(cursor);
+        let icon = cursor.unwrap_or(APP_CURSOR.get());
+        Self::try_with_mut(|window| { window.set_cursor(icon); });
     }
 
     /// Runs `f` with the window: the one of the running [`Self::batch`], else read locked for the call. `None` without a window.
@@ -155,8 +170,15 @@ impl WindowableNative for CurrentWindow {
         self
     }
 
+    /// Shown once the ui no longer asks for its own cursor (see `UiCursor`).
     fn set_cursor(&mut self, cursor: impl Into<crate::event_loop::window::Cursor>) -> &mut Self {
-        Self::with_mut(|window| { window.set_cursor(cursor); });
+        let cursor = cursor.into();
+        match cursor {
+            crate::event_loop::window::Cursor::Icon(icon) => APP_CURSOR.set(icon),
+        }
+        if UI_CURSOR.get().is_none() {
+            Self::with_mut(|window| { window.set_cursor(cursor); });
+        }
         self
     }
 
