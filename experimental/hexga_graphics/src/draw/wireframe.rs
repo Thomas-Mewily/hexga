@@ -1,21 +1,25 @@
 //! A drawable seen as a wireframe: the edges of its triangles, drawn by the [`Wireframe`] effect.
 //!
 //! ```ignore
-//! // The edges of the faces of a box, in red.
-//! for face in box_rect.faces() {
-//!     DrawWireframe::new(face).with_wire(Wireframe { color: Color::RED, ..___() }).draw();
-//! }
+//! // The edges of the faces of a box, in red, and the ones behind it dimmed.
+//! let faces: Vec<_> = box_rect.faces().collect();
+//! DrawWireframe::new(faces).with_wire(Wireframe { color: Color::RED, fill: 0.3, hidden: 0.25, ..___() }).draw();
 //! ```
 
 use super::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Draws a value as a wireframe: the edges of its triangles, with the [`Wireframe`] effect (the color and the thickness of the lines,
-/// the faces under them...).
+/// the faces under them, the lines hidden behind them...).
 ///
 /// Each triangle gets its barycentric coordinates, that the effect reads. By default, an edge between two triangles in the same
 /// plane is hidden (the inside of a polygon, of a circle...): only the edges of the faces are drawn. [`Self::with_triangles`]
 /// draws them all.
+///
+/// A real wireframe: the triangles are seen from both sides, and without [`Wireframe::fill`] the faces don't hide the edges
+/// behind them. With it, the faces are drawn first, then the edges they don't hide, then the hidden ones with
+/// [`Wireframe::hidden`]: in any order of the triangles. The lines hidden by what is drawn after the value can't be known: draw
+/// the whole value at once (an array, a `Vec`...), after the rest.
 ///
 /// The value is drawn with the current matrix, color and thickness. It keeps its textures, but not the other parameters it
 /// changes itself (its shader...), nor its stored meshes (see [`Drawer::draw_mesh`]).
@@ -53,29 +57,65 @@ where
         builder.set_matrix(drawer.matrix()).set_viewport(drawer.viewport()).set_color(drawer.color()).set_color_mix(drawer.color_mix()).set_thickness(drawer.thickness());
         self.value.draw_in(&mut builder);
 
-        self.wire.push_in(drawer);
+        // The triangles of all the draw calls, one after the other, with the textures and the vertices of each call.
         let all = builder.render.geometry.vertices();
-        let (mut vertices, mut indices) = (Vec::new(), Vec::new());
+        let mut vertices = Vec::new();
+        let mut calls = Vec::new();
         for call in builder.render.draw_call.iter() {
             let DrawGeometry::Immediate(range) = &call.geometry else {
                 continue;
             };
-            vertices.clear();
+            let start = vertices.len();
             wireframe_vertices(all, &builder.render.geometry.indices()[range.indices.start..range.indices.end], self.triangles, &mut vertices);
-            indices.clear();
-            indices.extend(0..vertices.len() as VertexIndex);
-            let textures = call.param.textures.each_ref().map(Option::as_ref);
-            drawer.geometry_indexed_with_textures(textures, &vertices, &indices);
+            calls.push((call.param.textures.each_ref().map(Option::as_ref), start..vertices.len()));
         }
-        drawer.pop_shader();
+        let longest = calls.iter().map(|(_, range)| range.len()).max().unwrap_or(0);
+        let indices: Vec<VertexIndex> = (0..longest as VertexIndex).collect();
+
+        let state = drawer.render_state();
+        let pass = |drawer: &mut D, wire: Wireframe<T>, render_state: RenderState| {
+            drawer.set_render_state(render_state);
+            wire.push_in(drawer);
+            for (textures, range) in &calls {
+                drawer.geometry_indexed_with_textures(*textures, &vertices[range.clone()], &indices[..range.len()]);
+            }
+            drawer.pop_shader();
+        };
+        // Each triangle is drawn once (see `wireframe_vertices`): seen from behind too.
+        let both_sides = RenderState { cull_mode: CullMode::None, ..state };
+        let lines = Wireframe { fill: T::ZERO, ..self.wire };
+        // The faces, then the lines over them: a face hides the lines behind it, whatever the order of the triangles.
+        if self.wire.fill > T::ZERO {
+            pass(drawer, Wireframe { color: Rgba { a: T::ZERO, ..self.wire.color }, ..self.wire }, both_sides);
+        }
+        pass(drawer, lines, both_sides);
+        // Only where something nearer was drawn: the lines that weren't. They don't hide what comes after.
+        if self.wire.hidden > T::ZERO && state.depth_test != DepthTest::Disabled {
+            let amount = if self.wire.hidden < T::ONE { self.wire.hidden } else { T::ONE };
+            let hidden = Wireframe { color: Rgba { a: lines.color.a * amount, ..lines.color }, ..lines };
+            pass(drawer, hidden, RenderState { depth_test: DepthTest::Greater, keep_depth: true, ..both_sides });
+        }
+        drawer.set_render_state(state);
     }
 }
 
 /// The three corners of each triangle, apart: the corner `k` has a barycentric coordinate of 1 at the index `k` of `uv[3].x`,
 /// `uv[3].y` and `uv[2].x`, and 0 at the other ones. The coordinate `k` is 0 on the opposite edge, where the line is drawn: 1 is
 /// added to it on a hidden edge (unless `triangles`), so it never reaches 0.
+///
+/// A triangle drawn on both sides (a face in 3D) is kept once: the wireframe is drawn without culling, so its lines and its fill
+/// would be drawn twice.
 fn wireframe_vertices(all: &[Vertex], indices: &[VertexIndex], triangles: bool, vertices: &mut Vec<Vertex>) {
-    let corners: Vec<[Vertex; 3]> = indices.chunks_exact(3).map(|triangle| [0, 1, 2].map(|i| all[triangle[i] as usize])).collect();
+    let mut seen = HashSet::new();
+    let corners: Vec<[Vertex; 3]> = indices
+        .chunks_exact(3)
+        .map(|triangle| [0, 1, 2].map(|i| all[triangle[i] as usize]))
+        .filter(|corners| {
+            let mut keys = corners.map(|vertex| key(&vertex));
+            keys.sort_unstable();
+            seen.insert(keys)
+        })
+        .collect();
     let mut hidden = vec![[false; 3]; corners.len()];
     if !triangles {
         hide_inner_edges(&corners, &mut hidden);
@@ -91,11 +131,14 @@ fn wireframe_vertices(all: &[Vertex], indices: &[VertexIndex], triangles: bool, 
     }
 }
 
+/// The same position has the same key (`+ 0.` makes `-0.` and `0.` equal).
+fn key(vertex: &Vertex) -> [u64; 3] {
+    [vertex.pos.x, vertex.pos.y, vertex.pos.z].map(|value| (value + 0.).to_bits() as u64)
+}
+
 /// Marks the edges between two triangles in the same plane: `hidden[t][k]` is the edge of the triangle `t` opposite to its corner
-/// `k`. A triangle drawn twice (both sides of a face) isn't its own neighbor.
+/// `k`.
 fn hide_inner_edges(corners: &[[Vertex; 3]], hidden: &mut [[bool; 3]]) {
-    // The same position has the same key (`+ 0.` makes `-0.` and `0.` equal).
-    let key = |vertex: &Vertex| [vertex.pos.x, vertex.pos.y, vertex.pos.z].map(|value| (value + 0.).to_bits() as u64);
     // Zero for a flat triangle: it is in the plane of no other one.
     let normals: Vec<GVec3> = corners.iter().map(|corners| Triangle::from_array(corners.map(|vertex| vertex.pos)).normal()).collect();
 
@@ -119,4 +162,3 @@ fn hide_inner_edges(corners: &[[Vertex; 3]], hidden: &mut [[bool; 3]]) {
         }
     }
 }
-

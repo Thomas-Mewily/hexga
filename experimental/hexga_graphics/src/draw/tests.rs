@@ -321,9 +321,9 @@ fn a_wireframe_hides_the_edges_inside_a_face() {
     assert_eq!(wire(&|builder| DrawWireframe::new(square).draw_in(builder)), (2, 2));
     assert_eq!(wire(&|builder| DrawWireframe::new(square).with_triangles(true).draw_in(builder)), (2, 0));
 
-    // A face in 3D is drawn on both sides: each side has its diagonal hidden, not its edges.
+    // A face in 3D is drawn on both sides: the wireframe, seen from both sides, keeps each triangle once, its diagonal hidden.
     let face = Face::<Vec3> { points: [vec3(0., 0., 0.), vec3(1., 0., 0.), vec3(1., 1., 0.), vec3(0., 1., 0.)] };
-    assert_eq!(wire(&|builder| DrawWireframe::new(face).draw_in(builder)), (4, 4));
+    assert_eq!(wire(&|builder| DrawWireframe::new(face).draw_in(builder)), (2, 2));
 }
 
 #[test]
