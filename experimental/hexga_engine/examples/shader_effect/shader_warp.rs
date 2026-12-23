@@ -38,7 +38,7 @@ async fn main() {
         kind = if radial { float::min(kind + dt * 2., 1.) } else { float::max(kind - dt * 2., 0.) };
         frozen ^= Input.is_pressed(MouseButton::Left);
         if frozen {
-            exponent = (exponent * (1. + Input.mouse_wheel().y * 0.1)).clamp(0.2, 4.);
+            exponent = (exponent * (1. + Input.mouse_wheel().y * 0.25 * 0.1)).clamp(0.2, 4.);
         } else {
             // From 0.5 to 2, as long in each side of 1.
             exponent = float::powf(2., (time * 0.8).sin());

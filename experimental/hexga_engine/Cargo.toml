@@ -384,3 +384,39 @@ path = "examples/native/native.rs"
 [[example]]
 name = "image_viewer"
 path = "examples/native/image_viewer.rs"
+
+[[example]]
+name = "rainbow"
+path = "examples/shader_effect/rainbow.rs"
+
+[[example]]
+name = "stars"
+path = "examples/shader_effect/stars.rs"
+
+[[example]]
+name = "iridescence"
+path = "examples/shader_effect/iridescence.rs"
+
+[[example]]
+name = "glass"
+path = "examples/shader_effect/glass.rs"
+
+[[example]]
+name = "coverage_dither"
+path = "examples/shader_effect/coverage_dither.rs"
+
+[[example]]
+name = "shader_clip"
+path = "examples/shader_effect/shader_clip.rs"
+
+[[example]]
+name = "hollow"
+path = "examples/shader_effect/hollow.rs"
+
+[[example]]
+name = "waveforms"
+path = "examples/shader_effect/waveforms.rs"
+
+[[example]]
+name = "shader_lab"
+path = "examples/shader_effect/shader_lab.rs"

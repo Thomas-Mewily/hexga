@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn every_effect_compiles() {
         each_effect!(
-            compiles, ShaderEffect, ColorShift, Fisheye, Pixelate, Blur, Bloom, ChromaticAberration, ColorGrade, Dither, EdgeDetect, FilmGrain,
+            compiles, BlurPass, Rainbow, Stars, Iridescence, CoverageDither, Glass, ShaderClip, ShaderEffect, ColorShift, Fisheye, Pixelate, Blur, Bloom, ChromaticAberration, ColorGrade, Dither, EdgeDetect, FilmGrain,
             FrostedGlass, Glow, GradientMap, Halftone, Hologram, Holographic, LightRays, Posterize, Shockwave, Toon, Vignette, Voronoi, Wireframe, Wobble
         );
     }
@@ -128,11 +128,29 @@ mod tests {
     #[test]
     fn every_default_effect_changes_nothing() {
         each_effect!(
-            is_neutral_by_default, ShaderEffect, ColorShift, Fisheye, Pixelate, Blur, Bloom, ChromaticAberration, ColorGrade, Dither, EdgeDetect,
+            is_neutral_by_default, Rainbow, Stars, Iridescence, Glass, ShaderClip, ShaderEffect, ColorShift, Fisheye, Pixelate, Blur, Bloom, ChromaticAberration, ColorGrade, Dither, EdgeDetect,
             FilmGrain, FrostedGlass, Glow, GradientMap, Halftone, Hologram, Holographic, LightRays, Posterize, Shockwave, Toon, Vignette, Voronoi, Wobble
         );
         // The wireframe needs the barycentric coordinates of a `DrawWireframe`: it always draws its lines.
         assert!(!Wireframe::<GpuFloat>::default().is_neutral());
+    }
+
+    #[test]
+    fn spatial_effects_disable_and_interpolate() {
+        assert!(Rainbow::<GpuFloat> { strength: -1., ..Default::default() }.is_neutral());
+        assert!(Glass::<GpuFloat> { strength: 1., field: ScalarField { intensity: 0., ..Default::default() }, ..Default::default() }.is_neutral());
+        let a = ShaderClip::<GpuFloat> { strength: 1., ..Default::default() };
+        let b = ShaderClip { shape_mix: 1., hollow: 1., wave: Waveform { shape: 3., ..Default::default() }, ..a };
+        let middle = a.lerp(b, 0.5);
+        assert_eq!(middle.shape_mix, 0.5);
+        assert_eq!(middle.hollow, 0.5);
+        assert_eq!(middle.wave.shape, 1.5);
+        // Explicit conversion preserves both passes even without an initialized GPU.
+        let passes = Blur::new(0.5f32).effect_passes();
+        assert_eq!(passes.len(), 2);
+        assert_eq!(passes[0].params[0], gvec4(0.5, 0., 0., 0.));
+        assert_eq!(passes[1].params[0], gvec4(0.5, 1., 0., 0.));
+        assert!(Blur::new(-1.0f32).effect_passes().is_empty());
     }
 
     #[test]
@@ -142,3 +160,16 @@ mod tests {
         assert_eq!(ShaderState::from(Vignette::<GpuFloat>::default()).shader, None);
     }
 }
+
+mod rainbow;
+pub use rainbow::*;
+mod stars;
+pub use stars::*;
+mod iridescence;
+pub use iridescence::*;
+mod coverage_dither;
+pub use coverage_dither::*;
+mod glass;
+pub use glass::*;
+mod shader_clip;
+pub use shader_clip::*;

@@ -46,7 +46,7 @@ async fn main() {
             pen.clear_target(Color::BLACK);
             draw_scene(time);
         });
-        radius = (radius + Input.mouse_wheel().y * 4.).clamp(4., 96.);
+        radius = (radius + Input.mouse_wheel().y * 0.25 * 4.).clamp(4., 96.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
         focused.got.with_color(Color::BLACK).draw();

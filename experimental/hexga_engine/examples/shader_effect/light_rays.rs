@@ -43,7 +43,7 @@ async fn main() {
     loop {
         AppLoop.next_frame().await;
         let time = TimeOf::<f64>::since_launch().secs() as float;
-        length = (length + Input.mouse_wheel().y * 0.05).clamp(0.1, 1.);
+        length = (length + Input.mouse_wheel().y * 0.25 * 0.05).clamp(0.1, 1.);
 
         // The sun, in the world of the scene.
         let sun = match Input.is_mouse_inside() {

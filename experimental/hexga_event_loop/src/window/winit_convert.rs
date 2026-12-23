@@ -92,7 +92,10 @@ impl ExternLibConvert<Vec2> for winit::event::MouseScrollDelta {
     fn convert(self) -> Vec2 {
         match self {
             WinitEvent::MouseScrollDelta::LineDelta(x, y) => vec2(x as _, y as _),
-            WinitEvent::MouseScrollDelta::PixelDelta(p) => p.convert(),
+            WinitEvent::MouseScrollDelta::PixelDelta(p) => {
+                let pixels: Vec2 = p.convert();
+                pixels / 100.
+            },
         }
     }
 }
@@ -177,3 +180,17 @@ impl WinitConvertWithDpi for winit::dpi::PhysicalPosition<f64>
     fn convert_with_dpi(self, dpi : float) -> Self::Output { self.to_logical(dpi as _).convert() }
 }
 */
+
+#[cfg(test)]
+mod wheel_tests {
+    use super::*;
+
+    #[test]
+    fn pixel_scroll_is_normalized_even_for_small_touchpad_deltas() {
+        let small: Vec2 = winit::event::MouseScrollDelta::PixelDelta(winit::dpi::PhysicalPosition::new(0., 2.)).convert();
+        let large: Vec2 = winit::event::MouseScrollDelta::PixelDelta(winit::dpi::PhysicalPosition::new(0., 200.)).convert();
+        let lines: Vec2 = winit::event::MouseScrollDelta::LineDelta(0., 2.).convert();
+        assert_eq!(small, vec2(0., 0.02));
+        assert_eq!(large, lines);
+    }
+}

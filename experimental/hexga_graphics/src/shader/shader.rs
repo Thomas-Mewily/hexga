@@ -15,6 +15,10 @@ pub type ShaderStr = hexga::intern::InternedStr;
 /// - `param(0)` to `param(5)`: the [`ShaderParams`].
 /// - `time()`: the time in seconds since the app started, the same for every draw call of a frame, for what moves.
 /// - `pow_cos(x, exponent)` and `pow_sin(x, exponent)`: sign-preserving powers of cosine and sine.
+/// - `abs_pow_sin`, `abs_pow_cos`, `sawtooth`, `triangle_wave`, `square_wave`: radian waveforms.
+/// - `waveform(angle, settings)`: morph sine/triangle/saw/square, with exponent, absolute blend and phase.
+///   Pack [`Waveform`] with [`waveform_params`]; its CPU equivalent is [`Waveform::sample`].
+/// - `scalar_field(point, a, b)`: radial/square spatial influence. Pack [`ScalarField`] with [`scalar_field_params`].
 ///
 /// ```ignore
 /// // Mixes two textures.
@@ -174,6 +178,17 @@ mod tests {
     #[test]
     fn powered_trigonometry_is_available_to_custom_shaders() {
         let source = "fn fragment(in: Fragment) -> vec4<f32> { let wave = pow_cos(in.uv0.x, 2.0) + pow_sin(in.uv0.y, 0.5); return vec4<f32>(wave, wave, wave, 1.0); }";
+        assert!(Shader::compile(ShaderLanguage::Wgsl, source).is_ok());
+    }
+
+    #[test]
+    fn common_models_are_available_to_custom_shaders() {
+        let source = r#"fn fragment(in: Fragment) -> vec4<f32> {
+            let wave = waveform(in.uv0.x, param(0)) + sawtooth(in.uv0.y) + triangle_wave(in.uv0.x)
+                + square_wave(in.uv0.y) + abs_pow_sin(in.uv0.x, 2.0) + abs_pow_cos(in.uv0.y, 0.5);
+            let field = scalar_field(in.uv0, param(1), param(2));
+            return vec4<f32>(vec3<f32>(wave * field), 1.0);
+        }"#;
         assert!(Shader::compile(ShaderLanguage::Wgsl, source).is_ok());
     }
 

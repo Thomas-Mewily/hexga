@@ -60,7 +60,7 @@ fn sawtooth(angle: f32) -> f32 {
     return fract(angle / 6.28318530718 + 0.5) * 2.0 - 1.0;
 }
 fn triangle_wave(angle: f32) -> f32 {
-    return 1.0 - 2.0 * abs(sawtooth(angle + 1.57079632679));
+    return 1.0 - 2.0 * abs(sawtooth(angle - 1.57079632679));
 }
 fn square_wave(angle: f32) -> f32 { return sign(sin(angle)); }
 fn abs_pow_sin(angle: f32, exponent: f32) -> f32 { return pow(abs(sin(angle)), max(exponent, 0.0)); }

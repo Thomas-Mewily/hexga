@@ -10,13 +10,14 @@ fn fragment(in: Fragment) -> vec4<f32> {
     let angle = atan2(delta.y, delta.x);
     let exponent = max(param(2).z, 0.00001);
     let amplitude = param(2).w * (1.0 + clamp(param(3).w, -1.0, 1.0) * pow_sin(angle * param(3).z + param(3).y, exponent));
-    let boundary = max(1.0 + amplitude * pow_sin(angle * param(3).x + param(3).y, exponent), 0.00001);
+    let boundary = max(1.0 + amplitude * waveform((angle + param(3).y) * param(3).x, vec4<f32>(param(4).z, exponent, param(4).w, 0.0)), 0.00001);
     // 1 on the angle-dependent boundary; with zero wave amplitude, it is an ellipse.
-    let distance = length(delta) / boundary;
+    let distance = mix(length(delta), max(abs(delta.x), abs(delta.y)), clamp(param(4).x, 0.0, 1.0)) / boundary;
     let inner = 1.0 - clamp(param(2).y, 0.0, 1.0);
     let progress = clamp((distance - inner) / max(1.0 - inner, 0.00001), 0.0, 1.0);
     let fade = 0.5 + 0.5 * pow_sin((progress - 0.5) * 3.14159265, exponent);
-    let amount = clamp(fade * param(2).x * param(1).a, 0.0, 1.0);
+    let shaped = mix(fade, 1.0 - fade, clamp(param(4).y, 0.0, 1.0));
+    let amount = clamp(shaped * max(param(2).x, 0.0) * param(1).a, 0.0, 1.0);
     return vec4<f32>(mix(color.rgb, param(1).rgb, amount), color.a);
 }";
 
@@ -51,11 +52,19 @@ pub struct Vignette<T: Float = GpuFloat> {
     pub color: Rgba<T>,
     /// `0`: unchanged, `1`: the edges are `color`.
     pub strength: T,
+    /// 0 radial distance, 1 max-axis distance (rectangular boundary).
+    pub shape_mix: T,
+    /// 0 darken outside, 1 darken inside; intermediate values blend continuously.
+    pub hollow: T,
+    /// Boundary waveform: 0 sine, 1 triangle, 2 sawtooth, 3 square.
+    pub wave_shape: T,
+    /// Blend the boundary waveform towards its absolute value.
+    pub wave_absolute: T,
 }
 impl<T: Float> Default for Vignette<T> {
     /// Changes nothing.
     fn default() -> Self {
-        Self { center: Vector2::splat(T::HALF), radius: Vector2::splat(effect_value(0.75)), softness: effect_value(0.6), exponent: T::ONE, wave_amplitude: effect_value(0.15), wave_count: effect_value(8.0), wave_offset: T::ZERO, amplitude_lobes: effect_value(3.0), amplitude_variation: effect_value(0.6), color: Rgba::BLACK, strength: T::ZERO }
+        Self { center: Vector2::splat(T::HALF), radius: Vector2::splat(effect_value(0.75)), softness: effect_value(0.6), exponent: T::ONE, wave_amplitude: effect_value(0.15), wave_count: effect_value(8.0), wave_offset: T::ZERO, amplitude_lobes: effect_value(3.0), amplitude_variation: effect_value(0.6), color: Rgba::BLACK, strength: T::ZERO, shape_mix: T::ZERO, hollow: T::ZERO, wave_shape: T::ZERO, wave_absolute: T::ZERO }
     }
 }
 impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Vignette<T> {
@@ -63,13 +72,15 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Vignette<T> {
         VIGNETTE_WGSL.into()
     }
 
+    fn is_neutral(&self) -> bool { self.strength <= T::ZERO }
+
     fn effect_params(&self) -> ShaderParams {
         [
             effect_param(self.center.x, self.center.y, self.radius.x, self.radius.y),
             effect_color(self.color),
             effect_param(self.strength, self.softness, self.exponent, self.wave_amplitude),
             effect_param(self.wave_count, self.wave_offset, self.amplitude_lobes, self.amplitude_variation),
-            GVec4::ZERO,
+            effect_param(self.shape_mix, self.hollow, self.wave_shape, self.wave_absolute),
             GVec4::ZERO,
         ]
     }

@@ -36,7 +36,7 @@ async fn main() {
             pen.clear_target(Color::BLACK);
             draw_scene(&rock, &guard, time);
         });
-        scale = (scale * (1. + Input.mouse_wheel().y * 0.1)).clamp(3., 60.);
+        scale = (scale * (1. + Input.mouse_wheel().y * 0.25 * 0.1)).clamp(3., 60.);
         border ^= Input.is_pressed(MouseButton::Left);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);

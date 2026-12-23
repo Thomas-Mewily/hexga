@@ -70,7 +70,7 @@ async fn main() {
                 draw_card(index, &ferris, &guard);
             });
         }
-        scale = (scale + Input.mouse_wheel().y * 0.25).clamp(0.25, 8.);
+        scale = (scale + Input.mouse_wheel().y * 0.25 * 0.25).clamp(0.25, 8.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
         focused.got.with_color(Color::rgb(0.03, 0.08, 0.06)).draw();
@@ -96,7 +96,7 @@ async fn main() {
                 true => Holographic::default(),
                 false => Holographic { strength: 1., light: vec2(uv.x, 1. - uv.y), scale, ..___() },
             };
-            rect.with_texture(Texture::from(card)).with(foil).draw();
+            Draw.draw_effects(&Texture::from(card), rect, |effects| effects.push(foil));
         }
         CurrentWindow.set_title(format!("Holographic: {scale} bands | mouse: the light, scroll: the bands, Space: without"));
     }

@@ -15,7 +15,7 @@ async fn main() {
     let best = players.iter().map(|player| player.1).max().unwrap_or(1);
     // The index of a player, not of a row.
     let mut selected = None;
-    let mut sort = None;
+    let mut sort: Option<(usize, bool)> = None;
 
     loop {
         AppLoop.next_frame().await;

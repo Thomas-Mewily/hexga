@@ -84,6 +84,7 @@ pub mod prelude {
         immediate_render::{DrawGeometry, DrawGeometryImmediate, ImmediateRender},
         immediate_render_builder::ImmediateRenderBuilder,
         shader::{
+            IntoEffectPasses, BlurPass, Rainbow, Stars, Iridescence, CoverageDither, Glass, ShaderClip, scalar_field_params, waveform_params,
             Bloom, Blur, ChromaticAberration, ColorGrade, ColorShift, Dither, EdgeDetect, FilmGrain, Fisheye, FrostedGlass, Glow, GradientMap, Halftone,
             Hologram, Holographic, LightRays, MAX_SHADER_PARAMS, Pixelate, Posterize, Shader, ShaderEffect, ShaderError, ShaderLanguage, ShaderParams, ShaderResult, ShaderState, ShaderStr, Shockwave,
             Toon, Vignette, Voronoi, Wireframe, Wobble,

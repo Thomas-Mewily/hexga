@@ -5,13 +5,13 @@ const GLOW_WGSL: &str = "
 fn fragment(in: Fragment) -> vec4<f32> {
     let color = sample_0(in.uv0) * in.color;
     let spacing = fx_texel() * param(1).x;
-    // 4 rings of 16 samples: the most covered one makes an outline, their weighted average a glow.
+    // 3 rings of 8 samples: the most covered one makes an outline, their weighted average a glow.
     var most = 0.0;
     var sum = 0.0;
     var total = 0.0;
-    for (var i = 0; i < 64; i++) {
-        let ring = f32(i / 16 + 1) / 4.0;
-        let angle = (f32(i % 16) + f32(i / 16) * 0.5) * 0.39269908;
+    for (var i = 0; i < 24; i++) {
+        let ring = f32(i / 8 + 1) / 3.0;
+        let angle = (f32(i % 8) + f32(i / 8) * 0.5) * 0.78539816;
         let offset = vec2<f32>(cos(angle), sin(angle)) * ring;
         let alpha = sample_0(in.uv0 + offset * spacing).a;
         let weight = 1.0 - ring * 0.8;
@@ -56,6 +56,8 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Glow<T> {
     fn wgsl() -> ShaderStr {
         GLOW_WGSL.into()
     }
+
+    fn is_neutral(&self) -> bool { self.strength <= T::ZERO }
 
     fn effect_params(&self) -> ShaderParams {
         [effect_color(self.color), effect_param(self.radius, self.softness, self.strength, T::ZERO), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]

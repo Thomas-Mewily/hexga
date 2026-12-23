@@ -40,9 +40,7 @@ async fn main() {
         let center = vec2(8., 4.5);
         let distance = (focused.pixel_to_world(Input.mouse_pos()) - center).length();
         let radius = ((distance - 0.75) / (center.length() - 0.75)).clamp(0., 1.);
-        let quad = focused.got.with_texture(Texture::from(&scene));
-        Draw.set_effects(Blur::new(radius));
-        quad.draw();
+        Draw.draw_effects(&Texture::from(&scene), focused.got, |effects| effects.push(Blur::new(radius)));
         CurrentWindow.set_title(format!("Blur radius: {radius:.2} | move the mouse"));
     }
 }

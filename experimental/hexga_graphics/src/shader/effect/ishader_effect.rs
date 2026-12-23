@@ -43,6 +43,11 @@ pub trait IShaderEffect: PartialEq + Default {
     /// `param(0)` to `param(5)` in [`Self::wgsl`].
     fn effect_params(&self) -> ShaderParams;
 
+    /// Passes for an effect stack. The default is one pass; blur uses separable horizontal and vertical passes.
+    fn effect_passes(&self) -> Vec<ShaderState> {
+        vec![self.shader_state()]
+    }
+
     /// When it changes nothing, it has no shader. By default, when it is its default value.
     fn is_neutral(&self) -> bool {
         *self == Self::default()
@@ -92,4 +97,21 @@ fn effect_shader(wgsl: ShaderStr) -> Option<Shader> {
         shaders.insert(wgsl, shader.clone_handle());
         shader
     })
+}
+
+/// Converts an effect or an explicit shader into the passes of an effect stack.
+pub trait IntoEffectPasses {
+    fn into_effect_passes(self) -> Vec<ShaderState>;
+}
+impl<E: IShaderEffect> IntoEffectPasses for E {
+    fn into_effect_passes(self) -> Vec<ShaderState> { self.effect_passes() }
+}
+impl IntoEffectPasses for ShaderState {
+    fn into_effect_passes(self) -> Vec<ShaderState> { vec![self] }
+}
+impl IntoEffectPasses for Shader {
+    fn into_effect_passes(self) -> Vec<ShaderState> { vec![self.into()] }
+}
+impl IntoEffectPasses for Option<Shader> {
+    fn into_effect_passes(self) -> Vec<ShaderState> { vec![self.into()] }
 }

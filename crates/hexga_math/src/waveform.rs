@@ -24,7 +24,7 @@ pub fn sawtooth<T: Float>(angle: T) -> T {
 }
 /// A triangle with the same zero crossings and peaks as sine.
 pub fn triangle_wave<T: Float>(angle: T) -> T {
-    T::ONE - T::TWO * sawtooth(angle + T::cast_from(std::f64::consts::FRAC_PI_2)).abs()
+    T::ONE - T::TWO * sawtooth(angle - T::cast_from(std::f64::consts::FRAC_PI_2)).abs()
 }
 /// A square wave, zero at sine's exact zero crossings.
 pub fn square_wave<T: Float>(angle: T) -> T {

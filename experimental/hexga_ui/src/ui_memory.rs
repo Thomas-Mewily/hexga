@@ -640,6 +640,10 @@ impl UiMemory {
         pointer.releases = 0;
         pointer.secondary_presses = 0;
         pointer.wheel = Vec2::ZERO;
+        // Update before any drop targets are drawn, including targets preceding the source in a list.
+        if let (Some(drag), Some(cursor)) = (&mut self.drag, self.input.cursor) {
+            drag.moved |= (cursor - drag.start).length() > UiDrag::THRESHOLD;
+        }
         // An element released out of the ui.
         if !self.input.down && !self.input.released {
             self.active = None;
@@ -874,9 +878,8 @@ impl UiMemory {
                 false
             }
             AppEventAction::Mouse(MouseEvent::Wheel(wheel)) => {
-                // In lines. A wheel in pixels (a browser, a touchpad) is about 100 pixels for each line.
-                let pixels = wheel.delta.x.abs().max(wheel.delta.y.abs()) > 10.;
-                self.pointer.wheel += if pixels { wheel.delta / 100. } else { wheel.delta };
+                // MouseWheel is already normalized to lines by the platform.
+                self.pointer.wheel += wheel.delta;
                 self.is_over(UiSense::SCROLL)
             }
             AppEventAction::Mouse(MouseEvent::Click(click)) => {
@@ -1093,6 +1096,23 @@ mod tests {
 
     fn click(state: ButtonState) -> AppEventAction {
         AppEventAction::Mouse(MouseEvent::Click(MouseClick { button: MouseButton::Left, state, repeat: ButtonRepeat::NotRepeated }))
+    }
+
+    #[test]
+    fn a_drag_moves_before_targets_are_drawn_on_the_release_frame() {
+        let mut memory = UiMemory::new();
+        memory.consumes(&AppEventAction::Mouse(MouseEvent::Move(vec2(10., 10.))));
+        memory.consumes(&click(ButtonState::Down));
+        memory.begin_frame(0.);
+        memory.drag = Some(UiDrag { source: UiID(7), start: vec2(10., 10.), ..Default::default() });
+        memory.consumes(&AppEventAction::Mouse(MouseEvent::Move(vec2(100., 10.))));
+        memory.consumes(&click(ButtonState::Up));
+        memory.begin_frame(0.1);
+        assert!(memory.input.released);
+        assert!(memory.drag.unwrap().moved);
+        // A drop target can now accept it without first drawing the source row.
+        memory.begin_frame(0.2);
+        assert!(memory.drag.is_none());
     }
 
     #[test]

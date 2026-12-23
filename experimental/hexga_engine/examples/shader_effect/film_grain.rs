@@ -36,7 +36,7 @@ async fn main() {
             pen.clear_target(Color::BLACK);
             draw_scene(&guard, time);
         });
-        size = (size + Input.mouse_wheel().y * 0.5).clamp(1., 8.);
+        size = (size + Input.mouse_wheel().y * 0.25 * 0.5).clamp(1., 8.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
         focused.got.with_color(Color::BLACK).draw();

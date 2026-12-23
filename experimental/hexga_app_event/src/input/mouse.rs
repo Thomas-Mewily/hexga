@@ -11,6 +11,7 @@ pub mod traits {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, PartialEq, PartialOrd, Debug)]
 pub struct MouseWheel {
+    /// Scroll distance in lines. Platform pixel deltas are normalized at 100 pixels per line.
     pub delta: Vec2,
     pub phase: TouchPhase,
 }

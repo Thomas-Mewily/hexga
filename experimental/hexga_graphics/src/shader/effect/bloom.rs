@@ -17,8 +17,8 @@ fn fragment(in: Fragment) -> vec4<f32> {
     let rotation = mat2x2<f32>(cos(turn), sin(turn), -sin(turn), cos(turn));
     var sum = vec3<f32>(0.0);
     var total = 0.0;
-    for (var i = 0; i < 64; i++) {
-        let offset = rotation * fx_vogel(i, 64);
+    for (var i = 0; i < 24; i++) {
+        let offset = rotation * fx_vogel(i, 24);
         let weight = exp(-3.0 * dot(offset, offset));
         sum += bloom_bright(sample_0(in.uv0 + offset * spacing).rgb) * weight;
         total += weight;
@@ -28,7 +28,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
 
 /// The bright parts of the first texture shine around them: a light, a fire, a laser...
 ///
-/// Done in one pass (64 samples), on the bright parts only: their glow is added to the texture. It stays inside what is drawn,
+/// Done in one pass (24 samples), on the bright parts only: their glow is added to the texture. It stays inside what is drawn,
 /// so draw a scene with a margin.
 ///
 /// Its default value (an `intensity` of 0) changes nothing.
@@ -54,6 +54,8 @@ impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Bloom<T> {
     fn wgsl() -> ShaderStr {
         BLOOM_WGSL.into()
     }
+
+    fn is_neutral(&self) -> bool { self.intensity <= T::ZERO }
 
     fn effect_params(&self) -> ShaderParams {
         [effect_param(self.threshold, self.intensity, self.radius, self.softness), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO, GVec4::ZERO]

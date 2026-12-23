@@ -25,7 +25,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
     // Sparkles: some small cells twinkle, more in the glint.
     let cell = floor(uv * fx_texture_size() / 3.0);
     let random = fx_hash(cell);
-    let twinkle = step(1.0 - 0.08 * clamp(param(1).z, 0.0, 1.0), random) * (0.5 + 0.5 * sin(time() * 5.0 + random * 60.0));
+    let twinkle = step(1.0 - 0.08 * clamp(param(1).z, 0.0, 1.0), random) * (0.5 + 0.5 * pow_sin(time() * 5.0 + random * 60.0, 3.0));
     let sparkles = twinkle * (0.25 + 2.0 * glint);
 
     let light_color = mix(vec3<f32>(1.0), rainbow, 0.35);
@@ -73,6 +73,16 @@ impl<T: Float> Default for Holographic<T> {
 impl<T: Float + CastInto<GpuFloat>> IShaderEffect for Holographic<T> {
     fn wgsl() -> ShaderStr {
         HOLOGRAPHIC_WGSL.into()
+    }
+
+    fn is_neutral(&self) -> bool { self.strength <= T::ZERO }
+    fn effect_passes(&self) -> Vec<ShaderState> {
+        if self.is_neutral() { return Vec::new(); }
+        let field = ScalarField { center: self.light, ..Default::default() };
+        let mut passes = Rainbow { strength: self.strength, scale: self.scale, speed: self.speed, field, ..Default::default() }.effect_passes();
+        passes.extend(Iridescence { strength: self.strength * self.shine, width: self.shine_width, field, ..Default::default() }.effect_passes());
+        passes.extend(Stars { strength: self.strength * self.sparkle, field, ..Default::default() }.effect_passes());
+        passes
     }
 
     fn effect_params(&self) -> ShaderParams {

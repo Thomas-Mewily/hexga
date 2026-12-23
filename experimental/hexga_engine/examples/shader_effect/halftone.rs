@@ -40,7 +40,7 @@ async fn main() {
             pen.clear_target(Color::BLACK);
             draw_scene(&rock, &guard, time);
         });
-        degree += Input.mouse_wheel().y * 5.;
+        degree += Input.mouse_wheel().y * 0.25 * 5.;
         black ^= Input.is_pressed(MouseButton::Left);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);

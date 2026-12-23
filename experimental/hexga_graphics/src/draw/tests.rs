@@ -108,7 +108,7 @@ fn the_color_mix_changes_the_drawn_color_and_not_the_wished_one() {
     assert_eq!(builder.color_mix(), ColorMix::IDENTITY);
 
     assert_drawn(&mut builder, rect.with_hue(120.degree()), Color::GREEN);
-    assert_drawn(&mut builder, rect.with_hue(-(120.degree())), Color::BLUE);
+    assert_drawn(&mut builder, rect.with_hue(-(120.0f32.degree())), Color::BLUE);
     assert_drawn(&mut builder, rect.with_white(0.5), Color::rgba(1., 0.5, 0.5, 1.));
     assert_drawn(&mut builder, rect.with_black(0.5), Color::rgba(0.5, 0., 0., 1.));
     assert_drawn(&mut builder, rect.with_color(Color::WHITE).with_tint(Color::rgba(0., 1., 0., 0.5)), Color::rgba(0., 1., 0., 0.5));

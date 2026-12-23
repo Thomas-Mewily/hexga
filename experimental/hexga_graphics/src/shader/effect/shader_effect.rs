@@ -42,20 +42,16 @@ fn effect_sample(uv: vec2<f32>) -> vec4<f32> {
     if (radius <= 0.0) {
         return sample_0(effect_fisheye(uv));
     }
-    // Sample the whole diameter densely: widely spaced taps look like repeated pixels.
     let texture_size = vec2<f32>(textureDimensions(texture_0));
-    let texel = (radius * 0.03 * min(texture_size.x, texture_size.y) / 5.0) / texture_size;
     let rect_size = max(draw_uniform.uv_rects[0].zw, vec2<f32>(0.000001));
-    let step = texel / rect_size;
+    let step = radius * 0.03 * min(texture_size.x, texture_size.y) / texture_size / rect_size;
     var sum = vec4<f32>(0.0);
     var total_weight = 0.0;
-    for (var y = -5; y <= 5; y++) {
-        for (var x = -5; x <= 5; x++) {
-            let offset = vec2<f32>(f32(x), f32(y));
-            let weight = exp(-2.0 * dot(offset, offset) / 25.0);
-            sum += sample_0(effect_fisheye(uv + offset * step)) * weight;
-            total_weight += weight;
-        }
+    for (var i = 0; i < 24; i++) {
+        let offset = fx_vogel(i, 24);
+        let weight = exp(-2.0 * dot(offset, offset));
+        sum += sample_0(effect_fisheye(uv + offset * step)) * weight;
+        total_weight += weight;
     }
     return sum / total_weight;
 }
@@ -146,7 +142,7 @@ macro_rules! impl_shader_effect_part {
         )*
     };
 }
-impl_shader_effect_part!(ColorShift color, Fisheye fisheye, Pixelate pixelate, Blur blur);
+impl_shader_effect_part!(ColorShift color, Fisheye fisheye, Pixelate pixelate);
 
 #[cfg(test)]
 mod tests {

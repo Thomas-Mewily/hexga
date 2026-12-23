@@ -34,7 +34,7 @@ async fn main() {
             pen.clear_target(Color::rgba(0., 0., 0., 0.));
             draw_sprites(&ferris, &guard, time);
         });
-        radius = (radius + Input.mouse_wheel().y * 2.).clamp(2., 40.);
+        radius = (radius + Input.mouse_wheel().y * 0.25 * 2.).clamp(2., 40.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
         focused.got.with_color(Color::BLACK).draw();

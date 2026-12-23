@@ -121,20 +121,21 @@ where
                 listed.outputs.push(item.draw_in(&mut *list));
                 continue;
             }
-            // Under the element: its own interactions are on top of the one that drags it.
+            // A draggable row owns the pointer; its content is drawn before the drag hit region.
             let size = item.ui_size(&mut *list);
             list.ui_id(("drag", index));
             let alloc = list.ui_alloc(size);
+            list.ui_place_next(alloc.rect);
+            listed.outputs.push(item.draw_in(&mut *list));
             let interaction = list.ui_interact(&alloc, UiSense::BLOCK);
             let dragged = list.ui_drag(&interaction, alloc.rect, index as u64);
             let over = list.ui_drag_over(alloc.rect).filter(|drag| drag.source == id.child_hint(UiID::hash_hint(&("drag", drag.payload as usize))));
-            if let Some(drag) = list.ui_drop(alloc.rect).filter(|drag| drag.source == id.child_hint(UiID::hash_hint(&("drag", drag.payload as usize))))
+            if over.is_some()
+                && let Some(drag) = list.ui_drop(alloc.rect).filter(|drag| drag.source == id.child_hint(UiID::hash_hint(&("drag", drag.payload as usize))))
                 && drag.payload as usize != index
             {
                 listed.swap = Some((drag.payload as usize, index));
             }
-            list.ui_place_next(alloc.rect);
-            listed.outputs.push(item.draw_in(&mut *list));
             if alloc.is_visible() && (dragged || over.is_some_and(|drag| drag.payload as usize != index)) {
                 let mut clip = list.ui_clip(alloc.clip);
                 clip.ui_paint(|_, painter, style| {

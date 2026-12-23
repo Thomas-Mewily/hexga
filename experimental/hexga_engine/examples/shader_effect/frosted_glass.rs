@@ -41,7 +41,7 @@ async fn main() {
             pen.clear_target(Color::BLACK);
             draw_scene(&rock, &guard, time);
         });
-        blur = (blur + Input.mouse_wheel().y * 2.).clamp(0., 32.);
+        blur = (blur + Input.mouse_wheel().y * 0.25 * 2.).clamp(0., 32.);
         frost ^= Input.is_pressed(MouseButton::Left);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);

@@ -42,7 +42,7 @@ async fn main() {
             pen.clear_target(Color::BLACK);
             draw_scene(&guard, time);
         });
-        frequency = (frequency + Input.mouse_wheel().y * 0.5).clamp(0., 48.);
+        frequency = (frequency + Input.mouse_wheel().y * 0.25 * 0.5).clamp(0., 48.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
         focused.got.with_color(Color::BLACK).draw();

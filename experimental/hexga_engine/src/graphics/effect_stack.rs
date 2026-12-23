@@ -29,7 +29,7 @@ pub struct EffectStack {
 
 impl EffectStack {
     /// With one more effect, at the end.
-    pub fn with(mut self, effect: impl Into<ShaderState>) -> Self {
+    pub fn with(mut self, effect: impl IntoEffectPasses) -> Self {
         self.push(effect);
         self
     }
@@ -75,10 +75,10 @@ impl EffectStack {
 }
 
 /// Adds an effect at the end: a [`Shader`], a [`ShaderState`] or an effect ([`Vignette`], [`Bloom`]... see [`IShaderEffect`]).
-impl<E: Into<ShaderState>> Push<E> for EffectStack {
+impl<E: IntoEffectPasses> Push<E> for EffectStack {
     type Output = ();
     fn push(&mut self, effect: E) -> Self::Output {
-        self.effects.push(effect.into());
+        self.effects.extend(effect.into_effect_passes());
     }
 }
 /// Removes the last effect.
@@ -93,13 +93,76 @@ impl Clear for EffectStack {
         self.effects.clear();
     }
 }
-impl<E: Into<ShaderState>> Extend<E> for EffectStack {
+impl<E: IntoEffectPasses> Extend<E> for EffectStack {
     fn extend<I: IntoIterator<Item = E>>(&mut self, effects: I) {
-        self.effects.extend(effects.into_iter().map(Into::into));
+        self.effects.extend(effects.into_iter().flat_map(IntoEffectPasses::into_effect_passes));
     }
 }
-impl<E: Into<ShaderState>> FromIterator<E> for EffectStack {
+impl<E: IntoEffectPasses> FromIterator<E> for EffectStack {
     fn from_iter<I: IntoIterator<Item = E>>(effects: I) -> Self {
-        Self { effects: effects.into_iter().map(Into::into).collect(), targets: Vec::new() }
+        Self { effects: effects.into_iter().flat_map(IntoEffectPasses::into_effect_passes).collect(), targets: Vec::new() }
+    }
+}
+
+
+// A lease removes its targets from the pool until drawing finishes, so nested effects cannot sample their own output.
+struct EffectLease(Option<EffectCapture>);
+struct EffectCapture {
+    scene: RenderTarget,
+    stack: EffectStack,
+}
+thread_local! {
+    static EFFECT_TARGETS: std::cell::RefCell<Vec<EffectCapture>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+impl Drop for EffectLease {
+    fn drop(&mut self) {
+        if let Some(capture) = self.0.take() {
+            EFFECT_TARGETS.with_borrow_mut(|pool| {
+                // Bound retained GPU memory across size changes and unrelated scenes.
+                if pool.len() >= 4 { pool.remove(0); }
+                pool.push(capture);
+            });
+        }
+    }
+}
+impl Draw {
+    /// Captures drawing in `rect`, applies effects in order, and composites it back into that rectangle.
+    /// The capture resolution follows the current viewport. Targets are cached automatically and can be nested.
+    /// Use `stack.push(effect)` in `configure`; blur expands to separable passes. The closure draws in the current world.
+    /// This captures only `draw`'s contents. For backdrop glass, include the backdrop in the captured drawing.
+    pub fn with_effects<O>(&mut self, rect: Rect2, configure: impl FnOnce(&mut EffectStack), draw: impl FnOnce(&mut Draw) -> O) -> O {
+        let pixels = self.ui_rect_to_pixel(rect).size;
+        let size = vec2i(Ord::max(pixels.x.ceil() as int, 1), Ord::max(pixels.y.ceil() as int, 1));
+        let cached = EFFECT_TARGETS.with_borrow_mut(|pool| {
+            pool.iter().position(|entry| entry.scene.size() == size).map(|index| pool.swap_remove(index))
+        });
+        let mut lease = EffectLease(Some(cached.unwrap_or_else(|| EffectCapture { scene: RenderTarget::new(size), stack: EffectStack::default() })));
+        let capture = lease.0.as_mut().unwrap();
+        capture.stack.clear();
+        configure(&mut capture.stack);
+        let output = self.with_render_target(capture.scene.clone_handle(), |pen| {
+            pen.clear_target(Color::rgba(0., 0., 0., 0.));
+            let _focus = pen.focus(rect);
+            let _shader = pen.scope_shader(None::<Shader>);
+            let _color = pen.scope_color(Color::WHITE);
+            let _mix = pen.scope_color_mix(ColorMix::IDENTITY);
+            draw(pen)
+        });
+        capture.stack.draw(&Texture::from(&capture.scene), rect);
+        output
+    }
+
+    /// Applies a stack to an existing texture with automatically cached intermediate targets.
+    pub fn draw_effects(&mut self, texture: &Texture, rect: Rect2, configure: impl FnOnce(&mut EffectStack)) {
+        // Reuse the same lease pool; the scene is also available for later capture calls of this size.
+        let size = texture.size();
+        let cached = EFFECT_TARGETS.with_borrow_mut(|pool| {
+            pool.iter().position(|entry| entry.scene.size() == size).map(|index| pool.swap_remove(index))
+        });
+        let mut lease = EffectLease(Some(cached.unwrap_or_else(|| EffectCapture { scene: RenderTarget::new(size), stack: EffectStack::default() })));
+        let capture = lease.0.as_mut().unwrap();
+        capture.stack.clear();
+        configure(&mut capture.stack);
+        capture.stack.draw(texture, rect);
     }
 }
