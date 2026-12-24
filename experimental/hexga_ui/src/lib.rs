@@ -31,6 +31,12 @@ pub use ui_style::*;
 mod ui_theme;
 pub use ui_theme::*;
 
+mod ui_dyn_theme;
+pub use ui_dyn_theme::*;
+
+mod ui_design;
+pub use ui_design::*;
+
 mod ui_layout;
 pub use ui_layout::*;
 
@@ -59,6 +65,8 @@ mod element;
 pub use element::*;
 
 pub mod prelude {
+    pub use super::{UiDynTheme, UiDynThemeScope};
+    pub use super::{UiLayoutTheme, UiLengthEdit, UiStylePatch, UiWidgetLayout, UiLayoutFiles};
     pub use crate::ui_format;
     pub use hexga_app_event::window::WindowLevel;
     pub use hexga_draw::ui::prelude::*;

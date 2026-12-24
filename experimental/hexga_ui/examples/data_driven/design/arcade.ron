@@ -1,0 +1,169 @@
+(
+    name: "Arcade",
+    style: (
+        color: (
+            background: (0.012, 0.014, 0.02, 1.0),
+            surface: (0.25, 0.08, 0.04, 1.0),
+            hot: (0.1, 0.11, 0.14, 1.0),
+            active: (0.025, 0.028, 0.036, 1.0),
+            accent: (1.0, 0.45, 0.08, 1.0),
+            text: (0.9, 0.92, 0.95, 1.0),
+            text_dim: (0.35, 0.37, 0.42, 1.0),
+            border: (0.15, 0.17, 0.22, 1.0),
+            on_accent: (0.95, 0.96, 1.0, 1.0),
+        ),
+        text: (
+            body: (
+                monitor_min: 0.02205,
+            ),
+            title: (
+                monitor_min: 0.0259,
+            ),
+            caption: (
+                monitor_min: 0.0182,
+            ),
+        ),
+        margin: ((
+            monitor_min: 0.0028000001,
+        ), (
+            monitor_min: 0.0028000001,
+        )),
+        margin_coef: 1.0,
+        padding: (
+            monitor_min: 0.0069999998,
+        ),
+        line: (
+            monitor_min: 0.0014000001,
+        ),
+        fade_in: 0.06666667,
+        hover_time: 0.08,
+        button: (
+            size: ((
+            ), (
+                monitor_min: 0.027999999,
+            )),
+            padding: ((
+                monitor_min: 0.0069999998,
+            ), (
+                monitor_min: 0.0042,
+            )),
+            align: ((0.5, 0.5)),
+        ),
+        toggle: (
+            size: (
+                monitor_min: 0.021,
+            ),
+            mark: 0.55,
+            gap: (
+                monitor_min: 0.0056000003,
+            ),
+            time: 0.12,
+        ),
+        switch: (
+            size: ((
+                monitor_min: 0.0378,
+            ), (
+                monitor_min: 0.021,
+            )),
+            time: 0.15,
+        ),
+        progress_bar: (
+            size: ((
+            ), (
+                monitor_min: 0.0112000005,
+            )),
+        ),
+        scroll: (
+            bar: (
+                monitor_min: 0.0056000003,
+            ),
+            param: (
+                continuity: continuous,
+                lerp: 0.25,
+                step: 3.0,
+            ),
+        ),
+        window: (
+            title: (
+                monitor_min: 0.027999999,
+            ),
+            size: ((
+                monitor_min: 0.28,
+            ), (
+                monitor_min: 0.21000001,
+            )),
+        ),
+        area: (
+            handle: (
+                monitor_min: 0.012599999,
+            ),
+        ),
+        field: (
+            size: ((
+            ), (
+                monitor_min: 0.027999999,
+            )),
+            padding: ((
+                monitor_min: 0.0056000003,
+            ), (
+                monitor_min: 0.0042,
+            )),
+            cursor: (
+                monitor_min: 0.0012599999,
+            ),
+            blink: 0.5,
+        ),
+        slider: (
+            size: ((
+            ), (
+                monitor_min: 0.0245,
+            )),
+            track: (
+                monitor_min: 0.0056000003,
+            ),
+            thumb: (
+                monitor_min: 0.0077,
+            ),
+        ),
+        popup: (
+            arrow: (
+                monitor_min: 0.0084,
+            ),
+            width: (
+                monitor_min: 0.111999996,
+            ),
+            tooltip_delay: 0.5,
+            toast_time: 3.0,
+        ),
+        list: (
+            item: (
+                monitor_min: 0.0238,
+            ),
+            indent: (
+                monitor_min: 0.0139999995,
+            ),
+            label: 0.4,
+        ),
+        plot: (
+            size: ((
+            ), (
+                monitor_min: 0.111999996,
+            )),
+            line: (
+                monitor_min: 0.0021,
+            ),
+        ),
+    ),
+    theme: (
+        shape: outline,
+        slices: (
+            panel: None,
+            window: None,
+            title_bar: None,
+            button: None,
+            field: None,
+            popup: None,
+            tooltip: None,
+        ),
+    ),
+)

@@ -208,9 +208,28 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         self.ui_scope_theme(theme)
     }
     /// Draws with the theme, the drawer, and the style: `ui.ui_paint(|theme, ui, style| theme.panel(ui, style, rect))`.
-    fn ui_paint<O>(&mut self, f: impl FnOnce(&Self::Theme, &mut Self, &UiStyle) -> O) -> O {
-        let (theme, style) = self.with_ui(|ui| (ui.theme(), ui.style()));
-        f(&theme, self, &style)
+    fn ui_paint<O>(&mut self, f: impl FnOnce(&dyn UiTheme<Self>, &mut Self, &UiStyle) -> O) -> O {
+        let (theme, style, dynamic) = self.with_ui(|ui| (ui.theme(), ui.style(), ui.dynamic_theme.clone()));
+        if let Some(dynamic) = dynamic {
+            let painter = dynamic.downcast_ref::<UiDynTheme<Self>>().expect("dynamic theme belongs to another drawer");
+            f(painter.as_theme(), self, &style)
+        } else {
+            f(theme.as_ref(), self, &style)
+        }
+    }
+
+    /// Overrides painting with runtime code; `None` restores the data theme.
+    /// The style is still data. Serializing UI state with this override fails.
+    fn ui_set_dynamic_theme(&mut self, theme: Option<UiDynTheme<Self>>) -> &mut Self {
+        self.with_ui(|ui| ui.dynamic_theme = theme.map(|theme| Rc::new(theme) as Rc<dyn std::any::Any>));
+        self
+    }
+
+    /// Temporarily installs (or disables) a runtime painter, restoring it on drop.
+    fn ui_scope_dynamic_theme(&mut self, theme: Option<UiDynTheme<Self>>) -> UiDynThemeScope<'_, Self> {
+        let previous = self.with_ui(|ui| ui.dynamic_theme.take());
+        self.ui_set_dynamic_theme(theme);
+        UiDynThemeScope { drawer: self, previous }
     }
 
     /// It can show a [`UiWindow`] in its own window of the platform ([`UiWindowMode::Native`]). `false` by default: the

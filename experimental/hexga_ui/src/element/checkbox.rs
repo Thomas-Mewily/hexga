@@ -141,7 +141,7 @@ pub(crate) fn draw_toggle<D: UiDrawer, C: Drawable<D>, O>(
     output: &UiOutput<O>,
     side: UiVec,
     label: Option<&C>,
-    paint: impl FnOnce(&D::Theme, &mut D, &UiStyle, Rect2),
+    paint: impl FnOnce(&dyn UiTheme<D>, &mut D, &UiStyle, Rect2),
 ) {
     let rect = output.rect;
     let clip = current_clip(ui, rect);

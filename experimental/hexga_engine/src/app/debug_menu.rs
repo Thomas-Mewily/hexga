@@ -30,14 +30,8 @@ pub struct DebugMenu;
 /// The state of the [`DebugMenu`]. Only used by the thread of the event loop: the mutex makes it a static.
 static DEBUG_MENU: Mutex<DebugMenuState> = Mutex::new(DebugMenuState::NEW);
 
-/// The sizes of the menu, from the ones of the ui of the app: its texts are drawn at the size of the pixel font (17 pixels on a
-/// monitor 1080 pixels high).
-const COMPACT: float = 0.5;
-
-thread_local! {
-    /// The style of the ui of the app, and the [`COMPACT`] one made from it: made again when the app changes its style.
-    static COMPACT_STYLE: std::cell::RefCell<Option<(Rc<UiStyle>, Rc<UiStyle>)>> = const { std::cell::RefCell::new(None) };
-}
+/// The debug tools use a compact, stable style independent of the app being edited.
+const COMPACT: float = 0.75;
 
 /// The assets shown are read again after this long: reading them asks the file system for the size of each file.
 const ASSETS_REFRESH: Duration = Duration::from_secs(0.5);
@@ -324,18 +318,13 @@ impl DebugMenuState {
         if let Some(toast) = self.toast.take() {
             Draw.ui_toast(toast);
         }
-        // Smaller than the ui of the app: the menu shows a lot, over it.
-        let style = Draw.ui_style();
-        let compact = COMPACT_STYLE.with_borrow_mut(|compact| match compact {
-            Some((of, compact)) if Rc::ptr_eq(of, &style) => compact.clone_handle(),
-            _ => {
-                let scaled = Rc::new(style.scaled(COMPACT));
-                *compact = Some((style, scaled.clone_handle()));
-                scaled
-            }
-        });
+        // A stable editor: changing the app's fonts, slices or runtime painter
+        // must never hide the controls needed to fix its design.
+        let compact = UiStyle::DEFAULT.scaled(COMPACT);
         let mut draw = Draw;
-        let mut scope = draw.ui_scope_style(compact);
+        let mut dynamic = draw.ui_scope_dynamic_theme(None);
+        let mut theme = dynamic.ui_scope_theme(UiDrawTheme::default());
+        let mut scope = theme.ui_scope_style(compact);
         let ui = &mut *scope;
 
         if menu {
@@ -359,6 +348,8 @@ impl DebugMenuState {
         }
 
         drop(scope);
+        drop(theme);
+        drop(dynamic);
         Draw.with_ui(|ui| ui.layout.containers = containers);
         drop(focus);
         Draw.set_draw_param(param).set_color(color).set_color_mix(mix).set_render_state(render_state);
@@ -366,19 +357,28 @@ impl DebugMenuState {
 
     /// The window of the menu, on the right: every panel, open or not.
     fn menu(&mut self, ui: &mut Draw) {
-        let window = UiWindow::new(UiText::title("Debug menu")).with_align(UiAlign::TOP_RIGHT).with_size(UiVec::new(m(0.3), UiFloat::window_min(0.94)));
+        let window = UiWindow::new(UiText::title("Debug / tools")).with_align(UiAlign::TOP_RIGHT).with_size(UiVec::new(UiFloat::window_min(0.65), UiFloat::window_min(0.94)));
         let mut open = true;
         if let Some(mut window) = ui.ui_id("hexga_debug_menu").ui_window(&window, &mut open) {
             let mut area = window.ui_scroll_area(UiVec::ZERO);
             area.ui_add(UiText::caption(ui_format!("{}: open or close it", shortcut_text(AppShortcut::current().debug_menu))));
-            area.ui_checkbox(&mut self.param.button, "Its button, when closed");
+            area.ui_checkbox(&mut self.param.button, "Show Debug button when closed");
+            if area.ui_button("Collapse all sections").is_clicked() {
+                self.param.panels = DebugPanelFlags::EMPTY;
+            }
+            let mut category = "";
             for panel in DebugPanel::ALL {
+                if category != panel.category() {
+                    category = panel.category();
+                    area.ui_separator();
+                    area.ui_title(category);
+                }
                 let pinned = self.param.pinned.contains(panel);
                 let mut shown = self.param.panels.contains(panel);
                 let suffix = if pinned { " (pinned)" } else { "" };
                 if let Some(mut content) = area.ui_id(panel.name()).ui_collapsing(ui_format!("{}{suffix}", panel.name()), &mut shown) {
                     let mut pinned = pinned;
-                    if content.ui_checkbox(&mut pinned, "Pinned: shown when closed").value {
+                    if content.ui_checkbox(&mut pinned, "Keep visible when menu closes").value {
                         self.param.pinned.set(panel, pinned);
                     }
                     self.panel(&mut content, panel);
@@ -419,6 +419,12 @@ impl DebugMenuState {
             DebugPanel::Assets => self.assets_panel(ui),
             DebugPanel::Shortcuts => self.shortcuts_panel(ui),
             DebugPanel::Render => self.render_panel(ui),
+            DebugPanel::UiDesign => {
+                #[cfg(feature = "serde")]
+                UiDesign.editor(ui);
+                #[cfg(not(feature = "serde"))]
+                ui.ui_text("Enable the serde feature to edit UI designs.");
+            }
         }
     }
 

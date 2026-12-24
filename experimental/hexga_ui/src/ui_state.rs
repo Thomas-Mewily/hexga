@@ -14,6 +14,9 @@ use std::rc::Rc;
 pub struct UiState<T = UiDefaultTheme> {
     style: Option<Rc<UiStyle>>,
     theme: Option<Rc<T>>,
+    // The drawer type is not a parameter of UiState. UiDrawer installs a
+    // UiDynTheme<Self> here and downcasts it before painting.
+    pub(crate) dynamic_theme: Option<Rc<dyn std::any::Any>>,
     pub layout: UiLayout,
     pub memory: UiMemory,
     /// The texts formatted in the frame.
@@ -35,6 +38,9 @@ struct UiStateFrontEnd<S, T> {
 #[cfg(feature = "serde")]
 impl<T: serde::Serialize> serde::Serialize for UiState<T> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.dynamic_theme.is_some() {
+            return Err(serde::ser::Error::custom("UI state contains a dynamic theme; runtime painters cannot be serialized"));
+        }
         UiStateFrontEnd { style: self.style.as_deref(), theme: self.theme.as_deref() }.serialize(serializer)
     }
 }
@@ -49,7 +55,7 @@ impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for UiState<T> {
 impl<T> UiState<T> {
     /// With [`UiStyle::DEFAULT`] and the default theme.
     pub const fn new() -> Self {
-        Self { style: None, theme: None, layout: UiLayout::new(), memory: UiMemory::new(), text: UiTextBuffer::new() }
+        Self { style: None, theme: None, dynamic_theme: None, layout: UiLayout::new(), memory: UiMemory::new(), text: UiTextBuffer::new() }
     }
 
     /// Starts a frame at `time`, in seconds: the layout (the first container is the whole screen again) and the texts are cleared, and the

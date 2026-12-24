@@ -132,3 +132,32 @@ The `numbers` example demonstrates all three reference forms and resetting.
 `show_writable` adds an editor, Save, New file and Create folder using `FileSystemWrite`. Errors are shown in the component;
 unsaved text is preserved until saved or explicitly discarded. Paths are passed to the supplied filesystem exactly.
 The `fs_explorer` example uses `FsMemory` on desktop and web. `UiFs(&files)` also adapts these backends to `UiFileDialog`.
+
+## Reusable themes and named layouts
+
+`UiLayoutTheme` stores one reusable style and theme. `UiLayoutFiles` references
+several theme files and maps widget names to `UiWidgetLayout` rules: theme index,
+text, icon asset, size, alignment, split axis, and local style overrides.
+`UiLengthEdit` supports replacing a length, multiplying it, and adding or
+subtracting units.
+
+With `hexga_engine` and its `serde` feature, `UiDesign.load` installs a catalog.
+Code uses `ui_named_button("game_over").is_clicked()` and named panels/text;
+the files control presentation. F7 → Interface design → UI design edits the
+same document live, with Save, Reload, Undo, backups, and folder shortcuts.
+
+`UiDynTheme` is the code-backed alternative: a borrowed static `&dyn UiTheme<D>`
+or shared `Rc<dyn UiTheme<D>>`, scoped with `ui_scope_dynamic_theme`. It has serde
+implementations that explicitly fail in both directions. The ordinary data
+model remains serializable.
+
+See [the data-driven examples](examples/data_driven/README.md). Run:
+
+```sh
+cargo run -p hexga_ui --example ui_design
+cargo run -p hexga_ui --example dynamic_theme
+```
+
+Examples are grouped into `basic`, `layout`, `text`, `navigation`, `windows`,
+`tools`, `events`, `game`, and `data_driven`; their existing Cargo names remain
+unchanged.

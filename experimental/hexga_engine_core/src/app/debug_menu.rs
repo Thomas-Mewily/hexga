@@ -23,6 +23,8 @@ pub enum DebugPanel {
     Shortcuts,
     /// The wireframe of what the app draws, the screenshots and the exports of the profiler.
     Render,
+    /// Live editing of reusable UI themes and named presentation rules.
+    UiDesign,
 }
 
 impl DebugPanel {
@@ -37,6 +39,16 @@ impl DebugPanel {
             Self::Assets => "Assets",
             Self::Shortcuts => "Shortcuts",
             Self::Render => "Render",
+            Self::UiDesign => "UI design",
+        }
+    }
+
+    pub const fn category(self) -> &'static str {
+        match self {
+            Self::Frame | Self::Timeline | Self::Memory | Self::Draw => "Performance",
+            Self::Textures | Self::Assets => "Resources",
+            Self::Shortcuts | Self::Render => "Tools",
+            Self::UiDesign => "Interface design",
         }
     }
 }

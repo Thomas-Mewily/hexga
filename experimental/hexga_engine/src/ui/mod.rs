@@ -12,14 +12,23 @@ pub(crate) use ui_drawer::{begin_ui_frame, end_ui_frame};
 mod ui_theme;
 pub use ui_theme::{UiDrawTheme, UiGlass, UiThemeImage};
 
+#[cfg(feature = "serde")]
+mod ui_design;
+#[cfg(feature = "serde")]
+pub use ui_design::{UiDesign, UiDesignDocument, UiDesignExt};
+
 pub use hexga_engine_core::ui::*;
 
 pub mod prelude {
+    #[cfg(feature = "serde")]
+    pub use super::{UiDesign, UiDesignDocument, UiDesignExt};
     pub use hexga_engine_core::ui::prelude::*;
     pub use super::{UiDrawTheme, UiGlass, UiThemeImage};
 }
 
 pub mod traits {
+    #[cfg(feature = "serde")]
+    pub use super::UiDesignExt;
     pub use super::ui_float::UiConvertExt;
     pub use hexga_engine_core::ui::traits::*;
 }

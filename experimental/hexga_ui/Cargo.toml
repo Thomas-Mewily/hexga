@@ -1,4 +1,5 @@
 [package]
+autoexamples = false
 name = "hexga_ui"
 version.workspace = true
 authors.workspace = true
@@ -57,3 +58,161 @@ hexga_encoding = { workspace = true, optional = true }
 [dev-dependencies]
 # The examples draw with the engine. Path only, no version: `cargo publish` strips it (hexga_engine depends on this crate, so it can't be published first).
 hexga_engine = { path = "../hexga_engine", features = ["default"] }
+
+[[example]]
+name = "widgets"
+path = "examples/basic/widgets.rs"
+
+[[example]]
+name = "toggles"
+path = "examples/basic/toggles.rs"
+
+[[example]]
+name = "numbers"
+path = "examples/basic/numbers.rs"
+
+[[example]]
+name = "progress"
+path = "examples/basic/progress.rs"
+
+[[example]]
+name = "pickers"
+path = "examples/basic/pickers.rs"
+
+[[example]]
+name = "input_icons"
+path = "examples/basic/input_icons.rs"
+
+[[example]]
+name = "layouts"
+path = "examples/layout/layouts.rs"
+
+[[example]]
+name = "lists"
+path = "examples/layout/lists.rs"
+
+[[example]]
+name = "scroll"
+path = "examples/layout/scroll.rs"
+
+[[example]]
+name = "scroll_event_handler"
+path = "examples/layout/scroll_event_handler.rs"
+
+[[example]]
+name = "viewport"
+path = "examples/layout/viewport.rs"
+
+[[example]]
+name = "collapsing"
+path = "examples/layout/collapsing.rs"
+
+[[example]]
+name = "table"
+path = "examples/layout/table.rs"
+
+[[example]]
+name = "drag_and_drop"
+path = "examples/layout/drag_and_drop.rs"
+
+[[example]]
+name = "text_input"
+path = "examples/text/text_input.rs"
+
+[[example]]
+name = "markdown"
+path = "examples/text/markdown.rs"
+
+[[example]]
+name = "navigation"
+path = "examples/navigation/navigation.rs"
+
+[[example]]
+name = "tabs"
+path = "examples/navigation/tabs.rs"
+
+[[example]]
+name = "menus"
+path = "examples/navigation/menus.rs"
+
+[[example]]
+name = "popups"
+path = "examples/navigation/popups.rs"
+
+[[example]]
+name = "window_mode"
+path = "examples/windows/window_mode.rs"
+
+[[example]]
+name = "ide"
+path = "examples/windows/ide.rs"
+
+[[example]]
+name = "bars"
+path = "examples/windows/bars.rs"
+
+[[example]]
+name = "plots"
+path = "examples/tools/plots.rs"
+
+[[example]]
+name = "editors"
+path = "examples/tools/editors.rs"
+
+[[example]]
+name = "inspector"
+path = "examples/tools/inspector.rs"
+
+[[example]]
+name = "serde_inspector"
+path = "examples/tools/serde_inspector.rs"
+
+[[example]]
+name = "node_graph"
+path = "examples/tools/node_graph.rs"
+
+[[example]]
+name = "file_explorer"
+path = "examples/tools/file_explorer.rs"
+
+[[example]]
+name = "fs_explorer"
+path = "examples/tools/fs_explorer.rs"
+
+[[example]]
+name = "manual_events"
+path = "examples/events/manual_events.rs"
+
+[[example]]
+name = "game_hud"
+path = "examples/game/game_hud.rs"
+
+[[example]]
+name = "game_menus"
+path = "examples/game/game_menus.rs"
+
+[[example]]
+name = "styles"
+path = "examples/data_driven/styles.rs"
+
+[[example]]
+name = "style_editor"
+path = "examples/data_driven/style_editor.rs"
+
+[[example]]
+name = "nine_slice"
+path = "examples/data_driven/nine_slice.rs"
+
+[[example]]
+name = "glass_theme"
+path = "examples/data_driven/glass_theme.rs"
+
+[[example]]
+name = "ui_design"
+path = "examples/data_driven/ui_design.rs"
+required-features = ["serde"]
+
+[[example]]
+name = "dynamic_theme"
+path = "examples/data_driven/dynamic_theme.rs"
+required-features = ["serde"]

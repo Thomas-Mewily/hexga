@@ -17,6 +17,7 @@ use super::*;
 /// The sizes depend on the monitor by default: the ui is as big on every screen, whatever the size of the window.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 pub struct UiStyle {
     pub color: UiPalette,
     pub text: UiTextStyle,
