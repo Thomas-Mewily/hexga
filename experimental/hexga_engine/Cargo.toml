@@ -172,6 +172,14 @@ name = "shader"
 path = "examples/shader_effect/shader.rs"
 
 [[example]]
+name = "teleport_transition"
+path = "examples/shader_effect/teleport_transition.rs"
+
+[[example]]
+name = "teleport_transition_stack"
+path = "examples/shader_effect/teleport_transition_stack.rs"
+
+[[example]]
 name = "rust_wgsl"
 path = "examples/shader_effect/rust_wgsl.rs"
 
@@ -380,3 +388,7 @@ path = "examples/shader_lab/waveforms.rs"
 [[example]]
 name = "shader_lab"
 path = "examples/shader_lab/shader_lab.rs"
+
+[[example]]
+name = "transition_lab"
+path = "examples/shader_lab/transition_lab.rs"
