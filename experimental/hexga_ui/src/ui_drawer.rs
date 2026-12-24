@@ -1255,6 +1255,11 @@ impl<D, T: UiElement<D> + ?Sized> UiElement<D> for &T {
         T::ui_size(self, ui)
     }
 }
+impl<D, T: UiElement<D> + ?Sized> UiElement<D> for &mut T {
+    fn ui_size(&self, ui: &mut D) -> UiVec {
+        T::ui_size(self, ui)
+    }
+}
 
 /// The adapters of every element.
 pub trait UiElementExt: Sized {
