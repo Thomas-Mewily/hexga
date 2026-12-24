@@ -80,7 +80,7 @@ impl UiArea {
         ui.ui_interact(&alloc, UiSense::BLOCK);
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| theme.panel(painter, style, rect));
+            clip.ui_paint(|theme, ui, style| theme.panel(ui, style, rect));
         }
 
         if self.resizable {
@@ -92,7 +92,7 @@ impl UiArea {
             ui.ui_cursor_over(&interaction, UiCursor::NwseResize);
             if handle.is_visible() {
                 let mut clip = ui.ui_clip(handle.clip);
-                clip.ui_paint(|theme, painter, style| theme.resize_handle(painter, style, &interaction.look, corner));
+                clip.ui_paint(|theme, ui, style| theme.resize_handle(ui, style, &interaction.look, corner));
             }
         }
 

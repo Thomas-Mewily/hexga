@@ -25,7 +25,7 @@ impl<D: UiDrawer> Drawable<D> for UiSeparator {
         let alloc = ui.ui_alloc_exact(size, exact);
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| theme.separator(painter, style, alloc.rect));
+            clip.ui_paint(|theme, ui, style| theme.separator(ui, style, alloc.rect));
         }
         UiOutput::new((), alloc.id, alloc.rect)
     }

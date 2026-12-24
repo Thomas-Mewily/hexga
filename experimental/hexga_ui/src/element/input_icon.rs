@@ -186,7 +186,7 @@ impl<D: UiDrawer> Drawable<D> for UiInputIcon {
                 let text = clip.ui_str(&self.text);
                 clip.with_ui_str(text, |clip, text| {
                     let pos = vec2(icon.pos.x + width + gap, text_top(&*clip, icon.center().y, body, y_up));
-                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, text, pos, body));
+                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, text, pos, body));
                 });
             }
         }
@@ -222,19 +222,19 @@ pub(crate) fn paint_input_icon<D: UiDrawer>(ui: &mut D, look: &UiLook, button: &
     // A pixel font can't be smaller than its pixels: without its name when it still doesn't fit.
     let fits = width <= rect.size.x * 1.1;
     let color = button.color();
-    ui.ui_paint(|theme, painter, style| {
+    ui.ui_paint(|theme, ui, style| {
         let mut shown = *look;
         shown.hover = shown.hover.max(if look.active { 1. } else { 0. });
-        theme.input_icon(painter, style, &shown, rect, round, color);
+        theme.input_icon(ui, style, &shown, rect, round, color);
         let text = if color.is_some() { style.color.on_accent } else { style.color.text };
         if fits {
-            painter.paint_text(&name, pos, size, text);
+            DrawWith::new(text, DrawTextUpright::new(&name, pos, size)).draw_in(ui);
         }
     });
 }
 
 /// `N` points around a superellipse of `center` and `radius` (half its size), turned by `turn`: an ellipse when `exponent` is
-/// `2`, a rounded rectangle above. Convex: drawn as it is with [`UiPainter::paint_polygon`].
+/// `2`, a rounded rectangle above. Convex: drawn as it is with [`DrawPolygonExt::fill_polygon`].
 fn superellipse<const N: usize>(center: Vec2, radius: Vec2, exponent: float, turn: float) -> [Vec2; N] {
     let rotation = turn.turn().to_vec2(1.);
     std::array::from_fn(|i| {
@@ -318,13 +318,13 @@ impl<D: UiDrawer> Drawable<D> for UiKeyBinding {
             let look = interaction.look;
             let y_up = ui.ui_current().y_up;
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| theme.field(painter, style, &look, rect, waiting));
+            clip.ui_paint(|theme, ui, style| theme.field(ui, style, &look, rect, waiting));
             let field_style = clip.ui_style();
             let padding = clip.ui_world(&field_style.field.padding);
             if waiting {
                 let size = clip.ui_world(&field_style.text.body);
                 let pos = vec2(rect.pos.x + padding.x, text_top(&*clip, rect.center().y, size, y_up));
-                clip.ui_paint(|theme, painter, style| theme.hint_text(painter, style, &look, "Press a key...", pos, size));
+                clip.ui_paint(|theme, ui, style| theme.hint_text(ui, style, &look, "Press a key...", pos, size));
             } else {
                 let shown = chosen.as_ref().unwrap_or(&self.button);
                 let height = rect.size.y - padding.y * 2.;
@@ -445,57 +445,57 @@ impl<D: UiDrawer> Drawable<D> for UiController<'_> {
             let caption = ui.ui_style().text.caption;
             let text_size = ui.ui_world(&caption);
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|_, painter, style| {
+            clip.ui_paint(|_, ui, style| {
                 // A line, in the widths of the pad.
-                let line = painter.paint_world(style.line) / width;
+                let line = ui.ui_world(&style.line) / width;
                 let shell = style.color.surface.lerp(style.color.text_dim, 0.35);
                 let rim = style.color.background;
                 let part = |look: &UiLook| if look.active { style.color.accent } else { style.color.surface.lerp(style.color.hot, look.hover) };
-                let fill = |painter: &mut dyn UiPainter, center: Vec2, radius: Vec2, exponent: float, turn: float, color: Color| {
-                    painter.paint_polygon(&superellipse::<40>(center, radius, exponent, turn).map(at), color);
+                let fill = |ui: &mut D, center: Vec2, radius: Vec2, exponent: float, turn: float, color: Color| {
+                    ui.fill_polygon(&superellipse::<40>(center, radius, exponent, turn).map(at), color);
                 };
                 // The triggers and the bumpers, outlined.
                 for i in 0..4 {
                     let (_, center, radius) = buttons[i];
-                    fill(painter, center, radius + Vec2::splat(line), 4., 0., rim);
-                    fill(painter, center, radius, 4., 0., part(&looks[i]));
+                    fill(ui, center, radius + Vec2::splat(line), 4., 0., rim);
+                    fill(ui, center, radius, 4., 0., part(&looks[i]));
                 }
                 // The body: its middle and its two handles, turned outward, outlined together.
                 let shell_parts = [(vec2(0.5, 0.27), vec2(0.37, 0.14), 3., 0.), (vec2(0.255, 0.43), vec2(0.135, 0.175), 2.2, 0.055), (vec2(0.745, 0.43), vec2(0.135, 0.175), 2.2, -0.055)];
                 for (center, radius, exponent, turn) in shell_parts {
-                    fill(painter, center, radius + Vec2::splat(line * 1.5), exponent, turn, rim);
+                    fill(ui, center, radius + Vec2::splat(line * 1.5), exponent, turn, rim);
                 }
                 for (center, radius, exponent, turn) in shell_parts {
-                    fill(painter, center, radius, exponent, turn, shell);
+                    fill(ui, center, radius, exponent, turn, shell);
                 }
                 // The sticks in their well, moved (`y` going up).
                 for (i, value) in [(4, self.left_stick), (5, self.right_stick)] {
                     let (_, center, radius) = buttons[i];
-                    fill(painter, center, radius * 1.45, 2., 0., rim);
+                    fill(ui, center, radius * 1.45, 2., 0., rim);
                     let moved = center + vec2(value.x, -value.y) * 0.022;
-                    fill(painter, moved, radius, 2., 0., part(&looks[i]));
-                    fill(painter, moved, radius * 0.68, 2., 0., part(&looks[i]).lerp(rim, 0.3));
+                    fill(ui, moved, radius, 2., 0., part(&looks[i]));
+                    fill(ui, moved, radius * 0.68, 2., 0., part(&looks[i]).lerp(rim, 0.3));
                 }
                 // The cross of the d-pad, and its arms.
-                fill(painter, dpad, vec2(reach + arm.y + line, arm.x + line), 8., 0., rim);
-                fill(painter, dpad, vec2(arm.x + line, reach + arm.y + line), 8., 0., rim);
+                fill(ui, dpad, vec2(reach + arm.y + line, arm.x + line), 8., 0., rim);
+                fill(ui, dpad, vec2(arm.x + line, reach + arm.y + line), 8., 0., rim);
                 for i in 6..10 {
                     let (_, center, radius) = buttons[i];
-                    fill(painter, center, radius, 8., 0., part(&looks[i]));
+                    fill(ui, center, radius, 8., 0., part(&looks[i]));
                 }
                 // Select, Start, and the button in the middle.
                 for i in 10..13 {
                     let (_, center, radius) = buttons[i];
-                    fill(painter, center, radius + Vec2::splat(line), 2., 0., rim);
-                    fill(painter, center, radius, 2., 0., part(&looks[i]));
+                    fill(ui, center, radius + Vec2::splat(line), 2., 0., rim);
+                    fill(ui, center, radius, 2., 0., part(&looks[i]));
                 }
                 if let Some(battery) = self.battery {
                     let outline = shape(vec2(0.5, 0.33), vec2(0.03, 0.011));
-                    let thickness = painter.paint_world(style.line);
-                    painter.paint_outline(outline, thickness, rim);
+                    let thickness = ui.ui_world(&style.line);
+                    DrawOutline::new(outline).with_thickness(thickness).with_align(-1.).with_color(rim).draw_in(ui);
                     let level = battery.clamp(0., 1.);
                     let color = if level < 0.2 { Color::rgba(0.85, 0.25, 0.2, 1.) } else { style.color.accent };
-                    painter.paint_rect(Rect2::new(outline.pos, vec2(outline.size.x * level, outline.size.y)).crop_margin_intersect(Vec2::splat(thickness)), color);
+                    DrawWith::new(color, Rect2::new(outline.pos, vec2(outline.size.x * level, outline.size.y)).crop_margin_intersect(Vec2::splat(thickness))).draw_in(ui);
                 }
                 // The lines to the labels, from the edge of their button, under the face buttons.
                 for (button, _) in self.labels {
@@ -503,7 +503,7 @@ impl<D: UiDrawer> Drawable<D> for UiController<'_> {
                     let right = center.x >= 0.5;
                     let from = at(center + vec2(if right { radius.x } else { -radius.x }, 0.));
                     let x = if right { body.pos.x + body.size.x + text_size } else { body.pos.x - text_size };
-                    painter.paint_line(from, vec2(x, from.y), painter.paint_world(style.line) * 0.5, style.color.text_dim);
+                    ui.stroke_path(&[from, vec2(x, from.y)], false, ui.ui_world(&style.line) * 0.5, 0., style.color.text_dim);
                 }
             });
             // The face buttons in their color, with their letter.
@@ -520,7 +520,7 @@ impl<D: UiDrawer> Drawable<D> for UiController<'_> {
                 let middle = at(vec2(center.x, y));
                 let pos = vec2(middle.x - name_width / 2., text_top(&*clip, middle.y, size, y_up));
                 let active = looks[i].active;
-                clip.ui_paint(|_, painter, style| painter.paint_text(&name, pos, size, if active { style.color.on_accent } else { style.color.text_dim }));
+                clip.ui_paint(|_, ui, style| DrawWith::new(if active { style.color.on_accent } else { style.color.text_dim }, DrawTextUpright::new(&name, pos, size)).draw_in(ui));
             }
             // The labels, on the side of their button.
             for (button, label) in self.labels {
@@ -530,7 +530,7 @@ impl<D: UiDrawer> Drawable<D> for UiController<'_> {
                 let x = if right { body.pos.x + body.size.x + text_size } else { body.pos.x - text_size };
                 let label_width = clip.text_size(label, text_size).x;
                 let pos = vec2(if right { x } else { x - label_width }, text_top(&*clip, center.y, text_size, y_up));
-                clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Caption, label, pos, text_size));
+                clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Caption, label, pos, text_size));
             }
         }
         UiOutput::new(clicked, id, rect)
@@ -624,33 +624,33 @@ impl<D: UiDrawer> Drawable<D> for UiMouse<'_> {
             let caption = ui.ui_style().text.caption;
             let text_size = ui.ui_world(&caption);
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|_, painter, style| {
+            clip.ui_paint(|_, ui, style| {
                 let shell = style.color.surface.lerp(style.color.text_dim, 0.35);
                 let rim = style.color.background;
                 let part = |look: &UiLook| if look.active { style.color.accent } else { shell.lerp(style.color.text, 0.12 + 0.2 * look.hover) };
-                let line = painter.paint_world(style.line);
+                let line = ui.ui_world(&style.line);
                 let outline = superellipse::<48>(center, radius, 2.6, 0.).map(at);
-                painter.paint_polygon(&outline, shell);
-                painter.paint_polyline(&outline, true, line, rim);
+                ui.fill_polygon(&outline, shell);
+                ui.stroke_path(&outline, true, line, 0., rim);
                 for (i, (points, len)) in [(0, &left), (1, &right)] {
                     let mut shown = [Vec2::ZERO; 52];
                     for (to, from) in shown.iter_mut().zip(&points[..*len]) {
                         *to = at(*from);
                     }
-                    painter.paint_polygon(&shown[..*len], part(&looks[i]));
+                    ui.fill_polygon(&shown[..*len], part(&looks[i]));
                 }
                 // The wheel in its slot, with its ridges.
-                painter.paint_pill(shape(wheel, wheel_radius + Vec2::splat(0.03)), rim);
+                DrawWith::new(rim, RoundedRect::pill(shape(wheel, wheel_radius + Vec2::splat(0.03)))).draw_in(ui);
                 let wheel_color = if looks[2].active { style.color.accent } else { rim.lerp(style.color.text, 0.3 + 0.2 * looks[2].hover) };
-                painter.paint_pill(parts[2].1, wheel_color);
+                DrawWith::new(wheel_color, RoundedRect::pill(parts[2].1)).draw_in(ui);
                 for ridge in [-0.08, -0.04, 0., 0.04, 0.08] {
                     let y = wheel.y + ridge;
-                    painter.paint_line(at(vec2(wheel.x - wheel_radius.x * 0.7, y)), at(vec2(wheel.x + wheel_radius.x * 0.7, y)), line * 0.6, wheel_color.lerp(rim, 0.45));
+                    ui.stroke_path(&[at(vec2(wheel.x - wheel_radius.x * 0.7, y)), at(vec2(wheel.x + wheel_radius.x * 0.7, y))], false, line * 0.6, 0., wheel_color.lerp(rim, 0.45));
                 }
                 // The buttons on the side, outlined.
                 for (i, center) in [(3, side_forward), (4, side_back)] {
-                    painter.paint_pill(shape(center, side_radius + Vec2::splat(0.015)), rim);
-                    painter.paint_pill(parts[i].1, part(&looks[i]));
+                    DrawWith::new(rim, RoundedRect::pill(shape(center, side_radius + Vec2::splat(0.015)))).draw_in(ui);
+                    DrawWith::new(part(&looks[i]), RoundedRect::pill(parts[i].1)).draw_in(ui);
                 }
             });
             // The labels, on the side of their button, with a line.
@@ -661,9 +661,9 @@ impl<D: UiDrawer> Drawable<D> for UiMouse<'_> {
                 let x = if right { body.pos.x + body.size.x + text_size } else { body.pos.x - text_size };
                 let label_width = clip.text_size(label, text_size).x;
                 let pos = vec2(if right { x } else { x - label_width }, text_top(&*clip, c.y, text_size, y_up));
-                clip.ui_paint(|theme, painter, style| {
-                    painter.paint_line(c, vec2(x, c.y), painter.paint_world(style.line) * 0.5, style.color.text_dim);
-                    theme.text(painter, style, &look, UiTextKind::Caption, label, pos, text_size);
+                clip.ui_paint(|theme, ui, style| {
+                    ui.stroke_path(&[c, vec2(x, c.y)], false, ui.ui_world(&style.line) * 0.5, 0., style.color.text_dim);
+                    theme.text(ui, style, &look, UiTextKind::Caption, label, pos, text_size);
                 });
             }
         }
@@ -894,9 +894,9 @@ impl KeyboardFrame {
             let width = ui.text_size(text, text_size).x;
             let pos = vec2(rect.center().x - width / 2., text_top(&*ui, rect.center().y, text_size, y_up));
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| {
-                theme.button(painter, style, &look, rect);
-                theme.text(painter, style, &look, UiTextKind::Body, text, pos, text_size);
+            clip.ui_paint(|theme, ui, style| {
+                theme.button(ui, style, &look, rect);
+                theme.text(ui, style, &look, UiTextKind::Body, text, pos, text_size);
             });
         }
     }
@@ -1057,9 +1057,9 @@ impl<D: UiDrawer> Drawable<D> for UiVirtualJoystick {
             let look = interaction.look;
             let knob = center + vec2(direction.x, if y_up { direction.y } else { -direction.y }) * radius * 0.6;
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|_, painter, style| {
-                painter.paint_ellipse(center, Vec2::splat(radius), style.color.surface.faded(0.6));
-                painter.paint_ellipse(knob, Vec2::splat(radius * 0.4), style.color.surface_for(&look).lerp(style.color.accent, if look.active { 0.6 } else { 0. }));
+            clip.ui_paint(|_, ui, style| {
+                DrawWith::new(style.color.surface.faded(0.6), DrawEllipse::new(center, Vec2::splat(radius))).draw_in(ui);
+                DrawWith::new(style.color.surface_for(&look).lerp(style.color.accent, if look.active { 0.6 } else { 0. }), DrawEllipse::new(knob, Vec2::splat(radius * 0.4))).draw_in(ui);
             });
         }
         UiOutput::new(direction, id, rect)

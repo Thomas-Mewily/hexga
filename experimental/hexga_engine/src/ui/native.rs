@@ -7,7 +7,7 @@ use crate::app::AppInternalEventLoop;
 struct Native {
     window: Option<AppWindow>,
     graphics: Option<Graphics>,
-    ui: UiState,
+    ui: UiState<UiDrawTheme>,
     size: Vec2i,
     position: Vec2i,
     level: crate::event_loop::window::WindowLevel,

@@ -41,7 +41,7 @@ impl<D: UiDrawer, C: UiElement<D>> Drawable<D> for UiSwitch<C> {
         let toggled = UiAreaToggle::new(self.on, size).draw_in(ui);
         let (look, on) = (toggled.value.interaction.look, toggled.value.checked);
         let value = ui.ui_animate(toggled.id, if on { 1. } else { 0. }, style.time);
-        draw_toggle(ui, &toggled, style.size, self.label.as_ref(), |theme, painter, style, rect| theme.switch(painter, style, &look, rect, value));
+        draw_toggle(ui, &toggled, style.size, self.label.as_ref(), |theme, ui, style, rect| theme.switch(ui, style, &look, rect, value));
         toggled
     }
 }

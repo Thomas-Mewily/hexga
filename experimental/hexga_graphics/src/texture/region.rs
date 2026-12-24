@@ -84,6 +84,7 @@ where
 ///
 /// Cheap to clone when its texture is (a [`Texture`] is a handle). A region of a region is a part of the part.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct TextureRegion<T = Texture, R = Rect2> {
     pub texture: T,
     /// In the pixels of the texture (see [`ITexture::texture_size`]), with y going up like the position of a pixel in

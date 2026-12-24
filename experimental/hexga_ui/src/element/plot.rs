@@ -99,20 +99,20 @@ impl<D: UiDrawer> Drawable<D> for UiPlot<'_> {
         if alloc.is_visible() {
             let look = interaction.look;
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|_, painter, style| {
-                let line = painter.paint_world(style.line);
+            clip.ui_paint(|_, ui, style| {
+                let line = ui.ui_world(&style.line);
                 if self.axes {
-                    painter.paint_rect(area, style.color.surface.faded(0.5));
+                    DrawWith::new(style.color.surface.faded(0.5), area).draw_in(ui);
                     for value in [min, (min + max) / 2., max] {
                         let y = y_of(value);
-                        painter.paint_line(vec2(area.pos.x, y), vec2(area.pos.x + area.size.x, y), line * 0.5, style.color.border);
+                        ui.stroke_path(&[vec2(area.pos.x, y), vec2(area.pos.x + area.size.x, y)], false, line * 0.5, 0., style.color.border);
                     }
                 }
                 match self.kind {
                     UiPlotKind::Line => {
-                        let thickness = painter.paint_world(style.plot.line);
+                        let thickness = ui.ui_world(&style.plot.line);
                         let points: Vec<Vec2> = self.values.iter().enumerate().map(|(i, value)| vec2(x_of(i), y_of(*value))).collect();
-                        painter.paint_polyline(&points, false, thickness, style.color.accent);
+                        ui.stroke_path(&points, false, thickness, 0., style.color.accent);
                     }
                     UiPlotKind::Bar => {
                         let width = area.size.x / Ord::max(count, 1) as float * 0.8;
@@ -120,14 +120,14 @@ impl<D: UiDrawer> Drawable<D> for UiPlot<'_> {
                         for (i, value) in self.values.iter().enumerate() {
                             let (a, b) = (base, y_of(*value));
                             let color = if hovered == Some(i) { style.color.accent.lerp(style.color.text, 0.3) } else { style.color.accent };
-                            painter.paint_rect(Rect2::new(vec2(x_of(i) - width / 2., a.min(b)), vec2(width, (a - b).abs())), color);
+                            DrawWith::new(color, Rect2::new(vec2(x_of(i) - width / 2., a.min(b)), vec2(width, (a - b).abs()))).draw_in(ui);
                         }
                     }
                 }
                 if let Some(i) = hovered {
                     let x = x_of(i);
-                    painter.paint_line(vec2(x, area.pos.y), vec2(x, area.pos.y + area.size.y), line * 0.5, style.color.text_dim);
-                    painter.paint_ellipse(vec2(x, y_of(self.values[i])), Vec2::splat(line * 2.), style.color.text);
+                    ui.stroke_path(&[vec2(x, area.pos.y), vec2(x, area.pos.y + area.size.y)], false, line * 0.5, 0., style.color.text_dim);
+                    DrawWith::new(style.color.text, DrawEllipse::new(vec2(x, y_of(self.values[i])), Vec2::splat(line * 2.))).draw_in(ui);
                 }
             });
             if self.axes {
@@ -137,7 +137,7 @@ impl<D: UiDrawer> Drawable<D> for UiPlot<'_> {
                     let text = clip.ui_str(ui_format!("{value:.2}"));
                     let y = y_of(value);
                     let y = if (value == max) == y_up { y } else if y_up { y + height } else { y - height };
-                    clip.with_ui_str(text, |clip, text| clip.ui_paint(|theme, painter, style| theme.hint_text(painter, style, &look, text, vec2(rect.pos.x, y.clamp(rect.pos.y, rect.pos.y + rect.size.y)), caption)));
+                    clip.with_ui_str(text, |clip, text| clip.ui_paint(|theme, ui, style| theme.hint_text(ui, style, &look, text, vec2(rect.pos.x, y.clamp(rect.pos.y, rect.pos.y + rect.size.y)), caption)));
                 }
             }
             if let Some(i) = hovered {
@@ -147,7 +147,7 @@ impl<D: UiDrawer> Drawable<D> for UiPlot<'_> {
                     let width = clip.text_size(text, caption).x;
                     let x = (x + caption * 0.3).min(area.pos.x + area.size.x - width);
                     let y = if y_up { (y + caption * 1.2).min(area.pos.y + area.size.y) } else { (y - caption * 1.2).max(area.pos.y) };
-                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Caption, text, vec2(x, y), caption));
+                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Caption, text, vec2(x, y), caption));
                 });
             }
         }
@@ -276,18 +276,18 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiRepartition<'_, T> {
             let look = interaction.look;
             let accent = style.color.accent;
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|_, painter, style| {
+            clip.ui_paint(|_, ui, style| {
                 for (i, (start, end)) in bounds.iter().enumerate() {
                     let mut color = self.color(accent, i);
                     if hovered.is_some_and(|hovered| hovered != i) {
                         color = color.lerp(style.color.background, 0.4);
                     }
                     match self.shape {
-                        UiRepartitionShape::Bar => painter.paint_rect(Rect2::new(vec2(chart.pos.x + start * chart.size.x, chart.pos.y), vec2((end - start) * chart.size.x, chart.size.y)), color),
+                        UiRepartitionShape::Bar => DrawWith::new(color, Rect2::new(vec2(chart.pos.x + start * chart.size.x, chart.pos.y), vec2((end - start) * chart.size.x, chart.size.y))).draw_in(ui),
                         shape => {
                             let grow = if hovered == Some(i) { 1.04 } else { 1. };
                             let inner = if shape == UiRepartitionShape::Donut { 0.6 } else { 0. };
-                            painter.paint_arc(chart.center(), Vec2::splat(chart.size.x / 2. * grow), inner, top + turn * tau * start, top + turn * tau * end, color);
+                            DrawWith::new(color, DrawArc::new(chart.center(), Vec2::splat(chart.size.x / 2. * grow), top + turn * tau * start, top + turn * tau * end).with_inner(inner)).draw_in(ui);
                         }
                     }
                 }
@@ -301,7 +301,7 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiRepartition<'_, T> {
                     let width = clip.text_size(text, caption).x;
                     let c = chart.center();
                     let top = text_top(&*clip, c.y, caption, y_up);
-                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Caption, text, vec2(c.x - width / 2., top), caption));
+                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Caption, text, vec2(c.x - width / 2., top), caption));
                 });
             }
             if self.legend {
@@ -316,10 +316,10 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiRepartition<'_, T> {
                     let text = clip.ui_str(ui_format!("{} {:.0}%", name, (bounds[i].1 - bounds[i].0) * 100.));
                     let square = Rect2::new(vec2(x, if y_up { y - caption } else { y }), Vec2::splat(caption * 0.8));
                     let width = clip.with_ui_str(text, |clip, text| {
-                        clip.ui_paint(|theme, painter, style| {
-                            painter.paint_rect(square, color);
+                        clip.ui_paint(|theme, ui, style| {
+                            DrawWith::new(color, square).draw_in(ui);
                             let kind = if hovered == Some(i) { UiTextKind::Body } else { UiTextKind::Caption };
-                            theme.text(painter, style, &look, kind, text, vec2(x + caption * 1.2, y), caption);
+                            theme.text(ui, style, &look, kind, text, vec2(x + caption * 1.2, y), caption);
                         });
                         clip.text_size(text, caption).x
                     });

@@ -161,12 +161,12 @@ impl UiTextInput {
             if alloc.is_visible() {
                 let look = interaction.look;
                 let mut clip = ui.ui_clip(alloc.clip);
-                clip.ui_paint(|theme, painter, style| {
+                clip.ui_paint(|theme, ui, style| {
                     let (c, r) = (button.center(), button.size.x * 0.22);
                     let color = style.color.text_dim.lerp(style.color.text, look.hover);
-                    let thickness = painter.paint_world(style.line) * 1.2;
-                    painter.paint_line(c + vec2(-r, -r), c + vec2(r, r), thickness, color);
-                    painter.paint_line(c + vec2(-r, r), c + vec2(r, -r), thickness, color);
+                    let thickness = ui.ui_world(&style.line) * 1.2;
+                    ui.stroke_path(&[c + vec2(-r, -r), c + vec2(r, r)], false, thickness, 0., color);
+                    ui.stroke_path(&[c + vec2(-r, r), c + vec2(r, -r)], false, thickness, 0., color);
                     let _ = theme;
                 });
             }
@@ -272,17 +272,17 @@ impl UiTextInput {
 
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| theme.field(painter, style, &look, rect, focused));
+            clip.ui_paint(|theme, ui, style| theme.field(ui, style, &look, rect, focused));
             if self.search {
                 let c = vec2(rect.pos.x + padding.x + side * 0.42, rect.center().y + if y_up { side * 0.08 } else { -side * 0.08 });
-                clip.ui_paint(|_, painter, style| {
+                clip.ui_paint(|_, ui, style| {
                     let r = side * 0.26;
-                    let thickness = painter.paint_world(style.line) * 1.3;
+                    let thickness = ui.ui_world(&style.line) * 1.3;
                     let color = style.color.text_dim;
                     let points: Vec<Vec2> = (0..20).map(|i| c + Angle::from_turn(i as float / 20.).to_vector2(r)).collect();
-                    painter.paint_polyline(&points, true, thickness, color);
+                    ui.stroke_path(&points, true, thickness, 0., color);
                     let d = if y_up { vec2(1., -1.) } else { vec2(1., 1.) } * (r * 0.7);
-                    painter.paint_line(c + d, c + d * 2.1, thickness * 1.3, color);
+                    ui.stroke_path(&[c + d, c + d * 2.1], false, thickness * 1.3, 0., color);
                 });
             }
             let inner_clip = clip.ui_clip_of(Rect2::new(vec2(inner.pos.x, rect.pos.y), vec2(inner.size.x, rect.size.y)), alloc.clip);
@@ -299,7 +299,7 @@ impl UiTextInput {
                     let number = clip.ui_str(i + 1);
                     clip.with_ui_str(number, |clip, number| {
                         let width = clip.text_size(number, size).x;
-                        clip.ui_paint(|theme, painter, style| theme.hint_text(painter, style, &look, number, vec2(gutter_x + gutter - padding.x - width, y), size));
+                        clip.ui_paint(|theme, ui, style| theme.hint_text(ui, style, &look, number, vec2(gutter_x + gutter - padding.x - width, y), size));
                     });
                 }
             }
@@ -307,7 +307,7 @@ impl UiTextInput {
             if text.is_empty() {
                 let placeholder = text_clip.ui_str(&self.placeholder);
                 text_clip.with_ui_str(placeholder, |ui, placeholder| {
-                    ui.ui_paint(|theme, painter, style| theme.hint_text(painter, style, &look, placeholder, vec2(inner.pos.x, line_top(0, 0.)), line_height));
+                    ui.ui_paint(|theme, ui, style| theme.hint_text(ui, style, &look, placeholder, vec2(inner.pos.x, line_top(0, 0.)), line_height));
                 });
             }
             let selection = edit.selection();
@@ -324,15 +324,15 @@ impl UiTextInput {
                         let from = measure(&mut *text_clip, &line[..Ord::max(selection.start, start) - start], line_height, self.password);
                         let to = measure(&mut *text_clip, &line[..Ord::min(selection.end, end) - start], line_height, self.password);
                         let extra = if selection.end > end { line_height * 0.3 } else { 0. };
-                        text_clip.ui_paint(|theme, painter, style| theme.text_selection(painter, style, line_rect(from, to + extra)));
+                        text_clip.ui_paint(|theme, ui, style| theme.text_selection(ui, style, line_rect(from, to + extra)));
                     }
                     if self.password {
                         let masked: String = line.chars().map(|_| '*').collect();
-                        text_clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, &masked, vec2(x0, y), line_height));
+                        text_clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, &masked, vec2(x0, y), line_height));
                     } else if self.code {
                         draw_code(&mut *text_clip, &look, line, vec2(x0, y), line_height);
                     } else {
-                        text_clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, line, vec2(x0, y), line_height));
+                        text_clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, line, vec2(x0, y), line_height));
                     }
                     // The cursor, blinking after it moved.
                     if focused && i == cursor_line {
@@ -340,7 +340,7 @@ impl UiTextInput {
                         let on = blink <= 0. || ((time - edit.moved) / blink) as i64 % 2 == 0;
                         if on {
                             let width = text_clip.ui_world(&style.field.cursor);
-                            text_clip.ui_paint(|theme, painter, style| theme.text_cursor(painter, style, line_rect(cursor_x, cursor_x + width)));
+                            text_clip.ui_paint(|theme, ui, style| theme.text_cursor(ui, style, line_rect(cursor_x, cursor_x + width)));
                         }
                     }
                 }
@@ -427,7 +427,7 @@ fn draw_code<D: UiDrawer>(ui: &mut D, look: &UiLook, line: &str, pos: Vec2, size
         };
         let token = &rest[..len];
         let width = ui.text_size(token, size).x;
-        ui.ui_paint(|_, painter, _| painter.paint_text(token, vec2(x, pos.y), size, paint.faded(fade)));
+        ui.ui_paint(|_, ui, _| DrawWith::new(paint.faded(fade), DrawTextUpright::new(token, vec2(x, pos.y), size)).draw_in(ui));
         x += width;
         rest = &rest[len..];
     }

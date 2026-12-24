@@ -279,7 +279,7 @@ pub(crate) fn viewport<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, camera: &mut
     }
     if alloc.is_visible() {
         let mut clip = ui.ui_clip(alloc.clip);
-        clip.ui_paint(|theme, painter, style| theme.panel(painter, style, rect));
+        clip.ui_paint(|theme, ui, style| theme.panel(ui, style, rect));
     }
     // A point `p` of its world is at `center + (p - camera) * zoom` in the world around it.
     let center = rect.center();

@@ -9,10 +9,14 @@ pub use ui_float::*;
 mod ui_drawer;
 pub(crate) use ui_drawer::{begin_ui_frame, end_ui_frame};
 
+mod ui_theme;
+pub use ui_theme::{UiDrawTheme, UiGlass, UiThemeImage};
+
 pub use hexga_engine_core::ui::*;
 
 pub mod prelude {
     pub use hexga_engine_core::ui::prelude::*;
+    pub use super::{UiDrawTheme, UiGlass, UiThemeImage};
 }
 
 pub mod traits {

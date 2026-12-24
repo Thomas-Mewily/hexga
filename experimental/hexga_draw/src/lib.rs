@@ -76,6 +76,15 @@ impl<D, T: DrawableInRect<D> + ?Sized> DrawableInRect<D> for &T {
         T::draw_part_in_rect_in(self, part, rect, drawer)
     }
 }
+/// Draws nothing: for the generic places that may draw something in a rectangle, when there is nothing to draw.
+impl<D> DrawableInRect<D> for () {
+    fn draw_in_rect_in(&self, _rect: Rect2, _drawer: &mut D) {}
+    fn draw_part_in_rect_in(&self, _part: Rect2, _rect: Rect2, _drawer: &mut D)
+    where
+        D: Drawer,
+    {
+    }
+}
 
 mod nine_slice;
 pub use nine_slice::*;
@@ -107,7 +116,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTexture, DrawTextures, DrawTriangle, DrawWith, NineSlice, Textured,
-        Curve, DrawAlong, DrawOn, DrawTextAlong, DrawTextInRect, OutlinePath, Segments, Spread,
+        Curve, DrawAlong, DrawArc, DrawOn, DrawTextAlong, DrawTextInRect, DrawTextUpright, OutlinePath, RoundedRect, Segments, Spread,
         state::style::prelude::*, geometry::typedef::*, geometry::vertex::prelude::*, state::viewport::prelude::*, state::scissor::prelude::*, ui::prelude::*,
     };
     #[cfg(feature = "hexga_time")]

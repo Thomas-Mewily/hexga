@@ -389,7 +389,7 @@ impl<'a, D: UiDrawer> UiTextLayout<'a, D> {
                 y_up: paint.y_up,
             };
             let kind = self.kind;
-            self.ui.ui_paint(|theme, painter, style| theme.text_span(painter, style, &paint.look, kind, &span));
+            self.ui.ui_paint(|theme, ui, style| theme.text_span(ui, style, &paint.look, kind, &span));
         }
         self.x += width;
         self.width = self.width.max(self.x);
@@ -421,7 +421,7 @@ impl<'a, D: UiDrawer> UiTextLayout<'a, D> {
         self.width = self.width.max(x + width);
         if let Some(paint) = self.paint.filter(|_| self.drawing) {
             let rect = self.world(x, top, width, height);
-            self.ui.ui_paint(|theme, painter, style| theme.text_block(painter, style, &paint.look, block, rect));
+            self.ui.ui_paint(|theme, ui, style| theme.text_block(ui, style, &paint.look, block, rect));
         }
     }
 }

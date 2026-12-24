@@ -53,7 +53,7 @@ impl<D: UiDrawer, T: PartialEq + Clone, C: UiElement<D>> Drawable<D> for UiRadio
         // The mark of the new one pops in, the one of the old one shrinks away.
         let is_selected = ui.ui_animate(area.id, if is_selected { 1. } else { 0. }, style.time);
         match self.look {
-            UiToggleLook::Mark => draw_toggle(ui, &area, UiVec::splat(style.size), self.label.as_ref(), |theme, painter, style, rect| theme.radio(painter, style, &look, rect, is_selected)),
+            UiToggleLook::Mark => draw_toggle(ui, &area, UiVec::splat(style.size), self.label.as_ref(), |theme, ui, style, rect| theme.radio(ui, style, &look, rect, is_selected)),
             kind => draw_toggle_look(ui, &area, kind, &look, is_selected, self.label.as_ref()),
         }
         area.map(|_| selected)

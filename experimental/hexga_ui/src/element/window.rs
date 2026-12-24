@@ -154,7 +154,7 @@ impl<C> UiWindow<C> {
         if alloc.is_visible() {
             let look = UiLook { active: title.is_down(), ..body.look };
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| theme.window(painter, style, &look, rect, title_bar));
+            clip.ui_paint(|theme, ui, style| theme.window(ui, style, &look, rect, title_bar));
         }
 
         // Its title, and its close button.

@@ -1,17 +1,16 @@
 //! Different looks on the same screen: each panel is drawn with its own style (the look as data: [`UiStyle`]) and its own
-//! theme (the look as code: [`UiTheme`]), with `ui_scope_style` and `ui_scope_theme`. Dropped, the scopes give the previous
+//! theme (the look as data too, drawn by the code of [`UiTheme`]), with `ui_scope_style` and `ui_scope_theme`. Dropped, the scopes give the previous
 //! look back.
 //!
 //! - The four panels show the same values: click, check or slide in one of them, the others follow.
-//! - "Default": `UiStyle::DEFAULT` and `UiDefaultTheme`. Under it, a part with its own style, nested in the panel
+//! - "Default": `UiStyle::DEFAULT` and the default theme (`UiThemeShape::Flat`). Under it, a part with its own style, nested in the panel
 //!   (`ui_scope_style_mut`): red, without margins.
-//! - "Light": `UiStyle::LIGHT` with an orange accent, and round corners (the theme `Rounded`).
-//! - "Terminal": small texts, no animation, only outlines (the theme `Outline`): the bars are made of blocks, the radios are
+//! - "Light": `UiStyle::LIGHT` with an orange accent, and round corners (`UiThemeShape::Round`).
+//! - "Terminal": small texts, no animation, only outlines (`UiThemeShape::Outline`): the bars are made of blocks, the radios are
 //!   diamonds.
 //! - "Candy": big texts and elements, and the same theme as "Light" with rounder corners: pills.
 //!
 //! Run with `cargo run -p hexga_ui --example styles`
-use hexga_easing::back_out;
 use hexga_engine::prelude::*;
 use std::rc::Rc;
 
@@ -42,168 +41,7 @@ struct Look {
     name: &'static str,
     about: &'static str,
     style: Rc<UiStyle>,
-    theme: Rc<dyn UiTheme>,
-}
-
-/// The buttons, the fields, the bars and the panels have round corners: the radius is `corner` times their shortest side
-/// (`0.5`: pills).
-struct Rounded {
-    corner: float,
-}
-impl Rounded {
-    const STEPS: usize = 6;
-
-    /// The outline of a rectangle with round corners: a convex polygon, so a translucent color is even.
-    fn points(&self, rect: Rect2) -> [Vec2; 4 * (Self::STEPS + 1)] {
-        let radius = rect.size.x.abs().min(rect.size.y.abs()) * self.corner;
-        let (min, max) = (rect.min_corner(), rect.max_corner());
-        let centers = [vec2(max.x - radius, max.y - radius), vec2(min.x + radius, max.y - radius), vec2(min.x + radius, min.y + radius), vec2(max.x - radius, min.y + radius)];
-        let mut points = [Vec2::ZERO; 4 * (Self::STEPS + 1)];
-        for (corner, center) in centers.into_iter().enumerate() {
-            for step in 0..=Self::STEPS {
-                let turn = (corner as float + step as float / Self::STEPS as float) / 4.;
-                points[corner * (Self::STEPS + 1) + step] = center + turn.turn().to_vec2(radius);
-            }
-        }
-        points
-    }
-    fn fill(&self, painter: &mut dyn UiPainter, rect: Rect2, color: Color) {
-        painter.paint_polygon(&self.points(rect), color);
-    }
-    fn outline(&self, painter: &mut dyn UiPainter, rect: Rect2, thickness: float, color: Color) {
-        painter.paint_polyline(&self.points(rect), true, thickness, color);
-    }
-}
-impl UiTheme for Rounded {
-    fn panel(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
-        // Less round than the elements in it.
-        Rounded { corner: self.corner * 0.12 }.fill(painter, rect, style.color.background);
-    }
-    fn button(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2) {
-        self.fill(painter, rect, style.color.surface_for(look).faded(look.fade(style.fade_in)));
-    }
-    fn toggle_button(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
-        let color = style.color.surface_for(look).lerp(style.color.accent, checked.clamp(0., 1.));
-        self.fill(painter, rect, color.faded(look.fade(style.fade_in)));
-    }
-    fn checkbox(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
-        let fade = look.fade(style.fade_in);
-        self.fill(painter, rect, style.color.surface_for(look).faded(fade));
-        if checked > 0. {
-            let mark = Rect2::new_centered(rect.center(), rect.size * style.toggle.mark * back_out(checked.clamp(0., 1.)));
-            self.fill(painter, mark, style.color.accent.faded(fade));
-        }
-    }
-    fn progress_bar(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, value: float) {
-        let fade = look.fade(style.fade_in);
-        self.fill(painter, rect, style.color.surface.faded(fade));
-        let filled = Rect2::new(rect.pos, vec2(rect.size.x * value.clamp(0., 1.), rect.size.y));
-        if filled.size.x > 0. {
-            self.fill(painter, filled, style.color.accent.faded(fade));
-        }
-    }
-    fn field(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, focused: bool) {
-        let fade = look.fade(style.fade_in);
-        self.fill(painter, rect, style.color.active.lerp(style.color.surface, look.hover * 0.5).faded(fade));
-        let line = painter.paint_world(style.line);
-        let border = if focused { style.color.accent } else { style.color.border };
-        self.outline(painter, rect, line, border.faded(fade));
-    }
-    fn list_item(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, selected: bool) {
-        let fade = look.fade(style.fade_in);
-        if selected {
-            self.fill(painter, rect, style.color.accent.faded(fade * (0.55 + 0.25 * look.hover)));
-        } else if look.hover > 0. {
-            self.fill(painter, rect, style.color.surface_for(look).faded(fade * look.hover));
-        }
-    }
-}
-
-/// Only outlines, like on a terminal: the hot element is filled with a dim color. The bars are made of blocks, the radios
-/// are diamonds.
-struct Outline;
-impl Outline {
-    /// The 4 corners of the diamond in `rect`.
-    fn diamond(rect: Rect2) -> [Vec2; 4] {
-        let (center, half) = (rect.center(), rect.size / 2.);
-        [vec2(center.x + half.x, center.y), vec2(center.x, center.y + half.y), vec2(center.x - half.x, center.y), vec2(center.x, center.y - half.y)]
-    }
-}
-impl UiTheme for Outline {
-    fn panel(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
-        painter.paint_rect(rect, style.color.background);
-        let line = painter.paint_world(style.line);
-        painter.paint_outline(rect, line, style.color.border);
-    }
-    fn button(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2) {
-        if look.active || look.hover > 0. {
-            painter.paint_rect(rect, style.color.surface_for(look));
-        }
-        let line = painter.paint_world(style.line);
-        painter.paint_outline(rect, line, style.color.border.lerp(style.color.accent, look.hover));
-    }
-    fn toggle_button(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
-        self.button(painter, style, look, rect);
-        if checked > 0. {
-            let line = painter.paint_world(style.line) * 2.;
-            painter.paint_outline(rect, line, style.color.accent.faded(checked.clamp(0., 1.)));
-        }
-    }
-    fn checkbox(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
-        let line = painter.paint_world(style.line);
-        painter.paint_outline(rect, line, style.color.border.lerp(style.color.accent, look.hover));
-        if checked > 0. {
-            painter.paint_rect(Rect2::new_centered(rect.center(), rect.size * style.toggle.mark * checked.clamp(0., 1.)), style.color.accent);
-        }
-    }
-    fn radio(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, selected: float) {
-        let line = painter.paint_world(style.line);
-        painter.paint_polyline(&Self::diamond(rect), true, line, style.color.border.lerp(style.color.accent, look.hover));
-        if selected > 0. {
-            let mark = Rect2::new_centered(rect.center(), rect.size * style.toggle.mark * selected.clamp(0., 1.));
-            painter.paint_polygon(&Self::diamond(mark), style.color.accent);
-        }
-    }
-    fn switch(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, value: float) {
-        let line = painter.paint_world(style.line);
-        let value = value.clamp(0., 1.);
-        painter.paint_outline(rect, line, style.color.border.lerp(style.color.accent, look.hover.max(value)));
-        // A square knob, from the left to the right.
-        let side = rect.size.y.abs() - line * 4.;
-        let x = rect.pos.x + line * 2. + (rect.size.x - side - line * 4.) * value;
-        painter.paint_rect(Rect2::new(vec2(x, rect.center().y - side / 2.), Vec2::splat(side)), style.color.text_dim.lerp(style.color.accent, value));
-    }
-    fn progress_bar(&self, painter: &mut dyn UiPainter, style: &UiStyle, _look: &UiLook, rect: Rect2, value: float) {
-        // Blocks a bit wider than high, the filled ones up to `value`.
-        let height = rect.size.y.abs();
-        let count = (rect.size.x / (height * 1.5)).floor().max(1.) as usize;
-        let (step, gap) = (rect.size.x / count as float, height * 0.3);
-        let filled = (value.clamp(0., 1.) * count as float).round() as usize;
-        for i in 0..count {
-            let block = Rect2::new(vec2(rect.pos.x + step * i as float, rect.pos.y), vec2(step - gap, rect.size.y));
-            painter.paint_rect(block, if i < filled { style.color.accent } else { style.color.surface });
-        }
-    }
-    fn slider(&self, painter: &mut dyn UiPainter, style: &UiStyle, _look: &UiLook, track: Rect2, fill: Rect2) {
-        // A thin line.
-        let line = painter.paint_world(style.line);
-        let thin = |rect: Rect2| Rect2::new(vec2(rect.pos.x, rect.center().y - line / 2.), vec2(rect.size.x, line));
-        painter.paint_rect(thin(track), style.color.border);
-        if fill.size.x > 0. {
-            painter.paint_rect(Rect2::new(vec2(fill.pos.x, fill.center().y - line), vec2(fill.size.x, line * 2.)), style.color.accent);
-        }
-    }
-    fn slider_thumb(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, center: Vec2, radius: Vec2) {
-        let rect = Rect2::new_centered(center, radius * 1.6);
-        painter.paint_rect(rect, style.color.background);
-        let line = painter.paint_world(style.line);
-        painter.paint_outline(rect, line, if look.active { style.color.accent } else { style.color.text_dim.lerp(style.color.text, look.hover) });
-    }
-    fn field(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, focused: bool) {
-        let line = painter.paint_world(style.line);
-        let border = if focused { style.color.accent } else { style.color.border.lerp(style.color.text_dim, look.hover) };
-        painter.paint_outline(rect, line, border);
-    }
+    theme: Rc<UiDrawTheme>,
 }
 
 /// `UiStyle::LIGHT` with an orange accent.
@@ -291,10 +129,10 @@ async fn main() {
     CurrentWindow.set_title("hexga_ui: styles".to_string());
 
     let looks = [
-        Look { name: "Default", about: "UiStyle::DEFAULT", style: Rc::new(UiStyle::DEFAULT), theme: Rc::new(UiDefaultTheme) },
-        Look { name: "Light", about: "Orange, round corners", style: Rc::new(light()), theme: Rc::new(Rounded { corner: 0.3 }) },
-        Look { name: "Terminal", about: "Small, no animation, only outlines", style: Rc::new(terminal()), theme: Rc::new(Outline) },
-        Look { name: "Candy", about: "Big, pills", style: Rc::new(candy()), theme: Rc::new(Rounded { corner: 0.5 }) },
+        Look { name: "Default", about: "UiStyle::DEFAULT", style: Rc::new(UiStyle::DEFAULT), theme: Rc::new(UiDrawTheme::new()) },
+        Look { name: "Light", about: "Orange, round corners", style: Rc::new(light()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Round { corner: 0.3 })) },
+        Look { name: "Terminal", about: "Small, no animation, only outlines", style: Rc::new(terminal()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Outline)) },
+        Look { name: "Candy", about: "Big, pills", style: Rc::new(candy()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Round { corner: 0.5 })) },
     ];
     let mut values = Values::default();
 

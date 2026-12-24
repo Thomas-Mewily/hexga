@@ -64,9 +64,9 @@ async fn main() {
                 let mut clip = left.ui_clip(arena.clip);
                 clip.ui_fill(&arena.rect, Color::rgba(0.08, 0.11, 0.09, 1.));
                 let radius = arena.rect.size.y * 0.04;
-                clip.ui_paint(|_, painter, style| {
-                    painter.paint_ellipse(at, Vec2::splat(radius), style.color.accent);
-                    painter.paint_outline(arena.rect, painter.paint_world(style.line), style.color.text_dim);
+                clip.ui_paint(|_, ui, style| {
+                    DrawWith::new(style.color.accent, DrawEllipse::new(at, Vec2::splat(radius))).draw_in(ui);
+                    DrawOutline::new(arena.rect).with_thickness(ui.ui_world(&style.line)).with_align(-1.).with_color(style.color.text_dim).draw_in(ui);
                 });
                 // Above the player.
                 let bar = Rect2::new(vec2(at.x - radius * 1.5, if y_up { at.y + radius * 1.4 } else { at.y - radius * 1.8 }), vec2(radius * 3., radius * 0.4));

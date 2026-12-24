@@ -215,7 +215,7 @@ impl UiPathBar {
         let rest_interaction = bar.ui_interact(&rest_alloc, UiSense::CLICK);
         bar.ui_cursor_over(&rest_interaction, UiCursor::Text);
         let look = rest_interaction.look;
-        bar.ui_paint(|theme, painter, style| theme.field(painter, style, &look, rect, false));
+        bar.ui_paint(|theme, ui, style| theme.field(ui, style, &look, rect, false));
         let mut edit = rest_interaction.is_clicked();
 
         let inset = Vec2::new(0., rect.size.y.abs() * 0.12);
@@ -228,11 +228,11 @@ impl UiPathBar {
             if alloc.is_visible() {
                 let look = interaction.look;
                 let pos = vec2(part.pos.x + padding.x, text_top(&*bar, part.center().y, size, y_up));
-                bar.ui_paint(|theme, painter, style| {
-                    theme.list_item(painter, style, &look, part, false);
+                bar.ui_paint(|theme, ui, style| {
+                    theme.list_item(ui, style, &look, part, false);
                     match hint {
-                        true => theme.hint_text(painter, style, &look, name, pos, size),
-                        false => theme.text(painter, style, &look, UiTextKind::Body, name, pos, size),
+                        true => theme.hint_text(ui, style, &look, name, pos, size),
+                        false => theme.text(ui, style, &look, UiTextKind::Body, name, pos, size),
                     }
                 });
             }
@@ -254,7 +254,7 @@ impl UiPathBar {
             }
             if i > first || hidden.is_some() {
                 let pos = vec2(x + padding.x * 0.5, text_top(&*bar, rect.center().y, size, y_up));
-                bar.ui_paint(|theme, painter, style| theme.hint_text(painter, style, &look, ">", pos, size));
+                bar.ui_paint(|theme, ui, style| theme.hint_text(ui, style, &look, ">", pos, size));
                 x += separator;
             }
             if part(&mut *bar, &mut x, i, name, false) {

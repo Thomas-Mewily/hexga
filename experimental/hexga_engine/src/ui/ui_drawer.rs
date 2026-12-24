@@ -5,7 +5,7 @@ use std::cell::RefCell;
 thread_local! {
     /// The ui of [`Draw`]: its style, its theme, its layout and its memory. On the thread of the window (its theme can hold
     /// textures, that can't be sent to another thread on the web).
-    pub(super) static UI: RefCell<UiState> = const { RefCell::new(UiState::new()) };
+    pub(super) static UI: RefCell<UiState<UiDrawTheme>> = const { RefCell::new(UiState::new()) };
     /// The clipboard of the platform, where the ui copies its texts: opened at the first copy.
     static CLIPBOARD: RefCell<Option<Clipboard>> = const { RefCell::new(None) };
 }
@@ -44,7 +44,7 @@ pub(crate) fn end_ui_frame() {
     Draw.set_render_state(RenderState { depth_test: DepthTest::Disabled, cull_mode: CullMode::None, ..state });
     Draw.ui_end_frame();
     Draw.set_render_state(state);
-    let cursor = match UI.with_borrow(UiState::cursor) {
+    let cursor = match UI.with_borrow(|ui| ui.cursor()) {
         UiCursor::Default => None,
         UiCursor::Pointer => Some(CursorIcon::Pointer),
         UiCursor::Text => Some(CursorIcon::Text),
@@ -77,7 +77,8 @@ impl UiDrawer for Draw {
         super::native::begin(self, window, open)
     }
 
-    fn with_ui<O>(&mut self, f: impl FnOnce(&mut UiState) -> O) -> O {
+    type Theme = UiDrawTheme;
+    fn with_ui<O>(&mut self, f: impl FnOnce(&mut UiState<UiDrawTheme>) -> O) -> O {
         UI.with_borrow_mut(f)
     }
 }

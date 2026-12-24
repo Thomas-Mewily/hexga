@@ -2,28 +2,52 @@
 use super::*;
 use std::rc::Rc;
 
-/// Everything a [`UiDrawer`] keeps for its ui: its front end (the [`UiStyle`] and the [`UiTheme`]), the layout and the texts
-/// of the frame, and what it remembers from one frame to the next ([`UiMemory`]).
+/// Everything a [`UiDrawer`] keeps for its ui: its front end (the [`UiStyle`] and the theme, see [`UiDrawer::Theme`]), the
+/// layout and the texts of the frame, and what it remembers from one frame to the next ([`UiMemory`]).
 ///
 /// It takes the events of the app ([`EventHandler<AppEventAction>`]): the mouse and the touches are its input, and it consumes
 /// the ones over the ui drawn last. Start each frame with [`Self::begin_frame`].
+///
+/// Serialized, it is its front end: the style and the theme. The rest is of the frame (the layout, the texts) or remembered
+/// while the app runs (the memory), and starts empty.
 #[derive(Clone, Default)]
-pub struct UiState {
+pub struct UiState<T = UiDefaultTheme> {
     style: Option<Rc<UiStyle>>,
-    theme: Option<Rc<dyn UiTheme>>,
+    theme: Option<Rc<T>>,
     pub layout: UiLayout,
     pub memory: UiMemory,
     /// The texts formatted in the frame.
     pub text: UiTextBuffer,
 }
-impl std::fmt::Debug for UiState {
+impl<T> std::fmt::Debug for UiState<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("UiState").field("style", &self.style).field("layout", &self.layout).field("memory", &self.memory).finish_non_exhaustive()
     }
 }
 
-impl UiState {
-    /// With [`UiStyle::DEFAULT`] and [`UiDefaultTheme`].
+/// What a [`UiState`] serializes: its front end. `None` (or missing): the default one.
+#[cfg(feature = "serde")]
+#[derive(serde::Serialize, serde::Deserialize)]
+struct UiStateFrontEnd<S, T> {
+    style: Option<S>,
+    theme: Option<T>,
+}
+#[cfg(feature = "serde")]
+impl<T: serde::Serialize> serde::Serialize for UiState<T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        UiStateFrontEnd { style: self.style.as_deref(), theme: self.theme.as_deref() }.serialize(serializer)
+    }
+}
+#[cfg(feature = "serde")]
+impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for UiState<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let front_end = UiStateFrontEnd::<UiStyle, T>::deserialize(deserializer)?;
+        Ok(Self { style: front_end.style.map(Rc::new), theme: front_end.theme.map(Rc::new), ..Self::new() })
+    }
+}
+
+impl<T> UiState<T> {
+    /// With [`UiStyle::DEFAULT`] and the default theme.
     pub const fn new() -> Self {
         Self { style: None, theme: None, layout: UiLayout::new(), memory: UiMemory::new(), text: UiTextBuffer::new() }
     }
@@ -78,17 +102,27 @@ impl UiState {
     }
 
     /// The theme: shared, cheap to clone.
-    pub fn theme(&mut self) -> Rc<dyn UiTheme> {
-        self.theme.get_or_insert_with(|| Rc::new(UiDefaultTheme)).clone_handle()
+    pub fn theme(&mut self) -> Rc<T>
+    where
+        T: Default,
+    {
+        self.theme.get_or_insert_with(|| Rc::new(T::default())).clone_handle()
     }
-    pub fn set_theme(&mut self, theme: Rc<dyn UiTheme>) {
-        self.theme = Some(theme);
+    pub fn theme_mut(&mut self) -> &mut T
+    where
+        T: Clone + Default,
+    {
+        Rc::make_mut(self.theme.get_or_insert_with(|| Rc::new(T::default())))
+    }
+    /// A theme, or an `Rc` of it kept to share it without cloning it.
+    pub fn set_theme(&mut self, theme: impl Into<Rc<T>>) {
+        self.theme = Some(theme.into());
     }
 }
 
 /// The mouse and the touches are the input of the ui. An event over the ui drawn last is consumed (see [`UiMemory::consumes`]):
 /// a click on a button isn't for the game behind it.
-impl EventHandler<AppEventAction> for UiState {
+impl<T> EventHandler<AppEventAction> for UiState<T> {
     type Error = ();
     fn handle_event(&mut self, event: AppEventAction) -> EventResult<AppEventAction, Self::Error> {
         Ok(if self.memory.consumes(&event) { None } else { Some(event) })
@@ -97,7 +131,7 @@ impl EventHandler<AppEventAction> for UiState {
 
 /// Accepts the app's full event stream. Input uses the hit regions from the previous frame; flow events are returned
 /// unchanged. Frame setup and drawing remain the caller's responsibility.
-impl EventHandler<AppEvent> for UiState {
+impl<T> EventHandler<AppEvent> for UiState<T> {
     type Error = ();
     fn handle_event(&mut self, event: AppEvent) -> EventResult<AppEvent, Self::Error> {
         match event {
@@ -122,7 +156,7 @@ mod tests {
 
     #[test]
     fn full_events_use_the_drawn_hit_regions_and_preserve_unhandled_events() {
-        let mut ui = UiState::new();
+        let mut ui = UiState::<UiDefaultTheme>::new();
         let id = UiID(7);
         let rect = rect2(10., 10., 20., 20.);
         let move_inside = AppEvent::Event(AppEventAction::Mouse(MouseEvent::Move(vec2(15., 15.))));
@@ -145,7 +179,7 @@ mod tests {
 
     #[test]
     fn flow_events_pass_through_without_resetting_the_ui_frame() {
-        let mut ui = UiState::new();
+        let mut ui = UiState::<UiDefaultTheme>::new();
         ui.begin_frame(1.);
         let frame = ui.memory.frame;
         for flow in [AppFlow::Draw(Default::default()), AppFlow::Update(Default::default())] {

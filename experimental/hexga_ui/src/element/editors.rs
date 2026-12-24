@@ -120,24 +120,24 @@ impl UiCurveEditor {
         }
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| {
-                theme.field(painter, style, &background.look, rect, false);
-                let line = painter.paint_world(style.line) * 0.5;
+            clip.ui_paint(|theme, ui, style| {
+                theme.field(ui, style, &background.look, rect, false);
+                let line = ui.ui_world(&style.line) * 0.5;
                 for i in 1..4 {
                     let t = i as float / 4.;
-                    painter.paint_line(to_world(vec2(t, 0.)), to_world(vec2(t, 1.)), line, style.color.border);
-                    painter.paint_line(to_world(vec2(0., t)), to_world(vec2(1., t)), line, style.color.border);
+                    ui.stroke_path(&[to_world(vec2(t, 0.)), to_world(vec2(t, 1.))], false, line, 0., style.color.border);
+                    ui.stroke_path(&[to_world(vec2(0., t)), to_world(vec2(1., t))], false, line, 0., style.color.border);
                 }
                 const STEPS: usize = 64;
-                let thickness = painter.paint_world(style.plot.line);
+                let thickness = ui.ui_world(&style.plot.line);
                 if let Some(preview) = self.preview {
                     let curve: Vec<Vec2> = (0..=STEPS).map(|i| i as float / STEPS as float).map(|x| to_world(vec2(x, preview(x)))).collect();
-                    painter.paint_polyline(&curve, false, thickness * 0.6, style.color.text_dim.faded(0.6));
+                    ui.stroke_path(&curve, false, thickness * 0.6, 0., style.color.text_dim.faded(0.6));
                 }
                 let curve: Vec<Vec2> = (0..=STEPS).map(|i| i as float / STEPS as float).map(|x| to_world(vec2(x, Self::sample(points, x, self.smooth)))).collect();
-                painter.paint_polyline(&curve, false, thickness, style.color.accent);
+                ui.stroke_path(&curve, false, thickness, 0., style.color.accent);
                 for (point, look) in points.iter().zip(&looks) {
-                    theme.slider_thumb(painter, style, look, to_world(*point), Vec2::splat(radius));
+                    theme.slider_thumb(ui, style, look, to_world(*point), Vec2::splat(radius));
                 }
             });
         }
@@ -240,23 +240,23 @@ impl UiGradientEditor {
         let selected = selected.filter(|i| *i < stops.len());
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|_, painter, style| {
-                paint_swatch(painter, style, bar, Color::rgba(0., 0., 0., 0.));
+            clip.ui_paint(|_, ui, style| {
+                paint_swatch(ui, style, bar, Color::rgba(0., 0., 0., 0.));
                 const STEPS: usize = 48;
                 let step = bar.size.x / STEPS as float;
                 for i in 0..STEPS {
                     let t = (i as float + 0.5) / STEPS as float;
-                    painter.paint_rect(Rect2::new(vec2(bar.pos.x + i as float * step, bar.pos.y), vec2(step * 1.05, bar.size.y)), gradient_color(stops, t));
+                    DrawWith::new(gradient_color(stops, t), Rect2::new(vec2(bar.pos.x + i as float * step, bar.pos.y), vec2(step * 1.05, bar.size.y))).draw_in(ui);
                 }
-                let line = painter.paint_world(style.line);
-                painter.paint_outline(bar, line, style.color.border);
+                let line = ui.ui_world(&style.line);
+                DrawOutline::new(bar).with_thickness(line).with_align(-1.).with_color(style.color.border).draw_in(ui);
                 for (i, ((at, color), look)) in stops.iter().zip(&looks).enumerate() {
                     let c = vec2(bar.pos.x + at * bar.size.x, handles_y);
                     let border = if selected == Some(i) { style.color.accent } else { style.color.text.lerp(style.color.accent, look.hover) };
                     let tip = if y_up { radius * 1.6 } else { -radius * 1.6 };
-                    painter.paint_triangle(c + vec2(-radius, 0.), c + vec2(radius, 0.), c + vec2(0., tip), border);
-                    painter.paint_ellipse(c, Vec2::splat(radius), border);
-                    painter.paint_ellipse(c, Vec2::splat(radius * 0.7), *color);
+                    ui.fill_polygon(&[c + vec2(-radius, 0.), c + vec2(radius, 0.), c + vec2(0., tip)], border);
+                    DrawWith::new(border, DrawEllipse::new(c, Vec2::splat(radius))).draw_in(ui);
+                    DrawWith::new(*color, DrawEllipse::new(c, Vec2::splat(radius * 0.7))).draw_in(ui);
                 }
             });
         }
@@ -425,7 +425,7 @@ impl UiNodeGraph {
 
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
-            let wire = |painter: &mut dyn UiPainter, from: Vec2, to: Vec2, thickness: float, color: Color| {
+            let wire = |ui: &mut D, from: Vec2, to: Vec2, thickness: float, color: Color| {
                 let bend = ((to.x - from.x).abs() * 0.5).max(row);
                 let (c1, c2) = (from + vec2(bend, 0.), to - vec2(bend, 0.));
                 let points: Vec<Vec2> = (0..=24)
@@ -435,17 +435,17 @@ impl UiNodeGraph {
                         from * (u * u * u) + c1 * (3. * u * u * t) + c2 * (3. * u * t * t) + to * (t * t * t)
                     })
                     .collect();
-                painter.paint_polyline(&points, false, thickness, color);
+                ui.stroke_path(&points, false, thickness, 0., color);
             };
-            clip.ui_paint(|theme, painter, style| {
-                theme.panel(painter, style, rect);
-                let thickness = painter.paint_world(style.plot.line);
+            clip.ui_paint(|theme, ui, style| {
+                theme.panel(ui, style, rect);
+                let thickness = ui.ui_world(&style.plot.line);
                 for link in links.iter() {
                     let (Some(from), Some(to)) = (nodes.get(link.from.0), nodes.get(link.to.0)) else { continue };
-                    wire(painter, port(from, sizes[link.from.0], true, link.from.1), port(to, sizes[link.to.0], false, link.to.1), thickness, style.color.accent);
+                    wire(ui, port(from, sizes[link.from.0], true, link.from.1), port(to, sizes[link.to.0], false, link.to.1), thickness, style.color.accent);
                 }
                 if let (Some(from), Some(cursor)) = (dragged, cursor) {
-                    wire(painter, from, cursor, thickness, style.color.text_dim);
+                    wire(ui, from, cursor, thickness, style.color.text_dim);
                 }
             });
             for (n, node) in nodes.iter().enumerate() {
@@ -456,24 +456,24 @@ impl UiNodeGraph {
                 let look = title_looks[n];
                 let half = clip.text_size("A", text_size).y / 2.;
                 let text_at = |x: float, center_y: float| vec2(x, center_y + if y_up { half } else { -half });
-                clip.ui_paint(|theme, painter, style| {
-                    theme.window(painter, style, &look, body, title);
-                    theme.text(painter, style, &look, UiTextKind::Caption, &node.title, text_at(title.pos.x + row * 0.3, title.center().y), text_size);
+                clip.ui_paint(|theme, ui, style| {
+                    theme.window(ui, style, &look, body, title);
+                    theme.text(ui, style, &look, UiTextKind::Caption, &node.title, text_at(title.pos.x + row * 0.3, title.center().y), text_size);
                     for (index, name) in node.inputs.iter().enumerate() {
                         let c = port(node, size, false, index);
-                        theme.text(painter, style, &look, UiTextKind::Caption, name, text_at(c.x + radius * 2., c.y), text_size);
+                        theme.text(ui, style, &look, UiTextKind::Caption, name, text_at(c.x + radius * 2., c.y), text_size);
                     }
                     for (index, name) in node.outputs.iter().enumerate() {
                         let c = port(node, size, true, index);
-                        let width = painter.paint_text_size(name, text_size).x;
-                        theme.text(painter, style, &look, UiTextKind::Caption, name, text_at(c.x - radius * 2. - width, c.y), text_size);
+                        let width = ui.text_size(name, text_size).x;
+                        theme.text(ui, style, &look, UiTextKind::Caption, name, text_at(c.x - radius * 2. - width, c.y), text_size);
                     }
                 });
             }
-            clip.ui_paint(|_, painter, style| {
+            clip.ui_paint(|_, ui, style| {
                 for (center, look, out) in &port_looks {
                     let color = if *out { style.color.accent } else { style.color.text_dim };
-                    painter.paint_ellipse(*center, Vec2::splat(radius * (1. + look.hover * 0.4)), color);
+                    DrawWith::new(color, DrawEllipse::new(*center, Vec2::splat(radius * (1. + look.hover * 0.4)))).draw_in(ui);
                 }
             });
         }
@@ -583,13 +583,13 @@ impl UiTimeline {
         if alloc.is_visible() {
             let look = ui.ui_look(&alloc);
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| {
-                theme.panel(painter, style, rect);
-                let line = painter.paint_world(style.line) * 0.5;
+            clip.ui_paint(|theme, ui, style| {
+                theme.panel(ui, style, rect);
+                let line = ui.ui_world(&style.line) * 0.5;
                 for i in 0..tracks.len() {
                     let track = row_rect(i + 1);
                     let edge = if y_up { track.pos.y + track.size.y } else { track.pos.y };
-                    painter.paint_line(vec2(rect.pos.x, edge), vec2(rect.pos.x + rect.size.x, edge), line, style.color.border);
+                    ui.stroke_path(&[vec2(rect.pos.x, edge), vec2(rect.pos.x + rect.size.x, edge)], false, line, 0., style.color.border);
                 }
                 // A tick each second, or each tenth of the duration.
                 let step = if duration <= 10. { 1. } else { (duration / 10.).ceil() };
@@ -598,24 +598,24 @@ impl UiTimeline {
                     let x = x_of(t);
                     let height = ruler.size.y * 0.35;
                     let bottom = if y_up { ruler.pos.y } else { ruler.pos.y + ruler.size.y };
-                    painter.paint_line(vec2(x, bottom), vec2(x, if y_up { bottom + height } else { bottom - height }), line * 2., style.color.text_dim);
+                    ui.stroke_path(&[vec2(x, bottom), vec2(x, if y_up { bottom + height } else { bottom - height })], false, line * 2., 0., style.color.text_dim);
                     t += step;
                 }
                 for (center, key_look) in &keys_looks {
                     let r = radius * (1. + key_look.hover * 0.3);
                     let color = if key_look.active { style.color.accent } else { style.color.text.lerp(style.color.accent, 0.5) };
-                    painter.paint_polygon(&[*center + vec2(0., r), *center + vec2(r, 0.), *center + vec2(0., -r), *center + vec2(-r, 0.)], color);
+                    ui.fill_polygon(&[*center + vec2(0., r), *center + vec2(r, 0.), *center + vec2(0., -r), *center + vec2(-r, 0.)], color);
                 }
                 let x = x_of(*time);
-                painter.paint_line(vec2(x, rect.pos.y), vec2(x, rect.pos.y + rect.size.y), line * 3., style.color.accent);
+                ui.stroke_path(&[vec2(x, rect.pos.y), vec2(x, rect.pos.y + rect.size.y)], false, line * 3., 0., style.color.accent);
             });
             let half = clip.text_size("A", text_size).y / 2.;
             let text_at = |x: float, center_y: float| vec2(x, center_y + if y_up { half } else { -half });
             let now = clip.ui_str(ui_format!("{:.2}s", *time));
-            clip.with_ui_str(now, |clip, now| clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Caption, now, text_at(rect.pos.x + text_size * 0.3, ruler.center().y), text_size)));
+            clip.with_ui_str(now, |clip, now| clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Caption, now, text_at(rect.pos.x + text_size * 0.3, ruler.center().y), text_size)));
             for (i, track) in tracks.iter().enumerate() {
                 let line = row_rect(i + 1);
-                clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Caption, &track.name, text_at(rect.pos.x + text_size * 0.3, line.center().y), text_size));
+                clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Caption, &track.name, text_at(rect.pos.x + text_size * 0.3, line.center().y), text_size));
             }
         }
         UiOutput::new(changed, id, rect)

@@ -61,7 +61,7 @@ impl UiAlloc {
 /// - **The input** comes from [`EventHandler<AppEvent>`] or [`EventHandler<AppEventAction>`]: the ui consumes the ones over
 ///   what it drew last. `Ok(None)` means consumed; `Ok(Some(event))` returns an unhandled event. Flow events pass through.
 ///   There is one hot element (under the cursor), and one active element (held down).
-/// - **The front end**: the [`UiStyle`] (data) and the [`UiTheme`] (code) draw each element from its back end (its text, if it
+/// - **The front end**: the [`UiStyle`] and the theme ([`Self::Theme`], drawn by [`UiTheme`]) draw each element from its back end (its text, if it
 ///   is checked...) and its state ([`UiLook`]). Change them with [`Self::ui_style_mut`] and [`Self::ui_set_theme`].
 /// - **The memory**: since when each element is visible (to fade it in), the scrolls, the sizes and the places of the windows.
 ///
@@ -79,8 +79,11 @@ impl UiAlloc {
 /// panel.ui_progress_bar(0.7);
 /// ```
 pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEventAction> + EventHandler<AppEvent> + Sized + 'static {
+    /// How the elements are drawn: a value, kept in the [`UiState`] (and serialized with it), swapped or scoped at runtime.
+    /// [`UiDefaultTheme`] for most drawers, with the kind of image the drawer draws in its [`UiSlices`].
+    type Theme: UiTheme<Self> + Clone + Default + 'static;
     /// Runs `f` with the state of the ui of this drawer. Don't draw in `f`: the state may be borrowed.
-    fn with_ui<O>(&mut self, f: impl FnOnce(&mut UiState) -> O) -> O;
+    fn with_ui<O>(&mut self, f: impl FnOnce(&mut UiState<Self::Theme>) -> O) -> O;
 
     // The world and the pixels.
 
@@ -174,17 +177,22 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_style_mut<O>(&mut self, f: impl FnOnce(&mut UiStyle) -> O) -> O {
         self.with_ui(|ui| f(ui.style_mut()))
     }
-    /// The front end, as code: how each kind of element is drawn.
-    fn ui_theme(&mut self) -> Rc<dyn UiTheme> {
+    /// The front end, as code and data: how each kind of element is drawn.
+    fn ui_theme(&mut self) -> Rc<Self::Theme> {
         self.with_ui(|ui| ui.theme())
     }
-    fn ui_set_theme(&mut self, theme: impl UiTheme + 'static) -> &mut Self {
-        self.with_ui(|ui| ui.set_theme(Rc::new(theme)));
+    /// A theme, or an `Rc` of it kept to share it without cloning it.
+    fn ui_set_theme(&mut self, theme: impl Into<Rc<Self::Theme>>) -> &mut Self {
+        self.with_ui(|ui| ui.set_theme(theme));
         self
     }
+    /// Changes the theme: `Draw.ui_theme_mut(|theme| theme.shape = UiThemeShape::Outline)`.
+    fn ui_theme_mut<O>(&mut self, f: impl FnOnce(&mut Self::Theme) -> O) -> O {
+        self.with_ui(|ui| f(ui.theme_mut()))
+    }
     /// The elements drawn while the scope lives are drawn by this theme, like [`Self::ui_scope_style`]. Keep the theme in an
-    /// `Rc<dyn UiTheme>` to use it each frame without allocating.
-    fn ui_scope_theme(&mut self, theme: Rc<dyn UiTheme>) -> UiStyleScope<'_, Self> {
+    /// `Rc` to use it each frame without allocating.
+    fn ui_scope_theme(&mut self, theme: impl Into<Rc<Self::Theme>>) -> UiStyleScope<'_, Self> {
         let previous = self.with_ui(|ui| {
             let previous = ui.theme();
             ui.set_theme(theme);
@@ -192,10 +200,17 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         });
         UiStyleScope { drawer: self, style: None, theme: Some(previous) }
     }
-    /// Draws with the theme, the drawer as its painter, and the style: `ui.ui_paint(|theme, painter, style| theme.panel(painter, style, rect))`.
-    fn ui_paint<O>(&mut self, f: impl FnOnce(&dyn UiTheme, &mut dyn UiPainter, &UiStyle) -> O) -> O {
+    /// Changes the theme while the scope lives, from the current one: `ui.ui_scope_theme_mut(|theme| theme.shape = UiThemeShape::Outline)`.
+    /// It clones the theme: for each frame, prefer an `Rc` made once with [`Self::ui_scope_theme`].
+    fn ui_scope_theme_mut(&mut self, f: impl FnOnce(&mut Self::Theme)) -> UiStyleScope<'_, Self> {
+        let mut theme = (*self.ui_theme()).clone();
+        f(&mut theme);
+        self.ui_scope_theme(theme)
+    }
+    /// Draws with the theme, the drawer, and the style: `ui.ui_paint(|theme, ui, style| theme.panel(ui, style, rect))`.
+    fn ui_paint<O>(&mut self, f: impl FnOnce(&Self::Theme, &mut Self, &UiStyle) -> O) -> O {
         let (theme, style) = self.with_ui(|ui| (ui.theme(), ui.style()));
-        f(&*theme, self, &style)
+        f(&theme, self, &style)
     }
 
     /// It can show a [`UiWindow`] in its own window of the platform ([`UiWindowMode::Native`]). `false` by default: the
@@ -649,7 +664,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         self.ui_interact(alloc, UiSense::BLOCK);
         if alloc.is_visible() {
             let mut clip = self.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| theme.panel(painter, style, alloc.rect));
+            clip.ui_paint(|theme, ui, style| theme.panel(ui, style, alloc.rect));
         }
         let padding = self.ui_style().padding;
         let padding = self.ui_world(&UiVec::splat(padding));
@@ -976,7 +991,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
             *value = default;
         }
         let (look, rect, y_up) = (reset.value.look, reset.rect, row.ui_current().y_up);
-        row.ui_paint(|_, painter, style| paint_reset_arrow(painter, rect, y_up, style.color.text_dim.lerp(style.color.text, look.hover)));
+        row.ui_paint(|_, ui, style| paint_reset_arrow(ui, rect, y_up, style.color.text_dim.lerp(style.color.text, look.hover)));
         row.ui_id("editor").ui_set_next_size(UiVec::ZERO);
         edit(&mut *row, value);
         UiOutput::new(*value != old, row.id(), row.rect())
@@ -1096,7 +1111,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         let screen = self.ui_clip_of(self.ui_root(), Rect2i::new(vec2i(-100_000, -100_000), vec2i(200_000, 200_000)));
         let clip = self.ui_clip_of(rect, screen);
         let mut whole = self.ui_clip(screen);
-        whole.ui_paint(|theme, painter, style| theme.drag_ghost(painter, style, rect, true));
+        whole.ui_paint(|theme, ui, style| theme.drag_ghost(ui, style, rect, true));
         drop(whole);
         let current = self.ui_current();
         let id = UiID(UiID::hash_hint(&("drag ghost", drag.source.0)));
@@ -1114,7 +1129,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         if alloc.is_visible() {
             let rect = alloc.rect;
             let mut clip = self.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| theme.drop_target(painter, style, rect));
+            clip.ui_paint(|theme, ui, style| theme.drop_target(ui, style, rect));
         }
         Some(alloc)
     }
@@ -1200,7 +1215,7 @@ pub struct UiStyleScope<'a, D: UiDrawer> {
     drawer: &'a mut D,
     /// To put back.
     style: Option<Rc<UiStyle>>,
-    theme: Option<Rc<dyn UiTheme>>,
+    theme: Option<Rc<D::Theme>>,
 }
 impl<D: UiDrawer> Deref for UiStyleScope<'_, D> {
     type Target = D;

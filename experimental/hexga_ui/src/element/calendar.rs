@@ -90,9 +90,9 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
                 let (c, h) = (button.center(), header * 0.16);
                 let d = delta as float;
                 let mut clip = ui.ui_clip(button_alloc.clip);
-                clip.ui_paint(|theme, painter, style| {
-                    theme.list_item(painter, style, &look, button.crop_margin_intersect(Vec2::splat(header * 0.1)), false);
-                    theme.arrow(painter, style, &look, [c + vec2(-h * d, -h * 1.4), c + vec2(-h * d, h * 1.4), c + vec2(h * d, 0.)]);
+                clip.ui_paint(|theme, ui, style| {
+                    theme.list_item(ui, style, &look, button.crop_margin_intersect(Vec2::splat(header * 0.1)), false);
+                    theme.arrow(ui, style, &look, [c + vec2(-h * d, -h * 1.4), c + vec2(-h * d, h * 1.4), c + vec2(h * d, 0.)]);
                 });
             }
         }
@@ -168,7 +168,7 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
             let look = clip.ui_look(&alloc);
             if drawn < 2 {
                 let (name_look, inset) = (name_interaction.look, name_rect.crop_margin_intersect(Vec2::splat(header * 0.1)));
-                clip.ui_paint(|theme, painter, style| theme.list_item(painter, style, &name_look, inset, false));
+                clip.ui_paint(|theme, ui, style| theme.list_item(ui, style, &name_look, inset, false));
             }
             let name = match drawn {
                 0 => clip.ui_str(ui_format!("{} {}", MONTHS[(month - 1) as usize], year)),
@@ -177,35 +177,35 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
             };
             clip.with_ui_str(name, |clip, name| {
                 let pos = centered(clip, name, title.center(), text_size);
-                clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, name, pos, text_size));
+                clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, name, pos, text_size));
             });
             for (value, selected, look, tile_rect) in tiles.into_iter().filter(|_| drawn > 0) {
                 let inset = tile_rect.crop_margin_intersect(Vec2::splat(tile.x.min(tile.y) * 0.06));
-                clip.ui_paint(|theme, painter, style| theme.list_item(painter, style, &look, inset, selected));
+                clip.ui_paint(|theme, ui, style| theme.list_item(ui, style, &look, inset, selected));
                 let label = if drawn == 1 { clip.ui_str(&MONTHS[value as usize][..3]) } else { clip.ui_str(value) };
                 clip.with_ui_str(label, |clip, label| {
                     let pos = centered(clip, label, tile_rect.center(), text_size);
-                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, label, pos, text_size));
+                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, label, pos, text_size));
                 });
             }
             let weekdays = row(header, header * 1.5);
             for (i, weekday) in WEEKDAYS.iter().enumerate().filter(|_| drawn == 0) {
                 let center = vec2(rect.pos.x + (i as float + 0.5) * cell.x, weekdays.center().y);
                 let pos = centered(&mut *clip, weekday, center, text_size * 0.85);
-                clip.ui_paint(|theme, painter, style| theme.hint_text(painter, style, &look, weekday, pos, text_size * 0.85));
+                clip.ui_paint(|theme, ui, style| theme.hint_text(ui, style, &look, weekday, pos, text_size * 0.85));
             }
             for (date, inside, look, day_rect) in cells.into_iter().filter(|_| drawn == 0) {
                 let selected = date == picked.date;
                 let inset = day_rect.crop_margin_intersect(Vec2::splat(cell.x.min(cell.y) * 0.06));
-                clip.ui_paint(|theme, painter, style| theme.list_item(painter, style, &look, inset, selected));
+                clip.ui_paint(|theme, ui, style| theme.list_item(ui, style, &look, inset, selected));
                 let number = clip.ui_str(date.day);
                 clip.with_ui_str(number, |clip, number| {
                     let pos = centered(clip, number, day_rect.center(), text_size);
-                    clip.ui_paint(|theme, painter, style| {
+                    clip.ui_paint(|theme, ui, style| {
                         if inside {
-                            theme.text(painter, style, &look, UiTextKind::Body, number, pos, text_size);
+                            theme.text(ui, style, &look, UiTextKind::Body, number, pos, text_size);
                         } else {
-                            theme.hint_text(painter, style, &look, number, pos, text_size);
+                            theme.hint_text(ui, style, &look, number, pos, text_size);
                         }
                     });
                 });

@@ -1,52 +1,29 @@
-//! A custom [`UiTheme`]: the panels, the buttons and the window are frosted glass ([`FrostedGlass`]) over an animated scene.
+//! A theme of frosted glass: the panels, the buttons and the window are frosted glass ([`UiGlass`]) over an animated scene.
 //!
-//! The theme draws with `Draw` itself (`UiPainter::as_any_mut`): the part of the scene behind each element, blurred and
-//! distorted. The scene is drawn on a [`RenderTarget`] first, then on the screen.
-//! - Hover the buttons: they get clearer, and more blurred.
+//! The theme is data: its slices ([`UiSlices`]) draw the part of the scene behind each element, blurred and distorted. The
+//! scene is drawn on a [`RenderTarget`] first, then on the screen.
+//! - Hover the buttons: they get clearer.
 //! - "-" and "+" change the blur. The button with the guard shows an image, bigger while it is hot.
 //! - Drag the title bar of the window.
 //!
 //! Run with `cargo run -p hexga_ui --example glass_theme`
 use hexga_engine::prelude::*;
 
-/// The panels, the buttons and the window are frosted glass: the part of the scene behind them, blurred and distorted.
-struct GlassTheme {
-    /// Drawn on the whole viewport.
-    scene: Texture,
-    blur: float,
-}
-impl GlassTheme {
-    fn glass(&self, painter: &mut dyn UiPainter, rect: Rect2, tint: Color, blur: float) {
-        let Some(draw) = painter.as_any_mut().downcast_mut::<Draw>() else {
-            return painter.paint_rect(rect, tint);
-        };
-        // The part of the scene behind the element, in its uv: 0 at the top, like the pixels.
-        let viewport = draw.viewport().rect;
-        let pixel = draw.ui_rect_to_pixel(rect);
-        let uv = Rect2::new((pixel.pos - viewport.pos) / viewport.size, pixel.size / viewport.size);
-        let glass = FrostedGlass { blur, distortion: 2.5, size: 2., tint };
-        rect.with_texture(DrawTexture::new(self.scene.clone_handle()).with_uv(uv)).with(glass).draw();
-    }
-}
-impl UiTheme for GlassTheme {
-    fn panel(&self, painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2) {
-        self.glass(painter, rect, Color::rgba(0.7, 0.8, 1., 0.1), self.blur);
-        let line = painter.paint_world(style.line);
-        painter.paint_outline(rect, line, Color::rgba(1., 1., 1., 0.25));
-    }
-    fn button(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2) {
-        // Clearer and more blurred when hot, darker when held down.
-        let tint = if look.active { Color::rgba(0.05, 0.15, 0.5, 0.5) } else { Color::rgba(0.8, 0.9, 1., 0.08 + 0.22 * look.hover) };
-        self.glass(painter, rect, tint, self.blur * (1. + look.hover));
-        let line = painter.paint_world(style.line);
-        painter.paint_outline(rect, line, Color::rgba(1., 1., 1., (0.3 + 0.6 * look.hover) * look.fade(style.fade_in)));
-    }
-    fn window(&self, painter: &mut dyn UiPainter, style: &UiStyle, look: &UiLook, rect: Rect2, title_bar: Rect2) {
-        self.glass(painter, rect, Color::rgba(0.6, 0.7, 1., 0.15), self.blur * 1.5);
-        painter.paint_rect(title_bar, Color::rgba(1., 1., 1., if look.active { 0.25 } else { 0.1 }));
-        let line = painter.paint_world(style.line);
-        painter.paint_outline(rect, line, Color::rgba(1., 1., 1., 0.4));
-    }
+/// The panels, the buttons and the window are frosted glass ([`UiGlass`]): the part of the scene behind them, blurred and
+/// distorted. A theme as data: the slices of the theme of `Draw`, tinted by their state.
+fn glass_theme(scene: &Texture, blur: float) -> UiDrawTheme {
+    let glass = |blur: float, outline: float| {
+        let glass = UiGlass::new(scene.clone_handle(), blur).with_outline(Color::rgba(1., 1., 1., outline));
+        // No border: the glass is drawn whole.
+        UiSlice::new(NineSlice::uniform(UiThemeImage::from(glass), 0.), UiFloat::ZERO)
+    };
+    let slices = UiSlices::new()
+        .with_panel(glass(blur, 0.25).with_color(Color::rgba(0.7, 0.8, 1., 0.1)))
+        // Clearer when hot, darker when held down.
+        .with_button(glass(blur, 0.4).with_color(Color::rgba(0.8, 0.9, 1., 0.08)).with_hot(Color::rgba(0.8, 0.9, 1., 0.3)).with_active(Color::rgba(0.05, 0.15, 0.5, 0.5)))
+        .with_window(glass(blur * 1.5, 0.4).with_color(Color::rgba(0.6, 0.7, 1., 0.15)))
+        .with_title_bar(glass(0., 0.).with_color(Color::rgba(1., 1., 1., 0.1)).with_hot(Color::rgba(1., 1., 1., 0.15)).with_active(Color::rgba(1., 1., 1., 0.25)));
+    UiDrawTheme::new().with_slices(slices)
 }
 
 fn draw_scene(rock: &Texture, time: float) {
@@ -96,7 +73,7 @@ async fn main() {
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
         ui.ui_root().with_texture(Texture::from(&scene)).draw();
-        ui.ui_set_theme(GlassTheme { scene: Texture::from(&scene), blur });
+        ui.ui_set_theme(glass_theme(&Texture::from(&scene), blur));
         ui.ui_style_mut(|style| {
             style.color.text = Color::WHITE;
             style.color.text_dim = Color::rgba(0.75, 0.8, 0.9, 1.);
@@ -106,7 +83,7 @@ async fn main() {
         {
             let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.36), UiFloat::ZERO), UiSeparatorAxis::Y);
             left.ui_title("Frosted glass");
-            left.ui_add(UiText::caption("A custom UiTheme over a scene."));
+            left.ui_add(UiText::caption("A theme of glass over a scene."));
             {
                 let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)), UiSeparatorAxis::X);
                 let side = UiVec::splat(UiFloat::monitor_min(0.04));

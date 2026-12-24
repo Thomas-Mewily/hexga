@@ -69,15 +69,15 @@ impl<C> UiCollapsing<C> {
         if header.is_visible() {
             let look = interaction.look;
             let mut clip = ui.ui_clip(header.clip);
-            clip.ui_paint(|theme, painter, style| {
-                theme.list_item(painter, style, &look, rect, self.selected);
+            clip.ui_paint(|theme, ui, style| {
+                theme.list_item(ui, style, &look, rect, self.selected);
                 if !self.leaf {
                     // From the right (closed) to the bottom (open).
                     let c = vec2(rect.pos.x + side / 2., rect.center().y);
                     let h = side * 0.14;
                     let angle = Angle::from_turn(opened * 0.25 * if y_up { -1. } else { 1. });
                     let point = |x: float, y: float| c + rotate(vec2(x, y), angle);
-                    theme.arrow(painter, style, &look, [point(-h, -h * 1.3), point(-h, h * 1.3), point(h, 0.)]);
+                    theme.arrow(ui, style, &look, [point(-h, -h * 1.3), point(-h, h * 1.3), point(h, 0.)]);
                 }
             });
         }

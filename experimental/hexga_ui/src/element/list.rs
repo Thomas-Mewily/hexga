@@ -151,9 +151,9 @@ where
             if alloc.is_visible() && (is_dragged || over.is_some()) {
                 let rect = alloc.rect;
                 let mut clip = list.ui_clip(alloc.clip);
-                clip.ui_paint(|theme, painter, style| match is_dragged {
-                    true => theme.dim(painter, style, rect, 0.6),
-                    false => theme.drop_target(painter, style, rect),
+                clip.ui_paint(|theme, ui, style| match is_dragged {
+                    true => theme.dim(ui, style, rect, 0.6),
+                    false => theme.drop_target(ui, style, rect),
                 });
             }
         }

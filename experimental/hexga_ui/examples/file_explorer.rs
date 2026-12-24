@@ -127,9 +127,9 @@ impl Drawable<Draw> for Icon {
         // Toward the bottom of the screen.
         let down = if ui.ui_y_up() { -1. } else { 1. };
         let icon = *self;
-        ui.ui_paint(|_, painter, style| {
+        ui.ui_paint(|_, ui, style| {
             let (center, radius) = (rect.center(), rect.size.x.abs().min(rect.size.y.abs()) * 0.38);
-            let thickness = painter.paint_world(style.line) * 1.5;
+            let thickness = ui.ui_world(&style.line) * 1.5;
             let color = style.color.text;
             let mut circle = [Vec2::ZERO; 20];
             match icon {
@@ -139,10 +139,10 @@ impl Drawable<Draw> for Icon {
                     for (i, point) in circle.iter_mut().enumerate() {
                         *point = center + (from + (to - from) * i as float / 19.).turn().to_vec2(radius * 0.85);
                     }
-                    painter.paint_polyline(&circle, false, thickness, color);
+                    ui.stroke_path(&circle, false, thickness, 0., color);
                     let end = circle[19];
                     let (along, out) = ((to + 0.25).turn().to_vec2(radius * 0.5), to.turn().to_vec2(radius * 0.4));
-                    painter.paint_triangle(end + along, end + out, end - out, color);
+                    ui.fill_polygon(&[end + along, end + out, end - out], color);
                 }
                 Icon::Search => {
                     // The glass in the top left, the handle toward the bottom right.
@@ -150,9 +150,9 @@ impl Drawable<Draw> for Icon {
                     for (i, point) in circle.iter_mut().enumerate() {
                         *point = glass + (i as float / 20.).turn().to_vec2(radius * 0.6);
                     }
-                    painter.paint_polyline(&circle, true, thickness, color);
+                    ui.stroke_path(&circle, true, thickness, 0., color);
                     let handle = vec2(1., down) * radius * 0.42;
-                    painter.paint_line(glass + handle, glass + handle * 2.4, thickness * 1.4, color);
+                    ui.stroke_path(&[glass + handle, glass + handle * 2.4], false, thickness * 1.4, 0., color);
                 }
             }
         });

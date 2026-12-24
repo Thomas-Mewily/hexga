@@ -73,14 +73,14 @@ impl<D: UiDrawer> Drawable<D> for UiProgressBar {
             // Clockwise from the top: the angles of the world go counterclockwise when `y` goes up.
             let (top, turn) = if y_up { (tau / 4., -1.) } else { (-tau / 4., 1.) };
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| match (self.shape, self.value) {
-                (UiProgressShape::Bar, Some(value)) => theme.progress_bar(painter, style, &look, rect, value.clamp(0., 1.)),
+            clip.ui_paint(|theme, ui, style| match (self.shape, self.value) {
+                (UiProgressShape::Bar, Some(value)) => theme.progress_bar(ui, style, &look, rect, value.clamp(0., 1.)),
                 (UiProgressShape::Bar, None) => {
                     // A part going back and forth.
-                    theme.progress_bar(painter, style, &look, rect, 0.);
+                    theme.progress_bar(ui, style, &look, rect, 0.);
                     let width = rect.size.x * 0.3;
                     let at = ((time * 0.8).sin() * 0.5 + 0.5) * (rect.size.x - width);
-                    painter.paint_rect(Rect2::new(vec2(rect.pos.x + at, rect.pos.y), vec2(width, rect.size.y)), style.color.accent.faded(look.fade(style.fade_in)));
+                    DrawWith::new(style.color.accent.faded(look.fade(style.fade_in)), Rect2::new(vec2(rect.pos.x + at, rect.pos.y), vec2(width, rect.size.y))).draw_in(ui);
                 }
                 (shape, value) => {
                     let radius = Vec2::splat(rect.size.x.min(rect.size.y) / 2.);
@@ -95,9 +95,9 @@ impl<D: UiDrawer> Drawable<D> for UiProgressBar {
                     if self.shade {
                         // The part left, shaded: a disc around the whole rect, cut by it (the corners of an icon too).
                         let cover = Vec2::splat(rect.size.length() / 2.);
-                        painter.paint_arc(rect.center(), cover, inner, end, top + turn * tau, style.color.background.faded(0.65));
+                        DrawWith::new(style.color.background.faded(0.65), DrawArc::new(rect.center(), cover, end, top + turn * tau).with_inner(inner)).draw_in(ui);
                     } else {
-                        theme.progress_ring(painter, style, &look, rect.center(), radius, inner, start, end);
+                        theme.progress_ring(ui, style, &look, rect.center(), radius, inner, start, end);
                     }
                 }
             });

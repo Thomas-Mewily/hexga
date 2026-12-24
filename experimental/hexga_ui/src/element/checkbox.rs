@@ -67,7 +67,7 @@ impl<D: UiDrawer, C: UiElement<D>> Drawable<D> for UiCheckbox<C> {
         // The mark pops in, whatever checked it: a click, or the code.
         let checked = ui.ui_animate(toggled.id, if checked { 1. } else { 0. }, style.time);
         match self.look {
-            UiToggleLook::Mark => draw_toggle(ui, &toggled, UiVec::splat(style.size), self.label.as_ref(), |theme, painter, style, rect| theme.checkbox(painter, style, &look, rect, checked)),
+            UiToggleLook::Mark => draw_toggle(ui, &toggled, UiVec::splat(style.size), self.label.as_ref(), |theme, ui, style, rect| theme.checkbox(ui, style, &look, rect, checked)),
             kind => draw_toggle_look(ui, &toggled, kind, &look, checked, self.label.as_ref()),
         }
         toggled
@@ -102,14 +102,14 @@ pub(crate) fn draw_toggle_look<D: UiDrawer, C: Drawable<D>, O>(ui: &mut D, outpu
     if clip.size.x > 0 && clip.size.y > 0 {
         let y_up = ui.ui_current().y_up;
         let mut scope = ui.ui_clip(clip);
-        scope.ui_paint(|theme, painter, style| match kind {
-            UiToggleLook::Button | UiToggleLook::Mark => theme.toggle_button(painter, style, look, rect, checked),
+        scope.ui_paint(|theme, ui, style| match kind {
+            UiToggleLook::Button | UiToggleLook::Mark => theme.toggle_button(ui, style, look, rect, checked),
             UiToggleLook::Tab => {
-                let thickness = painter.paint_world(style.line) * 2.;
+                let thickness = ui.ui_world(&style.line) * 2.;
                 let underline = Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y } else { rect.pos.y + rect.size.y - thickness }), vec2(rect.size.x, thickness));
-                theme.tab(painter, style, look, rect, underline, checked);
+                theme.tab(ui, style, look, rect, underline, checked);
             }
-            UiToggleLook::Chip => theme.chip(painter, style, look, rect, checked),
+            UiToggleLook::Chip => theme.chip(ui, style, look, rect, checked),
         });
     }
     if let Some(label) = label {
@@ -141,7 +141,7 @@ pub(crate) fn draw_toggle<D: UiDrawer, C: Drawable<D>, O>(
     output: &UiOutput<O>,
     side: UiVec,
     label: Option<&C>,
-    paint: impl FnOnce(&dyn UiTheme, &mut dyn UiPainter, &UiStyle, Rect2),
+    paint: impl FnOnce(&D::Theme, &mut D, &UiStyle, Rect2),
 ) {
     let rect = output.rect;
     let clip = current_clip(ui, rect);
@@ -151,7 +151,7 @@ pub(crate) fn draw_toggle<D: UiDrawer, C: Drawable<D>, O>(
     let box_rect = Rect2::new(vec2(rect.pos.x, rect.pos.y + (rect.size.y - side.y) / 2.), side);
     if clip.size.x > 0 && clip.size.y > 0 {
         let mut scope = ui.ui_clip(clip);
-        scope.ui_paint(|theme, painter, style| paint(theme, painter, style, box_rect));
+        scope.ui_paint(|theme, ui, style| paint(theme, ui, style, box_rect));
     }
     if let Some(label) = label {
         let gap = ui.ui_world(&UiVec::splat(style.toggle.gap)).x;

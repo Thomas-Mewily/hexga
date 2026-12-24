@@ -3,8 +3,8 @@
 use super::*;
 
 /// The middle left of a text `size` high, at `x` on the line through `center_y`.
-fn text_pos(painter: &dyn UiPainter, x: float, center_y: float, size: float, y_up: bool) -> Vec2 {
-    let size = painter.paint_text_size("A", size).y;
+fn text_pos<D: UiDrawer>(ui: &D, x: float, center_y: float, size: float, y_up: bool) -> Vec2 {
+    let size = ui.text_size("A", size).y;
     vec2(x, center_y + if y_up { size / 2. } else { -size / 2. })
 }
 
@@ -32,10 +32,10 @@ pub(crate) fn badge<D: UiDrawer, T: UiFormat>(ui: &mut D, element: Rect2, text: 
         let parent = ui.ui_current().clip;
         let clip = ui.ui_clip_of(rect, parent);
         let mut scope = ui.ui_clip(clip);
-        scope.ui_paint(|theme, painter, style| {
-            theme.badge(painter, style, rect);
-            let width = painter.paint_text_size(text, size).x;
-            painter.paint_text(text, text_pos(painter, rect.center().x - width / 2., rect.center().y, size, y_up), size, style.color.on_accent);
+        scope.ui_paint(|theme, ui, style| {
+            theme.badge(ui, style, rect);
+            let width = ui.text_size(text, size).x;
+            DrawWith::new(style.color.on_accent, DrawTextUpright::new(text, text_pos(ui, rect.center().x - width / 2., rect.center().y, size, y_up), size)).draw_in(ui);
         });
     });
 }
@@ -67,11 +67,11 @@ pub(crate) fn rating<D: UiDrawer>(ui: &mut D, value: &mut u32, max: u32) -> UiOu
     if alloc.is_visible() {
         let shown = hovered.unwrap_or(*value);
         let mut clip = ui.ui_clip(alloc.clip);
-        clip.ui_paint(|_, painter, style| {
+        clip.ui_paint(|_, ui, style| {
             for (i, (rect, look)) in stars.iter().enumerate() {
                 let on = (i as u32) < shown;
                 let color = if on { style.color.accent.lerp(style.color.text, if hovered.is_some() { 0.25 } else { 0. }) } else { style.color.surface_for(look) };
-                painter.paint_polygon(&star(rect.center(), rect.size.x.min(rect.size.y) * 0.45, y_up), color);
+                ui.fill_polygon(&star(rect.center(), rect.size.x.min(rect.size.y) * 0.45, y_up), color);
             }
         });
     }
@@ -136,28 +136,28 @@ pub(crate) fn stepper<D: UiDrawer, T: std::fmt::Display>(ui: &mut D, steps: &[T]
         let number = ui.ui_str(i + 1);
         let name = ui.ui_str(step);
         let mut clip = ui.ui_clip(alloc.clip);
-        clip.ui_paint(|_, painter, style| {
-            let line = painter.paint_world(style.line) * 1.5;
+        clip.ui_paint(|_, ui, style| {
+            let line = ui.ui_world(&style.line) * 1.5;
             if i + 1 < steps.len() {
                 let color = if i < current { style.color.accent } else { style.color.border };
-                painter.paint_line(center + vec2(radius, 0.), center + vec2(width - radius, 0.), line, color);
+                ui.stroke_path(&[center + vec2(radius, 0.), center + vec2(width - radius, 0.)], false, line, 0., color);
             }
             let color = if i < current { style.color.accent } else if i == current { style.color.accent.lerp(style.color.text, 0.2) } else { style.color.surface_for(&look) };
-            painter.paint_ellipse(center, Vec2::splat(radius), color);
+            DrawWith::new(color, DrawEllipse::new(center, Vec2::splat(radius))).draw_in(ui);
         });
         clip.with_ui_str(number, |clip, number| {
             let width = clip.text_size(number, caption).x;
-            clip.ui_paint(|_, painter, style| painter.paint_text(number, text_pos(painter, center.x - width / 2., center.y, caption, y_up), caption, if i <= current { style.color.on_accent } else { style.color.text }));
+            clip.ui_paint(|_, ui, style| DrawWith::new(if i <= current { style.color.on_accent } else { style.color.text }, DrawTextUpright::new(number, text_pos(ui, center.x - width / 2., center.y, caption, y_up), caption)).draw_in(ui));
         });
         clip.with_ui_str(name, |clip, name| {
             let text_width = clip.text_size(name, caption).x;
             let y = if y_up { center.y - radius * 1.2 - caption * 0.6 } else { center.y + radius * 1.2 + caption * 0.6 };
             let pos = vec2(center.x - text_width / 2., text_top(&*clip, y, caption, y_up));
-            clip.ui_paint(|theme, painter, style| {
+            clip.ui_paint(|theme, ui, style| {
                 if i == current {
-                    theme.text(painter, style, &look, UiTextKind::Caption, name, pos, caption);
+                    theme.text(ui, style, &look, UiTextKind::Caption, name, pos, caption);
                 } else {
-                    theme.hint_text(painter, style, &look, name, pos, caption);
+                    theme.hint_text(ui, style, &look, name, pos, caption);
                 }
             });
         });
@@ -207,21 +207,21 @@ pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut u
             let (c, h) = (button.center(), arrow * 0.15);
             let d = delta as float;
             let mut clip = ui.ui_clip(button_alloc.clip);
-            clip.ui_paint(|theme, painter, style| {
-                theme.list_item(painter, style, &look, button, false);
-                theme.arrow(painter, style, &look, [c + vec2(-h * d, -h * 1.4), c + vec2(-h * d, h * 1.4), c + vec2(h * d, 0.)]);
+            clip.ui_paint(|theme, ui, style| {
+                theme.list_item(ui, style, &look, button, false);
+                theme.arrow(ui, style, &look, [c + vec2(-h * d, -h * 1.4), c + vec2(-h * d, h * 1.4), c + vec2(h * d, 0.)]);
             });
         }
     }
     if alloc.is_visible() {
         let current = *page;
         let mut clip = ui.ui_clip(alloc.clip);
-        clip.ui_paint(|_, painter, style| {
+        clip.ui_paint(|_, ui, style| {
             let y = if y_up { rect.pos.y + dots / 2. } else { rect.pos.y + rect.size.y - dots / 2. };
             for i in 0..pages {
                 let x = rect.center().x + (i as float - (pages - 1) as float / 2.) * dots * 0.6;
                 let color = if i == current { style.color.accent } else { style.color.border };
-                painter.paint_ellipse(vec2(x, y), Vec2::splat(dots * 0.15), color);
+                DrawWith::new(color, DrawEllipse::new(vec2(x, y), Vec2::splat(dots * 0.15))).draw_in(ui);
             }
         });
     }
@@ -245,10 +245,10 @@ pub(crate) fn floating_text<D: UiDrawer, T: UiFormat>(ui: &mut D, pos: Vec2, tex
     ui.with_ui_str(text, |ui, text| {
         let width = ui.text_size(text, size).x;
         let fade = (1. - coef).min(coef * 8.).clamp(0., 1.);
-        ui.ui_paint(|_, painter, style| {
-            let at = text_pos(painter, pos.x - width / 2., pos.y, size, y_up);
-            painter.paint_text(text, at + vec2(size * 0.05, if y_up { -size * 0.05 } else { size * 0.05 }), size, style.color.background.faded(fade));
-            painter.paint_text(text, at, size, style.color.text.faded(fade));
+        ui.ui_paint(|_, ui, style| {
+            let at = text_pos(ui, pos.x - width / 2., pos.y, size, y_up);
+            DrawWith::new(style.color.background.faded(fade), DrawTextUpright::new(text, at + vec2(size * 0.05, if y_up { -size * 0.05 } else { size * 0.05 }), size)).draw_in(ui);
+            DrawWith::new(style.color.text.faded(fade), DrawTextUpright::new(text, at, size)).draw_in(ui);
         });
     });
 }
@@ -315,15 +315,15 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiRadialMenu<'_, T> {
             let style = ui.ui_style();
             let text_size = ui.ui_world(&style.text.body);
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|_, painter, style| {
-                painter.paint_ellipse(center, Vec2::splat(radius), style.color.surface.faded(0.9));
+            clip.ui_paint(|_, ui, style| {
+                DrawWith::new(style.color.surface.faded(0.9), DrawEllipse::new(center, Vec2::splat(radius))).draw_in(ui);
                 if let Some(hot) = hot {
                     let width = tau / count as float;
                     let (top, turn) = if y_up { (tau / 4., -1.) } else { (-tau / 4., 1.) };
                     let start = top + turn * (hot as float - 0.5) * width;
-                    painter.paint_arc(center, Vec2::splat(radius), 0.35, start, start + turn * width, style.color.accent.faded(0.8));
+                    DrawWith::new(style.color.accent.faded(0.8), DrawArc::new(center, Vec2::splat(radius), start, start + turn * width).with_inner(0.35)).draw_in(ui);
                 }
-                painter.paint_ellipse(center, Vec2::splat(radius * 0.3), style.color.background);
+                DrawWith::new(style.color.background, DrawEllipse::new(center, Vec2::splat(radius * 0.3))).draw_in(ui);
             });
             for (i, item) in self.items.iter().enumerate() {
                 let angle = tau * i as float / count as float - tau / 4.;
@@ -332,7 +332,7 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiRadialMenu<'_, T> {
                 clip.with_ui_str(text, |clip, text| {
                     let width = clip.text_size(text, text_size).x;
                     let pos = vec2(at.x - width / 2., text_top(&*clip, at.y, text_size, y_up));
-                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, text, pos, text_size));
+                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, text, pos, text_size));
                 });
             }
         }

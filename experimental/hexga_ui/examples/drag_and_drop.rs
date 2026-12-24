@@ -74,7 +74,7 @@ async fn main() {
                 column.ui_drag_placeholder();
             }
             if dragged.is_some_and(|drag| drag.is_over_zone(lane as u64)) {
-                column.ui_paint(|_, painter, style| painter.paint_outline(rect, painter.paint_world(style.line) * 2., style.color.accent));
+                column.ui_paint(|_, ui, style| DrawOutline::new(rect).with_thickness(ui.ui_world(&style.line) * 2.).with_align(-1.).with_color(style.color.accent).draw_in(ui));
             }
         }
         drop(columns);

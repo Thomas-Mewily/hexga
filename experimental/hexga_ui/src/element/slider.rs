@@ -219,12 +219,12 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
             let (from, to) = (along(if self.end.is_some() { self.coef(value) } else { 0. }), along(self.coef(end)));
             let fill = Rect2::from_corners(from - Vec2::splat(track / 2.), to + Vec2::splat(track / 2.));
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| {
-                theme.slider(painter, style, &look, track_rect, fill);
+            clip.ui_paint(|theme, ui, style| {
+                theme.slider(ui, style, &look, track_rect, fill);
                 if self.end.is_some() {
-                    theme.slider_thumb(painter, style, &look, along(self.coef(value)), Vec2::splat(thumb));
+                    theme.slider_thumb(ui, style, &look, along(self.coef(value)), Vec2::splat(thumb));
                 }
-                theme.slider_thumb(painter, style, &look, along(self.coef(end)), Vec2::splat(thumb));
+                theme.slider_thumb(ui, style, &look, along(self.coef(end)), Vec2::splat(thumb));
             });
             if let Some(decimals) = self.shown
                 && !self.vertical
@@ -232,7 +232,7 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
                 let text = if self.end.is_some() { clip.ui_str(ui_format!("{:.*}", decimals, end)) } else { clip.ui_str(ui_format!("{:.*}", decimals, value)) };
                 clip.with_ui_str(text, |clip, text| {
                     let pos = vec2(bar.pos.x + bar.size.x + thumb * 0.5, text_top(&*clip, rect.center().y, text_size, y_up));
-                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, text, pos, text_size));
+                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, text, pos, text_size));
                 });
             }
         }

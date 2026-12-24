@@ -64,7 +64,7 @@ pub mod prelude {
     pub use hexga_draw::ui::prelude::*;
     pub use super::traits::*;
     pub use super::{
-        UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFloat, UiID, UiImage, UiSlice, UiSliceTheme, UiInteraction, UiList, UiListed, UiLook,
+        UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFlatTheme, UiFloat, UiID, UiImage, UiSlice, UiSlices, UiThemeShape, UiInteraction, UiList, UiListed, UiLook,
         UiMargin, UiOutput, UiPalette, UiProgressBar, UiProgressShape, UiRadio, UiRect, UiScope, UiStyleScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense,
         UiSeparator, UiSeparatorAxis, UiState, UiStyle, UiStrID, UiSwitch, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind,
         UiTextSpan, UiToggled, UiToggleLook, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
@@ -87,5 +87,5 @@ pub mod prelude {
 pub mod traits {
     pub use hexga_draw::ui::traits::*;
     pub use hexga_app_event::window::traits::Windowable;
-    pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiFileSystem, UiFormat, UiInspect, UiResolutionMeasure, UiPainter, UiTheme};
+    pub use super::{UiConvert, UiDrawer, UiElement, UiElementExt, UiFileSystem, UiFormat, UiInspect, UiResolutionMeasure, UiTheme};
 }

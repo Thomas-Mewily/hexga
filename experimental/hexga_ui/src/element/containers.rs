@@ -74,7 +74,7 @@ pub(crate) fn scroll_area<D: UiDrawer>(ui: &mut D, size: UiVec) -> UiScope<'_, D
     for (look, track, thumb, clip) in thumbs.into_iter().flatten() {
         if clip.size.x > 0 && clip.size.y > 0 {
             let mut clip = ui.ui_clip(clip);
-            clip.ui_paint(|theme, painter, style| theme.scrollbar(painter, style, &look, track, thumb));
+            clip.ui_paint(|theme, ui, style| theme.scrollbar(ui, style, &look, track, thumb));
         }
     }
     let _ = interaction;
@@ -119,7 +119,7 @@ pub(crate) fn splitter<D: UiDrawer>(ui: &mut D, size: UiVec, axis: UiSeparatorAx
     if handle_alloc.is_visible() {
         let look = interaction.look;
         let mut clip = ui.ui_clip(handle_alloc.clip);
-        clip.ui_paint(|theme, painter, style| theme.splitter(painter, style, &look, handle_rect));
+        clip.ui_paint(|theme, ui, style| theme.splitter(ui, style, &look, handle_rect));
     }
     let first_length = ((length - handle) * *part).max(0.);
     let second_length = (length - handle - first_length).max(0.);
@@ -149,9 +149,9 @@ pub(crate) fn group_box<D: UiDrawer, T: UiFormat>(ui: &mut D, size: UiVec, title
             let width = clip.text_size(title, text_size).x;
             let title_rect = from_top(Rect2::new(vec2(rect.pos.x + padding.x, rect.pos.y), vec2(width + padding.x, rect.size.y)), y_up, 0., text_size);
             let pos = vec2(title_rect.pos.x + padding.x / 2., if y_up { title_rect.pos.y + title_rect.size.y } else { title_rect.pos.y });
-            clip.ui_paint(|theme, painter, style| {
-                theme.group_box(painter, style, border, title_rect);
-                theme.text(painter, style, &look, UiTextKind::Caption, title, pos, text_size);
+            clip.ui_paint(|theme, ui, style| {
+                theme.group_box(ui, style, border, title_rect);
+                theme.text(ui, style, &look, UiTextKind::Caption, title, pos, text_size);
             });
         });
     }
@@ -254,5 +254,5 @@ pub(crate) fn dim<D: UiDrawer>(ui: &mut D, amount: float) {
     let alloc = UiAlloc { id: UiID(UiID::hash_hint("dim")), outer: root, rect: root, clip, align: None };
     ui.ui_interact(&alloc, UiSense::BLOCK);
     let mut whole = ui.ui_clip(clip);
-    whole.ui_paint(|theme, painter, style| theme.dim(painter, style, root, amount));
+    whole.ui_paint(|theme, ui, style| theme.dim(ui, style, root, amount));
 }

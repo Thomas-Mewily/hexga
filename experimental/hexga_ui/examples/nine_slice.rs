@@ -4,8 +4,8 @@
 //! - "Stretched or sliced": the same texture of 16 x 16 pixels, stretched on the left, sliced on the right: its corners and its
 //!   border stay crisp at any size. Then `9slice.png` (48 x 48 pixels), the same way.
 //! - "Anything inside": a gif (its frames chosen by the time), and shapes drawn in a rectangle, cut by the scissor.
-//! - "A theme": the panel, the window, the buttons, the fields and the tooltips drawn with nine slices ([`UiSliceTheme`]), the
-//!   rest by the default theme. Hover the button for its tooltip.
+//! - "A theme": the panel, the window, the buttons, the fields and the tooltips drawn with nine slices (the [`UiSlices`] of
+//!   the theme), the rest by the default theme. Hover the button for its tooltip.
 //!
 //! Run with `cargo run -p hexga_ui --example nine_slice`
 use hexga_engine::prelude::*;
@@ -141,15 +141,16 @@ async fn main() {
     CurrentWindow.set_title("hexga_ui: nine slices".to_string());
     let m = UiFloat::monitor_min;
     let (stone, wood, field, gif, checker) = (stone(), wood(), field(), Gif::new(), checker());
-    let theme: Rc<dyn UiTheme> = Rc::new(
-        UiSliceTheme::<Draw, Pixels>::new(Rc::new(UiDefaultTheme))
-            .with_panel(UiSlice::new(NineSlice::uniform(stone.clone_handle(), 5. / 16.), m(0.03)).with_color(Color::WHITE))
-            .with_window(UiSlice::new(NineSlice::uniform(stone.clone_handle(), 5. / 16.), m(0.03)).with_color(Color::WHITE))
-            .with_title_bar(UiSlice::new(NineSlice::uniform(wood.clone_handle(), 4. / 12.), m(0.02)))
-            .with_button(UiSlice::new(NineSlice::uniform(wood.clone_handle(), 4. / 12.), m(0.02)))
-            .with_field(UiSlice::new(NineSlice::uniform(field.clone_handle(), 4. / 12.), m(0.02)).with_active(Color::rgba(0.8, 0.95, 1., 1.)))
-            .with_tooltip(UiSlice::new(NineSlice::uniform(wood.clone_handle(), 4. / 12.), m(0.015)).with_color(Color::WHITE)),
-    );
+    // The images of the theme of `Draw` (`UiThemeImage`): textures, or frosted glass.
+    let sliced = |pixels: &Pixels, border: float| NineSlice::uniform(UiThemeImage::from(pixels.clone_handle()), border);
+    let slices = UiSlices::new()
+        .with_panel(UiSlice::new(sliced(&stone, 5. / 16.), m(0.03)).with_color(Color::WHITE))
+        .with_window(UiSlice::new(sliced(&stone, 5. / 16.), m(0.03)).with_color(Color::WHITE))
+        .with_title_bar(UiSlice::new(sliced(&wood, 4. / 12.), m(0.02)))
+        .with_button(UiSlice::new(sliced(&wood, 4. / 12.), m(0.02)))
+        .with_field(UiSlice::new(sliced(&field, 4. / 12.), m(0.02)).with_active(Color::rgba(0.8, 0.95, 1., 1.)))
+        .with_tooltip(UiSlice::new(sliced(&wood, 4. / 12.), m(0.015)).with_color(Color::WHITE));
+    let theme = Rc::new(UiDrawTheme::new().with_slices(slices));
     let (mut clicks, mut name, mut sound, mut window_open) = (0, "Ferris".to_string(), true, true);
 
     loop {

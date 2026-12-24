@@ -199,7 +199,7 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
 
         // The focus.
         if let Some(rect) = root.with_ui(|ui| ui.memory.focus_rect) {
-            root.ui_paint(|theme, painter, style| theme.focus(painter, style, rect));
+            root.ui_paint(|theme, ui, style| theme.focus(ui, style, rect));
         }
 
         // What is dragged follows the cursor: unless the caller drew it there.
@@ -209,7 +209,7 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
             && ghost_drawn != Some(frame)
         {
             let rect = drag.rect();
-            root.ui_paint(|theme, painter, style| theme.drag_ghost(painter, style, rect, false));
+            root.ui_paint(|theme, ui, style| theme.drag_ghost(ui, style, rect, false));
         }
 
         // The popup.
@@ -236,9 +236,9 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
             let text = root.text_size(&tooltip.text, size);
             let rect = keep_in(Rect2::new(tooltip.at + vec2(0., size * 1.4), text + padding * 2.), viewport);
             let fade = (tooltip.visible / style.fade_in.max(0.001)).clamp(0., 1.);
-            root.ui_paint(|theme, painter, style| {
-                theme.tooltip(painter, style, rect, fade);
-                painter.paint_text(&tooltip.text, rect.pos + padding, size, style.color.text.faded(fade));
+            root.ui_paint(|theme, ui, style| {
+                theme.tooltip(ui, style, rect, fade);
+                DrawWith::new(style.color.text.faded(fade), DrawTextUpright::new(&tooltip.text, rect.pos + padding, size)).draw_in(ui);
             });
         }
 
@@ -253,9 +253,9 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
             let fade = (age / 0.2).min((toast.duration - age) / 0.4).clamp(0., 1.);
             let box_size = text + padding * 2.;
             let rect = Rect2::new(vec2(viewport.pos.x + viewport.size.x - padding.x - box_size.x, bottom - box_size.y + (1. - fade) * box_size.y * 0.5), box_size);
-            root.ui_paint(|theme, painter, style| {
-                theme.toast(painter, style, rect, fade);
-                painter.paint_text(&toast.text, rect.pos + padding, size, style.color.text.faded(fade));
+            root.ui_paint(|theme, ui, style| {
+                theme.toast(ui, style, rect, fade);
+                DrawWith::new(style.color.text.faded(fade), DrawTextUpright::new(&toast.text, rect.pos + padding, size)).draw_in(ui);
             });
             bottom -= (box_size.y + padding.y) * fade.max(0.3);
         }
@@ -327,7 +327,7 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
             let size = vec2(side + padding.x * 2., side * 1.45 + padding.y * 2.);
             let rect = place(size);
             rects.push(rect);
-            ui.ui_paint(|theme, painter, style| theme.popup(painter, style, rect, None));
+            ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
             let mut inside = ui.ui_push_container(UiContainer::new(owner.child_hint(UiID::hash_hint("color")), rect.crop_margin_intersect(padding), UiAxis::Y, false, ui_screen(viewport)));
             let picker = UiColorPicker::new(*color).with_alpha(*alpha);
             inside.ui_set_next_size(UiVec::ZERO);
@@ -342,7 +342,7 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
             let size = vec2(side * 1.05 + padding.x * 2., side + padding.y * 2.);
             let rect = place(size);
             rects.push(rect);
-            ui.ui_paint(|theme, painter, style| theme.popup(painter, style, rect, None));
+            ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
             let mut inside = ui.ui_push_container(UiContainer::new(owner.child_hint(UiID::hash_hint("date")), rect.crop_margin_intersect(padding), UiAxis::Y, false, ui_screen(viewport)));
             inside.ui_set_next_size(UiVec::ZERO);
             let output = inside.ui_add(UiCalendar::new(*date));
@@ -408,14 +408,14 @@ fn draw_list<D: UiDrawer>(ui: &mut D, owner: UiID, items: &[UiOverlayItem], path
     // The clicks don't go through it.
     let block = UiAlloc { id: item_id(owner, path).child_hint(UiID::hash_hint("popup")), outer: rect, rect, clip, align: None };
     ui.ui_interact(&block, UiSense::BLOCK);
-    ui.ui_paint(|theme, painter, style| theme.popup(painter, style, rect, None));
+    ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
     let mut pick = UiListPick::None;
     let mut y = rect.pos.y + padding.y;
     let mut item_path = path.to_vec();
     for (index, entry) in items.iter().enumerate() {
         if entry.separator {
             let bar = Rect2::new(vec2(rect.pos.x + padding.x, y + line * 2.), vec2(rect.size.x - padding.x * 2., line));
-            ui.ui_paint(|theme, painter, style| theme.separator(painter, style, bar));
+            ui.ui_paint(|theme, ui, style| theme.separator(ui, style, bar));
             y += line * 5.;
             continue;
         }
@@ -428,25 +428,25 @@ fn draw_list<D: UiDrawer>(ui: &mut D, owner: UiID, items: &[UiOverlayItem], path
         let interaction = ui.ui_interact(&alloc, sense);
         let look = interaction.look;
         let highlighted = selected == Some(index) || open == Some(index);
-        ui.ui_paint(|theme, painter, style| theme.list_item(painter, style, &look, row, highlighted));
+        ui.ui_paint(|theme, ui, style| theme.list_item(ui, style, &look, row, highlighted));
         let text_y = y + (item_height - ui.text_size("A", body).y) / 2.;
         if let Some(checked) = entry.checked {
             let side = body * 0.7;
             let mark = Rect2::new(vec2(row.pos.x + (item_height - side) / 2., y + (item_height - side) / 2.), Vec2::splat(side));
-            ui.ui_paint(|theme, painter, style| theme.checkbox(painter, style, &look, mark, if checked { 1. } else { 0. }));
+            ui.ui_paint(|theme, ui, style| theme.checkbox(ui, style, &look, mark, if checked { 1. } else { 0. }));
         }
         let color = if entry.enabled { style.color.text } else { style.color.text_dim };
         let label_x = row.pos.x + item_height;
-        ui.ui_paint(|_, painter, _| painter.paint_text(&entry.label, vec2(label_x, text_y), body, color));
+        ui.ui_paint(|_, ui, _| DrawWith::new(color, DrawTextUpright::new(&entry.label, vec2(label_x, text_y), body)).draw_in(ui));
         if !entry.shortcut.is_empty() {
             let width = ui.text_size(&entry.shortcut, caption).x;
             let caption_height = ui.text_size("A", caption).y;
             let right = row.pos.x + row.size.x - item_height * if entry.children.is_empty() { 0.4 } else { 1. } - width;
-            ui.ui_paint(|_, painter, style| painter.paint_text(&entry.shortcut, vec2(right, y + (item_height - caption_height) / 2.), caption, style.color.text_dim));
+            ui.ui_paint(|_, ui, style| DrawWith::new(style.color.text_dim, DrawTextUpright::new(&entry.shortcut, vec2(right, y + (item_height - caption_height) / 2.), caption)).draw_in(ui));
         }
         if !entry.children.is_empty() {
             let (c, h) = (vec2(row.pos.x + row.size.x - item_height * 0.5, y + item_height / 2.), item_height * 0.18);
-            ui.ui_paint(|theme, painter, style| theme.arrow(painter, style, &look, [c + vec2(-h, -h * 1.3), c + vec2(-h, h * 1.3), c + vec2(h, 0.)]));
+            ui.ui_paint(|theme, ui, style| theme.arrow(ui, style, &look, [c + vec2(-h, -h * 1.3), c + vec2(-h, h * 1.3), c + vec2(h, 0.)]));
             if (interaction.is_hot() && open != Some(index)) || interaction.is_clicked() {
                 pick = UiListPick::Open(index);
             }

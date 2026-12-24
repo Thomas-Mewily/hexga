@@ -97,7 +97,7 @@ impl<D: UiDrawer, T: UiFormat> Drawable<D> for UiText<T> {
                 if plain {
                     let line = clip.ui_style().text.size(self.kind);
                     let line = clip.ui_world(&line);
-                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, self.kind, text, pos, line));
+                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, self.kind, text, pos, line));
                 } else {
                     let paint = UiTextPaint { pos, y_up, look, id: alloc.id, clip: alloc.clip, width: size.x };
                     clicked = UiTextLayout::draw(&mut *clip, text, self.allow, self.kind, paint);

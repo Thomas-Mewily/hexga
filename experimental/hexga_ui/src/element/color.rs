@@ -111,7 +111,7 @@ impl<D: UiDrawer> Drawable<D> for UiColorPicker {
 
         if alloc.is_visible() {
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|_, painter, style| {
+            clip.ui_paint(|_, ui, style| {
                 // The square: the saturation to the right, the brightness to the top.
                 const CELLS: usize = 12;
                 let cell = square.size / CELLS as float;
@@ -119,35 +119,35 @@ impl<D: UiDrawer> Drawable<D> for UiColorPicker {
                     for j in 0..CELLS {
                         let (cs, cv) = ((i as float + 0.5) / CELLS as float, 1. - (j as float + 0.5) / CELLS as float);
                         let corner = to_corner(square, y_up, vec2(i as float / CELLS as float, (j + if y_up { 1 } else { 0 }) as float / CELLS as float));
-                        painter.paint_rect(Rect2::new(corner, cell * 1.02), hsv_to_color(hue, cs, cv, 1.));
+                        DrawWith::new(hsv_to_color(hue, cs, cv, 1.), Rect2::new(corner, cell * 1.02)).draw_in(ui);
                     }
                 }
-                let line = painter.paint_world(style.line);
-                painter.paint_outline(square, line, style.color.border);
+                let line = ui.ui_world(&style.line);
+                DrawOutline::new(square).with_thickness(line).with_align(-1.).with_color(style.color.border).draw_in(ui);
                 let mark = to_corner(square, y_up, vec2(s, 1. - v));
                 let r = Vec2::splat(bar * 0.35);
-                painter.paint_ellipse(mark, r + Vec2::splat(line), style.color.background);
-                painter.paint_ellipse(mark, r, hsv_to_color(hue, s, v, 1.));
+                DrawWith::new(style.color.background, DrawEllipse::new(mark, r + Vec2::splat(line))).draw_in(ui);
+                DrawWith::new(hsv_to_color(hue, s, v, 1.), DrawEllipse::new(mark, r)).draw_in(ui);
                 // The hue.
                 const STEPS: usize = 24;
                 let step = hue_bar.size.x / STEPS as float;
                 for i in 0..STEPS {
-                    painter.paint_rect(Rect2::new(vec2(hue_bar.pos.x + i as float * step, hue_bar.pos.y), vec2(step * 1.05, hue_bar.size.y)), hsv_to_color((i as float + 0.5) / STEPS as float, 1., 1., 1.));
+                    DrawWith::new(hsv_to_color((i as float + 0.5) / STEPS as float, 1., 1., 1.), Rect2::new(vec2(hue_bar.pos.x + i as float * step, hue_bar.pos.y), vec2(step * 1.05, hue_bar.size.y))).draw_in(ui);
                 }
-                painter.paint_outline(hue_bar, line, style.color.border);
+                DrawOutline::new(hue_bar).with_thickness(line).with_align(-1.).with_color(style.color.border).draw_in(ui);
                 let x = hue_bar.pos.x + hue * hue_bar.size.x;
                 let thumb = Rect2::new(vec2(x - line * 1.5, hue_bar.pos.y - line), vec2(line * 3., hue_bar.size.y + line * 2.));
-                painter.paint_rect(thumb, style.color.text.lerp(style.color.accent, hue_look.hover));
+                DrawWith::new(style.color.text.lerp(style.color.accent, hue_look.hover), thumb).draw_in(ui);
                 if self.alpha {
-                    paint_swatch(painter, style, alpha_bar, Color::rgba(color.r, color.g, color.b, 0.));
+                    paint_swatch(ui, style, alpha_bar, Color::rgba(color.r, color.g, color.b, 0.));
                     for i in 0..STEPS {
                         let part = Rect2::new(vec2(alpha_bar.pos.x + i as float * step, alpha_bar.pos.y), vec2(step * 1.05, alpha_bar.size.y));
-                        painter.paint_rect(part, Color::rgba(color.r, color.g, color.b, (i as float + 0.5) / STEPS as float));
+                        DrawWith::new(Color::rgba(color.r, color.g, color.b, (i as float + 0.5) / STEPS as float), part).draw_in(ui);
                     }
-                    painter.paint_outline(alpha_bar, line, style.color.border);
+                    DrawOutline::new(alpha_bar).with_thickness(line).with_align(-1.).with_color(style.color.border).draw_in(ui);
                     let x = alpha_bar.pos.x + color.a * alpha_bar.size.x;
                     let thumb = Rect2::new(vec2(x - line * 1.5, alpha_bar.pos.y - line), vec2(line * 3., alpha_bar.size.y + line * 2.));
-                    painter.paint_rect(thumb, style.color.text.lerp(style.color.accent, alpha_look.hover));
+                    DrawWith::new(style.color.text.lerp(style.color.accent, alpha_look.hover), thumb).draw_in(ui);
                 }
             });
         }
@@ -221,10 +221,10 @@ impl<D: UiDrawer> Drawable<D> for UiColorButton {
         if alloc.is_visible() {
             let look = interaction.look;
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| {
-                theme.button(painter, style, &look, alloc.rect);
-                let inset = painter.paint_world(style.line) * 3.;
-                paint_swatch(painter, style, alloc.rect.crop_margin_intersect(Vec2::splat(inset)), color);
+            clip.ui_paint(|theme, ui, style| {
+                theme.button(ui, style, &look, alloc.rect);
+                let inset = ui.ui_world(&style.line) * 3.;
+                paint_swatch(ui, style, alloc.rect.crop_margin_intersect(Vec2::splat(inset)), color);
             });
         }
         UiOutput::new(color, alloc.id, alloc.rect)
@@ -238,22 +238,22 @@ impl<D: UiDrawer> UiElement<D> for UiColorButton {
 }
 
 /// Paints `color` in `rect`, over a checkerboard if it is transparent.
-pub(crate) fn paint_swatch(painter: &mut dyn UiPainter, style: &UiStyle, rect: Rect2, color: Color) {
+pub(crate) fn paint_swatch<D: UiDrawer>(ui: &mut D, style: &UiStyle, rect: Rect2, color: Color) {
     if color.a < 1. {
         let side = (rect.size.y / 2.).max(0.0001);
         let columns = (rect.size.x / side).ceil() as usize;
-        painter.paint_rect(rect, style.color.surface);
+        DrawWith::new(style.color.surface, rect).draw_in(ui);
         for i in 0..columns {
             for j in 0..2 {
                 if (i + j) % 2 == 0 {
                     let x = rect.pos.x + i as float * side;
                     let width = side.min(rect.pos.x + rect.size.x - x);
-                    painter.paint_rect(Rect2::new(vec2(x, rect.pos.y + j as float * side), vec2(width, side)), style.color.text_dim.faded(0.5));
+                    DrawWith::new(style.color.text_dim.faded(0.5), Rect2::new(vec2(x, rect.pos.y + j as float * side), vec2(width, side))).draw_in(ui);
                 }
             }
         }
     }
-    painter.paint_rect(rect, color);
+    DrawWith::new(color, rect).draw_in(ui);
 }
 
 /// Where `point` is in `rect`, from `0` to `1`, from the top left corner.

@@ -40,7 +40,7 @@ impl<D: UiDrawer, C: UiElement<D>> Drawable<D> for UiButton<C> {
         let clip = current_clip(ui, rect);
         if clip.size.x > 0 && clip.size.y > 0 {
             let mut scope = ui.ui_clip(clip);
-            scope.ui_paint(|theme, painter, style| theme.button(painter, style, &interaction.look, rect));
+            scope.ui_paint(|theme, ui, style| theme.button(ui, style, &interaction.look, rect));
         }
         let style = ui.ui_style();
         let padding = ui.ui_world(&style.button.padding);
@@ -66,7 +66,7 @@ impl<D: UiDrawer, C: UiElement<D>> UiElement<D> for UiButton<C> {
 }
 
 /// Paints a reset arrow (a circle that goes back to where it starts, `↺`) in `rect`: the one of a value back to its default.
-pub(crate) fn paint_reset_arrow(painter: &mut dyn UiPainter, rect: Rect2, y_up: bool, color: Color) {
+pub(crate) fn paint_reset_arrow<D: UiDrawer>(ui: &mut D, rect: Rect2, y_up: bool, color: Color) {
     let side = rect.size.x.min(rect.size.y);
     let (center, radius) = (rect.center(), side * 0.26);
     let thickness = side * 0.09;
@@ -78,11 +78,11 @@ pub(crate) fn paint_reset_arrow(painter: &mut dyn UiPainter, rect: Rect2, y_up: 
     for (i, point) in points.iter_mut().enumerate() {
         *point = at(start + sweep * i as float / 24.);
     }
-    painter.paint_polyline(&points, false, thickness, color);
+    ui.stroke_path(&points, false, thickness, 0., color);
     // The head at the end of the circle, toward where it goes.
     let end = start + sweep;
     let (tip, tangent) = (at(end), vec2(-end.sin(), end.cos() * turn));
     let normal = vec2(tangent.y, -tangent.x);
     let head = thickness * 2.;
-    painter.paint_triangle(tip + tangent * head, tip + normal * head, tip - normal * head, color);
+    ui.fill_polygon(&[tip + tangent * head, tip + normal * head, tip - normal * head], color);
 }

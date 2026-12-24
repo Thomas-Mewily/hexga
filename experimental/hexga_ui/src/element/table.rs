@@ -114,14 +114,14 @@ impl<'a> UiTable<'a> {
                     _ => None,
                 };
                 let top = text_top(&*clip, cell_rect.center().y, text_size, y_up);
-                clip.ui_paint(|theme, painter, style| {
-                    theme.list_item(painter, style, &look, cell_rect, arrow.is_some());
+                clip.ui_paint(|theme, ui, style| {
+                    theme.list_item(ui, style, &look, cell_rect, arrow.is_some());
                     let pos = vec2(cell_rect.pos.x + text_size * 0.4, top);
-                    theme.text(painter, style, &look, UiTextKind::Body, name, pos, text_size);
+                    theme.text(ui, style, &look, UiTextKind::Body, name, pos, text_size);
                     if let Some(ascending) = arrow {
                         let (c, h) = (vec2(cell_rect.pos.x + cell_rect.size.x - text_size * 0.6, cell_rect.center().y), text_size * 0.2);
                         let up = if ascending == y_up { h } else { -h };
-                        theme.arrow(painter, style, &look, [c + vec2(-h * 1.4, -up), c + vec2(h * 1.4, -up), c + vec2(0., up)]);
+                        theme.arrow(ui, style, &look, [c + vec2(-h * 1.4, -up), c + vec2(h * 1.4, -up), c + vec2(0., up)]);
                     }
                 });
             }
@@ -142,9 +142,9 @@ impl<'a> UiTable<'a> {
                 if handle_alloc.is_visible() {
                     let look = interaction.look;
                     let mut clip = ui.ui_clip(handle_alloc.clip);
-                    clip.ui_paint(|theme, painter, style| {
-                        let line = painter.paint_world(style.line);
-                        theme.separator(painter, style, Rect2::new(vec2(handle.center().x - line / 2., handle.pos.y), vec2(line * (1. + look.hover), handle.size.y)));
+                    clip.ui_paint(|theme, ui, style| {
+                        let line = ui.ui_world(&style.line);
+                        theme.separator(ui, style, Rect2::new(vec2(handle.center().x - line / 2., handle.pos.y), vec2(line * (1. + look.hover), handle.size.y)));
                     });
                 }
             }
@@ -184,7 +184,7 @@ impl<'a> UiTable<'a> {
             if track_alloc.is_visible() {
                 let look = interaction.look;
                 let mut clip = ui.ui_clip(track_alloc.clip);
-                clip.ui_paint(|theme, painter, style| theme.scrollbar(painter, style, &look, track, thumb));
+                clip.ui_paint(|theme, ui, style| theme.scrollbar(ui, style, &look, track, thumb));
             }
         }
         let offset = offset.clamp(0., max);
@@ -206,7 +206,7 @@ impl<'a> UiTable<'a> {
                 let look = interaction.look;
                 let selected = self.selected == Some(row);
                 let mut clip = ui.ui_clip(row_alloc.clip);
-                clip.ui_paint(|theme, painter, style| theme.list_item(painter, style, &look, row_rect, selected));
+                clip.ui_paint(|theme, ui, style| theme.list_item(ui, style, &look, row_rect, selected));
             }
             for column in 0..self.columns.len() {
                 let cell_rect = Rect2::new(vec2(column_x(&shares, column) + text_size * 0.4, row_rect.pos.y), vec2((shares[column] * width - text_size * 0.4).max(0.), row_height));

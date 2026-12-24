@@ -226,7 +226,7 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
                 UiAxis::Y => Rect2::new(vec2(track.pos.x, track.pos.y + from_start), vec2(track.size.x, thumb_len)),
             };
             let mut scope = ui.ui_clip(track_alloc.clip);
-            scope.ui_paint(|theme, painter, style| theme.scrollbar(painter, style, &bar_interaction.look, track, thumb));
+            scope.ui_paint(|theme, ui, style| theme.scrollbar(ui, style, &bar_interaction.look, track, thumb));
         }
         UiOutput::new(outputs, id, rect)
     }

@@ -20,7 +20,9 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
   cursor), one is active (held down).
 - **The back end and the front end are apart**: the elements only hold what to show (a text, if a box is checked...). How they
   look is the `UiStyle` (data: the colors, the sizes of the texts, the margins, the speed of the animations...) and the
-  `UiTheme` (code: how a button or a checkbox is drawn). Both can be changed at any moment (`ui_style_mut`, `ui_set_theme`).
+  theme (data too: its shape, flat, round or outlined, and the images of its nine slices; drawn by the code of `UiTheme`). Both
+  are serializable, kept in the `UiState`, and can be changed or scoped at any moment (`ui_style_mut`, `ui_set_theme`,
+  `ui_scope_theme`).
   The margin of an element is `style.margin * margin_coef + the margin asked for it`.
 - **The memory**: since when an element is visible (to fade it in), the scrolls (`ui_scroll`, `ui_set_scroll`), the sizes of the
   areas and the places of the windows.
@@ -63,7 +65,7 @@ panel.ui_checkbox(&mut sound, "Sound");
 panel.ui_add(UiProgressBar::new(0.7));
 ```
 
-See the examples: `widgets`, `scroll` (a million elements), `scroll_event_handler` (the same, the app being a struct) and `glass_theme` (a custom theme of frosted glass):
+See the examples: `widgets`, `scroll` (a million elements), `scroll_event_handler` (the same, the app being a struct) and `glass_theme` (a theme of frosted glass):
 `cargo run -p hexga_ui --example widgets`. Each group of elements has its own small example:
 - inputs: `text_input`, `numbers`, `pickers`, `toggles`;
 - containers: `tabs`, `collapsing`, `navigation`, `lists`, `layouts`, `bars`;

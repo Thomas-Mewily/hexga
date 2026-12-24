@@ -235,6 +235,57 @@ where
     }
 }
 
+/// A text, the top left corner of its first line at `pos`, a line being `size` high, in the current color and font
+/// ([`DrawerText::draw_text`]). Upright whatever the world: in a mirrored one (`y` going down, like the pixels of the popups of a
+/// ui), it is mirrored back around `pos`. It can be slanted like an italic ([`Self::slant`]).
+///
+/// ```ignore
+/// DrawTextUpright::new("Hello", vec2(0., 1.), 0.1).with_slant(0.2).draw_in(&mut drawer);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawTextUpright<T = &'static str> {
+    pub text: T,
+    pub pos: Vec2,
+    pub size: float,
+    /// The chars lean `slant` times their height to the right, around the middle of the line: `0.2` for an italic, `0` upright.
+    pub slant: float,
+}
+impl<T> DrawTextUpright<T> {
+    pub const fn new(text: T, pos: Vec2, size: float) -> Self {
+        Self { text, pos, size, slant: 0. }
+    }
+    pub fn with_slant(self, slant: float) -> Self {
+        Self { slant, ..self }
+    }
+}
+impl<D: Drawer + DrawerText, T: AsRef<str>> Drawable<D> for DrawTextUpright<T> {
+    type Output = ();
+    fn draw_in(&self, drawer: &mut D) {
+        let matrix = drawer.matrix();
+        let mut local = Mat4::IDENTITY;
+        if self.slant != 0. {
+            // `x += slant * (y - middle)`, `y` going up on the screen.
+            let up = if matrix[1][1] >= 0. { 1. } else { -1. };
+            let middle = self.pos.y - up * self.size / 2.;
+            local[1][0] = self.slant * up;
+            local[3][0] = -self.slant * up * middle;
+        }
+        if matrix[0][0] * matrix[1][1] - matrix[1][0] * matrix[0][1] < 0. {
+            let mut mirror = Mat4::IDENTITY;
+            mirror[1][1] = -1.;
+            mirror[3][1] = self.pos.y * 2.;
+            local = local * mirror;
+        }
+        if local == Mat4::IDENTITY {
+            drawer.draw_text(self.text.as_ref(), self.pos, self.size);
+        } else {
+            drawer.push_matrix(matrix * local);
+            drawer.draw_text(self.text.as_ref(), self.pos, self.size);
+            drawer.pop_matrix();
+        }
+    }
+}
+
 pub mod traits {
     pub use super::DrawerText;
 }

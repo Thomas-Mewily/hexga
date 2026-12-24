@@ -61,18 +61,18 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiComboBox<'_, T> {
             let padding = ui.ui_world(&style.field.padding);
             let text_size = ui.ui_world(&style.text.body);
             let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, painter, style| theme.button(painter, style, &look, rect));
+            clip.ui_paint(|theme, ui, style| theme.button(ui, style, &look, rect));
             if let Some(choice) = self.choices.get(selected) {
                 let text = clip.ui_str(choice);
                 clip.with_ui_str(text, |clip, text| {
                     let pos = vec2(rect.pos.x + padding.x, text_top(&*clip, rect.center().y, text_size, y_up));
-                    clip.ui_paint(|theme, painter, style| theme.text(painter, style, &look, UiTextKind::Body, text, pos, text_size));
+                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, text, pos, text_size));
                 });
             }
             // The arrow down.
             let (c, h) = (vec2(rect.pos.x + rect.size.x - padding.x - text_size * 0.4, rect.center().y), text_size * 0.22);
             let down = if y_up { -h } else { h };
-            clip.ui_paint(|theme, painter, style| theme.arrow(painter, style, &look, [c + vec2(-h * 1.4, -down), c + vec2(h * 1.4, -down), c + vec2(0., down)]));
+            clip.ui_paint(|theme, ui, style| theme.arrow(ui, style, &look, [c + vec2(-h * 1.4, -down), c + vec2(h * 1.4, -down), c + vec2(0., down)]));
         }
         UiOutput::new(selected, id, rect)
     }
@@ -225,7 +225,7 @@ impl UiPopup {
         ui.ui_interact(&alloc, UiSense::BLOCK);
         {
             let mut whole = ui.ui_clip(clip);
-            whole.ui_paint(|theme, painter, style| theme.popup(painter, style, rect, self.arrow.then_some(points)));
+            whole.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, self.arrow.then_some(points)));
         }
         let inner = rect.crop_margin_intersect(padding);
         let inner_clip = ui.ui_clip_of(inner, clip);
@@ -261,7 +261,7 @@ pub(crate) fn menu_bar<'a, D: UiDrawer>(ui: &mut D, menus: &'a [(&'a str, &'a [U
     ui.ui_interact(&alloc, UiSense::BLOCK);
     if alloc.is_visible() {
         let mut clip = ui.ui_clip(alloc.clip);
-        clip.ui_paint(|theme, painter, style| theme.panel(painter, style, alloc.rect));
+        clip.ui_paint(|theme, ui, style| theme.panel(ui, style, alloc.rect));
     }
     let y_up = ui.ui_current().y_up;
     let mut row = ui.ui_push_container(UiContainer::new(alloc.id, alloc.rect, UiAxis::X, y_up, alloc.clip));
@@ -288,10 +288,10 @@ pub(crate) fn menu_bar<'a, D: UiDrawer>(ui: &mut D, menus: &'a [(&'a str, &'a [U
             let look = interaction.look;
             let mut clip = row.ui_clip(entry.clip);
             let top = text_top(&*clip, entry.rect.center().y, text_size, y_up);
-            clip.ui_paint(|theme, painter, style| {
-                theme.list_item(painter, style, &look, entry.rect, is_open);
+            clip.ui_paint(|theme, ui, style| {
+                theme.list_item(ui, style, &look, entry.rect, is_open);
                 let pos = vec2(entry.rect.pos.x + padding.x, top);
-                theme.text(painter, style, &look, UiTextKind::Body, name, pos, text_size);
+                theme.text(ui, style, &look, UiTextKind::Body, name, pos, text_size);
             });
         }
     }

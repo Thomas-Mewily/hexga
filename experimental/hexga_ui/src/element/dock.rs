@@ -627,17 +627,17 @@ impl<T: UiFormat + Hash> UiDock<T> {
                         let cross = UiDockPlace::cross(target.rect, side, y_up);
                         let hot = cross.into_iter().find(|(_, square)| contains(*square, world)).map(|(place, _)| (place, place.preview(target.rect, y_up)));
                         if let Some((_, preview)) = hot {
-                            clip.ui_paint(|theme, painter, style| theme.dock_preview(painter, style, preview));
+                            clip.ui_paint(|theme, ui, style| theme.dock_preview(ui, style, preview));
                         }
                         for (place, square) in cross {
                             let part = place.preview(square.crop_margin_intersect(Vec2::splat(side * 0.15)), y_up);
-                            clip.ui_paint(|theme, painter, style| theme.dock_target(painter, style, square, part, hot.is_some_and(|hot| hot.0 == place)));
+                            clip.ui_paint(|theme, ui, style| theme.dock_target(ui, style, square, part, hot.is_some_and(|hot| hot.0 == place)));
                         }
                         return hot.map(|(place, _)| (target, place));
                     }
                 };
                 place.map(|(place, preview)| {
-                    clip.ui_paint(|theme, painter, style| theme.dock_preview(painter, style, preview));
+                    clip.ui_paint(|theme, ui, style| theme.dock_preview(ui, style, preview));
                     (target, place)
                 })
             });
