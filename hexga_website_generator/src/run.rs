@@ -43,6 +43,9 @@ pub struct Capture {
     /// Its console output (stdout and stderr), without the colors.
     pub output: String,
     pub seconds: f64,
+    /// A visual example that was not run since it changed (`--no-thumbnail`): its screenshot is an old one, or it has none.
+    #[serde(default)]
+    pub no_thumbnail: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,8 +78,11 @@ pub fn example_dir(out: &Path, krate: &Crate, example: &Example) -> PathBuf {
 }
 
 /// Whether the source of the example changed since it was last run (or it was never run): its file is newer than its
-/// capture. Only its own file counts, not the crates it uses.
-pub fn is_edited(out: &Path, krate: &Crate, example: &Example) -> bool {
+/// capture. Only its own file counts, not the crates it uses. `thumbnail`: an example without its new screenshot too.
+pub fn is_edited(out: &Path, krate: &Crate, example: &Example, thumbnail: bool) -> bool {
+    if thumbnail && Capture::load(&example_dir(out, krate, example)).no_thumbnail {
+        return true;
+    }
     let modified = |path: &Path| std::fs::metadata(path).and_then(|metadata| metadata.modified()).ok();
     match (modified(&example.src_path), modified(&example_dir(out, krate, example).join(CAPTURE))) {
         (Some(source), Some(capture)) => source > capture,
@@ -84,21 +90,47 @@ pub fn is_edited(out: &Path, krate: &Crate, example: &Example) -> bool {
     }
 }
 
+/// Whether the example has a window, without running it: as when it was last run. Never run: if it uses the engine.
+pub fn is_visual(out: &Path, krate: &Crate, example: &Example) -> bool {
+    let dir = example_dir(out, krate, example);
+    let known = !matches!(Capture::load(&dir).status, RunStatus::NotRun | RunStatus::NotBuilt);
+    dir.join(COVER).exists() || (!example.browser_console() && !known && example.source.contains("hexga_engine"))
+}
+
 /// Builds and runs the examples. Returns the ones that can run in a browser. `background`: their windows are opened behind
-/// the other ones, without taking the focus.
-pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Example)], out: &Path, background: bool) -> Result<BrowserExamples<'a>> {
+/// the other ones, without taking the focus. Without `thumbnail`, the visual ones are not built and not run (only for the browser,
+/// later): they keep their screenshot.
+pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Example)], out: &Path, background: bool, thumbnail: bool) -> Result<BrowserExamples<'a>> {
+    let mut browser = BrowserExamples::default();
+    let examples: Vec<_> = if thumbnail {
+        examples.to_vec()
+    } else {
+        let (visual, others): (Vec<_>, Vec<_>) = examples.iter().copied().partition(|(krate, example)| is_visual(out, krate, example));
+        for (krate, example) in &visual {
+            let dir = example_dir(out, krate, example);
+            std::fs::create_dir_all(&dir)?;
+            let capture = Capture::load(&dir);
+            let status = if capture.status == RunStatus::NotBuilt { RunStatus::NotRun } else { capture.status };
+            // Written again: the example isn't edited anymore.
+            Capture { status, no_thumbnail: true, ..capture }.save(&dir)?;
+        }
+        if !visual.is_empty() {
+            println!("{} visual example(s) not run (--no-thumbnail)", visual.len());
+        }
+        browser.visual = visual;
+        others
+    };
     if examples.is_empty() {
         println!("No example to run");
-        return Ok(BrowserExamples::default());
+        return Ok(browser);
     }
     println!("Building {} example(s)...", examples.len());
     let mut built = HashMap::new();
-    for batch in batches(examples, |example| example.required_features.is_empty()) {
+    for batch in batches(&examples, |example| example.required_features.is_empty()) {
         built.extend(cargo_build(&workspace.root, &example_args(&batch), &[])?);
     }
 
     // All the examples run at the same time (see [`config::PARALLEL_EXAMPLES`]), each in its own process
-    let examples = examples.to_vec();
     println!("Running {} example(s)...", examples.len());
     let results: Vec<Result<(bool, bool)>> = pool()?.install(|| {
         examples
@@ -134,7 +166,6 @@ pub fn run_examples<'a>(workspace: &Workspace, examples: &[(&'a Crate, &'a Examp
             .collect()
     });
 
-    let mut browser = BrowserExamples::default();
     for (&(krate, example), result) in examples.iter().zip(results) {
         let (visual, console) = result?;
         if visual {
@@ -374,7 +405,7 @@ fn run(executable: &Path, root: &Path, cover: &Path, background: bool) -> Result
         let _ = reader.join();
     }
     let output = clean_output(&String::from_utf8_lossy(&output.lock().unwrap()));
-    Ok(Capture { status, exit_code, output, seconds })
+    Ok(Capture { status, exit_code, output, seconds, no_thumbnail: false })
 }
 
 /// Without the ansi escape codes (colors...), the carriage returns, and cut after [`config::MAX_OUTPUT_LINES`].

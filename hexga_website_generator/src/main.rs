@@ -6,6 +6,8 @@
 //! CRATE...    Only runs the examples of these crates: the others keep what was captured before.
 //! --no-run    Runs no example: only writes the pages again, with what was captured before.
 //! --no-wasm   Doesn't build the examples for the browser (faster).
+//! --no-thumbnail  Doesn't run the visual examples to take their screenshot: only builds them for the browser. The ones that
+//!             already have a screenshot keep it. The console examples still run, to show their output.
 //! --edited    Only runs the examples whose file changed since they were last run (or never run).
 //! --example NAME  Only runs the examples with this name, the others keep what was captured before. Can be repeated.
 //! --out DIR   Where to write the website, from the root of the workspace (default: `docs`).
@@ -31,6 +33,7 @@ pub type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error + Sen
 struct Args {
     run: bool,
     wasm: bool,
+    thumbnail: bool,
     edited: bool,
     out: String,
     publish: bool,
@@ -47,6 +50,7 @@ impl Args {
         let mut args = Args {
             run: true,
             wasm: true,
+            thumbnail: true,
             edited: false,
             out: config::OUTPUT_DIR.to_owned(),
             publish: false,
@@ -60,6 +64,7 @@ impl Args {
             match arg.as_str() {
                 "--no-run" => args.run = false,
                 "--no-wasm" => args.wasm = false,
+                "--no-thumbnail" => args.thumbnail = false,
                 "--edited" => args.edited = true,
                 "--example" => args.examples.push(iter.next().ok_or("--example needs a name")?),
                 "--out" => args.out = iter.next().ok_or("--out needs a folder")?,
@@ -67,7 +72,7 @@ impl Args {
                 "--force" => args.force = true,
                 "--background" => args.background = true,
                 "-h" | "--help" => {
-                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--edited] [--example NAME] [--out DIR] [--publish [--force]] [--background] [CRATE...]]");
+                    println!("cargo run -p hexga_website_generator [-- [--no-run] [--no-wasm] [--no-thumbnail] [--edited] [--example NAME] [--out DIR] [--publish [--force]] [--background] [CRATE...]]");
                     std::process::exit(0);
                 }
                 arg if arg.starts_with('-') => return Err(format!("unknown option `{arg}`").into()),
@@ -108,9 +113,13 @@ fn run() -> Result {
             examples.retain(|(_, example)| args.examples.contains(&example.name));
         }
         if args.edited {
-            examples.retain(|&(krate, example)| run::is_edited(&out, krate, example));
+            examples.retain(|&(krate, example)| run::is_edited(&out, krate, example, args.thumbnail));
         }
-        let browser = run::run_examples(&workspace, &examples, &out, args.background)?;
+        // Not run, and not built: there is nothing to do for them.
+        if !args.thumbnail && !args.wasm {
+            examples.retain(|&(krate, example)| !run::is_visual(&out, krate, example));
+        }
+        let browser = run::run_examples(&workspace, &examples, &out, args.background, args.thumbnail)?;
         if args.wasm {
             run::build_wasm(&workspace, &browser.visual, &out)?;
             run::build_console(&workspace, &browser.console, &out)?;

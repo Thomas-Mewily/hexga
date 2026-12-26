@@ -86,10 +86,25 @@ impl<'a> ExampleView<'a> {
         }
     }
 
+    /// It has a window: also without a screenshot (`--no-thumbnail`).
+    fn is_visual(&self) -> bool {
+        self.has_cover || self.capture.no_thumbnail
+    }
+
+    /// The first lines of its output, instead of a screenshot.
+    fn text_preview(&self, lines: usize) -> String {
+        let preview: Vec<&str> = self.capture.output.lines().take(lines).collect();
+        match () {
+            _ if self.is_visual() => "(no screenshot yet)".to_owned(),
+            _ if preview.is_empty() => "(no output)".to_owned(),
+            _ => preview.join("\n"),
+        }
+    }
+
     fn badge(&self) -> (&'static str, &'static str) {
         match self.capture.status {
             _ if self.runs_in_browser => ("Runs in the browser", "live"),
-            _ if self.has_cover => ("Visual", "visual"),
+            _ if self.is_visual() => ("Visual", "visual"),
             RunStatus::Success => ("Console", "console"),
             RunStatus::Failure => ("Failed", "error"),
             RunStatus::Timeout => ("Stopped (too long)", "warn"),
@@ -485,13 +500,13 @@ fn example_gallery(crates: &[CrateView<'_>], root: &str) -> String {
         return String::new();
     }
     let count = |keep: fn(&ExampleView<'_>) -> bool| examples.iter().filter(|(_, view)| keep(view)).count();
-    let console = |view: &ExampleView<'_>| view.runs_as_console || (!view.has_cover && view.capture.status == RunStatus::Success);
+    let console = |view: &ExampleView<'_>| view.runs_as_console || (!view.is_visual() && view.capture.status == RunStatus::Success);
 
     let mut html = format!(
         r#"<details class="fold gallery" id="examples" data-fold="examples" open><summary class="group-title"><h2>Examples</h2></summary><div class="gallery-bar"><div class="gallery-filters"><button class="button small active" data-gallery="all">All <span class="count">{}</span></button><button class="button small" data-gallery="live" title="Run them here, without installing anything">Runs in the browser <span class="count">{}</span></button><button class="button small" data-gallery="visual" title="The ones with a window">Visual <span class="count">{}</span></button><button class="button small" data-gallery="console" title="The ones that write in a terminal">Console <span class="count">{}</span></button></div><input class="gallery-search" id="gallery-search" type="search" placeholder="Filter by name or crate" aria-label="Filter the examples by name or crate"></div><div class="grid gallery-grid" id="gallery-grid">"#,
         examples.len(),
         count(|view| view.runs_in_browser),
-        count(|view| view.has_cover),
+        count(|view| view.is_visual()),
         count(console),
     );
     for (krate, view) in &examples {
@@ -499,9 +514,7 @@ fn example_gallery(crates: &[CrateView<'_>], root: &str) -> String {
         let thumb = if view.has_cover {
             format!(r#"<img class="thumb" src="{root}{crate_name}/examples/{name}/{COVER}" alt="" loading="lazy">"#)
         } else {
-            let preview: Vec<&str> = view.capture.output.lines().take(10).collect();
-            let preview = if preview.is_empty() { "(no output)".to_owned() } else { preview.join("\n") };
-            format!(r#"<pre class="thumb thumb-console">{}</pre>"#, escape(&preview))
+            format!(r#"<pre class="thumb thumb-console">{}</pre>"#, escape(&view.text_preview(10)))
         };
         // Shorter than on the crate pages: the cards are smaller.
         let (badge, badge_class) = match view.badge() {
@@ -512,7 +525,7 @@ fn example_gallery(crates: &[CrateView<'_>], root: &str) -> String {
         if view.runs_in_browser {
             kinds.push("live");
         }
-        if view.has_cover {
+        if view.is_visual() {
             kinds.push("visual");
         }
         if console(view) {
@@ -755,9 +768,7 @@ fn example_card(view: &ExampleView<'_>) -> String {
     let thumb = if view.has_cover {
         format!(r#"<img class="thumb" src="examples/{name}/{COVER}" alt="" loading="lazy">"#)
     } else {
-        let preview: Vec<&str> = view.capture.output.lines().take(14).collect();
-        let preview = if preview.is_empty() { "(no output)".to_owned() } else { preview.join("\n") };
-        format!(r#"<pre class="thumb thumb-console">{}</pre>"#, escape(&preview))
+        format!(r#"<pre class="thumb thumb-console">{}</pre>"#, escape(&view.text_preview(14)))
     };
     let (badge, badge_class) = view.badge();
     format!(

@@ -38,6 +38,9 @@ cargo run -p hexga_website_generator --release -- --edited
 # Faster: don't build the examples for the browser
 cargo run -p hexga_website_generator --release -- --no-wasm
 
+# Faster, and without opening any window: don't run the visual examples to take their screenshot (they keep the old one)
+cargo run -p hexga_website_generator --release -- --edited --no-thumbnail
+
 # Publish the pages again, with what was captured before
 cargo run -p hexga_website_generator --release -- --no-run --publish
 
@@ -53,6 +56,7 @@ cargo run -p hexga_website_generator --release -- --publish --background
 | `CRATE...` | Only runs the examples of these crates, the others keep what was captured before. |
 | `--no-run` | Runs nothing: only writes the pages again (after changing a readme or the style). |
 | `--no-wasm` | Doesn't build the examples for the browser (faster). |
+| `--no-thumbnail` | Doesn't run the visual examples to take their screenshot: only builds them for the browser. They keep the screenshot they had, and the next `--edited` without this option takes the new one. A new example has no screenshot until then. The console examples still run, to show their output. |
 | `--edited` | Only rebuilds and runs the examples whose file is newer than their last capture (or that were never run). Only the example's own file counts: after changing a crate it uses, run it without `--edited`. Combines with `CRATE...`. |
 | `--example NAME` | Only rebuilds and runs the examples with this name, edited or not. Can be repeated, and combines with `CRATE...`. |
 | `--out DIR` | Writes the website elsewhere than `docs/`. |
