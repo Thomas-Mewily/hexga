@@ -386,7 +386,8 @@ pub struct AppShortcut {
     /// Default: `Control + Shift + F12`
     pub export_profiler: Option<KeyShortcut>,
     /// Default: `F7`. Asks for [`ActionEvent::DebugMenu`], even when the app consumes the key: the engine opens or closes its
-    /// debug menu.
+    /// debug menu. With `Shift` too (when it isn't in the shortcut): [`ActionEvent::DebugMenuStyle`], its default style or the one
+    /// of the app.
     #[cfg_attr(feature = "serde", serde(default = "AppShortcut::default_debug_menu"))]
     pub debug_menu: Option<KeyShortcut>,
     /// Default: `F12` (not with the modifiers of [`Self::export_profiler`]). Asks for [`ActionEvent::Screenshot`], even when the
@@ -899,7 +900,9 @@ where
                         let _ = self.send_event(AppEventAction::Window(WindowEvent::ToggleFullScreen));
                     }
                     if k.is_down() && k.is_not_repeated() && shortcut.debug_menu.is_requested_in(&*k) {
-                        let _ = self.send_event(AppEventAction::Action(ActionEvent::DebugMenu));
+                        // With `Shift` more than its shortcut: only its style.
+                        let style = k.modifiers.is_shift() && !shortcut.debug_menu.is_some_and(|shortcut| shortcut.modifiers.is_shift());
+                        let _ = self.send_event(AppEventAction::Action(if style { ActionEvent::DebugMenuStyle } else { ActionEvent::DebugMenu }));
                     }
                     // `F12` also matches `Control + Shift + F12`: the export of the profiler takes priority.
                     if k.is_down() && k.is_not_repeated() && !export_profiler && shortcut.screenshot.is_requested_in(&*k) {

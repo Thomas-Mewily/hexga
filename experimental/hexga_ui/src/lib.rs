@@ -34,6 +34,9 @@ pub use ui_theme::*;
 mod ui_dyn_theme;
 pub use ui_dyn_theme::*;
 
+mod ui_look;
+pub use ui_look::*;
+
 mod ui_design;
 pub use ui_design::*;
 
@@ -74,9 +77,11 @@ pub mod prelude {
     pub use super::{
         UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFlatTheme, UiFloat, UiID, UiImage, UiSlice, UiSlices, UiThemeShape, UiInteraction, UiList, UiListed, UiLook,
         UiMargin, UiOutput, UiPalette, UiProgressBar, UiProgressShape, UiRadio, UiRect, UiScope, UiStyleScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense,
-        UiSeparator, UiSeparatorAxis, UiState, UiStyle, UiStrID, UiSwitch, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind,
+        UiSeparator, UiSeparatorAxis, UiState, UiStyle, UiStrID, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind,
         UiTextSpan, UiToggled, UiToggleLook, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
     };
+    pub use super::{UiActions, UiChoice, UiCollection, UiFloating, UiIcon, UiIconKind, UiNumber, UiPick, UiSectionPart, UiSections};
+    pub use super::{UiActionsLook, UiChoiceLook, UiCollectionLook, UiConcept, UiFloatingLook, UiLookKind, UiLookPatch, UiLooks, UiNumberLook, UiSectionsLook};
     pub use super::{UiCursor, UiDevice, UiDrag, UiDropOver, UiFlow, UiKeyPress, UiMenuItem, UiSide};
     pub use super::{UiNumberEdited, UiNumberInput, UiSlid, UiSlider, UiTextEdited, UiTextInput};
     pub use super::{UiCalendar, UiColorButton, UiColorPicker, UiComboBox, UiDatePicked, UiDatePicker, UiPopup};

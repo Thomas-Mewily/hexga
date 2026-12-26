@@ -25,8 +25,26 @@ pub use checkbox::*;
 mod radio;
 pub use radio::*;
 
-mod switch;
-pub use switch::*;
+mod icon;
+pub use icon::*;
+
+mod choice;
+pub use choice::*;
+
+mod sections;
+pub use sections::*;
+
+mod number;
+pub use number::*;
+
+mod actions;
+pub use actions::*;
+
+mod floating;
+pub use floating::*;
+
+mod collection;
+pub use collection::*;
 
 mod progress_bar;
 pub use progress_bar::*;

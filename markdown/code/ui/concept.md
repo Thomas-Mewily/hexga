@@ -5,7 +5,24 @@ A **look** is how it is shown: tabs, a segmented control, headers that collapse.
 
 The code only names the concept. The look is stored in the style, and can be changed for one element, without touching the code.
 
-In the tables: **✓** already there, **+** to add. This file describes ideas, nothing here is a final api.
+In the tables: **✓** already there, **+** to add.
+
+## In the code
+
+One call per concept, without any look. The type of the state says how many can be picked, the style or a file says the look:
+
+| Concept | Call | Type | Looks |
+|---|---|---|---|
+| Toggle | `ui_checkbox(&mut bool, name)` | `UiCheckbox` | `UiToggleLook` |
+| Choice | `ui_choice(&mut state, &[(value, name)])` | `UiChoice` | `UiChoiceLook` |
+| Sections | `ui_sections(&mut state, &[(value, name)], content)` | `UiSections` | `UiSectionsLook` |
+| Number | `ui_number(&mut float, range)` | `UiNumber` | `UiNumberLook` |
+| Actions | `ui_actions(&[UiMenuItem])` | `UiActions` | `UiActionsLook` |
+| Overlay | `ui_floating(title, &mut open)` | `UiFloating` | `UiFloatingLook` |
+| Collection | `UiCollection::new(fields, count).show(ui, field)` | `UiCollection` | `UiCollectionLook` |
+
+- `ui_switch`, `ui_radios`, `ui_slider`, `ui_rating` still exist: the same concepts, but the code asks for a look.
+- The `looks` example shows every concept with a combo box for its look.
 
 ## Rules
 
@@ -19,12 +36,12 @@ What decides how an element is drawn:
 | | Decides | Ex | Today |
 |---|---|---|---|
 | Concept | the state and the actions | the open sections | the code |
-| Look | the shape of the whole element | tabs, or collapsing headers | a parameter in the code (`UiToggleLook`...) |
+| Look | the shape of the whole element | tabs, or collapsing headers | `UiStyle::look`, `UiWidgetLayout::look` (per name) |
 | Layout | the size, the place, the axis | tabs on the left | `UiWidgetLayout` (per name) |
 | Style | the colors, the sizes | the height of a tab | `UiStyle`, `UiStylePatch` (per name) |
 | Theme | how each piece is painted | an underlined tab, 9 slices | `UiTheme` |
 
-Only the look can't be stored per element yet: see [Where the look is stored](#where-the-look-is-stored).
+See [Where the look is stored](#where-the-look-is-stored).
 
 ## All the concepts
 
@@ -32,9 +49,9 @@ Only the look can't be stored per element yet: see [Where the look is stored](#w
 
 | Concept | State | Looks |
 |---|---|---|
-| **Toggle**: yes or no | `bool` | ✓ checkbox, switch, button that stays pressed, chip, tab, item of a menu with a check mark<br>+ icon only (a pin, an eye, a lock) |
-| **Choice**: pick among N | `T`, `Option<T>` or a set | ✓ radios, segmented control, tabs, chips, combo box<br>+ list of rows, cards with an image, `< value >` with two arrows |
-| **Number**: a value in a range | a number | ✓ slider (horizontal, vertical), field to type or drag, field with `-` and `+`, stars<br>+ knob, bar filled by dragging it |
+| **Toggle**: yes or no | `bool` | ✓ checkbox, switch, button that stays pressed, chip, tab, icon only (a pin), item of a menu with a check mark |
+| **Choice**: pick among N | `T`, `Option<T>` or a set | ✓ marks (radios or boxes), segmented control, tabs, chips, combo box, list of rows, `< value >` with two arrows<br>+ cards with an image |
+| **Number**: a value in a range | a number | ✓ slider (horizontal, vertical), field to type or drag, field with `-` and `+`, stars, knob<br>+ bar filled by dragging it |
 | **Range**: a min and a max | two numbers | ✓ slider with two thumbs<br>+ two fields |
 | **Text** | `String` | ✓ field, area on several lines, password, search, code<br>+ text that becomes a field when clicked |
 | **Color** | `Color` | ✓ small square that opens a picker, picker always open<br>+ palette, hex field alone |
@@ -48,7 +65,7 @@ Color and date are the same idea: an editor that is **always open**, or **behind
 | Concept | State | Looks |
 |---|---|---|
 | **Action** | clicked or not | ✓ button (text, image or both), link, item of a menu<br>+ icon only, with its name in a tooltip |
-| **Actions**: a list or a tree of them | the one chosen | ✓ menu bar, context menu, radial menu, toolbar<br>+ `...` button that opens a menu, list with a search (command palette) |
+| **Actions**: a list or a tree of them | the one chosen | ✓ menu bar, context menu, radial menu, buttons, list, `...` button that opens a menu<br>+ list with a search (command palette) |
 
 A toolbar without enough space could put its last actions in a `...` menu: same actions, another look.
 
@@ -67,14 +84,34 @@ A toolbar without enough space could put its last actions in a `...` menu: same 
 
 | Concept | State | Looks |
 |---|---|---|
-| **Sections**: contents with a name, 0..N shown | the ones open | ✓ collapsing headers, accordion, dock, carousel; tabs and segmented control (the content is drawn by hand after)<br>+ list on the left, chips, all open with their titles |
-| **Collection**: N similar items | the items, the ones selected | ✓ list, grid, table, masonry, pages<br>+ cards |
+| **Sections**: contents with a name, 0..N shown | the ones open | ✓ collapsing headers, segmented control, tabs, chips, list on the left, combo box, arrows, carousel, all open with their titles; dock (apart: its state is a tree of places) |
+| **Collection**: N similar items | the items, the ones selected | ✓ table, rows, cards; list, grid, masonry, pages (apart: the items have no fields) |
 | **Tree**: items in items | the nodes open | ✓ indented headers<br>+ one column per level, path to click with the children of the last part |
 | **Properties**: names and values | the values | ✓ name on the left, value on the right<br>+ name above the value, name inside the field |
 | **Group**: things that go together | nothing | ✓ panel, border with a title, title and a separator<br>+ only a space |
 | **Split**: share the space | the share of each part | ✓ bar to drag<br>+ fixed parts, one part at a time on a small screen |
 | **Steps**: a choice where the order counts | the current one | ✓ stepper, breadcrumb, dots of a carousel<br>+ `2 / 5`, progress bar |
-| **Overlay**: a content over the rest | open or not | ✓ window (in the ui or native), popup, side panel, modal<br>+ full screen |
+| **Overlay**: a content over the rest | open or not | ✓ window (in the ui or native), modal, popup, side panel, full screen |
+
+### Rules shared by several concepts
+
+They don't show something alone: they add something to another concept.
+
+| Concept | State | Looks |
+|---|---|---|
+| **Selection**: some items of a collection, of a tree | `T`, `Option<T>` or a set: same rules as [Pick among N](#pick-among-n) | ✓ highlighted row or card (one only)<br>+ several, with a box at the start of each row |
+| **Reorder**: move an item | the order | ✓ drag and drop<br>+ up and down arrows (gamepad), "move to..." in a menu |
+| **Filter and sort** | a text, a field and a direction | ✓ click on the header of a table, search field<br>+ a choice above the rows or the cards |
+| **Default value**: go back to it | the default | ✓ arrow at the end of the row (`ui_resettable`)<br>+ item of a context menu |
+
+### Made of other concepts
+
+| Concept | Made of | Looks |
+|---|---|---|
+| **Inspector**: edit any value | Properties, Tree | ✓ fields, RON or JSON text |
+| **Files** | Tree and Collection, with a path | ✓ explorer, dialog<br>+ one column per level |
+| **Conversation** | Text, then a Choice or an Action | ✓ dialogue box<br>+ bubbles under each other |
+| **Virtual input**: type or move without a device | Actions | ✓ keyboard, joystick |
 
 The curve editor, the node graph, the timeline and the viewport are not listed: they have a single look.
 
@@ -111,7 +148,7 @@ The same for every look:
 
 With three sections, `Frame` and `Memory` open:
 
-**Collapsing headers** (what the debug menu does today): the content is under its name.
+**Collapsing headers**: the content is under its name.
 
 ```text
 v Frame
@@ -161,30 +198,31 @@ side**, or **split** with a bar to drag.
 
 Its 9 panels are **Sections** (0..N open), with two states that don't depend on each other:
 
-| State | Today | Idea |
-|---|---|---|
-| **Open** in the menu (`panels`) | collapsing headers | any look of Sections, with the click and `Shift` + click above |
-| **Pinned**: still shown when the menu is closed (`pinned`) | checkbox in the content, and `(pinned)` after the name | a **Toggle** with the icon look: a pin on the line of the name |
+| State | Shown as |
+|---|---|
+| **Open** in the menu (`panels`) | any look of Sections, chosen in the menu, with the click and `Shift` + click above |
+| **Pinned**: still shown when the menu is closed (`pinned`) | a **Toggle** with the icon look: a pin on the line of the name |
 
-With a list on the left (the best default here: 9 panels, in 4 categories):
+By default, a list on the left (9 panels, in 4 categories):
 
 ```text
-Performance          | Frame                       [pin]
+Performance          | Frame
  [Frame]      [pin]  |   60 fps
-  Timeline           |
+  Timeline    [pin]  |
   Memory      [pin]  |
 Resources            |
-  Textures           |
+  Textures    [pin]  |
 ```
 
 - A click on the pin only pins: it doesn't open or close the section.
-- The pin is filled when it is pinned. When it isn't, it could be shown only under the cursor, but a touch screen has no cursor:
-  dimmed and always there is simpler.
-- With a segmented control or tabs, there is no space for a pin on each name: it goes on the title of the content.
-- "Collapse all sections" is only useful when the sections are collapsing headers: a click already closes the others.
+- The pin is straight and bright when it is pinned, tilted and dimmed when it isn't. Always there: a touch screen has no cursor.
+- With tabs or a segmented control, there is no space for a pin on each name: it goes on the title of the content.
+- It has the **style of the app** (`DebugMenuParam::app_style`): people spend most of their time on it. When this style is broken,
+  `Shift` + the key of the menu (`Shift + F7` by default, it follows the key when it is changed) or a checkbox goes to the default
+  style, and back. If the menu is closed, `Shift` + the key opens it with the default style.
 
-More generally, a name can have small **actions on its line** (pin, close, detach...). They belong to the concept of Sections, and
-each look puts them where it can.
+More generally, a name can have small **actions on its line** (pin, close, detach...): `UiSections::with_actions`. They belong to the
+concept of Sections, and each look puts them where it can.
 
 ## Where the look is stored
 
@@ -198,30 +236,36 @@ From the strongest to the weakest:
 The name is first, so a designer can change a look without the code. Files like `layouts.ron` already have a `UiWidgetLayout` for each
 name (text, icon, size, align, axis, style): the look is one more field.
 
+The code gives the name before the element, and nothing else:
+
+```rust
+ui.ui_named("difficulty").ui_choice(&mut difficulty, DIFFICULTIES);
+```
+
 ```ron
-// Idea, doesn't exist yet.
 widgets: {
-    "debug_sections": (look: Some(sections(side_list))),
-    "difficulty": (look: Some(choice(segmented))),
-    "volume": (look: Some(number(knob))),
+    "debug_menu_sections": (look: (sections: Some(tab))),
+    "difficulty": (look: (choice: Some(button))),
+    "volume": (look: (number: Some(knob))),
 }
 ```
 
-- Each concept has its own list of looks: a knob for a Toggle makes no sense. If the file asks for it, the look is ignored, with a
-  warning in the editor.
-- The editor of the debug menu (UI design) can show the looks of the selected element: it is a Choice.
-- A look can have its own parameters: the side of the list, one line or several for the chips.
-- It could depend on the space: a list on the left when it is wide, a combo box when it is narrow.
+- Each concept has its own list of looks: a knob for a Toggle makes no sense. Only the look of the concept of the element is read.
+- The editor (UI design in the debug menu) lists the looks of the selected name, once it was drawn. It also lists the names that are
+  in the code but not in the file yet, and the looks of the whole theme.
+- A name isn't an id: several elements can share it.
+- To add: parameters for a look (the side of the list), and a look that depends on the space (a list when it is wide, a combo box when
+  it is narrow).
 
-Today, only the named elements of the engine (`ui_named_button`, `ui_named_text`, `ui_named_panel`...) read these files. To choose a
-look per element, the others need it too.
+## Decided
 
-## To decide
+1. **A click on an open section, when others are open**, keeps only this one: the same rule for every look.
+2. **The last open section can be closed**: it is 0..N.
+3. **The name of a look is separate from the id.**
+4. **The debug menu follows the style of the app**, with a way to go back to the default one.
 
-1. **A click on an open section, when others are open**: keep only this one (same rule for every look), or close it (what people
-   expect from a collapsing header)? *Proposal: the same rule everywhere.*
-2. **Can the last open section be closed** in the debug menu? *Proposal: yes, it is 0..N.*
-3. **The names of the elements**: a new parameter, or the hint already given to `ui_id`? *Proposal: a separate name. An id must be
-   unique, while several elements can share the same look.*
-4. **The look of the debug menu**: must it follow the style of the app? Today it has its own style, to stay usable when the one of the
-   app is broken. *Proposal: keep its own style, and save its look with its other parameters.*
+## Not grouped yet
+
+- `UiList` (drag, pages), `UiScrollList` and the masonry are still apart from `UiCollection`: their items have no fields.
+- `UiDock` is still apart from Sections: it also stores where each section is.
+- `UiSlider::range`, the text inputs, the colors and the dates have a single look.

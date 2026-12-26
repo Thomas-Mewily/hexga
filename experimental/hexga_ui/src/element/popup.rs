@@ -28,54 +28,65 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiComboBox<'_, T> {
     type Output = UiOutput<usize>;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
         let size = self.ui_size(ui);
-        let alloc = ui.ui_alloc(size);
-        let (id, rect) = (alloc.id, alloc.rect);
-        let interaction = ui.ui_interact(&alloc, UiSense::CLICK);
-        ui.ui_cursor_over(&interaction, UiCursor::Pointer);
-        let mut selected = self.selected;
-        if let Some(UiOverlayResult::Item(path)) = ui.with_ui(|ui| ui.memory.take_overlay_result(id))
-            && let Some(&index) = path.first()
-        {
-            selected = index;
-        }
-        if interaction.is_clicked() {
-            let open = ui.with_ui(|ui| ui.memory.is_overlay_of(id));
-            if open {
-                ui.with_ui(|ui| ui.memory.overlay = None);
-            } else {
-                let mut items = Vec::with_capacity(self.choices.len());
-                for choice in self.choices {
-                    let label = ui.ui_str(choice);
-                    let label = ui.with_ui(|ui| ui.get_ui_str(&label).to_string());
-                    items.push(UiOverlayItem { label, enabled: true, ..Default::default() });
-                }
-                let anchor = ui.ui_rect_to_pixel(rect);
-                let kind = UiOverlayKind::List { items, selected: Some(selected), open: Vec::new(), width: anchor.size.x };
-                ui.with_ui(|ui| ui.memory.open_overlay(id, anchor, true, kind));
-            }
-        }
-        if alloc.is_visible() {
-            let style = ui.ui_style();
-            let look = interaction.look;
-            let y_up = ui.ui_current().y_up;
-            let padding = ui.ui_world(&style.field.padding);
-            let text_size = ui.ui_world(&style.text.body);
-            let mut clip = ui.ui_clip(alloc.clip);
-            clip.ui_paint(|theme, ui, style| theme.button(ui, style, &look, rect));
-            if let Some(choice) = self.choices.get(selected) {
-                let text = clip.ui_str(choice);
-                clip.with_ui_str(text, |clip, text| {
-                    let pos = vec2(rect.pos.x + padding.x, text_top(&*clip, rect.center().y, text_size, y_up));
-                    clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, text, pos, text_size));
-                });
-            }
-            // The arrow down.
-            let (c, h) = (vec2(rect.pos.x + rect.size.x - padding.x - text_size * 0.4, rect.center().y), text_size * 0.22);
-            let down = if y_up { -h } else { h };
-            clip.ui_paint(|theme, ui, style| theme.arrow(ui, style, &look, [c + vec2(-h * 1.4, -down), c + vec2(h * 1.4, -down), c + vec2(0., down)]));
-        }
-        UiOutput::new(selected, id, rect)
+        let text = match self.choices.get(self.selected) {
+            Some(choice) => ui.ui_str(choice),
+            None => UiStrID::EMPTY,
+        };
+        let output = combo_button(ui, size, text, |ui| {
+            let items = self.choices.iter().map(|choice| {
+                let label = ui.ui_str(choice);
+                let label = ui.with_ui(|ui| ui.get_ui_str(&label).to_string());
+                UiOverlayItem { label, enabled: true, ..Default::default() }
+            });
+            (items.collect(), Some(self.selected))
+        });
+        output.map(|chosen| chosen.unwrap_or(self.selected))
     }
+}
+
+/// A button with `text` and an arrow, that opens a list of `items` under it (and the index highlighted). Gives the one chosen.
+pub(crate) fn combo_button<D: UiDrawer>(ui: &mut D, size: UiVec, text: UiStrID, items: impl FnOnce(&mut D) -> (Vec<UiOverlayItem>, Option<usize>)) -> UiOutput<Option<usize>> {
+    let alloc = ui.ui_alloc(size);
+    let (id, rect) = (alloc.id, alloc.rect);
+    let interaction = ui.ui_interact(&alloc, UiSense::CLICK);
+    ui.ui_cursor_over(&interaction, UiCursor::Pointer);
+    let chosen = match ui.with_ui(|ui| ui.memory.take_overlay_result(id)) {
+        Some(UiOverlayResult::Item(path)) => path.first().copied(),
+        _ => None,
+    };
+    if interaction.is_clicked() {
+        let open = ui.with_ui(|ui| ui.memory.is_overlay_of(id));
+        if open {
+            ui.with_ui(|ui| ui.memory.overlay = None);
+        } else {
+            let (items, selected) = items(ui);
+            let anchor = ui.ui_rect_to_pixel(rect);
+            let kind = UiOverlayKind::List { items, selected, open: Vec::new(), width: anchor.size.x };
+            ui.with_ui(|ui| ui.memory.open_overlay(id, anchor, true, kind));
+        }
+    }
+    if alloc.is_visible() {
+        let style = ui.ui_style();
+        let look = interaction.look;
+        let y_up = ui.ui_current().y_up;
+        let padding = ui.ui_world(&style.field.padding);
+        let text_size = ui.ui_world(&style.text.body);
+        let mut clip = ui.ui_clip(alloc.clip);
+        clip.ui_paint(|theme, ui, style| theme.button(ui, style, &look, rect));
+        clip.with_ui_str(text, |clip, text| {
+            // Not under the arrow.
+            let room = Rect2::new(rect.pos, vec2((rect.size.x - padding.x - text_size).max(0.), rect.size.y));
+            let room = clip.ui_clip_of(room, alloc.clip);
+            let pos = vec2(rect.pos.x + padding.x, text_top(&*clip, rect.center().y, text_size, y_up));
+            let mut clip = clip.ui_clip(room);
+            clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Body, text, pos, text_size));
+        });
+        // The arrow down.
+        let (c, h) = (vec2(rect.pos.x + rect.size.x - padding.x - text_size * 0.4, rect.center().y), text_size * 0.22);
+        let down = if y_up { -h } else { h };
+        clip.ui_paint(|theme, ui, style| theme.arrow(ui, style, &look, [c + vec2(-h * 1.4, -down), c + vec2(h * 1.4, -down), c + vec2(0., down)]));
+    }
+    UiOutput::new(chosen, id, rect)
 }
 impl<D: UiDrawer, T: std::fmt::Display> UiElement<D> for UiComboBox<'_, T> {
     fn ui_size(&self, ui: &mut D) -> UiVec {
@@ -234,7 +245,7 @@ impl UiPopup {
 }
 
 /// Toggles the list popup of `owner` (in `rect`, of the world) with `items`, under it (`below`) or at its bottom right corner.
-fn toggle_menu<D: UiDrawer>(ui: &mut D, owner: UiID, anchor: Rect2, below: bool, items: &[UiMenuItem<'_>]) {
+pub(crate) fn toggle_menu<D: UiDrawer>(ui: &mut D, owner: UiID, anchor: Rect2, below: bool, items: &[UiMenuItem<'_>]) {
     if ui.with_ui(|ui| ui.memory.is_overlay_of(owner)) {
         ui.with_ui(|ui| ui.memory.overlay = None);
     } else {
@@ -245,7 +256,7 @@ fn toggle_menu<D: UiDrawer>(ui: &mut D, owner: UiID, anchor: Rect2, below: bool,
 }
 
 /// The menu item chosen in the popup of `owner`.
-fn chosen_item<'a, D: UiDrawer>(ui: &mut D, owner: UiID, items: &'a [UiMenuItem<'a>]) -> Option<&'a UiMenuItem<'a>> {
+pub(crate) fn chosen_item<'a, D: UiDrawer>(ui: &mut D, owner: UiID, items: &'a [UiMenuItem<'a>]) -> Option<&'a UiMenuItem<'a>> {
     match ui.with_ui(|ui| ui.memory.take_overlay_result(owner)) {
         Some(UiOverlayResult::Item(path)) => UiMenuItem::find(items, &path).filter(|item| item.enabled && !item.separator),
         _ => None,
@@ -254,7 +265,8 @@ fn chosen_item<'a, D: UiDrawer>(ui: &mut D, owner: UiID, items: &'a [UiMenuItem<
 
 /// A bar of menus (`File`, `Edit`...) in the current container: each one opens its [`UiMenuItem`]s in a popup under it. While
 /// one is open, the others open when hot. Gives the item chosen.
-pub(crate) fn menu_bar<'a, D: UiDrawer>(ui: &mut D, menus: &'a [(&'a str, &'a [UiMenuItem<'a>])]) -> Option<&'a UiMenuItem<'a>> {
+/// See [`UiDrawer::ui_menu_bar`]. `menu`: the name and the items of each menu, and if it is enabled.
+pub(crate) fn menu_bar<'a, D: UiDrawer>(ui: &mut D, count: usize, menu: impl Fn(usize) -> (&'a str, &'a [UiMenuItem<'a>], bool)) -> UiOutput<UiMenuBar<'a>> {
     let style = ui.ui_style();
     let height = style.button.size.y;
     let alloc = ui.ui_alloc(UiVec::new(UiFloat::ZERO, height));
@@ -268,34 +280,53 @@ pub(crate) fn menu_bar<'a, D: UiDrawer>(ui: &mut D, menus: &'a [(&'a str, &'a [U
     let text_size = row.ui_world(&style.text.body);
     let padding = row.ui_world(&style.button.padding);
     let open_menu = row.with_ui(|ui| ui.memory.overlay.as_ref().filter(|overlay| !overlay.closed).map(|overlay| overlay.owner));
-    let mut chosen = None;
-    for (i, (name, items)) in menus.iter().enumerate() {
+    let mut output = UiMenuBar { chosen: None, clicked: None };
+    for i in 0..count {
+        let (name, items, enabled) = menu(i);
         let width = row.text_size(name, text_size).x + padding.x * 2.;
         row.ui_id(("menu", i)).ui_set_margin_coef(0.);
         let entry = row.ui_alloc(UiVec::new(UiFloat::value(width), UiFloat::ZERO));
         let interaction = row.ui_interact(&entry, UiSense::CLICK);
         let is_open = open_menu == Some(entry.id);
         let anchor = row.ui_rect_to_pixel(entry.rect);
-        let other_open = open_menu.is_some_and(|owner| owner != entry.id && (0..menus.len()).any(|j| alloc.id.child_hint(UiID::hash_hint(&("menu", j))) == owner));
-        if interaction.is_clicked() || (interaction.is_hot() && other_open) {
+        let other_open = open_menu.is_some_and(|owner| owner != entry.id && (0..count).any(|j| alloc.id.child_hint(UiID::hash_hint(&("menu", j))) == owner));
+        if items.is_empty() {
+            // Not a menu: an action.
+            if interaction.is_clicked() {
+                output.clicked = enabled.then_some(i);
+            }
+        } else if interaction.is_clicked() || (interaction.is_hot() && other_open) {
             if other_open {
                 row.with_ui(|ui| ui.memory.overlay = None);
             }
             toggle_menu(&mut *row, entry.id, anchor, true, items);
         }
-        chosen = chosen.or(chosen_item(&mut *row, entry.id, items));
+        output.chosen = output.chosen.or(chosen_item(&mut *row, entry.id, items));
         if entry.is_visible() {
-            let look = interaction.look;
+            let look = if enabled { interaction.look } else { UiLook { hover: 0., active: false, ..interaction.look } };
             let mut clip = row.ui_clip(entry.clip);
             let top = text_top(&*clip, entry.rect.center().y, text_size, y_up);
             clip.ui_paint(|theme, ui, style| {
                 theme.list_item(ui, style, &look, entry.rect, is_open);
                 let pos = vec2(entry.rect.pos.x + padding.x, top);
-                theme.text(ui, style, &look, UiTextKind::Body, name, pos, text_size);
+                if enabled {
+                    theme.text(ui, style, &look, UiTextKind::Body, name, pos, text_size);
+                } else {
+                    theme.hint_text(ui, style, &look, name, pos, text_size);
+                }
             });
         }
     }
-    chosen
+    drop(row);
+    UiOutput::new(output, alloc.id, alloc.rect)
+}
+
+/// What a [`menu_bar`] gives.
+pub(crate) struct UiMenuBar<'a> {
+    /// The item chosen in a menu.
+    pub chosen: Option<&'a UiMenuItem<'a>>,
+    /// The menu without items clicked.
+    pub clicked: Option<usize>,
 }
 
 /// The [`UiMenuItem`]s in a popup at the cursor, opened when the element of `interaction` is clicked with the other button (the

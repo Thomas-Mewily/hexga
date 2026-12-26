@@ -53,6 +53,27 @@ impl DebugPanel {
     }
 }
 
+/// Any number of panels: the ones open, the ones pinned.
+impl UiPick<DebugPanel> for DebugPanelFlags {
+    const MANY: bool = true;
+    const NONE: bool = true;
+    fn is_picked(&self, value: &DebugPanel) -> bool {
+        self.contains(*value)
+    }
+    fn picked_len(&self) -> usize {
+        self.len()
+    }
+    fn pick(&mut self, value: &DebugPanel) {
+        self.set(*value, true);
+    }
+    fn unpick(&mut self, value: &DebugPanel) {
+        self.set(*value, false);
+    }
+    fn unpick_all(&mut self) {
+        *self = Self::EMPTY;
+    }
+}
+
 /// The debug menu of the engine: opened and closed with the shortcut of [`AppShortcut::debug_menu`] (`F7` by default), or with a
 /// small button in a corner of the window.
 ///
@@ -66,7 +87,7 @@ impl DebugPanel {
 /// let menu = DebugMenuParam::DEBUG.with_pinned(DebugPanel::Frame.flags());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(default))]
 pub struct DebugMenuParam {
     /// The menu can be opened.
     pub enabled: bool,
@@ -80,13 +101,18 @@ pub struct DebugMenuParam {
     pub pinned: DebugPanelFlags,
     /// The edges of the triangles drawn by the app, over them: see [`Wireframe`]. Not over the debug menu.
     pub wireframe: Option<Wireframe>,
+    /// It has the style and the theme of the app: the ones of the `UiDesign` loaded, else of the ui. `false`: the default ones,
+    /// always readable. Changed in the menu, or with `Shift` and the shortcut of the menu.
+    pub app_style: bool,
+    /// How its panels are shown. The one of the element named `debug_menu_sections` in the `UiDesign` is stronger.
+    pub look: UiSectionsLook,
 }
 
 impl DebugMenuParam {
     /// Can be opened, with its button, closed when the app starts.
-    pub const DEBUG: Self = Self { enabled: true, open: false, button: true, panels: DebugPanelFlags::Frame, pinned: DebugPanelFlags::EMPTY, wireframe: None };
+    pub const DEBUG: Self = Self { enabled: true, open: false, button: true, panels: DebugPanelFlags::Frame, pinned: DebugPanelFlags::EMPTY, wireframe: None, app_style: true, look: UiSectionsLook::List };
     /// Can't be opened, and nothing is shown.
-    pub const NONE: Self = Self { enabled: false, open: false, button: false, panels: DebugPanelFlags::EMPTY, pinned: DebugPanelFlags::EMPTY, wireframe: None };
+    pub const NONE: Self = Self { enabled: false, open: false, button: false, panels: DebugPanelFlags::EMPTY, pinned: DebugPanelFlags::EMPTY, wireframe: None, ..Self::DEBUG };
 
     pub fn with_enabled(self, enabled: bool) -> Self {
         Self { enabled, ..self }
@@ -105,6 +131,12 @@ impl DebugMenuParam {
     }
     pub fn with_wireframe(self, wireframe: Option<Wireframe>) -> Self {
         Self { wireframe, ..self }
+    }
+    pub fn with_app_style(self, app_style: bool) -> Self {
+        Self { app_style, ..self }
+    }
+    pub fn with_look(self, look: UiSectionsLook) -> Self {
+        Self { look, ..self }
     }
 
     /// The panels to show: the [`Self::panels`] open in the menu if it is open, else the [`Self::pinned`] ones.
@@ -132,5 +164,17 @@ mod tests {
         // Never open when it can't be.
         assert_eq!(menu.with_open(true).with_enabled(false).shown(), DebugPanel::Frame.flags());
         assert!(DebugMenuParam::NONE.shown().is_empty());
+    }
+
+    #[test]
+    fn a_click_switches_the_panel_and_shift_adds_it() {
+        let mut open = DebugPanel::Frame.flags();
+        open.click(&DebugPanel::Assets, false);
+        assert_eq!(open, DebugPanel::Assets.flags());
+        open.click(&DebugPanel::Frame, true);
+        assert_eq!(open, DebugPanel::Frame | DebugPanel::Assets);
+        open.click(&DebugPanel::Frame, false);
+        open.click(&DebugPanel::Frame, false);
+        assert!(open.is_empty());
     }
 }

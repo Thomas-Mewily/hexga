@@ -40,12 +40,14 @@ pub struct UiTable<'a> {
     pub widths: &'a [float],
     /// The height of a row. `None`: [`UiListStyle::item`].
     pub row_height: Option<UiFloat>,
+    /// The names of the columns, to sort by them and to resize them.
+    pub header: bool,
     /// A side of `0` takes all the remaining space of the container on this side.
     pub size: UiVec,
 }
 impl<'a> UiTable<'a> {
     pub const fn new(columns: &'a [&'a str], rows: usize) -> Self {
-        Self { columns, rows, selected: None, widths: &[], row_height: None, size: UiVec::ZERO }
+        Self { columns, rows, selected: None, widths: &[], row_height: None, header: true, size: UiVec::ZERO }
     }
     pub const fn with_selected(self, selected: Option<usize>) -> Self {
         Self { selected, ..self }
@@ -56,8 +58,19 @@ impl<'a> UiTable<'a> {
     pub const fn with_row_height(self, row_height: UiFloat) -> Self {
         Self { row_height: Some(row_height), ..self }
     }
+    pub const fn with_header(self, header: bool) -> Self {
+        Self { header, ..self }
+    }
     pub const fn with_size(self, size: UiVec) -> Self {
         Self { size, ..self }
+    }
+
+    fn sort_id(id: UiID) -> UiID {
+        id.child_hint(UiID::hash_hint("sort"))
+    }
+    /// The column the table `id` is sorted by, kept from its previous frames.
+    pub(crate) fn kept_sort<D: UiDrawer>(ui: &mut D, id: UiID) -> Option<(usize, bool)> {
+        ui.with_ui(|ui| ui.memory.numbers.get(&Self::sort_id(id)).copied()).map(|sort| (sort.abs() as usize - 1, sort > 0.))
     }
 
     /// Draws it: `cell` draws the cell of a row and a column (only for the visible rows).
@@ -74,15 +87,16 @@ impl<'a> UiTable<'a> {
         let mut output = UiTabled::default();
 
         // The sort, and the widths of the columns (their shares), are kept.
-        let sort_id = id.child_hint(UiID::hash_hint("sort"));
-        output.sort = ui.with_ui(|ui| ui.memory.numbers.get(&sort_id).copied()).map(|sort| (sort.abs() as usize - 1, sort > 0.));
+        let sort_id = Self::sort_id(id);
+        output.sort = Self::kept_sort(ui, id);
         let width_id = |column: usize| id.child_hint(UiID::hash_hint(&("width", column)));
         let mut shares: Vec<float> = (0..columns).map(|c| ui.with_ui(|ui| ui.memory.numbers.get(&width_id(c)).copied()).unwrap_or_else(|| self.widths.get(c).copied().unwrap_or(1.))).collect();
         let total: float = shares.iter().sum::<float>().max(0.0001);
         shares.iter_mut().for_each(|share| *share /= total);
 
         let top = |offset: float, height: float| Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y + rect.size.y - offset - height } else { rect.pos.y + offset }), vec2(rect.size.x, height));
-        let body_height = (rect.size.y - row_height).max(0.);
+        let header_height = if self.header { row_height } else { 0. };
+        let body_height = (rect.size.y - header_height).max(0.);
         let content = self.rows as float * row_height;
         let scrolled = content > body_height;
         let width = rect.size.x - if scrolled { bar } else { 0. };
@@ -92,7 +106,7 @@ impl<'a> UiTable<'a> {
         let header = top(0., row_height);
         let input = ui.ui_input();
         let cursor = input.cursor.map(|cursor| ui.ui_pixel_to_world(cursor));
-        for column in 0..self.columns.len() {
+        for column in 0..if self.header { self.columns.len() } else { 0 } {
             let x = column_x(&shares, column);
             let cell_rect = Rect2::new(vec2(x, header.pos.y), vec2(shares[column] * width, row_height));
             let cell_alloc = UiAlloc { id: id.child(column as u32), outer: cell_rect, rect: cell_rect, clip: ui.ui_clip_of(cell_rect, alloc.clip), align: None };
@@ -165,7 +179,7 @@ impl<'a> UiTable<'a> {
         if ui.with_ui(|ui| ui.memory.scroll_hot == Some(id)) {
             offset -= input.wheel.y * row_height * 3.;
         }
-        let body = top(row_height, body_height);
+        let body = top(header_height, body_height);
         if scrolled {
             let track = Rect2::new(vec2(rect.pos.x + width, body.pos.y), vec2(bar, body.size.y));
             let thumb_length = (track.size.y * body_height / content).max(bar).min(track.size.y);

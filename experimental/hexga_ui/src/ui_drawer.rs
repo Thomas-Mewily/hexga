@@ -200,6 +200,17 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         });
         UiStyleScope { drawer: self, style: None, theme: Some(previous) }
     }
+    /// The elements drawn while the scope lives have this style and this theme: [`Self::ui_scope_style`] and
+    /// [`Self::ui_scope_theme`] at once.
+    fn ui_scope_style_theme(&mut self, style: impl Into<Rc<UiStyle>>, theme: impl Into<Rc<Self::Theme>>) -> UiStyleScope<'_, Self> {
+        let previous = self.with_ui(|ui| {
+            let previous = (ui.style(), ui.theme());
+            ui.set_style(style);
+            ui.set_theme(theme);
+            previous
+        });
+        UiStyleScope { drawer: self, style: Some(previous.0), theme: Some(previous.1) }
+    }
     /// Changes the theme while the scope lives, from the current one: `ui.ui_scope_theme_mut(|theme| theme.shape = UiThemeShape::Outline)`.
     /// It clones the theme: for each frame, prefer an `Rc` made once with [`Self::ui_scope_theme`].
     fn ui_scope_theme_mut(&mut self, f: impl FnOnce(&mut Self::Theme)) -> UiStyleScope<'_, Self> {
@@ -418,6 +429,30 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         let hint = UiID::hash_hint(&hint);
         self.with_ui(|ui| ui.layout.next.id = Some(hint));
         self
+    }
+    /// The name of the presentation of the next element. Unlike an id, several elements can share it. It only remembers the
+    /// concept of the element ([`UiMemory::concepts`]): the engine finds the presentation in a file, see `ui_named`.
+    fn ui_name(&mut self, name: &str) -> &mut Self {
+        let name = UiID::hash_hint(name);
+        self.with_ui(|ui| ui.layout.next.name = Some(name));
+        self
+    }
+    /// The look of the next element, stronger than the one asked by the code or by the style:
+    /// `ui.ui_set_look(UiChoiceLook::Combo).ui_choice(&mut difficulty, CHOICES)`.
+    fn ui_set_look(&mut self, look: impl Into<UiLookPatch>) -> &mut Self {
+        let look = look.into();
+        self.with_ui(|ui| ui.layout.next.look = look);
+        self
+    }
+    /// The look of the next element: the one asked for it ([`Self::ui_set_look`]), else by the `code`, else by the style
+    /// ([`UiStyle::look`]). Called by an element before it takes its space.
+    fn ui_look_of<L: UiLookKind>(&mut self, code: Option<L>) -> L {
+        self.with_ui(|ui| {
+            if let Some(name) = ui.layout.next.name {
+                ui.memory.concepts.insert(name, L::CONCEPT);
+            }
+            L::asked(&ui.layout.next.look).or(code).unwrap_or_else(|| L::of(&ui.style().look))
+        })
     }
     /// The id the next element will have.
     fn ui_next_id(&mut self) -> UiID {
@@ -747,10 +782,10 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         *checked = output.value.checked;
         output.map(|toggled| toggled.changed)
     }
-    /// A [`UiSwitch`] with a label, that changes `on` when clicked. Gives `true` when it changed.
+    /// A [`UiToggleLook::Switch`] with a label, that changes `on` when clicked. Gives `true` when it changed.
     fn ui_switch<T: UiFormat>(&mut self, on: &mut bool, label: T) -> UiOutput<bool> {
         let label = self.ui_str(label);
-        let output = self.ui_add(UiSwitch::new(*on).with_text(label));
+        let output = self.ui_add(UiCheckbox::new(*on).with_text(label).with_look(UiToggleLook::Switch));
         *on = output.value.checked;
         output.map(|toggled| toggled.changed)
     }
@@ -762,23 +797,19 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         *selected = output.value.clone();
         output.map(|_| changed)
     }
-    /// A row of [`UiRadio`] drawn with `look`, all the width of the container: one for each `(value, label)` of `choices`. A
-    /// segmented control ([`UiToggleLook::Button`]), tabs ([`UiToggleLook::Tab`], draw the content of the selected one after),
-    /// chips... Gives `true` when it changed.
-    fn ui_radios<T: PartialEq + Clone, L: std::fmt::Display>(&mut self, selected: &mut T, choices: &[(T, L)], look: UiToggleLook) -> UiOutput<bool> {
-        let height = self.ui_style().button.size.y;
-        let before = selected.clone();
-        let mut row = self.ui_container(UiVec::new(UiFloat::ZERO, height), UiSeparatorAxis::X);
-        let (id, rect) = (row.id(), row.rect());
-        for (value, label) in choices {
-            let label = row.ui_str(label);
-            if matches!(look, UiToggleLook::Button | UiToggleLook::Tab) {
-                row.ui_set_margin_coef(0.);
-            }
-            *selected = row.ui_add(UiRadio::new(value.clone(), selected.clone()).with_text(label).with_look(look)).value;
-        }
-        drop(row);
-        UiOutput::new(*selected != before, id, rect)
+    /// A [`UiChoice`]: `state` is what is picked in `choices`, one `T`, an `Option<T>`, a `Vec<T>`... Shown like the style says
+    /// ([`UiLooks::choice`]): radios, tabs, a combo box... Gives `true` when it changed.
+    fn ui_choice<T, L: std::fmt::Display, S: UiPick<T>>(&mut self, state: &mut S, choices: &[(T, L)]) -> UiOutput<bool> {
+        UiChoice::new(choices).show(self, state)
+    }
+    /// A [`Self::ui_choice`] shown with `look`.
+    fn ui_radios<T, L: std::fmt::Display, S: UiPick<T>>(&mut self, state: &mut S, choices: &[(T, L)], look: UiChoiceLook) -> UiOutput<bool> {
+        UiChoice::new(choices).with_look(look).show(self, state)
+    }
+    /// Some [`UiSections`]: `state` is what is open in `sections`, and `content` draws an open one. Shown like the style says
+    /// ([`UiLooks::sections`]): collapsing headers, tabs, a list on the left... Gives `true` when it changed.
+    fn ui_sections<T, L: std::fmt::Display, S: UiPick<T>>(&mut self, state: &mut S, sections: &[(T, L)], content: impl FnMut(&mut Self, &T)) -> UiOutput<bool> {
+        UiSections::new(sections).show(self, state, content)
     }
     /// A [`UiCollapsing`] with a text: its content is in the scope while `open`.
     fn ui_collapsing<T: UiFormat>(&mut self, label: T, open: &mut bool) -> Option<UiScope<'_, Self>> {
@@ -873,9 +904,11 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         badge(self, element, text);
         self
     }
-    /// A row of `max` stars to click, to give a score: `value` of them are filled. Gives `true` when it changed.
+    /// A [`UiNumber`] shown with `max` stars to click ([`UiNumberLook::Stars`]), to give a score: `value` of them are filled. Gives `true` when it changed.
     fn ui_rating(&mut self, value: &mut u32, max: u32) -> UiOutput<bool> {
-        rating(self, value, max)
+        let output = self.ui_add(UiNumber::new(*value as float).with_range(0., max as float).with_continuity(Continuity::Discrete).with_look(UiNumberLook::Stars));
+        *value = output.value.value as u32;
+        output.map(|edited| edited.changed)
     }
     /// A path of parts to click (`Folder > Sub > File`), to go back to a parent: gives the index of the part clicked.
     fn ui_breadcrumb<T: std::fmt::Display>(&mut self, parts: &[T]) -> UiOutput<Option<usize>> {
@@ -941,10 +974,11 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_text_input(&mut self, text: &mut String) -> UiOutput<UiTextEdited> {
         UiTextInput::new().show(self, text)
     }
-    /// A number dragged or typed within the range's hard limits. Shared with sliders through [`UiRangeSource`].
+    /// A [`UiNumber`] within the range's hard limits, shown like the style says ([`UiLooks::number`]): a field to drag or to type
+    /// in, a slider, a knob... Shared with sliders through [`UiRangeSource`].
     fn ui_number(&mut self, value: &mut float, range: impl UiRangeSource) -> UiOutput<bool> {
         let bounds = range.bounds();
-        let output = UiNumberInput::new(*value).with_range(bounds.min, bounds.max).show(self);
+        let output = self.ui_add(UiNumber::new(*value).with_range(bounds.min, bounds.max));
         *value = output.value.value;
         output.map(|edited| edited.changed)
     }
@@ -959,9 +993,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_slider(&mut self, value: &mut float, mut range: impl UiRangeSource) -> UiOutput<bool> {
         if !range.is_editable() {
             let bounds = range.bounds();
-            let slider = UiSlider::new(*value, bounds.ui_min, bounds.ui_max);
-            let slider = if self.ui_axis() == UiAxis::X { slider.with_size(UiVec::ZERO) } else { slider };
-            let output = self.ui_add(slider);
+            let output = self.ui_add(UiNumber::new(*value).with_range(bounds.ui_min, bounds.ui_max).with_look(UiNumberLook::Slider));
             *value = output.value.value;
             return output.map(|slid| slid.changed);
         }
@@ -1026,6 +1058,11 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         *selected = output.value;
         output.map(|_| changed)
     }
+    /// Some [`UiActions`], shown like the style says ([`UiLooks::actions`]): buttons, a list, a `...` button, a radial menu... Gives
+    /// the one chosen.
+    fn ui_actions<'a>(&mut self, items: &'a [UiMenuItem<'a>]) -> Option<&'a UiMenuItem<'a>> {
+        self.ui_add(UiActions::new(items)).value
+    }
     /// A bar of menus (`File`, `Edit`...), all the width of the current container: each one opens its [`UiMenuItem`]s in a popup.
     /// Gives the item chosen.
     ///
@@ -1038,12 +1075,17 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// }
     /// ```
     fn ui_menu_bar<'a>(&mut self, menus: &'a [(&'a str, &'a [UiMenuItem<'a>])]) -> Option<&'a UiMenuItem<'a>> {
-        menu_bar(self, menus)
+        menu_bar(self, menus.len(), |index| (menus[index].0, menus[index].1, true)).value.chosen
     }
     /// The [`UiMenuItem`]s in a popup at the cursor, opened by a click with the other button (the right one, or a long touch) on
     /// the element of `interaction`. Gives the item chosen: `ui.ui_context_menu(&ui.ui_button("File").value, ITEMS)`.
     fn ui_context_menu<'a>(&mut self, interaction: &UiInteraction, items: &'a [UiMenuItem<'a>]) -> Option<&'a UiMenuItem<'a>> {
         context_menu(self, interaction, items)
+    }
+    /// A [`UiFloating`] content while `open`, shown like the style says ([`UiLooks::floating`]): a window, a side panel... Draw it
+    /// last.
+    fn ui_floating<T: UiFormat>(&mut self, title: T, open: &mut bool) -> Option<UiScope<'_, Self>> {
+        UiFloating::new(title).show(self, open)
     }
     /// A [`UiPopup`] next to `source` (a rectangle of the world) while `open`. Draw it last.
     fn ui_popup(&mut self, source: Rect2, open: &mut bool) -> Option<UiScope<'_, Self>> {

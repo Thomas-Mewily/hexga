@@ -43,6 +43,7 @@ pub(super) fn event_action_zone(action: &AppEventAction) -> (&'static str, Optio
             ActionEvent::Reload => "reload",
             ActionEvent::HotReload => "hot_reload",
             ActionEvent::DebugMenu => "debug_menu",
+            ActionEvent::DebugMenuStyle => "debug_menu_style",
             ActionEvent::Screenshot => "screenshot",
         })),
         AppEventAction::Profiler(profiler) => ("profiler", Some(match profiler {
@@ -340,7 +341,7 @@ where
             }
             return Ok(None);
         }
-        if matches!(ev, AppEventAction::Action(ActionEvent::DebugMenu | ActionEvent::Screenshot))
+        if matches!(ev, AppEventAction::Action(ActionEvent::DebugMenu | ActionEvent::DebugMenuStyle | ActionEvent::Screenshot))
             && let Ok(mut window) = WINDOW.try_get_mut()
         {
             window.request_draw();

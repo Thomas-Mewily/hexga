@@ -47,6 +47,9 @@ pub enum ActionEvent {
     HotReload,
     /// Opens or closes the debug menu of the engine (`DebugMenu` of `hexga_engine`).
     DebugMenu,
+    /// Shows the debug menu of the engine with the style of the app, or with the default one: ex: when the one of the app is
+    /// broken.
+    DebugMenuStyle,
     /// Takes a screenshot of the next frame, in the diagnostics of the app (`PathDiagnostics::screenshot_dir` of `hexga_io`).
     Screenshot,
 

@@ -1,28 +1,9 @@
 use super::*;
 
-/// How a toggle ([`UiCheckbox`], [`UiRadio`]) looks: the same idea (checked or not, one among others), drawn another way.
-///
-/// - A row of [`UiRadio`] with [`Self::Button`] is a segmented control, with [`Self::Tab`] some tabs ([`UiDrawer::ui_radios`]).
-/// - A [`UiCheckbox`] with [`Self::Button`] is a toggle button, with [`Self::Chip`] a filter or a tag.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
-pub enum UiToggleLook {
-    /// A box (or a circle for a radio) marked when it is checked, and its label after it.
-    #[default]
-    Mark,
-    /// A button that stays pressed while it is checked, its label in it.
-    Button,
-    /// A tab, underlined while it is checked.
-    Tab,
-    /// A small pill, filled while it is checked.
-    Chip,
-}
-
 /// A box, marked when it is checked, and a label after it (a text by default): a [`UiAreaToggle`] with the look of a checkbox
 /// ([`UiTheme::checkbox`]). A click on the label changes it too. Gives its new state.
 ///
-/// Another [`UiToggleLook`] draws it as a toggle button, a tab or a chip.
+/// Another [`UiToggleLook`] draws it as a switch, a toggle button, a tab, a chip or an icon.
 ///
 /// ```ignore
 /// sound = ui.ui_add(UiCheckbox::new(sound).with_text("Sound")).value.checked;
@@ -30,18 +11,21 @@ pub enum UiToggleLook {
 /// ui.ui_checkbox(&mut sound, "Sound");
 /// // A toggle button:
 /// bold = ui.ui_add(UiCheckbox::new(bold).with_text("B").with_look(UiToggleLook::Button)).value.checked;
+/// // Only an icon:
+/// pinned = ui.ui_add(UiCheckbox::new(pinned).with_label(UiIcon::PIN.with_on(pinned)).with_look(UiToggleLook::Icon)).value.checked;
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UiCheckbox<C = UiText> {
     pub checked: bool,
     pub label: Option<C>,
-    pub look: UiToggleLook,
+    /// `None`: the one of the style ([`UiLooks::toggle`]).
+    pub look: Option<UiToggleLook>,
 }
 impl UiCheckbox {
     /// Without a label.
     pub const fn new(checked: bool) -> Self {
-        Self { checked, label: None, look: UiToggleLook::Mark }
+        Self { checked, label: None, look: None }
     }
 }
 impl<C> UiCheckbox<C> {
@@ -54,44 +38,60 @@ impl<C> UiCheckbox<C> {
         self.with_label(UiText::new(text))
     }
     pub fn with_look(self, look: UiToggleLook) -> Self {
-        Self { look, ..self }
+        Self { look: Some(look), ..self }
     }
 }
 impl<D: UiDrawer, C: UiElement<D>> Drawable<D> for UiCheckbox<C> {
     type Output = UiOutput<UiToggled>;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
-        let size = self.ui_size(ui);
+        let kind = ui.ui_look_of(self.look);
+        let size = toggle_kind_size(ui, kind, self.label.as_ref());
         let toggled = UiAreaToggle::new(self.checked, size).draw_in(ui);
-        let (look, checked) = (toggled.value.interaction.look, toggled.value.checked);
-        let style = ui.ui_style().toggle;
-        // The mark pops in, whatever checked it: a click, or the code.
-        let checked = ui.ui_animate(toggled.id, if checked { 1. } else { 0. }, style.time);
-        match self.look {
-            UiToggleLook::Mark => draw_toggle(ui, &toggled, UiVec::splat(style.size), self.label.as_ref(), |theme, ui, style, rect| theme.checkbox(ui, style, &look, rect, checked)),
-            kind => draw_toggle_look(ui, &toggled, kind, &look, checked, self.label.as_ref()),
-        }
+        draw_toggle_kind(ui, &toggled, kind, &toggled.value.interaction.look, toggled.value.checked, false, self.label.as_ref());
         toggled
     }
 }
 impl<D: UiDrawer, C: UiElement<D>> UiElement<D> for UiCheckbox<C> {
     /// The box, the gap and the label side by side. Or the label in a button.
     fn ui_size(&self, ui: &mut D) -> UiVec {
-        if self.look != UiToggleLook::Mark {
-            return toggle_look_size(ui, self.label.as_ref());
-        }
-        let side = UiVec::splat(ui.ui_style().toggle.size);
-        toggle_size(ui, side, self.label.as_ref())
+        let kind = ui.ui_look_of(self.look);
+        toggle_kind_size(ui, kind, self.label.as_ref())
     }
 }
 
-/// The size of a toggle that isn't a [`UiToggleLook::Mark`]: its label with the padding of a button.
+/// The size of a toggle with this look: its mark, the gap and the label side by side. Or the label in a button.
+pub(crate) fn toggle_kind_size<D: UiDrawer, C: UiElement<D>>(ui: &mut D, kind: UiToggleLook, label: Option<&C>) -> UiVec {
+    let style = ui.ui_style();
+    match kind {
+        UiToggleLook::Mark => toggle_size(ui, UiVec::splat(style.toggle.size), label),
+        UiToggleLook::Switch => toggle_size(ui, style.switch.size, label),
+        _ => toggle_look_size(ui, label),
+    }
+}
+
+/// Draws a toggle with this look, in the space of `output`. `radio`: one among others, a mark is then a circle.
+pub(crate) fn draw_toggle_kind<D: UiDrawer, C: Drawable<D>, O>(ui: &mut D, output: &UiOutput<O>, kind: UiToggleLook, look: &UiLook, checked: bool, radio: bool, label: Option<&C>) {
+    let style = ui.ui_style();
+    let time = if kind == UiToggleLook::Switch { style.switch.time } else { style.toggle.time };
+    // The mark pops in, whatever checked it: a click, or the code.
+    let checked = ui.ui_animate(output.id, if checked { 1. } else { 0. }, time);
+    match kind {
+        UiToggleLook::Mark => draw_toggle(ui, output, UiVec::splat(style.toggle.size), label, |theme, ui, style, rect| {
+            if radio { theme.radio(ui, style, look, rect, checked) } else { theme.checkbox(ui, style, look, rect, checked) }
+        }),
+        UiToggleLook::Switch => draw_toggle(ui, output, style.switch.size, label, |theme, ui, style, rect| theme.switch(ui, style, look, rect, checked)),
+        kind => draw_toggle_look(ui, output, kind, look, checked, label),
+    }
+}
+
+/// The size of a toggle that is only its label: its label with the padding of a button.
 pub(crate) fn toggle_look_size<D: UiDrawer, C: UiElement<D>>(ui: &mut D, label: Option<&C>) -> UiVec {
     let style = ui.ui_style();
     let content = label.map_or(UiVec::ZERO, |label| label.ui_size(ui));
     padded_size(ui, content, style.button.padding, UiVec::new(UiFloat::value(0.0001), style.button.size.y))
 }
 
-/// Draws a toggle that isn't a [`UiToggleLook::Mark`]: its look, and its label centered in it.
+/// Draws a toggle that is only its label ([`UiToggleLook::Button`] and the next ones): its look, and its label centered in it.
 pub(crate) fn draw_toggle_look<D: UiDrawer, C: Drawable<D>, O>(ui: &mut D, output: &UiOutput<O>, kind: UiToggleLook, look: &UiLook, checked: float, label: Option<&C>) {
     let rect = output.rect;
     // A button, a tab or a chip: something to click.
@@ -103,18 +103,22 @@ pub(crate) fn draw_toggle_look<D: UiDrawer, C: Drawable<D>, O>(ui: &mut D, outpu
         let y_up = ui.ui_current().y_up;
         let mut scope = ui.ui_clip(clip);
         scope.ui_paint(|theme, ui, style| match kind {
-            UiToggleLook::Button | UiToggleLook::Mark => theme.toggle_button(ui, style, look, rect, checked),
+            UiToggleLook::Button | UiToggleLook::Mark | UiToggleLook::Switch => theme.toggle_button(ui, style, look, rect, checked),
             UiToggleLook::Tab => {
                 let thickness = ui.ui_world(&style.line) * 2.;
                 let underline = Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y } else { rect.pos.y + rect.size.y - thickness }), vec2(rect.size.x, thickness));
                 theme.tab(ui, style, look, rect, underline, checked);
             }
             UiToggleLook::Chip => theme.chip(ui, style, look, rect, checked),
+            // Checked: like under the cursor, but dimmer.
+            UiToggleLook::Icon => theme.list_item(ui, style, &UiLook { hover: look.hover.max(checked * 0.6), ..*look }, rect, false),
         });
     }
     if let Some(label) = label {
         let padding = ui.ui_style().button.padding;
         let padding = ui.ui_world(&padding);
+        // An icon fills its space, even a small one.
+        let padding = if kind == UiToggleLook::Icon { padding.min(rect.size * 0.15) } else { padding };
         draw_content(ui, output.id, rect.crop_margin_intersect(padding), clip, UiAlign::CENTER, label);
     }
 }

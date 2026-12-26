@@ -104,6 +104,8 @@ pub struct UiWidgetLayout {
     pub size: Option<UiVec>,
     pub align: Option<UiAlign>,
     pub axis: UiSeparatorAxis,
+    /// How its concept is shown: only the look of this concept is used. None: the one asked by the code, else by the style.
+    pub look: UiLookPatch,
     pub style: UiStylePatch,
 }
 

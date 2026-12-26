@@ -3,7 +3,7 @@ use super::*;
 use hexga::encoding::traits::{FromRon, ToRon};
 use hexga::io::{FileSystemFreePath, FileSystemRead, FileSystemWrite, Fs};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -33,8 +33,11 @@ struct DesignSession {
     status: String,
     dirty: bool,
     icons: BTreeMap<PathBuf, Option<Texture>>,
+    /// The names drawn with this document: the editor lists them too, even if the file says nothing about them.
+    seen: BTreeSet<String>,
     selected_theme: usize,
     selected_widget: usize,
+    looks_open: bool,
     theme_open: bool,
     widget_open: bool,
     advanced_open: bool,
@@ -101,6 +104,8 @@ impl DesignSession {
             status: "Loaded. Edits preview immediately; Save writes files.".into(),
             dirty: false,
             icons: BTreeMap::new(),
+            seen: BTreeSet::new(),
+            looks_open: false,
             selected_theme: 0,
             selected_widget: 0,
             theme_open: true,
@@ -314,11 +319,36 @@ impl UiDesign {
                 theme.style = theme.style.scaled(1.1);
             }
         }
-        let widgets: Vec<_> = draft.catalog.widgets.keys().cloned().collect();
+        if let Some(mut quick) = ui.ui_collapsing("Theme looks: tabs, combo box, slider...", &mut session.looks_open) {
+            let looks = &mut theme.style.look;
+            look_choice(&mut quick, "Toggle", &mut looks.toggle);
+            look_choice(&mut quick, "Choice", &mut looks.choice);
+            look_choice(&mut quick, "Sections", &mut looks.sections);
+            look_choice(&mut quick, "Number", &mut looks.number);
+            look_choice(&mut quick, "Actions", &mut looks.actions);
+            look_choice(&mut quick, "Floating", &mut looks.floating);
+            look_choice(&mut quick, "Collection", &mut looks.collection);
+        }
+        let widgets: Vec<_> = draft.catalog.widgets.keys().chain(&session.seen).cloned().collect::<BTreeSet<_>>().into_iter().collect();
         if !widgets.is_empty() {
             session.selected_widget = Ord::min(session.selected_widget, widgets.len() - 1);
             ui.ui_property("Named widget").ui_combo_box(&mut session.selected_widget, &widgets);
-            let widget = draft.catalog.widgets.get_mut(&widgets[session.selected_widget]).unwrap();
+            let name = &widgets[session.selected_widget];
+            let mut widget = draft.catalog.widgets.get(name).cloned().unwrap_or_default();
+            let concept = ui.with_ui(|ui| ui.memory.concepts.get(&UiID::hash_hint(name.as_str())).copied());
+            // Known once it was drawn.
+            if let Some(concept) = concept {
+                let look = &mut widget.look;
+                match concept {
+                    UiConcept::Toggle => look_override(ui, &mut look.toggle),
+                    UiConcept::Choice => look_override(ui, &mut look.choice),
+                    UiConcept::Sections => look_override(ui, &mut look.sections),
+                    UiConcept::Number => look_override(ui, &mut look.number),
+                    UiConcept::Actions => look_override(ui, &mut look.actions),
+                    UiConcept::Floating => look_override(ui, &mut look.floating),
+                    UiConcept::Collection => look_override(ui, &mut look.collection),
+                }
+            }
             if let Some(mut quick) = ui.ui_collapsing("Widget content and layout", &mut session.widget_open) {
                 let mut theme_options = vec!["Inherit parent".to_owned()];
                 theme_options.extend(names.iter().enumerate().map(|(i, name)| format!("#{i}: {name}")));
@@ -343,12 +373,16 @@ impl UiDesign {
                 quick.ui_radios(
                     &mut widget.axis,
                     &[(UiSeparatorAxis::X, "Row"), (UiSeparatorAxis::Y, "Column"), (UiSeparatorAxis::Min, "Min axis")],
-                    UiToggleLook::Button,
+                    UiChoiceLook::Button,
                 );
                 let mut centered = widget.align == Some(UiAlign::CENTER);
                 if quick.ui_checkbox(&mut centered, "Center in available space").value {
                     widget.align = if centered { Some(UiAlign::CENTER) } else { None };
                 }
+            }
+            // A name only seen in the code is added to the file once it is edited.
+            if draft.catalog.widgets.get(name).is_some_and(|before| *before != widget) || (!draft.catalog.widgets.contains_key(name) && widget != UiWidgetLayout::default()) {
+                draft.catalog.widgets.insert(name.clone(), widget);
             }
         }
         if let Some(mut advanced) = ui.ui_collapsing("Advanced: all fields / RON / JSON", &mut session.advanced_open) {
@@ -363,13 +397,50 @@ impl UiDesign {
     }
 }
 
-fn named(ui: &mut Draw, name: &str, f: impl FnOnce(&mut Draw, &UiWidgetLayout, Option<Texture>)) {
+/// The look of a concept, for the whole theme.
+fn look_choice<L: UiLookKind>(ui: &mut Draw, concept: &str, look: &mut L) {
+    let looks: Vec<_> = L::ALL.iter().map(|look| (*look, look.name())).collect();
+    ui.ui_property(concept).ui_radios(look, &looks, UiChoiceLook::Combo);
+}
+/// The look of a named element.
+fn look_override<L: UiLookKind>(ui: &mut Draw, look: &mut Option<L>) {
+    let looks: Vec<_> = std::iter::once((None, "Like the code or the theme")).chain(L::ALL.iter().map(|look| (Some(*look), look.name()))).collect();
+    ui.ui_property("Look").ui_radios(look, &looks, UiChoiceLook::Combo);
+}
+
+/// The presentation of `name` in the current document.
+fn layout_of(name: &str) -> UiWidgetLayout {
+    DESIGN.with_borrow_mut(|session| {
+        let Some(session) = session.as_mut() else {
+            return UiWidgetLayout::default();
+        };
+        if !session.seen.contains(name) {
+            session.seen.insert(name.to_owned());
+        }
+        session.document.catalog.widgets.get(name).cloned().unwrap_or_default()
+    })
+}
+
+/// Draws with the presentation of `name`: its style while it lives, the rest for the next element.
+fn scope_layout<'a>(ui: &'a mut Draw, name: &str, layout: &UiWidgetLayout) -> UiStyleScope<'a, Draw> {
     let document = UiDesign.document();
-    let layout = document.as_ref().and_then(|d| d.catalog.widgets.get(name)).cloned().unwrap_or_default();
     let (style, theme) = match document.as_ref().and_then(|d| layout.theme.map(|index| &d.themes[index])) {
-        Some(theme) => (theme.style.clone(), theme.theme.clone()),
-        None => ((*ui.ui_style()).clone(), (*ui.ui_theme()).clone()),
+        Some(theme) => (layout.style.apply(&theme.style), Rc::new(theme.theme.clone())),
+        None => (layout.style.apply(&ui.ui_style()), ui.ui_theme()),
     };
+    let mut scoped = ui.ui_scope_style_theme(style, theme);
+    scoped.ui_name(name).ui_set_look(layout.look);
+    if let Some(size) = layout.size {
+        scoped.ui_set_next_size(size);
+    }
+    if let Some(align) = layout.align {
+        scoped.ui_align(align);
+    }
+    scoped
+}
+
+fn named(ui: &mut Draw, name: &str, f: impl FnOnce(&mut Draw, &UiWidgetLayout, Option<Texture>)) {
+    let layout = layout_of(name);
     let icon = layout.icon.as_ref().and_then(|file| {
         DESIGN.with_borrow_mut(|session| {
             let session = session.as_mut()?;
@@ -387,20 +458,21 @@ fn named(ui: &mut Draw, name: &str, f: impl FnOnce(&mut Draw, &UiWidgetLayout, O
             session.icons.get(&path).cloned().flatten()
         })
     });
-    let mut scoped = ui.ui_scope_style(layout.style.apply(&style));
-    let mut scoped = scoped.ui_scope_theme(theme);
-    scoped.ui_id(name);
-    if let Some(size) = layout.size {
-        scoped.ui_set_next_size(size);
-    }
-    if let Some(align) = layout.align {
-        scoped.ui_align(align);
-    }
-    f(&mut scoped, &layout, icon);
+    f(&mut scope_layout(ui, name, &layout), &layout, icon);
 }
 
 /// Semantic UI calls: code owns behavior and values; the catalog owns appearance.
 pub trait UiDesignExt {
+    /// The next element has the presentation of `name` in the catalog: its look (tabs, a combo box, a knob...), its size, its
+    /// alignment and its style. The code only says what to draw, a designer chooses how in the editor or in the files.
+    ///
+    /// Several elements can share a name: it isn't their id.
+    ///
+    /// ```ignore
+    /// ui.ui_named("difficulty").ui_choice(&mut difficulty, &[(Difficulty::Easy, "Easy"), (Difficulty::Hard, "Hard")]);
+    /// ui.ui_named("volume").ui_number(&mut volume, 0.0..=1.);
+    /// ```
+    fn ui_named(&mut self, name: &str) -> UiStyleScope<'_, Draw>;
     fn ui_named_button(&mut self, name: &str) -> UiOutput<UiInteraction>;
     fn ui_named_text(&mut self, name: &str);
     fn ui_named_text_value(&mut self, name: &str, text: impl UiFormat);
@@ -409,6 +481,9 @@ pub trait UiDesignExt {
     fn ui_design<R>(&mut self, draw: impl FnOnce(&mut Draw) -> R) -> R;
 }
 impl UiDesignExt for Draw {
+    fn ui_named(&mut self, name: &str) -> UiStyleScope<'_, Draw> {
+        scope_layout(self, name, &layout_of(name))
+    }
     fn ui_named_button(&mut self, name: &str) -> UiOutput<UiInteraction> {
         let mut output = None;
         named(self, name, |ui, layout, icon| {

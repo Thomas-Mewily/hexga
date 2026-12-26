@@ -232,6 +232,10 @@ name = "radial_menu"
 path = "examples/game/radial_menu.rs"
 
 [[example]]
+name = "looks"
+path = "examples/data_driven/looks.rs"
+
+[[example]]
 name = "styles"
 path = "examples/data_driven/styles.rs"
 

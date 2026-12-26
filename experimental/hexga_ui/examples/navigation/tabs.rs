@@ -31,7 +31,7 @@ async fn main() {
         {
             let mut left = columns.ui_panel(UiVec::new(m(0.95), UiFloat::ZERO), UiSeparatorAxis::Y);
             left.ui_title("Settings");
-            left.ui_radios(&mut tab, &[(0, "Audio"), (1, "Video"), (2, "Controls")], UiToggleLook::Tab);
+            left.ui_radios(&mut tab, &[(0, "Audio"), (1, "Video"), (2, "Controls")], UiChoiceLook::Tab);
             let group = UiVec::new(UiFloat::ZERO, m(0.16));
             match tab {
                 0 => {

@@ -4,6 +4,8 @@ use super::*;
 /// indent, they make a tree (a scene graph, the folders of a disk). One after the other, where opening one closes the others:
 /// an accordion ([`UiDrawer::ui_accordion`]).
 ///
+/// Several contents that can also be shown as tabs, as a list on the left...: [`UiSections`].
+///
 /// The content is in its scope, while it is open. Its height is measured at each frame, to animate it.
 ///
 /// ```ignore
@@ -55,20 +57,36 @@ impl<C> UiCollapsing<C> {
     where
         C: UiElement<D>,
     {
+        let header = self.header(ui, 0., |clicked| {
+            if clicked {
+                *open = !*open;
+            }
+            *open
+        });
+        let indent = if self.indent { ui.ui_style().list.indent } else { UiFloat::ZERO };
+        let indent = ui.ui_world(&indent);
+        let content = (header.opened > 0.).then(|| measured_container(ui, header.alloc.id.child_hint(UiID::hash_hint("content")), indent, header.opened));
+        (header.interaction, content)
+    }
+
+    /// Its header, with `kept` free at its end (a click there isn't for it). `open`: gives if it is open, from if it was clicked.
+    pub(crate) fn header<D: UiDrawer>(&self, ui: &mut D, kept: float, open: impl FnOnce(bool) -> bool) -> UiCollapsingHeader
+    where
+        C: UiElement<D>,
+    {
         let style = ui.ui_style();
-        let item = style.list.item;
-        let header = ui.ui_alloc(UiVec::new(UiFloat::ZERO, item));
-        let interaction = ui.ui_interact(&header, UiSense::CLICK);
-        if interaction.is_clicked() && !self.leaf {
-            *open = !*open;
-        }
-        let opened = ui.ui_animate(header.id, if *open && !self.leaf { 1. } else { 0. }, style.toggle.time * 1.5);
+        let alloc = ui.ui_alloc(UiVec::new(UiFloat::ZERO, style.list.item));
+        let pressed = Rect2::new(alloc.rect.pos, vec2((alloc.rect.size.x - kept).max(0.), alloc.rect.size.y));
+        let clip = ui.ui_clip_of(pressed, alloc.clip);
+        let interaction = ui.ui_interact(&UiAlloc { rect: pressed, clip, ..alloc }, UiSense::CLICK);
+        let is_open = open(interaction.is_clicked() && !self.leaf) && !self.leaf;
+        let opened = ui.ui_animate(alloc.id, if is_open { 1. } else { 0. }, style.toggle.time * 1.5);
         let y_up = ui.ui_current().y_up;
-        let rect = header.rect;
+        let rect = alloc.rect;
         let side = rect.size.y;
-        if header.is_visible() {
+        if alloc.is_visible() {
             let look = interaction.look;
-            let mut clip = ui.ui_clip(header.clip);
+            let mut clip = ui.ui_clip(alloc.clip);
             clip.ui_paint(|theme, ui, style| {
                 theme.list_item(ui, style, &look, rect, self.selected);
                 if !self.leaf {
@@ -81,23 +99,30 @@ impl<C> UiCollapsing<C> {
                 }
             });
         }
-        let label_rect = Rect2::new(vec2(rect.pos.x + side, rect.pos.y), vec2((rect.size.x - side).max(0.), rect.size.y));
-        draw_content(ui, header.id, label_rect, header.clip, UiAlign::LEFT, &self.label);
-        if opened <= 0. {
-            return (interaction, None);
-        }
-
-        // The content, as high as it was in the previous frame, times how much it is open.
-        let content_id = header.id.child_hint(UiID::hash_hint("content"));
-        let remaining = ui.ui_remaining().size.y;
-        let height = ui.with_ui(|ui| ui.memory.sizes.get(&content_id).map(|size| size.y)).unwrap_or(remaining);
-        ui.ui_set_margin_coef(0.);
-        let alloc = ui.ui_alloc(UiVec::new(UiFloat::ZERO, UiFloat::value((height * opened).max(0.0001))));
-        let indent = if self.indent { ui.ui_world(&style.list.indent) } else { 0. };
-        let inner = Rect2::new(vec2(alloc.rect.pos.x + indent, alloc.rect.pos.y), vec2((alloc.rect.size.x - indent).max(0.), alloc.rect.size.y));
-        let container = UiContainer::new(content_id, inner, UiAxis::Y, y_up, ui.ui_clip_of(inner, alloc.clip)).with_overflow(true);
-        (interaction, Some(ui.ui_push_container(container).with_on_end(remember_content_size::<D>)))
+        let label_rect = Rect2::new(vec2(rect.pos.x + side, rect.pos.y), vec2((rect.size.x - side - kept).max(0.), rect.size.y));
+        draw_content(ui, alloc.id, label_rect, alloc.clip, UiAlign::LEFT, &self.label);
+        UiCollapsingHeader { alloc, interaction, opened }
     }
+}
+
+/// What [`UiCollapsing::header`] gives.
+pub(crate) struct UiCollapsingHeader {
+    pub alloc: UiAlloc,
+    pub interaction: UiInteraction,
+    /// From `0` (closed) to `1` (open).
+    pub opened: float,
+}
+
+/// A container as high as its content was in the previous frame, times `opened`: the rest of the space the first time.
+pub(crate) fn measured_container<D: UiDrawer>(ui: &mut D, id: UiID, indent: float, opened: float) -> UiScope<'_, D> {
+    let remaining = ui.ui_remaining().size.y;
+    let height = ui.with_ui(|ui| ui.memory.sizes.get(&id).map(|size| size.y)).unwrap_or(remaining);
+    ui.ui_set_margin_coef(0.);
+    let alloc = ui.ui_alloc(UiVec::new(UiFloat::ZERO, UiFloat::value((height * opened).max(0.0001))));
+    let inner = Rect2::new(vec2(alloc.rect.pos.x + indent, alloc.rect.pos.y), vec2((alloc.rect.size.x - indent).max(0.), alloc.rect.size.y));
+    let y_up = ui.ui_current().y_up;
+    let container = UiContainer::new(id, inner, UiAxis::Y, y_up, ui.ui_clip_of(inner, alloc.clip)).with_overflow(true);
+    ui.ui_push_container(container).with_on_end(remember_content_size::<D>)
 }
 
 /// `point` turned by `angle`.

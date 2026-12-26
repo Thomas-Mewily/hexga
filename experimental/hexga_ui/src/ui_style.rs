@@ -19,6 +19,8 @@ use super::*;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct UiStyle {
+    /// How each concept is shown (tabs or radios for a choice...), when neither the element nor the code asks for a look.
+    pub look: UiLooks,
     pub color: UiPalette,
     pub text: UiTextStyle,
     /// The margin made for each element, on each side of it: around a button, a text... Two elements are `2 * margin` apart.
@@ -58,6 +60,7 @@ pub struct UiStyle {
 impl UiStyle {
     /// Dark, with a blue accent.
     pub const DEFAULT: Self = Self {
+        look: UiLooks::DEFAULT,
         color: UiPalette::DARK,
         text: UiTextStyle::DEFAULT,
         margin: UiVec::new(UiFloat::monitor_min(0.004), UiFloat::monitor_min(0.004)),
@@ -95,6 +98,7 @@ impl UiStyle {
         let f = |value: UiFloat| value * coef;
         let v = |value: UiVec| value.map(f);
         Self {
+            look: self.look,
             color: self.color.clone(),
             text: UiTextStyle { body: f(self.text.body), title: f(self.text.title), caption: f(self.text.caption) },
             margin: v(self.margin),
@@ -251,7 +255,7 @@ impl UiToggleStyle {
     pub const DEFAULT: Self = Self { size: UiFloat::monitor_min(0.03), mark: 0.55, gap: UiFloat::monitor_min(0.008), time: 0.12 };
 }
 
-/// The switches of a [`UiStyle`] (see [`UiSwitch`]). Their label is [`UiToggleStyle::gap`] after them.
+/// The switches of a [`UiStyle`] (see [`UiToggleLook::Switch`]). Their label is [`UiToggleStyle::gap`] after them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UiSwitchStyle {

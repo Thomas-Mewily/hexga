@@ -3,8 +3,7 @@ use super::*;
 /// A circle for one `value` among others, marked when it is the `selected` one, and a label after it (a text by default): a
 /// [`UiAreaPressable`] with the look of a radio ([`UiTheme::radio`]). Gives the selected value: `value` when clicked.
 ///
-/// Another [`UiToggleLook`] draws it as a button (a row of them is a segmented control), a tab or a chip: see
-/// [`UiDrawer::ui_radios`].
+/// Another [`UiToggleLook`] draws it as a button, a tab or a chip. All the values at once, with any look: [`UiChoice`].
 ///
 /// ```ignore
 /// for (value, name) in [(Difficulty::Easy, "Easy"), (Difficulty::Hard, "Hard")] {
@@ -12,8 +11,8 @@ use super::*;
 ///     // The same:
 ///     ui.ui_radio(&mut difficulty, value, name);
 /// }
-/// // A segmented control:
-/// ui.ui_radios(&mut difficulty, &[(Difficulty::Easy, "Easy"), (Difficulty::Hard, "Hard")], UiToggleLook::Button);
+/// // The same, all at once: the style (or a file) decides if they are radios, tabs, a combo box...
+/// ui.ui_choice(&mut difficulty, &[(Difficulty::Easy, "Easy"), (Difficulty::Hard, "Hard")]);
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -21,12 +20,13 @@ pub struct UiRadio<T, C = UiText> {
     pub value: T,
     pub selected: T,
     pub label: Option<C>,
-    pub look: UiToggleLook,
+    /// `None`: the one of the style ([`UiLooks::toggle`]).
+    pub look: Option<UiToggleLook>,
 }
 impl<T> UiRadio<T> {
     /// Without a label.
     pub const fn new(value: T, selected: T) -> Self {
-        Self { value, selected, label: None, look: UiToggleLook::Mark }
+        Self { value, selected, label: None, look: None }
     }
 }
 impl<T, C> UiRadio<T, C> {
@@ -39,33 +39,29 @@ impl<T, C> UiRadio<T, C> {
         self.with_label(UiText::new(text))
     }
     pub fn with_look(self, look: UiToggleLook) -> Self {
-        Self { look, ..self }
+        Self { look: Some(look), ..self }
     }
 }
 impl<D: UiDrawer, T: PartialEq + Clone, C: UiElement<D>> Drawable<D> for UiRadio<T, C> {
     type Output = UiOutput<T>;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
-        let size = self.ui_size(ui);
+        let kind = radio_kind(ui.ui_look_of(self.look));
+        let size = toggle_kind_size(ui, kind, self.label.as_ref());
         let area = UiAreaPressable::new(size).draw_in(ui);
         let selected = if area.value.clicked { self.value.clone() } else { self.selected.clone() };
-        let (look, is_selected) = (area.value.look, selected == self.value);
-        let style = ui.ui_style().toggle;
-        // The mark of the new one pops in, the one of the old one shrinks away.
-        let is_selected = ui.ui_animate(area.id, if is_selected { 1. } else { 0. }, style.time);
-        match self.look {
-            UiToggleLook::Mark => draw_toggle(ui, &area, UiVec::splat(style.size), self.label.as_ref(), |theme, ui, style, rect| theme.radio(ui, style, &look, rect, is_selected)),
-            kind => draw_toggle_look(ui, &area, kind, &look, is_selected, self.label.as_ref()),
-        }
+        draw_toggle_kind(ui, &area, kind, &area.value.look, selected == self.value, true, self.label.as_ref());
         area.map(|_| selected)
     }
 }
 impl<D: UiDrawer, T: PartialEq + Clone, C: UiElement<D>> UiElement<D> for UiRadio<T, C> {
     /// The circle, the gap and the label side by side. Or the label in a button.
     fn ui_size(&self, ui: &mut D) -> UiVec {
-        if self.look != UiToggleLook::Mark {
-            return toggle_look_size(ui, self.label.as_ref());
-        }
-        let side = UiVec::splat(ui.ui_style().toggle.size);
-        toggle_size(ui, side, self.label.as_ref())
+        let kind = radio_kind(ui.ui_look_of(self.look));
+        toggle_kind_size(ui, kind, self.label.as_ref())
     }
+}
+
+/// A switch says yes or no: it can't be one among others.
+fn radio_kind(kind: UiToggleLook) -> UiToggleLook {
+    if kind == UiToggleLook::Switch { UiToggleLook::Mark } else { kind }
 }

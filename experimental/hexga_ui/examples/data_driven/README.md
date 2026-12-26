@@ -59,6 +59,26 @@ Unspecified edits inherit. `UiFloat` combines pixels, world units, and
 monitor/window/viewport proportions. The catalog is deliberately concise;
 saving writes the complete model, including its defaults.
 
+## Looks
+
+The code says what to draw, the files say how it is shown. `ui_named` gives the presentation of a name to the next element:
+
+```rust,ignore
+ui.ui_named("difficulty").ui_choice(&mut difficulty, &[(Difficulty::Easy, "Easy"), (Difficulty::Hard, "Hard")]);
+ui.ui_named("volume").ui_number(&mut volume, 0.0..=1.);
+```
+
+```ron
+"difficulty": (look: (choice: Some(tab))),
+"volume": (look: (number: Some(knob)), style: (scale: 1.2)),
+```
+
+Only the look of the concept of the element is used. Without it: the look asked by the code, then the one of the theme
+(`style: (look: (choice: combo))` in a theme file, for every choice). Several elements can share a name: it isn't an id.
+
+The editor lists the looks that fit the selected name once it was drawn, and the names found in the code that aren't in the catalog
+yet: editing one adds it. The `looks` example shows every look of every concept.
+
 ## Editing and recovery
 
 Use the embedded editor, or **F7 → Interface design → UI design**. Quick controls
@@ -90,8 +110,9 @@ engine's in-memory filesystem and a native folder explorer is unavailable;
 folder-opening errors are reported. Copy files from the native example for
 persistent artist authoring.
 
-The debug menu uses its own stable style and disables custom painters while it
-is drawn, so an unreadable application theme cannot hide its recovery controls.
+The debug menu has the default theme of the catalog, so the edits are seen in it too. When a theme makes it unreadable,
+`Shift + F7` (`Shift` and the shortcut of the menu) shows it with the default style and without custom painters, even if it was
+closed. The "Style of the app" checkbox does the same.
 
 ## Runtime painters
 

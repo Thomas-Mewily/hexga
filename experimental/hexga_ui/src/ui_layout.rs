@@ -306,6 +306,12 @@ pub struct UiNext {
     /// At the end of the container, instead of after the previous elements ([`UiDrawer::ui_at_end`]).
     #[cfg_attr(feature = "serde", serde(default))]
     pub at_end: bool,
+    /// Its look, stronger than the one asked by the code ([`UiDrawer::ui_set_look`]).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub look: UiLookPatch,
+    /// The hash of the name of its presentation, shared by several elements unlike its id ([`UiDrawer::ui_name`]).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub name: Option<u64>,
 }
 
 /// The layout of a frame: the stack of the containers, and what is asked for the next element.
@@ -323,7 +329,7 @@ impl UiLayout {
     pub const fn new() -> Self {
         Self {
             containers: Vec::new(),
-            next: UiNext { id: None, rect: None, size: None, margin: UiVec::ZERO, margin_coef: None, align: None, at_end: false },
+            next: UiNext { id: None, rect: None, size: None, margin: UiVec::ZERO, margin_coef: None, align: None, at_end: false, look: UiLookPatch::NONE, name: None },
             last_popped: None,
         }
     }

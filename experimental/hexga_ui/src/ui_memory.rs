@@ -515,6 +515,8 @@ pub struct UiMemory {
     /// A number kept for an element: if a part is open, the page of a list, the part of a splitter, the sorted column of a
     /// table...
     pub numbers: BTreeMap<UiID, float>,
+    /// The concept of each named element drawn ([`UiDrawer::ui_name`]): to know which looks it can have, in an editor.
+    pub concepts: BTreeMap<u64, UiConcept>,
     /// A text kept for the focused element: ex: what is typed in a [`UiNumberInput`] (it may not be a number yet).
     pub texts: BTreeMap<UiID, String>,
     /// The focused text: its cursor, its selection and its history.
@@ -591,6 +593,7 @@ impl UiMemory {
             sizes: BTreeMap::new(),
             positions: BTreeMap::new(),
             numbers: BTreeMap::new(),
+            concepts: BTreeMap::new(),
             texts: BTreeMap::new(),
             edit: None,
             clipboard: None,

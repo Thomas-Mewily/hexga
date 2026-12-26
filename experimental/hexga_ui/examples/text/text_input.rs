@@ -58,7 +58,7 @@ async fn main() {
         let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         right.ui_title("Keyboard");
         right.ui_add(UiText::caption("It types in the text focused last."));
-        right.ui_radios(&mut layout, &layouts, UiToggleLook::Button);
+        right.ui_radios(&mut layout, &layouts, UiChoiceLook::Button);
         right.ui_add(UiVirtualKeyboard::new().with_layout(layout));
         right.ui_add(UiText::caption("Only the digits, for the code:"));
         right.ui_add(UiVirtualKeyboard::new().with_allow(UiKeyboardAllow::Number));

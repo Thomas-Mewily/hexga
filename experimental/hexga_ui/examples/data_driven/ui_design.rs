@@ -16,6 +16,7 @@ async fn main() {
         .expect("load UI design");
     let mut retries = 0;
     let mut options = false;
+    let (mut difficulty, mut volume) = (1, 0.6);
     loop {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
@@ -41,6 +42,9 @@ async fn main() {
                 if ui.ui_named_button("options").is_clicked() {
                     options = !options;
                 }
+                // Only what to draw: tabs or radios, a knob or a slider... is in the catalog ("Named widget" / "Look").
+                ui.ui_named("difficulty").ui_choice(&mut difficulty, &[(0, "Easy"), (1, "Normal"), (2, "Hard")]);
+                ui.ui_named("volume").ui_number(&mut volume, 0.0..=1.);
                 ui.ui_named_text_value("status", ui_format!("Retries: {retries} | Options: {options}"));
                 ui.ui_named_panel("best_players", |ui| {
                     ui.ui_named_text("scores_title");

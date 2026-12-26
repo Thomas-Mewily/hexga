@@ -33,9 +33,14 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
   `UiProgressBar`, `UiSeparator`, `UiList`, `UiScrollList` (only the visible elements are made: a million is fine), `UiArea`
   (resizable), `UiWindow` (a popup that can be moved and closed). `UiAreaPressable` and `UiAreaToggle` are the invisible parts
   that read the input. `ui_enable(false, element)` keeps the space of an element without drawing it. Each one gives a `UiOutput`.
-  Few types, with long parameters: the look of a toggle (`UiToggleLook`: a box, a button, a tab, a chip) makes a segmented
-  control or tabs of radios, a password is a `UiTextInput`, a list can be dragged to swap its elements or shown by pages, a
+  Few types, with long parameters: a password is a `UiTextInput`, a list can be dragged to swap its elements or shown by pages, a
   progress is a bar, a ring, a pie or a cooldown.
+  - Concepts: the code says what to draw, a **look** says how. `UiChoice` (`ui_choice`: pick one or several values: radios, tabs,
+    chips, a combo box...), `UiSections` (`ui_sections`: contents with a name: collapsing headers, tabs, a list on the left, a
+    carousel...), `UiCheckbox` (a box, a switch, a button, an icon...), `UiNumber` (`ui_number`: a field, a slider, a knob,
+    stars), `UiActions` (`ui_actions`: buttons, a list, a menu bar, a `...` button, a radial menu), `UiFloating`
+    (`ui_floating`: a window, a popup, a side panel...), `UiCollection` (a table, rows, cards). The look is the one of the element
+    (`ui_set_look`, or a file: see `examples/data_driven`), else of the code (`with_look`), else of the style (`UiStyle::look`).
   - Inputs: `UiTextInput` (a line, a password, a search, several lines, some code), `UiNumberInput` (dragged or typed, a spin
     box), `UiSlider` (one or two thumbs, by steps, vertical), `UiComboBox`, `UiColorButton` and `UiColorPicker`, `UiDatePicker`
     and `UiCalendar`, `UiKeyBinding`, `ui_rating`, `UiVirtualKeyboard`, `UiVirtualJoystick`.
@@ -68,6 +73,7 @@ panel.ui_add(UiProgressBar::new(0.7));
 
 See the examples: `widgets`, `scroll` (a million elements), `scroll_event_handler` (the same, the app being a struct) and `glass_theme` (a theme of frosted glass):
 `cargo run -p hexga_ui --example widgets`. Each group of elements has its own small example:
+- concepts and their looks: `looks`;
 - inputs: `text_input`, `numbers`, `pickers`, `toggles`;
 - containers: `tabs`, `collapsing`, `accordion`, `navigation`, `carousel`, `lists`, `layouts`, `masonry`, `bars`;
 - over the rest: `menus`, `popups`, `drag_and_drop`;

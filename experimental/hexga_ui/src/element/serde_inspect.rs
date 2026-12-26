@@ -209,7 +209,7 @@ impl UiSerdeEditor {
             }
         };
         let mut format = self.format;
-        ui.ui_radios(&mut format, &UiSerdeFormat::ALL.map(|format| (format, format.name())), UiToggleLook::Button);
+        ui.ui_radios(&mut format, &UiSerdeFormat::ALL.map(|format| (format, format.name())), UiChoiceLook::Button);
         if format != self.format {
             self.format = format;
             self.reset();

@@ -117,7 +117,7 @@ fn showcase(ui: &mut Draw, values: &mut Values) {
     for (value, name) in DIFFICULTIES {
         ui.ui_radio(&mut values.difficulty, value, name);
     }
-    ui.ui_radios(&mut values.difficulty, &DIFFICULTIES, UiToggleLook::Button);
+    ui.ui_radios(&mut values.difficulty, &DIFFICULTIES, UiChoiceLook::Button);
     ui.ui_property("Volume").ui_slider(&mut values.volume, 0. ..=1.);
     ui.ui_progress_bar(values.volume);
     ui.ui_property("Name").ui_text_input(&mut values.name);

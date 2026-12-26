@@ -43,7 +43,7 @@ async fn main() {
                 italic = row.ui_add(UiCheckbox::new(italic).with_text("Italic").with_look(UiToggleLook::Button)).value.checked;
             }
             left.ui_title("Segmented control");
-            left.ui_radios(&mut view, &[(View::List, "List"), (View::Grid, "Grid"), (View::Map, "Map")], UiToggleLook::Button);
+            left.ui_radios(&mut view, &[(View::List, "List"), (View::Grid, "Grid"), (View::Map, "Map")], UiChoiceLook::Button);
             left.ui_title("Chips");
             let mut chips = left.ui_flow(UiVec::new(UiFloat::ZERO, m(0.1)), UiFlow::WRAP);
             for (tag, name) in tags.iter_mut().zip(names) {

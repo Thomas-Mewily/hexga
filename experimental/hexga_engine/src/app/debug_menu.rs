@@ -275,7 +275,7 @@ impl DebugMenuState {
             return true;
         }
         match event {
-            AppEventAction::Action(ActionEvent::DebugMenu | ActionEvent::Screenshot) | AppEventAction::Window(WindowEvent::ToggleFullScreen) | AppEventAction::Profiler(_)
+            AppEventAction::Action(ActionEvent::DebugMenu | ActionEvent::DebugMenuStyle | ActionEvent::Screenshot) | AppEventAction::Window(WindowEvent::ToggleFullScreen) | AppEventAction::Profiler(_)
                 if self.swallow_actions =>
             {
                 true
@@ -283,6 +283,14 @@ impl DebugMenuState {
             AppEventAction::Action(ActionEvent::DebugMenu) => {
                 if self.param.enabled {
                     self.param.open = !self.param.open;
+                }
+                false
+            }
+            AppEventAction::Action(ActionEvent::DebugMenuStyle) => {
+                if self.param.enabled {
+                    // Closed: opened with the default style, to be sure to read it.
+                    self.param.app_style = self.param.open && !self.param.app_style;
+                    self.param.open = true;
                 }
                 false
             }
@@ -318,13 +326,12 @@ impl DebugMenuState {
         if let Some(toast) = self.toast.take() {
             Draw.ui_toast(toast);
         }
-        // A stable editor: changing the app's fonts, slices or runtime painter
-        // must never hide the controls needed to fix its design.
-        let compact = UiStyle::DEFAULT.scaled(COMPACT);
+        // Like the app, to see its design everywhere. Or the default one: a broken design must not hide what fixes it.
+        let (style, theme) = if self.param.app_style { app_design() } else { Default::default() };
+        let mut painter = Draw;
+        let painter = (!self.param.app_style).then(|| painter.ui_scope_dynamic_theme(None));
         let mut draw = Draw;
-        let mut dynamic = draw.ui_scope_dynamic_theme(None);
-        let mut theme = dynamic.ui_scope_theme(UiDrawTheme::default());
-        let mut scope = theme.ui_scope_style(compact);
+        let mut scope = draw.ui_scope_style_theme(style.scaled(COMPACT), theme);
         let ui = &mut *scope;
 
         if menu {
@@ -348,8 +355,7 @@ impl DebugMenuState {
         }
 
         drop(scope);
-        drop(theme);
-        drop(dynamic);
+        drop(painter);
         Draw.with_ui(|ui| ui.layout.containers = containers);
         drop(focus);
         Draw.set_draw_param(param).set_color(color).set_color_mix(mix).set_render_state(render_state);
@@ -360,31 +366,47 @@ impl DebugMenuState {
         let window = UiWindow::new(UiText::title("Debug / tools")).with_align(UiAlign::TOP_RIGHT).with_size(UiVec::new(UiFloat::window_min(0.65), UiFloat::window_min(0.94)));
         let mut open = true;
         if let Some(mut window) = ui.ui_id("hexga_debug_menu").ui_window(&window, &mut open) {
-            let mut area = window.ui_scroll_area(UiVec::ZERO);
-            area.ui_add(UiText::caption(ui_format!("{}: open or close it", shortcut_text(AppShortcut::current().debug_menu))));
-            area.ui_checkbox(&mut self.param.button, "Show Debug button when closed");
-            if area.ui_button("Collapse all sections").is_clicked() {
-                self.param.panels = DebugPanelFlags::EMPTY;
+            let shortcut = AppShortcut::current().debug_menu;
+            match style_shortcut(shortcut) {
+                Some(style) => window.ui_add(UiText::caption(ui_format!("{}: open or close it, {}: style of the app or default one", shortcut_text(shortcut), shortcut_text(Some(style))))),
+                None => window.ui_add(UiText::caption(ui_format!("{}: open or close it", shortcut_text(shortcut)))),
+            };
+            {
+                let mut row = button_row(&mut window);
+                row.ui_checkbox(&mut self.param.app_style, "Style of the app");
+                row.ui_checkbox(&mut self.param.button, "Button when closed");
             }
-            let mut category = "";
-            for panel in DebugPanel::ALL {
-                if category != panel.category() {
-                    category = panel.category();
-                    area.ui_separator();
-                    area.ui_title(category);
-                }
-                let pinned = self.param.pinned.contains(panel);
-                let mut shown = self.param.panels.contains(panel);
-                let suffix = if pinned { " (pinned)" } else { "" };
-                if let Some(mut content) = area.ui_id(panel.name()).ui_collapsing(ui_format!("{}{suffix}", panel.name()), &mut shown) {
-                    let mut pinned = pinned;
-                    if content.ui_checkbox(&mut pinned, "Keep visible when menu closes").value {
-                        self.param.pinned.set(panel, pinned);
-                    }
-                    self.panel(&mut content, panel);
-                }
-                self.param.panels.set(panel, shown);
+            {
+                let looks: [_; UiSectionsLook::ALL.len()] = std::array::from_fn(|i| (UiSectionsLook::ALL[i], UiSectionsLook::ALL[i].name()));
+                let mut row = window.ui_property("Sections");
+                UiChoice::new(&looks).with_look(UiChoiceLook::Combo).show(&mut *row, &mut self.param.look);
             }
+            window.ui_separator();
+            let panels = DebugPanel::ALL.map(|panel| (panel, panel.name()));
+            // The categories, before their first panel.
+            let mut groups = panels.map(|_| (0, ""));
+            let mut count = 0;
+            for (index, (panel, _)) in panels.iter().enumerate() {
+                if count == 0 || groups[count - 1].1 != panel.category() {
+                    groups[count] = (index, panel.category());
+                    count += 1;
+                }
+            }
+            let sections = UiSections::new(&panels).with_groups(&groups[..count]).with_look(self.param.look).with_actions(1).with_scroll(true);
+            let mut open = self.param.panels;
+            #[cfg(feature = "serde")]
+            let mut window = window.ui_named("debug_menu_sections");
+            sections.show_with(&mut *window, &mut open, |ui, panel, part| match part {
+                UiSectionPart::Content => self.panel(ui, *panel),
+                UiSectionPart::Actions => {
+                    let pinned = self.param.pinned.contains(*panel);
+                    ui.ui_set_margin_coef(0.).ui_set_next_size(UiVec::ZERO);
+                    let pin = ui.ui_add(UiCheckbox::new(pinned).with_label(UiIcon::PIN.with_on(pinned)).with_look(UiToggleLook::Icon));
+                    ui.ui_tooltip(pin.id, if pinned { "Unpin it" } else { "Pin it: shown when the menu is closed" });
+                    self.param.pinned.set(*panel, pin.value.checked);
+                }
+            });
+            self.param.panels = open;
         }
         if !open {
             self.param.open = false;
@@ -514,7 +536,7 @@ impl DebugMenuState {
         let selected = self.asset_selected.as_ref().and_then(|(type_name, path)| order.iter().position(|&i| assets[i].0.type_name == *type_name && assets[i].0.path == *path));
         // Up to 10 rows, then it scrolls.
         let rows = Ord::min(Ord::max(assets.len(), 1), 10);
-        let table = UiTable::new(&["Type", "File", "Size", "Loaded", "Refs"], assets.len())
+        let table = UiCollection::new(&["Type", "File", "Size", "Loaded", "Refs"], assets.len())
             .with_widths(&[1., 1.6, 0.9, 0.9, 0.6])
             .with_selected(selected)
             .with_size(UiVec::new(UiFloat::ZERO, ui.ui_style().list.item * (rows + 1) as float));
@@ -549,27 +571,20 @@ impl DebugMenuState {
             Some(path) => ui.ui_add(UiText::caption(ui_format!("{}", path.display()))),
             None => ui.ui_add(UiText::caption("Double click: open it")),
         };
-        let mut row = button_row(ui);
-        row.ui_set_next_size(UiVec::new(m(0.05), UiFloat::ZERO));
-        if row.ui_button("Open").is_clicked()
-            && let Some(path) = &selected
-        {
-            self.toast = native_result(Native.open(path), "open", path);
-        }
-        row.ui_set_next_size(UiVec::new(m(0.1), UiFloat::ZERO));
-        if row.ui_button("Show in its folder").is_clicked()
-            && let Some(path) = &selected
-        {
-            self.toast = native_result(Native.reveal(path), "show", path);
-        }
-        row.ui_set_next_size(UiVec::new(m(0.06), UiFloat::ZERO));
-        if row.ui_button("Reload").is_clicked() {
-            use hexga::asset::HotReload;
-            self.toast = Some(match Assets.try_hot_reload() {
-                Ok(()) => "The assets are reloaded".to_owned(),
-                Err(errors) => format!("{} assets can't be reloaded", errors.len()),
-            });
-            self.assets_read = None;
+        let of_file = |label| UiMenuItem::new(label).with_enabled(selected.is_some());
+        let actions = [of_file("Open"), of_file("Show in its folder"), UiMenuItem::new("Reload")];
+        match (ui.ui_actions(&actions).map(|action| action.label), &selected) {
+            (Some("Open"), Some(path)) => self.toast = native_result(Native.open(path), "open", path),
+            (Some("Show in its folder"), Some(path)) => self.toast = native_result(Native.reveal(path), "show", path),
+            (Some("Reload"), _) => {
+                use hexga::asset::HotReload;
+                self.toast = Some(match Assets.try_hot_reload() {
+                    Ok(()) => "The assets are reloaded".to_owned(),
+                    Err(errors) => format!("{} assets can't be reloaded", errors.len()),
+                });
+                self.assets_read = None;
+            }
+            _ => {}
         }
     }
 
@@ -625,6 +640,21 @@ impl DebugMenuState {
             self.toast = native_result(Native.open(Path::run_dir()), "open", Path::run_dir());
         }
     }
+}
+
+/// The style and the theme of the app: the ones of its [`UiDesign`], else of the ui.
+fn app_design() -> (UiStyle, UiDrawTheme) {
+    #[cfg(feature = "serde")]
+    if let Some(document) = UiDesign.document() {
+        let theme = &document.themes[document.catalog.default_theme];
+        return (theme.style.clone(), theme.theme.clone());
+    }
+    ((*Draw.ui_style()).clone(), (*Draw.ui_theme()).clone())
+}
+
+/// The shortcut that changes the style of the menu: the one of the menu, with `Shift`. `None` when it already has it.
+fn style_shortcut(menu: Option<KeyShortcut>) -> Option<KeyShortcut> {
+    menu.filter(|menu| !menu.modifiers.is_shift()).map(|menu| KeyShortcut { modifiers: menu.modifiers | KeyModifiersFlags::Shift, ..menu })
 }
 
 /// The frames per second, the updates per second, and the time of a frame.
@@ -924,5 +954,23 @@ mod tests {
         assert!(state.param.open);
         assert!(!state.event(&AppEventAction::Action(ActionEvent::Screenshot), &mut shortcut));
         assert_eq!(state.screenshot, ScreenshotState::Asked);
+    }
+
+    #[test]
+    fn shift_and_its_shortcut_change_its_style() {
+        let mut state = DebugMenuState { param: DebugMenuParam::DEBUG, ..DebugMenuState::NEW };
+        let mut shortcut = AppShortcut::default();
+        let style = AppEventAction::Action(ActionEvent::DebugMenuStyle);
+        // Closed: opened, readable.
+        state.event(&style, &mut shortcut);
+        assert!(state.param.open && !state.param.app_style);
+        state.event(&style, &mut shortcut);
+        assert!(state.param.open && state.param.app_style);
+        state.event(&style, &mut shortcut);
+        assert!(state.param.open && !state.param.app_style);
+        // It follows the remapped one.
+        let menu = KeyShortcut { code: KeyCode::F2, modifiers: KeyModifiersFlags::Control };
+        assert_eq!(shortcut_text(style_shortcut(Some(menu))), "Ctrl+Shift+F2");
+        assert_eq!(style_shortcut(Some(KeyShortcut { modifiers: KeyModifiersFlags::Shift, ..menu })), None);
     }
 }
