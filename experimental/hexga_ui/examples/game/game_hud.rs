@@ -74,7 +74,7 @@ async fn main() {
                 clip.ui_fill(&Rect2::new(bar.pos, vec2(bar.size.x * health, bar.size.y)), Color::rgba(0.85, 0.2, 0.2, 1.));
                 floating.retain(|(_, _, since)| time - since < 1.2);
                 for (pos, text, since) in &floating {
-                    clip.ui_floating_text(*pos, text.as_str(), time - since, 1.2);
+                    clip.ui_floating_text(*pos, text.as_str(), Duration::from_secs(time - since), Duration::from_secs(1.2));
                 }
             }
             {

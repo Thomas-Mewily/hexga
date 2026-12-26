@@ -9,6 +9,17 @@ pub enum UiSectionPart {
     Content,
 }
 
+/// The names of the sections, for the dots of a carousel.
+struct UiSectionNames<'a, T, L>(&'a [(T, L)]);
+impl<T, L: std::fmt::Display> UiPages for UiSectionNames<'_, T, L> {
+    fn pages(&self) -> usize {
+        self.0.len()
+    }
+    fn write_page(&self, page: usize, writer: &mut UiWriter<'_>) -> std::fmt::Result {
+        write!(writer, "{}", self.0[page].1)
+    }
+}
+
 /// Contents with a name, some of them open. The code says which ones exist and what they contain, the type of the state how many
 /// can be open ([`UiPick`]). A [`UiSectionsLook`] says how they are shown: collapsing headers, tabs, a list on the left...
 ///
@@ -250,7 +261,7 @@ impl<T, L: std::fmt::Display> UiSections<'_, T, L> {
         let height = ui.with_ui(|ui| ui.memory.sizes.get(&height_id).map(|size| size.y)).unwrap_or(button * 3.);
         // At least as high as its arrows, and its dots at the bottom.
         let size = UiVec::new(UiFloat::ZERO, UiFloat::value(height.max(button) + button * 0.6));
-        let mut scope = carousel(ui, size, &mut page, self.sections.len());
+        let mut scope = carousel(ui, size, &mut page, &UiSectionNames(self.sections));
         let (value, _) = &self.sections[page];
         // As high as this page, from the next frame.
         let current = scope.ui_current();

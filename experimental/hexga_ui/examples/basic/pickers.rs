@@ -1,6 +1,6 @@
 //! The pickers of `hexga_ui`: a combo box, a color, a date, a key binding and a rating.
 //!
-//! - Click the color or the date to choose another one.
+//! - Click the color or the date to choose another one. The date can be typed too (`2027-01-31`, `2027/1/31` or `20270131`), then `Enter`.
 //! - Click the key binding, then press a key (or a button of the mouse): it takes it. `Escape` cancels.
 //!
 //! Run with `cargo run -p hexga_ui --example pickers`

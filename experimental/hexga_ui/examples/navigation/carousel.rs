@@ -1,6 +1,7 @@
 //! A carousel in `hexga_ui`: pages, one at a time.
 //!
-//! - Swipe the carousel, or click one of its arrows.
+//! - Swipe the carousel, or click one of its sides (at any height) or a dot: the name of its page shows over it.
+//! - Once it is clicked, or with `Tab`: left and right, with the arrows, `WASD` or a gamepad.
 //! - Choose how a page goes to the next one: at once, by sliding or by fading, with an easing and a duration.
 //!
 //! Run with `cargo run -p hexga_ui --example carousel`
@@ -19,7 +20,7 @@ async fn main() {
     CurrentWindow.set_title("hexga_ui: carousel".to_string());
     let m = UiFloat::monitor_min;
     let colors = [Color::rgba(0.25, 0.47, 0.85, 1.), Color::rgba(0.85, 0.35, 0.4, 1.), Color::rgba(0.3, 0.7, 0.45, 1.)];
-    let titles = ["Swipe, or click an arrow", "A page", "The last page"];
+    let titles = ["The first page", "A page", "The last page"];
 
     let transitions = [Transition::Instant, Transition::Slide, Transition::Fade];
     let transition_names = ["Instant", "Slide", "Fade"];
@@ -40,7 +41,7 @@ async fn main() {
         let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         panel.ui_title("Carousel");
         {
-            let mut pages = panel.ui_carousel(UiVec::new(UiFloat::ZERO, m(0.45)), &mut slide, colors.len());
+            let mut pages = panel.ui_carousel(UiVec::new(UiFloat::ZERO, m(0.45)), &mut slide, &titles);
             let position = |from: float, to: usize, since: float| match transitions[transition] {
                 Transition::Instant => to as float,
                 _ => from.ease(to as float, (time - since) / duration, easings[easing]),

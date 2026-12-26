@@ -543,8 +543,9 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         });
         self
     }
-    /// The focus moves in `direction` (in pixels, `y` going down) at the next frame, as with the arrows.
-    fn ui_navigate(&mut self, direction: Vec2) -> &mut Self {
+    /// Goes in `direction` at the next frame, as with its key ([`UiNavigation::directions`]): the focus moves, or the focused element
+    /// changes (a slider, a carousel...).
+    fn ui_navigate(&mut self, direction: UiDirection) -> &mut Self {
         self.with_ui(|ui| ui.memory.navigate_to(direction));
         self
     }
@@ -919,14 +920,17 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_stepper<T: std::fmt::Display>(&mut self, steps: &[T], current: usize) -> UiOutput<Option<usize>> {
         stepper(self, steps, current)
     }
-    /// Pages shown one at a time, in the next space of this size: arrows on the sides and a swipe change `page`, dots show it.
-    /// The content of the page goes in the scope: `match page { ... }`.
-    fn ui_carousel(&mut self, size: UiVec, page: &mut usize, pages: usize) -> UiScope<'_, Self> {
-        carousel(self, size, page, pages)
+    /// Pages shown one at a time, in the next space of this size: `pages` is their number, or their names (`&["Shop", "Map"]`),
+    /// shown over their dots. The content of the page goes in the scope: `match page { ... }`.
+    ///
+    /// `page` is changed by a click on a side (at any height), on a dot, by a swipe, and when it is focused (a click focuses it) by
+    /// the directions left and right: the keys of [`UiNavigation::directions`], or a gamepad.
+    fn ui_carousel(&mut self, size: UiVec, page: &mut usize, pages: impl UiPages) -> UiScope<'_, Self> {
+        carousel(self, size, page, &pages)
     }
-    /// A text at `pos` (in the world) that rises and fades out during `duration` seconds, `age` seconds after it appeared:
-    /// damage, points. Keep its age.
-    fn ui_floating_text<T: UiFormat>(&mut self, pos: Vec2, text: T, age: float, duration: float) -> &mut Self {
+    /// A text at `pos` (in the world) that rises and fades out during `duration`, `age` after it appeared: damage, points. Keep
+    /// its age.
+    fn ui_floating_text<T: UiFormat>(&mut self, pos: Vec2, text: T, age: Duration, duration: Duration) -> &mut Self {
         floating_text(self, pos, text, age, duration);
         self
     }
@@ -1091,7 +1095,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     fn ui_popup(&mut self, source: Rect2, open: &mut bool) -> Option<UiScope<'_, Self>> {
         UiPopup::new(source).show(self, open)
     }
-    /// A [`UiDatePicker`] that changes `date` with a calendar in a popup. Gives `true` when it changed.
+    /// A [`UiDatePicker`] that changes `date` with a calendar in a popup, or typed. Gives `true` when it changed.
     fn ui_date(&mut self, date: &mut Date) -> UiOutput<bool> {
         let output = self.ui_add(UiDatePicker::new(*date));
         *date = output.value.date;

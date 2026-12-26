@@ -35,7 +35,7 @@ pub struct UiTextChange {
     /// A text to put in the clipboard (copied or cut).
     pub copied: Option<String>,
     /// The arrows up and down of a text on one line: the focus moves.
-    pub navigate: Option<Vec2>,
+    pub navigate: Option<UiDirection>,
 }
 
 /// The editing of the focused text ([`UiTextInput`]): its cursor and its selection (in bytes, always on the boundary of a
@@ -255,7 +255,7 @@ impl UiTextEdit {
                     self.set_cursor(at, select);
                 }
                 KeyCode::Up | KeyCode::Down if !rules.multiline => {
-                    change.navigate = Some(if key.code == KeyCode::Up { vec2(0., -1.) } else { vec2(0., 1.) });
+                    change.navigate = Some(if key.code == KeyCode::Up { UiDirection::Up } else { UiDirection::Down });
                 }
                 KeyCode::Up | KeyCode::Down => {
                     // The same column (in chars) on the line above or below.
@@ -319,7 +319,7 @@ mod tests {
         UiKeyPress::text(text)
     }
     fn key(code: KeyCode, modifiers: KeyModifiersFlags) -> UiKeyPress {
-        UiKeyPress { code, modifiers, text: None }
+        UiKeyPress { modifiers, ..UiKeyPress::key(code) }
     }
 
     #[test]

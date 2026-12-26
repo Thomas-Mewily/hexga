@@ -134,19 +134,21 @@ impl UiListNav {
         let level = UiOverlayItem::siblings(items, &self.current);
         let index = self.current.last().copied();
         let item = index.and_then(|index| level.get(index)).filter(|item| item.enabled && item.matches(self.text()));
-        let to = match key.code {
-            KeyCode::Up => UiOverlayItem::next(level, self.text(), index, true),
-            KeyCode::Down => UiOverlayItem::next(level, self.text(), index, false),
-            KeyCode::Home => UiOverlayItem::next(level, self.text(), None, false),
-            KeyCode::End => UiOverlayItem::next(level, self.text(), None, true),
-            KeyCode::Left => {
+        // In a list that can be searched, a letter is typed.
+        let direction = key.direction.filter(|_| self.search.is_none() || key.text.is_none());
+        let to = match (direction, key.code) {
+            (Some(UiDirection::Up), _) => UiOverlayItem::next(level, self.text(), index, true),
+            (Some(UiDirection::Down), _) => UiOverlayItem::next(level, self.text(), index, false),
+            (_, KeyCode::Home) => UiOverlayItem::next(level, self.text(), None, false),
+            (_, KeyCode::End) => UiOverlayItem::next(level, self.text(), None, true),
+            (Some(UiDirection::Left), _) => {
                 if self.current.len() > 1 {
                     self.current.pop();
                     open.truncate(self.current.len() - 1);
                 }
                 return None;
             }
-            KeyCode::Right | KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space if key.code != KeyCode::Space || self.text().is_empty() => {
+            (Some(UiDirection::Right), _) | (_, KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space) if key.code != KeyCode::Space || self.text().is_empty() => {
                 let item = item?;
                 if !item.children.is_empty() {
                     let first = UiOverlayItem::next(&item.children, "", None, false);
@@ -154,7 +156,7 @@ impl UiListNav {
                     self.current.extend(first);
                     return None;
                 }
-                return (key.code != KeyCode::Right).then(|| self.current.clone());
+                return direction.is_none().then(|| self.current.clone());
             }
             _ => {
                 let search = self.search.as_mut()?;
@@ -501,17 +503,23 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
         }
         UiOverlayKind::Date { date } => {
             let side = ui.ui_world(&style.list.item) * 8.6;
-            let size = vec2(side * 1.05 + padding.x * 2., side + padding.y * 2.);
+            let size = vec2(side * 1.05 + padding.x * 2., side + UiCalendar::field_height(ui) + padding.y * 2.);
             let rect = place(size);
             rects.push(rect);
             ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
             let mut inside = ui.ui_push_container(UiContainer::new(owner.child_hint(UiID::hash_hint("date")), rect.crop_margin_intersect(padding), UiAxis::Y, false, ui_screen(viewport)));
             inside.ui_set_next_size(UiVec::ZERO);
-            let output = inside.ui_add(UiCalendar::new(*date));
-            if output.value.changed {
-                *date = output.value.date;
-                overlay.result = Some(UiOverlayResult::Date(output.value.date));
-                overlay.closed = output.value.picked;
+            // Just opened: the date can be typed at once.
+            let opened = overlay.frame == inside.with_ui(|ui| ui.memory.frame);
+            let picked = UiCalendar::new(*date).show(&mut *inside, opened).value;
+            if picked.changed || picked.picked {
+                *date = picked.date;
+                overlay.result = Some(UiOverlayResult::Date(picked.date));
+                overlay.closed = picked.picked;
+            }
+            // Typed: the focus goes back to its button.
+            if picked.picked && inside.ui_focus().is_some() {
+                inside.ui_set_focus(Some(owner));
             }
         }
     }
@@ -670,22 +678,23 @@ mod tests {
     #[test]
     fn the_arrows_move_in_a_menu() {
         let (items, mut nav, mut open) = (items(), UiListNav::default(), Vec::new());
-        let mut press = |nav: &mut UiListNav, code| nav.key(&UiKeyPress::key(code), &items, None, &mut open);
-        press(&mut nav, KeyCode::Down);
+        let mut press = |nav: &mut UiListNav, key: UiKeyPress| nav.key(&key, &items, None, &mut open);
+        let (up, down) = (UiKeyPress::direction(UiDirection::Up), UiKeyPress::direction(UiDirection::Down));
+        press(&mut nav, down.clone());
         assert_eq!(nav.current, [0]);
-        // Over the separator and the disabled item.
-        press(&mut nav, KeyCode::Down);
+        // Over the separator and the disabled item. A menu isn't searched: a letter is a direction too.
+        press(&mut nav, UiKeyPress { text: Some("s".into()), ..down.clone() });
         assert_eq!(nav.current, [3]);
-        press(&mut nav, KeyCode::Right);
-        press(&mut nav, KeyCode::Down);
+        press(&mut nav, UiKeyPress::direction(UiDirection::Right));
+        press(&mut nav, down.clone());
         assert_eq!(nav.current, [3, 1]);
-        assert_eq!(press(&mut nav, KeyCode::Enter), Some(vec![3, 1]));
-        press(&mut nav, KeyCode::Left);
+        assert_eq!(press(&mut nav, UiKeyPress::key(KeyCode::Enter)), Some(vec![3, 1]));
+        press(&mut nav, UiKeyPress::direction(UiDirection::Left));
         assert_eq!(nav.current, [3]);
-        press(&mut nav, KeyCode::End);
-        press(&mut nav, KeyCode::Down);
+        press(&mut nav, UiKeyPress::key(KeyCode::End));
+        press(&mut nav, down);
         assert_eq!(nav.current, [0]);
-        press(&mut nav, KeyCode::Up);
+        press(&mut nav, up);
         assert_eq!(nav.current, [4]);
         assert!(open.is_empty());
         // A menu isn't searched.

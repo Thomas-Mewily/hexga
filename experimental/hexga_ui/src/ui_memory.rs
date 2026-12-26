@@ -43,6 +43,8 @@ pub struct UiInput {
     pub back: bool,
     /// Goes forward in a history: the button `Forward` of the mouse, `Alt + Right`, or the key `BrowserForward`.
     pub forward: bool,
+    /// A direction for the focused element, that takes it instead of moving the focus (see [`UiSense::horizontal`]).
+    pub direction: Option<UiDirection>,
     /// The left stick of the gamepads, from `-1` to `1` (`y` going down, as the pixels): ex: to choose in a [`UiRadialMenu`].
     pub stick: Vec2,
 }
@@ -58,6 +60,39 @@ enum UiTextShortcut {
     SelectAll,
 }
 
+/// Where to go without the mouse, whatever asks it: the keys of [`UiNavigation::directions`], the d-pad or the stick of a gamepad.
+/// It moves the focus, or changes the focused element (a slider, a carousel...: [`UiInteraction::direction`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum UiDirection {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+impl UiDirection {
+    /// Left or right.
+    pub const fn is_horizontal(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
+    }
+    /// One pixel in this direction (`y` going down).
+    pub const fn to_vec2(self) -> Vec2 {
+        match self {
+            Self::Up => vec2(0., -1.),
+            Self::Down => vec2(0., 1.),
+            Self::Left => vec2(-1., 0.),
+            Self::Right => vec2(1., 0.),
+        }
+    }
+    /// How it changes a value: `1` to the right and up, `-1` to the left and down.
+    pub const fn sign(self) -> float {
+        match self {
+            Self::Right | Self::Up => 1.,
+            Self::Left | Self::Down => -1.,
+        }
+    }
+}
+
 /// A key pressed in a frame (or repeated while held), as a focused text reads it: [`UiMemory::keys`]. A text pasted, or typed
 /// on a [`UiVirtualKeyboard`], is a key with a [`Self::text`] and the code [`KeyCode::Unknow`].
 #[derive(Clone, Debug, PartialEq)]
@@ -66,15 +101,22 @@ pub struct UiKeyPress {
     pub modifiers: KeyModifiersFlags,
     /// What it types.
     pub text: Option<KeyText>,
+    /// The direction of this key ([`UiNavigation::directions`]). A letter has one too (`W`): where a text is typed, only a key
+    /// without a [`Self::text`] is a direction.
+    pub direction: Option<UiDirection>,
 }
 impl UiKeyPress {
     /// A text to type, without a key: pasted, or from a [`UiVirtualKeyboard`].
     pub fn text(text: impl Into<KeyText>) -> Self {
-        Self { code: KeyCode::Unknow(KeyCodeNative::Unknow), modifiers: KeyModifiersFlags::EMPTY, text: Some(text.into()) }
+        Self { code: KeyCode::Unknow(KeyCodeNative::Unknow), modifiers: KeyModifiersFlags::EMPTY, text: Some(text.into()), direction: None }
     }
     /// A key, without a text: ex: [`KeyCode::Backspace`].
     pub const fn key(code: KeyCode) -> Self {
-        Self { code, modifiers: KeyModifiersFlags::EMPTY, text: None }
+        Self { code, modifiers: KeyModifiersFlags::EMPTY, text: None, direction: None }
+    }
+    /// A direction, without a key: from a gamepad.
+    pub fn direction(direction: UiDirection) -> Self {
+        Self { direction: Some(direction), ..Self::key(KeyCode::Unknow(KeyCodeNative::Unknow)) }
     }
 }
 
@@ -120,13 +162,24 @@ pub enum UiCursor {
     NeswResize,
 }
 
-/// How the focus moves without the mouse: with `Tab`, the arrows and a gamepad. The field [`UiMemory::navigation`].
+/// How to use the ui without the mouse: with `Tab`, the keys of the directions and a gamepad. The field
+/// [`UiMemory::navigation`].
+///
+/// The elements only read a [`UiDirection`], never a key:
+///
+/// ```ignore
+/// // Only the arrows, and not `WASD`.
+/// ui.with_ui(|ui| ui.memory.navigation.directions = DpadActions::arrows());
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(default))]
 pub struct UiNavigation {
-    /// `Tab` goes to the next element (`Shift + Tab` to the previous one), and the arrows move the focus once an element is
-    /// focused. `Enter` and `Space` click it.
+    /// `Tab` goes to the next element (`Shift + Tab` to the previous one), and [`Self::directions`] move the focus once an element
+    /// is focused. `Enter` and `Space` click it.
     pub keyboard: bool,
+    /// The keys of the directions: by default the arrows and `WASD` (by their place: `ZQSD` on an azerty keyboard). Only the keys
+    /// count, not how they are pressed. A key that types a letter still types it in a text.
+    pub directions: DpadActions,
     /// The d-pad and the left stick move the focus (the first one focuses the first element), `South` (A) clicks it, `East` (B)
     /// goes back.
     pub gamepad: bool,
@@ -138,7 +191,24 @@ pub struct UiNavigation {
     pub stick_threshold: float,
 }
 impl UiNavigation {
-    pub const DEFAULT: Self = Self { keyboard: true, gamepad: true, repeat_delay: 0.4, repeat_rate: 0.12, stick_threshold: 0.5 };
+    pub const DEFAULT: Self = {
+        const fn keys(primary: KeyCode, secondary: KeyCode) -> KeyActions {
+            KeyActions { primary: Some(KeyAction::new(primary)), secondary: Some(KeyAction::new(secondary)) }
+        }
+        let directions = DpadActions {
+            up: keys(KeyCode::Up, KeyCode::W),
+            down: keys(KeyCode::Down, KeyCode::S),
+            left: keys(KeyCode::Left, KeyCode::A),
+            right: keys(KeyCode::Right, KeyCode::D),
+        };
+        Self { keyboard: true, directions, gamepad: true, repeat_delay: 0.4, repeat_rate: 0.12, stick_threshold: 0.5 }
+    };
+    /// The direction of the key `code`, in [`Self::directions`].
+    pub fn direction(&self, code: KeyCode) -> Option<UiDirection> {
+        let DpadActions { up, down, left, right } = &self.directions;
+        let keys = [(up, UiDirection::Up), (down, UiDirection::Down), (left, UiDirection::Left), (right, UiDirection::Right)];
+        keys.into_iter().find(|(keys, _)| keys.iter().any(|key| key.button == code)).map(|(_, direction)| direction)
+    }
 }
 impl Default for UiNavigation {
     fn default() -> Self {
@@ -169,10 +239,10 @@ struct UiPointer {
     overlay_keys: Vec<UiKeyPress>,
     /// `Tab` (`1`) and `Shift + Tab` (`-1`).
     tab: i32,
-    /// A direction asked by an arrow, the d-pad or the stick, in pixels (`y` going down).
-    direction: Option<Vec2>,
+    /// A direction asked by a key, the d-pad or the stick.
+    direction: Option<UiDirection>,
     /// The direction held on a gamepad: it repeats.
-    held: Option<Vec2>,
+    held: Option<UiDirection>,
     stick: Vec2,
     activate: bool,
     cancel: bool,
@@ -199,9 +269,14 @@ pub struct UiSense {
     pub keyboard: bool,
     /// A click on it keeps the focus where it is (else a click removes it): the keys of a [`UiVirtualKeyboard`].
     pub keep_focus: bool,
+    /// It takes the directions left and right while it is focused, instead of moving the focus: a slider, a carousel. They are in
+    /// [`UiInteraction::direction`], from the keyboard and the gamepads. A click focuses it.
+    pub horizontal: bool,
+    /// As [`Self::horizontal`], for up and down: a vertical slider.
+    pub vertical: bool,
 }
 impl UiSense {
-    pub const NONE: Self = Self { click: false, scroll: false, focus: false, keyboard: false, keep_focus: false };
+    pub const NONE: Self = Self { click: false, scroll: false, focus: false, keyboard: false, keep_focus: false, horizontal: false, vertical: false };
     /// Something to click: a button. It can be focused.
     pub const CLICK: Self = Self { click: true, focus: true, ..Self::NONE };
     /// The clicks don't go through it, but it can't be focused: a panel, a title bar.
@@ -211,6 +286,12 @@ impl UiSense {
     pub const FIELD: Self = Self { click: true, focus: true, keyboard: true, ..Self::NONE };
     /// A key of a [`UiVirtualKeyboard`]: a click keeps the focus of the text input.
     pub const KEY: Self = Self { click: true, focus: true, keep_focus: true, ..Self::NONE };
+    /// Pages side by side: left and right change the page while it is focused.
+    pub const PAGES: Self = Self { horizontal: true, ..Self::CLICK };
+    /// While it is focused, it takes `direction` instead of moving the focus.
+    pub const fn takes(&self, direction: UiDirection) -> bool {
+        if direction.is_horizontal() { self.horizontal } else { self.vertical }
+    }
 }
 
 /// A part of the ui of a frame, in pixels: the events over it are consumed in the next frame.
@@ -436,6 +517,8 @@ pub struct UiInteraction {
     pub secondary_clicked: bool,
     /// It is the focused element (see [`UiSense::focus`]).
     pub focused: bool,
+    /// Focused, the direction it takes in this frame (see [`UiSense::horizontal`]).
+    pub direction: Option<UiDirection>,
 }
 impl UiInteraction {
     /// Clicked: pressed, then released over it.
@@ -575,6 +658,7 @@ impl UiMemory {
                 redo: false,
                 back: false,
                 forward: false,
+                direction: None,
                 stick: Vec2::ZERO,
             },
             keys: Vec::new(),
@@ -709,6 +793,7 @@ impl UiMemory {
             redo: std::mem::take(&mut pointer.redo),
             back: std::mem::take(&mut pointer.back),
             forward: std::mem::take(&mut pointer.forward),
+            direction: None,
             stick: pointer.stick,
         };
         self.keys = std::mem::take(&mut pointer.keys);
@@ -770,6 +855,12 @@ impl UiMemory {
         self.text_target = None;
     }
 
+    /// A click focused the element `id`, that isn't a text: its focus isn't shown.
+    pub(crate) fn focus_clicked(&mut self, id: UiID) {
+        self.unfocus();
+        self.focus = Some(id);
+    }
+
     /// Moves the focus as the keys and the gamepads asked, among the elements drawn last that can be focused (in the order they
     /// were drawn).
     fn navigate(&mut self) {
@@ -788,16 +879,8 @@ impl UiMemory {
             self.overlay = None;
         }
         if self.is_list_open() {
-            // The arrows of a gamepad.
-            if let Some(direction) = direction {
-                let code = match (direction.x, direction.y) {
-                    (x, _) if x > 0. => KeyCode::Right,
-                    (x, _) if x < 0. => KeyCode::Left,
-                    (_, y) if y > 0. => KeyCode::Down,
-                    _ => KeyCode::Up,
-                };
-                self.pointer.overlay_keys.push(UiKeyPress::key(code));
-            }
+            // The ones of a gamepad.
+            self.pointer.overlay_keys.extend(direction.map(UiKeyPress::direction));
             return;
         }
         let focusables = || self.hits.iter().filter(|hit| hit.sense.focus);
@@ -810,6 +893,12 @@ impl UiMemory {
         if count == 0 {
             return;
         }
+        // The focused element takes it: it doesn't move the focus.
+        if let Some(taken) = direction
+            && current.and_then(|index| focusables().nth(index)).is_some_and(|hit| hit.sense.takes(taken))
+        {
+            self.input.direction = direction.take();
+        }
         let mut next = None;
         if tab != 0 {
             let index = match current {
@@ -819,7 +908,7 @@ impl UiMemory {
             };
             next = focusables().nth(index).map(|hit| hit.id);
         }
-        if let Some(direction) = direction {
+        if let Some(direction) = direction.map(UiDirection::to_vec2) {
             next = match current.and_then(|index| focusables().nth(index)) {
                 None => focusables().next().map(|hit| hit.id),
                 Some(from) => {
@@ -904,6 +993,8 @@ impl UiMemory {
             if sense.keyboard {
                 self.focus = Some(id);
                 self.focus_visible = false;
+            } else if sense.horizontal || sense.vertical {
+                self.focus_clicked(id);
             } else if !sense.keep_focus {
                 self.unfocus();
             }
@@ -931,6 +1022,7 @@ impl UiMemory {
             if self.focus_visible && visible {
                 self.focus_rect = Some(rect);
             }
+            interaction.direction = input.direction.filter(|direction| sense.takes(*direction));
         }
         interaction.focused = focused;
         // The hover follows the hot state.
@@ -947,14 +1039,15 @@ impl UiMemory {
         interaction
     }
 
-    /// Asks the focus to move in `direction` (in pixels, `y` going down) at the next frame: ex: a slider gives the arrows up and
-    /// down to the navigation.
-    pub fn navigate_to(&mut self, direction: Vec2) {
+    /// Asks to go in `direction` at the next frame, as with a key of [`UiNavigation::directions`]: ex: a text on one line gives the
+    /// arrows up and down to the navigation.
+    pub fn navigate_to(&mut self, direction: UiDirection) {
         self.pointer.direction = Some(direction);
     }
     /// Types `key` in the focused text input (or in [`Self::text_target`]) at the next frame: a key of a [`UiVirtualKeyboard`].
     pub fn type_key(&mut self, key: UiKeyPress) {
-        self.pointer.keys.push(key);
+        let direction = key.direction.or(self.navigation.direction(key.code));
+        self.pointer.keys.push(UiKeyPress { direction, ..key });
     }
 
     /// The cursor is over a part of the ui of the frame drawn last that reacts to `sense`.
@@ -1047,6 +1140,7 @@ impl UiMemory {
         self.pointer.modifiers = key.modifiers;
         let down = key.state.is_down();
         let shortcut = key.modifiers.is_control() || key.modifiers.is_super();
+        let direction = self.navigation.direction(key.code);
         if self.is_list_open() && (!shortcut || key.modifiers.is_alt()) {
             // `Enter` held down since it opened the list doesn't choose.
             let choose = matches!(key.code, KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space);
@@ -1054,8 +1148,21 @@ impl UiMemory {
                 match key.code {
                     KeyCode::Escape => self.pointer.cancel = true,
                     KeyCode::Tab => self.pointer.tab += if key.modifiers.is_shift() { -1 } else { 1 },
-                    _ => self.pointer.overlay_keys.push(UiKeyPress { code: key.code, modifiers: key.modifiers, text: key.text.clone() }),
+                    _ => self.pointer.overlay_keys.push(UiKeyPress { code: key.code, modifiers: key.modifiers, text: key.text.clone(), direction }),
                 }
+            }
+            return true;
+        }
+        // The focused element takes directions (a slider, a carousel): not a text, a letter is a direction too.
+        let sense = self.hits.iter().find(|hit| Some(hit.id) == self.focus).map_or(UiSense::NONE, |hit| hit.sense);
+        if let Some(asked) = direction
+            && (sense.horizontal || sense.vertical)
+            && (sense.takes(asked) || self.navigation.keyboard)
+            && !shortcut
+            && !key.modifiers.is_alt()
+        {
+            if down {
+                self.pointer.direction = direction;
             }
             return true;
         }
@@ -1070,7 +1177,7 @@ impl UiMemory {
                         UiTextShortcut::Undo => self.pointer.undo = true,
                         UiTextShortcut::Redo => self.pointer.redo = true,
                         // `A` as the text reads it, wherever it is on the keyboard.
-                        UiTextShortcut::SelectAll => self.pointer.keys.push(UiKeyPress { code: KeyCode::A, modifiers: key.modifiers, text: None }),
+                        UiTextShortcut::SelectAll => self.pointer.keys.push(UiKeyPress { code: KeyCode::A, modifiers: key.modifiers, text: None, direction: None }),
                     }
                 }
                 return true;
@@ -1084,7 +1191,7 @@ impl UiMemory {
                 match key.code {
                     KeyCode::Escape => self.pointer.cancel = true,
                     KeyCode::Tab if self.navigation.keyboard => self.pointer.tab += if key.modifiers.is_shift() { -1 } else { 1 },
-                    _ => self.pointer.keys.push(UiKeyPress { code: key.code, modifiers: key.modifiers, text: key.text.clone() }),
+                    _ => self.pointer.keys.push(UiKeyPress { code: key.code, modifiers: key.modifiers, text: key.text.clone(), direction }),
                 }
             }
             return true;
@@ -1103,13 +1210,6 @@ impl UiMemory {
             return false;
         }
         let focused = self.focus.is_some();
-        let direction = match key.code {
-            KeyCode::Up => Some(vec2(0., -1.)),
-            KeyCode::Down => Some(vec2(0., 1.)),
-            KeyCode::Left => Some(vec2(-1., 0.)),
-            KeyCode::Right => Some(vec2(1., 0.)),
-            _ => None,
-        };
         match key.code {
             KeyCode::Tab if self.is_focusable() => {
                 if down {
@@ -1192,10 +1292,10 @@ impl UiMemory {
                 self.device = UiDevice::Gamepad;
                 let down = button.state.is_down();
                 let direction = match button.button {
-                    GamepadButton::DPadUp => Some(vec2(0., -1.)),
-                    GamepadButton::DPadDown => Some(vec2(0., 1.)),
-                    GamepadButton::DPadLeft => Some(vec2(-1., 0.)),
-                    GamepadButton::DPadRight => Some(vec2(1., 0.)),
+                    GamepadButton::DPadUp => Some(UiDirection::Up),
+                    GamepadButton::DPadDown => Some(UiDirection::Down),
+                    GamepadButton::DPadLeft => Some(UiDirection::Left),
+                    GamepadButton::DPadRight => Some(UiDirection::Right),
                     _ => None,
                 };
                 if let Some(direction) = direction {
@@ -1234,11 +1334,11 @@ impl UiMemory {
                 let threshold = self.navigation.stick_threshold;
                 let stick = pointer.stick;
                 let direction = if stick.x.abs() >= stick.y.abs() {
-                    if stick.x > threshold { Some(vec2(1., 0.)) } else if stick.x < -threshold { Some(vec2(-1., 0.)) } else { None }
+                    if stick.x > threshold { Some(UiDirection::Right) } else if stick.x < -threshold { Some(UiDirection::Left) } else { None }
                 } else if stick.y > threshold {
-                    Some(vec2(0., 1.))
+                    Some(UiDirection::Down)
                 } else if stick.y < -threshold {
-                    Some(vec2(0., -1.))
+                    Some(UiDirection::Up)
                 } else {
                     None
                 };
@@ -1418,6 +1518,77 @@ mod tests {
         assert!(!memory.consumes(&key_down(KeyCode::A, "q", control)));
         memory.begin_frame(0.);
         assert!(memory.input.copy && memory.input.undo && !memory.input.cut);
+    }
+
+    /// Two buttons side by side, then an element that reacts to `sense` under them.
+    fn draw_three(memory: &mut UiMemory, time: float, sense: UiSense) -> UiInteraction {
+        memory.begin_frame(time);
+        memory.interact(UiID(1), rect2(0., 0., 20., 20.), UiSense::CLICK, 0.);
+        memory.interact(UiID(2), rect2(40., 0., 20., 20.), UiSense::CLICK, 0.);
+        memory.interact(UiID(3), rect2(0., 40., 20., 20.), sense, 0.)
+    }
+    fn press(memory: &mut UiMemory, code: KeyCode) -> bool {
+        memory.consumes(&key_down(code, "", KeyModifiersFlags::EMPTY))
+    }
+
+    #[test]
+    fn the_keys_of_the_directions_move_the_focus() {
+        let mut memory = UiMemory::new();
+        draw_three(&mut memory, 0., UiSense::CLICK);
+        // Nothing is focused: for the app.
+        assert!(!press(&mut memory, KeyCode::D));
+        memory.focus = Some(UiID(1));
+        for (time, (code, focus)) in [(KeyCode::Right, 2), (KeyCode::A, 1), (KeyCode::S, 3), (KeyCode::Up, 1), (KeyCode::D, 2)].into_iter().enumerate() {
+            assert!(press(&mut memory, code));
+            draw_three(&mut memory, time as float, UiSense::CLICK);
+            assert_eq!(memory.focus, Some(UiID(focus)), "{code:?}");
+        }
+        // Other keys.
+        memory.navigation.directions = DpadActions::arrows();
+        assert!(!press(&mut memory, KeyCode::A));
+        assert!(press(&mut memory, KeyCode::Left));
+    }
+
+    #[test]
+    fn a_focused_element_takes_its_directions() {
+        for sense in [UiSense::PAGES, UiSense { horizontal: true, ..UiSense::FIELD }] {
+            let mut memory = UiMemory::new();
+            draw_three(&mut memory, 0., sense);
+            memory.focus = Some(UiID(3));
+            for (code, direction) in [(KeyCode::Right, UiDirection::Right), (KeyCode::A, UiDirection::Left)] {
+                assert!(press(&mut memory, code));
+                assert_eq!(draw_three(&mut memory, 1., sense).direction, Some(direction));
+                assert_eq!(memory.focus, Some(UiID(3)));
+            }
+            // Only once.
+            assert_eq!(draw_three(&mut memory, 1., sense).direction, None);
+            // The others move the focus.
+            press(&mut memory, KeyCode::W);
+            assert_eq!(draw_three(&mut memory, 1., sense).direction, None);
+            assert_eq!(memory.focus, Some(UiID(1)));
+        }
+    }
+
+    #[test]
+    fn a_click_focuses_an_element_with_directions() {
+        let mut memory = UiMemory::new();
+        memory.consumes(&AppEventAction::Mouse(MouseEvent::Move(vec2(5., 45.))));
+        draw_three(&mut memory, 0., UiSense::PAGES);
+        memory.consumes(&click(ButtonState::Down));
+        assert!(draw_three(&mut memory, 0.1, UiSense::PAGES).pressed);
+        assert_eq!((memory.focus, memory.focus_visible), (Some(UiID(3)), false));
+    }
+
+    #[test]
+    fn a_letter_of_a_direction_is_typed_in_a_text() {
+        let mut memory = UiMemory::new();
+        draw_three(&mut memory, 0., UiSense::FIELD);
+        memory.focus = Some(UiID(3));
+        draw_three(&mut memory, 0.1, UiSense::FIELD);
+        assert!(press(&mut memory, KeyCode::D));
+        assert_eq!(draw_three(&mut memory, 0.2, UiSense::FIELD).direction, None);
+        assert_eq!((memory.keys.len(), memory.keys[0].code), (1, KeyCode::D));
+        assert_eq!(memory.focus, Some(UiID(3)));
     }
 
     #[test]

@@ -366,17 +366,24 @@ impl<T, L: std::fmt::Display> UiNames<'_, T, L> {
         let style = ui.ui_style();
         let alloc = ui.ui_alloc(style.field.size);
         let (id, rect) = (alloc.id, alloc.rect);
-        let y_up = ui.ui_current().y_up;
-        let mut row = ui.ui_push_container(UiContainer::new(id, rect, UiAxis::X, y_up, alloc.clip));
+        // Focused as a whole: left and right change it.
+        let interaction = ui.ui_interact(&alloc, UiSense::PAGES);
         let side = rect.size.y.min(rect.size.x / 2.);
         let len = self.names.len();
         let mut clicked = None;
         for (before, x) in [(true, rect.pos.x), (false, rect.pos.x + rect.size.x - side)] {
-            row.ui_id(before).ui_place_next(Rect2::new(vec2(x, rect.pos.y), vec2(side, rect.size.y)));
-            let button = row.ui_add(UiButton::new(UiText::new("")));
-            let (look, c, h) = (button.value.look, button.rect.center(), side * 0.15 * if before { -1. } else { 1. });
-            row.ui_paint(|theme, ui, style| theme.arrow(ui, style, &look, [c + vec2(-h, -h * 1.4), c + vec2(-h, h * 1.4), c + vec2(h, 0.)]));
-            if button.is_clicked() && len > 0 {
+            let button = Rect2::new(vec2(x, rect.pos.y), vec2(side, rect.size.y));
+            let (button, pressed) = part_to_click(ui, &alloc, id.child(before as u32), button, len > 0);
+            if button.is_visible() {
+                let (look, c, h) = (pressed.look, button.rect.center(), side * 0.15 * if before { -1. } else { 1. });
+                let mut clip = ui.ui_clip(button.clip);
+                clip.ui_paint(|theme, ui, style| {
+                    theme.button(ui, style, &look, button.rect);
+                    theme.arrow(ui, style, &look, [c + vec2(-h, -h * 1.4), c + vec2(-h, h * 1.4), c + vec2(h, 0.)]);
+                });
+            }
+            let asked = interaction.direction == Some(if before { UiDirection::Left } else { UiDirection::Right });
+            if (pressed.is_clicked() || asked) && len > 0 {
                 clicked = Some(match (current, before) {
                     (Some(current), true) => (current + len - 1) % len,
                     (Some(current), false) => (current + 1) % len,
@@ -385,7 +392,6 @@ impl<T, L: std::fmt::Display> UiNames<'_, T, L> {
                 });
             }
         }
-        drop(row);
         let middle = Rect2::new(vec2(rect.pos.x + side, rect.pos.y), vec2((rect.size.x - side * 2.).max(0.), rect.size.y));
         draw_content(ui, id, middle, alloc.clip, UiAlign::CENTER, &UiText::new(text));
         // The only name clicked again: nothing to change.

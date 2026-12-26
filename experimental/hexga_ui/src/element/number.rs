@@ -131,7 +131,8 @@ impl UiNumber {
         let slider = self.slider();
         let alloc = ui.ui_alloc(size);
         let (id, rect) = (alloc.id, alloc.rect);
-        let interaction = ui.ui_interact(&alloc, UiSense::FIELD);
+        // Up and down move the focus: else a gamepad could not leave it.
+        let interaction = ui.ui_interact(&alloc, UiSense { horizontal: true, ..UiSense::FIELD });
         ui.ui_cursor_drag(&interaction);
         let input = ui.ui_input();
         // Where the drag is, not on a step: a slow drag goes from one to the next.
@@ -147,11 +148,12 @@ impl UiNumber {
             ui.with_ui(|ui| ui.memory.numbers.insert(drag_id, dragged));
             value = slider.fix(dragged);
         }
+        if let Some(direction) = interaction.direction {
+            value = slider.fix(value + direction.sign() * slider.step);
+        }
         if interaction.focused {
             for key in ui.with_ui(|ui| std::mem::take(&mut ui.memory.keys)) {
                 let change = match key.code {
-                    KeyCode::Left | KeyCode::Down => -slider.step,
-                    KeyCode::Right | KeyCode::Up => slider.step,
                     KeyCode::PageDown => -slider.step * 10.,
                     KeyCode::PageUp => slider.step * 10.,
                     KeyCode::Home => self.min - value,

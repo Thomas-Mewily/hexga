@@ -174,13 +174,14 @@ impl UiConsole {
             let keys = panel.with_ui(|ui| std::mem::take(&mut ui.memory.keys));
             let mut kept = Vec::with_capacity(keys.len());
             for key in keys {
-                match key.code {
-                    KeyCode::Up => {
+                // A letter is typed.
+                match key.direction.filter(|_| key.text.is_none()) {
+                    Some(UiDirection::Up) => {
                         let at = self.history_at.map_or(self.history.len() - 1, |at| at.saturating_sub(1));
                         self.history_at = Some(at);
                         self.input = self.history[at].clone();
                     }
-                    KeyCode::Down => {
+                    Some(UiDirection::Down) => {
                         self.history_at = self.history_at.map(|at| at + 1).filter(|at| *at < self.history.len());
                         self.input = self.history_at.map_or_else(String::new, |at| self.history[at].clone());
                     }

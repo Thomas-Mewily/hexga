@@ -13,8 +13,8 @@ pub struct UiSlid {
 /// A thumb dragged along a track, to choose a value between a min and a max: continuous, or by steps ([`Continuity::Discrete`]).
 /// With two thumbs ([`Self::range`]): a min and a max. Horizontal, or vertical ([`Self::vertical`]).
 ///
-/// A click on the track moves the nearest thumb there. Focused, the arrows change it by a step (`Page Up` and `Page Down` by
-/// 10 steps, `Home` and `End` to the min and the max): the other arrows move the focus.
+/// A click on the track moves the nearest thumb there. Focused, the directions along it ([`UiNavigation::directions`], or a gamepad)
+/// change it by a step (`Page Up` and `Page Down` by 10 steps, `Home` and `End` to the min and the max): the others move the focus.
 ///
 /// ```ignore
 /// ui.ui_slider(&mut volume, 0. ..=1.);
@@ -122,7 +122,7 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
             if from == to { 0. } else { ((at - from) / (to - from)).clamp(0., 1.) }
         };
 
-        let interaction = ui.ui_interact(&alloc, UiSense::FIELD);
+        let interaction = ui.ui_interact(&alloc, UiSense { horizontal: !self.vertical, vertical: self.vertical, ..UiSense::FIELD });
         ui.ui_cursor_drag(&interaction);
         // Which thumb moves: `1` for the second one.
         let thumb_id = id.child_hint(UiID::hash_hint("thumb"));
@@ -169,42 +169,20 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
         if interaction.focused {
             let keys = ui.with_ui(|ui| std::mem::take(&mut ui.memory.keys));
             let big = self.step * 10.;
-            for key in keys {
-                let change = match key.code {
-                    KeyCode::Left if !self.vertical => Some(-self.step),
-                    KeyCode::Right if !self.vertical => Some(self.step),
-                    KeyCode::Down if self.vertical => Some(-self.step),
-                    KeyCode::Up if self.vertical => Some(self.step),
-                    KeyCode::PageDown => Some(-big),
-                    KeyCode::PageUp => Some(big),
-                    KeyCode::Home => Some(float::MIN),
-                    KeyCode::End => Some(float::MAX),
-                    KeyCode::Left => {
-                        ui.ui_navigate(vec2(-1., 0.));
-                        None
-                    }
-                    KeyCode::Right => {
-                        ui.ui_navigate(vec2(1., 0.));
-                        None
-                    }
-                    KeyCode::Up => {
-                        ui.ui_navigate(vec2(0., -1.));
-                        None
-                    }
-                    KeyCode::Down => {
-                        ui.ui_navigate(vec2(0., 1.));
-                        None
-                    }
-                    _ => None,
-                };
-                if let Some(change) = change {
-                    if self.end.is_some() && value == end {
-                        second = change > 0.;
-                        pending = false;
-                    }
-                    let moved = |from: float| self.fix(if change.abs() >= float::MAX { change.signum() * float::MAX } else { from + change });
-                    if second && self.end.is_some() { end = moved(end).max(value) } else { value = if self.end.is_some() { moved(value).min(end) } else { moved(value) } }
+            let keys = keys.iter().filter_map(|key| match key.code {
+                KeyCode::PageDown => Some(-big),
+                KeyCode::PageUp => Some(big),
+                KeyCode::Home => Some(float::MIN),
+                KeyCode::End => Some(float::MAX),
+                _ => None,
+            });
+            for change in interaction.direction.map(|direction| direction.sign() * self.step).into_iter().chain(keys) {
+                if self.end.is_some() && value == end {
+                    second = change > 0.;
+                    pending = false;
                 }
+                let moved = |from: float| self.fix(if change.abs() >= float::MAX { change.signum() * float::MAX } else { from + change });
+                if second && self.end.is_some() { end = moved(end).max(value) } else { value = if self.end.is_some() { moved(value).min(end) } else { moved(value) } }
             }
         }
         ui.with_ui(|ui| ui.memory.numbers.insert(thumb_id, if pending { -1. } else if second { 1. } else { 0. }));

@@ -112,8 +112,8 @@ pub const COMPONENTS: &[Component] = components! {
 
     "UiColorButton" Picker color_button "pickers" "A color, that opens its picker when clicked."
     "UiColorPicker" Picker color_picker "pickers" "A color: its hue, its lightness, its opacity."
-    "UiDatePicker" Picker date_picker "pickers" "A date, that opens a calendar when clicked."
-    "UiCalendar" Picker calendar "pickers" "A month, to choose a day."
+    "UiDatePicker" Picker date_picker "pickers" "A date, that opens a calendar when clicked: choose a day, or type it."
+    "UiCalendar" Picker calendar "pickers" "A month, to choose a day, or to type a date."
     "UiKeyBinding" Picker key_binding "pickers" "Click it, then press a key: to change the controls."
 
     "UiButton" Action button "widgets" "Something to click, with a text, an image or any element in it."
@@ -135,7 +135,7 @@ pub const COMPONENTS: &[Component] = components! {
     "UiSections" Section sections "looks" "Contents with a name, some of them open: tabs, a list, headers..."
     "UiCollapsing" Section collapsing "collapsing" "A header that shows or hides its content. In another one: a tree."
     "ui_accordion" Section accordion "accordion" "Headers with at most one open."
-    "ui_carousel" Section carousel "carousel" "Pages shown one at a time: arrows, dots, and a swipe."
+    "ui_carousel" Section carousel "carousel" "Pages shown one at a time: a click on a side or on a dot, a swipe, or the keys."
     "ui_stepper" Section stepper "navigation" "The steps of a process, to go back to a previous one."
     "ui_breadcrumb" Section breadcrumb "navigation" "Where it is, to go back to a parent."
     "UiDock" Section dock "ide" "Tabs in splits, moved and detached in windows, like an IDE."
@@ -584,7 +584,7 @@ fn accordion(ui: &mut Draw, s: &mut State) {
     }
 }
 fn carousel(ui: &mut Draw, s: &mut State) {
-    let mut page = ui.ui_carousel(UiVec::ZERO, &mut s.slide, 3);
+    let mut page = ui.ui_carousel(UiVec::ZERO, &mut s.slide, &["Shop", "Map", "Settings"]);
     let slide = s.slide;
     page.ui_align(UiAlign::CENTER).ui_title(ui_format!("Page {}", slide + 1));
 }
@@ -889,8 +889,8 @@ fn radial_menu(ui: &mut Draw, s: &mut State) {
     }
 }
 fn floating_text(ui: &mut Draw, _: &mut State) {
-    let (age, middle) = (ui.ui_time() % 1.5, ui.ui_remaining().center());
-    ui.ui_floating_text(middle, "-12", age, 1.2);
+    let (age, middle) = (Duration::from_secs(ui.ui_time() % 1.5), ui.ui_remaining().center());
+    ui.ui_floating_text(middle, "-12", age, Duration::from_secs(1.2));
 }
 fn viewport(ui: &mut Draw, s: &mut State) {
     let unit = ui.ui_root().size.y / 20.;

@@ -10,11 +10,12 @@ pub struct UiDatePicked {
     pub date: Date,
     /// [`Self::date`] changed.
     pub changed: bool,
-    /// A day was clicked (not only the month shown changed): its popup closes.
+    /// A day was clicked, or a date was typed then `Enter` (not only the month shown changed): its popup closes.
     pub picked: bool,
 }
 
-/// The days of a month, to pick one: its name with arrows to the previous and the next month, the days of the week, and 6 weeks.
+/// The days of a month, to pick one, and the date to type: `2026-12-25`, also with `/`, `.` or a space instead of `-`, or without
+/// them (`20261225`). `Enter` picks it. Under it: its name with arrows to the previous and the next month, the days of the week, and 6 weeks.
 /// The selected date is highlighted. The days of the months around it are dimmed, and can be picked too.
 ///
 /// [`UiDatePicker`] is a button that opens it in a popup.
@@ -38,6 +39,45 @@ impl UiCalendar {
     pub const fn with_size(self, size: UiVec) -> Self {
         Self { size: Some(size), ..self }
     }
+
+    /// The height of the date to type, with the space under it.
+    pub(crate) fn field_height<D: UiDrawer>(ui: &mut D) -> float {
+        let style = ui.ui_style();
+        ui.ui_world(&style.field.size.y) + ui.ui_world(&style.margin).y
+    }
+    /// The date typed, in the field `rect`. `focus`: it takes the keys, and what is typed replaces the date.
+    fn show_field<D: UiDrawer>(&self, ui: &mut D, id: UiID, rect: Rect2, focus: bool) -> UiDatePicked {
+        let mut picked = UiDatePicked { date: self.date, changed: false, picked: false };
+        let field = ui.ui_id(("date", id)).ui_next_id();
+        // While it is typed, its text is kept: it may not be a date yet.
+        let mut text = ui.with_ui(|ui| ui.memory.texts.remove(&field)).unwrap_or_else(|| self.date.to_string());
+        if focus {
+            let mut edit = UiTextEdit::new(field, &text);
+            edit.select_all(&text);
+            ui.ui_set_focus(Some(field)).with_ui(|ui| ui.memory.edit = Some(edit));
+        }
+        ui.ui_id(("date", id)).ui_set_next_world(Some(rect)).ui_set_margin_coef(0.);
+        let filter: fn(char) -> bool = |c| c.is_ascii_digit() || matches!(c, '-' | '/' | '.' | ' ');
+        let edited = UiTextInput::new().with_placeholder("yyyy-mm-dd").with_filter(filter).with_max_chars(10).show(ui, &mut text).value;
+        if edited.focused {
+            if (edited.changed || edited.submitted)
+                && let Some(date) = parse_date(&text)
+            {
+                picked = UiDatePicked { date, changed: date != self.date, picked: edited.submitted };
+            }
+            ui.with_ui(|ui| ui.memory.texts.insert(field, text));
+        }
+        picked
+    }
+}
+
+/// A date typed: the year (4 digits), the month and the day, with `-`, `/`, `.` or a space between them, or without them.
+fn parse_date(text: &str) -> Option<Date> {
+    let text = text.trim();
+    if text.len() == 8 && text.bytes().all(|b| b.is_ascii_digit()) {
+        return format!("{}-{}-{}", &text[..4], &text[4..6], &text[6..]).parse().ok();
+    }
+    text.replace(['-', '/', '.', ' '], "-").parse().ok()
 }
 
 /// The year and the month (`1` to `12`) of a month counted from the year `0`.
@@ -48,17 +88,32 @@ const fn month_of(index: i32) -> (i32, u8) {
 impl<D: UiDrawer> Drawable<D> for UiCalendar {
     type Output = UiOutput<UiDatePicked>;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
+        self.show(ui, false)
+    }
+}
+impl UiCalendar {
+    /// `focus`: the date to type takes the keys (it was just opened).
+    pub(crate) fn show<D: UiDrawer>(&self, ui: &mut D, focus: bool) -> UiOutput<UiDatePicked> {
         let size = self.ui_size(ui);
         let alloc = ui.ui_alloc(size);
-        let (id, rect) = (alloc.id, alloc.rect);
+        let (id, whole) = (alloc.id, alloc.rect);
         let style = ui.ui_style();
         let y_up = ui.ui_current().y_up;
-        let mut picked = UiDatePicked { date: self.date, changed: false, picked: false };
+
+        // From the top: the date to type, then the month.
+        let field = ui.ui_world(&style.field.size.y).min(whole.size.y * 0.2);
+        let under = (whole.size.y - Self::field_height(ui).min(whole.size.y * 0.25)).max(0.);
+        let field_rect = Rect2::new(vec2(whole.pos.x, if y_up { whole.pos.y + whole.size.y - field } else { whole.pos.y }), vec2(whole.size.x, field));
+        let rect = Rect2::new(vec2(whole.pos.x, if y_up { whole.pos.y } else { whole.pos.y + whole.size.y - under }), vec2(whole.size.x, under));
+        let mut picked = self.show_field(ui, id, field_rect, focus);
 
         // The month shown is kept: the arrows change it, not the date.
         let month_id = id.child_hint(UiID::hash_hint("month"));
         let selected = self.date.year * 12 + self.date.month as i32 - 1;
         let mut shown = ui.with_ui(|ui| ui.memory.numbers.get(&month_id).map(|month| *month as i32)).unwrap_or(selected);
+        if picked.changed {
+            shown = picked.date.year * 12 + picked.date.month as i32 - 1;
+        }
         // What is shown, kept too: the days of the month (`0`), the months of its year (`1`), or 12 years around it (`2`). A click
         // on the title goes from one to the next, a click on a year or on a month goes back.
         let view_id = id.child_hint(UiID::hash_hint("view"));
@@ -211,7 +266,7 @@ impl<D: UiDrawer> Drawable<D> for UiCalendar {
                 });
             }
         }
-        UiOutput::new(picked, id, rect)
+        UiOutput::new(picked, id, whole)
     }
 }
 impl<D: UiDrawer> UiElement<D> for UiCalendar {
@@ -221,11 +276,12 @@ impl<D: UiDrawer> UiElement<D> for UiCalendar {
         }
         let item = ui.ui_style().list.item;
         let item = ui.ui_world(&item);
-        UiFloat::value_vec(vec2(item * 7. * 1.2, item * 8.5))
+        UiFloat::value_vec(vec2(item * 7. * 1.2, item * 8.5 + Self::field_height(ui)))
     }
 }
 
-/// A button of a date: a click opens a [`UiCalendar`] in a popup under it, closed when a day is picked. Gives the new date.
+/// A button of a date: a click opens a [`UiCalendar`] in a popup under it, closed when a day is picked. The
+/// date can be typed as soon as it is open, then `Enter`. Gives the new date.
 ///
 /// ```ignore
 /// date = ui.ui_add(UiDatePicker::new(date)).value.date;
@@ -249,7 +305,9 @@ impl<D: UiDrawer> Drawable<D> for UiDatePicker {
         let button = ui.ui_add(UiButton::new(UiText::new(text)));
         let mut picked = UiDatePicked { date: self.date, changed: false, picked: false };
         if let Some(UiOverlayResult::Date(date)) = ui.with_ui(|ui| ui.memory.take_overlay_result(button.id)) {
-            picked = UiDatePicked { date, changed: date != self.date, picked: true };
+            // While it is typed, its popup stays open.
+            let picked_now = !ui.with_ui(|ui| ui.memory.is_overlay_of(button.id));
+            picked = UiDatePicked { date, changed: date != self.date, picked: picked_now };
         }
         if button.is_clicked() {
             let anchor = ui.ui_rect_to_pixel(button.rect);
@@ -269,5 +327,21 @@ impl<D: UiDrawer> UiElement<D> for UiDatePicker {
     fn ui_size(&self, ui: &mut D) -> UiVec {
         let text = ui.ui_str(self.date);
         UiButton::new(UiText::new(text)).ui_size(ui)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_date_is_typed_in_several_ways() {
+        let date = Date::new(2027, 1, 31);
+        for text in ["2027-01-31", "2027-1-31", "2027/01/31", "2027.1.31", "2027 01 31", "20270131", " 2027-01-31 "] {
+            assert_eq!(parse_date(text), date, "{text}");
+        }
+        for text in ["", "2027", "2027-01", "2027-02-30", "31/01/2027", "20271301", "27-01-31"] {
+            assert_eq!(parse_date(text), None, "{text}");
+        }
     }
 }

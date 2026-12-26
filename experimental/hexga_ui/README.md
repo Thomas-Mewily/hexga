@@ -57,8 +57,9 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
   - Games and tools: `UiRadialMenu`, `UiDialogueBox`, `ui_floating_text`, `UiInspect` (an inspector made from the types),
     `UiConsole`, `ui_viewport` (a camera), `UiCurveEditor`, `UiGradientEditor`, `UiNodeGraph`, `UiTimeline`, `UiFileDialog`
     (on any `UiFileSystem`: the disk, files in memory).
-- **Navigation**: `Tab` (and `Shift + Tab`) goes to the next element, the arrows, the d-pad and the stick of a gamepad move the
-  focus around, `Enter`, `Space` or `South` click it.
+- **Navigation**: `Tab` (and `Shift + Tab`) goes to the next element, the arrows, `WASD`, the d-pad and the stick of a gamepad
+  move the focus around (or change a slider, a carousel...), `Enter`, `Space` or `South` click it. The keys are in
+  `UiNavigation::directions`: `ui.with_ui(|ui| ui.memory.navigation.directions = DpadActions::arrows())`.
 
 ```ignore
 let ui = &mut Draw;

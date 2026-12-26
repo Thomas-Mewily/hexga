@@ -169,50 +169,135 @@ pub(crate) fn stepper<D: UiDrawer, T: std::fmt::Display>(ui: &mut D, steps: &[T]
     UiOutput::new(clicked, id, rect)
 }
 
+/// The pages of a [`UiDrawer::ui_carousel`]: their number (`3`), or their names (`&["Shop", "Map"]`).
+pub trait UiPages {
+    /// How many there are.
+    fn pages(&self) -> usize;
+    /// The name of `page`, shown when the cursor is over its dot.
+    fn write_page(&self, page: usize, writer: &mut UiWriter<'_>) -> std::fmt::Result;
+}
+impl UiPages for usize {
+    fn pages(&self) -> usize {
+        *self
+    }
+    fn write_page(&self, page: usize, writer: &mut UiWriter<'_>) -> std::fmt::Result {
+        write!(writer, "{} / {self}", page + 1)
+    }
+}
+impl<T: std::fmt::Display> UiPages for [T] {
+    fn pages(&self) -> usize {
+        self.len()
+    }
+    fn write_page(&self, page: usize, writer: &mut UiWriter<'_>) -> std::fmt::Result {
+        self.iter().nth(page).map_or(Ok(()), |name| write!(writer, "{name}"))
+    }
+}
+impl<T: std::fmt::Display, const N: usize> UiPages for [T; N] {
+    fn pages(&self) -> usize {
+        N
+    }
+    fn write_page(&self, page: usize, writer: &mut UiWriter<'_>) -> std::fmt::Result {
+        self.as_slice().write_page(page, writer)
+    }
+}
+impl<T: std::fmt::Display> UiPages for Vec<T> {
+    fn pages(&self) -> usize {
+        self.as_slice().pages()
+    }
+    fn write_page(&self, page: usize, writer: &mut UiWriter<'_>) -> std::fmt::Result {
+        self.as_slice().write_page(page, writer)
+    }
+}
+impl<T: UiPages + ?Sized> UiPages for &T {
+    fn pages(&self) -> usize {
+        T::pages(self)
+    }
+    fn write_page(&self, page: usize, writer: &mut UiWriter<'_>) -> std::fmt::Result {
+        T::write_page(self, page, writer)
+    }
+}
+
+/// A part to click of the element `parent`, in `rect`: an arrow, a dot. It isn't focused itself: a click focuses `parent`.
+pub(crate) fn part_to_click<D: UiDrawer>(ui: &mut D, parent: &UiAlloc, id: UiID, rect: Rect2, enabled: bool) -> (UiAlloc, UiInteraction) {
+    let alloc = UiAlloc { id, outer: rect, rect, clip: ui.ui_clip_of(rect, parent.clip), align: None };
+    let mut interaction = ui.ui_interact(&alloc, UiSense { keep_focus: true, ..UiSense::BLOCK });
+    if interaction.pressed {
+        ui.with_ui(|ui| ui.memory.focus_clicked(parent.id));
+    }
+    if enabled {
+        ui.ui_cursor_over(&interaction, UiCursor::Pointer);
+    }
+    interaction.clicked &= enabled;
+    (alloc, interaction)
+}
+
 /// See [`UiDrawer::ui_carousel`].
-pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut usize, pages: usize) -> UiScope<'a, D> {
+pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut usize, names: &impl UiPages) -> UiScope<'a, D> {
     let alloc = ui.ui_alloc(size);
     let (id, rect) = (alloc.id, alloc.rect);
     let style = ui.ui_style();
     let y_up = ui.ui_current().y_up;
-    let pages = Ord::max(pages, 1);
+    let pages = Ord::max(names.pages(), 1);
     *page = Ord::min(*page, pages - 1);
     let arrow = ui.ui_world(&style.button.size.y);
     let dots = arrow * 0.6;
-    // A swipe changes the page.
-    let interaction = ui.ui_interact(&alloc, UiSense::BLOCK);
+    let interaction = ui.ui_interact(&alloc, UiSense::PAGES);
     ui.ui_cursor_drag(&interaction);
+    match interaction.direction {
+        Some(UiDirection::Left) => *page = page.saturating_sub(1),
+        Some(UiDirection::Right) => *page = Ord::min(*page + 1, pages - 1),
+        _ => {}
+    }
+    // The sides, as high as the carousel: the arrows are easy to click whatever its height.
+    let before = *page;
+    let sides = [(rect.pos.x, -1i32), (rect.pos.x + rect.size.x - arrow, 1)].map(|(x, delta)| {
+        let side = Rect2::new(vec2(x, rect.pos.y), vec2(arrow, rect.size.y));
+        let enabled = if delta < 0 { before > 0 } else { before + 1 < pages };
+        let (alloc, interaction) = part_to_click(ui, &alloc, id.child((delta > 0) as u32), side, enabled);
+        if interaction.is_clicked() {
+            *page = (before as i32 + delta) as usize;
+        }
+        (alloc, interaction, delta)
+    });
+    // A swipe changes the page, also from a side.
+    let swiping = interaction.is_down() || sides.iter().any(|(_, side, _)| side.is_down());
     let swipe_id = id.child_hint(UiID::hash_hint("swipe"));
     let input = ui.ui_input();
-    if interaction.is_down() {
+    if swiping {
         let swiped = ui.with_ui(|ui| ui.memory.numbers.get(&swipe_id).copied()).unwrap_or(0.) + input.delta.x;
         ui.with_ui(|ui| ui.memory.numbers.insert(swipe_id, swiped));
     } else if let Some(swiped) = ui.with_ui(|ui| ui.memory.numbers.remove(&swipe_id)) {
-        if swiped < -40. && *page + 1 < pages {
-            *page += 1;
-        } else if swiped > 40. && *page > 0 {
-            *page -= 1;
+        if swiped < -40. {
+            *page = Ord::min(before + 1, pages - 1);
+        } else if swiped > 40. {
+            *page = before.saturating_sub(1);
         }
     }
-    // The arrows on the sides, the dots at the bottom.
-    for (index, (x, delta)) in [(rect.pos.x, -1i32), (rect.pos.x + rect.size.x - arrow, 1)].into_iter().enumerate() {
-        let button = Rect2::new(vec2(x, rect.center().y - arrow / 2.), Vec2::splat(arrow));
-        let button_alloc = UiAlloc { id: id.child(index as u32), outer: button, rect: button, clip: ui.ui_clip_of(button, alloc.clip), align: None };
-        let enabled = if delta < 0 { *page > 0 } else { *page + 1 < pages };
-        let interaction = ui.ui_interact(&button_alloc, UiSense::CLICK);
-        if enabled {
-            ui.ui_cursor_over(&interaction, UiCursor::Pointer);
+    // The dots at the bottom, next to each other: a click goes to their page.
+    let (y, width) = (if y_up { rect.pos.y } else { rect.pos.y + rect.size.y - dots }, (rect.size.x - arrow * 2.).max(0.));
+    let step = (dots * 0.8).min(width / pages as float);
+    let dot_rect = |i: usize| Rect2::new(vec2(rect.center().x + (i as float - pages as float / 2.) * step, y), vec2(step, dots));
+    let dots_id = id.child_hint(UiID::hash_hint("dots"));
+    let mut hot = None;
+    for i in 0..pages {
+        let (dot, interaction) = part_to_click(ui, &alloc, dots_id.child(i as u32), dot_rect(i), true);
+        if interaction.is_clicked() {
+            *page = i;
         }
-        if interaction.is_clicked() && enabled {
-            *page = (*page as i32 + delta) as usize;
+        if interaction.is_hot() {
+            hot = Some(i);
+            let name = ui.ui_format(|writer| names.write_page(i, writer));
+            ui.ui_tooltip(dot.id, name);
         }
-        if button_alloc.is_visible() && enabled {
+    }
+    for (side, interaction, delta) in sides {
+        if side.is_visible() && if delta < 0 { *page > 0 } else { *page + 1 < pages } {
             let look = interaction.look;
-            let (c, h) = (button.center(), arrow * 0.15);
+            let (c, h) = (side.rect.center(), arrow * 0.15);
             let d = delta as float;
-            let mut clip = ui.ui_clip(button_alloc.clip);
+            let mut clip = ui.ui_clip(side.clip);
             clip.ui_paint(|theme, ui, style| {
-                theme.list_item(ui, style, &look, button, false);
+                theme.list_item(ui, style, &look, side.rect, false);
                 theme.arrow(ui, style, &look, [c + vec2(-h * d, -h * 1.4), c + vec2(-h * d, h * 1.4), c + vec2(h * d, 0.)]);
             });
         }
@@ -221,11 +306,10 @@ pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut u
         let current = *page;
         let mut clip = ui.ui_clip(alloc.clip);
         clip.ui_paint(|_, ui, style| {
-            let y = if y_up { rect.pos.y + dots / 2. } else { rect.pos.y + rect.size.y - dots / 2. };
             for i in 0..pages {
-                let x = rect.center().x + (i as float - (pages - 1) as float / 2.) * dots * 0.6;
-                let color = if i == current { style.color.accent } else { style.color.border };
-                DrawWith::new(color, DrawEllipse::new(vec2(x, y), Vec2::splat(dots * 0.15))).draw_in(ui);
+                let color = if i == current { style.color.accent } else if hot == Some(i) { style.color.text } else { style.color.border };
+                let radius = (dots * if hot == Some(i) { 0.22 } else { 0.15 }).min(step / 2.);
+                DrawWith::new(color, DrawEllipse::new(dot_rect(i).center(), Vec2::splat(radius))).draw_in(ui);
             }
         });
     }
@@ -236,7 +320,8 @@ pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut u
 }
 
 /// See [`UiDrawer::ui_floating_text`].
-pub(crate) fn floating_text<D: UiDrawer, T: UiFormat>(ui: &mut D, pos: Vec2, text: T, age: float, duration: float) {
+pub(crate) fn floating_text<D: UiDrawer, T: UiFormat>(ui: &mut D, pos: Vec2, text: T, age: Duration, duration: Duration) {
+    let (age, duration) = (age.secs(), duration.secs());
     if age < 0. || age > duration {
         return;
     }
