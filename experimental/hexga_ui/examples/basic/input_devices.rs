@@ -48,9 +48,9 @@ async fn main() {
         panel.ui_title("Devices");
         let buttons: &[GamepadButton] = if pressed { &[GamepadButton::South, GamepadButton::RightTrigger] } else { &[] };
         let stick = vec2(time.cos(), time.sin()) * 0.8;
-        panel.ui_add(UiGamepad::new().with_pressed(buttons).with_sticks(stick, Vec2::ZERO).with_labels(&gamepad_labels).with_battery(Some(0.7)).with_size(UiVec::new(UiFloat::ZERO, m(0.42))));
+        panel.ui_add(UiGamepad::new().with_pressed(buttons).with_sticks(stick, Vec2::ZERO).with_labels(&gamepad_labels).with_battery(Some(0.7)).with_size(UiVec::new(UiFloat::ZERO, m(0.49))));
         panel.ui_separator();
         let clicks: &[MouseButton] = if pressed { &[MouseButton::Left] } else { &[] };
-        panel.ui_add(UiMouse::new().with_pressed(clicks).with_labels(&mouse_labels).with_size(UiVec::new(UiFloat::ZERO, m(0.26))));
+        panel.ui_add(UiMouse::new().with_pressed(clicks).with_labels(&mouse_labels).with_size(UiVec::new(UiFloat::ZERO, m(0.24))));
     }
 }
