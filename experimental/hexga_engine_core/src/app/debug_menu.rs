@@ -19,6 +19,8 @@ pub enum DebugPanel {
     Textures,
     /// The loaded assets, sorted by type, size, load time or path.
     Assets,
+    /// The last messages logged, to filter and to copy.
+    Log,
     /// The shortcuts of the app (debug menu, screenshot, fullscreen...), to remap them.
     Shortcuts,
     /// The wireframe of what the app draws, the screenshots and the exports of the profiler.
@@ -37,6 +39,7 @@ impl DebugPanel {
             Self::Draw => "Draw",
             Self::Textures => "Textures",
             Self::Assets => "Assets",
+            Self::Log => "Log",
             Self::Shortcuts => "Shortcuts",
             Self::Render => "Render",
             Self::UiDesign => "UI design",
@@ -47,7 +50,7 @@ impl DebugPanel {
         match self {
             Self::Frame | Self::Timeline | Self::Memory | Self::Draw => "Performance",
             Self::Textures | Self::Assets => "Resources",
-            Self::Shortcuts | Self::Render => "Tools",
+            Self::Log | Self::Shortcuts | Self::Render => "Tools",
             Self::UiDesign => "Interface design",
         }
     }
@@ -77,7 +80,8 @@ impl UiPick<DebugPanel> for DebugPanelFlags {
 /// The debug menu of the engine: opened and closed with the shortcut of [`AppShortcut::debug_menu`] (`F7` by default), or with a
 /// small button in a corner of the window.
 ///
-/// Each of its [`DebugPanel`] can be pinned: it is still shown once the menu is closed, ex: the frames per second over the game.
+/// Each of its [`DebugPanel`] can be pinned: it is still shown once the menu is closed, ex: the frames per second over the game. Or
+/// detached: it is in its own window, ex: the log on another screen.
 ///
 /// By default, the menu can be opened in debug ([`Self::DEBUG`]), and not in release ([`Self::NONE`]).
 ///
@@ -99,6 +103,9 @@ pub struct DebugMenuParam {
     pub panels: DebugPanelFlags,
     /// The panels still shown when the menu is closed. Even if the menu can't be opened.
     pub pinned: DebugPanelFlags,
+    /// The panels in their own window, open or not. Even if the menu can't be opened. Closing the window puts the panel back in the menu.
+    /// Where there is only one window (web, Android), it is drawn in the one of the app.
+    pub detached: DebugPanelFlags,
     /// The edges of the triangles drawn by the app, over them: see [`Wireframe`]. Not over the debug menu.
     pub wireframe: Option<Wireframe>,
     /// It has the style and the theme of the app: the ones of the `UiDesign` loaded, else of the ui. `false`: the default ones,
@@ -110,7 +117,7 @@ pub struct DebugMenuParam {
 
 impl DebugMenuParam {
     /// Can be opened, with its button, closed when the app starts.
-    pub const DEBUG: Self = Self { enabled: true, open: false, button: true, panels: DebugPanelFlags::Frame, pinned: DebugPanelFlags::EMPTY, wireframe: None, app_style: true, look: UiSectionsLook::List };
+    pub const DEBUG: Self = Self { enabled: true, open: false, button: true, panels: DebugPanelFlags::Frame, pinned: DebugPanelFlags::EMPTY, detached: DebugPanelFlags::EMPTY, wireframe: None, app_style: true, look: UiSectionsLook::List };
     /// Can't be opened, and nothing is shown.
     pub const NONE: Self = Self { enabled: false, open: false, button: false, panels: DebugPanelFlags::EMPTY, pinned: DebugPanelFlags::EMPTY, wireframe: None, ..Self::DEBUG };
 
@@ -129,6 +136,9 @@ impl DebugMenuParam {
     pub fn with_pinned(self, pinned: DebugPanelFlags) -> Self {
         Self { pinned, ..self }
     }
+    pub fn with_detached(self, detached: DebugPanelFlags) -> Self {
+        Self { detached, ..self }
+    }
     pub fn with_wireframe(self, wireframe: Option<Wireframe>) -> Self {
         Self { wireframe, ..self }
     }
@@ -139,9 +149,10 @@ impl DebugMenuParam {
         Self { look, ..self }
     }
 
-    /// The panels to show: the [`Self::panels`] open in the menu if it is open, else the [`Self::pinned`] ones.
+    /// The panels to show: the [`Self::panels`] open in the menu if it is open, else the [`Self::pinned`] ones. And the [`Self::detached`]
+    /// ones.
     pub fn shown(&self) -> DebugPanelFlags {
-        if self.enabled && self.open { self.panels } else { self.pinned }
+        (if self.enabled && self.open { self.panels } else { self.pinned }) | self.detached
     }
 }
 
@@ -164,6 +175,8 @@ mod tests {
         // Never open when it can't be.
         assert_eq!(menu.with_open(true).with_enabled(false).shown(), DebugPanel::Frame.flags());
         assert!(DebugMenuParam::NONE.shown().is_empty());
+        // In its own window: always shown.
+        assert_eq!(DebugMenuParam::NONE.with_detached(DebugPanel::Log.flags()).shown(), DebugPanel::Log.flags());
     }
 
     #[test]

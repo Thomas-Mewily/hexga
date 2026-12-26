@@ -10,6 +10,21 @@ The multi media hexga engine for making game and application.
 Definitely not usable right now.
 It's still very experimental/not finished, expect significant (breaking) changes.
 
+## Platforms
+
+- Windows, Linux and macOS: `cargo run`.
+- The web: [how to compile for the web](how_to_compile_for_web_wasm.md).
+- Android: [how to compile for Android](how_to_compile_for_android.md).
+
+## Touch screens
+
+- `Input.touchs()`: each finger. The mouse is one of them while its left button is down.
+- `Input.gestures()`: what the fingers do together during the frame, to move a camera: `scroll`, `zoom` and `rotate`. See the
+  example `gestures`. `CameraControl2D` and `CameraControl3D` already use it.
+- Each one is also an event: `AppEventAction::Touch` and `AppEventAction::Gesture`.
+- The ui takes the fingers over it (see `hexga_ui`).
+- `CurrentWindow.safe_area()`: the part of the screen without the bar of the phone nor its keyboard, to draw the ui in it.
+
 ## Gamepads on Linux
 
 The `gamepad` feature is enabled by default and needs the `libudev` development files on Linux. On Ubuntu or Debian, install them with:

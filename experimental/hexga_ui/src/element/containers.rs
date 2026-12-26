@@ -22,12 +22,17 @@ pub(crate) fn scroll_area<D: UiDrawer>(ui: &mut D, size: UiVec) -> UiScope<'_, D
     let view = Rect2::new(vec2(rect.pos.x, if y_up && horizontal { rect.pos.y + bar } else { rect.pos.y }), vec2(rect.size.x - if vertical { bar } else { 0. }, rect.size.y - if horizontal { bar } else { 0. }));
     let max = (content - view.size).max(Vec2::ZERO);
 
-    let interaction = ui.ui_interact(&alloc, UiSense::SCROLL);
+    let interaction = ui.ui_interact(&alloc, UiSense::SCROLL.with_pan(UiFingerAxes::new(max.x > 0., max.y > 0.)));
     let input = ui.ui_input();
     if ui.with_ui(|ui| ui.memory.scroll_hot == Some(id)) {
         let step = ui.ui_world(&style.text.body) * 3.;
         let wheel = if input.modifiers.is_shift() { vec2(input.wheel.y, input.wheel.x) } else { input.wheel };
         offset -= vec2(-wheel.x, wheel.y) * step;
+    }
+    // The content follows the finger.
+    if let Some(UiGesture { scroll, .. }) = ui.ui_gesture(id) {
+        offset -= vec2(scroll.x, if y_up { -scroll.y } else { scroll.y });
+        ui.with_ui(|ui| ui.memory.stop_fling(id, offset.x <= 0. || offset.x >= max.x, offset.y <= 0. || offset.y >= max.y));
     }
     // The thumbs, dragged.
     let world_delta = {
@@ -57,7 +62,7 @@ pub(crate) fn scroll_area<D: UiDrawer>(ui: &mut D, size: UiVec) -> UiScope<'_, D
             Rect2::new(vec2(track.pos.x, track.pos.y + start), vec2(bar, thumb_length))
         };
         let thumb_alloc = UiAlloc { id: id.child(axis as u32), outer: track, rect: track, clip: ui.ui_clip_of(track, alloc.clip), align: None };
-        let thumb_interaction = ui.ui_interact(&thumb_alloc, UiSense::BLOCK);
+        let thumb_interaction = ui.ui_interact(&thumb_alloc, UiSense::DRAG);
         ui.ui_cursor_drag(&thumb_interaction);
         if thumb_interaction.is_down() && length > thumb_length {
             let ratio = (total - visible) / (length - thumb_length);
@@ -107,7 +112,7 @@ pub(crate) fn splitter<D: UiDrawer>(ui: &mut D, size: UiVec, axis: UiSeparatorAx
         UiAxis::Y => from_top(rect, current.y_up, first_length, handle),
     };
     let handle_alloc = UiAlloc { id: id.child(2), outer: handle_rect, rect: handle_rect, clip: ui.ui_clip_of(handle_rect, alloc.clip), align: None };
-    let interaction = ui.ui_interact(&handle_alloc, UiSense::BLOCK);
+    let interaction = ui.ui_interact(&handle_alloc, UiSense::DRAG);
     ui.ui_cursor_over(&interaction, if axis == UiAxis::X { UiCursor::ColResize } else { UiCursor::RowResize });
     if interaction.is_down()
         && let Some(cursor) = ui.ui_input().cursor.map(|cursor| ui.ui_pixel_to_world(cursor))
@@ -229,6 +234,7 @@ pub(crate) fn side_panel<'a, D: UiDrawer>(ui: &'a mut D, side: UiSide, size: UiF
     };
     ui.ui_set_next_world(Some(placed)).ui_set_margin_coef(0.);
     let alloc = ui.ui_alloc(UiVec::ZERO);
+    ui.ui_interact(&UiAlloc { id: id.child_hint(UiID::hash_hint("cover")), ..alloc }, UiSense::COVER);
     Some(ui.ui_panel_in(&alloc, axis))
 }
 
@@ -256,7 +262,7 @@ pub(crate) fn dim<D: UiDrawer>(ui: &mut D, amount: float) {
     let root = ui.ui_root();
     let clip = ui.ui_clip_of(root, Rect2i::new(vec2i(-100_000, -100_000), vec2i(200_000, 200_000)));
     let alloc = UiAlloc { id: UiID(UiID::hash_hint("dim")), outer: root, rect: root, clip, align: None };
-    ui.ui_interact(&alloc, UiSense::BLOCK);
+    ui.ui_interact(&alloc, UiSense::COVER);
     let mut whole = ui.ui_clip(clip);
     whole.ui_paint(|theme, ui, style| theme.dim(ui, style, root, amount));
 }

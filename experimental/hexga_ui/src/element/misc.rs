@@ -241,7 +241,7 @@ pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut u
     *page = Ord::min(*page, pages - 1);
     let arrow = ui.ui_world(&style.button.size.y);
     let dots = arrow * 0.6;
-    let interaction = ui.ui_interact(&alloc, UiSense::PAGES);
+    let interaction = ui.ui_interact(&alloc, UiSense::PAGES.with_drag(UiFingerAxes::Horizontal));
     ui.ui_cursor_drag(&interaction);
     match interaction.direction {
         Some(UiDirection::Left) => *page = page.saturating_sub(1),
@@ -260,7 +260,7 @@ pub(crate) fn carousel<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, page: &mut u
         (alloc, interaction, delta)
     });
     // A swipe changes the page, also from a side.
-    let swiping = interaction.is_down() || sides.iter().any(|(_, side, _)| side.is_down());
+    let swiping = [&interaction, &sides[0].1, &sides[1].1].iter().any(|part| part.is_down() || part.released);
     let swipe_id = id.child_hint(UiID::hash_hint("swipe"));
     let input = ui.ui_input();
     if swiping {

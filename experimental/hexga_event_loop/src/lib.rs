@@ -17,6 +17,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
+#[cfg(target_os = "android")]
+pub mod android;
 pub mod app;
 mod crash;
 pub mod input;

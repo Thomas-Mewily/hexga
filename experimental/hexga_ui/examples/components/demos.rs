@@ -894,7 +894,7 @@ fn floating_text(ui: &mut Draw, _: &mut State) {
 }
 fn viewport(ui: &mut Draw, s: &mut State) {
     let unit = ui.ui_root().size.y / 20.;
-    let camera = s.camera.get_or_insert(UiCamera { pos: Vec2::ZERO, zoom: unit });
+    let camera = s.camera.get_or_insert(UiCamera::new().with_zoom(unit).with_rotation(Angle::ZERO));
     let mut world = ui.ui_viewport(UiVec::ZERO, camera);
     for (index, color) in COLORS.into_iter().enumerate() {
         world.ui_fill(&Rect2::new(vec2(index as float - 2.5, (index % 2) as float - 1.), Vec2::splat(0.9)), color);

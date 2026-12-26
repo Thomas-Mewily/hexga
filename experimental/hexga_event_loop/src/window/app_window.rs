@@ -41,6 +41,21 @@ pub trait WindowManager<Surface> {
 pub trait WindowableNative {
     /// Returns the monitor the window is on.
     fn current_monitor(&self) -> Option<Monitor>;
+    /// How many pixels there are for one of the logical pixels of the system: `3` on many phones, `1.5` on some laptops, `1` on a
+    /// usual screen.
+    fn scale_factor(&self) -> float;
+    /// The part of the window that nothing of the system covers, in its pixels: without the bar at the top of a phone, the camera
+    /// in its screen, nor its keyboard.
+    ///
+    /// ```ignore
+    /// // The background is drawn everywhere, the rest where it can be seen.
+    /// let _focus = Draw.focus_in(Viewport { rect: CurrentWindow.safe_area(), ..Draw.viewport() }, Rect2::ASPECT_16_9);
+    /// ```
+    ///
+    /// ## Platform-specific
+    ///
+    /// - **All but Android:** the whole window.
+    fn safe_area(&self) -> Rect2;
 
     /// Gets whether the window has keyboard focus.
     fn has_focus(&self) -> bool;
@@ -70,8 +85,20 @@ pub trait WindowableNative {
     ///
     /// - **Web:** the canvas covers the screen, only when asked during a key press or a click. The browser leaves it with
     ///   `Escape`.
-    /// - **iOS / Android / Orbital:** Unsupported.
+    /// - **Android:** hides the bar at the top (the clock, the battery...).
+    /// - **iOS / Orbital:** Unsupported.
     fn set_fullscreen(&mut self, fullscreen: bool) -> &mut Self;
+
+    /// Shows or hides the keyboard on the screen, to write in the app without a real one. What is typed comes as usual keys
+    /// ([`KeyEvent`](crate::input::KeyEvent)): some of them only have a `text`.
+    ///
+    /// The ui does it for its texts, when they are focused with a finger.
+    ///
+    /// ## Platform-specific
+    ///
+    /// - **Web:** only when asked just after a touch.
+    /// - **Windows / macOS / Linux / iOS:** does nothing.
+    fn show_screen_keyboard(&mut self, show: bool) -> &mut Self;
 
     /// Returns the list of all the monitors available on the system.
     fn available_monitors(&self) -> impl Iterator<Item = Monitor>;
@@ -356,6 +383,23 @@ impl<Surface> WindowableNative for Window<Surface> {
     fn current_monitor(&self) -> Option<Monitor> {
         self.window.current_monitor().map(Into::into)
     }
+    fn scale_factor(&self) -> float {
+        self.window.scale_factor() as float
+    }
+    fn safe_area(&self) -> Rect2 {
+        let size = self.window.inner_size();
+        let window = Rect2::new(Vec2::ZERO, vec2(size.width as float, size.height as float));
+        #[cfg(target_os = "android")]
+        {
+            let area = winit::platform::android::WindowExtAndroid::content_rect(&*self.window);
+            // Empty until the system gives it.
+            let area = window.intersect_or_empty(Rect2::from_corners(vec2(area.left as float, area.top as float), vec2(area.right as float, area.bottom as float)));
+            if area.size.x > 0. && area.size.y > 0. {
+                return area;
+            }
+        }
+        window
+    }
 
     fn primary_monitor(&self) -> Option<Monitor> {
         self.window.primary_monitor().map(Into::into)
@@ -400,10 +444,26 @@ impl<Surface> WindowableNative for Window<Surface> {
     }
 
     fn is_fullscreen(&self) -> bool {
+        #[cfg(target_os = "android")]
+        return crate::android::Android.is_fullscreen();
+        #[cfg(not(target_os = "android"))]
         self.window.fullscreen().is_some()
     }
 
+    fn show_screen_keyboard(&mut self, show: bool) -> &mut Self {
+        #[cfg(target_os = "android")]
+        self.window.set_ime_allowed(show);
+        #[cfg(target_arch = "wasm32")]
+        crate::window::web_keyboard::show(show);
+        #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+        let _ = show;
+        self
+    }
+
     fn set_fullscreen(&mut self, fullscreen: bool) -> &mut Self {
+        #[cfg(target_os = "android")]
+        crate::android::Android.set_fullscreen(fullscreen);
+        #[cfg(not(target_os = "android"))]
         self.window.set_fullscreen(fullscreen.then_some(winit::window::Fullscreen::Borderless(None)));
         self
     }

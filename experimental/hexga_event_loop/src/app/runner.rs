@@ -769,6 +769,15 @@ where
             use winit::platform::x11::EventLoopBuilderExtX11;
             builder.with_x11();
         }
+        #[cfg(target_os = "android")]
+        {
+            use winit::platform::android::EventLoopBuilderExtAndroid;
+            let Some(app) = crate::android::Android.app() else {
+                error!("no Android app: `Android.init` must be called first (`#[hexga_engine::main]` does it)");
+                return Err(());
+            };
+            builder.with_android_app(app);
+        }
         let event_loop = builder.build().ok_or_void()?;
         event_loop.set_control_flow(param.control_flow.into());
         let proxy = AppProxy::new(event_loop.create_proxy());
@@ -786,15 +795,31 @@ where
             },
             proxy,
             param,
+            gestures: ___(),
+            cursor: zero(),
             #[cfg(feature = "gamepad")]
             gamepads: crate::input::InternalGamepads::new(),
             #[cfg(feature = "gamepad")]
             gamepad_events: Vec::new(),
         };
 
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         {
             event_loop.run_app(&mut runner).ok_or_void()?;
+        }
+        // The same loop as `run_app`, one turn at a time.
+        #[cfg(target_os = "android")]
+        {
+            use winit::platform::pump_events::{EventLoopExtPumpEvents, PumpStatus};
+
+            let mut event_loop = event_loop;
+            loop {
+                match event_loop.pump_app_events(None, &mut runner) {
+                    PumpStatus::Continue => crate::android::Android.apply(),
+                    PumpStatus::Exit(0) => break,
+                    PumpStatus::Exit(_) => return Err(()),
+                }
+            }
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -823,6 +848,10 @@ where
     state: AppState,
     proxy: AppProxy<CustomEvent>,
     param: EventLoopParam,
+    /// Makes the gestures from the touches.
+    gestures: crate::input::GestureReader,
+    /// Where the mouse is, in pixels: the gestures of a touchpad are there.
+    cursor: Vec2,
     /// `None` when gilrs can't start.
     #[cfg(feature = "gamepad")]
     gamepads: Option<crate::input::InternalGamepads>,
@@ -1034,6 +1063,11 @@ where
         self.dispatch(active, AppEventCustom::Flow(AppFlow::Update(dt)));
     }
 
+    /// A gesture of a touchpad.
+    fn touchpad_gesture(&mut self, active: &WinitEventLoopActive, phase: TouchPhase, kind: GestureKind) {
+        self.event(active, AppEventAction::Gesture(GestureEvent { phase, pos: self.cursor, fingers: 0, kind }));
+    }
+
     /// Sends the gamepad events received since the last poll, before the update.
     #[cfg(feature = "gamepad")]
     fn poll_gamepads(&mut self, active: &WinitEventLoopActive) {
@@ -1165,16 +1199,25 @@ where
                 WinitWindowEvent::HoveredFileCancelled => {
                     self.event(active, AppEventAction::File(FileEvent::HoveredCancel));
                 }
+                // To the invisible text input of the keyboard on the screen: the app still has the keys.
+                #[cfg(target_arch = "wasm32")]
+                WinitWindowEvent::Focused(false) if crate::window::web_keyboard::is_open() => {}
                 WinitWindowEvent::Focused(focus) => {
                     if focus {
                         CurrentCursor.refresh();
                     }
                     self.event(active, AppEventAction::Window(WindowEvent::Focus(focus)));
+                    if !focus {
+                        for gesture in self.gestures.cancel() {
+                            self.event(active, AppEventAction::Gesture(gesture));
+                        }
+                    }
                 }
                 //WinitWindowEvent::ModifiersChanged(modifiers) => { self.event(active, AppEvent::KeyModifiers(modifiers.into())); },
                 WinitWindowEvent::Ime(ime) => {}
                 WinitWindowEvent::CursorMoved { device_id, position } => {
-                    self.event(active, AppEventAction::Mouse(MouseEvent::Move(position.convert())));
+                    self.cursor = position.convert();
+                    self.event(active, AppEventAction::Mouse(MouseEvent::Move(self.cursor)));
                 }
                 WinitWindowEvent::CursorEntered { device_id } => {
                     self.event(active, AppEventAction::Mouse(MouseEvent::Focus(true)));
@@ -1202,21 +1245,34 @@ where
                     );
                 }
                 // macOS and iOS specific
-                WinitWindowEvent::PinchGesture { device_id, delta, phase } => {}
+                WinitWindowEvent::PinchGesture { device_id, delta, phase } => {
+                    if delta.is_finite() {
+                        self.touchpad_gesture(active, phase.convert(), GestureKind::Zoom(Vec2::splat(Max::max(1. + delta as float, 0.01))));
+                    }
+                }
                 WinitWindowEvent::PanGesture { device_id, delta, phase } => {}
                 WinitWindowEvent::DoubleTapGesture { device_id } => {}
-                WinitWindowEvent::RotationGesture { device_id, delta, phase } => {}
+                WinitWindowEvent::RotationGesture { device_id, delta, phase } => {
+                    if delta.is_finite() {
+                        self.touchpad_gesture(active, phase.convert(), GestureKind::Rotate(Angle::from_degree(delta as float)));
+                    }
+                }
                 WinitWindowEvent::Occluded(_) => {}
 
                 WinitWindowEvent::TouchpadPressure { device_id, pressure, stage } => {}
                 WinitWindowEvent::AxisMotion { device_id, axis, value } => {}
                 WinitWindowEvent::Touch(touch) => {
-                    self.event(active, AppEventAction::Touch(touch.convert()));
+                    let touch: TouchEvent = touch.convert();
+                    self.event(active, AppEventAction::Touch(touch));
+                    self.gestures.param.scale = super::app::scale_factor();
+                    for gesture in self.gestures.read(&touch) {
+                        self.event(active, AppEventAction::Gesture(gesture));
+                    }
                 }
                 WinitWindowEvent::ScaleFactorChanged {
                     scale_factor,
                     inner_size_writer,
-                } => {} // TODO test do somethings about it
+                } => super::app::set_scale_factor(scale_factor as float),
                 WinitWindowEvent::ThemeChanged(theme) => {
                     self.event(active, AppEventAction::Theme(theme.convert()));
                 }

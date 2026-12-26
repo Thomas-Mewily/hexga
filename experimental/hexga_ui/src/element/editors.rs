@@ -6,7 +6,7 @@ use super::*;
 fn handle<D: UiDrawer>(ui: &mut D, id: UiID, center: Vec2, radius: float, clip: Rect2i) -> UiInteraction {
     let rect = Rect2::new(center - Vec2::splat(radius), Vec2::splat(radius * 2.));
     let alloc = UiAlloc { id, outer: rect, rect, clip: ui.ui_clip_of(rect, clip), align: None };
-    let interaction = ui.ui_interact(&alloc, UiSense::BLOCK);
+    let interaction = ui.ui_interact(&alloc, UiSense::DRAG);
     ui.ui_cursor_drag(&interaction);
     interaction
 }
@@ -353,7 +353,7 @@ impl UiNodeGraph {
         let world_delta = ui.ui_pixel_to_world(input.delta) - ui.ui_pixel_to_world(Vec2::ZERO);
         let delta = vec2(world_delta.x, if y_up { -world_delta.y } else { world_delta.y });
         // The graph is moved by its background.
-        let background = ui.ui_interact(&alloc, UiSense::BLOCK);
+        let background = ui.ui_interact(&alloc, UiSense::DRAG);
         ui.ui_cursor_drag(&background);
         let mut offset = ui.with_ui(|ui| ui.memory.positions.get(&id).copied()).unwrap_or(Vec2::ZERO);
         if background.is_down() {
@@ -377,7 +377,7 @@ impl UiNodeGraph {
             let corner = at(node.pos);
             let title = Rect2::new(vec2(corner.x, if y_up { corner.y - row } else { corner.y }), vec2(size.x, row));
             let title_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint(&("node", n))), outer: title, rect: title, clip: ui.ui_clip_of(title, alloc.clip), align: None };
-            let interaction = ui.ui_interact(&title_alloc, UiSense::BLOCK);
+            let interaction = ui.ui_interact(&title_alloc, UiSense::DRAG);
             ui.ui_cursor_drag(&interaction);
             if interaction.is_down() {
                 node.pos += delta;
@@ -540,7 +540,7 @@ impl UiTimeline {
         // The ruler moves the time.
         let ruler = row_rect(0);
         let ruler_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint("ruler")), outer: ruler, rect: ruler, clip: ui.ui_clip_of(ruler, alloc.clip), align: None };
-        let ruler_interaction = ui.ui_interact(&ruler_alloc, UiSense::BLOCK);
+        let ruler_interaction = ui.ui_interact(&ruler_alloc, UiSense::BLOCK.with_drag(UiFingerAxes::Horizontal));
         ui.ui_cursor_drag(&ruler_interaction);
         if ruler_interaction.is_down()
             && let Some(cursor) = cursor

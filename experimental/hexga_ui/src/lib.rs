@@ -46,6 +46,9 @@ pub use ui_layout::*;
 mod ui_memory;
 pub use ui_memory::*;
 
+mod ui_touch;
+pub use ui_touch::*;
+
 mod ui_find;
 pub use ui_find::*;
 
@@ -85,6 +88,7 @@ pub mod prelude {
     };
     pub use super::{UiActions, UiChoice, UiCollection, UiFloating, UiIcon, UiIconKind, UiNumber, UiPick, UiSectionPart, UiSections};
     pub use super::{UiActionsLook, UiChoiceLook, UiCollectionLook, UiConcept, UiFloatingLook, UiLookKind, UiLookPatch, UiLooks, UiNumberLook, UiSectionsLook};
+    pub use super::{UiFingerAxes, UiGesture};
     pub use super::{UiCursor, UiDevice, UiDirection, UiFind, UiDrag, UiDropOver, UiFlow, UiKeyPress, UiMenuItem, UiSide};
     pub use super::{UiNumberEdited, UiNumberInput, UiSlid, UiSlider, UiTextEdited, UiTextInput};
     pub use super::{UiCalendar, UiColorButton, UiColorPicker, UiComboBox, UiDatePicked, UiDatePicker, UiPopup};

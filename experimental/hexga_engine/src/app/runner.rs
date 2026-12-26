@@ -19,6 +19,11 @@ pub(super) fn event_action_zone(action: &AppEventAction) -> (&'static str, Optio
             TouchPhase::End => "end",
             TouchPhase::Cancel => "cancel",
         })),
+        AppEventAction::Gesture(gesture) => ("gesture", Some(match gesture.kind {
+            GestureKind::Scroll(_) => "scroll",
+            GestureKind::Zoom(_) => "zoom",
+            GestureKind::Rotate(_) => "rotate",
+        })),
         #[cfg(feature = "gamepad")]
         AppEventAction::Gamepad(gamepad) => ("gamepad", Some(match gamepad.kind {
             GamepadEventKind::Connected => "connected",

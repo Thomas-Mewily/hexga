@@ -94,6 +94,7 @@ pub(crate) fn begin<'a, C: Drawable<Draw>>(draw: &'a mut Draw, descriptor: &UiWi
         let pixels = surface.size().to_float().max(Vec2::ONE);
         // One world unit per pixel on both axes, independently of the aspect ratio.
         graphics.set_matrix(Mat4::from_scale(vec4(2. / pixels.x, 2. / pixels.y, 1., 1.)));
+        native.ui.memory.touch_scale = window.scale_factor();
         native.ui.begin_frame(Time::since_launch().secs());
         draw.with_ui(|parent| {
             native.ui.set_style((*parent.style()).clone());

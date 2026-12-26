@@ -2,6 +2,18 @@ thread_local! {
     static SOURCE_WINDOW: std::cell::Cell<Option<crate::window::experimental::WinitWindowID>> = const { std::cell::Cell::new(None) };
 }
 
+thread_local! {
+    /// The scale factor of the screen: `3` on many phones.
+    static SCALE_FACTOR: std::cell::Cell<float> = const { std::cell::Cell::new(1.) };
+}
+
+pub(crate) fn scale_factor() -> float {
+    SCALE_FACTOR.get()
+}
+pub(crate) fn set_scale_factor(scale: float) {
+    SCALE_FACTOR.set(scale);
+}
+
 /// The platform window whose event is currently being dispatched.
 pub fn source_window() -> Option<crate::window::experimental::WinitWindowID> {
     SOURCE_WINDOW.get()
@@ -52,7 +64,11 @@ where
                 let pos = window.inner_position().map(|w| w.convert()).unwrap_or_default();
                 // The files dropped on it: winit only sees them on desktop.
                 #[cfg(target_arch = "wasm32")]
-                crate::window::web_drop::listen(&window, self.proxy);
+                {
+                    crate::window::web_drop::listen(&window, self.proxy);
+                    crate::window::web_keyboard::listen(&window, self.proxy);
+                }
+                set_scale_factor(window.scale_factor() as float);
                 let window = Arc::new(window);
                 crate::window::CurrentCursor.attach(&window);
                 Ok(Window {

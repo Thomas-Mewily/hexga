@@ -569,6 +569,7 @@ impl<D: UiDrawer> Drawable<D> for UiVirtualKeyboard {
             UiKeyboardLayout::System => ui.ui_keyboard_layout(),
             layout => layout,
         };
+        ui.with_ui(|ui| ui.memory.keyboard_frame = ui.memory.frame);
         let (shift_id, page_id) = (id.child_hint(UiID::hash_hint("shift")), id.child_hint(UiID::hash_hint("page")));
         let (shift, page) = ui.with_ui(|ui| (ui.memory.numbers.get(&shift_id).copied(), ui.memory.numbers.get(&page_id).copied()));
         let page = KeyboardPage::saved(page, self.allow);
@@ -655,7 +656,7 @@ impl<D: UiDrawer> Drawable<D> for UiVirtualJoystick {
         let alloc = ui.ui_alloc(size);
         let (id, rect) = (alloc.id, alloc.rect);
         let y_up = ui.ui_current().y_up;
-        let interaction = ui.ui_interact(&alloc, UiSense::BLOCK);
+        let interaction = ui.ui_interact(&alloc, UiSense::DRAG);
         ui.ui_cursor_drag(&interaction);
         let radius = rect.size.x.min(rect.size.y) / 2.;
         let center = rect.center();

@@ -1,6 +1,7 @@
 //! A viewport in `hexga_ui`: a part of the screen that shows a world through a camera.
 //!
 //! - Drag the viewport to move its camera, the wheel zooms at the cursor.
+//! - On a touch screen: a finger moves it, two fingers zoom and rotate it.
 //!
 //! Run with `cargo run -p hexga_ui --example viewport`
 use hexga_engine::prelude::*;
@@ -25,7 +26,7 @@ async fn main() {
         ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
         // 12 cells in the height of the screen.
         let unit = ui.ui_root().size.y;
-        let camera = camera.get_or_insert(UiCamera { pos: Vec2::ZERO, zoom: unit / 12. });
+        let camera = camera.get_or_insert(UiCamera::new().with_zoom(unit / 12.).with_rotation(Angle::ZERO));
 
         let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         panel.ui_title("Viewport");

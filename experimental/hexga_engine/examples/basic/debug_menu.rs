@@ -3,7 +3,7 @@
 //! Its panels show the frames per second, the time of the last frames, the memory, what is drawn, the pages of the texture
 //! packer, the loaded assets (sorted by a click on a column, opened by a double click), the shortcuts (click one to remap it:
 //! saved in `config/shortcut.ron`), the wireframe, and the screenshots (`F12`, in `diagnostics/<launch>/screenshots`).
-//! A pinned panel stays once the menu is closed.
+//! "Log" shows the last messages of the logs. A pinned panel stays once the menu is closed, and a detached one is in its own window.
 //!
 //! Run with `cargo run -p hexga_engine --example debug_menu`
 use hexga_engine::prelude::*;

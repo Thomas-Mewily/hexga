@@ -18,6 +18,12 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
 - **The input comes from the events**: the drawer is an `EventHandler<AppEventAction>` (`hexga_app_event`). It consumes the mouse
   and the touches over the ui drawn last: a click on a button isn't for the game behind it. One element is hot (under the
   cursor), one is active (held down).
+- **Touch screens**: a tap clicks, a long touch opens a context menu. A finger that moves scrolls what is under it, that goes on for
+  a moment once it is released, and doesn't click. It drags what can be dragged along its way (a slider, a handle, a carousel, the
+  title of a window). In something that scrolls, what is moved to another place (`ui_drag`) is held for a moment first. Two fingers
+  zoom and rotate `ui_viewport`. A finger that begins over the ui stays for the ui, the others are for the game. An element of
+  yours says what it does with the fingers in its `UiSense` (`pan`, `drag`, `zoom`), and reads `ui_gesture`. A text focused with a
+  finger shows the keyboard of the phone (Android, web), unless the ui draws a `UiVirtualKeyboard`.
 - **The back end and the front end are apart**: the elements only hold what to show (a text, if a box is checked...). How they
   look is the `UiStyle` (data: the colors, the sizes of the texts, the margins, the speed of the animations...) and the
   theme (data too: its shape, flat, round or outlined, and the images of its nine slices; drawn by the code of `UiTheme`). Both

@@ -121,7 +121,10 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     }
     /// The pixels (`y` going down) covered by a rectangle of the current world.
     fn ui_rect_to_pixel(&self, rect: Rect2) -> Rect2 {
-        Rect2::from_corners(self.ui_world_to_pixel(rect.min_corner()), self.ui_world_to_pixel(rect.max_corner()))
+        // All the corners: the world can be rotated.
+        let (min, max) = (rect.min_corner(), rect.max_corner());
+        let [a, b, c, d] = [min, vec2(max.x, min.y), max, vec2(min.x, max.y)].map(|corner| self.ui_world_to_pixel(corner));
+        Rect2::from_corners(a.min(b).min(c.min(d)), a.max(b).max(c.max(d)))
     }
     /// The pixels of `rect` (in the world) that are in `parent` (in pixels): a scissor.
     ///
@@ -630,7 +633,8 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         }
         self
     }
-    /// Shows a short message in a corner for a moment ([`UiPopupStyle::toast_time`]): ex: "Saved".
+    /// Shows a short message in a corner for a moment ([`UiPopupStyle::toast_time`]): ex: "Saved". The bar at its bottom shrinks with
+    /// the time it still stays.
     fn ui_toast<T: UiFormat>(&mut self, text: T) -> &mut Self {
         let duration = self.ui_style().popup.toast_time;
         let text = self.ui_str(text);
@@ -724,6 +728,20 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         let hover_time = self.ui_style().hover_time;
         let rect = alloc.clip_rect();
         self.with_ui(|ui| ui.memory.interact(alloc.id, rect, sense, hover_time))
+    }
+    /// What the fingers do over the element `id` in this frame, in the current world: they scroll it (if it senses it:
+    /// [`UiSense::pan`]), zoom and rotate it ([`UiSense::zoom`]). `None` when they don't.
+    ///
+    /// ```ignore
+    /// let interaction = ui.ui_interact(&alloc, UiSense::SCROLL.with_pan(UiFingerAxes::Vertical));
+    /// if let Some(gesture) = ui.ui_gesture(alloc.id) {
+    ///     offset += gesture.scroll.y;
+    /// }
+    /// ```
+    fn ui_gesture(&mut self, id: UiID) -> Option<UiGesture> {
+        let gesture = self.with_ui(|ui| ui.memory.gesture(id))?;
+        let pos = self.ui_pixel_to_world(gesture.pos);
+        Some(UiGesture { pos, scroll: pos - self.ui_pixel_to_world(gesture.pos - gesture.scroll), ..gesture })
     }
     /// Clips what is drawn to `clip`, in pixels, until the scope is dropped: ex: [`UiAlloc::clip`].
     fn ui_clip(&mut self, clip: Rect2i) -> UiScope<'_, Self> {
@@ -896,7 +914,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
 
     // The containers.
 
-    /// Scrolls any content on both axes, in the next space of this size: the wheel (`Shift` for the other axis), and the bars
+    /// Scrolls any content on both axes, in the next space of this size: the wheel (`Shift` for the other axis), a finger, and the bars
     /// on the sides when the content is bigger. The next elements go in it until the scope is dropped. Its content is measured
     /// at each frame.
     fn ui_scroll_area(&mut self, size: UiVec) -> UiScope<'_, Self> {
@@ -1002,7 +1020,7 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         UiSerdeInspector::new(name).show(self, value)
     }
     /// A view of another world in the next space of this size, seen by `camera`: dragged, it moves; the wheel zooms at the
-    /// cursor. The next elements are drawn in its world until the scope is dropped (a scene, a map, a render target as an
+    /// cursor. Two fingers zoom it, and rotate it if it has a [`UiCamera::rotation`]. The next elements are drawn in its world until the scope is dropped (a scene, a map, a render target as an
     /// image...).
     fn ui_viewport(&mut self, size: UiVec, camera: &mut UiCamera) -> UiScope<'_, Self> {
         viewport(self, size, camera)
@@ -1163,18 +1181,21 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     /// The element of `interaction`, in `rect`, can be dragged with `payload` (an index, an id...): when it is held down and
     /// moved ([`UiDrag::THRESHOLD`]). Gives `true` while it is dragged: its ghost follows the cursor (see [`UiDrag`]). The cursor
     /// shows it ([`Self::ui_cursor_drag`]).
+    ///
+    /// In something that scrolls ([`UiSense::pan`]), a finger holds it for a moment before it drags it.
     fn ui_drag(&mut self, interaction: &UiInteraction, rect: Rect2, payload: u64) -> bool {
         let pixel = self.ui_rect_to_pixel(rect);
         self.ui_cursor_drag(interaction);
         self.with_ui(|ui| {
             let memory = &mut ui.memory;
             let cursor = memory.input.cursor.unwrap_or_default();
+            let threshold = memory.drag_threshold();
             if interaction.pressed {
                 memory.drag = Some(UiDrag { source: interaction.id, payload, grab: cursor - pixel.pos, size: pixel.size, start: cursor, pos: cursor, moved: false, over: None });
             }
             let dragged = match &mut memory.drag {
                 Some(drag) if drag.source == interaction.id => {
-                    drag.moved |= (cursor - drag.start).length() > UiDrag::THRESHOLD;
+                    drag.moved |= (cursor - drag.start).length() > threshold;
                     drag.pos = cursor;
                     drag.moved
                 }

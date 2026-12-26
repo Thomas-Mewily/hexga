@@ -134,6 +134,12 @@ impl WindowableNative for CurrentWindow {
     fn current_monitor(&self) -> Option<crate::event_loop::monitor::Monitor> {
         Self::with(|window| window.current_monitor())
     }
+    fn scale_factor(&self) -> float {
+        Self::with(|window| window.scale_factor())
+    }
+    fn safe_area(&self) -> Rect2 {
+        Self::with(|window| window.safe_area())
+    }
 
     fn primary_monitor(&self) -> Option<crate::event_loop::monitor::Monitor> {
         Self::with(|window| window.primary_monitor())
@@ -158,6 +164,11 @@ impl WindowableNative for CurrentWindow {
 
     fn set_minimised(&mut self, minimized: bool) -> &mut Self {
         Self::with_mut(|window| { window.set_minimised(minimized); });
+        self
+    }
+
+    fn show_screen_keyboard(&mut self, show: bool) -> &mut Self {
+        Self::with_mut(|window| { window.show_screen_keyboard(show); });
         self
     }
 

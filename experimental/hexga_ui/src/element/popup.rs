@@ -236,7 +236,7 @@ impl UiPopup {
         ui.ui_set_next_world(Some(rect));
         let alloc = ui.ui_alloc(UiVec::ZERO);
         let alloc = UiAlloc { clip: ui.ui_clip_of(rect, clip), ..alloc };
-        ui.ui_interact(&alloc, UiSense::BLOCK);
+        ui.ui_interact(&alloc, UiSense::COVER);
         {
             let mut whole = ui.ui_clip(clip);
             whole.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, self.arrow.then_some(points)));

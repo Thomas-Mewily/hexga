@@ -27,7 +27,7 @@ pub struct GpuSurfaceConfigured<'a> {
 
 impl<'a> GpuSurfaceConfigured<'a> {
     pub fn from_surface(surface: GpuSurface<'a>, size: Vec2i) -> Self {
-        let size = size.max(one());
+        let size = Self::fit_gpu(size);
         let mut configuration = surface.lib_wgpu.get_default_config(&Gpu.adapter(), size.x as _, size.y as _).unwrap();
         // The newest frame at each refresh of the screen, without tearing: a frame never waits behind the others. Else (the web,
         // some drivers) the frames wait for the screen one after the other.
@@ -121,6 +121,13 @@ impl<'a> GpuSurfaceConfigured<'a> {
         vec2i(0, Max::max(self.surface_size().y - self.size.y, 0))
     }
 
+    /// The biggest frames the gpu can make for a window of this size: at least one pixel, and not bigger than its biggest texture
+    /// (a bigger surface is refused). The window then shows them scaled, if the platform does it (the web).
+    fn fit_gpu(size: Vec2i) -> Vec2i {
+        let max = Gpu.device().limits().max_texture_dimension_2d as int;
+        size.max(one()).min(Vec2i::splat(max))
+    }
+
     /// The surface can be bigger than the window, which then shows a part of it, not scaled.
     ///
     /// With OpenGL on Windows, wgpu copies the surface on the window pixel by pixel, from their bottom left corners.
@@ -184,14 +191,14 @@ impl<'a> AsRef<GpuSurface<'a>> for GpuSurfaceConfigured<'a> {
 
 impl<'a> SetSize<int, 2> for GpuSurfaceConfigured<'a> {
     /// Only changes the size of the frames, the surface is not reconfigured (see [`GpuSurfaceConfigured::fit`]),
-    /// so it is cheap to call on each resize of the window.
+    /// so it is cheap to call on each resize of the window. A size bigger than the biggest texture of the gpu is reduced to it.
     ///
     /// The size must be at least one on each axis: returns `false` (and does nothing) otherwise.
     fn set_size(&mut self, size: Vector<int, 2>) -> bool {
         if size.max(one()) != size {
             return false;
         }
-        self.size = size;
+        self.size = Self::fit_gpu(size);
         true
     }
 }

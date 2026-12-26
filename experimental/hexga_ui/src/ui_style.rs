@@ -149,6 +149,8 @@ pub struct UiPalette {
     pub border: Color,
     /// What is drawn over [`Self::accent`]: the knob of a switch that is on.
     pub on_accent: Color,
+    /// What closes or destroys, under the cursor: the close button of a window.
+    pub danger: Color,
 }
 impl UiPalette {
     /// The colors are linear: they look lighter on the screen.
@@ -162,6 +164,7 @@ impl UiPalette {
         text_dim: Color::rgba(0.35, 0.37, 0.42, 1.),
         border: Color::rgba(0.15, 0.17, 0.22, 1.),
         on_accent: Color::rgba(0.95, 0.96, 1., 1.),
+        danger: Color::rgba(0.75, 0.02, 0.03, 1.),
     };
     pub const LIGHT: Self = Self {
         background: Color::rgba(0.8, 0.82, 0.86, 1.),
@@ -173,6 +176,7 @@ impl UiPalette {
         text_dim: Color::rgba(0.15, 0.16, 0.2, 1.),
         border: Color::rgba(0.3, 0.32, 0.38, 1.),
         on_accent: Color::rgba(1., 1., 1., 1.),
+        danger: Color::rgba(0.75, 0.02, 0.03, 1.),
     };
 
     /// The color of an element that can be hot or active: [`Self::surface`], toward [`Self::hot`] when it is hot, and

@@ -34,7 +34,7 @@
 //! ```
 //!
 //! - [`embbed_file!`] and [`embbed_dir!`] embed files and write them to [`Fs`] (an [`FsMemory`] doesn't copy them).
-//! - [`wasm_embbed_dir!`] and [`wasm_embbed_file!`] do it only on the web (with [`on_wasm!`], that compiles its code only on the web).
+//! - [`wasm_embbed_dir!`] and [`wasm_embbed_file!`] do it only on the web and on Android ([`on_wasm!`] compiles any code only on the web).
 //! - [`map_on_file!`] and [`map_on_dir!`] give the embedded bytes and their [`IoMetadata`] to a macro.
 //!
 //! # Resolved paths
@@ -107,8 +107,8 @@ pub use get_file_system::*;
 pub use hexga_io_macro::{embbed_dir, embbed_file, map_on_dir, map_on_file};
 pub use hexga_core::utils::on_wasm;
 
-/// Only on the web (see [`on_wasm!`]): embed the file in the binary and write it to [`Fs`] (see [`embbed_file!`]).
-/// Panics if it fails. Elsewhere it does nothing, and the file is read from the disk.
+/// Only on the web and on Android (their files are not beside the app): embed the file in the binary and write it to [`Fs`] (see
+/// [`embbed_file!`]). Panics if it fails. Elsewhere it does nothing, and the file is read from the disk.
 ///
 /// ```ignore
 /// wasm_embbed_file!("asset/logo.png");
@@ -117,14 +117,17 @@ pub use hexga_core::utils::on_wasm;
 #[macro_export]
 macro_rules! wasm_embbed_file {
     ($($args:tt)*) => {
-        $crate::on_wasm!($crate::embbed_file!($($args)*).expect("failed to write the embedded file"))
+        #[cfg(any(all(target_arch = "wasm32", target_os = "unknown"), target_os = "android"))]
+        {
+            $crate::embbed_file!($($args)*).expect("failed to write the embedded file");
+        }
     };
 }
 
-/// Only on the web (see [`on_wasm!`]): embed the files of the directory in the binary and write them to [`Fs`]
-/// (see [`embbed_dir!`]). Panics if it fails. Elsewhere it does nothing, and the files are read from the disk.
+/// Only on the web and on Android (their files are not beside the app): embed the files of the directory in the binary and write
+/// them to [`Fs`] (see [`embbed_dir!`]). Panics if it fails. Elsewhere it does nothing, and the files are read from the disk.
 ///
-/// The way to ship the assets of a game on the web:
+/// The way to ship the assets of a game on the web and on Android:
 ///
 /// ```ignore
 /// wasm_embbed_dir!("asset");
@@ -133,7 +136,10 @@ macro_rules! wasm_embbed_file {
 #[macro_export]
 macro_rules! wasm_embbed_dir {
     ($($args:tt)*) => {
-        $crate::on_wasm!($crate::embbed_dir!($($args)*).expect("failed to write the embedded directory"))
+        #[cfg(any(all(target_arch = "wasm32", target_os = "unknown"), target_os = "android"))]
+        {
+            $crate::embbed_dir!($($args)*).expect("failed to write the embedded directory");
+        }
     };
 }
 

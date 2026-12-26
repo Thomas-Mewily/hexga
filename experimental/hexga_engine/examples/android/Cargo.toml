@@ -1,0 +1,45 @@
+# An app for Android, that also runs on desktop: see `how_to_compile_for_android.md` in `hexga_engine`.
+[package]
+name = "android_example"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# `cdylib`: the library that Android loads. `rlib`: for `main.rs`, on desktop.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hexga_engine = { path = "../.." }
+
+[package.metadata.android]
+package = "com.example.hexga"
+build_targets = ["aarch64-linux-android"]
+
+[package.metadata.android.sdk]
+# Android 8, for the one it is made for: the SDK platform to install.
+min_sdk_version = 26
+target_sdk_version = 35
+
+[package.metadata.android.application]
+label = "Hexga"
+# Without the title of the app at the top.
+theme = "@android:style/Theme.DeviceDefault.NoActionBar"
+
+[package.metadata.android.application.activity]
+# Turned or resized: the app goes on, instead of starting again.
+config_changes = "orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|locale|layoutDirection|fontScale"
+exported = true
+
+# On its own, like a game: not in the workspace of the repository, that `cargo-apk` can't read.
+[workspace]
+
+# Smaller to send to the phone: only the names and the lines, for the panics.
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1
+
+# The debug build without its dependencies optimized is very slow.
+[profile.dev.package."*"]
+debug = false
+opt-level = 2

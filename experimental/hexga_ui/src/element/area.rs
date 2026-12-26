@@ -87,7 +87,7 @@ impl UiArea {
             let handle = ui.ui_world(&UiVec::splat(style.area.handle));
             let corner = Rect2::new(vec2(rect.pos.x + rect.size.x - handle.x, if y_up { rect.pos.y } else { rect.pos.y + rect.size.y - handle.y }), handle);
             let handle = UiAlloc { id: handle_id, outer: corner, rect: corner, clip: ui.ui_clip_of(corner, alloc.clip), align: None };
-            let interaction = ui.ui_interact(&handle, UiSense::BLOCK);
+            let interaction = ui.ui_interact(&handle, UiSense::DRAG);
             // Toward the bottom right.
             ui.ui_cursor_over(&interaction, UiCursor::NwseResize);
             if handle.is_visible() {

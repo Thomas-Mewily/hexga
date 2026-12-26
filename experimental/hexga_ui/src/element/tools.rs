@@ -119,6 +119,7 @@ impl UiInspect for UiPalette {
             changed |= self.text_dim.ui_inspect(fields, "Text dim");
             changed |= self.border.ui_inspect(fields, "Border");
             changed |= self.on_accent.ui_inspect(fields, "On accent");
+            changed |= self.danger.ui_inspect(fields, "Danger");
         }
         ui.with_ui(|ui| ui.memory.numbers.insert(open_id, if open { 1. } else { 0. }));
         changed
@@ -241,6 +242,9 @@ pub struct UiCamera {
     pub pos: Vec2,
     /// `2`: twice bigger.
     pub zoom: float,
+    /// How much it is turned: its world is seen turned the other way. Two fingers rotate it. `None` (by default): never rotated.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub rotation: Option<Angle>,
 }
 impl Default for UiCamera {
     fn default() -> Self {
@@ -249,8 +253,29 @@ impl Default for UiCamera {
 }
 impl UiCamera {
     pub const fn new() -> Self {
-        Self { pos: Vec2::ZERO, zoom: 1. }
+        Self { pos: Vec2::ZERO, zoom: 1., rotation: None }
     }
+    pub const fn with_pos(self, pos: Vec2) -> Self {
+        Self { pos, ..self }
+    }
+    pub const fn with_zoom(self, zoom: float) -> Self {
+        Self { zoom, ..self }
+    }
+    /// Turned by `rotation`: two fingers can then rotate it.
+    pub const fn with_rotation(self, rotation: Angle) -> Self {
+        Self { rotation: Some(rotation), ..self }
+    }
+
+    /// From a vector around the camera to one of its world.
+    fn to_world(self, around: Vec2) -> Vec2 {
+        rotated(around, self.rotation.unwrap_or(Angle::ZERO)) / self.zoom
+    }
+}
+
+/// `vector` turned by `angle`, from `x` to `y`.
+fn rotated(vector: Vec2, angle: Angle) -> Vec2 {
+    let (cos, sin) = angle.cos_sin();
+    vec2(vector.x * cos - vector.y * sin, vector.x * sin + vector.y * cos)
 }
 
 /// See [`UiDrawer::ui_viewport`].
@@ -258,7 +283,7 @@ pub(crate) fn viewport<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, camera: &mut
     let alloc = ui.ui_alloc(size);
     let (id, rect) = (alloc.id, alloc.rect);
     let y_up = ui.ui_current().y_up;
-    let interaction = ui.ui_interact(&alloc, UiSense { click: true, scroll: true, ..UiSense::NONE });
+    let interaction = ui.ui_interact(&alloc, UiSense { zoom: true, ..UiSense::COVER.with_pan(UiFingerAxes::Both) });
     ui.ui_cursor_drag(&interaction);
     let input = ui.ui_input();
     let to_world = |ui: &D, pixel: Vec2| ui.ui_pixel_to_world(pixel);
@@ -266,7 +291,7 @@ pub(crate) fn viewport<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, camera: &mut
     // Dragged: the world follows the cursor.
     if interaction.is_down() && input.delta != Vec2::ZERO {
         let delta = to_world(ui, input.delta) - to_world(ui, Vec2::ZERO);
-        camera.pos -= delta / camera.zoom;
+        camera.pos -= camera.to_world(delta);
     }
     // The wheel zooms at the cursor.
     if ui.with_ui(|ui| ui.memory.scroll_hot == Some(id))
@@ -274,21 +299,33 @@ pub(crate) fn viewport<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, camera: &mut
         && let Some(cursor) = input.cursor
     {
         let cursor = to_world(ui, cursor) - rect.center();
-        let under = camera.pos + cursor / camera.zoom;
+        let under = camera.pos + camera.to_world(cursor);
         camera.zoom = (camera.zoom * (1.15 as float).powf(input.wheel.y)).clamp(0.01, 100.);
-        camera.pos = under - cursor / camera.zoom;
+        camera.pos = under - camera.to_world(cursor);
+    }
+    // What is under the fingers stays under them.
+    if let Some(gesture) = ui.ui_gesture(id) {
+        let at = gesture.pos - rect.center();
+        let under = camera.pos + camera.to_world(at - gesture.scroll);
+        camera.zoom = (camera.zoom * gesture.zoom.y).clamp(0.01, 100.);
+        if let Some(rotation) = &mut camera.rotation {
+            // The camera turns the other way. The gesture is the one seen on the screen.
+            *rotation += if y_up { -gesture.rotate } else { gesture.rotate };
+        }
+        camera.pos = under - camera.to_world(at);
     }
     if alloc.is_visible() {
         let mut clip = ui.ui_clip(alloc.clip);
         clip.ui_paint(|theme, ui, style| theme.panel(ui, style, rect));
     }
-    // A point `p` of its world is at `center + (p - camera) * zoom` in the world around it.
+    // A point `p` of its world is at `center + (p - camera) * zoom` in the world around it, turned the other way than the camera.
     let center = rect.center();
     let mut transform = Mat4::IDENTITY;
-    transform[0][0] = camera.zoom;
-    transform[1][1] = camera.zoom;
-    transform[3][0] = center.x - camera.zoom * camera.pos.x;
-    transform[3][1] = center.y - camera.zoom * camera.pos.y;
+    let turn = -camera.rotation.unwrap_or(Angle::ZERO);
+    let (x, y, pos) = (rotated(vec2(camera.zoom, 0.), turn), rotated(vec2(0., camera.zoom), turn), center - rotated(camera.pos * camera.zoom, turn));
+    (transform[0][0], transform[0][1]) = (x.x, x.y);
+    (transform[1][0], transform[1][1]) = (y.x, y.y);
+    (transform[3][0], transform[3][1]) = (pos.x, pos.y);
     let matrix = ui.matrix() * transform;
     ui.push_matrix(matrix);
     let inner = Rect2::new(camera.pos - rect.size / camera.zoom / 2., rect.size / camera.zoom);

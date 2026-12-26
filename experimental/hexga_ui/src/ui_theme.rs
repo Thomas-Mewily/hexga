@@ -116,6 +116,21 @@ pub trait UiTheme<D: UiDrawer> {
         let line = ui.ui_world(&style.line);
         DrawOutline::new(rect).with_thickness(line).with_align(-1.).with_color(style.color.border.faded(fade)).draw_in(ui);
     }
+    /// The button that closes a window, at the end of its title bar: a cross, on [`UiPalette::danger`] when it is hot.
+    fn close_button(&self, ui: &mut D, style: &UiStyle, look: &UiLook, rect: Rect2) {
+        let fade = look.fade(style.fade_in);
+        let hover = if look.active { 1. } else { look.hover };
+        if hover > 0. {
+            let color = if look.active { style.color.danger.lerp(style.color.active, 0.4) } else { style.color.danger };
+            DrawWith::new(color.faded(fade * hover), rect).draw_in(ui);
+        }
+        let (center, arm) = (rect.center(), rect.size.x.min(rect.size.y) * 0.18);
+        let thickness = ui.ui_world(&style.line) * 1.4;
+        let color = style.color.text.lerp(style.color.on_accent, hover).faded(fade);
+        for side in [vec2(arm, arm), vec2(arm, -arm)] {
+            ui.stroke_path(&[center - side, center + side], false, thickness, 0., color);
+        }
+    }
     /// The handle that resizes an area, in its corner.
     fn resize_handle(&self, ui: &mut D, style: &UiStyle, look: &UiLook, rect: Rect2) {
         let color = if look.active { style.color.accent } else { style.color.border.lerp(style.color.hot, look.hover) };
@@ -290,6 +305,11 @@ pub trait UiTheme<D: UiDrawer> {
         DrawWith::new(style.color.surface.lerp(style.color.hot, 0.5).faded(fade), rect).draw_in(ui);
         let line = ui.ui_world(&style.line);
         DrawOutline::new(rect).with_thickness(line).with_align(-1.).with_color(style.color.accent.faded(fade)).draw_in(ui);
+    }
+    /// The time a message in a corner still stays, over the bottom of [`Self::toast`]: `bar` is as wide as the message at first, and
+    /// shrinks until it is gone.
+    fn toast_time(&self, ui: &mut D, style: &UiStyle, bar: Rect2, fade: float) {
+        DrawWith::new(style.color.accent.faded(fade), bar).draw_in(ui);
     }
     /// A toggle drawn as a button ([`UiToggleLook::Button`]): a toggle button, a part of a segmented button. `checked` from `0`
     /// to `1`.

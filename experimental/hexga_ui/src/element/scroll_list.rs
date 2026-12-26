@@ -21,7 +21,7 @@ impl Default for UiScrollLayout {
 /// Each visible element is made by a function, with its index: it draws one element in its slot (the next one is placed there,
 /// with its made margin). Its id is made from its index: it is kept while it scrolls.
 ///
-/// The wheel scrolls it while the cursor is over it, and a scroll bar can be dragged. Its scroll is kept by the drawer: get and set
+/// The wheel scrolls it while the cursor is over it, a finger too, and a scroll bar can be dragged. Its scroll is kept by the drawer: get and set
 /// it with [`UiDrawer::ui_scroll`] and [`UiDrawer::ui_set_scroll`], from the id in its [`UiOutput`].
 ///
 /// ```ignore
@@ -89,9 +89,6 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
         let style = ui.ui_style();
         let current = ui.ui_current();
         let y_up = current.y_up;
-        // It takes the wheel.
-        ui.ui_interact(&alloc, UiSense::SCROLL);
-
         let axis = match self.layout {
             UiScrollLayout::Line(axis) => axis.resolve(rect.size, current.axis),
             UiScrollLayout::Grid => UiAxis::Y,
@@ -148,6 +145,9 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
         // view. The value and the target move together: an animation goes on.
         // A target past the end (ex: `UiScrollPos::at(usize::MAX)`) is the end.
         scroll.clamp(max, columns);
+        // It takes the wheel, and the finger that scrolls it.
+        let scrolled = max != UiScrollPos::ZERO;
+        ui.ui_interact(&alloc, UiSense::SCROLL.with_pan(UiFingerAxes::new(scrolled && axis == UiAxis::X, scrolled && axis == UiAxis::Y)));
         let previous = ui.with_ui(|ui| ui.memory.scroll_anchors.get(&id).copied());
         if let Some(previous) = previous
             && (previous.columns != columns || (previous.visible - visible).abs() > 1e-4)
@@ -165,7 +165,7 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
         let track_len = axis.of(track.size);
         let thumb_len = if lines > 0 { (track_len * (visible / lines as float).min(1.)).max(axis.of(bar) * 2.).min(track_len) } else { track_len };
         let track_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint("scrollbar")), outer: track, rect: track, clip: ui.ui_clip_of(track, alloc.clip), align: None };
-        let bar_interaction = ui.ui_interact(&track_alloc, UiSense::BLOCK);
+        let bar_interaction = ui.ui_interact(&track_alloc, UiSense::DRAG);
         ui.ui_cursor_drag(&bar_interaction);
         if bar_interaction.is_down() && track_len > thumb_len {
             if let Some(cursor) = input.cursor {
@@ -179,7 +179,21 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
                 scroll.scroll_to(UiScrollPos::from_lines(progress * max.to_lines(columns), columns));
             }
         }
-        scroll.update(ui.ui_dt(), max, columns);
+        match ui.ui_gesture(id) {
+            // The content follows the finger, between the elements too: it goes to a whole one once it is released.
+            Some(gesture) => {
+                let moved = match axis {
+                    UiAxis::X => gesture.scroll.x,
+                    UiAxis::Y => if y_up { -gesture.scroll.y } else { gesture.scroll.y },
+                };
+                let before = scroll.value;
+                scroll.jump_to(before.add_lines(-moved / step, columns)).clamp(max, columns);
+                if (before.lines_to(&scroll.value, columns) + moved / step).abs() > 0.001 {
+                    ui.with_ui(|ui| ui.memory.stop_fling(id, true, true));
+                }
+            }
+            None => scroll.update(ui.ui_dt(), max, columns),
+        }
         ui.ui_set_scroll(id, scroll);
 
         // The element to keep at its place if the layout changes: the focused one if it is visible, else the one in the middle.

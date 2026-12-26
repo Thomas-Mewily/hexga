@@ -253,6 +253,12 @@ pub struct UiToast {
     /// How long it stays, in seconds.
     pub duration: float,
 }
+impl UiToast {
+    /// The part of its time that it still stays: from `1` when it was just shown to `0`.
+    pub fn time_left(&self, time: float) -> float {
+        if self.duration > 0. { (1. - (time - self.since) / self.duration).clamp(0., 1.) } else { 0. }
+    }
+}
 
 impl UiMemory {
     /// The popup is open, and was opened by `owner`.
@@ -280,7 +286,7 @@ fn item_id(owner: UiID, path: &[usize]) -> UiID {
 }
 
 /// The id of the popup list of the items of `path`.
-fn list_id(owner: UiID, path: &[usize]) -> UiID {
+pub(crate) fn list_id(owner: UiID, path: &[usize]) -> UiID {
     item_id(owner, path).child_hint(UiID::hash_hint("popup"))
 }
 
@@ -375,6 +381,9 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
             let rect = Rect2::new(vec2(viewport.pos.x + viewport.size.x - padding.x - box_size.x, bottom - box_size.y + (1. - fade) * box_size.y * 0.5), box_size);
             root.ui_paint(|theme, ui, style| {
                 theme.toast(ui, style, rect, fade);
+                let height = padding.y * 0.6;
+                let bar = Rect2::new(vec2(rect.pos.x, rect.pos.y + rect.size.y - height), vec2(rect.size.x * toast.time_left(time), height));
+                theme.toast_time(ui, style, bar, fade);
                 DrawWith::new(style.color.text.faded(fade), DrawTextUpright::new(&toast.text, rect.pos + padding, size)).draw_in(ui);
             });
             bottom -= (box_size.y + padding.y) * fade.max(0.3);
@@ -424,7 +433,7 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
                     overlay.closed = true;
                 }
             }
-            let mouse = input.cursor != nav.still;
+            let mouse = input.cursor.is_some() && input.cursor != nav.still;
             if mouse {
                 nav.still = None;
             }
@@ -444,6 +453,9 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
             let view = height - search_height - padding.y * 2.;
             if ui.with_ui(|ui| ui.memory.scroll_hot == Some(list_id(owner, &[]))) {
                 nav.scroll -= input.wheel.y * item_height * 3.;
+            }
+            if let Some(gesture) = ui.ui_gesture(list_id(owner, &[])) {
+                nav.scroll -= gesture.scroll.y;
             }
             if std::mem::take(&mut nav.reveal)
                 && let Some(index) = nav.current.first()
@@ -507,6 +519,7 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
             let size = vec2(side + padding.x * 2., side * 1.45 + padding.y * 2.);
             let rect = place(size);
             rects.push(rect);
+            cover(ui, owner, rect, viewport);
             ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
             let mut inside = ui.ui_push_container(UiContainer::new(owner.child_hint(UiID::hash_hint("color")), rect.crop_margin_intersect(padding), UiAxis::Y, false, ui_screen(viewport)));
             let picker = UiColorPicker::new(*color).with_alpha(*alpha);
@@ -522,6 +535,7 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
             let size = vec2(side * 1.05 + padding.x * 2., side + UiCalendar::field_height(ui) + padding.y * 2.);
             let rect = place(size);
             rects.push(rect);
+            cover(ui, owner, rect, viewport);
             ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
             let mut inside = ui.ui_push_container(UiContainer::new(owner.child_hint(UiID::hash_hint("date")), rect.crop_margin_intersect(padding), UiAxis::Y, false, ui_screen(viewport)));
             inside.ui_set_next_size(UiVec::ZERO);
@@ -546,6 +560,12 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
             overlay.closed = true;
         }
     }
+}
+
+/// The clicks, the wheel and the fingers don't go through the popup of `owner`, in `rect`.
+fn cover<D: UiDrawer>(ui: &mut D, owner: UiID, rect: Rect2, viewport: Rect2) {
+    let clip = ui.ui_clip_of(rect, ui_screen(viewport));
+    ui.ui_interact(&UiAlloc { id: owner.child_hint(UiID::hash_hint("cover")), outer: rect, rect, clip, align: None }, UiSense { keep_focus: true, ..UiSense::COVER });
 }
 
 /// The whole viewport, in pixels.
@@ -602,7 +622,8 @@ impl UiListLevel<'_> {
         // The clicks and the wheel don't go through it.
         let id = list_id(owner, self.path);
         let clip = ui.ui_clip_of(rect, screen);
-        let block = ui.ui_interact(&UiAlloc { id, outer: rect, rect, clip, align: None }, UiSense { scroll: true, ..UiSense::BLOCK });
+        let higher = padding.y * 2. + self.search_height + list_offset(self.items, self.items.len(), self.search, item_height, line) > rect.size.y + 0.5;
+        let block = ui.ui_interact(&UiAlloc { id, outer: rect, rect, clip, align: None }, UiSense::COVER.with_pan(UiFingerAxes::new(false, higher)));
         ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
         let (left, wide) = (rect.pos.x + padding.x * 0.5, rect.size.x - padding.x);
         let text_y = |ui: &D, y: float| y + (item_height - ui.text_size("A", body).y) / 2.;

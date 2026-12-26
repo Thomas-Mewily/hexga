@@ -67,7 +67,7 @@ Upload `index.html`, `crab_mark.js` and `crab_mark_bg.wasm` to any web host.
   ```
 
   - The first path is relative to the folder of your crate (its `Cargo.toml`). A second one gives where to write them in `Fs`, if your code reads them from another path: `wasm_embbed_dir!("asset", "experimental/hexga_engine/asset")` in the examples of `hexga_engine`, run from the root of the repository.
-  - Only on the web: elsewhere it is not compiled, nothing is embedded, and the files are read from the disk.
+  - Only on the web and on Android: elsewhere it is not compiled, nothing is embedded, and the files are read from the disk.
   - `wasm_embbed_file!("asset/hero.png")` does the same for one file. `embbed_dir!` and `embbed_file!` do it on every platform, and return an `IoResult` instead of panicking.
   - The bytes stay in the binary: they are not copied in memory.
   - Without the file system, you can still use the bytes directly: `Texture::load_from_bytes_with_extension(include_bytes!("hero.png"), Some("png"))`.

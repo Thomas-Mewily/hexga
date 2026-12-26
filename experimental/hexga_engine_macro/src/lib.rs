@@ -28,6 +28,8 @@ use syn::{Expr, Ident, ItemFn, parse_macro_input};
 /// - `#[hexga_engine::main(app_param)]`: a function `fn app_param() -> AppParam`.
 /// - `#[hexga_engine::main(AppParam::default())]`: any `AppParam` expression.
 ///
+/// On Android, it is also the entry point of the app (`android_main`).
+///
 /// The future is created once the window and the GPU are ready, then polled once per frame.
 #[proc_macro_attribute]
 pub fn main(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -78,6 +80,16 @@ pub fn main(attr: TokenStream, item: TokenStream) -> TokenStream {
         #vis fn #name() -> #engine::app::AppResult {
             async fn __hexga_main() #output #body
             #engine::app::run_main(__hexga_main, #param)
+        }
+
+        // What Android calls to start the app: see `how_to_compile_for_android.md` in `hexga_engine`.
+        #[cfg(target_os = "android")]
+        #[unsafe(no_mangle)]
+        fn android_main(app: #engine::event_loop::android::AndroidApp) {
+            #engine::event_loop::android::Android.init(app);
+            let _ = #name();
+            // The system keeps the process to open the app again, and an event loop is only made once in a process.
+            ::std::process::exit(0);
         }
     }
     .into()

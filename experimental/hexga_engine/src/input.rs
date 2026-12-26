@@ -37,6 +37,20 @@ impl Input {
     pub fn touchs(&self) -> Touchs {
         INPUT.get_mut().touchs
     }
+    /// What the fingers did during the frame: how much they scrolled, zoomed and rotated. One [`GestureEvent`] at a time in the
+    /// events of the app.
+    ///
+    /// ```ignore
+    /// let gestures = Input.gestures();
+    /// camera.pos -= gestures.scroll_world();
+    /// camera.scale *= gestures.zoom;
+    /// camera.angle += gestures.rotate;
+    /// ```
+    ///
+    /// The gestures over the ui too: the events of the app are only the ones the ui didn't take.
+    pub fn gestures(&self) -> Gestures {
+        INPUT.get_mut().gestures
+    }
 }
 
 impl<B> ButtonInput<B> for Input
@@ -180,6 +194,23 @@ impl TouchWorldExt for Touch {
     }
 }
 
+/// The gestures in the current world: the positions drawn with the current matrix of [`Draw`], in its current viewport. Like
+/// [`TouchWorldExt`].
+pub trait GestureWorldExt {
+    /// [`Gestures::pos`] in the current world: the center of the fingers.
+    fn pos_world(&self) -> Vec2;
+    /// [`Gestures::scroll`] in the current world.
+    fn scroll_world(&self) -> Vec2;
+}
+impl GestureWorldExt for Gestures {
+    fn pos_world(&self) -> Vec2 {
+        Draw.pixel_to_world(self.pos)
+    }
+    fn scroll_world(&self) -> Vec2 {
+        Draw.pixel_to_world(self.pos) - Draw.pixel_to_world(self.pos - self.scroll)
+    }
+}
+
 pub mod prelude {
     pub use super::traits::*;
     pub use super::Input;
@@ -187,7 +218,7 @@ pub mod prelude {
 }
 
 pub mod traits {
-    pub use super::{InputRequestable, MouseWorldExt, TouchWorldExt};
+    pub use super::{GestureWorldExt, InputRequestable, MouseWorldExt, TouchWorldExt};
     pub use crate::event_loop::input::traits::*;
 }
 

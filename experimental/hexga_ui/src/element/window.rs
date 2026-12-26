@@ -141,13 +141,13 @@ impl<C> UiWindow<C> {
         ui.ui_set_margin_coef(0.).ui_set_next_world(Some(rect));
         let alloc = ui.ui_alloc(UiVec::ZERO);
         let alloc = UiAlloc { clip: ui.ui_clip_of(rect, screen), ..alloc };
-        let body = ui.ui_interact(&alloc, UiSense::BLOCK);
+        let body = ui.ui_interact(&alloc, UiSense::COVER);
 
         // The title bar moves it.
         let title_height = ui.ui_world(&style.window.title).min(rect.size.y);
         let title_bar = Rect2::new(vec2(rect.pos.x, if y_up { rect.pos.y + rect.size.y - title_height } else { rect.pos.y }), vec2(rect.size.x, title_height));
         let title_alloc = UiAlloc { id: title_id, outer: title_bar, rect: title_bar, clip: ui.ui_clip_of(title_bar, alloc.clip), align: None };
-        let title = ui.ui_interact(&title_alloc, UiSense::BLOCK);
+        let title = ui.ui_interact(&title_alloc, if self.movable { UiSense::DRAG } else { UiSense::BLOCK });
         if self.movable {
             ui.ui_cursor_drag(&title);
         }
@@ -164,9 +164,11 @@ impl<C> UiWindow<C> {
         draw_content(ui, title_alloc.id, title_rect, alloc.clip, UiAlign::LEFT, &self.title);
         if self.closable {
             let close = Rect2::new(vec2(title_bar.pos.x + title_bar.size.x - close_width, title_bar.pos.y), vec2(close_width, title_height));
+            // Inside of the outline of the window.
+            let close = close.crop_margin_intersect(ui.ui_world(&UiVec::splat(style.line)));
             let mut window = ui.ui_push_container(UiContainer::new(id, rect, UiAxis::Y, y_up, alloc.clip));
             window.ui_id("close").ui_place_next(close);
-            if window.ui_add(UiButton::new(UiText::new("x"))).is_clicked() {
+            if close_button(&mut *window) {
                 *open = false;
             }
         }

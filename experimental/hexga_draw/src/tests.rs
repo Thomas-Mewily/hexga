@@ -3,16 +3,16 @@ use super::*;
 use hexga_core::collections::ScopePush;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct FakeTexture(u32);
+pub(crate) struct FakeTexture(u32);
 #[derive(Clone, Debug, PartialEq)]
-struct FakeSampler;
+pub(crate) struct FakeSampler;
 #[derive(Clone, Debug, PartialEq)]
-struct FakeShader(u32);
+pub(crate) struct FakeShader(u32);
 #[derive(Clone, Debug, PartialEq)]
-struct FakeFont;
-struct FakeMesh;
+pub(crate) struct FakeFont;
+pub(crate) struct FakeMesh;
 
-struct Recorder {
+pub(crate) struct Recorder {
     vertices: Vec<Vertex>,
     /// The first texture of each geometry.
     textures: Vec<Option<FakeTexture>>,
@@ -43,6 +43,13 @@ impl Default for Recorder {
             viewport: vec![Viewport::default()],
             scissor: vec![Scissor::default()],
         }
+    }
+}
+
+impl Recorder {
+    /// With the identity matrix.
+    pub(crate) fn pixels_per_unit(pixels: float) -> Self {
+        Self { viewport: vec![Viewport { rect: Rect2::new(Vec2::ZERO, Vec2::splat(pixels * 2.)), ..Viewport::default() }], ..Self::default() }
     }
 }
 

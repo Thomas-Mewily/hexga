@@ -7,6 +7,8 @@ pub enum AppEventAction {
     KeyModifiers(KeyModifiersFlags),
     Mouse(MouseEvent),
     Touch(TouchEvent),
+    /// The fingers scroll, zoom or rotate: after the [`Self::Touch`] that makes it.
+    Gesture(GestureEvent),
     /// A gamepad was connected or disconnected, or one of its buttons or axes changed (feature `gamepad`).
     #[cfg(feature = "gamepad")]
     Gamepad(GamepadEvent),
@@ -142,6 +144,11 @@ impl From<MouseEvent> for AppEventAction {
 impl From<TouchEvent> for AppEventAction {
     fn from(event: TouchEvent) -> Self {
         Self::Touch(event)
+    }
+}
+impl From<GestureEvent> for AppEventAction {
+    fn from(event: GestureEvent) -> Self {
+        Self::Gesture(event)
     }
 }
 #[cfg(feature = "gamepad")]

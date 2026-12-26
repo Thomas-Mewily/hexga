@@ -4,7 +4,9 @@ use hexga::allocation::{AllocationStats, Memory};
 use hexga::asset::{AssetInfo, Assets};
 use hexga::io::{FileSystemFreePath, FileSystemRead, FileSystemWrite, Fs, Path, PathBuf, PathConfig, PathDiagnostics};
 use hexga_graphics::gpu::{Gpu, GpuMemory};
+use hexga::log::{Log, LogLevel};
 use hexga_graphics::texture::{TexturePacker, TexturePackerExt};
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Mutex;
 
@@ -13,8 +15,9 @@ use std::sync::Mutex;
 /// the [`AppParam`].
 ///
 /// Each [`DebugPanel`] shows a part of the diagnostics: the frames per second, the time of the last frames, the memory, what
-/// is drawn, the pages of the texture packer, the loaded assets, the shortcuts (to remap them), the wireframe and the screenshots.
-/// A pinned panel is still shown once the menu is closed, ex: the frames per second over the game.
+/// is drawn, the pages of the texture packer, the loaded assets, the log, the shortcuts (to remap them), the wireframe and the
+/// screenshots. A pinned panel is still shown once the menu is closed, ex: the frames per second over the game. A detached one is in
+/// its own window, ex: the log on another screen.
 ///
 /// ```ignore
 /// // The frames per second, always shown.
@@ -35,6 +38,12 @@ const COMPACT: float = 0.75;
 
 /// The assets shown are read again after this long: reading them asks the file system for the size of each file.
 const ASSETS_REFRESH: Duration = Duration::from_secs(0.5);
+
+/// The most messages shown in the log: the older ones are forgotten.
+const LOG_LINES: usize = 500;
+
+/// The messages logged since the log was last shown, by any thread.
+static LOGGED: Mutex<LogLines> = Mutex::new(LogLines(VecDeque::new()));
 
 /// The colors of the timeline, for each part of a frame.
 const TIMELINE_COLORS: [(&str, Color); 4] = [
@@ -81,6 +90,18 @@ impl DebugMenu {
         self
     }
 
+    /// If the panel is in its own window.
+    pub fn is_detached(self, panel: DebugPanel) -> bool {
+        Self::with(|state| state.param.detached.contains(panel))
+    }
+    /// Puts the panel in its own window, or back in the menu.
+    pub fn set_detached(self, panel: DebugPanel, detached: bool) -> Self {
+        Self::with(|state| {
+            state.param.detached.set(panel, detached);
+        });
+        self
+    }
+
     /// The edges of the triangles drawn by the app, over them. `None`: no wireframe.
     pub fn wireframe(self) -> Option<Wireframe> {
         Self::with(|state| state.param.wireframe)
@@ -110,6 +131,12 @@ impl DebugMenu {
             state.app_shortcut = Some(app_shortcut);
         });
         load_shortcut().unwrap_or(app_shortcut)
+    }
+
+    /// A message is logged: kept for [`DebugPanel::Log`]. From any thread, even while the menu is drawn.
+    pub(crate) fn log(level: LogLevel, target: &str, message: &str) {
+        let line = LogLine { level, target: target.to_owned(), message: message.to_owned(), time: Time::since_launch(), count: 1 };
+        LOGGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push(line);
     }
 
     /// Before the app, the ui and `Input` get the event. `true` if the menu takes it: a key remapped.
@@ -214,6 +241,39 @@ enum ScreenshotState {
     Capturing,
 }
 
+/// A message logged.
+#[derive(Clone, Debug, PartialEq)]
+struct LogLine {
+    level: LogLevel,
+    target: String,
+    message: String,
+    /// The last time it was logged.
+    time: Time,
+    /// How many times it was logged in a row.
+    count: usize,
+}
+
+/// The last messages logged, the oldest first: [`LOG_LINES`] at most.
+#[derive(Debug, Default, PartialEq)]
+struct LogLines(VecDeque<LogLine>);
+impl LogLines {
+    /// The same message again is only counted: a warning at each frame doesn't hide the other ones.
+    fn push(&mut self, line: LogLine) {
+        match self.0.back_mut() {
+            Some(last) if (last.level, &last.target, &last.message) == (line.level, &line.target, &line.message) => {
+                last.count += line.count;
+                last.time = line.time;
+            }
+            _ => {
+                if self.0.len() >= LOG_LINES {
+                    self.0.pop_front();
+                }
+                self.0.push_back(line);
+            }
+        }
+    }
+}
+
 struct DebugMenuState {
     param: DebugMenuParam,
     /// The shortcuts of the app, before the ones of the player: what the reset gives back.
@@ -234,6 +294,12 @@ struct DebugMenuState {
     texture_page: usize,
     /// The height of the content of the window of the pinned panels at the last frame, to fit it.
     pinned_height: Option<float>,
+    logs: LogLines,
+    /// The most verbose level shown in the log, and the text the messages shown have.
+    log_level: LogLevel,
+    log_filter: String,
+    /// The log stays scrolled to its last message.
+    log_follow: bool,
     /// Shown in a toast at the next frame.
     toast: Option<String>,
 }
@@ -251,6 +317,10 @@ impl DebugMenuState {
         asset_selected: None,
         texture_page: 0,
         pinned_height: None,
+        logs: LogLines(VecDeque::new()),
+        log_level: LogLevel::Trace,
+        log_filter: String::new(),
+        log_follow: true,
         toast: None,
     };
 
@@ -306,7 +376,7 @@ impl DebugMenuState {
     fn show(&mut self, button: bool) {
         let menu = self.param.enabled && self.param.open;
         let button = button && self.param.enabled && self.param.button && !menu;
-        if !menu && !button && self.param.pinned.is_empty() && self.toast.is_none() {
+        if !menu && !button && self.param.pinned.is_empty() && self.param.detached.is_empty() && self.toast.is_none() {
             return;
         }
         let window = CurrentWindow.size();
@@ -337,7 +407,7 @@ impl DebugMenuState {
         if menu {
             self.menu(ui);
         } else {
-            if self.param.pinned.is_not_empty() {
+            if self.param.pinned.iter().any(|panel| !self.param.detached.contains(panel)) {
                 self.pinned(ui);
             }
             if button {
@@ -353,6 +423,7 @@ impl DebugMenuState {
                 }
             }
         }
+        self.detached(ui);
 
         drop(scope);
         drop(painter);
@@ -392,14 +463,26 @@ impl DebugMenuState {
                     count += 1;
                 }
             }
-            let sections = UiSections::new(&panels).with_groups(&groups[..count]).with_look(self.param.look).with_actions(1).with_scroll(true);
+            let sections = UiSections::new(&panels).with_groups(&groups[..count]).with_look(self.param.look).with_actions(2).with_scroll(true);
             let mut open = self.param.panels;
             #[cfg(feature = "serde")]
             let mut window = window.ui_named("debug_menu_sections");
             sections.show_with(&mut *window, &mut open, |ui, panel, part| match part {
-                UiSectionPart::Content => self.panel(ui, *panel),
+                UiSectionPart::Content if self.param.detached.contains(*panel) => {
+                    ui.ui_add(UiText::caption("In its own window"));
+                    if ui.ui_button("Put it back here").is_clicked() {
+                        self.param.detached.set(*panel, false);
+                    }
+                }
+                UiSectionPart::Content => self.panel(ui, *panel, false),
                 UiSectionPart::Actions => {
                     let pinned = self.param.pinned.contains(*panel);
+                    let side = UiVec::new(ui.ui_style().list.item, UiFloat::ZERO);
+                    let detached = self.param.detached.contains(*panel);
+                    ui.ui_set_margin_coef(0.).ui_set_next_size(side);
+                    let detach = ui.ui_id("detach").ui_add(UiCheckbox::new(detached).with_label(UiIcon::DETACH.with_on(detached)).with_look(UiToggleLook::Icon));
+                    ui.ui_tooltip(detach.id, if detached { "Put it back in the menu" } else { "Detach it: in its own window" });
+                    self.param.detached.set(*panel, detach.value.checked);
                     ui.ui_set_margin_coef(0.).ui_set_next_size(UiVec::ZERO);
                     let pin = ui.ui_add(UiCheckbox::new(pinned).with_label(UiIcon::PIN.with_on(pinned)).with_look(UiToggleLook::Icon));
                     ui.ui_tooltip(pin.id, if pinned { "Unpin it" } else { "Pin it: shown when the menu is closed" });
@@ -413,6 +496,25 @@ impl DebugMenuState {
         }
     }
 
+    /// The detached panels, each in its own window. A closed one goes back in the menu.
+    fn detached(&mut self, ui: &mut Draw) {
+        for panel in self.param.detached.iter() {
+            let window = UiWindow::new(UiText::title(panel.name())).with_mode(UiWindowMode::Native).with_size(UiVec::splat(m(0.5)));
+            let mut open = true;
+            if let Some(mut window) = ui.ui_id(("hexga_debug_detached", panel.name())).ui_window(&window, &mut open) {
+                if panel == DebugPanel::Log {
+                    self.panel(&mut window, panel, true);
+                } else {
+                    let mut content = window.ui_scroll_area(UiVec::ZERO);
+                    self.panel(&mut content, panel, true);
+                }
+            }
+            if !open {
+                self.param.detached.set(panel, false);
+            }
+        }
+    }
+
     /// The pinned panels while the menu is closed, in a window on the left that fits them.
     fn pinned(&mut self, ui: &mut Draw) {
         let style = ui.ui_style();
@@ -420,18 +522,21 @@ impl DebugMenuState {
         let height = self.pinned_height.map_or(UiFloat::window_min(0.5), |height| UiFloat::value(height + chrome));
         let window = UiWindow { closable: false, ..UiWindow::new(UiText::title("Debug")) }.with_align(UiAlign::TOP_LEFT).with_size(UiVec::new(m(0.28), height));
         if let Some(mut window) = ui.ui_id("hexga_debug_pinned").ui_window(&window, &mut true) {
-            let several = self.param.pinned.len() > 1;
-            for panel in self.param.pinned.iter() {
+            let shown = |state: &Self| state.param.pinned.iter().filter(|panel| !state.param.detached.contains(*panel)).collect::<Vec<_>>();
+            let shown = shown(self);
+            let several = shown.len() > 1;
+            for panel in shown {
                 if several {
                     window.ui_add(UiText::caption(panel.name()));
                 }
-                self.panel(&mut window, panel);
+                self.panel(&mut window, panel, false);
             }
             self.pinned_height = Some(window.ui_current().used);
         }
     }
 
-    fn panel(&mut self, ui: &mut Draw, panel: DebugPanel) {
+    /// `alone`: in its own window, it can take all of it.
+    fn panel(&mut self, ui: &mut Draw, panel: DebugPanel, alone: bool) {
         match panel {
             DebugPanel::Frame => frame_panel(ui),
             DebugPanel::Timeline => timeline_panel(ui),
@@ -439,6 +544,7 @@ impl DebugMenuState {
             DebugPanel::Draw => draw_panel(ui),
             DebugPanel::Textures => self.textures_panel(ui),
             DebugPanel::Assets => self.assets_panel(ui),
+            DebugPanel::Log => self.log_panel(ui, alone),
             DebugPanel::Shortcuts => self.shortcuts_panel(ui),
             DebugPanel::Render => self.render_panel(ui),
             DebugPanel::UiDesign => {
@@ -585,6 +691,77 @@ impl DebugMenuState {
                 self.assets_read = None;
             }
             _ => {}
+        }
+    }
+
+    fn log_panel(&mut self, ui: &mut Draw, alone: bool) {
+        const LEVELS: [(LogLevel, &str); 5] =
+            [(LogLevel::Error, "Errors"), (LogLevel::Warn, "Warnings"), (LogLevel::Info, "Info"), (LogLevel::Debug, "Debug"), (LogLevel::Trace, "All")];
+        let new = std::mem::take(&mut LOGGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).0);
+        let added = !new.is_empty();
+        for line in new {
+            self.logs.push(line);
+        }
+        let mut copy = false;
+        {
+            let mut row = button_row(ui);
+            row.ui_set_next_size(UiVec::new(m(0.13), UiFloat::ZERO));
+            UiChoice::new(&LEVELS).with_look(UiChoiceLook::Combo).show(&mut *row, &mut self.log_level);
+            row.ui_set_next_size(UiVec::new(m(0.07), UiFloat::ZERO));
+            copy |= row.ui_button("Copy").is_clicked();
+            row.ui_set_next_size(UiVec::new(m(0.07), UiFloat::ZERO));
+            if row.ui_button("Clear").is_clicked() {
+                self.logs.0.clear();
+            }
+        }
+        ui.ui_id("log_filter");
+        UiTextInput::search().with_placeholder("Filter").show(ui, &mut self.log_filter);
+        {
+            let mut row = button_row(ui);
+            row.ui_checkbox(&mut self.log_follow, "Follow");
+            if let Some(path) = Log.file_path()
+                && row.ui_button("Open the file").is_clicked()
+            {
+                self.toast = native_result(Native.open(&path), "open", &path);
+            }
+        }
+
+        let filter = self.log_filter.to_lowercase();
+        let has = |text: &str| str::contains(&text.to_lowercase(), filter.as_str());
+        let shown: Vec<&LogLine> = self.logs.0.iter().filter(|line| line.level <= self.log_level && (filter.is_empty() || has(&line.message) || has(&line.target))).collect();
+        ui.ui_add(UiText::caption(ui_format!("{} of {} messages", shown.len(), self.logs.0.len())));
+        if copy {
+            let lines: Vec<String> = shown.iter().map(|line| line.to_string()).collect();
+            ui.ui_set_clipboard(lines.join("\n"));
+        }
+        // The errors and the warnings have their color.
+        let style = ui.ui_style();
+        let colored = |color: Color| {
+            let mut style = (*style).clone();
+            style.color.text = color;
+            Rc::new(style)
+        };
+        let (error, warn) = (colored(Color::rgba(1., 0.2, 0.17, 1.)), colored(Color::rgba(1., 0.6, 0.12, 1.)));
+        ui.ui_id("log_lines");
+        let area = ui.ui_next_id();
+        if self.log_follow && added {
+            ui.with_ui(|ui| ui.memory.positions.insert(area, vec2(0., float::MAX)));
+        }
+        let mut lines = ui.ui_scroll_area(UiVec::new(UiFloat::ZERO, if alone { UiFloat::ZERO } else { m(0.3) }));
+        for line in shown {
+            lines.ui_set_margin_coef(0.3);
+            // Its color gives its level, and its target is only in the copied text: more room for the message.
+            let (secs, message) = (line.time.secs(), line.message.as_str());
+            let text = if line.count > 1 { ui_format!("{secs:.2} {message} (x{})", line.count) } else { ui_format!("{secs:.2} {message}") };
+            match line.level {
+                LogLevel::Error => lines.ui_scope_style(error.clone_handle()).ui_text(text),
+                LogLevel::Warn => lines.ui_scope_style(warn.clone_handle()).ui_text(text),
+                LogLevel::Info => lines.ui_text(text),
+                _ => {
+                    lines.ui_add(UiText::caption(text));
+                    continue;
+                }
+            };
         }
     }
 
@@ -891,6 +1068,14 @@ fn save_shortcut(shortcut: Option<&AppShortcut>) {
     }
 }
 
+/// Displayed like `12.34 Warn my_game: the message (x3)`: the seconds since the launch, its level, where it was logged.
+impl std::fmt::Display for LogLine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:.2} {:?} {}: {}", self.time.secs(), self.level, self.target, self.message)?;
+        if self.count > 1 { write!(f, " (x{})", self.count) } else { Ok(()) }
+    }
+}
+
 /// Displayed like `512 B`, `1.5 kB` or `25.1 MB`.
 struct Bytes(u64);
 impl std::fmt::Display for Bytes {
@@ -954,6 +1139,21 @@ mod tests {
         assert!(state.param.open);
         assert!(!state.event(&AppEventAction::Action(ActionEvent::Screenshot), &mut shortcut));
         assert_eq!(state.screenshot, ScreenshotState::Asked);
+    }
+
+    #[test]
+    fn the_same_messages_are_counted_and_the_old_ones_forgotten() {
+        let line = |message: &str| LogLine { level: LogLevel::Warn, target: "game".into(), message: message.into(), time: Time::since_launch(), count: 1 };
+        let mut logs = LogLines::default();
+        for message in ["a", "b", "b", "b", "a"] {
+            logs.push(line(message));
+        }
+        assert_eq!(logs.0.iter().map(|line| (line.message.as_str(), line.count)).collect::<Vec<_>>(), [("a", 1), ("b", 3), ("a", 1)]);
+        assert!(logs.0[1].to_string().ends_with("Warn game: b (x3)"));
+        for i in 0..LOG_LINES {
+            logs.push(line(&i.to_string()));
+        }
+        assert_eq!((logs.0.len(), logs.0[0].message.as_str()), (LOG_LINES, "0"));
     }
 
     #[test]

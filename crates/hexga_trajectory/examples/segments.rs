@@ -2,7 +2,8 @@
 //!
 //! - Top: circles with [`Segments::Auto`]: a small one has few segments, a big one many, and their segments aren't visible.
 //! - Middle: the same circles with 12 segments each: too many for the small ones, too few for the big ones.
-//! - Bottom: the outline of a curve, and a texture bent along it ([`DrawAlong`]), with `Auto` too.
+//! - Bottom: the outline of a curve, and a texture bent along it ([`DrawAlong`]), with `Auto` too: more segments where
+//!   it turns. Over them, the same with [`Segments::CountAuto`]: segments of the same length.
 //! - Their triangles are drawn over them ([`DrawWireframe`]).
 //! - The detail ([`Drawer::detail`]) follows the mouse, from `0.1` on the left of the window to `2` on its right. Without the
 //!   mouse in the window, the engine chooses it: `1`, lowered while the frames take more than 80% of their time.
@@ -40,19 +41,23 @@ async fn main() {
             for (y, segments) in [(0.5, Segments::Auto), (-0.08, Segments::Count(12))] {
                 let circle = DrawCircle::new(vec2(x, y), radius).with_segments(segments);
                 circle.with_color(Color::rgb(0.25, 0.4, 0.8)).draw();
-                DrawWireframe::new(circle).draw();
+                DrawWireframe::new(circle).with_triangles(true).draw();
             }
             x += radius + 0.1;
         }
 
-        let curve = DrawOutline::new(Curve::new(&wave)).with_thickness(0.05).with_color(Color::rgb(0.3, 0.7, 0.4));
-        curve.draw();
-        DrawWireframe::new(curve).draw();
-        let bent = DrawAlong::new(&wave, wave.lap_length() / 2., vec2(1.2, 0.14)).with_texture(&rock);
-        Draw.push_mul(Mat4::from_translation(vec4(1.6, 0., 0., 0.)));
-        bent.draw();
-        DrawWireframe::new(bent).draw();
-        Draw.pop_matrix();
+        for (y, segments) in [(-0.12, Segments::Auto), (0.13, Segments::CountAuto)] {
+            Draw.push_mul(Mat4::from_translation(vec4(0., y, 0., 0.)));
+            let curve = DrawOutline::new(Curve::new(&wave)).with_segments(segments).with_thickness(0.05).with_color(Color::rgb(0.3, 0.7, 0.4));
+            curve.draw();
+            DrawWireframe::new(curve).with_triangles(true).draw();
+            let bent = DrawAlong::new(&wave, wave.lap_length() / 2., vec2(1.2, 0.14)).with_splits(segments).with_texture(&rock);
+            Draw.push_mul(Mat4::from_translation(vec4(1.6, 0., 0., 0.)));
+            bent.draw();
+            DrawWireframe::new(bent).with_triangles(true).draw();
+            Draw.pop_matrix();
+            Draw.pop_matrix();
+        }
 
         text.clear();
         let _ = write!(text, "detail: {:.2} ({})\ntop: auto, middle: 12 segments", Draw.detail(), if Input.is_mouse_inside() { "the mouse, left and right" } else { "chosen by the engine" });

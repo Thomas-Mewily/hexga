@@ -16,6 +16,8 @@ pub struct InputState {
     pub keyboard: Keyboard,
     pub mouse: Mouse,
     pub touchs: Touchs,
+    /// What the fingers did during the frame: how much they scrolled, zoomed and rotated.
+    pub gestures: Gestures,
     #[cfg(feature = "gamepad")]
     pub gamepads: Gamepads,
 }
@@ -42,6 +44,7 @@ impl EndFrame for InputState {
         self.keyboard.end_frame();
         self.mouse.end_frame();
         self.touchs.end_frame();
+        self.gestures.end_frame();
         #[cfg(feature = "gamepad")]
         self.gamepads.end_frame();
     }
@@ -59,6 +62,7 @@ impl<'a> EventHandler<&'a AppEventAction> for InputState {
             }
             AppEventAction::Key(key) => self.keyboard.handle_event(key).map(|_| None),
             AppEventAction::Touch(touch) => self.touchs.handle_event(touch).map(|_| None),
+            AppEventAction::Gesture(gesture) => self.gestures.handle_event(gesture).map(|_| None),
             #[cfg(feature = "gamepad")]
             AppEventAction::Gamepad(event) => self.gamepads.handle_event(event).map(|_| None),
             // The release events won't be received.
@@ -66,6 +70,7 @@ impl<'a> EventHandler<&'a AppEventAction> for InputState {
                 self.keyboard.release_all();
                 self.mouse.release_all();
                 self.touchs.release_all();
+                self.gestures.release_all();
                 #[cfg(feature = "gamepad")]
                 self.gamepads.release_all();
                 Ok(Some(event))
@@ -81,6 +86,7 @@ impl Clear for InputState {
         self.keyboard.clear();
         self.mouse.clear();
         self.touchs.clear();
+        self.gestures.clear();
         #[cfg(feature = "gamepad")]
         self.gamepads.clear();
     }

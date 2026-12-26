@@ -18,7 +18,8 @@ pub struct UiTextEdited {
 ///
 /// One type for every kind of field: a password ([`Self::password`]), a search ([`Self::search`]: an icon and a button to clear
 /// it), some code ([`Self::code`]: the numbers of the lines, and colors), a placeholder, a max length, the chars it accepts...
-/// The text stays on its lines: it doesn't wrap, it scrolls to keep the cursor in view.
+/// The text stays on its lines: it doesn't wrap, it scrolls to keep the cursor in view. On several lines, the wheel or a finger
+/// scrolls it too, even without the focus: the cursor is back in view when it moves.
 ///
 /// ```ignore
 /// ui.ui_text_input(&mut name);
@@ -172,7 +173,11 @@ impl UiTextInput {
             }
         }
 
-        let interaction = ui.ui_interact(&alloc, UiSense { scroll: self.multiline, ..UiSense::FIELD });
+        // Focused, a finger selects in it. It scrolls when all its lines are not shown: else what is around it does.
+        let was_focused = ui.ui_focus() == Some(id);
+        let higher = self.multiline && (text.matches('\n').count() + 1) as float * line_height > (rect.size.y - padding.y * 2.) * 1.001;
+        let sense = UiSense { scroll: higher, ..UiSense::FIELD.with_pan(UiFingerAxes::new(false, higher)).with_drag(UiFingerAxes::new(was_focused, false)) };
+        let interaction = ui.ui_interact(&alloc, sense);
         // Its text can be selected, even read only.
         ui.ui_cursor_over(&interaction, UiCursor::Text);
         let look = interaction.look;
@@ -196,11 +201,14 @@ impl UiTextInput {
             inner.pos.y + (inner.size.y - shown) / 2.
         };
 
-        let mut edit = if focused || target {
-            ui.with_ui(|ui| ui.memory.edit.take().filter(|edit| edit.id == id)).unwrap_or_else(|| UiTextEdit::new(id, text))
-        } else {
-            UiTextEdit::new(id, text)
-        };
+        // Just focused, or its cursor moved: it stays in view.
+        let mut reveal = !ui.with_ui(|ui| ui.memory.edit.as_ref().is_some_and(|edit| edit.id == id));
+        let known = if focused || target { ui.with_ui(|ui| ui.memory.edit.take().filter(|edit| edit.id == id)) } else { None };
+        let mut edit = known.unwrap_or_else(|| {
+            let mut edit = UiTextEdit::new(id, text);
+            edit.scroll.y = ui.with_ui(|ui| ui.memory.text_scrolls.get(&id).copied().unwrap_or(0.));
+            edit
+        });
         edit.clamp(text);
         if focused || target {
             let typed_only = UiInput::default();
@@ -242,7 +250,8 @@ impl UiTextInput {
             edit.moved = time;
         }
 
-        // The cursor stays in view.
+        // The cursor stays in view: until the text is scrolled.
+        reveal |= edit.moved == time;
         let (cursor_line, cursor_x) = {
             let start = UiTextEdit::line_start(text, edit.cursor);
             let line = text[..start].matches('\n').count();
@@ -255,19 +264,27 @@ impl UiTextInput {
             } else if cursor_x < edit.scroll.x {
                 edit.scroll.x = cursor_x;
             }
-            if self.multiline {
+            if self.multiline && reveal {
                 let line_top = cursor_line as float * line_height;
                 if line_top + line_height - edit.scroll.y > inner.size.y {
                     edit.scroll.y = line_top + line_height - inner.size.y;
                 } else if line_top < edit.scroll.y {
                     edit.scroll.y = line_top;
                 }
-                if ui.with_ui(|ui| ui.memory.scroll_hot == Some(id)) && input.wheel.y != 0. {
-                    let lines = text.matches('\n').count() + 1;
-                    let max = (lines as float * line_height - inner.size.y).max(0.);
-                    edit.scroll.y = (edit.scroll.y - input.wheel.y * line_height * 3.).clamp(0., max);
-                }
             }
+        }
+        // Scrolled with the wheel or a finger, even without the focus. It stays there once it loses the focus.
+        if self.multiline {
+            if ui.with_ui(|ui| ui.memory.scroll_hot == Some(id)) {
+                edit.scroll.y -= input.wheel.y * line_height * 3.;
+            }
+            if let Some(UiGesture { scroll, .. }) = ui.ui_gesture(id) {
+                edit.scroll.y -= if y_up { -scroll.y } else { scroll.y };
+            }
+            let max = ((text.matches('\n').count() + 1) as float * line_height - inner.size.y).max(0.);
+            edit.scroll.y = edit.scroll.y.clamp(0., max);
+            let scroll = edit.scroll.y;
+            ui.with_ui(|ui| if scroll > 0. { ui.memory.text_scrolls.insert(id, scroll) } else { ui.memory.text_scrolls.remove(&id) });
         }
 
         if alloc.is_visible() {

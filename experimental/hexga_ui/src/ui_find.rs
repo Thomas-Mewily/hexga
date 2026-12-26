@@ -328,7 +328,7 @@ pub(crate) fn draw_find<D: UiDrawer>(ui: &mut D, find: &mut UiFind, viewport: Re
 
     // A click on it doesn't go through it, and keeps the focus.
     let whole = UiAlloc { id, outer: rect, rect, clip: ui.ui_clip_of(rect, screen), align: None };
-    ui.ui_interact(&whole, UiSense { keep_focus: true, ..UiSense::BLOCK });
+    ui.ui_interact(&whole, UiSense { keep_focus: true, ..UiSense::COVER });
     let mut bar = ui.ui_push_container(UiContainer::new(id, rect, UiAxis::X, false, whole.clip));
     bar.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
 
@@ -379,6 +379,9 @@ pub(crate) fn draw_find<D: UiDrawer>(ui: &mut D, find: &mut UiFind, viewport: Re
         }
         let look = interaction.look;
         bar.ui_paint(|theme, ui, style| {
+            if i == 2 {
+                return theme.close_button(ui, style, &look, rect.crop_margin_intersect(rect.size * 0.08));
+            }
             if look.hover > 0. || look.active {
                 theme.button(ui, style, &look, rect.crop_margin_intersect(rect.size * 0.08));
             }
@@ -386,12 +389,7 @@ pub(crate) fn draw_find<D: UiDrawer>(ui: &mut D, find: &mut UiFind, viewport: Re
             let thickness = ui.ui_world(&style.line) * 1.4;
             let color = style.color.text_dim.lerp(style.color.text, look.hover);
             let up = if i == 0 { r * 0.5 } else { -r * 0.5 };
-            if i < 2 {
-                ui.stroke_path(&[c + vec2(-r, up), c + vec2(0., -up), c + vec2(r, up)], false, thickness, 0., color);
-            } else {
-                ui.stroke_path(&[c + vec2(-r, -r), c + vec2(r, r)], false, thickness, 0., color);
-                ui.stroke_path(&[c + vec2(-r, r), c + vec2(r, -r)], false, thickness, 0., color);
-            }
+            ui.stroke_path(&[c + vec2(-r, up), c + vec2(0., -up), c + vec2(r, up)], false, thickness, 0., color);
         });
     }
     open

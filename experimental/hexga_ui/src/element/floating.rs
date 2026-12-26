@@ -104,7 +104,7 @@ fn title_bar<D: UiDrawer>(ui: &mut D, title: UiStrID, open: &mut bool) {
     let y_up = ui.ui_current().y_up;
     let mut end = actions_container(ui, &row, side, y_up);
     end.ui_set_margin_coef(0.).ui_set_next_size(UiVec::ZERO);
-    if end.ui_button("x").is_clicked() {
+    if close_button(&mut *end) {
         *open = false;
     }
 }

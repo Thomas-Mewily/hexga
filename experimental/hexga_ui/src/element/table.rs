@@ -13,7 +13,7 @@ pub struct UiTabled {
 }
 
 /// Rows and columns with a header: a click on the header of a column sorts by it, the bars between the headers resize the
-/// columns. The rows scroll with the wheel and the bar on the right, and only the visible ones are drawn: `cell` draws the cell
+/// columns. The rows scroll with the wheel, a finger and the bar on the right, and only the visible ones are drawn: `cell` draws the cell
 /// of a row and a column, in its own container.
 ///
 /// ```ignore
@@ -83,7 +83,6 @@ impl<'a> UiTable<'a> {
         let bar = ui.ui_world(&style.scroll.bar);
         let text_size = ui.ui_world(&style.text.body).min(row_height * 0.8);
         let columns = Ord::max(self.columns.len(), 1);
-        ui.ui_interact(&alloc, UiSense::SCROLL);
         let mut output = UiTabled::default();
 
         // The sort, and the widths of the columns (their shares), are kept.
@@ -99,6 +98,7 @@ impl<'a> UiTable<'a> {
         let body_height = (rect.size.y - header_height).max(0.);
         let content = self.rows as float * row_height;
         let scrolled = content > body_height;
+        ui.ui_interact(&alloc, UiSense::SCROLL.with_pan(UiFingerAxes::new(false, scrolled)));
         let width = rect.size.x - if scrolled { bar } else { 0. };
         let column_x = |shares: &[float], column: usize| rect.pos.x + shares[..column].iter().sum::<float>() * width;
 
@@ -143,7 +143,7 @@ impl<'a> UiTable<'a> {
             if column + 1 < self.columns.len() {
                 let handle = Rect2::new(vec2(x + shares[column] * width - text_size * 0.2, header.pos.y), vec2(text_size * 0.4, row_height));
                 let handle_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint(&("resize", column))), outer: handle, rect: handle, clip: ui.ui_clip_of(handle, alloc.clip), align: None };
-                let interaction = ui.ui_interact(&handle_alloc, UiSense::BLOCK);
+                let interaction = ui.ui_interact(&handle_alloc, UiSense::DRAG);
                 ui.ui_cursor_over(&interaction, UiCursor::ColResize);
                 if interaction.is_down()
                     && let Some(cursor) = cursor
@@ -179,12 +179,16 @@ impl<'a> UiTable<'a> {
         if ui.with_ui(|ui| ui.memory.scroll_hot == Some(id)) {
             offset -= input.wheel.y * row_height * 3.;
         }
+        if let Some(UiGesture { scroll, .. }) = ui.ui_gesture(id) {
+            offset -= if y_up { -scroll.y } else { scroll.y };
+            ui.with_ui(|ui| ui.memory.stop_fling(id, true, offset <= 0. || offset >= max));
+        }
         let body = top(header_height, body_height);
         if scrolled {
             let track = Rect2::new(vec2(rect.pos.x + width, body.pos.y), vec2(bar, body.size.y));
             let thumb_length = (track.size.y * body_height / content).max(bar).min(track.size.y);
             let track_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint("bar")), outer: track, rect: track, clip: ui.ui_clip_of(track, alloc.clip), align: None };
-            let interaction = ui.ui_interact(&track_alloc, UiSense::BLOCK);
+            let interaction = ui.ui_interact(&track_alloc, UiSense::DRAG);
             ui.ui_cursor_drag(&interaction);
             if interaction.is_down()
                 && let Some(cursor) = cursor

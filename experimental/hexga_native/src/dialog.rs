@@ -1,6 +1,6 @@
 //! The open and save as dialogs: [`FileDialog`].
 use super::*;
-#[cfg(feature = "dialog")]
+#[cfg(all(feature = "dialog", not(target_os = "android")))]
 use hexga_async::AsyncSpawn;
 use raw_window_handle::{DisplayHandle, HandleError, RawDisplayHandle, RawWindowHandle, WindowHandle};
 use std::cell::Cell;
@@ -65,14 +65,14 @@ impl FileDialog {
     }
 
     pub(crate) fn open_file(self) -> DialogAnswer<PathBuf> {
-        #[cfg(feature = "dialog")]
+        #[cfg(all(feature = "dialog", not(target_os = "android")))]
         return spawn(self.to_rfd().pick_file(), |file| async move { platform::picked(file?).await });
-        #[cfg(not(feature = "dialog"))]
+        #[cfg(not(all(feature = "dialog", not(target_os = "android"))))]
         return DialogAnswer::answered(None);
     }
 
     pub(crate) fn open_files(self) -> DialogAnswer<Vec<PathBuf>> {
-        #[cfg(feature = "dialog")]
+        #[cfg(all(feature = "dialog", not(target_os = "android")))]
         return spawn(self.to_rfd().pick_files(), |files| async move {
             let mut paths = Vec::new();
             for file in files? {
@@ -80,14 +80,14 @@ impl FileDialog {
             }
             (!paths.is_empty()).then_some(paths)
         });
-        #[cfg(not(feature = "dialog"))]
+        #[cfg(not(all(feature = "dialog", not(target_os = "android"))))]
         return DialogAnswer::answered(None);
     }
 
     pub(crate) fn open_dir(self) -> DialogAnswer<PathBuf> {
-        #[cfg(all(feature = "dialog", not(target_arch = "wasm32")))]
+        #[cfg(all(feature = "dialog", not(any(target_arch = "wasm32", target_os = "android"))))]
         return spawn(self.to_rfd().pick_folder(), |dir| async move { dir.map(|dir| dir.path().to_path_buf()) });
-        #[cfg(not(all(feature = "dialog", not(target_arch = "wasm32"))))]
+        #[cfg(not(all(feature = "dialog", not(any(target_arch = "wasm32", target_os = "android")))))]
         return DialogAnswer::answered(None);
     }
 
@@ -95,13 +95,13 @@ impl FileDialog {
         // The browser downloads it: no dialog.
         #[cfg(target_arch = "wasm32")]
         return DialogAnswer::answered(Some(SaveTarget::new(PathBuf::from(self.file_name.as_deref().unwrap_or("download")))));
-        #[cfg(all(feature = "dialog", not(target_arch = "wasm32")))]
+        #[cfg(all(feature = "dialog", not(any(target_arch = "wasm32", target_os = "android"))))]
         return spawn(self.to_rfd().save_file(), |file| async move { file.map(|file| SaveTarget::new(file.path().to_path_buf())) });
-        #[cfg(all(not(feature = "dialog"), not(target_arch = "wasm32")))]
+        #[cfg(all(not(all(feature = "dialog", not(target_os = "android"))), not(target_arch = "wasm32")))]
         return DialogAnswer::answered(None);
     }
 
-    #[cfg(feature = "dialog")]
+    #[cfg(all(feature = "dialog", not(target_os = "android")))]
     fn to_rfd(self) -> rfd::AsyncFileDialog {
         let mut dialog = rfd::AsyncFileDialog::new();
         if let Some(title) = self.title {
@@ -124,7 +124,7 @@ impl FileDialog {
 }
 
 /// Runs the dialog without stopping the app, then `then` on what it gave: the answer.
-#[cfg(feature = "dialog")]
+#[cfg(all(feature = "dialog", not(target_os = "android")))]
 fn spawn<D, T, F, A>(dialog: D, then: F) -> DialogAnswer<T>
 where
     D: Future + hexga_core::asynchrone::WasmSend + 'static,

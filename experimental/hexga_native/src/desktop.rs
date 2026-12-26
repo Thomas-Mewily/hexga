@@ -1,4 +1,4 @@
-//! Windows, macOS, Linux...: the apps of the platform open the files and the links, and the files are on the disk.
+//! Windows, macOS, Linux, Android...: the apps of the platform open the files and the links, and the files are on the disk.
 use super::*;
 use copypasta::{ClipboardContext, ClipboardProvider};
 use hexga_io::FsGlobal;
@@ -102,6 +102,16 @@ pub(crate) fn locale() -> Option<String> {
             return Some(locale);
         }
     }
+    // The language chosen in the settings, else the one of the phone when it was new.
+    #[cfg(target_os = "android")]
+    for property in ["persist.sys.locale", "ro.product.locale"] {
+        if let Ok(output) = std::process::Command::new("getprop").arg(property).output() {
+            let locale = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+            if output.status.success() && !locale.is_empty() {
+                return Some(locale);
+            }
+        }
+    }
     // POSIX: `fr_FR.UTF-8` becomes `fr-FR`. `C` and `POSIX` say nothing.
     let value = ["LC_ALL", "LC_MESSAGES", "LANG"].into_iter().filter_map(|name| std::env::var(name).ok()).find(|value| !value.is_empty())?;
     let tag = value.split(['.', '@']).next().unwrap_or_default().replace('_', "-");
@@ -118,7 +128,7 @@ pub(crate) fn write(path: &Path, bytes: Cow<'static, [u8]>) -> IoResult {
 }
 
 /// The path of a picked file: on the disk.
-#[cfg(feature = "dialog")]
+#[cfg(all(feature = "dialog", not(target_os = "android")))]
 pub(crate) async fn picked(file: rfd::FileHandle) -> Option<PathBuf> {
     Some(file.path().to_path_buf())
 }

@@ -4,6 +4,8 @@
 //! - The start and the end are drawn once, the middle as many times as it fits between them (stretched a bit, so they
 //!   join).
 //! - Drag the white points with the mouse to change the curve (a Catmull-Rom curve through them).
+//! - Its parts are cut where the curve turns ([`Segments::Auto`], the default one): "Triangles" shows them, next to the same number of
+//!   cuts everywhere ([`Segments::CountAuto`]).
 //! - Below, the same pipe with one deformed quad for each part (`Count(0)`): straight parts, the joins on the curve.
 //!
 //! Run with `cargo run -p hexga_trajectory --example pipe`
@@ -23,6 +25,7 @@ async fn main() {
     let mut curve = Trajectory::from_points([vec2(-1.5, 0.1), vec2(-0.9, 0.7), vec2(-0.1, 0.2), vec2(0.6, 0.75), vec2(1.4, 0.3)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
     let mut low = Trajectory::from_points(curve.points().iter().map(|p| p.pos - vec2(0., 1.))).with_interpolation(TrajectoryInterpolation::CatmullRom);
     let mut dragged: Option<usize> = None;
+    let (mut triangles, mut even) = (false, false);
 
     loop {
         AppLoop.next_frame().await;
@@ -42,7 +45,7 @@ async fn main() {
             low.points_mut()[i].pos = mouse - vec2(0., 1.);
         }
 
-        for (trajectory, splits) in [(&curve, Segments::Auto), (&low, Segments::Count(0))] {
+        for (trajectory, splits) in [(&curve, if even { Segments::CountAuto } else { Segments::Auto }), (&low, Segments::Count(0))] {
             // The start, the middles, the end: their lengths.
             let length = trajectory.lap_length();
             let middles = float::max(((length - 2. * THICKNESS) / THICKNESS).round(), 0.) as usize;
@@ -50,12 +53,24 @@ async fn main() {
             for i in 0..middles + 2 {
                 let region = if i == 0 { &parts[0] } else if i == middles + 1 { &parts[2] } else { &parts[1] };
                 let middle = each * (i as float + 0.5);
-                DrawAlong::new(trajectory, middle, vec2(each, THICKNESS)).with_splits(splits).with_texture(region).with(Sampler::NEAREST).draw();
+                let part = DrawAlong::new(trajectory, middle, vec2(each, THICKNESS)).with_splits(splits);
+                part.with_texture(region).with(Sampler::NEAREST).draw();
+                if triangles {
+                    DrawWireframe::new(part).with_triangles(true).draw();
+                }
             }
             DrawOutline::new(Curve::new(trajectory)).with_thickness(0.004).with_color(Color::rgba(1., 1., 1., 0.4)).draw();
         }
         for (i, p) in curve.points().iter().enumerate() {
             DrawCircle::new(p.pos, 0.025).with_color(if dragged == Some(i) { Color::YELLOW } else { Color::WHITE }).draw();
+        }
+        // On the right, at the top.
+        {
+            let ui = &mut Draw;
+            ui.ui_place_next(Rect2::new(vec2(WORLD.pos.x + WORLD.size.x - 0.95, 0.8), vec2(0.9, 0.18)));
+            let mut options = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+            options.ui_checkbox(&mut triangles, "Triangles");
+            options.ui_checkbox(&mut even, "Same length (CountAuto)");
         }
         DrawText::new("drag the white points", vec2(WORLD.pos.x + 0.08, 0.9), 0.045).with_color(Color::GRAY).draw();
     }

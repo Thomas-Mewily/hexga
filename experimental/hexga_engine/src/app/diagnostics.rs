@@ -53,6 +53,7 @@ pub(super) fn init_profiler_if_needed() {
         }
         hexga::log::set_log_hook(|level, target, message| {
             Profiler.event("log", format!("{level:?} {target}: {message}"));
+            DebugMenu::log(level, target, message);
         });
         #[cfg(target_arch = "wasm32")]
         expose_profiler_to_javascript();

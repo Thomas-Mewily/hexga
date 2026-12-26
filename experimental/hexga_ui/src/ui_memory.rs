@@ -220,21 +220,28 @@ impl Default for UiNavigation {
 
 /// The pointer, the keyboard and the gamepads between two frames: updated by the events.
 #[derive(Clone, Debug, Default, PartialEq)]
-struct UiPointer {
-    cursor: Option<Vec2>,
+pub(crate) struct UiPointer {
+    pub(crate) cursor: Option<Vec2>,
     /// Where the cursor was at the previous frame.
-    old_cursor: Option<Vec2>,
-    down: bool,
-    was_down: bool,
-    presses: u32,
-    releases: u32,
+    pub(crate) old_cursor: Option<Vec2>,
+    pub(crate) down: bool,
+    pub(crate) was_down: bool,
+    pub(crate) presses: u32,
+    pub(crate) releases: u32,
+    /// Where a finger pressed: the cursor is there for a frame, then it is released in another one.
+    pub(crate) press_at: Option<Vec2>,
+    /// The element it presses, if it isn't the one on top.
+    pub(crate) grab: Option<UiID>,
+    /// The finger left the screen: no more cursor once it is released.
+    pub(crate) lifted: bool,
+    pub(crate) touches: UiTouches,
     secondary_presses: u32,
     wheel: Vec2,
     /// The time and the place of the last press: for a double press.
     last_press: Option<(float, Vec2)>,
     double: bool,
     /// When the touch began: a long touch is a secondary press.
-    touch_since: Option<float>,
+    pub(crate) touch_since: Option<float>,
     modifiers: KeyModifiersFlags,
     keys: Vec<UiKeyPress>,
     /// The ones for the list open over the rest.
@@ -264,6 +271,17 @@ pub struct UiSense {
     pub click: bool,
     /// The wheel of the mouse: a scrolled list.
     pub scroll: bool,
+    /// A finger that moves along these axes scrolls it: the ones where its content is bigger than it. It then reads
+    /// [`UiDrawer::ui_gesture`]. What the finger pressed in it isn't clicked.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub pan: UiFingerAxes,
+    /// A finger that moves along these axes drags it, also in something that scrolls: a slider, a handle. Without it, it must be
+    /// held for a moment first.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub drag: UiFingerAxes,
+    /// Two fingers zoom and rotate it: it reads [`UiDrawer::ui_gesture`].
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub zoom: bool,
     /// It can be focused without the mouse: with `Tab`, the arrows or a gamepad (see [`UiNavigation`]). Then `Enter`, `Space` or
     /// `South` click it.
     pub focus: bool,
@@ -278,18 +296,41 @@ pub struct UiSense {
     pub vertical: bool,
 }
 impl UiSense {
-    pub const NONE: Self = Self { click: false, scroll: false, focus: false, keyboard: false, keep_focus: false, horizontal: false, vertical: false };
+    pub const NONE: Self = Self {
+        click: false,
+        scroll: false,
+        pan: UiFingerAxes::None,
+        drag: UiFingerAxes::None,
+        zoom: false,
+        focus: false,
+        keyboard: false,
+        keep_focus: false,
+        horizontal: false,
+        vertical: false,
+    };
     /// Something to click: a button. It can be focused.
     pub const CLICK: Self = Self { click: true, focus: true, ..Self::NONE };
     /// The clicks don't go through it, but it can't be focused: a panel, a title bar.
     pub const BLOCK: Self = Self { click: true, focus: false, ..Self::NONE };
     pub const SCROLL: Self = Self { scroll: true, ..Self::NONE };
+    /// Something over the rest: the clicks, the wheel and the fingers don't go through it. A window, a popup.
+    pub const COVER: Self = Self { scroll: true, ..Self::BLOCK };
+    /// Something to drag in any direction, that can't be focused: a handle, a scroll bar.
+    pub const DRAG: Self = Self { drag: UiFingerAxes::Both, ..Self::BLOCK };
     /// Takes the keys while focused: a text input.
     pub const FIELD: Self = Self { click: true, focus: true, keyboard: true, ..Self::NONE };
     /// A key of a [`UiVirtualKeyboard`]: a click keeps the focus of the text input.
     pub const KEY: Self = Self { click: true, focus: true, keep_focus: true, ..Self::NONE };
     /// Pages side by side: left and right change the page while it is focused.
     pub const PAGES: Self = Self { horizontal: true, ..Self::CLICK };
+    /// See [`Self::pan`].
+    pub const fn with_pan(self, pan: UiFingerAxes) -> Self {
+        Self { pan, ..self }
+    }
+    /// See [`Self::drag`].
+    pub const fn with_drag(self, drag: UiFingerAxes) -> Self {
+        Self { drag, ..self }
+    }
     /// While it is focused, it takes `direction` instead of moving the focus.
     pub const fn takes(&self, direction: UiDirection) -> bool {
         if direction.is_horizontal() { self.horizontal } else { self.vertical }
@@ -570,14 +611,17 @@ pub struct UiMemory {
     pub keys: Vec<UiKeyPress>,
     /// The element under the cursor: the last one drawn under it, at the previous frame (it is on top of the others).
     pub hot: Option<UiID>,
-    hot_next: Option<UiID>,
     /// Since when [`Self::hot`] is the hot element, in seconds: a tooltip shows after a moment.
     pub hot_since: float,
     /// The element held down, until the main button is released.
     pub active: Option<UiID>,
     /// The scrolled element under the cursor: it takes the wheel.
     pub scroll_hot: Option<UiID>,
-    scroll_hot_next: Option<UiID>,
+    /// The element the fingers scroll, zoom or rotate in this frame, in pixels: see [`Self::gesture`].
+    pub(crate) gesture: Option<(UiID, UiGesture)>,
+    /// The scale factor of the screen: how many pixels a finger moves for a small move (`3` on many phones). Set by the drawer,
+    /// `1` by default.
+    pub touch_scale: float,
     /// The focused element: the one `Enter` clicks, or the text input that takes the keys. See [`UiNavigation`].
     pub focus: Option<UiID>,
     /// The focus was moved without the mouse: it is shown over the focused element ([`UiTheme::focus`]).
@@ -591,6 +635,8 @@ pub struct UiMemory {
     seen: BTreeMap<UiID, UiSeen>,
     /// The scroll of each scrolled element.
     pub scrolls: BTreeMap<UiID, UiScroll>,
+    /// How far the texts on several lines are scrolled ([`UiTextInput::multiline`]), in the world: only the ones that are.
+    pub(crate) text_scrolls: BTreeMap<UiID, float>,
     /// What each scrolled list showed in the previous frame: to keep the same element in view when its layout changes.
     pub scroll_anchors: BTreeMap<UiID, UiScrollAnchor>,
     /// The size of each resized area or window transferred from native mode, in pixels. The size of the content of a scroll
@@ -629,11 +675,13 @@ pub struct UiMemory {
     pub(crate) drops: UiDrops,
     /// The focused element takes the keys: they are consumed. Set while it is drawn.
     pub(crate) focus_keyboard: bool,
+    /// The last frame with a [`UiVirtualKeyboard`].
+    pub(crate) keyboard_frame: FrameIndex,
     /// Where the focused element was drawn, in pixels: its focus is drawn over it at the end of the frame.
     pub(crate) focus_rect: Option<Rect2>,
     /// The parts of the ui of the frame drawn last: they take the events received before the next one.
-    hits: Vec<UiHit>,
-    pointer: UiPointer,
+    pub(crate) hits: Vec<UiHit>,
+    pub(crate) pointer: UiPointer,
     /// When a held direction repeats.
     repeat_at: Option<float>,
 }
@@ -667,11 +715,11 @@ impl UiMemory {
             },
             keys: Vec::new(),
             hot: None,
-            hot_next: None,
             hot_since: 0.,
             active: None,
             scroll_hot: None,
-            scroll_hot_next: None,
+            gesture: None,
+            touch_scale: 1.,
             focus: None,
             focus_visible: false,
             text_target: None,
@@ -679,6 +727,7 @@ impl UiMemory {
             device: UiDevice::Mouse,
             seen: BTreeMap::new(),
             scrolls: BTreeMap::new(),
+            text_scrolls: BTreeMap::new(),
             scroll_anchors: BTreeMap::new(),
             sizes: BTreeMap::new(),
             positions: BTreeMap::new(),
@@ -696,6 +745,7 @@ impl UiMemory {
             find: None,
             drops: UiDrops::new(),
             focus_keyboard: false,
+            keyboard_frame: 0,
             focus_rect: None,
             hits: Vec::new(),
             pointer: UiPointer {
@@ -705,6 +755,10 @@ impl UiMemory {
                 was_down: false,
                 presses: 0,
                 releases: 0,
+                press_at: None,
+                grab: None,
+                lifted: false,
+                touches: UiTouches::NONE,
                 secondary_presses: 0,
                 wheel: Vec2::ZERO,
                 last_press: None,
@@ -736,41 +790,52 @@ impl UiMemory {
         self.frame += 1;
         self.dt = if self.frame == 1 { 0. } else { (time - self.time).max(0.) };
         self.time = time;
-        let hot = self.hot_next.take();
+        self.begin_touches();
+        // A finger pressed: where it did, whatever it did since then.
+        let press_at = self.pointer.press_at.take();
+        let cursor = press_at.or(self.pointer.cursor);
+        // What is on top is drawn last.
+        let under = |sensed: fn(&UiSense) -> bool| cursor.and_then(|cursor| self.hits.iter().rev().find(|hit| sensed(&hit.sense) && contains(hit.rect, cursor))).map(|hit| hit.id);
+        let hot = self.pointer.grab.or_else(|| under(|sense| sense.click));
+        let scroll_hot = under(|sense| sense.scroll);
+        let over_ui = cursor.is_some_and(|cursor| self.hits.iter().any(|hit| contains(hit.rect, cursor)));
+        self.pointer.grab = None;
         if hot != self.hot {
             self.hot_since = time;
         }
-        self.hot = hot;
-        self.scroll_hot = self.scroll_hot_next.take();
+        (self.hot, self.scroll_hot) = (hot, scroll_hot);
         let frame = self.frame;
         self.seen.retain(|_, seen| seen.frame + 1 >= frame);
         self.cursor = UiCursor::Default;
 
-        let over_ui = self.is_hovered();
         // `South` in a list open over the rest, and not on the focused element.
         if !self.is_list_open() {
             self.pointer.overlay_keys.clear();
         } else if std::mem::take(&mut self.pointer.activate) {
             self.pointer.overlay_keys.push(UiKeyPress::key(KeyCode::Enter));
         }
+        let (is_touch, finger_since, finger_drags, scale) = (self.device == UiDevice::Touch, self.finger_since(), self.is_finger_dragging(), self.touch_scale.max(1.));
         let pointer = &mut self.pointer;
         let pressed = pointer.presses > 0 || (pointer.down && !pointer.was_down);
-        let released = pointer.releases > 0 || (!pointer.down && pointer.was_down);
-        let delta = match (pointer.cursor, pointer.old_cursor) {
-            (Some(cursor), Some(old)) => cursor - old,
+        let released = press_at.is_none() && (pointer.releases > 0 || (!pointer.down && pointer.was_down));
+        let down = pointer.down || press_at.is_some();
+        let delta = match (cursor, pointer.old_cursor) {
+            (Some(cursor), Some(old)) if press_at.is_none() => cursor - old,
             _ => Vec2::ZERO,
         };
         // Twice quickly at the same place.
         let mut double_pressed = false;
         if pressed {
-            let at = pointer.cursor.unwrap_or_default();
-            double_pressed = pointer.last_press.is_some_and(|(when, pos)| time - when < 0.4 && (at - pos).length() < 8.);
+            let at = cursor.unwrap_or_default();
+            // A finger is less precise than a mouse.
+            let near = if is_touch { 24. * scale } else { 8. };
+            double_pressed = pointer.last_press.is_some_and(|(when, pos)| time - when < 0.4 && (at - pos).length() < near);
             pointer.last_press = if double_pressed { None } else { Some((time, at)) };
-            pointer.touch_since = (self.device == UiDevice::Touch).then_some(time);
+            pointer.touch_since = finger_since.filter(|_| is_touch);
         }
         // A long touch is the other button.
         let mut secondary_pressed = pointer.secondary_presses > 0;
-        if !pointer.down || delta.length() > 6. {
+        if !down || finger_drags {
             pointer.touch_since = None;
         } else if let Some(since) = pointer.touch_since
             && time - since > 0.5
@@ -781,9 +846,9 @@ impl UiMemory {
             self.active = None;
         }
         self.input = UiInput {
-            cursor: pointer.cursor,
+            cursor,
             delta,
-            down: pointer.down,
+            down,
             pressed,
             released,
             double_pressed,
@@ -802,15 +867,20 @@ impl UiMemory {
             stick: pointer.stick,
         };
         self.keys = std::mem::take(&mut pointer.keys);
-        pointer.old_cursor = pointer.cursor;
-        pointer.was_down = pointer.down;
+        pointer.old_cursor = cursor;
+        pointer.was_down = down;
+        // Nothing stays under a finger that left the screen.
+        if released && std::mem::take(&mut pointer.lifted) {
+            (pointer.cursor, pointer.old_cursor) = (None, None);
+        }
         pointer.presses = 0;
         pointer.releases = 0;
         pointer.secondary_presses = 0;
         pointer.wheel = Vec2::ZERO;
         // Update before any drop targets are drawn, including targets preceding the source in a list.
+        let threshold = self.drag_threshold();
         if let (Some(drag), Some(cursor)) = (&mut self.drag, self.input.cursor) {
-            drag.moved |= (cursor - drag.start).length() > UiDrag::THRESHOLD;
+            drag.moved |= (cursor - drag.start).length() > threshold;
             drag.pos = cursor;
         }
         // Where it would go: among the drop zones drawn last.
@@ -854,6 +924,13 @@ impl UiMemory {
     /// The keys pressed for the list open over the rest.
     pub(crate) fn take_overlay_keys(&mut self) -> Vec<UiKeyPress> {
         std::mem::take(&mut self.pointer.overlay_keys)
+    }
+
+    /// A text is focused, and the ui has no [`UiVirtualKeyboard`] to write in it: on a touch screen, the drawer shows the keyboard of
+    /// the system.
+    pub fn needs_keyboard(&self) -> bool {
+        let drawn = self.keyboard_frame > 0 && self.keyboard_frame + 1 >= self.frame;
+        self.focus.is_some() && self.edit.as_ref().map(|edit| edit.id) == self.focus && !drawn
     }
 
     /// Removes the focus.
@@ -984,12 +1061,6 @@ impl UiMemory {
         if visible {
             self.hits.push(UiHit { id, rect, sense });
         }
-        if over && sense.click {
-            self.hot_next = Some(id);
-        }
-        if over && sense.scroll {
-            self.scroll_hot_next = Some(id);
-        }
         let free = self.active.is_none() || self.active == Some(id);
         let hot = sense.click && over && free && self.hot == Some(id);
         let mut interaction = UiInteraction { id, ..Default::default() };
@@ -1104,16 +1175,11 @@ impl UiMemory {
                 }
                 consumed
             }
-            AppEventAction::Touch(touch) => {
-                self.device = UiDevice::Touch;
-                self.pointer.cursor = Some(touch.pos);
-                let consumed = self.is_over(UiSense::CLICK) || self.active.is_some();
-                match touch.phase {
-                    TouchPhase::Begin => self.press(true),
-                    TouchPhase::End | TouchPhase::Cancel => self.press(false),
-                    TouchPhase::Move => {}
-                }
-                consumed
+            AppEventAction::Touch(touch) => self.touch(touch),
+            AppEventAction::Gesture(gesture) => self.app_gesture(gesture),
+            AppEventAction::Window(WindowEvent::Focus(false)) => {
+                self.cancel_touches();
+                false
             }
             AppEventAction::Key(key) => self.key(key),
             AppEventAction::KeyModifiers(modifiers) => {
@@ -1370,7 +1436,7 @@ impl UiMemory {
         }
     }
 
-    fn press(&mut self, down: bool) {
+    pub(crate) fn press(&mut self, down: bool) {
         if down && !self.pointer.down {
             self.pointer.presses += 1;
         } else if !down && self.pointer.down {

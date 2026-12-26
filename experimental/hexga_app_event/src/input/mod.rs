@@ -28,6 +28,9 @@ pub use mouse::*;
 mod touch;
 pub use touch::*;
 
+mod gesture;
+pub use gesture::*;
+
 mod action;
 pub use action::*;
 
@@ -40,7 +43,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         event::prelude::*, input_trait::prelude::*, key::prelude::*, keyboard::prelude::*, keycode::prelude::*, mouse::prelude::*, state::prelude::*,
-        touch::prelude::*, action::prelude::*,
+        touch::prelude::*, gesture::prelude::*, action::prelude::*,
     };
     pub use super::buttons::{AnyButton, Buttons};
     #[cfg(feature = "gamepad")]

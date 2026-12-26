@@ -258,13 +258,16 @@ impl From<winit::event::KeyEvent> for KeyEvent {
         };
         let state = if pressed { KeyState::Down } else { KeyState::Up };
 
+        // winit doesn't give what a key types on Android.
+        let text = if cfg!(target_os = "android") && pressed { event.text.or_else(|| event.logical_key.to_text().map(Into::into)) } else { event.text };
+
         KeyEvent {
             code,
             state,
             modifiers: KeyModifiersFlags::EMPTY,
             key: event.logical_key.into(),
             location: event.location.into(),
-            text: event.text,
+            text,
             repeat,
         }
     }

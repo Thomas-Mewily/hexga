@@ -15,7 +15,7 @@ async fn main() {
     CurrentWindow.set_title("hexga_ui: text input".to_string());
     let m = UiFloat::monitor_min;
     let (mut name, mut password, mut search) = ("Ada".to_string(), "secret".to_string(), String::new());
-    let mut notes = "Several lines.\nThe text scrolls\nto keep the cursor in view.".to_string();
+    let mut notes = "Several lines.\nThe text scrolls\nto keep the cursor in view.\n\nThe wheel scrolls it too,\nor a finger:\nthe cursor doesn't move.".to_string();
     let mut code = "fn main() {\n    // A comment.\n    let answer = 42;\n    println!(\"{answer}\");\n}".to_string();
     let mut pin = String::new();
     let mut layout = UiKeyboardLayout::System;

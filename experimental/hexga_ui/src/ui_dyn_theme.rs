@@ -131,6 +131,12 @@ macro_rules! theme_of {
         fn toast(&self, ui: &mut D, style: &UiStyle, rect: Rect2, fade: float) {
             self.as_theme().toast(ui, style, rect, fade);
         }
+        fn close_button(&self, ui: &mut D, style: &UiStyle, look: &UiLook, rect: Rect2) {
+            self.as_theme().close_button(ui, style, look, rect);
+        }
+        fn toast_time(&self, ui: &mut D, style: &UiStyle, bar: Rect2, fade: float) {
+            self.as_theme().toast_time(ui, style, bar, fade);
+        }
         fn toggle_button(&self, ui: &mut D, style: &UiStyle, look: &UiLook, rect: Rect2, checked: float) {
             self.as_theme().toggle_button(ui, style, look, rect, checked);
         }

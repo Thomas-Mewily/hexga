@@ -83,13 +83,16 @@ pub(crate) async fn async_init_gpu(instance: GpuInstance, param: GpuParam, surfa
             label: None,
             // What the texture formats need (16 bits...), when the adapter has it: a format the adapter can't handle is refused when used.
             required_features: TextureFormat::optional_features(&adapter),
-            // WebGL doesn't support all of wgpu's features, so if
-            // we're building for the web we'll have to disable some.
-            required_limits: if cfg!(target_arch = "wasm32") {
+            // WebGL and the phones don't support all of wgpu's features, so if
+            // we're building for them we'll have to disable some.
+            required_limits: if cfg!(any(target_arch = "wasm32", target_os = "android", target_os = "ios")) {
                 wgpu::Limits::downlevel_webgl2_defaults()
             } else {
                 wgpu::Limits::default()
-            },
+            }
+            // The biggest textures the gpu can make, not the ones of the limits above (2048 pixels for WebGL): the surface is as
+            // big as the window, and a phone in fullscreen is higher than that.
+            .using_resolution(adapter.limits()),
             memory_hints: Default::default(),
             trace: wgpu::Trace::Off,
         })

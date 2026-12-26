@@ -92,13 +92,13 @@ impl<T> DialogAnswer<T> {
     }
 
     /// Already answered: there is no dialog to wait for.
-    #[cfg(any(target_arch = "wasm32", not(feature = "dialog")))]
+    #[cfg(any(target_arch = "wasm32", target_os = "android", not(feature = "dialog")))]
     pub(crate) fn answered(answer: Option<T>) -> Self {
         Self { slot: Some(Arc::new(Mutex::new(Slot { answer: Some(answer), waker: None }))) }
     }
 
     /// An answer to come, and what the dialog gives it with.
-    #[cfg_attr(not(feature = "dialog"), allow(dead_code))]
+    #[cfg_attr(any(not(feature = "dialog"), target_os = "android"), allow(dead_code))]
     pub(crate) fn channel() -> (DialogReply<T>, Self) {
         let slot = Arc::new(Mutex::new(Slot { answer: None, waker: None }));
         (DialogReply { slot: slot.clone() }, Self { slot: Some(slot) })
@@ -129,12 +129,12 @@ impl<T> Future for DialogAnswer<T> {
 }
 
 /// Gives the answer of a dialog to its [`DialogAnswer`]. Dropped without [`Self::send`] (if the dialog failed): cancelled.
-#[cfg_attr(not(feature = "dialog"), allow(dead_code))]
+#[cfg_attr(any(not(feature = "dialog"), target_os = "android"), allow(dead_code))]
 pub(crate) struct DialogReply<T> {
     slot: Arc<Mutex<Slot<T>>>,
 }
 
-#[cfg_attr(not(feature = "dialog"), allow(dead_code))]
+#[cfg_attr(any(not(feature = "dialog"), target_os = "android"), allow(dead_code))]
 impl<T> DialogReply<T> {
     /// `None` if the dialog was cancelled.
     pub(crate) fn send(self, answer: Option<T>) {

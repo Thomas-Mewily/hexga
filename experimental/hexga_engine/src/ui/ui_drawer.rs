@@ -6,6 +6,8 @@ thread_local! {
     /// The ui of [`Draw`]: its style, its theme, its layout and its memory. On the thread of the window (its theme can hold
     /// textures, that can't be sent to another thread on the web).
     pub(super) static UI: RefCell<UiState<UiDrawTheme>> = const { RefCell::new(UiState::new()) };
+    /// The keyboard of the screen was shown for a text of the ui.
+    static KEYBOARD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// For a new frame: the first container is the whole screen again, and the input of the frame is made from the events received
@@ -21,7 +23,11 @@ pub(crate) fn begin_ui_frame() {
     if paste && let Some(text) = Native.get_clipboard() {
         UI.with_borrow_mut(|ui| ui.paste(&text));
     }
-    UI.with_borrow_mut(|ui| ui.begin_frame(time));
+    let scale = CurrentWindow::try_with(|window| window.scale_factor()).unwrap_or(1.);
+    UI.with_borrow_mut(|ui| {
+        ui.memory.touch_scale = scale;
+        ui.begin_frame(time);
+    });
 }
 
 /// After the frame of the app: what goes over the rest of the ui (the popups, the tooltip, the toasts, the focus, what is
@@ -30,12 +36,22 @@ pub(crate) fn begin_ui_frame() {
 /// Drawn in pixels, `y` going down: its triangles turn the other way, and would be culled by the default [`CullMode::Back`].
 /// Over the depth of the app too.
 ///
+/// The keyboard of the screen is shown for a text focused with a finger.
+///
 /// Then the cursor the ui asks for ([`UiCursor`]: a bar to resize...) is shown on the window, instead of the one of the app.
 pub(crate) fn end_ui_frame() {
     let state = Draw.render_state();
     Draw.set_render_state(RenderState { depth_test: DepthTest::Disabled, cull_mode: CullMode::None, ..state });
     Draw.ui_end_frame();
     Draw.set_render_state(state);
+    let (needed, touched) = UI.with_borrow(|ui| (ui.memory.needs_keyboard(), ui.memory.device == UiDevice::Touch && ui.memory.input.pressed));
+    // Asked again at each touch on the text: the user may have closed it.
+    if needed && touched {
+        KEYBOARD.set(true);
+        CurrentWindow.show_screen_keyboard(true);
+    } else if !needed && KEYBOARD.replace(false) {
+        CurrentWindow.show_screen_keyboard(false);
+    }
     let cursor = match UI.with_borrow(|ui| ui.cursor()) {
         UiCursor::Default => None,
         UiCursor::Pointer => Some(CursorIcon::Pointer),
@@ -58,7 +74,7 @@ impl UiDrawer for Draw {
         super::native::geometry(id, mode, rect)
     }
     fn ui_can_open_native_window(&self) -> bool {
-        !cfg!(target_arch = "wasm32")
+        !cfg!(any(target_arch = "wasm32", target_os = "android"))
     }
     /// The one of the [`Locale`]: of the language and the region of the system, unless another locale is set.
     fn ui_keyboard_layout(&self) -> UiKeyboardLayout {

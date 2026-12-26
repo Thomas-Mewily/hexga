@@ -1,0 +1,25 @@
+Drawer:
+
+Builder (with default field/arg) + used to draw ?
+
+
+Draw polygon.
+
+How edge are handle. 
+Sharp, Curve, Round... General policy + optional per vertex policy.
+
+
+be generic over the container for storing the edge: Deref<[Vector<T,N>]> ???
+
++
+
+Make some exemple to draw polygon, where the user can change the general policy
+(sharp, curve, rounded), 
+
+(left) clicking on a edge
+- overide it's policy with the current policy, if the set policy was not set
+- otherwise, change to next policy
+
+(right) clicking on a edge remove it's policy (set to none)
+
+the user should be able to change the current policy kind, and also change the current policy param using the ui (ex: with a slider change the Round)

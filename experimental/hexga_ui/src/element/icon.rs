@@ -9,6 +9,8 @@ pub enum UiIconKind {
     Pin,
     /// Three dots: more actions.
     More,
+    /// An arrow that leaves a square: in its own window.
+    Detach,
 }
 
 /// A small icon drawn with shapes, with the colors of the style: bright when it is on, dim when it is off. Often the label of a
@@ -28,6 +30,7 @@ pub struct UiIcon {
 impl UiIcon {
     pub const PIN: Self = Self::new(UiIconKind::Pin);
     pub const MORE: Self = Self::new(UiIconKind::More);
+    pub const DETACH: Self = Self::new(UiIconKind::Detach);
     /// On.
     pub const fn new(kind: UiIconKind) -> Self {
         Self { kind, on: true, size: None }
@@ -57,6 +60,15 @@ impl UiIcon {
                 ui.fill_polygon(&[at(-0.14, -0.37), at(0.14, -0.37), at(0.2, 0.), at(-0.2, 0.)], color);
                 ui.fill_polygon(&[at(-0.3, -0.01), at(0.3, -0.01), at(0.3, 0.09), at(-0.3, 0.09)], color);
                 ui.fill_polygon(&[at(-0.045, 0.08), at(0.045, 0.08), at(0., 0.48)], color);
+            }
+            UiIconKind::Detach => {
+                let color = if self.on { style.color.text } else { style.color.text_dim };
+                let at = |x: float, y: float| center + vec2(x, if y_up { -y } else { y }) * side;
+                let line = side * 0.09;
+                // The square, open where the arrow goes out.
+                ui.stroke_path(&[at(-0.04, -0.28), at(-0.36, -0.28), at(-0.36, 0.36), at(0.28, 0.36), at(0.28, 0.04)], false, line, 0., color);
+                ui.stroke_path(&[at(-0.08, 0.08), at(0.3, -0.3)], false, line, 0., color);
+                ui.fill_polygon(&[at(0.08, -0.4), at(0.4, -0.4), at(0.4, -0.08)], color);
             }
             UiIconKind::More => {
                 let color = if self.on { style.color.text } else { style.color.text_dim };

@@ -122,7 +122,7 @@ impl<D: UiDrawer> Drawable<D> for UiSlider {
             if from == to { 0. } else { ((at - from) / (to - from)).clamp(0., 1.) }
         };
 
-        let interaction = ui.ui_interact(&alloc, UiSense { horizontal: !self.vertical, vertical: self.vertical, ..UiSense::FIELD });
+        let interaction = ui.ui_interact(&alloc, UiSense { horizontal: !self.vertical, vertical: self.vertical, ..UiSense::FIELD.with_drag(UiFingerAxes::new(!self.vertical, self.vertical)) });
         ui.ui_cursor_drag(&interaction);
         // Which thumb moves: `1` for the second one.
         let thumb_id = id.child_hint(UiID::hash_hint("thumb"));

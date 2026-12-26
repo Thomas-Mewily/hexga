@@ -22,6 +22,8 @@ pub use cursor::*;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod web_drop;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod web_keyboard;
 
 pub use hexga_app_event::window::*;
 

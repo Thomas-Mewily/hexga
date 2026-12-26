@@ -65,7 +65,7 @@ impl<D: UiDrawer> Drawable<D> for UiColorPicker {
         let cursor = input.cursor.map(|cursor| ui.ui_pixel_to_world(cursor));
         let part = |ui: &mut D, index: u32, part: Rect2| -> (UiLook, Option<Vec2>) {
             let alloc = UiAlloc { id: id.child(index), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None };
-            let interaction = ui.ui_interact(&alloc, UiSense::BLOCK);
+            let interaction = ui.ui_interact(&alloc, UiSense::DRAG);
             ui.ui_cursor_drag(&interaction);
             let at = cursor.filter(|_| interaction.is_down()).map(|cursor| from_corner(part, y_up, cursor));
             (interaction.look, at)

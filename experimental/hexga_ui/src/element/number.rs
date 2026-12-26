@@ -132,7 +132,7 @@ impl UiNumber {
         let alloc = ui.ui_alloc(size);
         let (id, rect) = (alloc.id, alloc.rect);
         // Up and down move the focus: else a gamepad could not leave it.
-        let interaction = ui.ui_interact(&alloc, UiSense { horizontal: true, ..UiSense::FIELD });
+        let interaction = ui.ui_interact(&alloc, UiSense { horizontal: true, ..UiSense::FIELD.with_drag(UiFingerAxes::Both) });
         ui.ui_cursor_drag(&interaction);
         let input = ui.ui_input();
         // Where the drag is, not on a step: a slow drag goes from one to the next.
