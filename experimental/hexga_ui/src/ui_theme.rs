@@ -347,6 +347,15 @@ pub trait UiTheme<D: UiDrawer> {
         DrawWith::new(style.color.accent.faded(0.18), rect).draw_in(ui);
         DrawOutline::new(rect).with_thickness(line * 1.5).with_align(-1.).with_color(style.color.accent.faded(0.9)).draw_in(ui);
     }
+    /// Behind a text found by the search in the ui ([`UiFind`]). `current`: the one scrolled to.
+    fn find_match(&self, ui: &mut D, style: &UiStyle, rect: Rect2, current: bool) {
+        let color = if current { rgb(1., 0.5, 0.05) } else { rgb(1., 0.85, 0.1) };
+        DrawWith::new(color.faded(if current { 0.45 } else { 0.25 }), rect).draw_in(ui);
+        if current {
+            let line = ui.ui_world(&style.line);
+            DrawOutline::new(rect).with_thickness(line).with_color(color).draw_in(ui);
+        }
+    }
     /// Over what is behind a modal window: `amount` from `0` to `1`.
     fn dim(&self, ui: &mut D, _style: &UiStyle, rect: Rect2, amount: float) {
         // Black: the background is often the color of the panels.

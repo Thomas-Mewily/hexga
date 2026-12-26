@@ -407,6 +407,7 @@ fn draw_code<D: UiDrawer>(ui: &mut D, look: &UiLook, line: &str, pos: Vec2, size
     let string_color = hsla(0.3, 0.6, 0.55, 1.).to_rgba();
     let number_color = hsla(0.08, 0.8, 0.6, 1.).to_rgba();
     let fade = look.fade(style.fade_in);
+    ui.ui_find_text(line, pos, size);
     let mut x = pos.x;
     let mut rest = line;
     while !rest.is_empty() {

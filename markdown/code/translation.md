@@ -42,4 +42,4 @@ This mean it possible to use multiple local/translation at once ! The local is n
 
 
 
-should be possible to control F the app.
+It should also be possible to control F the app/list element/button name/ui stuff in general

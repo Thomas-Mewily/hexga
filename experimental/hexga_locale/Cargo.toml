@@ -1,0 +1,40 @@
+[package]
+name = "hexga_locale"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+edition.workspace = true
+readme = "README.md"
+
+keywords = ["locale", "translation", "localization", "i18n", "language"]
+description = "A Locale singleton: the languages of the user (up to 4 at once), the translations split in many files, and how the dates and the numbers are written"
+categories = ["localization", "internationalization", "game-development"]
+
+[features]
+default = ["int_are_32_bits", "float_are_32_bits"]
+
+int_are_8_bits    = ["hexga_asset/int_are_8_bits", "hexga_calendar/int_are_8_bits", "hexga_native/int_are_8_bits"]
+int_are_16_bits   = ["hexga_asset/int_are_16_bits", "hexga_calendar/int_are_16_bits", "hexga_native/int_are_16_bits"]
+int_are_32_bits   = ["hexga_asset/int_are_32_bits", "hexga_calendar/int_are_32_bits", "hexga_native/int_are_32_bits"]
+int_are_64_bits   = ["hexga_asset/int_are_64_bits", "hexga_calendar/int_are_64_bits", "hexga_native/int_are_64_bits"]
+int_are_size_bits = ["hexga_asset/int_are_size_bits", "hexga_calendar/int_are_size_bits", "hexga_native/int_are_size_bits"]
+
+float_are_32_bits   = ["hexga_asset/float_are_32_bits", "hexga_calendar/float_are_32_bits", "hexga_native/float_are_32_bits"]
+float_are_64_bits   = ["hexga_asset/float_are_64_bits", "hexga_calendar/float_are_64_bits", "hexga_native/float_are_64_bits"]
+float_are_size_bits = ["hexga_asset/float_are_size_bits", "hexga_calendar/float_are_size_bits", "hexga_native/float_are_size_bits"]
+
+# The translations are read from files: serde is always needed.
+[dependencies]
+hexga_core = { workspace = true, features = ["std", "serde"] }
+hexga_array_vec.workspace = true
+hexga_io.workspace = true
+hexga_encoding = { workspace = true, features = ["serde"] }
+hexga_asset = { workspace = true, features = ["serde", "serde_rc"] }
+hexga_calendar = { workspace = true, features = ["serde"] }
+hexga_log.workspace = true
+# The language of the system.
+hexga_native.workspace = true
+
+serde = { version = "1.0.0", features = ["derive", "rc"] }

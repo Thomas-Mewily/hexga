@@ -1,0 +1,16 @@
+{
+    "locale.name": "العربية",
+    "locale.direction": "rtl",
+    "locale.keyboard": "qwerty",
+    "locale.date": "d/M/yyyy",
+    "locale.date.long": "EEEE، d MMMM y",
+    "locale.time": "h:mm a",
+    "locale.time.long": "h:mm:ss a",
+    "locale.number.decimal": ".",
+    "locale.number.group": ",",
+    "locale.months": "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر",
+    "locale.months.short": "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر",
+    "locale.weekdays": "الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد",
+    "locale.weekdays.short": "الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد",
+    "locale.am_pm": "ص|م",
+}

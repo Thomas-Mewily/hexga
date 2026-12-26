@@ -48,6 +48,10 @@ impl UiAlloc {
     }
     /// [`Self::clip`], with floats.
     pub fn clip_rect(&self) -> Rect2 {
+        // Drawn to be found, but not on the screen.
+        if self.clip == UiFind::OUT {
+            return Rect2::ZERO;
+        }
         Rect2::new(vec2(self.clip.pos.x as float, self.clip.pos.y as float), vec2(self.clip.size.x as float, self.clip.size.y as float))
     }
 }
@@ -120,11 +124,16 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         Rect2::from_corners(self.ui_world_to_pixel(rect.min_corner()), self.ui_world_to_pixel(rect.max_corner()))
     }
     /// The pixels of `rect` (in the world) that are in `parent` (in pixels): a scissor.
-    fn ui_clip_of(&self, rect: Rect2, parent: Rect2i) -> Rect2i {
+    ///
+    /// Empty when nothing of it can be seen: but while the ui is searched ([`UiFind`]), what is scrolled out has a clip out of the
+    /// screen, so it is still drawn (and found).
+    fn ui_clip_of(&mut self, rect: Rect2, parent: Rect2i) -> Rect2i {
         let pixel = self.ui_rect_to_pixel(rect);
         let (min, max) = (pixel.pos, pixel.pos + pixel.size);
         let pixel = Rect2i::from_min_max(vec2i(min.x.floor() as int, min.y.floor() as int), vec2i(max.x.ceil() as int, max.y.ceil() as int));
-        parent.intersect_or_empty(pixel)
+        let clip = parent.intersect_or_empty(pixel);
+        let empty = clip.size.x <= 0 || clip.size.y <= 0;
+        if empty && self.with_ui(|ui| ui.memory.find.as_ref().is_some_and(UiFind::is_drawing_all)) { UiFind::OUT } else { clip }
     }
     /// The current viewport, in the current world: the first container of a frame.
     fn ui_root(&self) -> Rect2 {
@@ -220,13 +229,60 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
     }
     /// Draws with the theme, the drawer, and the style: `ui.ui_paint(|theme, ui, style| theme.panel(ui, style, rect))`.
     fn ui_paint<O>(&mut self, f: impl FnOnce(&dyn UiTheme<Self>, &mut Self, &UiStyle) -> O) -> O {
-        let (theme, style, dynamic) = self.with_ui(|ui| (ui.theme(), ui.style(), ui.dynamic_theme.clone()));
-        if let Some(dynamic) = dynamic {
-            let painter = dynamic.downcast_ref::<UiDynTheme<Self>>().expect("dynamic theme belongs to another drawer");
-            f(painter.as_theme(), self, &style)
-        } else {
-            f(theme.as_ref(), self, &style)
+        let (theme, style, dynamic, searching) = self.with_ui(|ui| (ui.theme(), ui.style(), ui.dynamic_theme.clone(), ui.memory.find.as_ref().is_some_and(UiFind::is_searching)));
+        let painter: &dyn UiTheme<Self> = match &dynamic {
+            Some(dynamic) => dynamic.downcast_ref::<UiDynTheme<Self>>().expect("dynamic theme belongs to another drawer").as_theme(),
+            None => theme.as_ref(),
+        };
+        if searching { f(&UiFindTheme(painter), self, &style) } else { f(painter, self, &style) }
+    }
+
+    // The search.
+
+    /// Opens the search in the ui with this text ([`UiFind`]), as `Ctrl + F` does, or closes it with `None`.
+    fn ui_set_find(&mut self, query: Option<&str>) -> &mut Self {
+        self.with_ui(|ui| match query {
+            Some(query) => _ = ui.memory.open_find().set_query(query),
+            None => ui.memory.close_find(),
+        });
+        self
+    }
+    /// `text` is drawn at `pos` (its top left corner, `size` high) without the theme: the search in the ui finds it, and highlights
+    /// its matches. Call it before drawing the text. The texts drawn by the theme already do it.
+    fn ui_find_text(&mut self, text: &str, pos: Vec2, size: float) {
+        if !self.with_ui(|ui| ui.memory.find.as_ref().is_some_and(UiFind::is_searching)) {
+            return;
         }
+        for (i, line) in text.split('\n').enumerate() {
+            let matches = self.with_ui(|ui| ui.memory.find.as_ref().map_or(Vec::new(), |find| find.matches(line)));
+            for at in matches {
+                let down = i as float * size;
+                let y_up = self.ui_current().y_up;
+                let start = if at.start == 0 { 0. } else { self.text_size(&line[..at.start], size).x };
+                let end = self.text_size(&line[..at.end], size).x;
+                let rect = Rect2::new(vec2(pos.x + start, if y_up { pos.y - down - size } else { pos.y + down }), vec2(end - start, size));
+                let clip = self.scissor();
+                let clip = Rect2::new(vec2(clip.pos.x as float, clip.pos.y as float), vec2(clip.size.x as float, clip.size.y as float));
+                let pixel = self.ui_rect_to_pixel(rect);
+                if let Some(current) = self.with_ui(|ui| ui.memory.find.as_mut().and_then(|find| find.add(pixel, clip))) {
+                    self.ui_paint(|theme, ui, style| theme.find_match(ui, style, rect, current));
+                }
+            }
+        }
+    }
+    /// What is drawn until [`UiFind::end_area`] is scrolled in `view`.
+    #[doc(hidden)]
+    fn ui_find_area(&mut self, id: UiID, view: Rect2, lines: Option<(UiAxis, float, usize)>) {
+        if self.with_ui(|ui| ui.memory.find.is_none()) {
+            return;
+        }
+        let view = self.ui_rect_to_pixel(view);
+        let pixel = (self.ui_pixel_to_world(Vec2::ONE) - self.ui_pixel_to_world(Vec2::ZERO)).abs();
+        let scroll = match lines {
+            Some((axis, step, columns)) => UiFindScroll::Lines { axis, step: step / axis.of(pixel).max(0.000001), columns },
+            None => UiFindScroll::Position(pixel),
+        };
+        self.with_ui(|ui| ui.memory.find.as_mut().map(|find| find.begin_area(id, view, scroll)));
     }
 
     /// Overrides painting with runtime code; `None` restores the data theme.
@@ -249,8 +305,8 @@ pub trait UiDrawer: Drawer + DrawerText + GetUiResolution + EventHandler<AppEven
         false
     }
     /// The order of the letters of the keyboard of the user: what [`UiKeyboardLayout::System`] is for a [`UiVirtualKeyboard`].
-    /// [`UiKeyboardLayout::Qwerty`] by default: the drawer of a platform knows it from the language and the region of the
-    /// system ([`UiKeyboardLayout::from_locale`]).
+    /// [`UiKeyboardLayout::Qwerty`] by default: the drawer of a platform knows it from the locale of the user
+    /// (the crate `hexga_locale`).
     fn ui_keyboard_layout(&self) -> UiKeyboardLayout {
         UiKeyboardLayout::Qwerty
     }

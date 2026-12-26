@@ -189,6 +189,8 @@ pub struct UiNavigation {
     pub repeat_rate: float,
     /// How far the stick goes before it moves the focus, from `0` to `1`.
     pub stick_threshold: float,
+    /// `Ctrl + F` searches in the texts of the ui, as in a web browser: see [`UiFind`]. `false` for an app with its own search.
+    pub find: bool,
 }
 impl UiNavigation {
     pub const DEFAULT: Self = {
@@ -201,7 +203,7 @@ impl UiNavigation {
             left: keys(KeyCode::Left, KeyCode::A),
             right: keys(KeyCode::Right, KeyCode::D),
         };
-        Self { keyboard: true, directions, gamepad: true, repeat_delay: 0.4, repeat_rate: 0.12, stick_threshold: 0.5 }
+        Self { keyboard: true, directions, gamepad: true, repeat_delay: 0.4, repeat_rate: 0.12, stick_threshold: 0.5, find: true }
     };
     /// The direction of the key `code`, in [`Self::directions`].
     pub fn direction(&self, code: KeyCode) -> Option<UiDirection> {
@@ -621,6 +623,8 @@ pub struct UiMemory {
     pub toasts: Vec<UiToast>,
     /// What is dragged ([`UiDrawer::ui_drag`]).
     pub drag: Option<UiDrag>,
+    /// The search in the ui (`Ctrl + F`), while it is open.
+    pub find: Option<UiFind>,
     /// The drop zones of the frame, and of the previous one ([`UiDrawer::ui_drop_zone`]).
     pub(crate) drops: UiDrops,
     /// The focused element takes the keys: they are consumed. Set while it is drawn.
@@ -689,6 +693,7 @@ impl UiMemory {
             tooltip: None,
             toasts: Vec::new(),
             drag: None,
+            find: None,
             drops: UiDrops::new(),
             focus_keyboard: false,
             focus_rect: None,
@@ -833,6 +838,9 @@ impl UiMemory {
         self.focus_keyboard = false;
         self.focus_rect = None;
         self.tooltip = None;
+        if let Some(find) = &mut self.find {
+            find.begin_frame();
+        }
         let time = self.time;
         self.toasts.retain(|toast| time - toast.since < toast.duration);
         let focus = self.focus;
@@ -1141,6 +1149,9 @@ impl UiMemory {
         let down = key.state.is_down();
         let shortcut = key.modifiers.is_control() || key.modifiers.is_super();
         let direction = self.navigation.direction(key.code);
+        if self.find_key(key, Self::letter(key) == Some('f'), !self.seen.is_empty()) {
+            return true;
+        }
         if self.is_list_open() && (!shortcut || key.modifiers.is_alt()) {
             // `Enter` held down since it opened the list doesn't choose.
             let choose = matches!(key.code, KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space);
@@ -1250,6 +1261,7 @@ impl UiMemory {
         Some(match key.code {
             KeyCode::A => 'a',
             KeyCode::C => 'c',
+            KeyCode::F => 'f',
             KeyCode::V => 'v',
             KeyCode::X => 'x',
             KeyCode::Y => 'y',

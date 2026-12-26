@@ -60,10 +60,13 @@ impl UiDrawer for Draw {
     fn ui_can_open_native_window(&self) -> bool {
         !cfg!(target_arch = "wasm32")
     }
-    /// From the language and the region of the system (`Native.locale`), read once.
+    /// The one of the [`Locale`]: of the language and the region of the system, unless another locale is set.
     fn ui_keyboard_layout(&self) -> UiKeyboardLayout {
-        static LAYOUT: std::sync::OnceLock<UiKeyboardLayout> = std::sync::OnceLock::new();
-        *LAYOUT.get_or_init(|| Native.locale().map_or(UiKeyboardLayout::Qwerty, |locale| UiKeyboardLayout::from_locale(&locale)))
+        match Locale.format().keyboard {
+            KeyboardLayout::Qwerty => UiKeyboardLayout::Qwerty,
+            KeyboardLayout::Azerty => UiKeyboardLayout::Azerty,
+            KeyboardLayout::Qwertz => UiKeyboardLayout::Qwertz,
+        }
     }
     fn ui_native_window<C: Drawable<Self>>(&mut self, window: &UiWindow<C>, open: &mut bool) -> Option<UiScope<'_, Self>> {
         super::native::begin(self, window, open)

@@ -66,6 +66,7 @@ hexga_time             = { path = "./crates/hexga_time",                 version
 hexga_easing           = { path = "./crates/hexga_easing",               version = "0.0.14-beta.0", default-features = false }
 hexga_trajectory       = { path = "./crates/hexga_trajectory",           version = "0.0.14-beta.0", default-features = false }
 hexga_calendar         = { path = "./experimental/hexga_calendar",       version = "0.0.14-beta.0", default-features = false }
+hexga_locale           = { path = "./experimental/hexga_locale",         version = "0.0.14-beta.0", default-features = false }
 hexga_profiler         = { path = "./crates/hexga_profiler",             version = "0.0.14-beta.0", default-features = false }
 
 hexga_utils            = { path = "./crates/hexga_utils",                version = "0.0.14-beta.0", default-features = false }

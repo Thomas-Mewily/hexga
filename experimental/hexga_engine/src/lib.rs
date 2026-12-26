@@ -19,6 +19,8 @@ pub use hexga_engine_core::event_loop;
 pub use hexga_engine_macro::main;
 /// Open a file or a link in another app, the open / save as dialogs, the downloads: see [`Native`](native::Native).
 pub use hexga_native as native;
+/// The languages of the user, the translations, how the dates and the numbers are written: see [`Locale`](locale::Locale).
+pub use hexga_locale as locale;
 pub mod app;
 pub mod experimental;
 pub mod graphics;
@@ -38,6 +40,8 @@ pub mod prelude {
     pub use hexga_engine_core::cursor::prelude::*;
     // Open a file or a link in another app, the dialogs, the downloads: `Native`, `FileDialog`...
     pub use hexga_native::prelude::*;
+    // The languages of the user and the translations: `Locale`.
+    pub use hexga_locale::prelude::*;
 }
 
 pub mod traits {

@@ -126,7 +126,8 @@ impl<D: UiDrawer> Drawable<D> for UiTutoStick<'_> {
         let (size, labels) = self.alone(ui);
         let (alloc, frame) = DeviceFrame::alloc_alone(ui, size, &labels);
         let TutoBeside { center, radius, .. } = labels[0];
-        let interaction = ui.ui_interact(&frame.part(ui, &alloc, 0, center, radius), UiSense::BLOCK);
+        let part = frame.part(ui, &alloc, 0, center, radius);
+        let interaction = ui.ui_interact(&part, UiSense::BLOCK);
         if alloc.is_visible() {
             let mut look = interaction.look;
             look.active |= self.button.pressed;

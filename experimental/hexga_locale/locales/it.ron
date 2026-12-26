@@ -1,0 +1,14 @@
+{
+    "locale.name": "Italiano",
+    "locale.keyboard": "qwerty",
+    "locale.date": "dd/MM/yyyy",
+    "locale.date.long": "EEEE d MMMM y",
+    "locale.time": "HH:mm",
+    "locale.time.long": "HH:mm:ss",
+    "locale.number.decimal": ",",
+    "locale.number.group": ".",
+    "locale.months": "gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre",
+    "locale.months.short": "gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic",
+    "locale.weekdays": "lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica",
+    "locale.weekdays.short": "lun|mar|mer|gio|ven|sab|dom",
+}

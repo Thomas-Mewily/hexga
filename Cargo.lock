@@ -1754,6 +1754,7 @@ dependencies = [
  "hexga_engine_macro",
  "hexga_graphics",
  "hexga_image",
+ "hexga_locale",
  "hexga_native",
  "hexga_profiler",
  "js-sys",
@@ -1901,6 +1902,21 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "hexga_locale"
+version = "0.0.14-beta.0"
+dependencies = [
+ "hexga_array_vec",
+ "hexga_asset",
+ "hexga_calendar",
+ "hexga_core",
+ "hexga_encoding",
+ "hexga_io",
+ "hexga_log",
+ "hexga_native",
+ "serde",
 ]
 
 [[package]]

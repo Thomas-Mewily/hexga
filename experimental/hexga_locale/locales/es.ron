@@ -1,0 +1,14 @@
+{
+    "locale.name": "Español",
+    "locale.keyboard": "qwerty",
+    "locale.date": "d/M/yyyy",
+    "locale.date.long": "EEEE, d 'de' MMMM 'de' y",
+    "locale.time": "H:mm",
+    "locale.time.long": "H:mm:ss",
+    "locale.number.decimal": ",",
+    "locale.number.group": ".",
+    "locale.months": "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre",
+    "locale.months.short": "ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic",
+    "locale.weekdays": "lunes|martes|miércoles|jueves|viernes|sábado|domingo",
+    "locale.weekdays.short": "lun|mar|mié|jue|vie|sáb|dom",
+}

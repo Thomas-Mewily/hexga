@@ -370,6 +370,8 @@ where
                     warn!("Can't reload asset: {error:?}");
                 }
             }
+            // The new files of translations, and how the locales write the dates. Its errors are the ones of its assets.
+            let _ = hexga_locale::prelude::Locale.try_hot_reload();
         }
         // A file dragged over the window, or dropped on it: drawn right away. The platform may not wake the loop for it (on
         // Windows, the drag and drop of the shell is driven by the app the file comes from).

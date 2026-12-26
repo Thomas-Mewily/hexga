@@ -1,0 +1,14 @@
+{
+    "locale.name": "Čeština",
+    "locale.keyboard": "qwertz",
+    "locale.date": "dd.MM.yyyy",
+    "locale.date.long": "EEEE d. MMMM y",
+    "locale.time": "H:mm",
+    "locale.time.long": "H:mm:ss",
+    "locale.number.decimal": ",",
+    "locale.number.group": "\u{a0}",
+    "locale.months": "ledna|února|března|dubna|května|června|července|srpna|září|října|listopadu|prosince",
+    "locale.months.short": "led|úno|bře|dub|kvě|čvn|čvc|srp|zář|říj|lis|pro",
+    "locale.weekdays": "pondělí|úterý|středa|čtvrtek|pátek|sobota|neděle",
+    "locale.weekdays.short": "po|út|st|čt|pá|so|ne",
+}

@@ -1,0 +1,9 @@
+{
+    "locale.name": "Lëtzebuergesch",
+    "locale.keyboard": "qwertz",
+    "locale.date": "dd.MM.yyyy",
+    "locale.time": "HH:mm",
+    "locale.time.long": "HH:mm:ss",
+    "locale.number.decimal": ",",
+    "locale.number.group": ".",
+}

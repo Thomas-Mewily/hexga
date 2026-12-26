@@ -64,8 +64,11 @@ pub(crate) fn download_dir() -> Option<PathBuf> {
     None
 }
 
-/// The first language of the browser.
+/// The first language of the browser. A program in a terminal on the web (WASI) has no window to ask.
 pub(crate) fn locale() -> Option<String> {
+    if cfg!(target_os = "wasi") {
+        return None;
+    }
     web_sys::window()?.navigator().language()
 }
 

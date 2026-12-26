@@ -1,0 +1,9 @@
+{
+    "locale.name": "Bosanski",
+    "locale.keyboard": "qwertz",
+    "locale.date": "d. M. yyyy.",
+    "locale.time": "HH:mm",
+    "locale.time.long": "HH:mm:ss",
+    "locale.number.decimal": ",",
+    "locale.number.group": ".",
+}

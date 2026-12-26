@@ -201,7 +201,8 @@ impl<D: UiDrawer, B: Clone + Into<UiInputButton>> Drawable<D> for UiTutoButton<'
     fn draw_in(&self, ui: &mut D) -> Self::Output {
         let (icon, labels) = self.alone(ui);
         let (alloc, frame) = DeviceFrame::alloc_alone(ui, icon, &labels);
-        let interaction = ui.ui_interact(&frame.part(ui, &alloc, 0, labels[0].center, labels[0].radius), UiSense::BLOCK);
+        let part = frame.part(ui, &alloc, 0, labels[0].center, labels[0].radius);
+        let interaction = ui.ui_interact(&part, UiSense::BLOCK);
         if alloc.is_visible() {
             let mut look = interaction.look;
             look.active |= self.pressed;
@@ -360,7 +361,7 @@ impl DeviceFrame {
         Rect2::from_corners(self.at(center - radius), self.at(center + radius))
     }
     /// The space of the part `i` of the device, to interact with it.
-    fn part<D: UiDrawer>(&self, ui: &D, alloc: &UiAlloc, i: usize, center: Vec2, radius: Vec2) -> UiAlloc {
+    fn part<D: UiDrawer>(&self, ui: &mut D, alloc: &UiAlloc, i: usize, center: Vec2, radius: Vec2) -> UiAlloc {
         let part = self.shape(center, radius);
         UiAlloc { id: alloc.id.child(i as u32), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None }
     }

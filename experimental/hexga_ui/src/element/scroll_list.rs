@@ -198,22 +198,30 @@ impl<I: IntoIterator + Clone> UiScrollList<I> {
         let offset = shown.fract * step;
         let first = shown.line(columns).saturating_mul(columns);
         let count = ((axis.of(content.size) / step).ceil() as usize + 1) * columns;
+        // While the ui is searched, the elements around them too.
+        ui.ui_find_area(id, content, Some((axis, step, columns)));
+        let around = ui.with_ui(|ui| ui.memory.find.as_ref().is_some_and(UiFind::is_searching)) as usize * UiFind::ELEMENTS.div_ceil(columns) * columns;
+        let from = first.saturating_sub(around);
         let clip = ui.ui_clip_of(content, alloc.clip);
         let mut outputs = Vec::with_capacity(Ord::min(count, 1024));
         {
             let mut list = ui.ui_push_container(UiContainer::new(id, content, axis, y_up, clip));
-            for (k, element) in self.items.clone().into_iter().skip(first).take(count).enumerate() {
-                let index = first + k;
-                let along = (k / columns) as float * step - offset;
+            for (k, element) in self.items.clone().into_iter().skip(from).take(first - from + count + around).enumerate() {
+                let index = from + k;
+                let along = ((k / columns) as float - ((first - from) / columns) as float) * step - offset;
                 let across = (k % columns) as float * cell.x;
                 let slot = match axis {
                     UiAxis::Y => Rect2::new(vec2(content.pos.x + across, if y_up { content.pos.y + content.size.y - along - cell.y } else { content.pos.y + along }), cell),
                     UiAxis::X => Rect2::new(vec2(content.pos.x + along, if y_up { content.pos.y + content.size.y - cell.y } else { content.pos.y }), cell),
                 };
                 list.ui_id(index).ui_set_next_world(Some(slot));
-                outputs.push((index, item(&mut *list, index, element)));
+                let output = item(&mut *list, index, element);
+                if (first..first + count).contains(&index) {
+                    outputs.push((index, output));
+                }
             }
         }
+        ui.with_ui(|ui| ui.memory.find.as_mut().map(UiFind::end_area));
 
         // The scroll bar, over them.
         if track_alloc.is_visible() {

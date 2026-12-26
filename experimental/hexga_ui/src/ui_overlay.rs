@@ -308,6 +308,11 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
     ui.push_matrix(pixel_matrix(viewport));
     let screen = ui_screen(viewport);
     let previous = ui.with_ui(|ui| std::mem::take(&mut ui.layout.containers));
+    // Taken: what goes over the rest isn't searched.
+    let mut find = ui.with_ui(|ui| ui.memory.find.take());
+    if let Some(find) = &mut find {
+        end_find(ui, find);
+    }
     {
         let mut root = ui.ui_push_container(UiContainer::new(UiID(UiID::hash_hint("overlays")), viewport, UiAxis::Y, false, screen));
         let style = root.ui_style();
@@ -373,6 +378,17 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
                 DrawWith::new(style.color.text.faded(fade), DrawTextUpright::new(&toast.text, rect.pos + padding, size)).draw_in(ui);
             });
             bottom -= (box_size.y + padding.y) * fade.max(0.3);
+        }
+
+        // The search.
+        if let Some(mut find) = find {
+            let open = draw_find(&mut *root, &mut find, viewport, screen);
+            root.with_ui(|ui| {
+                ui.memory.find = Some(find);
+                if !open {
+                    ui.memory.close_find();
+                }
+            });
         }
     }
     ui.with_ui(|ui| ui.layout.containers = previous);

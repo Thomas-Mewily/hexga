@@ -203,10 +203,14 @@ impl<'a> UiTable<'a> {
         }
         let offset = offset.clamp(0., max);
         ui.with_ui(|ui| ui.memory.positions.insert(id, vec2(0., offset)));
-        let body_clip = ui.ui_clip_of(Rect2::new(body.pos, vec2(width, body.size.y)), alloc.clip);
+        // While the ui is searched, the rows around the visible ones are drawn too.
+        let view = Rect2::new(body.pos, vec2(width, body.size.y));
+        ui.ui_find_area(id, view, None);
+        let around = if ui.with_ui(|ui| ui.memory.find.as_ref().is_some_and(UiFind::is_searching)) { UiFind::ELEMENTS } else { 0 };
+        let body_clip = ui.ui_clip_of(view, alloc.clip);
         let first = (offset / row_height).floor() as usize;
         let visible = (body_height / row_height).ceil() as usize + 1;
-        for row in first..Ord::min(self.rows, first + visible) {
+        for row in first.saturating_sub(around)..Ord::min(self.rows, first + visible + around) {
             let row_rect = Rect2::new(vec2(rect.pos.x, if y_up { body.pos.y + body.size.y - (row as float * row_height - offset) - row_height } else { body.pos.y + row as float * row_height - offset }), vec2(width, row_height));
             let row_alloc = UiAlloc { id: id.child_hint(UiID::hash_hint(&("row", row))), outer: row_rect, rect: row_rect, clip: ui.ui_clip_of(row_rect, body_clip), align: None };
             let interaction = ui.ui_interact(&row_alloc, UiSense::CLICK);
@@ -230,6 +234,7 @@ impl<'a> UiTable<'a> {
                 cell(&mut *scope, row, column);
             }
         }
+        ui.with_ui(|ui| ui.memory.find.as_mut().map(UiFind::end_area));
         UiOutput::new(output, id, rect)
     }
 }

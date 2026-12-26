@@ -47,6 +47,7 @@ hexga_packing
 
 hexga_calendar
 hexga_compress
+hexga_native
 hexga_utils
 
 hexga_asset
@@ -58,6 +59,7 @@ hexga_image
 
 hexga_animation
 hexga_event_loop
+hexga_locale
 
 hexga
 hexga_draw

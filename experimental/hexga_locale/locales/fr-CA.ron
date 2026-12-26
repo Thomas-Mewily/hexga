@@ -1,0 +1,6 @@
+{
+    "locale.name": "Français canadien",
+    "locale.date": "yyyy-MM-dd",
+    "locale.time": "HH 'h' mm",
+    "locale.time.long": "HH 'h' mm 'min' ss 's'",
+}

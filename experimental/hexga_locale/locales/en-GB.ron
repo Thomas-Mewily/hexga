@@ -1,0 +1,7 @@
+{
+    "locale.name": "British English",
+    "locale.date": "dd/MM/yyyy",
+    "locale.date.long": "EEEE d MMMM y",
+    "locale.time": "HH:mm",
+    "locale.time.long": "HH:mm:ss",
+}

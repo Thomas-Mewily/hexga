@@ -359,29 +359,6 @@ pub enum UiKeyboardLayout {
     Qwertz,
 }
 impl UiKeyboardLayout {
-    /// The layout used where `locale` is spoken: a tag with a language and a region, like `fr-FR`, `de-CH`, or `fr_BE.UTF-8`
-    /// (the variable `LANG`). The region comes first: French in Switzerland is QWERTZ, in Canada QWERTY. [`Self::Qwerty`] when
-    /// it doesn't know it.
-    pub fn from_locale(locale: &str) -> Self {
-        let mut parts = locale.split(['-', '_', '.', '@']);
-        let language = parts.next().unwrap_or_default();
-        // After the language: maybe a script (`Latn`), then the region in 2 letters (`CH`).
-        let region = parts.find(|part| part.len() == 2).unwrap_or_default();
-        let is = |part: &str, names: &[&str]| names.iter().any(|name| part.eq_ignore_ascii_case(name));
-        if is(region, &["CH", "LI", "LU"]) {
-            Self::Qwertz
-        } else if is(region, &["FR", "BE", "MC"]) {
-            Self::Azerty
-        } else if is(region, &["CA"]) {
-            Self::Qwerty
-        } else if is(language, &["fr", "br"]) {
-            Self::Azerty
-        } else if is(language, &["de", "cs", "sk", "hu", "sl", "hr", "bs", "sr", "sq", "lb", "rm"]) {
-            Self::Qwertz
-        } else {
-            Self::Qwerty
-        }
-    }
     /// The 3 rows of letters. [`Self::System`] is QWERTY here: the keyboard asks the drawer what it is.
     pub const fn letters(self) -> [&'static str; 3] {
         match self {
@@ -711,23 +688,6 @@ impl<D: UiDrawer> UiElement<D> for UiVirtualJoystick {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_layout_comes_from_the_region_then_the_language() {
-        let layout = UiKeyboardLayout::from_locale;
-        assert_eq!(layout("fr-FR"), UiKeyboardLayout::Azerty);
-        assert_eq!(layout("fr_BE.UTF-8"), UiKeyboardLayout::Azerty);
-        assert_eq!(layout("nl-BE"), UiKeyboardLayout::Azerty);
-        assert_eq!(layout("fr"), UiKeyboardLayout::Azerty);
-        assert_eq!(layout("fr-CH"), UiKeyboardLayout::Qwertz);
-        assert_eq!(layout("fr-CA"), UiKeyboardLayout::Qwerty);
-        assert_eq!(layout("de_DE@euro"), UiKeyboardLayout::Qwertz);
-        assert_eq!(layout("sr-Latn-RS"), UiKeyboardLayout::Qwertz);
-        assert_eq!(layout("en-US"), UiKeyboardLayout::Qwerty);
-        assert_eq!(layout("zh-Hant-TW"), UiKeyboardLayout::Qwerty);
-        assert_eq!(layout(""), UiKeyboardLayout::Qwerty);
-        assert_eq!(layout("C"), UiKeyboardLayout::Qwerty);
-    }
 
     #[test]
     fn shift_types_a_capital_if_it_is_one_char() {

@@ -60,6 +60,9 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
 - **Navigation**: `Tab` (and `Shift + Tab`) goes to the next element, the arrows, `WASD`, the d-pad and the stick of a gamepad
   move the focus around (or change a slider, a carousel...), `Enter`, `Space` or `South` click it. The keys are in
   `UiNavigation::directions`: `ui.with_ui(|ui| ui.memory.navigation.directions = DpadActions::arrows())`.
+- **Search**: `Ctrl + F` searches in all the texts of the ui, as in a web browser, even the ones scrolled out: `Enter` and `F3` go to
+  the next match, `Shift + Enter` to the previous one, `Escape` closes it. The app opens it with `ui.ui_set_find(Some(""))`, and an
+  app with its own search turns it off with `UiNavigation::find`. A closed part or another tab isn't drawn, so it isn't searched.
 
 ```ignore
 let ui = &mut Draw;

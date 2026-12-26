@@ -81,9 +81,13 @@ pub(crate) fn scroll_area<D: UiDrawer>(ui: &mut D, size: UiVec) -> UiScope<'_, D
 
     // The content, moved by the scroll: it overflows, and its size is kept for the next frame.
     let moved = Rect2::new(vec2(view.pos.x - offset.x, if y_up { view.pos.y + offset.y } else { view.pos.y - offset.y }), view.size);
+    ui.ui_find_area(id, view, None);
     let clip = ui.ui_clip_of(view, alloc.clip);
     let container = UiContainer::new(content_id, moved, UiAxis::Y, y_up, clip).with_overflow(true);
-    ui.ui_push_container(container).with_on_end(remember_content_size::<D>)
+    ui.ui_push_container(container).with_on_end(|ui| {
+        remember_content_size(ui);
+        ui.with_ui(|ui| ui.memory.find.as_mut().map(UiFind::end_area));
+    })
 }
 
 /// See [`UiDrawer::ui_splitter`].
@@ -127,7 +131,7 @@ pub(crate) fn splitter<D: UiDrawer>(ui: &mut D, size: UiVec, axis: UiSeparatorAx
         UiAxis::X => (Rect2::new(rect.pos, vec2(first_length, rect.size.y)), Rect2::new(vec2(rect.pos.x + first_length + handle, rect.pos.y), vec2(second_length, rect.size.y))),
         UiAxis::Y => (from_top(rect, current.y_up, 0., first_length), from_top(rect, current.y_up, first_length + handle, second_length)),
     };
-    let part = |index: u32, part: Rect2| UiAlloc { id: id.child(index), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None };
+    let mut part = |index: u32, part: Rect2| UiAlloc { id: id.child(index), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None };
     [part(0, first), part(1, second)]
 }
 

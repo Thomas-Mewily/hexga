@@ -1,0 +1,14 @@
+{
+    "locale.name": "Русский",
+    "locale.keyboard": "qwerty",
+    "locale.date": "dd.MM.yyyy",
+    "locale.date.long": "EEEE, d MMMM y 'г'.",
+    "locale.time": "HH:mm",
+    "locale.time.long": "HH:mm:ss",
+    "locale.number.decimal": ",",
+    "locale.number.group": "\u{a0}",
+    "locale.months": "января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря",
+    "locale.months.short": "янв.|февр.|мар.|апр.|мая|июн.|июл.|авг.|сент.|окт.|нояб.|дек.",
+    "locale.weekdays": "понедельник|вторник|среда|четверг|пятница|суббота|воскресенье",
+    "locale.weekdays.short": "пн|вт|ср|чт|пт|сб|вс",
+}

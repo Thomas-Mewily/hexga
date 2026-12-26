@@ -1,0 +1,15 @@
+{
+    "locale.name": "עברית",
+    "locale.direction": "rtl",
+    "locale.keyboard": "qwerty",
+    "locale.date": "d.M.yyyy",
+    "locale.date.long": "EEEE, d בMMMM y",
+    "locale.time": "H:mm",
+    "locale.time.long": "H:mm:ss",
+    "locale.number.decimal": ".",
+    "locale.number.group": ",",
+    "locale.months": "ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר",
+    "locale.months.short": "ינו׳|פבר׳|מרץ|אפר׳|מאי|יוני|יולי|אוג׳|ספט׳|אוק׳|נוב׳|דצמ׳",
+    "locale.weekdays": "יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|יום שבת|יום ראשון",
+    "locale.weekdays.short": "יום ב׳|יום ג׳|יום ד׳|יום ה׳|יום ו׳|שבת|יום א׳",
+}
