@@ -60,6 +60,11 @@ hexga_encoding = { workspace = true, optional = true }
 hexga_engine = { path = "../hexga_engine", features = ["default"] }
 
 [[example]]
+name = "components"
+path = "examples/components/main.rs"
+required-features = ["serde"]
+
+[[example]]
 name = "widgets"
 path = "examples/basic/widgets.rs"
 

@@ -3,6 +3,9 @@ use super::*;
 /// A button that shows the chosen value, and opens the list of the choices under it to choose another one. Gives the index
 /// chosen.
 ///
+/// While it is open: the arrows move in the list, `Enter` chooses and `Escape` closes it. Typing a text keeps only the choices that
+/// contain it.
+///
 /// ```ignore
 /// quality = ui.ui_add(UiComboBox::new(quality, &["Low", "Medium", "High"])).value;
 /// // The same:
@@ -61,7 +64,7 @@ pub(crate) fn combo_button<D: UiDrawer>(ui: &mut D, size: UiVec, text: UiStrID, 
         } else {
             let (items, selected) = items(ui);
             let anchor = ui.ui_rect_to_pixel(rect);
-            let kind = UiOverlayKind::List { items, selected, open: Vec::new(), width: anchor.size.x };
+            let kind = UiOverlayKind::List { items, selected, open: Vec::new(), width: anchor.size.x, nav: UiListNav::search(selected) };
             ui.with_ui(|ui| ui.memory.open_overlay(id, anchor, true, kind));
         }
     }
@@ -250,7 +253,7 @@ pub(crate) fn toggle_menu<D: UiDrawer>(ui: &mut D, owner: UiID, anchor: Rect2, b
         ui.with_ui(|ui| ui.memory.overlay = None);
     } else {
         let items = items.iter().map(UiOverlayItem::from).collect();
-        let kind = UiOverlayKind::List { items, selected: None, open: Vec::new(), width: 0. };
+        let kind = UiOverlayKind::List { items, selected: None, open: Vec::new(), width: 0., nav: UiListNav::default() };
         ui.with_ui(|ui| ui.memory.open_overlay(owner, anchor, below, kind));
     }
 }

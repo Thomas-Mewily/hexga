@@ -246,7 +246,7 @@ impl KeyboardShape {
     }
 }
 
-/// A label above or below the keyboard: its line goes straight up or down, and its text is on a side of the line.
+/// A label above or below the keyboard: its line goes straight up or down, then turns to its text, on a side of it.
 #[derive(Clone, Copy, Default)]
 struct KeyLabel {
     key: usize,
@@ -255,7 +255,7 @@ struct KeyLabel {
     above: bool,
     /// The top of its key, in keys.
     top: float,
-    /// The width of the text and of the gap between it and the line, in the world.
+    /// The width of the text and of the end of the line that goes to it, in the world.
     long: float,
     /// The text is on the left of the line, else on its right.
     left: bool,
@@ -263,6 +263,11 @@ struct KeyLabel {
     row: usize,
 }
 impl KeyLabel {
+    /// The end of the line, from where it turns to the text. In sizes of the text.
+    const TURN: float = 0.6;
+    /// Between the end of the line and the text, and after the text. In sizes of the text.
+    const GAP: float = 0.25;
+
     /// Puts each text on the closest row where it isn't on another text, nor on the line of one. Above and below the keyboard, the
     /// texts of the first keys can be on the left of their line, and the others on the right: when it makes less rows.
     /// `labels`: from right to left. Gives how many rows there are above and below.
@@ -345,7 +350,7 @@ impl<D: UiDrawer> Drawable<D> for UiTutoKeyboard<'_> {
                 let size = text.world_size(ui) * scale;
                 // The texts are lower than their line.
                 line = float::max(line, ui.text_size("A", size).y * 0.75);
-                label.long = ui.text_size(text.text, size).x + size * 0.6;
+                label.long = ui.text_size(text.text, size).x + size * (KeyLabel::TURN + 2. * KeyLabel::GAP);
             }
             let largest = rect.size.x.min(rect.size.y / ratio);
             let mut width = largest;
@@ -428,14 +433,15 @@ impl<D: UiDrawer> Drawable<D> for UiTutoKeyboard<'_> {
                 let (Some(text), Some((center, radius, _))) = (part.label.placed_by_device(), areas[label.key]) else { continue };
                 let named = self.names.is_shown(&part.label);
                 let size = text.world_size(&mut *clip) * scale;
-                // The middle of the text, and the end of the line, as high as the text.
+                // The middle of the text, where the line turns.
                 let (out, edge) = if label.above { (-1., 0.) } else { (1., ratio) };
                 let middle = edge + out * (label.row as float + 0.9) * row / width;
-                let line = middle + out * 0.4 * row / width;
+                let side = if label.left { -1. } else { 1. };
                 let start = center.y + if named { out * radius.y } else { 0. };
-                frame.label_line(&mut *clip, &part.label, [vec2(label.x, start), vec2(label.x, line), vec2(label.x, line)]);
+                frame.label_line(&mut *clip, &part.label, [vec2(label.x, start), vec2(label.x, middle), vec2(label.x + side * KeyLabel::TURN * size / width, middle)]);
                 let at = frame.at(vec2(label.x, middle));
-                let x = if label.left { at.x - label.long + size * 0.3 } else { at.x + size * 0.3 };
+                let gap = size * (KeyLabel::TURN + KeyLabel::GAP);
+                let x = if label.left { at.x - label.long + size * KeyLabel::GAP } else { at.x + gap };
                 let pos = vec2(x, text_top(&*clip, at.y, size, y_up));
                 text.paint(&mut *clip, &look, pos, size);
             }

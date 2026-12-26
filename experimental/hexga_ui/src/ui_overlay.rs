@@ -76,6 +76,113 @@ impl From<&UiMenuItem<'_>> for UiOverlayItem {
     }
 }
 
+impl UiOverlayItem {
+    /// It is shown when `search` is typed: in its label, in any case.
+    fn matches(&self, search: &str) -> bool {
+        search.is_empty() || (!self.separator && str::contains(&self.label.to_lowercase(), &search.to_lowercase()))
+    }
+    /// The items next to the one at `path`, and it.
+    fn siblings<'a>(items: &'a [Self], path: &[usize]) -> &'a [Self] {
+        match path {
+            [first, rest @ ..] if !rest.is_empty() => items.get(*first).map_or(&[], |item| Self::siblings(&item.children, rest)),
+            _ => items,
+        }
+    }
+    /// The next one that can be chosen after `from` (before it: `back`), among the ones that match `search`. After the last one:
+    /// the first one. `None`: from the start (from the end).
+    fn next(items: &[Self], search: &str, from: Option<usize>, back: bool) -> Option<usize> {
+        let len = items.len();
+        let indexes = (1..=len).map(|step| match (from, back) {
+            (Some(from), false) => (from + step) % len,
+            (Some(from), true) => (from + len - step) % len,
+            (None, false) => step - 1,
+            (None, true) => len - step,
+        });
+        indexes.into_iter().find(|index| items[*index].enabled && !items[*index].separator && items[*index].matches(search))
+    }
+}
+
+/// Where the keys and the cursor are in a [`UiOverlayKind::List`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UiListNav {
+    /// The item under the cursor, or where the arrows went: its index in each level. Empty: none.
+    pub current: Vec<usize>,
+    /// The text typed: only the items with it are shown. `None`: it can't be searched (a menu).
+    pub search: Option<String>,
+    /// How much a list higher than the screen is scrolled, in pixels.
+    pub scroll: float,
+    /// Scrolls to the current item in the next frame.
+    pub reveal: bool,
+    /// Where the mouse was when it opened, or when a key was pressed: what is under it doesn't matter until it moves.
+    pub still: Option<Vec2>,
+}
+impl UiListNav {
+    /// In a list that can be searched, from its item `selected`.
+    pub fn search(selected: Option<usize>) -> Self {
+        Self { current: selected.into_iter().collect(), search: Some(String::new()), reveal: true, ..Self::default() }
+    }
+    fn text(&self) -> &str {
+        self.search.as_deref().unwrap_or_default()
+    }
+    /// The current item in the level of the items of `path`.
+    fn current_in(&self, path: &[usize]) -> Option<usize> {
+        self.current.split_last().filter(|(_, parent)| *parent == path).map(|(index, _)| *index)
+    }
+    /// Reads `key`. `open`: the sub menus open. Gives the item chosen.
+    fn key(&mut self, key: &UiKeyPress, items: &[UiOverlayItem], selected: Option<usize>, open: &mut Vec<usize>) -> Option<Vec<usize>> {
+        self.reveal = true;
+        let level = UiOverlayItem::siblings(items, &self.current);
+        let index = self.current.last().copied();
+        let item = index.and_then(|index| level.get(index)).filter(|item| item.enabled && item.matches(self.text()));
+        let to = match key.code {
+            KeyCode::Up => UiOverlayItem::next(level, self.text(), index, true),
+            KeyCode::Down => UiOverlayItem::next(level, self.text(), index, false),
+            KeyCode::Home => UiOverlayItem::next(level, self.text(), None, false),
+            KeyCode::End => UiOverlayItem::next(level, self.text(), None, true),
+            KeyCode::Left => {
+                if self.current.len() > 1 {
+                    self.current.pop();
+                    open.truncate(self.current.len() - 1);
+                }
+                return None;
+            }
+            KeyCode::Right | KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space if key.code != KeyCode::Space || self.text().is_empty() => {
+                let item = item?;
+                if !item.children.is_empty() {
+                    let first = UiOverlayItem::next(&item.children, "", None, false);
+                    open.clone_from(&self.current);
+                    self.current.extend(first);
+                    return None;
+                }
+                return (key.code != KeyCode::Right).then(|| self.current.clone());
+            }
+            _ => {
+                let search = self.search.as_mut()?;
+                match (&key.text, key.code) {
+                    (_, KeyCode::Backspace) => {
+                        search.pop();
+                    }
+                    (Some(text), _) => search.extend(text.chars().filter(|c| !c.is_control())),
+                    _ => return None,
+                }
+                // To the first one that starts with it, else to the first one with it.
+                let search = self.text().to_lowercase();
+                let starts = items.iter().position(|item| item.enabled && !item.separator && item.label.to_lowercase().starts_with(&search));
+                let to = if search.is_empty() { selected } else { starts.or_else(|| UiOverlayItem::next(items, &search, None, false)) };
+                self.current.clear();
+                self.current.extend(to);
+                return None;
+            }
+        };
+        if let Some(to) = to {
+            self.current.pop();
+            open.truncate(self.current.len());
+            self.current.push(to);
+        }
+        None
+    }
+}
+
 /// What a popup over the rest shows.
 #[derive(Clone, Debug, PartialEq)]
 pub enum UiOverlayKind {
@@ -88,6 +195,7 @@ pub enum UiOverlayKind {
         open: Vec<usize>,
         /// Its smallest width, in pixels: the width of a combo box.
         width: float,
+        nav: UiListNav,
     },
     /// A color picker ([`UiColorPicker`]): of a [`UiColorButton`].
     Color { color: Color, alpha: bool },
@@ -167,6 +275,11 @@ impl UiMemory {
 /// The id of an item of a popup list: `path` in the popup of `owner`.
 fn item_id(owner: UiID, path: &[usize]) -> UiID {
     path.iter().fold(owner.child_hint(UiID::hash_hint("overlay")), |id, index| id.child(*index as u32))
+}
+
+/// The id of the popup list of the items of `path`.
+fn list_id(owner: UiID, path: &[usize]) -> UiID {
+    item_id(owner, path).child_hint(UiID::hash_hint("popup"))
 }
 
 /// The pixels as the world: `y` going down, from the top left corner of the window.
@@ -281,27 +394,78 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
     let mut rects: Vec<Rect2> = Vec::new();
     let owner = overlay.owner;
     match &mut overlay.kind {
-        UiOverlayKind::List { items, selected, open, width } => {
-            let first = place(list_size(ui, items, *width, style));
-            let mut level_rect = first;
+        UiOverlayKind::List { items, selected, open, width, nav } => {
+            // It can open under the mouse.
+            if overlay.frame == ui.with_ui(|ui| ui.memory.frame) {
+                nav.still = input.cursor;
+            }
+            for key in ui.with_ui(|ui| ui.memory.take_overlay_keys()) {
+                nav.still = input.cursor;
+                if let Some(chosen) = nav.key(&key, items, *selected, open) {
+                    overlay.result = Some(UiOverlayResult::Item(chosen));
+                    overlay.closed = true;
+                }
+            }
+            let mouse = input.cursor != nav.still;
+            if mouse {
+                nav.still = None;
+            }
+
+            // It stays at the same place while its items are searched.
+            let (item_height, line) = (ui.ui_world(&style.list.item), ui.ui_world(&style.line));
+            let whole = list_size(ui, items, *width, style);
+            let search_height = if nav.search.is_some() { item_height + line * 5. } else { 0. };
+            let whole = place(vec2(whole.x, (whole.y + search_height).min(viewport.size.y)));
+            let search_height = if nav.text().is_empty() { 0. } else { search_height };
+            let rows = list_offset(items, items.len(), nav.text(), item_height, line);
+            let height = (rows + search_height + padding.y * 2.).min(whole.size.y);
+            let over = whole.pos.y + whole.size.y <= anchor.pos.y + 1.;
+            let top = if over { whole.pos.y + whole.size.y - height } else { whole.pos.y };
+
+            // Higher than the screen: it scrolls.
+            let view = height - search_height - padding.y * 2.;
+            if ui.with_ui(|ui| ui.memory.scroll_hot == Some(list_id(owner, &[]))) {
+                nav.scroll -= input.wheel.y * item_height * 3.;
+            }
+            if std::mem::take(&mut nav.reveal)
+                && let Some(index) = nav.current.first()
+            {
+                let top = list_offset(items, *index, nav.text(), item_height, line);
+                nav.scroll = nav.scroll.min(top).max(top + item_height - view);
+            }
+            nav.scroll = nav.scroll.min(rows - view).max(0.);
+
+            let mut level_rect = Rect2::new(vec2(whole.pos.x, top), vec2(whole.size.x, height));
             let mut level: &[UiOverlayItem] = items;
             let mut path: Vec<usize> = Vec::new();
-            let mut depth = 0;
             loop {
                 rects.push(level_rect);
-                let chosen = draw_list(ui, owner, level, &path, level_rect, if depth == 0 { *selected } else { None }, open.get(depth).copied(), style);
-                match chosen {
-                    UiListPick::Open(index) => {
-                        open.truncate(depth);
+                let depth = path.len();
+                let (search, search_height, scroll) = if depth == 0 { (nav.text(), search_height, nav.scroll) } else { ("", 0., 0.) };
+                let list = UiListLevel {
+                    items: level,
+                    path: &path,
+                    rect: level_rect,
+                    selected: selected.filter(|_| depth == 0),
+                    open: open.get(depth).copied(),
+                    current: nav.current_in(&path),
+                    search,
+                    search_height,
+                    scroll,
+                };
+                if let Some((index, clicked)) = list.draw(ui, owner, style)
+                    && (mouse || clicked)
+                    && let Some(item) = level.get(index)
+                {
+                    nav.current.clear();
+                    nav.current.extend(path.iter().copied().chain([index]));
+                    open.truncate(depth);
+                    if !item.children.is_empty() {
                         open.push(index);
-                    }
-                    UiListPick::Choose(index) => {
-                        let mut chosen = path.clone();
-                        chosen.push(index);
-                        overlay.result = Some(UiOverlayResult::Item(chosen));
+                    } else if clicked && item.enabled {
+                        overlay.result = Some(UiOverlayResult::Item(nav.current.clone()));
                         overlay.closed = true;
                     }
-                    UiListPick::None => {}
                 }
                 let Some(&index) = open.get(depth) else { break };
                 let Some(item) = level.get(index).filter(|item| !item.children.is_empty()) else {
@@ -309,17 +473,15 @@ fn draw_overlay<D: UiDrawer>(ui: &mut D, overlay: &mut UiOverlay, viewport: Rect
                     break;
                 };
                 // The sub menu, on the side of its item.
-                let item_height = ui.ui_world(&style.list.item);
-                let top = level_rect.pos.y + padding.y + list_offset(level, index, item_height, ui.ui_world(&style.line));
+                let top = level_rect.pos.y + list_offset(level, index, "", item_height, line) - if depth == 0 { nav.scroll } else { 0. };
                 let size = list_size(ui, &item.children, 0., style);
-                let mut rect = Rect2::new(vec2(level_rect.pos.x + level_rect.size.x, top - padding.y), size);
+                let mut rect = Rect2::new(vec2(level_rect.pos.x + level_rect.size.x, top), size);
                 if rect.pos.x + size.x > viewport.pos.x + viewport.size.x {
                     rect.pos.x = level_rect.pos.x - size.x;
                 }
                 level_rect = keep_in(rect, viewport);
                 path.push(index);
                 level = &item.children;
-                depth += 1;
             }
         }
         UiOverlayKind::Color { color, alpha } => {
@@ -381,82 +543,172 @@ fn list_size<D: UiDrawer>(ui: &mut D, items: &[UiOverlayItem], width: float, sty
     }
     // A check mark on the left, an arrow on the right.
     let width = (widest + item * 2. + padding.x * 2.).max(width).max(ui.ui_world(&style.popup.width));
-    vec2(width, list_offset(items, items.len(), item, line) + padding.y * 2.)
+    vec2(width, list_offset(items, items.len(), "", item, line) + padding.y * 2.)
 }
-/// From the top of a list to its item `index`.
-fn list_offset(items: &[UiOverlayItem], index: usize, item: float, line: float) -> float {
-    items.iter().take(index).map(|entry| if entry.separator { line * 5. } else { item }).sum()
-}
-
-/// What was done in a popup list.
-enum UiListPick {
-    None,
-    /// The sub menu of this item opens.
-    Open(usize),
-    /// This item is chosen.
-    Choose(usize),
+/// From the top of a list to its item `index`, with only the items that match `search`.
+fn list_offset(items: &[UiOverlayItem], index: usize, search: &str, item: float, line: float) -> float {
+    items.iter().take(index).filter(|entry| entry.matches(search)).map(|entry| if entry.separator { line * 5. } else { item }).sum()
 }
 
-/// Draws the items of a popup list in `rect`, in pixels.
-#[allow(clippy::too_many_arguments)]
-fn draw_list<D: UiDrawer>(ui: &mut D, owner: UiID, items: &[UiOverlayItem], path: &[usize], rect: Rect2, selected: Option<usize>, open: Option<usize>, style: &UiStyle) -> UiListPick {
-    let padding = ui.ui_world(&UiVec::splat(style.padding));
-    let item_height = ui.ui_world(&style.list.item);
-    let line = ui.ui_world(&style.line);
-    let (body, caption) = (ui.ui_world(&style.text.body), ui.ui_world(&style.text.caption));
-    let clip = ui.ui_current().clip;
-    // The clicks don't go through it.
-    let block = UiAlloc { id: item_id(owner, path).child_hint(UiID::hash_hint("popup")), outer: rect, rect, clip, align: None };
-    ui.ui_interact(&block, UiSense::BLOCK);
-    ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
-    let mut pick = UiListPick::None;
-    let mut y = rect.pos.y + padding.y;
-    let mut item_path = path.to_vec();
-    for (index, entry) in items.iter().enumerate() {
-        if entry.separator {
-            let bar = Rect2::new(vec2(rect.pos.x + padding.x, y + line * 2.), vec2(rect.size.x - padding.x * 2., line));
-            ui.ui_paint(|theme, ui, style| theme.separator(ui, style, bar));
-            y += line * 5.;
-            continue;
+/// A popup list, or one of its sub menus.
+struct UiListLevel<'a> {
+    items: &'a [UiOverlayItem],
+    /// The items it is the sub menu of.
+    path: &'a [usize],
+    /// In pixels.
+    rect: Rect2,
+    selected: Option<usize>,
+    /// Its item with its sub menu open.
+    open: Option<usize>,
+    current: Option<usize>,
+    /// Shown at the top, in `search_height`, if it isn't empty.
+    search: &'a str,
+    search_height: float,
+    scroll: float,
+}
+impl UiListLevel<'_> {
+    /// Gives the item under the cursor, and if it is clicked.
+    fn draw<D: UiDrawer>(&self, ui: &mut D, owner: UiID, style: &UiStyle) -> Option<(usize, bool)> {
+        let rect = self.rect;
+        let padding = ui.ui_world(&UiVec::splat(style.padding));
+        let item_height = ui.ui_world(&style.list.item);
+        let line = ui.ui_world(&style.line);
+        let (body, caption) = (ui.ui_world(&style.text.body), ui.ui_world(&style.text.caption));
+        let screen = ui.ui_current().clip;
+        // The clicks and the wheel don't go through it.
+        let id = list_id(owner, self.path);
+        let clip = ui.ui_clip_of(rect, screen);
+        let block = ui.ui_interact(&UiAlloc { id, outer: rect, rect, clip, align: None }, UiSense { scroll: true, ..UiSense::BLOCK });
+        ui.ui_paint(|theme, ui, style| theme.popup(ui, style, rect, None));
+        let (left, wide) = (rect.pos.x + padding.x * 0.5, rect.size.x - padding.x);
+        let text_y = |ui: &D, y: float| y + (item_height - ui.text_size("A", body).y) / 2.;
+
+        // The text searched.
+        if !self.search.is_empty() {
+            let y = rect.pos.y + padding.y;
+            let at = vec2(left + item_height, text_y(ui, y));
+            let mut scope = ui.ui_clip(clip);
+            scope.ui_paint(|theme, ui, style| {
+                DrawWith::new(style.color.accent, DrawTextUpright::new(self.search, at, body)).draw_in(ui);
+                let caret = at.x + ui.text_size(self.search, body).x + line;
+                DrawWith::new(style.color.accent, Rect2::new(vec2(caret, y + item_height * 0.2), vec2(line, item_height * 0.6))).draw_in(ui);
+                theme.separator(ui, style, Rect2::new(vec2(rect.pos.x + padding.x, y + item_height + line * 2.), vec2(rect.size.x - padding.x * 2., line)));
+            });
         }
-        let row = Rect2::new(vec2(rect.pos.x + padding.x * 0.5, y), vec2(rect.size.x - padding.x, item_height));
-        item_path.push(index);
-        let id = item_id(owner, &item_path);
-        item_path.pop();
-        let alloc = UiAlloc { id, outer: row, rect: row, clip, align: None };
-        let sense = if entry.enabled { UiSense::CLICK } else { UiSense::BLOCK };
-        let interaction = ui.ui_interact(&alloc, sense);
-        let look = interaction.look;
-        let highlighted = selected == Some(index) || open == Some(index);
-        ui.ui_paint(|theme, ui, style| theme.list_item(ui, style, &look, row, highlighted));
-        let text_y = y + (item_height - ui.text_size("A", body).y) / 2.;
-        if let Some(checked) = entry.checked {
-            let side = body * 0.7;
-            let mark = Rect2::new(vec2(row.pos.x + (item_height - side) / 2., y + (item_height - side) / 2.), Vec2::splat(side));
-            ui.ui_paint(|theme, ui, style| theme.checkbox(ui, style, &look, mark, if checked { 1. } else { 0. }));
-        }
-        let color = if entry.enabled { style.color.text } else { style.color.text_dim };
-        let label_x = row.pos.x + item_height;
-        ui.ui_paint(|_, ui, _| DrawWith::new(color, DrawTextUpright::new(&entry.label, vec2(label_x, text_y), body)).draw_in(ui));
-        if !entry.shortcut.is_empty() {
-            let width = ui.text_size(&entry.shortcut, caption).x;
-            let caption_height = ui.text_size("A", caption).y;
-            let right = row.pos.x + row.size.x - item_height * if entry.children.is_empty() { 0.4 } else { 1. } - width;
-            ui.ui_paint(|_, ui, style| DrawWith::new(style.color.text_dim, DrawTextUpright::new(&entry.shortcut, vec2(right, y + (item_height - caption_height) / 2.), caption)).draw_in(ui));
-        }
-        if !entry.children.is_empty() {
-            let (c, h) = (vec2(row.pos.x + row.size.x - item_height * 0.5, y + item_height / 2.), item_height * 0.18);
-            ui.ui_paint(|theme, ui, style| theme.arrow(ui, style, &look, [c + vec2(-h, -h * 1.3), c + vec2(-h, h * 1.3), c + vec2(h, 0.)]));
-            if (interaction.is_hot() && open != Some(index)) || interaction.is_clicked() {
-                pick = UiListPick::Open(index);
+
+        let view = Rect2::new(rect.pos + vec2(0., padding.y + self.search_height), vec2(rect.size.x, (rect.size.y - padding.y * 2. - self.search_height).max(0.)));
+        let clip = ui.ui_clip_of(view, clip);
+        let mut ui = ui.ui_clip(clip);
+        let ui = &mut *ui;
+        let mut hot = None;
+        let mut y = view.pos.y - self.scroll;
+        for (index, entry) in self.items.iter().enumerate().filter(|(_, entry)| entry.matches(self.search)) {
+            if entry.separator {
+                let bar = Rect2::new(vec2(rect.pos.x + padding.x, y + line * 2.), vec2(rect.size.x - padding.x * 2., line));
+                ui.ui_paint(|theme, ui, style| theme.separator(ui, style, bar));
+                y += line * 5.;
+                continue;
             }
-        } else if interaction.is_clicked() && entry.enabled {
-            pick = UiListPick::Choose(index);
-        } else if interaction.is_hot() && open.is_some() && matches!(pick, UiListPick::None) {
-            // Over another item: the sub menu open closes.
-            pick = UiListPick::Open(usize::MAX);
+            let row = Rect2::new(vec2(left, y), vec2(wide, item_height));
+            let id = item_id(owner, self.path).child(index as u32);
+            let alloc = UiAlloc { id, outer: row, rect: row, clip: ui.ui_clip_of(row, clip), align: None };
+            y += item_height;
+            if !alloc.is_visible() {
+                continue;
+            }
+            // The arrows move in the list, not the focus.
+            let interaction = ui.ui_interact(&alloc, UiSense { keep_focus: true, ..UiSense::BLOCK });
+            if interaction.is_hot() || interaction.is_clicked() {
+                hot = Some((index, interaction.is_clicked()));
+            }
+            let is_current = self.current == Some(index) && entry.enabled;
+            let hover = ui.with_ui(|ui| ui.memory.animate(id, is_current as u8 as float, style.hover_time));
+            let look = UiLook { hot: is_current, hover, active: interaction.look.active && entry.enabled, ..interaction.look };
+            let highlighted = self.selected == Some(index) || self.open == Some(index);
+            ui.ui_paint(|theme, ui, style| theme.list_item(ui, style, &look, row, highlighted));
+            if let Some(checked) = entry.checked {
+                let side = body * 0.7;
+                let mark = Rect2::new(row.pos + Vec2::splat((item_height - side) / 2.), Vec2::splat(side));
+                ui.ui_paint(|theme, ui, style| theme.checkbox(ui, style, &look, mark, if checked { 1. } else { 0. }));
+            }
+            let color = if entry.enabled { style.color.text } else { style.color.text_dim };
+            let at = vec2(row.pos.x + item_height, text_y(ui, row.pos.y));
+            ui.ui_paint(|_, ui, _| DrawWith::new(color, DrawTextUpright::new(&entry.label, at, body)).draw_in(ui));
+            if !entry.shortcut.is_empty() {
+                let width = ui.text_size(&entry.shortcut, caption).x;
+                let caption_height = ui.text_size("A", caption).y;
+                let right = row.pos.x + row.size.x - item_height * if entry.children.is_empty() { 0.4 } else { 1. } - width;
+                ui.ui_paint(|_, ui, style| DrawWith::new(style.color.text_dim, DrawTextUpright::new(&entry.shortcut, vec2(right, row.pos.y + (item_height - caption_height) / 2.), caption)).draw_in(ui));
+            }
+            if !entry.children.is_empty() {
+                let (c, h) = (vec2(row.pos.x + row.size.x - item_height * 0.5, row.center().y), item_height * 0.18);
+                ui.ui_paint(|theme, ui, style| theme.arrow(ui, style, &look, [c + vec2(-h, -h * 1.3), c + vec2(-h, h * 1.3), c + vec2(h, 0.)]));
+            }
         }
-        y += item_height;
+        // Where it is scrolled.
+        let rows = y + self.scroll - view.pos.y;
+        if rows > view.size.y + 1. {
+            let bar = ui.ui_world(&UiVec::splat(style.scroll.bar)).x;
+            let track = Rect2::new(vec2(view.pos.x + view.size.x - bar, view.pos.y), vec2(bar, view.size.y));
+            let thumb = Rect2::new(track.pos + vec2(0., self.scroll / rows * view.size.y), vec2(bar, view.size.y * view.size.y / rows));
+            ui.ui_paint(|theme, ui, style| theme.scrollbar(ui, style, &UiLook { hot: false, hover: 0., active: false, ..block.look }, track, thumb));
+        }
+        hot
     }
-    pick
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn items() -> Vec<UiOverlayItem> {
+        const RECENT: &[UiMenuItem] = &[UiMenuItem::new("Island"), UiMenuItem::new("Cave")];
+        let items = [UiMenuItem::new("New"), UiMenuItem::SEPARATOR, UiMenuItem::new("Open").with_enabled(false), UiMenuItem::new("Recent").with_children(RECENT), UiMenuItem::new("Close")];
+        items.iter().map(UiOverlayItem::from).collect()
+    }
+
+    #[test]
+    fn the_arrows_move_in_a_menu() {
+        let (items, mut nav, mut open) = (items(), UiListNav::default(), Vec::new());
+        let mut press = |nav: &mut UiListNav, code| nav.key(&UiKeyPress::key(code), &items, None, &mut open);
+        press(&mut nav, KeyCode::Down);
+        assert_eq!(nav.current, [0]);
+        // Over the separator and the disabled item.
+        press(&mut nav, KeyCode::Down);
+        assert_eq!(nav.current, [3]);
+        press(&mut nav, KeyCode::Right);
+        press(&mut nav, KeyCode::Down);
+        assert_eq!(nav.current, [3, 1]);
+        assert_eq!(press(&mut nav, KeyCode::Enter), Some(vec![3, 1]));
+        press(&mut nav, KeyCode::Left);
+        assert_eq!(nav.current, [3]);
+        press(&mut nav, KeyCode::End);
+        press(&mut nav, KeyCode::Down);
+        assert_eq!(nav.current, [0]);
+        press(&mut nav, KeyCode::Up);
+        assert_eq!(nav.current, [4]);
+        assert!(open.is_empty());
+        // A menu isn't searched.
+        assert_eq!(nav.key(&UiKeyPress::text("n"), &items, None, &mut open), None);
+        assert_eq!(nav.current, [4]);
+    }
+
+    #[test]
+    fn a_text_typed_searches_in_a_list() {
+        let items = ["Linear", "Ease in", "Ease in out", "Bounce in"].map(|label| UiOverlayItem { label: label.into(), enabled: true, ..Default::default() });
+        let (mut nav, mut open) = (UiListNav::search(Some(3)), Vec::new());
+        let shown = |nav: &UiListNav| items.iter().filter(|item| item.matches(nav.text())).count();
+        nav.key(&UiKeyPress::text("IN"), &items, Some(3), &mut open);
+        assert_eq!((shown(&nav), &nav.current[..]), (4, &[0][..]));
+        nav.key(&UiKeyPress::text(" "), &items, Some(3), &mut open);
+        assert_eq!((shown(&nav), &nav.current[..]), (1, &[2][..]));
+        assert_eq!(nav.key(&UiKeyPress::key(KeyCode::Enter), &items, Some(3), &mut open), Some(vec![2]));
+        nav.key(&UiKeyPress::text("z"), &items, Some(3), &mut open);
+        assert_eq!((shown(&nav), nav.key(&UiKeyPress::key(KeyCode::Enter), &items, Some(3), &mut open)), (0, None));
+        // Without a text, back to the selected one.
+        for _ in 0..4 {
+            nav.key(&UiKeyPress::key(KeyCode::Backspace), &items, Some(3), &mut open);
+        }
+        assert_eq!((shown(&nav), &nav.current[..]), (4, &[3][..]));
+    }
 }

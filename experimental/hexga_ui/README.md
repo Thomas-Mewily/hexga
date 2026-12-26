@@ -71,6 +71,9 @@ panel.ui_checkbox(&mut sound, "Sound");
 panel.ui_add(UiProgressBar::new(0.7));
 ```
 
+To find an element, run the dictionary of all of them, with a demo and its code for each one (by name, by kind, or at random):
+`cargo run -p hexga_ui --example components`.
+
 See the examples: `widgets`, `scroll` (a million elements), `scroll_event_handler` (the same, the app being a struct) and `glass_theme` (a theme of frosted glass):
 `cargo run -p hexga_ui --example widgets`. Each group of elements has its own small example:
 - concepts and their looks: `looks`;

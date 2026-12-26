@@ -165,6 +165,8 @@ struct UiPointer {
     touch_since: Option<float>,
     modifiers: KeyModifiersFlags,
     keys: Vec<UiKeyPress>,
+    /// The ones for the list open over the rest.
+    overlay_keys: Vec<UiKeyPress>,
     /// `Tab` (`1`) and `Shift + Tab` (`-1`).
     tab: i32,
     /// A direction asked by an arrow, the d-pad or the stick, in pixels (`y` going down).
@@ -621,6 +623,7 @@ impl UiMemory {
                 touch_since: None,
                 modifiers: KeyModifiersFlags::EMPTY,
                 keys: Vec::new(),
+                overlay_keys: Vec::new(),
                 tab: 0,
                 direction: None,
                 held: None,
@@ -655,6 +658,12 @@ impl UiMemory {
         self.cursor = UiCursor::Default;
 
         let over_ui = self.is_hovered();
+        // `South` in a list open over the rest, and not on the focused element.
+        if !self.is_list_open() {
+            self.pointer.overlay_keys.clear();
+        } else if std::mem::take(&mut self.pointer.activate) {
+            self.pointer.overlay_keys.push(UiKeyPress::key(KeyCode::Enter));
+        }
         let pointer = &mut self.pointer;
         let pressed = pointer.presses > 0 || (pointer.down && !pointer.was_down);
         let released = pointer.releases > 0 || (!pointer.down && pointer.was_down);
@@ -745,6 +754,15 @@ impl UiMemory {
         self.texts.retain(|id, _| Some(*id) == focus);
     }
 
+    /// A list is open over the rest: it takes the keys.
+    fn is_list_open(&self) -> bool {
+        self.overlay.as_ref().is_some_and(|overlay| !overlay.closed && matches!(overlay.kind, UiOverlayKind::List { .. }))
+    }
+    /// The keys pressed for the list open over the rest.
+    pub(crate) fn take_overlay_keys(&mut self) -> Vec<UiKeyPress> {
+        std::mem::take(&mut self.pointer.overlay_keys)
+    }
+
     /// Removes the focus.
     pub fn unfocus(&mut self) {
         self.focus = None;
@@ -765,6 +783,22 @@ impl UiMemory {
                 self.repeat_at = Some(self.time + self.navigation.repeat_rate.max(0.01));
             }
             _ => {}
+        }
+        if tab != 0 && self.is_list_open() {
+            self.overlay = None;
+        }
+        if self.is_list_open() {
+            // The arrows of a gamepad.
+            if let Some(direction) = direction {
+                let code = match (direction.x, direction.y) {
+                    (x, _) if x > 0. => KeyCode::Right,
+                    (x, _) if x < 0. => KeyCode::Left,
+                    (_, y) if y > 0. => KeyCode::Down,
+                    _ => KeyCode::Up,
+                };
+                self.pointer.overlay_keys.push(UiKeyPress::key(code));
+            }
+            return;
         }
         let focusables = || self.hits.iter().filter(|hit| hit.sense.focus);
         let current = self.focus.and_then(|focus| focusables().position(|hit| hit.id == focus));
@@ -1013,6 +1047,18 @@ impl UiMemory {
         self.pointer.modifiers = key.modifiers;
         let down = key.state.is_down();
         let shortcut = key.modifiers.is_control() || key.modifiers.is_super();
+        if self.is_list_open() && (!shortcut || key.modifiers.is_alt()) {
+            // `Enter` held down since it opened the list doesn't choose.
+            let choose = matches!(key.code, KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space);
+            if down && (!choose || key.repeat.is_not_repeated()) {
+                match key.code {
+                    KeyCode::Escape => self.pointer.cancel = true,
+                    KeyCode::Tab => self.pointer.tab += if key.modifiers.is_shift() { -1 } else { 1 },
+                    _ => self.pointer.overlay_keys.push(UiKeyPress { code: key.code, modifiers: key.modifiers, text: key.text.clone() }),
+                }
+            }
+            return true;
+        }
         if self.focus_keyboard {
             // Copy, cut, paste, undo, redo and select all: for the text, whatever the app does with the key.
             if let Some(edit) = Self::text_shortcut(key) {
