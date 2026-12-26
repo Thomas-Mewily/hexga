@@ -21,7 +21,7 @@ const HILL_NAMES: [&str; 4] = ["bent (auto cuts)", "half bent", "not bent", "one
 
 #[hexga_engine::main]
 async fn main() {
-    wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
+    wasm_embbed_dir!("../../experimental/hexga_engine/asset", "experimental/hexga_engine/asset");
     let rock = Texture::load("experimental/hexga_engine/asset/rock").expect("failed to read the rock");
     let mut trail: Trajectory = Trajectory::new().with_interpolation(TrajectoryInterpolation::CatmullRom);
     trail.points_mut().reserve(TRAIL + 1);

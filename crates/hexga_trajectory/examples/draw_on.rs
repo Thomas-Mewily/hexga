@@ -15,7 +15,7 @@ const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
 
 #[hexga_engine::main]
 async fn main() {
-    wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
+    wasm_embbed_dir!("../../experimental/hexga_engine/asset", "experimental/hexga_engine/asset");
     let rock = Texture::load("experimental/hexga_engine/asset/rock").expect("failed to read the rock");
     let ring = Trajectory::from_points([vec2(-1.3, 0.35), vec2(-0.8, 0.8), vec2(0.0, 0.6), vec2(0.6, 0.75), vec2(0.7, 0.15), vec2(-0.2, 0.0), vec2(-0.9, -0.05)])
         .with_interpolation(TrajectoryInterpolation::CatmullRom)

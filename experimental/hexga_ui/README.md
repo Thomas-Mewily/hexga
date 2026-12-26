@@ -47,7 +47,7 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
     `ui_toast`, `ui_dim` (before a modal window), drag and drop (`ui_drag`, `ui_drop`).
   - Display: `UiPlot` (a line, bars, a sparkline), `UiRepartition` (a pie, a donut, a bar of parts), `UiTable` (sorted,
     resized columns), `ui_badge`, `UiInputIcon` (a key, a button of the mouse or of a gamepad, a prompt for the device used
-    last), `UiController`, `UiMouse`.
+    last), `UiGamepad`, `UiMouse`.
   - Games and tools: `UiRadialMenu`, `UiDialogueBox`, `ui_floating_text`, `UiInspect` (an inspector made from the types),
     `UiConsole`, `ui_viewport` (a camera), `UiCurveEditor`, `UiGradientEditor`, `UiNodeGraph`, `UiTimeline`, `UiFileDialog`
     (on any `UiFileSystem`: the disk, files in memory).
@@ -68,11 +68,11 @@ panel.ui_add(UiProgressBar::new(0.7));
 See the examples: `widgets`, `scroll` (a million elements), `scroll_event_handler` (the same, the app being a struct) and `glass_theme` (a theme of frosted glass):
 `cargo run -p hexga_ui --example widgets`. Each group of elements has its own small example:
 - inputs: `text_input`, `numbers`, `pickers`, `toggles`;
-- containers: `tabs`, `collapsing`, `navigation`, `lists`, `layouts`, `bars`;
+- containers: `tabs`, `collapsing`, `accordion`, `navigation`, `carousel`, `lists`, `layouts`, `masonry`, `bars`;
 - over the rest: `menus`, `popups`, `drag_and_drop`;
-- display: `plots`, `progress`, `table`, `input_icons`;
-- tools: `inspector`, `viewport`, `node_graph`, `editors`;
-- games: `game_hud`, `game_menus`.
+- display: `plots`, `repartitions`, `progress`, `progress_shapes`, `table`, `input_icons`, `input_devices`;
+- tools: `inspector`, `viewport`, `node_graph`, `curve_editor`, `timeline`;
+- games: `game_hud`, `dialogue`, `radial_menu`.
 
 `file_explorer` is a simple file explorer, and `ide` the layout of an IDE (a dock: a file explorer, two codes side by side, a
 terminal under them), both made from many of them.
@@ -159,5 +159,4 @@ cargo run -p hexga_ui --example dynamic_theme
 ```
 
 Examples are grouped into `basic`, `layout`, `text`, `navigation`, `windows`,
-`tools`, `events`, `game`, and `data_driven`; their existing Cargo names remain
-unchanged.
+`tools`, `events`, `game`, and `data_driven`.

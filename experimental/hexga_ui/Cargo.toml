@@ -31,7 +31,7 @@ float_are_size_bits = ["hexga_calendar/float_are_size_bits", "hexga_app_event/fl
 serde = ["dep:serde", "dep:hexga_encoding", "hexga_encoding/serde", "hexga_calendar/serde", "hexga_app_event/serde", "hexga_bit_flags/serde", "hexga_core/serde", "hexga_math/serde", "hexga_utils/serde", "hexga_draw/serde", "hexga_image/serde", "hexga_easing/serde"]
 serde_rc = ["serde/rc", "hexga_app_event/serde_rc", "hexga_core/serde_rc", "hexga_math/serde_rc", "hexga_utils/serde_rc", "hexga_draw/serde_rc", "hexga_image/serde_rc"]
 
-# The navigation with a gamepad, and the elements that show one (`UiController`).
+# The navigation with a gamepad, and the elements that show one (`UiGamepad`).
 gamepad = ["hexga_app_event/gamepad"]
 
 [dependencies]
@@ -76,12 +76,24 @@ name = "progress"
 path = "examples/basic/progress.rs"
 
 [[example]]
+name = "progress_shapes"
+path = "examples/basic/progress_shapes.rs"
+
+[[example]]
 name = "pickers"
 path = "examples/basic/pickers.rs"
 
 [[example]]
 name = "input_icons"
 path = "examples/basic/input_icons.rs"
+
+[[example]]
+name = "input_devices"
+path = "examples/basic/input_devices.rs"
+
+[[example]]
+name = "masonry"
+path = "examples/layout/masonry.rs"
 
 [[example]]
 name = "layouts"
@@ -108,6 +120,10 @@ name = "collapsing"
 path = "examples/layout/collapsing.rs"
 
 [[example]]
+name = "accordion"
+path = "examples/layout/accordion.rs"
+
+[[example]]
 name = "table"
 path = "examples/layout/table.rs"
 
@@ -126,6 +142,10 @@ path = "examples/text/markdown.rs"
 [[example]]
 name = "navigation"
 path = "examples/navigation/navigation.rs"
+
+[[example]]
+name = "carousel"
+path = "examples/navigation/carousel.rs"
 
 [[example]]
 name = "tabs"
@@ -156,8 +176,16 @@ name = "plots"
 path = "examples/tools/plots.rs"
 
 [[example]]
-name = "editors"
-path = "examples/tools/editors.rs"
+name = "repartitions"
+path = "examples/tools/repartitions.rs"
+
+[[example]]
+name = "curve_editor"
+path = "examples/tools/curve_editor.rs"
+
+[[example]]
+name = "timeline"
+path = "examples/tools/timeline.rs"
 
 [[example]]
 name = "inspector"
@@ -188,8 +216,12 @@ name = "game_hud"
 path = "examples/game/game_hud.rs"
 
 [[example]]
-name = "game_menus"
-path = "examples/game/game_menus.rs"
+name = "dialogue"
+path = "examples/game/dialogue.rs"
+
+[[example]]
+name = "radial_menu"
+path = "examples/game/radial_menu.rs"
 
 [[example]]
 name = "styles"

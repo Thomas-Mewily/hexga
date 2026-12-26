@@ -17,7 +17,7 @@ const RADII: [float; 6] = [0.02, 0.04, 0.08, 0.13, 0.19, 0.26];
 
 #[hexga_engine::main]
 async fn main() {
-    wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
+    wasm_embbed_dir!("../../experimental/hexga_engine/asset", "experimental/hexga_engine/asset");
     let rock = Texture::load("experimental/hexga_engine/asset/rock").expect("failed to read the rock");
     let wave = Trajectory::from_points([vec2(-1.6, -0.7), vec2(-1.1, -0.45), vec2(-0.6, -0.8), vec2(-0.1, -0.5)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
     let mut text = String::new();

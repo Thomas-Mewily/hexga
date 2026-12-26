@@ -83,7 +83,7 @@ pub mod prelude {
     pub use super::{UiCollapsing, UiDock, UiDockNode, UiDockWindow, UiPlot, UiPlotKind, UiRepartition, UiRepartitionShape, UiTable, UiTabled};
     pub use super::{UiInputButton, UiInputIcon, UiKeyBinding, UiMouse, UiVirtualJoystick, UiVirtualKeyboard, UiKeyboardAllow, UiKeyboardAllowFlags, UiKeyboardLayout};
     #[cfg(feature = "gamepad")]
-    pub use super::UiController;
+    pub use super::UiGamepad;
     pub use super::{UiDialogue, UiDialogueBox, UiRadial, UiRadialMenu};
     pub use super::{UiBytes, UiCamera, UiConsole, UiCurveEditor, UiFileDialog, UiFileEntry, UiGradientEditor, UiGraphed, UiHistory, UiLink, UiPathBar, UiMemoryFileSystem, UiFs, UiFileExplorer, UiNode, UiNodeGraph, UiPath, UiTimeline, UiTrack};
     #[cfg(not(target_arch = "wasm32"))]

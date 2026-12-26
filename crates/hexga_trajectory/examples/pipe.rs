@@ -16,7 +16,7 @@ const THICKNESS: float = 0.16;
 
 #[hexga_engine::main]
 async fn main() {
-    wasm_embbed_dir!("asset", "experimental/hexga_engine/asset");
+    wasm_embbed_dir!("../../experimental/hexga_engine/asset", "experimental/hexga_engine/asset");
     let pipe = Texture::load("experimental/hexga_engine/asset/pipe").expect("failed to read the pipe");
     let part = |i: float| TextureRegion::new(pipe.clone_handle(), Rect2::new(vec2(i * 32., 0.), vec2(32., 32.)));
     let parts = [part(0.), part(1.), part(2.)];

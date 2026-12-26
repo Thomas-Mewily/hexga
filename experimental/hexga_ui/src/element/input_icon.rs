@@ -233,34 +233,91 @@ pub(crate) fn paint_input_icon<D: UiDrawer>(ui: &mut D, look: &UiLook, button: &
     });
 }
 
-/// `N` points around a superellipse of `center` and `radius` (half its size), turned by `turn`: an ellipse when `exponent` is
-/// `2`, a rounded rectangle above. Convex: drawn as it is with [`DrawPolygonExt::fill_polygon`].
-fn superellipse<const N: usize>(center: Vec2, radius: Vec2, exponent: float, turn: float) -> [Vec2; N] {
-    let rotation = turn.turn().to_vec2(1.);
+/// `N` points of a quarter of an ellipse, from the angle `start` in quarters of a turn (`0` is the right, `1` the bottom).
+fn quarter<const N: usize>(center: Vec2, radius: Vec2, start: float) -> [Vec2; N] {
+    std::array::from_fn(|i| center + ((start + i as float / (N - 1) as float) / 4.).turn().to_vec2(1.) * radius)
+}
+
+/// `N` points around two circles and what is between them (their convex hull): a grip, thinner at its end.
+fn capsule<const N: usize>(from: Vec2, from_radius: float, to: Vec2, to_radius: float) -> [Vec2; N] {
+    let along = to - from;
+    let direction = along.y.atan2(along.x);
+    // Where the sides touch the circles.
+    let side = ((from_radius - to_radius) / along.length()).acos();
+    let half = N / 2;
     std::array::from_fn(|i| {
-        let around = (i as float / N as float).turn().to_vec2(1.);
-        let shaped = vec2(around.x.signum() * around.x.abs().powf(2. / exponent), around.y.signum() * around.y.abs().powf(2. / exponent)) * radius;
-        center + vec2(shaped.x * rotation.x - shaped.y * rotation.y, shaped.x * rotation.y + shaped.y * rotation.x)
+        let (center, radius, start, end) = if i < half { (to, to_radius, -side, side) } else { (from, from_radius, side, std::f64::consts::TAU as float - side) };
+        let angle = direction + start + (end - start) * (i % half) as float / (half - 1) as float;
+        center + vec2(angle.cos(), angle.sin()) * radius
     })
 }
 
-/// The part of the convex polygon `points` where `side(point) >= 0`, and its number of points: `N` holds one more point.
-fn clip_convex<const N: usize>(points: &[Vec2], side: impl Fn(Vec2) -> float) -> ([Vec2; N], usize) {
-    let mut out = [Vec2::ZERO; N];
-    let mut len = 0;
-    for (i, &a) in points.iter().enumerate() {
-        let b = points[(i + 1) % points.len()];
-        let (da, db) = (side(a), side(b));
-        if da >= 0. && len < N {
-            out[len] = a;
-            len += 1;
+/// A drawing of a device ([`UiGamepad`], [`UiMouse`]), in its widths from its top left corner, `y` going down.
+#[derive(Clone, Copy)]
+struct DeviceFrame {
+    body: Rect2,
+    /// Its height, for its width.
+    ratio: float,
+    y_up: bool,
+}
+impl DeviceFrame {
+    /// In the middle of `rect`, `ratio` times as high as wide, at most `max_width` wide.
+    fn new(rect: Rect2, ratio: float, max_width: float, y_up: bool) -> Self {
+        let width = max_width.min(rect.size.y / ratio).max(0.0001);
+        let size = vec2(width, width * ratio);
+        Self { body: Rect2::new(rect.center() - size / 2., size), ratio, y_up }
+    }
+    fn at(&self, p: Vec2) -> Vec2 {
+        to_corner(self.body, self.y_up, vec2(p.x, p.y / self.ratio))
+    }
+    fn shape(&self, center: Vec2, radius: Vec2) -> Rect2 {
+        Rect2::from_corners(self.at(center - radius), self.at(center + radius))
+    }
+    /// The name of a button in its middle, smaller if it is too wide.
+    fn name<D: UiDrawer>(&self, ui: &mut D, button: impl Into<UiInputButton>, center: Vec2, radius: Vec2, color: Color) {
+        let name = button.into().name();
+        let size = radius.y * 1.5 * self.body.size.x;
+        let width = ui.text_size(&name, size).x;
+        let size = size * (radius.x * 1.7 * self.body.size.x / width.max(0.0001)).min(1.);
+        let width = ui.text_size(&name, size).x;
+        let middle = self.at(center);
+        let pos = vec2(middle.x - width / 2., text_top(&*ui, middle.y, size, self.y_up));
+        DrawWith::new(color, DrawTextUpright::new(&name, pos, size)).draw_in(ui);
+    }
+    /// The labels of the buttons in a column on each side, each with a line to its button. `anchors`: where the line starts, how
+    /// high it leaves the device, and the label. The lines are only horizontal and vertical: the labels are smaller when they
+    /// are too close to each other.
+    fn labels<D: UiDrawer, const N: usize>(&self, ui: &mut D, look: &UiLook, anchors: [(Vec2, float, Option<&str>); N]) {
+        let caption = ui.ui_style().text.caption;
+        let width = self.body.size.x;
+        let is_right = |from: Vec2| from.x > 0.5;
+        let mut text_size = ui.ui_world(&caption);
+        for (i, (from, line, label)) in anchors.iter().enumerate() {
+            for (other_from, other_line, other_label) in &anchors[..i] {
+                if label.is_some() && other_label.is_some() && is_right(*from) == is_right(*other_from) {
+                    text_size = text_size.min((line - other_line).abs() * width / 1.1);
+                }
+            }
         }
-        if (da >= 0.) != (db >= 0.) && len < N {
-            out[len] = a + (b - a) * (da / (da - db));
-            len += 1;
+        for (from, line, label) in anchors {
+            let Some(label) = label else { continue };
+            let right = is_right(from);
+            let end = self.at(vec2(if right { 1.1 } else { -0.1 }, line));
+            let gap = text_size * 0.3;
+            let x = if right { end.x + gap } else { end.x - gap - ui.text_size(label, text_size).x };
+            let pos = vec2(x, text_top(&*ui, end.y, text_size, self.y_up));
+            let path = [self.at(from), self.at(vec2(from.x, line)), end];
+            ui.ui_paint(|theme, ui, style| {
+                ui.stroke_path(&path, false, ui.ui_world(&style.line) * 0.5, 0., style.color.text_dim);
+                theme.text(ui, style, look, UiTextKind::Caption, label, pos, text_size);
+            });
         }
     }
-    (out, len)
+}
+
+/// The body of a drawn device, seen on a panel.
+fn device_color(style: &UiStyle) -> Color {
+    style.color.surface.lerp(style.color.text_dim, 0.35)
 }
 
 /// A field that waits for the next key or button of the mouse pressed, to change a control in the settings. Clicked, it waits;
@@ -349,7 +406,7 @@ impl<D: UiDrawer> UiElement<D> for UiKeyBinding {
 /// The ui doesn't read the gamepads: give their state (ex: from the `Input` of `hexga_engine`).
 ///
 /// ```ignore
-/// let pad = UiController::new().with_pressed(&[GamepadButton::South]).with_sticks(left, right).with_battery(Some(0.8));
+/// let pad = UiGamepad::new().with_pressed(&[GamepadButton::South]).with_sticks(left, right).with_battery(Some(0.8));
 /// let pad = pad.with_labels(&[(GamepadButton::South, "Jump"), (GamepadButton::West, "Attack")]);
 /// if let Some(button) = ui.ui_add(pad).value {
 ///     rebind(button);
@@ -357,7 +414,7 @@ impl<D: UiDrawer> UiElement<D> for UiKeyBinding {
 /// ```
 #[cfg(feature = "gamepad")]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct UiController<'a> {
+pub struct UiGamepad<'a> {
     pub pressed: &'a [GamepadButton],
     pub left_stick: Vec2,
     pub right_stick: Vec2,
@@ -369,7 +426,7 @@ pub struct UiController<'a> {
     pub size: Option<UiVec>,
 }
 #[cfg(feature = "gamepad")]
-impl<'a> UiController<'a> {
+impl<'a> UiGamepad<'a> {
     pub const fn new() -> Self {
         Self { pressed: &[], left_stick: Vec2::ZERO, right_stick: Vec2::ZERO, labels: &[], battery: None, size: None }
     }
@@ -391,7 +448,7 @@ impl<'a> UiController<'a> {
     }
 }
 #[cfg(feature = "gamepad")]
-impl<D: UiDrawer> Drawable<D> for UiController<'_> {
+impl<D: UiDrawer> Drawable<D> for UiGamepad<'_> {
     /// The button clicked.
     type Output = UiOutput<Option<GamepadButton>>;
     fn draw_in(&self, ui: &mut D) -> Self::Output {
@@ -399,39 +456,34 @@ impl<D: UiDrawer> Drawable<D> for UiController<'_> {
         let alloc = ui.ui_alloc(size);
         let (id, rect) = (alloc.id, alloc.rect);
         let y_up = ui.ui_current().y_up;
-        // The pad in the middle, the labels on its sides.
-        let width = rect.size.x.min(rect.size.y * 1.6) * if self.labels.is_empty() { 1. } else { 0.6 };
-        let body = Rect2::new(vec2(rect.center().x - width / 2., rect.center().y - width / 1.6 / 2.), vec2(width, width / 1.6));
-        // A point of the pad from its top left corner, in its widths, `y` going down: it is 1 wide, 0.625 high.
-        let at = |p: Vec2| to_corner(body, y_up, vec2(p.x, p.y * 1.6));
-        let shape = |center: Vec2, radius: Vec2| Rect2::from_corners(at(center - radius), at(center + radius));
-        let (dpad, face) = (vec2(0.38, 0.39), vec2(0.7, 0.245));
-        // The half of an arm of the d-pad, up or down, and how far it is from its middle.
-        let (arm, reach) = (vec2(0.017, 0.021), 0.037);
-        // Each button: its center and its half size. Behind the body, its top: the triggers, then the bumpers.
-        let buttons: [(GamepadButton, Vec2, Vec2); 17] = [
-            (GamepadButton::LeftTrigger2, vec2(0.255, 0.07), vec2(0.075, 0.04)),
-            (GamepadButton::RightTrigger2, vec2(0.745, 0.07), vec2(0.075, 0.04)),
-            (GamepadButton::LeftTrigger, vec2(0.255, 0.115), vec2(0.115, 0.035)),
-            (GamepadButton::RightTrigger, vec2(0.745, 0.115), vec2(0.115, 0.035)),
-            (GamepadButton::LeftThumb, vec2(0.3, 0.245), Vec2::splat(0.05)),
-            (GamepadButton::RightThumb, vec2(0.62, 0.39), Vec2::splat(0.05)),
-            (GamepadButton::DPadUp, dpad - vec2(0., reach), arm),
-            (GamepadButton::DPadDown, dpad + vec2(0., reach), arm),
-            (GamepadButton::DPadLeft, dpad - vec2(reach, 0.), vec2(arm.y, arm.x)),
-            (GamepadButton::DPadRight, dpad + vec2(reach, 0.), vec2(arm.y, arm.x)),
-            (GamepadButton::Select, vec2(0.44, 0.245), vec2(0.022, 0.012)),
-            (GamepadButton::Start, vec2(0.56, 0.245), vec2(0.022, 0.012)),
-            (GamepadButton::Mode, vec2(0.5, 0.18), Vec2::splat(0.028)),
-            (GamepadButton::North, face - vec2(0., 0.06), Vec2::splat(0.032)),
-            (GamepadButton::South, face + vec2(0., 0.06), Vec2::splat(0.032)),
-            (GamepadButton::West, face - vec2(0.06, 0.), Vec2::splat(0.032)),
-            (GamepadButton::East, face + vec2(0.06, 0.), Vec2::splat(0.032)),
+        // In the middle, the labels on its sides.
+        let frame = DeviceFrame::new(rect, 0.68, rect.size.x * if self.labels.is_empty() { 1. } else { 0.6 }, y_up);
+        let (dpad, face) = (vec2(0.37, 0.405), vec2(0.78, 0.3));
+        let (trigger, bumper, stick, menu, round) = (vec2(0.09, 0.026), vec2(0.13, 0.026), Vec2::splat(0.058), vec2(0.025, 0.011), Vec2::splat(0.037));
+        // Each button: its center, its half size, and how high the line to its label leaves the pad: not through another button.
+        let buttons: [(GamepadButton, Vec2, Vec2, float); 17] = [
+            (GamepadButton::LeftTrigger2, vec2(0.23, 0.04), trigger, 0.04),
+            (GamepadButton::RightTrigger2, vec2(0.77, 0.04), trigger, 0.04),
+            (GamepadButton::LeftTrigger, vec2(0.23, 0.098), bumper, 0.098),
+            (GamepadButton::RightTrigger, vec2(0.77, 0.098), bumper, 0.098),
+            (GamepadButton::Mode, vec2(0.5, 0.195), Vec2::splat(0.025), 0.15),
+            (GamepadButton::Select, vec2(0.43, 0.27), menu, 0.2),
+            (GamepadButton::Start, vec2(0.57, 0.27), menu, 0.155),
+            (GamepadButton::LeftThumb, vec2(0.21, 0.285), stick, 0.285),
+            (GamepadButton::RightThumb, vec2(0.63, 0.42), stick, 0.49),
+            (GamepadButton::DPadUp, dpad - vec2(0., 0.053), vec2(0.027, 0.029), 0.36),
+            (GamepadButton::DPadLeft, dpad - vec2(0.053, 0.), vec2(0.029, 0.027), 0.41),
+            (GamepadButton::DPadDown, dpad + vec2(0., 0.053), vec2(0.027, 0.029), 0.46),
+            (GamepadButton::DPadRight, dpad + vec2(0.053, 0.), vec2(0.029, 0.027), 0.51),
+            (GamepadButton::North, face - vec2(0., 0.068), round, 0.232),
+            (GamepadButton::East, face + vec2(0.068, 0.), round, 0.3),
+            (GamepadButton::South, face + vec2(0., 0.068), round, 0.368),
+            (GamepadButton::West, face - vec2(0.068, 0.), round, 0.43),
         ];
         let mut clicked = None;
         let mut looks = [UiLook::default(); 17];
-        for (i, (button, center, radius)) in buttons.iter().enumerate() {
-            let part = shape(*center, *radius);
+        for (i, (button, center, radius, _)) in buttons.iter().enumerate() {
+            let part = frame.shape(*center, *radius);
             let part_alloc = UiAlloc { id: id.child(i as u32), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None };
             let interaction = ui.ui_interact(&part_alloc, UiSense::BLOCK);
             if interaction.is_clicked() {
@@ -442,102 +494,78 @@ impl<D: UiDrawer> Drawable<D> for UiController<'_> {
         }
         if alloc.is_visible() {
             let look = ui.ui_look(&alloc);
-            let caption = ui.ui_style().text.caption;
-            let text_size = ui.ui_world(&caption);
             let mut clip = ui.ui_clip(alloc.clip);
+            let color = |style: &UiStyle, look: &UiLook, base: Color| if look.active { style.color.accent } else { base.lerp(style.color.text, 0.2 * look.hover) };
             clip.ui_paint(|_, ui, style| {
-                // A line, in the widths of the pad.
-                let line = ui.ui_world(&style.line) / width;
-                let shell = style.color.surface.lerp(style.color.text_dim, 0.35);
-                let rim = style.color.background;
-                let part = |look: &UiLook| if look.active { style.color.accent } else { style.color.surface.lerp(style.color.hot, look.hover) };
-                let fill = |ui: &mut D, center: Vec2, radius: Vec2, exponent: float, turn: float, color: Color| {
-                    ui.fill_polygon(&superellipse::<40>(center, radius, exponent, turn).map(at), color);
-                };
-                // The triggers and the bumpers, outlined.
+                let unit = frame.body.size.x;
+                let base = device_color(style);
+                // Between the parts: they look cut.
+                let (gap, cut) = (0.007, style.color.background);
+                // The triggers, then the bumpers over them, then the body: each one goes on behind the next one.
                 for i in 0..4 {
-                    let (_, center, radius) = buttons[i];
-                    fill(ui, center, radius + Vec2::splat(line), 4., 0., rim);
-                    fill(ui, center, radius, 4., 0., part(&looks[i]));
+                    let (_, center, radius, _) = buttons[i];
+                    let (center, radius) = (center + vec2(0., 0.03), radius + vec2(0., 0.03));
+                    DrawWith::new(cut, RoundedRect::new(frame.shape(center, radius + Vec2::splat(gap)), (0.035 + gap) * unit)).draw_in(ui);
+                    DrawWith::new(color(style, &looks[i], base.lerp(style.color.background, 0.3)), RoundedRect::new(frame.shape(center, radius), 0.035 * unit)).draw_in(ui);
                 }
-                // The body: its middle and its two handles, turned outward, outlined together.
-                let shell_parts = [(vec2(0.5, 0.27), vec2(0.37, 0.14), 3., 0.), (vec2(0.255, 0.43), vec2(0.135, 0.175), 2.2, 0.055), (vec2(0.745, 0.43), vec2(0.135, 0.175), 2.2, -0.055)];
-                for (center, radius, exponent, turn) in shell_parts {
-                    fill(ui, center, radius + Vec2::splat(line * 1.5), exponent, turn, rim);
-                }
-                for (center, radius, exponent, turn) in shell_parts {
-                    fill(ui, center, radius, exponent, turn, shell);
-                }
-                // The sticks in their well, moved (`y` going up).
-                for (i, value) in [(4, self.left_stick), (5, self.right_stick)] {
-                    let (_, center, radius) = buttons[i];
-                    fill(ui, center, radius * 1.45, 2., 0., rim);
-                    let moved = center + vec2(value.x, -value.y) * 0.022;
-                    fill(ui, moved, radius, 2., 0., part(&looks[i]));
-                    fill(ui, moved, radius * 0.68, 2., 0., part(&looks[i]).lerp(rim, 0.3));
-                }
-                // The cross of the d-pad, and its arms.
-                fill(ui, dpad, vec2(reach + arm.y + line, arm.x + line), 8., 0., rim);
-                fill(ui, dpad, vec2(arm.x + line, reach + arm.y + line), 8., 0., rim);
-                for i in 6..10 {
-                    let (_, center, radius) = buttons[i];
-                    fill(ui, center, radius, 8., 0., part(&looks[i]));
-                }
-                // Select, Start, and the button in the middle.
-                for i in 10..13 {
-                    let (_, center, radius) = buttons[i];
-                    fill(ui, center, radius + Vec2::splat(line), 2., 0., rim);
-                    fill(ui, center, radius, 2., 0., part(&looks[i]));
-                }
-                if let Some(battery) = self.battery {
-                    let outline = shape(vec2(0.5, 0.33), vec2(0.03, 0.011));
-                    let thickness = ui.ui_world(&style.line);
-                    DrawOutline::new(outline).with_thickness(thickness).with_align(-1.).with_color(rim).draw_in(ui);
-                    let level = battery.clamp(0., 1.);
-                    let color = if level < 0.2 { Color::rgba(0.85, 0.25, 0.2, 1.) } else { style.color.accent };
-                    DrawWith::new(color, Rect2::new(outline.pos, vec2(outline.size.x * level, outline.size.y)).crop_margin_intersect(Vec2::splat(thickness))).draw_in(ui);
-                }
-                // The lines to the labels, from the edge of their button, under the face buttons.
-                for (button, _) in self.labels {
-                    let Some(&(_, center, radius)) = buttons.iter().find(|(b, _, _)| b == button) else { continue };
-                    let right = center.x >= 0.5;
-                    let from = at(center + vec2(if right { radius.x } else { -radius.x }, 0.));
-                    let x = if right { body.pos.x + body.size.x + text_size } else { body.pos.x - text_size };
-                    ui.stroke_path(&[from, vec2(x, from.y)], false, ui.ui_world(&style.line) * 0.5, 0., style.color.text_dim);
+                // The two grips, and what is between them.
+                for (grow, color) in [(gap, cut), (0., base)] {
+                    let grip = capsule::<64>(vec2(0.21, 0.305), 0.18 + grow, vec2(0.11, 0.585), 0.09 + grow);
+                    ui.fill_polygon(&grip.map(|p| frame.at(p)), color);
+                    ui.fill_polygon(&grip.map(|p| frame.at(vec2(1. - p.x, p.y))), color);
+                    DrawWith::new(color, frame.shape(vec2(0.5, 0.3275), vec2(0.29, 0.2025 + grow))).draw_in(ui);
                 }
             });
-            // The face buttons in their color, with their letter.
-            for i in 13..17 {
-                let (button, center, radius) = buttons[i];
-                paint_input_icon(&mut *clip, &looks[i], &UiInputButton::Gamepad(button), shape(center, radius), y_up);
-            }
-            // The names of the triggers and of the bumpers, on their part out of the body.
-            for (i, y) in [0.05, 0.05, 0.103, 0.103].into_iter().enumerate() {
-                let (button, center, _) = buttons[i];
-                let name = UiInputButton::Gamepad(button).name();
-                let size = width * 0.035;
-                let name_width = clip.text_size(&name, size).x;
-                let middle = at(vec2(center.x, y));
-                let pos = vec2(middle.x - name_width / 2., text_top(&*clip, middle.y, size, y_up));
-                let active = looks[i].active;
-                clip.ui_paint(|_, ui, style| DrawWith::new(if active { style.color.on_accent } else { style.color.text_dim }, DrawTextUpright::new(&name, pos, size)).draw_in(ui));
-            }
-            // The labels, on the side of their button.
-            for (button, label) in self.labels {
-                let Some(&(_, center, _)) = buttons.iter().find(|(b, _, _)| b == button) else { continue };
-                let right = center.x >= 0.5;
-                let center = at(center);
-                let x = if right { body.pos.x + body.size.x + text_size } else { body.pos.x - text_size };
-                let label_width = clip.text_size(label, text_size).x;
-                let pos = vec2(if right { x } else { x - label_width }, text_top(&*clip, center.y, text_size, y_up));
-                clip.ui_paint(|theme, ui, style| theme.text(ui, style, &look, UiTextKind::Caption, label, pos, text_size));
-            }
+            // Over the body, under the buttons.
+            let label_of = |button| self.labels.iter().find(|(b, _)| *b == button).map(|(_, label)| *label);
+            frame.labels(&mut *clip, &look, buttons.map(|(button, center, radius, line)| {
+                // From the side of a trigger: it is drawn before the lines.
+                let from = if center.y < 0.1 { center + vec2(if center.x > 0.5 { radius.x } else { -radius.x }, 0.) } else { center };
+                (from, line, label_of(button))
+            }));
+            clip.ui_paint(|_, ui, style| {
+                // The middle of the d-pad.
+                for radius in [vec2(0.035, 0.027), vec2(0.027, 0.035)] {
+                    DrawWith::new(style.color.background, frame.shape(dpad, radius)).draw_in(ui);
+                }
+                for ((button, center, radius, _), look) in buttons.into_iter().zip(&looks) {
+                    let part = color(style, look, style.color.background);
+                    let text = if look.active { style.color.on_accent } else { style.color.text };
+                    match button {
+                        // Drawn behind the body.
+                        GamepadButton::LeftTrigger | GamepadButton::LeftTrigger2 | GamepadButton::RightTrigger | GamepadButton::RightTrigger2 => frame.name(ui, button, center, radius, text),
+                        // A stick moved in its hole (`y` going up).
+                        GamepadButton::LeftThumb | GamepadButton::RightThumb => {
+                            let value = if button == GamepadButton::LeftThumb { self.left_stick } else { self.right_stick };
+                            let (moved, cap) = (center + vec2(value.x, -value.y) * 0.016, radius * 0.72);
+                            DrawWith::new(style.color.background, RoundedRect::pill(frame.shape(center, radius))).draw_in(ui);
+                            DrawWith::new(color(style, look, device_color(style).lerp(style.color.background, 0.5)), RoundedRect::pill(frame.shape(moved, cap))).draw_in(ui);
+                            frame.name(ui, button, moved, cap * 0.65, text);
+                        }
+                        GamepadButton::DPadUp | GamepadButton::DPadDown | GamepadButton::DPadLeft | GamepadButton::DPadRight => DrawWith::new(part, RoundedRect::new(frame.shape(center, radius), 0.01 * frame.body.size.x)).draw_in(ui),
+                        _ => {
+                            DrawWith::new(part, RoundedRect::pill(frame.shape(center, radius))).draw_in(ui);
+                            // The face buttons: their letter in their color. The others are too small for their name.
+                            if let Some(letter) = UiInputButton::Gamepad(button).color() {
+                                frame.name(ui, button, center, radius * 0.95, if look.active { text } else { letter.lerp(style.color.text, 0.25) });
+                            }
+                        }
+                    }
+                }
+                if let Some(battery) = self.battery {
+                    let level = battery.clamp(0., 1.);
+                    let (center, radius) = (vec2(0.5, 0.35), vec2(0.035, 0.01));
+                    let color = if level < 0.2 { Color::rgba(0.85, 0.25, 0.2, 1.) } else { style.color.accent };
+                    DrawWith::new(style.color.background, frame.shape(center, radius)).draw_in(ui);
+                    DrawWith::new(color, frame.shape(center - vec2(radius.x * (1. - level), 0.), vec2(radius.x * level, radius.y))).draw_in(ui);
+                }
+            });
         }
         UiOutput::new(clicked, id, rect)
     }
 }
 #[cfg(feature = "gamepad")]
-impl<D: UiDrawer> UiElement<D> for UiController<'_> {
+impl<D: UiDrawer> UiElement<D> for UiGamepad<'_> {
     fn ui_size(&self, ui: &mut D) -> UiVec {
         self.size.unwrap_or_else(|| ui.ui_style().plot.size)
     }
@@ -579,39 +607,23 @@ impl<D: UiDrawer> Drawable<D> for UiMouse<'_> {
         let alloc = ui.ui_alloc(size);
         let (id, rect) = (alloc.id, alloc.rect);
         let y_up = ui.ui_current().y_up;
-        let width = rect.size.y * 0.6;
-        let body = Rect2::new(vec2(rect.center().x - width / 2., rect.pos.y), vec2(width, rect.size.y));
-        // A point of the mouse from its top left corner, in its widths, `y` going down: it is 1 wide, `long` long.
-        let long = 1. / 0.6;
-        let at = |p: Vec2| to_corner(body, y_up, vec2(p.x, p.y / long));
-        let shape = |center: Vec2, radius: Vec2| Rect2::from_corners(at(center - radius), at(center + radius));
-        let (center, radius) = (vec2(0.5, long / 2.), vec2(0.5, long / 2.));
-        // The buttons are the front of the shell, inside its edge and apart: a part of the shell, cut.
-        let (gap, split) = (0.04, 0.7);
-        let inner: [Vec2; 48] = superellipse(center, radius - Vec2::splat(gap), 2.6, 0.);
-        let half = |left: bool| {
-            let (front, len) = clip_convex::<50>(&inner, |p| split - gap / 2. - p.y);
-            clip_convex::<52>(&front[..len], |p| if left { 0.5 - gap / 2. - p.x } else { p.x - 0.5 - gap / 2. })
-        };
-        let (left, right) = (half(true), half(false));
-        let bounds = |(points, len): &([Vec2; 52], usize)| {
-            let (min, max) = points[..*len].iter().fold((Vec2::splat(float::MAX), Vec2::splat(float::MIN)), |(min, max), p| (vec2(min.x.min(p.x), min.y.min(p.y)), vec2(max.x.max(p.x), max.y.max(p.y))));
-            Rect2::from_corners(at(min), at(max))
-        };
-        let (wheel, wheel_radius) = (vec2(0.5, 0.38), vec2(0.055, 0.15));
-        // On the left side, after the buttons.
-        let (side_radius, side_forward, side_back) = (vec2(0.04, 0.095), vec2(0.09, 0.95), vec2(0.09, 1.17));
+        let frame = DeviceFrame::new(rect, 1.6, float::INFINITY, y_up);
+        // Half of the gap between the parts, and where the buttons end.
+        let (gap, split) = (0.02, 0.68);
+        let (button, side, wheel) = (vec2(0.25 - gap / 2., split / 2.), vec2(0.04, 0.1), vec2(0.055, 0.14));
+        // Each button: its center, its half size, where the line to its label starts.
         let parts = [
-            (MouseButton::Left, bounds(&left)),
-            (MouseButton::Right, bounds(&right)),
-            (MouseButton::Middle, shape(wheel, wheel_radius)),
-            (MouseButton::Forward, shape(side_forward, side_radius)),
-            (MouseButton::Back, shape(side_back, side_radius)),
+            (MouseButton::Left, vec2(button.x, button.y), button, vec2(0.02, 0.4)),
+            (MouseButton::Forward, vec2(0.09, 0.87), side, vec2(0.09, 0.87)),
+            (MouseButton::Back, vec2(0.09, 1.1), side, vec2(0.09, 1.1)),
+            (MouseButton::Right, vec2(1. - button.x, button.y), button, vec2(0.9, 0.22)),
+            (MouseButton::Middle, vec2(0.5, 0.42), wheel, vec2(0.54, 0.42)),
         ];
         let mut clicked = None;
         let mut looks = [UiLook::default(); 5];
-        for (i, (button, part)) in parts.iter().enumerate() {
-            let part_alloc = UiAlloc { id: id.child(i as u32), outer: *part, rect: *part, clip: ui.ui_clip_of(*part, alloc.clip), align: None };
+        for (i, (button, center, radius, _)) in parts.iter().enumerate() {
+            let part = frame.shape(*center, *radius);
+            let part_alloc = UiAlloc { id: id.child(i as u32), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None };
             let interaction = ui.ui_interact(&part_alloc, UiSense::BLOCK);
             if interaction.is_clicked() {
                 clicked = Some(*button);
@@ -621,51 +633,31 @@ impl<D: UiDrawer> Drawable<D> for UiMouse<'_> {
         }
         if alloc.is_visible() {
             let look = ui.ui_look(&alloc);
-            let caption = ui.ui_style().text.caption;
-            let text_size = ui.ui_world(&caption);
             let mut clip = ui.ui_clip(alloc.clip);
+            let color = |style: &UiStyle, look: &UiLook, base: Color| if look.active { style.color.accent } else { base.lerp(style.color.text, 0.2 * look.hover) };
             clip.ui_paint(|_, ui, style| {
-                let shell = style.color.surface.lerp(style.color.text_dim, 0.35);
-                let rim = style.color.background;
-                let part = |look: &UiLook| if look.active { style.color.accent } else { shell.lerp(style.color.text, 0.12 + 0.2 * look.hover) };
-                let line = ui.ui_world(&style.line);
-                let outline = superellipse::<48>(center, radius, 2.6, 0.).map(at);
-                ui.fill_polygon(&outline, shell);
-                ui.stroke_path(&outline, true, line, 0., rim);
-                for (i, (points, len)) in [(0, &left), (1, &right)] {
-                    let mut shown = [Vec2::ZERO; 52];
-                    for (to, from) in shown.iter_mut().zip(&points[..*len]) {
-                        *to = at(*from);
-                    }
-                    ui.fill_polygon(&shown[..*len], part(&looks[i]));
-                }
-                // The wheel in its slot, with its ridges.
-                DrawWith::new(rim, RoundedRect::pill(shape(wheel, wheel_radius + Vec2::splat(0.03)))).draw_in(ui);
-                let wheel_color = if looks[2].active { style.color.accent } else { rim.lerp(style.color.text, 0.3 + 0.2 * looks[2].hover) };
-                DrawWith::new(wheel_color, RoundedRect::pill(parts[2].1)).draw_in(ui);
-                for ridge in [-0.08, -0.04, 0., 0.04, 0.08] {
-                    let y = wheel.y + ridge;
-                    ui.stroke_path(&[at(vec2(wheel.x - wheel_radius.x * 0.7, y)), at(vec2(wheel.x + wheel_radius.x * 0.7, y))], false, line * 0.6, 0., wheel_color.lerp(rim, 0.45));
-                }
-                // The buttons on the side, outlined.
-                for (i, center) in [(3, side_forward), (4, side_back)] {
-                    DrawWith::new(rim, RoundedRect::pill(shape(center, side_radius + Vec2::splat(0.015)))).draw_in(ui);
-                    DrawWith::new(part(&looks[i]), RoundedRect::pill(parts[i].1)).draw_in(ui);
+                let base = device_color(style);
+                // The two buttons, round on their outer corner, and the rest of the body, round at the bottom.
+                let mut shape = [Vec2::ZERO; 19];
+                shape[..16].copy_from_slice(&quarter::<16>(vec2(0.5 - gap, 0.5), vec2(0.5 - gap, 0.5), 2.));
+                shape[16..].copy_from_slice(&[vec2(0.5 - gap, split), vec2(0., split), vec2(0., 0.5)]);
+                ui.fill_polygon(&shape.map(|p| frame.at(p)), color(style, &looks[0], base));
+                ui.fill_polygon(&shape.map(|p| frame.at(vec2(1. - p.x, p.y))), color(style, &looks[3], base));
+                let mut shape = [Vec2::ZERO; 34];
+                shape[..2].copy_from_slice(&[vec2(0., split + gap * 2.), vec2(1., split + gap * 2.)]);
+                shape[2..18].copy_from_slice(&quarter::<16>(vec2(0.5, 1.1), Vec2::splat(0.5), 0.));
+                shape[18..].copy_from_slice(&quarter::<16>(vec2(0.5, 1.1), Vec2::splat(0.5), 1.));
+                ui.fill_polygon(&shape.map(|p| frame.at(p)), base);
+            });
+            // Over the body, under the wheel and the buttons on the side.
+            let label_of = |button| self.labels.iter().find(|(b, _)| *b == button).map(|(_, label)| *label);
+            frame.labels(&mut *clip, &look, parts.map(|(button, _, _, from)| (from, from.y, label_of(button))));
+            clip.ui_paint(|_, ui, style| {
+                // On the body: the wheel, and the buttons on the side.
+                for (i, radius) in [(1, side), (2, side), (4, wheel)] {
+                    DrawWith::new(color(style, &looks[i], style.color.background), RoundedRect::pill(frame.shape(parts[i].1, radius))).draw_in(ui);
                 }
             });
-            // The labels, on the side of their button, with a line.
-            for (button, label) in self.labels {
-                let Some((_, part)) = parts.iter().find(|(b, _)| b == button) else { continue };
-                let right = matches!(button, MouseButton::Right | MouseButton::Middle);
-                let c = part.center();
-                let x = if right { body.pos.x + body.size.x + text_size } else { body.pos.x - text_size };
-                let label_width = clip.text_size(label, text_size).x;
-                let pos = vec2(if right { x } else { x - label_width }, text_top(&*clip, c.y, text_size, y_up));
-                clip.ui_paint(|theme, ui, style| {
-                    ui.stroke_path(&[c, vec2(x, c.y)], false, ui.ui_world(&style.line) * 0.5, 0., style.color.text_dim);
-                    theme.text(ui, style, &look, UiTextKind::Caption, label, pos, text_size);
-                });
-            }
         }
         UiOutput::new(clicked, id, rect)
     }
