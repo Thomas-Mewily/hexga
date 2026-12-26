@@ -116,7 +116,7 @@ pub mod prelude {
     pub use super::traits::*;
     pub use super::{
         DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTexture, DrawTextures, DrawTriangle, DrawWith, NineSlice, Textured,
-        Curve, DrawAlong, DrawArc, DrawOn, DrawTextAlong, DrawTextInRect, DrawTextUpright, OutlinePath, RoundedRect, Segments, Spread,
+        Curve, DrawAlong, DrawArc, DrawOn, DrawTextAlong, DrawTextInRect, DrawTextUpright, OutlinePath, RoundedRect, SegmentPrecision, SegmentSpacing, Spread,
         state::style::prelude::*, geometry::typedef::*, geometry::vertex::prelude::*, state::viewport::prelude::*, state::scissor::prelude::*, ui::prelude::*,
     };
     #[cfg(feature = "hexga_time")]

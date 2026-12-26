@@ -3,7 +3,8 @@ Drawer:
 Builder (with default field/arg) + used to draw ?
 
 
-Draw polygon.
+Make an exemple about drawing polygon.
+Drawing outline (very similar to curve)
 
 How edge are handle. 
 Sharp, Curve, Round... General policy + optional per vertex policy.
@@ -23,3 +24,7 @@ Make some exemple to draw polygon, where the user can change the general policy
 (right) clicking on a edge remove it's policy (set to none)
 
 the user should be able to change the current policy kind, and also change the current policy param using the ui (ex: with a slider change the Round)
+
+I like the piple example.
+
+make another new pipe example (keep the current pipe exaple unchanged), with more customisation. Per vertex policy. Possibility to influence the derivate at a given point (optional)

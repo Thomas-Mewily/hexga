@@ -200,8 +200,9 @@ impl<P> Curve<P> {
 
 impl<P: ITrajectory<float, 2>> Outline for Curve<P> {
     type Precision = float;
-    /// With [`Segments::CountAuto`], a point every 4 pixels of its length on the screen. With [`Segments::Auto`], only where it turns.
-    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath> {
+    /// With [`SegmentSpacing::Even`], a point every 4 pixels of its length on the screen. With [`SegmentSpacing::Curvature`], only where it
+    /// turns.
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath> {
         let lap = self.trajectory.lap_length();
         let (from, to) = self.range.unwrap_or((0., lap));
         let (from, to) = (from.clamp(0., lap), to.clamp(0., lap));
@@ -209,7 +210,7 @@ impl<P: ITrajectory<float, 2>> Outline for Curve<P> {
         if length <= 0. {
             return Vec::new();
         }
-        let step = length / segments.for_length(drawer, length, 4., 1) as float;
+        let count = segments.for_length(drawer, length, 4., 1);
         // Just before a jump: at the jump, the trajectory is already somewhere else.
         let before_jump = float::max(length * 1e-5, 1e-6);
         let mut paths = Vec::new();
@@ -218,21 +219,12 @@ impl<P: ITrajectory<float, 2>> Outline for Curve<P> {
             let jump = self.trajectory.next_jump(start).filter(|jump| *jump < to);
             let end = jump.unwrap_or(to);
             let last = if jump.is_some() { end - before_jump } else { end };
-            let cuts = match segments {
-                Segments::Auto => {
-                    let mut cuts = segments.cuts(drawer, (start, last), 4., 1, 0., |distance| self.trajectory.lap_sample(distance).tangent);
-                    // The two sides of a corner: a single point, to draw it sharp.
-                    let near = Segments::shortest(drawer, last - start) * 2.1;
-                    for i in (2..Ord::max(cuts.len(), 3) - 1).rev() {
-                        if cuts[i] - cuts[i - 1] <= near {
-                            cuts[i - 1] = (cuts[i - 1] + cuts[i]) / 2.;
-                            cuts.remove(i);
-                        }
-                    }
-                    cuts
-                }
-                _ => Segments::Count(((end - start) / step).ceil() as usize).cuts(drawer, (start, last), 4., 1, 0., |_| Vec2::ZERO),
+            let segments = match segments.spacing {
+                // The same length on both sides of a jump.
+                SegmentSpacing::Even => SegmentPrecision::exactly(count).with_spacing(SegmentSpacing::Even),
+                SegmentSpacing::Curvature => segments,
             };
+            let cuts = segments.part((end - start) / length).cuts(drawer, (start, last), 4., 0., |distance| self.trajectory.lap_sample(distance).tangent);
             let points = cuts.into_iter().map(|distance| self.trajectory.lap_sample(distance).pos.cast_into()).collect();
             paths.push(OutlinePath::open(points));
             match jump {
@@ -243,7 +235,7 @@ impl<P: ITrajectory<float, 2>> Outline for Curve<P> {
         // A whole lap that ends where it starts: closed.
         if let [path] = &mut paths[..] {
             let (first, last) = (path.points[0], path.points[path.points.len() - 1]);
-            if self.range.is_none() && path.points.len() > 3 && (first - last).length() <= (step * 1e-3) as Gfloat {
+            if self.range.is_none() && path.points.len() > 3 && (first - last).length() <= (length / count as float * 1e-3) as Gfloat {
                 path.points.pop();
                 path.closed = true;
             }
@@ -270,7 +262,7 @@ pub struct DrawAlong<P> {
     pub size: Vec2,
     /// How many times it is cut along its length. `Count(0)`: one quad, its 4 corners on the trajectory (its sides straight).
     /// By default, where the trajectory turns.
-    pub splits: Segments,
+    pub splits: SegmentPrecision,
     /// How its sides follow the trajectory: `1` along its normal (bent with it), `0` straight up (the `y` axis, the one of the
     /// texture), between them a mix.
     pub bend: float,
@@ -282,10 +274,10 @@ pub struct DrawAlong<P> {
 impl<P> DrawAlong<P> {
     /// Its middle at `distance` along `trajectory`, bent with it, centered on it.
     pub const fn new(trajectory: P, distance: float, size: Vec2) -> Self {
-        Self { trajectory, distance, size, splits: Segments::Auto, bend: 1., align: 0. }
+        Self { trajectory, distance, size, splits: SegmentPrecision::AUTO, bend: 1., align: 0. }
     }
-    /// How many times it is cut along its length (`0`: one quad), or [`Segments::Auto`].
-    pub fn with_splits(self, splits: impl Into<Segments>) -> Self {
+    /// How many times it is cut along its length (`0`: one quad), or a [`SegmentPrecision`].
+    pub fn with_splits(self, splits: impl Into<SegmentPrecision>) -> Self {
         Self { splits: splits.into(), ..self }
     }
     /// `1` its sides along the normal of the trajectory, `0` straight up: see [`Self::bend`].
@@ -310,22 +302,19 @@ impl<D: Drawer, P: ITrajectory<float, 2>> Drawable<D> for DrawAlong<P> {
 
 /// The texture goes from its left (the start of the part of the trajectory) to its right, from its bottom (`-align`) to its top.
 impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
-    /// With [`Segments::CountAuto`], a cut every 8 pixels of its length on the screen. With [`Segments::Auto`], only where the trajectory
-    /// turns.
+    /// With [`SegmentSpacing::Even`], a cut every 8 pixels of its length on the screen. With [`SegmentSpacing::Curvature`], only where the
+    /// trajectory turns.
     fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
         let color = renderer.mixed_color().cast_into();
         let (bottom, top) = (self.size.y * (self.align - 1.) / 2., self.size.y * (self.align + 1.) / 2.);
         let up = vec2(0., 1.);
 
-        // `Count` is how many times it is cut: one quad more.
-        let splits = match self.splits {
-            Segments::Count(count) => Segments::Count(count + 1),
-            splits => splits,
-        };
+        // How many times it is cut: one quad more.
+        let segments = self.splits.more(1);
         let start = self.distance - self.size.x * 0.5;
         let across = float::max(bottom.abs(), top.abs()) * self.bend.abs();
         // From its start: precise even far along the trajectory.
-        let cuts = splits.cuts(renderer, (0., self.size.x), 8., 1, across, |along| self.trajectory.sample(start + along).tangent);
+        let cuts = segments.cuts(renderer, (0., self.size.x), 8., across, |along| self.trajectory.sample(start + along).tangent);
         let quads = cuts.len() - 1;
 
         let mut vertices = Vec::with_capacity(cuts.len() * 2);
@@ -400,10 +389,10 @@ mod tests {
             Curve::new(&trajectory).outline_in(&recorder, segments).remove(0).points
         };
         // Straight: its two ends.
-        assert_eq!(points(&[vec2(0., 0.), vec2(5., 0.)], Segments::Auto).len(), 2);
-        assert_eq!(points(&[vec2(0., 0.), vec2(5., 0.)], Segments::CountAuto).len(), 126);
+        assert_eq!(points(&[vec2(0., 0.), vec2(5., 0.)], SegmentPrecision::AUTO).len(), 2);
+        assert_eq!(points(&[vec2(0., 0.), vec2(5., 0.)], SegmentPrecision::from(SegmentSpacing::Even)).len(), 126);
         // A corner: one point more, on it.
-        let corner = points(&[vec2(0., 0.), vec2(5., 0.), vec2(5., 3.)], Segments::Auto);
+        let corner = points(&[vec2(0., 0.), vec2(5., 0.), vec2(5., 3.)], SegmentPrecision::AUTO);
         assert_eq!(corner.len(), 3, "{corner:?}");
         assert!((corner[1] - gvec2(5., 0.)).length() < 0.005);
     }
@@ -415,8 +404,8 @@ mod tests {
         let curve = Trajectory::from_points([vec2(0., 0.), vec2(3., 0.1), vec2(6., 0.), vec2(6.2, 0.4), vec2(5.9, 0.7), vec2(3., 1.)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
         let length = curve.lap_length();
         let tangent = |distance| curve.lap_sample(distance).tangent;
-        let cuts = Segments::Auto.cuts(&recorder, (0., length), 8., 1, 0., tangent);
-        let even = Segments::CountAuto.cuts(&recorder, (0., length), 8., 1, 0., tangent);
+        let cuts = SegmentPrecision::AUTO.cuts(&recorder, (0., length), 8., 0., tangent);
+        let even = SegmentPrecision::from(SegmentSpacing::Even).cuts(&recorder, (0., length), 8., 0., tangent);
         assert!(cuts.len() * 2 < even.len(), "{} and {}", cuts.len(), even.len());
         assert!(cuts.windows(2).all(|pair| pair[0] < pair[1]) && cuts[0] == 0. && cuts[cuts.len() - 1] == length);
         // The segments of the sharp turn are shorter.
@@ -433,9 +422,36 @@ mod tests {
             }
         }
         // Wider, a turn is seen more: more segments. Less detailed: fewer.
-        assert!(Segments::Auto.cuts(&recorder, (0., length), 8., 1, 0.3, tangent).len() > cuts.len());
+        assert!(SegmentPrecision::AUTO.cuts(&recorder, (0., length), 8., 0.3, tangent).len() > cuts.len());
         // At least the fewest asked.
-        assert_eq!(Segments::Auto.cuts(&recorder, (0., 1.), 8., 5, 0., |_| vec2(1., 0.)).len(), 6);
+        assert_eq!(SegmentPrecision::from(5..).cuts(&recorder, (0., 1.), 8., 0., |_| vec2(1., 0.)).len(), 6);
+    }
+
+    #[test]
+    fn the_count_stays_in_its_limits() {
+        let recorder = recorder();
+        let curve = Trajectory::from_points([vec2(0., 0.), vec2(3., 0.1), vec2(6., 0.), vec2(6.2, 0.4), vec2(5.9, 0.7), vec2(3., 1.)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
+        let length = curve.lap_length();
+        let cuts = |precision: SegmentPrecision, across| precision.cuts(&recorder, (0., length), 8., across, |distance| curve.lap_sample(distance).tangent);
+        for spacing in [SegmentSpacing::Even, SegmentSpacing::Curvature] {
+            for count in [1, 2, 3, 7, 20, 100, 700] {
+                for across in [0., 0.3] {
+                    let cuts = cuts(SegmentPrecision::exactly(count).with_spacing(spacing), across);
+                    assert_eq!(cuts.len(), count + 1, "{spacing:?}");
+                    assert!(cuts.windows(2).all(|pair| pair[0] < pair[1]) && cuts[0] == 0. && cuts[count] == length);
+                }
+            }
+        }
+        // A fixed count is where it turns too: the sharp turn is after the middle.
+        let few = cuts(20.into(), 0.);
+        assert!(few.iter().filter(|cut| (5.5..7.2).contains(*cut)).count() > 6, "{few:?}");
+        let auto = cuts(SegmentPrecision::AUTO, 0.).len() - 1;
+        assert_eq!(cuts((..=auto - 3).into(), 0.).len(), auto - 2);
+        assert_eq!(cuts((auto + 3..).into(), 0.).len(), auto + 4);
+        assert_eq!(cuts((1..=auto + 3).into(), 0.).len(), auto + 1);
+        // Straight: of the same length.
+        let straight = SegmentPrecision::exactly(3).cuts(&recorder, (0., 3.), 8., 0., |_| vec2(1., 0.));
+        assert!(straight.iter().zip([0., 1., 2., 3.]).all(|(a, b)| (a - b).abs() < 1e-4), "{straight:?}");
     }
 
     #[test]

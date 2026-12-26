@@ -363,8 +363,8 @@ pub trait Outline {
     /// The number of its thickness: the one of the shape for a float, `f64` for an integer.
     type Precision: Float;
     /// The lines of the outline, in the unit of the current matrix of `drawer`. `segments`: for a curve (its size on the screen
-    /// with [`Segments::Auto`]).
-    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath>;
+    /// with [`SegmentPrecision::AUTO`]).
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath>;
 }
 impl<T> Outline for Rect<T, 2>
 where
@@ -372,7 +372,7 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline_in<D: Drawer>(&self, _: &D, _: Segments) -> Vec<OutlinePath> {
+    fn outline_in<D: Drawer>(&self, _: &D, _: SegmentPrecision) -> Vec<OutlinePath> {
         let (pos, size): (GVec2, GVec2) = (self.pos.cast_into(), self.size.cast_into());
         vec![OutlinePath::closed(vec![pos, pos + gvec2(size.x, 0.), pos + size, pos + gvec2(0., size.y)])]
     }
@@ -383,7 +383,7 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath> {
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath> {
         Ellipse::new(self.value, Vector::splat(self.radius)).outline_in(drawer, segments)
     }
 }
@@ -393,7 +393,7 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath> {
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath> {
         let (center, radius): (GVec2, GVec2) = (self.value.cast_into(), self.radius.cast_into());
         let segments = segments.for_arc(drawer, Gfloat::max(radius.x.abs(), radius.y.abs()) as float, std::f64::consts::TAU as float, 3);
         let points = (0..segments)
@@ -411,7 +411,7 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline_in<D: Drawer>(&self, _: &D, _: Segments) -> Vec<OutlinePath> {
+    fn outline_in<D: Drawer>(&self, _: &D, _: SegmentPrecision) -> Vec<OutlinePath> {
         vec![OutlinePath::closed(self.points.iter().map(|pos| (*pos).cast_into()).collect())]
     }
 }
@@ -422,7 +422,7 @@ where
     Gfloat: CastFrom<T>,
 {
     type Precision = T::Float;
-    fn outline_in<D: Drawer>(&self, _: &D, _: Segments) -> Vec<OutlinePath> {
+    fn outline_in<D: Drawer>(&self, _: &D, _: SegmentPrecision) -> Vec<OutlinePath> {
         vec![OutlinePath::open(vec![self.0.cast_into(), self.1.cast_into()])]
     }
 }
@@ -436,7 +436,7 @@ macro_rules! impl_outline_infinite_line {
                 float: CastFrom<T>,
             {
                 type Precision = T::Float;
-                fn outline_in<D: Drawer>(&self, drawer: &D, _: Segments) -> Vec<OutlinePath> {
+                fn outline_in<D: Drawer>(&self, drawer: &D, _: SegmentPrecision) -> Vec<OutlinePath> {
                     match drawer.visible_segment(*self, drawer.thickness()) {
                         Some(segment) => vec![OutlinePath::open(vec![segment.0.cast_into(), segment.1.cast_into()])],
                         None => Vec::new(),
@@ -469,11 +469,11 @@ pub struct DrawOutline<S: Outline> {
     /// left of a segment), `-1` inside (the other side), between them a mix.
     pub align: float,
     /// The segments of the curves of the shape.
-    pub segments: Segments,
+    pub segments: SegmentPrecision,
 }
 impl<S: Outline> DrawOutline<S> {
     pub const fn new(shape: S) -> Self {
-        Self { shape, color: None, thickness: None, align: 0., segments: Segments::Auto }
+        Self { shape, color: None, thickness: None, align: 0., segments: SegmentPrecision::AUTO }
     }
     /// The edges of the value of `tickness`, with a line of twice its radius, centered: like the `tickness` is drawn.
     pub fn from_tickness(tickness: Tickness<S, S::Precision>) -> Self {
@@ -490,7 +490,7 @@ impl<S: Outline> DrawOutline<S> {
     pub fn with_align(self, align: float) -> Self {
         Self { align, ..self }
     }
-    pub fn with_segments(self, segments: impl Into<Segments>) -> Self {
+    pub fn with_segments(self, segments: impl Into<SegmentPrecision>) -> Self {
         Self { segments: segments.into(), ..self }
     }
 }

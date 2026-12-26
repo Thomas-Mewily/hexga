@@ -23,9 +23,9 @@ impl RoundedRect {
     pub const fn pill(rect: Rect2) -> Self {
         Self::new(rect, float::INFINITY)
     }
-    /// The points of its edge, counterclockwise, each corner an arc of `segments` (see [`Segments`]: from its size on the screen
-    /// with [`Segments::Auto`]).
-    pub fn points_in<D: Drawer + ?Sized>(&self, drawer: &D, segments: Segments) -> Vec<GVec2> {
+    /// The points of its edge, counterclockwise, each corner an arc of `segments` (see [`SegmentPrecision`]: from its size on the screen
+    /// with [`SegmentPrecision::AUTO`]).
+    pub fn points_in<D: Drawer + ?Sized>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<GVec2> {
         let (min, max): (GVec2, GVec2) = (self.rect.min_corner().cast_into(), self.rect.max_corner().cast_into());
         let size = max - min;
         let radius = (self.radius as Gfloat).min(size.x / 2.).min(size.y / 2.).max(0.);
@@ -49,7 +49,7 @@ impl RoundedRect {
 impl<D: Drawer> Drawable<D> for RoundedRect {
     type Output = ();
     fn draw_in(&self, drawer: &mut D) {
-        let points = self.points_in(drawer, Segments::Auto);
+        let points = self.points_in(drawer, SegmentPrecision::AUTO);
         let color = drawer.mixed_color();
         drawer.fill_polygon(&points, color);
     }
@@ -57,7 +57,7 @@ impl<D: Drawer> Drawable<D> for RoundedRect {
 /// Closed.
 impl Outline for RoundedRect {
     type Precision = float;
-    fn outline_in<D: Drawer>(&self, drawer: &D, segments: Segments) -> Vec<OutlinePath> {
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath> {
         vec![OutlinePath::closed(self.points_in(drawer, segments))]
     }
 }
@@ -79,17 +79,17 @@ pub struct DrawArc {
     pub inner: float,
     pub start: float,
     pub end: float,
-    pub segments: Segments,
+    pub segments: SegmentPrecision,
 }
 impl DrawArc {
     /// A part of a disc: [`Self::with_inner`] for a part of a ring.
     pub const fn new(center: Vec2, radius: Vec2, start: float, end: float) -> Self {
-        Self { center, radius, inner: 0., start, end, segments: Segments::Auto }
+        Self { center, radius, inner: 0., start, end, segments: SegmentPrecision::AUTO }
     }
     pub const fn with_inner(self, inner: float) -> Self {
         Self { inner, ..self }
     }
-    pub fn with_segments(self, segments: impl Into<Segments>) -> Self {
+    pub fn with_segments(self, segments: impl Into<SegmentPrecision>) -> Self {
         Self { segments: segments.into(), ..self }
     }
 }

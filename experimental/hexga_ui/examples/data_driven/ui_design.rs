@@ -9,7 +9,7 @@ use hexga_engine::prelude::*;
 
 #[hexga_engine::main]
 async fn main() {
-    wasm_embbed_dir!("design", "experimental/hexga_ui/examples/data_driven/design");
+    wasm_embbed_dir!("examples/data_driven/design", "experimental/hexga_ui/examples/data_driven/design");
     CurrentWindow.set_title("UI design | live themes and named layouts | F7: debug tools".to_string());
     UiDesign
         .load("experimental/hexga_ui/examples/data_driven/design/layouts.ron")

@@ -55,7 +55,7 @@ impl Draw {
         f(self)
     }
 
-    /// How detailed the curves drawn with [`Segments::Auto`] are (circles, ellipses, trajectories...): `Some` a fixed one (`1`
+    /// How detailed the curves drawn with [`SegmentPrecision::AUTO`] are (circles, ellipses, trajectories...): `Some` a fixed one (`1`
     /// the default one, lower fewer segments), `None` chosen by the engine (the default): lowered while the frames take more than
     /// 80% of the time between two frames of the screen, raised back after. See [`Drawer::detail`].
     pub fn set_detail(&mut self, detail: Option<float>) {

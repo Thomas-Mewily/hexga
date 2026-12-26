@@ -2,7 +2,7 @@
 //!
 //! - The trail of the mouse is a Catmull-Rom curve through its last positions. The rock is bent along its end: each part of
 //!   its length is on the curve, its height along the normal there.
-//! - Below, on hills: bent (its cuts chosen from its size on the screen, [`Segments::Auto`]), half bent (`bend = 0.5`), not
+//! - Below, on hills: bent (its cuts chosen from its size on the screen, [`SegmentPrecision::AUTO`]), half bent (`bend = 0.5`), not
 //!   bent (`bend = 0`: its sides stay upright), and one deformed quad (`Count(0)`: its 4 corners on the hill).
 //! - When the mouse doesn't move, it follows a figure eight.
 //!
@@ -67,7 +67,7 @@ async fn main() {
 
         // On hills, to compare the bend and the cuts. Going right, the normal is up: `align = 1` is on the hill.
         for (i, (hill, name)) in hills.iter().zip(HILL_NAMES).enumerate() {
-            let (bend, splits) = [(1., Segments::Auto), (0.5, Segments::Auto), (0., Segments::Auto), (1., Segments::Count(0))][i];
+            let (bend, splits) = [(1., SegmentPrecision::AUTO), (0.5, SegmentPrecision::AUTO), (0., SegmentPrecision::AUTO), (1., SegmentPrecision::exactly(0))][i];
             DrawOutline::new(Curve::new(hill)).with_thickness(0.004).with_color(Color::rgb(0.3, 0.4, 0.6)).draw();
             let middle = hill.lap_length() / 2.;
             DrawAlong::new(hill, middle, vec2(0.6, 0.12)).with_bend(bend).with_splits(splits).with_align(1.).with_texture(&rock).draw();

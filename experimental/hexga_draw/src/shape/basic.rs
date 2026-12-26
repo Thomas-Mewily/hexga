@@ -50,7 +50,7 @@ impl<F: Float> EllipseRadius<F> for Vector2<F> {
     }
 }
 
-/// A filled ellipse, made of triangles (see [`Segments`]: chosen from its size on the screen by default), in the current color. A texture is stretched on its bounding box, see [`Textured`].
+/// A filled ellipse, made of triangles (see [`SegmentPrecision`]: chosen from its size on the screen by default), in the current color. A texture is stretched on its bounding box, see [`Textured`].
 ///
 /// `R` is the radius (see [`EllipseRadius`]): a vector for an ellipse, the same for both axes for a [`DrawCircle`].
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,10 +58,10 @@ pub struct DrawEllipse<F: Float = float, R = Vector2<F>> {
     /// The center and the radius.
     pub ellipse: Tickness<Vector2<F>, R>,
     /// The number of triangles (at least 3). By default, chosen from its size on the screen.
-    pub segments: Segments,
+    pub segments: SegmentPrecision,
 }
 
-/// A filled circle, made of triangles (see [`Segments`]): a [`DrawEllipse`] with the same radius on both axes.
+/// A filled circle, made of triangles (see [`SegmentPrecision`]): a [`DrawEllipse`] with the same radius on both axes.
 ///
 /// In normalized device coordinates, a circle is stretched like the viewport: use a [`DrawEllipse`] to correct it.
 pub type DrawCircle<F = float> = DrawEllipse<F, F>;
@@ -75,10 +75,10 @@ impl<F: Float, R> DrawEllipse<F, R> {
     }
     /// From an [`Ellipse`] or a [`Circle`].
     pub fn from_ellipse(ellipse: Tickness<Vector2<F>, R>) -> Self {
-        Self { ellipse, segments: Segments::Auto }
+        Self { ellipse, segments: SegmentPrecision::AUTO }
     }
-    /// A number of triangles (`with_segments(6)`), or [`Segments::Auto`].
-    pub fn with_segments(self, segments: impl Into<Segments>) -> Self {
+    /// A number of triangles (`with_segments(6)`), or [`SegmentPrecision::AUTO`].
+    pub fn with_segments(self, segments: impl Into<SegmentPrecision>) -> Self {
         Self { segments: segments.into(), ..self }
     }
 }

@@ -62,7 +62,7 @@ impl Graphics {
     /// The part of the frame budget the work of a frame aims at: [`Self::adapt_detail`] lowers the detail above it.
     pub const DETAIL_BUDGET: float = 0.8;
 
-    /// How detailed the curves are with [`Segments::Auto`]: `Some` a fixed one (`1` by default for a drawer), `None` chosen
+    /// How detailed the curves are with [`SegmentPrecision::AUTO`]: `Some` a fixed one (`1` by default for a drawer), `None` chosen
     /// by the engine from the time of the frames (see [`Self::adapt_detail`]).
     pub fn set_detail(&mut self, detail: Option<float>) {
         self.fixed_detail = detail;

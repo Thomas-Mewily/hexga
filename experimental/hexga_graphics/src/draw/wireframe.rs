@@ -53,7 +53,7 @@ where
     type Output = ();
     fn draw_in(&self, drawer: &mut D) {
         let mut builder = ImmediateRenderBuilder::default();
-        // The viewport too: the shapes with [`Segments::Auto`] are as detailed as when they are drawn.
+        // The viewport too: the shapes with [`SegmentPrecision::AUTO`] are as detailed as when they are drawn.
         builder.set_matrix(drawer.matrix()).set_viewport(drawer.viewport()).set_color(drawer.color()).set_color_mix(drawer.color_mix()).set_thickness(drawer.thickness());
         self.value.draw_in(&mut builder);
 

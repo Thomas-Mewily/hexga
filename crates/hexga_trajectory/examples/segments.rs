@@ -1,9 +1,9 @@
-//! How many segments a curve is drawn with ([`Segments`]): chosen from its size on the screen, or a fixed number.
+//! How many segments a curve is drawn with ([`SegmentPrecision`]): chosen from its size on the screen, or a fixed number.
 //!
-//! - Top: circles with [`Segments::Auto`]: a small one has few segments, a big one many, and their segments aren't visible.
+//! - Top: circles with [`SegmentPrecision::AUTO`]: a small one has few segments, a big one many, and their segments aren't visible.
 //! - Middle: the same circles with 12 segments each: too many for the small ones, too few for the big ones.
 //! - Bottom: the outline of a curve, and a texture bent along it ([`DrawAlong`]), with `Auto` too: more segments where
-//!   it turns. Over them, the same with [`Segments::CountAuto`]: segments of the same length.
+//!   it turns. Over them, the same with [`SegmentSpacing::Even`]: segments of the same length.
 //! - Their triangles are drawn over them ([`DrawWireframe`]).
 //! - The detail ([`Drawer::detail`]) follows the mouse, from `0.1` on the left of the window to `2` on its right. Without the
 //!   mouse in the window, the engine chooses it: `1`, lowered while the frames take more than 80% of their time.
@@ -38,7 +38,7 @@ async fn main() {
         let mut x = WORLD.pos.x + 0.1;
         for radius in RADII {
             x += radius;
-            for (y, segments) in [(0.5, Segments::Auto), (-0.08, Segments::Count(12))] {
+            for (y, segments) in [(0.5, SegmentPrecision::AUTO), (-0.08, SegmentPrecision::exactly(12))] {
                 let circle = DrawCircle::new(vec2(x, y), radius).with_segments(segments);
                 circle.with_color(Color::rgb(0.25, 0.4, 0.8)).draw();
                 DrawWireframe::new(circle).with_triangles(true).draw();
@@ -46,7 +46,7 @@ async fn main() {
             x += radius + 0.1;
         }
 
-        for (y, segments) in [(-0.12, Segments::Auto), (0.13, Segments::CountAuto)] {
+        for (y, segments) in [(-0.12, SegmentPrecision::AUTO), (0.13, SegmentPrecision::from(SegmentSpacing::Even))] {
             Draw.push_mul(Mat4::from_translation(vec4(0., y, 0., 0.)));
             let curve = DrawOutline::new(Curve::new(&wave)).with_segments(segments).with_thickness(0.05).with_color(Color::rgb(0.3, 0.7, 0.4));
             curve.draw();
