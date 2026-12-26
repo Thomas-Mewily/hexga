@@ -69,6 +69,15 @@ pub(crate) fn locale() -> Option<String> {
     web_sys::window()?.navigator().language()
 }
 
+/// The browser only gives it later (a promise), once the user allows it.
+pub(crate) fn get_clipboard() -> Option<String> {
+    None
+}
+
+pub(crate) fn set_clipboard(_text: String) -> IoResult {
+    Err(IoError::new(IoErrorKind::Unsupported, "No clipboard on the web"))
+}
+
 /// The browser chooses where it goes: only the name.
 pub(crate) fn download(name: &Path) -> IoResult<PathBuf> {
     Ok(name.to_path_buf())

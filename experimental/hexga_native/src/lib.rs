@@ -26,12 +26,13 @@ use web as platform;
 
 singleton_zst!(
     /// What the platform does for the app outside of its window: open a file or a link in another app, the open / save as
-    /// dialogs, the downloads. Also on the web.
+    /// dialogs, the downloads, the clipboard. Also on the web.
     ///
     /// ```ignore
     /// Native.open_url("https://github.com/Thomas-Mewily/hexga")?;
     /// Native.open("asset/rock.png")?;                              // in the image viewer
     /// Native.download("scores.txt")?.write(b"1. you: 9000".to_vec())?;
+    /// Native.set_clipboard("https://example.com")?;
     /// let mut open = Native.open_file(FileDialog::new().with_filter("Image", ["png", "jpg"]));
     /// // Each frame:
     /// if let Some(path) = open.take() { /* ... */ }
@@ -76,6 +77,23 @@ impl Native {
     /// (`fr_FR.UTF-8` is `fr-FR`), and from the browser on the web.
     pub fn locale(self) -> Option<String> {
         platform::locale()
+    }
+
+    /// The text in the clipboard of the platform. `None` if it has no text (it is empty, an image...), or if it can't be read.
+    ///
+    /// Always `None` on the web: the browser only gives it later, once the user allows it.
+    pub fn get_clipboard(self) -> Option<String> {
+        platform::get_clipboard()
+    }
+
+    /// Puts the text in the clipboard of the platform, instead of what it had.
+    ///
+    /// On Linux, the app gives the text itself when another one pastes it: it is lost when the thread that called this ends
+    /// (unless the desktop keeps it). Call it from the main thread.
+    ///
+    /// Unsupported on the web.
+    pub fn set_clipboard<T: Into<String>>(self, text: T) -> IoResult {
+        platform::set_clipboard(text.into())
     }
 
     /// Where to save a file named `name` in the download folder of the user, without asking: there, or with an increment if

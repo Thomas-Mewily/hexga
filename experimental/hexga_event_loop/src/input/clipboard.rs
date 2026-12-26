@@ -1,5 +1,5 @@
 use super::*;
-use copypasta::ClipboardProvider;
+use hexga_native::Native;
 
 pub mod prelude {
     pub use super::traits::*;
@@ -14,40 +14,22 @@ pub trait Clipboardable {
     fn set_clipboard(&mut self, paste: String) -> Result<(), ()>;
 }
 
-pub struct Clipboard {
-    ctx: Option<copypasta::ClipboardContext>,
-}
-
-impl Debug for Clipboard {
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        write!(f, "Clipboard")
-    }
-}
-
-impl Default for Clipboard {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+/// The clipboard of the platform: the one of [`Native`] ([`Native::get_clipboard`], [`Native::set_clipboard`]).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Clipboard;
 
 impl Clipboard {
     pub fn new() -> Self {
-        Self {
-            ctx: copypasta::ClipboardContext::new().ok(),
-        }
+        Self
     }
 }
 
 impl Clipboardable for Clipboard {
     fn get_clipboard(&mut self) -> Option<String> {
-        self.ctx.as_mut().and_then(|c| c.get_contents().ok())
+        Native.get_clipboard()
     }
 
     fn set_clipboard(&mut self, paste: String) -> Result<(), ()> {
-        if let Some(c) = self.ctx.as_mut() {
-            c.set_contents(paste).ok_or_void()
-        } else {
-            Err(())
-        }
+        Native.set_clipboard(paste).ok_or_void()
     }
 }

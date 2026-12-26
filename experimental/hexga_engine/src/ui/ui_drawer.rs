@@ -6,8 +6,6 @@ thread_local! {
     /// The ui of [`Draw`]: its style, its theme, its layout and its memory. On the thread of the window (its theme can hold
     /// textures, that can't be sent to another thread on the web).
     pub(super) static UI: RefCell<UiState<UiDrawTheme>> = const { RefCell::new(UiState::new()) };
-    /// The clipboard of the platform, where the ui copies its texts: opened at the first copy.
-    static CLIPBOARD: RefCell<Option<Clipboard>> = const { RefCell::new(None) };
 }
 
 /// For a new frame: the first container is the whole screen again, and the input of the frame is made from the events received
@@ -17,17 +15,11 @@ pub(crate) fn begin_ui_frame() {
     super::native::begin_frame();
     let time = Time::since_launch().secs();
     let (copied, paste) = UI.with_borrow_mut(|ui| (ui.take_clipboard(), ui.take_paste_request()));
-    if copied.is_some() || paste {
-        let pasted = CLIPBOARD.with_borrow_mut(|clipboard| {
-            let clipboard = clipboard.get_or_insert_with(Clipboard::new);
-            if let Some(text) = copied {
-                let _ = clipboard.set_clipboard(text);
-            }
-            paste.then(|| clipboard.get_clipboard()).flatten()
-        });
-        if let Some(text) = pasted {
-            UI.with_borrow_mut(|ui| ui.paste(&text));
-        }
+    if let Some(text) = copied {
+        let _ = Native.set_clipboard(text);
+    }
+    if paste && let Some(text) = Native.get_clipboard() {
+        UI.with_borrow_mut(|ui| ui.paste(&text));
     }
     UI.with_borrow_mut(|ui| ui.begin_frame(time));
 }

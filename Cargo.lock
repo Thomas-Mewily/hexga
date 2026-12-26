@@ -1792,7 +1792,6 @@ name = "hexga_event_loop"
 version = "0.0.14-beta.0"
 dependencies = [
  "console_error_panic_hook",
- "copypasta",
  "dioxus-devtools",
  "gilrs",
  "hexga_app_event",
@@ -1805,6 +1804,7 @@ dependencies = [
  "hexga_image",
  "hexga_io",
  "hexga_math",
+ "hexga_native",
  "hexga_spatial",
  "hexga_utils",
  "js-sys",
@@ -1950,6 +1950,7 @@ dependencies = [
 name = "hexga_native"
 version = "0.0.14-beta.0"
 dependencies = [
+ "copypasta",
  "dirs",
  "hexga_async",
  "hexga_core",

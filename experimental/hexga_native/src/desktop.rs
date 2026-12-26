@@ -1,8 +1,34 @@
 //! Windows, macOS, Linux...: the apps of the platform open the files and the links, and the files are on the disk.
 use super::*;
+use copypasta::{ClipboardContext, ClipboardProvider};
 use hexga_io::FsGlobal;
+use std::cell::RefCell;
 #[cfg(any(windows, target_os = "macos"))]
 use std::process::Command;
+
+thread_local! {
+    /// The clipboard, opened the first time it is used. Kept: on Linux, the text copied is lost when it is closed.
+    static CLIPBOARD: RefCell<Option<ClipboardContext>> = const { RefCell::new(None) };
+}
+
+fn with_clipboard<T>(f: impl FnOnce(&mut ClipboardContext) -> Result<T, Box<dyn std::error::Error + Send + Sync>>) -> IoResult<T> {
+    let error = |error: Box<dyn std::error::Error + Send + Sync>| IoError::other(format!("Clipboard: {error}"));
+    CLIPBOARD.with_borrow_mut(|clipboard| {
+        if clipboard.is_none() {
+            *clipboard = Some(ClipboardContext::new().map_err(error)?);
+        }
+        let clipboard = clipboard.as_mut().expect("opened just before");
+        f(clipboard).map_err(error)
+    })
+}
+
+pub(crate) fn get_clipboard() -> Option<String> {
+    with_clipboard(|clipboard| clipboard.get_contents()).ok()
+}
+
+pub(crate) fn set_clipboard(text: String) -> IoResult {
+    with_clipboard(|clipboard| clipboard.set_contents(text))
+}
 
 /// The path on the disk: an absolute one as it is, a relative one as [`Fs`] reads it.
 fn on_disk(path: &Path) -> IoResult<PathBuf> {

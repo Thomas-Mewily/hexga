@@ -20,15 +20,15 @@ default = [
 
 
 
-int_are_8_bits    = ["hexga_utils/int_are_8_bits", "hexga_app_event/int_are_8_bits", "hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_io/int_are_8_bits", "hexga_spatial/int_are_8_bits"]
-int_are_16_bits   = ["hexga_utils/int_are_16_bits", "hexga_app_event/int_are_16_bits", "hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_io/int_are_16_bits", "hexga_spatial/int_are_16_bits"]
-int_are_32_bits   = ["hexga_utils/int_are_32_bits", "hexga_app_event/int_are_32_bits", "hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_io/int_are_32_bits", "hexga_spatial/int_are_32_bits"]
-int_are_64_bits   = ["hexga_utils/int_are_64_bits", "hexga_app_event/int_are_64_bits", "hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_io/int_are_64_bits", "hexga_spatial/int_are_64_bits"]
-int_are_size_bits = ["hexga_utils/int_are_size_bits", "hexga_app_event/int_are_size_bits", "hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_io/int_are_size_bits", "hexga_spatial/int_are_size_bits"]
+int_are_8_bits    = ["hexga_utils/int_are_8_bits", "hexga_app_event/int_are_8_bits", "hexga_native/int_are_8_bits", "hexga_math/int_are_8_bits", "hexga_image/int_are_8_bits", "hexga_io/int_are_8_bits", "hexga_spatial/int_are_8_bits"]
+int_are_16_bits   = ["hexga_utils/int_are_16_bits", "hexga_app_event/int_are_16_bits", "hexga_native/int_are_16_bits", "hexga_math/int_are_16_bits", "hexga_image/int_are_16_bits", "hexga_io/int_are_16_bits", "hexga_spatial/int_are_16_bits"]
+int_are_32_bits   = ["hexga_utils/int_are_32_bits", "hexga_app_event/int_are_32_bits", "hexga_native/int_are_32_bits", "hexga_math/int_are_32_bits", "hexga_image/int_are_32_bits", "hexga_io/int_are_32_bits", "hexga_spatial/int_are_32_bits"]
+int_are_64_bits   = ["hexga_utils/int_are_64_bits", "hexga_app_event/int_are_64_bits", "hexga_native/int_are_64_bits", "hexga_math/int_are_64_bits", "hexga_image/int_are_64_bits", "hexga_io/int_are_64_bits", "hexga_spatial/int_are_64_bits"]
+int_are_size_bits = ["hexga_utils/int_are_size_bits", "hexga_app_event/int_are_size_bits", "hexga_native/int_are_size_bits", "hexga_math/int_are_size_bits", "hexga_image/int_are_size_bits", "hexga_io/int_are_size_bits", "hexga_spatial/int_are_size_bits"]
 
-float_are_32_bits   = ["hexga_utils/float_are_32_bits", "hexga_app_event/float_are_32_bits", "hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_io/float_are_32_bits", "hexga_spatial/float_are_32_bits"]
-float_are_64_bits   = ["hexga_utils/float_are_64_bits", "hexga_app_event/float_are_64_bits", "hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_io/float_are_64_bits", "hexga_spatial/float_are_64_bits"]
-float_are_size_bits = ["hexga_utils/float_are_size_bits", "hexga_app_event/float_are_size_bits", "hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_io/float_are_size_bits", "hexga_spatial/float_are_size_bits"]
+float_are_32_bits   = ["hexga_utils/float_are_32_bits", "hexga_app_event/float_are_32_bits", "hexga_native/float_are_32_bits", "hexga_math/float_are_32_bits", "hexga_image/float_are_32_bits", "hexga_io/float_are_32_bits", "hexga_spatial/float_are_32_bits"]
+float_are_64_bits   = ["hexga_utils/float_are_64_bits", "hexga_app_event/float_are_64_bits", "hexga_native/float_are_64_bits", "hexga_math/float_are_64_bits", "hexga_image/float_are_64_bits", "hexga_io/float_are_64_bits", "hexga_spatial/float_are_64_bits"]
+float_are_size_bits = ["hexga_utils/float_are_size_bits", "hexga_app_event/float_are_size_bits", "hexga_native/float_are_size_bits", "hexga_math/float_are_size_bits", "hexga_image/float_are_size_bits", "hexga_io/float_are_size_bits", "hexga_spatial/float_are_size_bits"]
 
 serde = ["dep:serde", "hexga_app_event/serde", "hexga_core/serde", "hexga_utils/serde", "hexga_math/serde", "hexga_image/serde", "hexga_encoding/serde", "hexga_bit_flags/serde", "winit/serde"]
 serde_rc = ["serde/rc", "hexga_app_event/serde_rc", "hexga_core/serde_rc", "hexga_utils/serde_rc", "hexga_math/serde_rc", "hexga_encoding/serde_rc"]
@@ -60,7 +60,8 @@ hexga_io.workspace = true
 
 serde = { version = "1.0.0", features = ["derive"], optional = true }
 winit = "0.30.11"
-copypasta = "0.10.2"
+# The clipboard.
+hexga_native.workspace = true
 subsecond = { version = "0.7.0-alpha.3", optional = true }
 dioxus-devtools = { version = "0.7.0-alpha.1", optional = true }
 # Gamepads, through `gamepad`.
