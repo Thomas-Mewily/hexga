@@ -96,6 +96,10 @@ name = "input_tuto"
 path = "examples/basic/input_tuto.rs"
 
 [[example]]
+name = "input_keyboard"
+path = "examples/basic/input_keyboard.rs"
+
+[[example]]
 name = "masonry"
 path = "examples/layout/masonry.rs"
 

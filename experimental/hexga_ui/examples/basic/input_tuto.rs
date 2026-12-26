@@ -12,7 +12,7 @@ async fn main() {
     // By editing the buttons. Only the names of the ones with a label are shown.
     let mut edited = UiTutoGamepad::new().with_names(UiTutoNames::Used).with_battery(UiBatterie::new(0.15));
     edited.south.label = "Jump".into();
-    edited.right_trigger2.label = UiTutoLabel::new(UiTutoText::new("Shoot").with_color(gold).with_size(m(0.04)));
+    edited.right_trigger2.label = UiTutoLabel::new(UiTutoText::new("Shoot").with_color(gold));
     edited.left_stick.button.label = UiTutoLabel::new("Move").with_line(UiTutoLine::new().with_dashed(true).with_color(blue));
     edited.dpad.up.label = UiTutoLabel::new("Torch").with_line(None);
     // Elsewhere than in the columns: under the gamepad.
@@ -43,7 +43,7 @@ async fn main() {
         row.ui_add(UiTutoStick::left().with_label("Move"));
         let mut column = row.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
         column.ui_add(UiTutoButton::new(KeyCode::Space).with_label("Jump"));
-        column.ui_add(UiTutoButton::new(GamepadButton::West).with_label("Attack").with_pressed(true));
+        column.ui_add(UiTutoButton::new(GamepadButton::West).with_label(UiTutoText::new("Attack").with_size(m(0.04))).with_pressed(true));
         column.ui_add(UiTutoButton::new(MouseButton::Left).with_label(UiTutoLabel::new("Shoot").with_line(None)));
         column.ui_add(UiBatterie::new(0.45).with_percent(true));
     }

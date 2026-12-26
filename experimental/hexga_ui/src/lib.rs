@@ -82,9 +82,9 @@ pub mod prelude {
     pub use super::{UiCalendar, UiColorButton, UiColorPicker, UiComboBox, UiDatePicked, UiDatePicker, UiPopup};
     pub use super::{UiCollapsing, UiDock, UiDockNode, UiDockWindow, UiPlot, UiPlotKind, UiRepartition, UiRepartitionShape, UiTable, UiTabled};
     pub use super::{UiInputButton, UiInputIcon, UiKeyBinding, UiVirtualJoystick, UiVirtualKeyboard, UiKeyboardAllow, UiKeyboardAllowFlags, UiKeyboardLayout};
-    pub use super::{UiBatterie, UiTutoButton, UiTutoLabel, UiTutoLine, UiTutoMouse, UiTutoText};
+    pub use super::{UiBatterie, UiTutoButton, UiTutoKeyboard, UiTutoLabel, UiTutoLine, UiTutoMouse, UiTutoNames, UiTutoText};
     #[cfg(feature = "gamepad")]
-    pub use super::{UiTutoDpad, UiTutoGamepad, UiTutoNames, UiTutoStick};
+    pub use super::{UiTutoDpad, UiTutoGamepad, UiTutoStick};
     pub use super::{UiDialogue, UiDialogueBox, UiRadial, UiRadialMenu};
     pub use super::{UiBytes, UiCamera, UiConsole, UiCurveEditor, UiFileDialog, UiFileEntry, UiGradientEditor, UiGraphed, UiHistory, UiLink, UiPathBar, UiMemoryFileSystem, UiFs, UiFileExplorer, UiNode, UiNodeGraph, UiPath, UiTimeline, UiTrack};
     #[cfg(not(target_arch = "wasm32"))]

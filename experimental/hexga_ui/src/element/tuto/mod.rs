@@ -1,14 +1,38 @@
-//! What each button of a device does: a drawn [`UiTutoGamepad`] or [`UiTutoMouse`], and what they are made of, which can also be
+//! What each button of a device does: a drawn [`UiTutoGamepad`], [`UiTutoKeyboard`] or [`UiTutoMouse`], and what they are made of, which can also be
 //! drawn alone ([`UiTutoButton`], [`UiTutoDpad`]...).
 use super::*;
 
 mod mouse;
 pub use mouse::*;
 
+mod keyboard;
+pub use keyboard::*;
+
 #[cfg(feature = "gamepad")]
 mod gamepad;
 #[cfg(feature = "gamepad")]
 pub use gamepad::*;
+
+/// The buttons of a device ([`UiTutoGamepad`], [`UiTutoKeyboard`]) whose name (`A`, `LB`...) is written on them. The ones too small
+/// for it (the d-pad, the menu) never have it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+pub enum UiTutoNames {
+    #[default]
+    All,
+    None,
+    /// Only the ones with a label.
+    Used,
+}
+impl UiTutoNames {
+    fn is_shown(self, label: &UiTutoLabel<'_>) -> bool {
+        match self {
+            Self::All => true,
+            Self::None => false,
+            Self::Used => label.shown().is_some(),
+        }
+    }
+}
 
 /// The text of a [`UiTutoLabel`], with its color and its size.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -356,6 +380,7 @@ impl DeviceFrame {
         (clicked, looks)
     }
     /// The name of a button in its middle, smaller if it is too wide.
+    #[cfg(feature = "gamepad")]
     fn name<D: UiDrawer>(&self, ui: &mut D, button: impl Into<UiInputButton>, center: Vec2, radius: Vec2, color: Color) {
         let name = button.into().name();
         let size = radius.y * 1.5 * self.body.size.x;
@@ -423,12 +448,22 @@ impl DeviceFrame {
         let mut scale: float = 1.;
         for (i, (anchor, text)) in anchors.iter().zip(&sizes).enumerate() {
             let Some((text, size)) = text else { continue };
-            // After the line, and the gap between it and the text.
-            let room = (self.side - width * 0.1 - size * scale * 0.3).max(0.);
-            let long = ui.text_size(text.text, size * scale).x;
-            if long > room {
+            // A pixel font is drawn at a whole number of times its size: it can still be too long the first time, and it has a
+            // smallest size, where a smaller scale is useless.
+            let mut best = (scale, float::INFINITY);
+            for _ in 0..4 {
+                // After the line, and the gap between it and the text.
+                let room = (self.side - width * 0.1 - size * scale * 0.3).max(0.);
+                let long = ui.text_size(text.text, size * scale).x;
+                if long < best.1 {
+                    best = (scale, long);
+                }
+                if long <= room {
+                    break;
+                }
                 scale *= room / long;
             }
+            scale = best.0;
             for (other, other_text) in anchors[..i].iter().zip(&sizes) {
                 if let Some((_, other_size)) = other_text && anchor.is_right() == other.is_right() {
                     scale = scale.min((anchor.line - other.line).abs() * width / 1.1 / size.max(*other_size));

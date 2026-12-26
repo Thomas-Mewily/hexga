@@ -1,26 +1,5 @@
 use super::*;
 
-/// The buttons of a [`UiTutoGamepad`] whose name (`A`, `LB`...) is written on them. The ones too small for it (the d-pad, the
-/// menu) never have it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
-pub enum UiTutoNames {
-    #[default]
-    All,
-    None,
-    /// Only the ones with a label.
-    Used,
-}
-impl UiTutoNames {
-    fn is_shown(self, label: &UiTutoLabel<'_>) -> bool {
-        match self {
-            Self::All => true,
-            Self::None => false,
-            Self::Used => label.shown().is_some(),
-        }
-    }
-}
-
 /// The d-pad of a gamepad, with the label of each direction. A part of a [`UiTutoGamepad`], or drawn alone, each label on its side.
 ///
 /// ```ignore
@@ -517,7 +496,18 @@ impl<D: UiDrawer> Drawable<D> for UiTutoGamepad<'_> {
                     }
                 }
                 if let Some(battery) = &self.battery {
-                    battery.paint(ui, style, frame.shape(vec2(0.5, 0.343), vec2(0.038, 0.018)), alloc.clip, y_up);
+                    // Higher with its percentage, which is under it: next to the right stick, not over it.
+                    let center = vec2(0.5, if battery.percent { 0.318 } else { 0.343 });
+                    battery.with_percent(false).paint(ui, style, frame.shape(center, vec2(0.038, 0.018)), alloc.clip, y_up);
+                    if battery.percent {
+                        let text = battery.percent_text(ui);
+                        ui.with_ui_str(text, |ui, text| {
+                            let size = 0.042 * frame.body.size.x;
+                            let middle = frame.at(vec2(0.5, 0.357));
+                            let pos = vec2(middle.x - ui.text_size(text, size).x / 2., text_top(&*ui, middle.y, size, y_up));
+                            DrawWith::new(style.color.text, DrawTextUpright::new(text, pos, size)).draw_in(ui);
+                        });
+                    }
                 }
             });
             // To the middle of a button, or to the edge of the ones with a name.

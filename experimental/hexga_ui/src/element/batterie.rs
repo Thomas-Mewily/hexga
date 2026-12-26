@@ -12,7 +12,7 @@ use super::*;
 pub struct UiBatterie {
     /// From `0` (empty) to `1` (full).
     pub level: float,
-    /// Writes the percentage in it.
+    /// Writes the percentage in it, or under it on a gamepad, where it is too small.
     pub percent: bool,
     /// `None`: a bit lower than a button. The battery of a gamepad is always at the size of the gamepad.
     pub size: Option<UiVec>,
@@ -31,6 +31,10 @@ impl UiBatterie {
         Self { size: Some(size), ..self }
     }
 
+    /// `70%`.
+    pub(crate) fn percent_text<D: UiDrawer>(&self, ui: &mut D) -> UiStrID {
+        ui.ui_str(&ui_format!("{}%", (self.level.clamp(0., 1.) * 100.).round()))
+    }
     pub(crate) fn paint<D: UiDrawer>(&self, ui: &mut D, style: &UiStyle, rect: Rect2, clip: Rect2i, y_up: bool) {
         let level = self.level.clamp(0., 1.);
         let height = rect.size.y;
@@ -50,7 +54,7 @@ impl UiBatterie {
             DrawWith::new(color, RoundedRect::new(full, (height * 0.1).min(full.size.x / 2.))).draw_in(ui);
         }
         if self.percent {
-            let text = ui.ui_str(&ui_format!("{}%", (level * 100.).round()));
+            let text = self.percent_text(ui);
             ui.with_ui_str(text, |ui, text| {
                 let size = height * 0.9;
                 let size = size * (room.size.x * 0.95 / ui.text_size(text, size).x.max(0.0001)).min(1.);
