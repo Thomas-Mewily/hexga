@@ -82,6 +82,12 @@ pub use plot::*;
 mod input_icon;
 pub use input_icon::*;
 
+mod batterie;
+pub use batterie::*;
+
+mod tuto;
+pub use tuto::*;
+
 mod table;
 pub use table::*;
 
