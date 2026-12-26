@@ -71,7 +71,11 @@ pub(crate) fn rating<D: UiDrawer>(ui: &mut D, value: &mut u32, max: u32) -> UiOu
             for (i, (rect, look)) in stars.iter().enumerate() {
                 let on = (i as u32) < shown;
                 let color = if on { style.color.accent.lerp(style.color.text, if hovered.is_some() { 0.25 } else { 0. }) } else { style.color.surface_for(look) };
-                ui.fill_polygon(&star(rect.center(), rect.size.x.min(rect.size.y) * 0.45, y_up), color);
+                // Only the convex polygons are filled: a branch at a time.
+                let points = star(rect.center(), rect.size.x.min(rect.size.y) * 0.45, y_up);
+                for i in 0..5 {
+                    ui.fill_polygon(&[rect.center(), points[(i * 2 + 9) % 10], points[i * 2], points[i * 2 + 1]], color);
+                }
             }
         });
     }

@@ -233,23 +233,9 @@ pub(crate) fn paint_input_icon<D: UiDrawer>(ui: &mut D, look: &UiLook, button: &
     });
 }
 
-/// `N` points of a quarter of an ellipse, from the angle `start` in quarters of a turn (`0` is the right, `1` the bottom).
-fn quarter<const N: usize>(center: Vec2, radius: Vec2, start: float) -> [Vec2; N] {
-    std::array::from_fn(|i| center + ((start + i as float / (N - 1) as float) / 4.).turn().to_vec2(1.) * radius)
-}
-
-/// `N` points around two circles and what is between them (their convex hull): a grip, thinner at its end.
-fn capsule<const N: usize>(from: Vec2, from_radius: float, to: Vec2, to_radius: float) -> [Vec2; N] {
-    let along = to - from;
-    let direction = along.y.atan2(along.x);
-    // Where the sides touch the circles.
-    let side = ((from_radius - to_radius) / along.length()).acos();
-    let half = N / 2;
-    std::array::from_fn(|i| {
-        let (center, radius, start, end) = if i < half { (to, to_radius, -side, side) } else { (from, from_radius, side, std::f64::consts::TAU as float - side) };
-        let angle = direction + start + (end - start) * (i % half) as float / (half - 1) as float;
-        center + vec2(angle.cos(), angle.sin()) * radius
-    })
+/// `N` points of an arc of an ellipse, from the angle `start` to `end` in turns (`0` is the right, `0.25` the bottom).
+fn arc<const N: usize>(center: Vec2, radius: Vec2, start: float, end: float) -> [Vec2; N] {
+    std::array::from_fn(|i| center + (start + (end - start) * i as float / (N - 1) as float).turn().to_vec2(1.) * radius)
 }
 
 /// A drawing of a device ([`UiGamepad`], [`UiMouse`]), in its widths from its top left corner, `y` going down.
@@ -457,28 +443,28 @@ impl<D: UiDrawer> Drawable<D> for UiGamepad<'_> {
         let (id, rect) = (alloc.id, alloc.rect);
         let y_up = ui.ui_current().y_up;
         // In the middle, the labels on its sides.
-        let frame = DeviceFrame::new(rect, 0.68, rect.size.x * if self.labels.is_empty() { 1. } else { 0.6 }, y_up);
-        let (dpad, face) = (vec2(0.37, 0.405), vec2(0.78, 0.3));
-        let (trigger, bumper, stick, menu, round) = (vec2(0.09, 0.026), vec2(0.13, 0.026), Vec2::splat(0.058), vec2(0.025, 0.011), Vec2::splat(0.037));
+        let frame = DeviceFrame::new(rect, 0.625, rect.size.x * if self.labels.is_empty() { 1. } else { 0.6 }, y_up);
+        let (dpad, face) = (vec2(0.37, 0.388), vec2(0.78, 0.28));
+        let (trigger, bumper, stick, menu, round) = (vec2(0.08, 0.026), vec2(0.115, 0.024), Vec2::splat(0.055), vec2(0.025, 0.011), Vec2::splat(0.036));
         // Each button: its center, its half size, and how high the line to its label leaves the pad: not through another button.
         let buttons: [(GamepadButton, Vec2, Vec2, float); 17] = [
-            (GamepadButton::LeftTrigger2, vec2(0.23, 0.04), trigger, 0.04),
-            (GamepadButton::RightTrigger2, vec2(0.77, 0.04), trigger, 0.04),
-            (GamepadButton::LeftTrigger, vec2(0.23, 0.098), bumper, 0.098),
-            (GamepadButton::RightTrigger, vec2(0.77, 0.098), bumper, 0.098),
-            (GamepadButton::Mode, vec2(0.5, 0.195), Vec2::splat(0.025), 0.15),
-            (GamepadButton::Select, vec2(0.43, 0.27), menu, 0.2),
-            (GamepadButton::Start, vec2(0.57, 0.27), menu, 0.155),
-            (GamepadButton::LeftThumb, vec2(0.21, 0.285), stick, 0.285),
-            (GamepadButton::RightThumb, vec2(0.63, 0.42), stick, 0.49),
-            (GamepadButton::DPadUp, dpad - vec2(0., 0.053), vec2(0.027, 0.029), 0.36),
-            (GamepadButton::DPadLeft, dpad - vec2(0.053, 0.), vec2(0.029, 0.027), 0.41),
-            (GamepadButton::DPadDown, dpad + vec2(0., 0.053), vec2(0.027, 0.029), 0.46),
-            (GamepadButton::DPadRight, dpad + vec2(0.053, 0.), vec2(0.029, 0.027), 0.51),
-            (GamepadButton::North, face - vec2(0., 0.068), round, 0.232),
-            (GamepadButton::East, face + vec2(0.068, 0.), round, 0.3),
-            (GamepadButton::South, face + vec2(0., 0.068), round, 0.368),
-            (GamepadButton::West, face - vec2(0.068, 0.), round, 0.43),
+            (GamepadButton::LeftTrigger2, vec2(0.225, 0.038), trigger, 0.038),
+            (GamepadButton::RightTrigger2, vec2(0.775, 0.038), trigger, 0.038),
+            (GamepadButton::LeftTrigger, vec2(0.235, 0.095), bumper, 0.095),
+            (GamepadButton::RightTrigger, vec2(0.765, 0.095), bumper, 0.095),
+            (GamepadButton::Mode, vec2(0.5, 0.185), Vec2::splat(0.023), 0.145),
+            (GamepadButton::Select, vec2(0.43, 0.255), menu, 0.19),
+            (GamepadButton::Start, vec2(0.57, 0.255), menu, 0.15),
+            (GamepadButton::LeftThumb, vec2(0.2, 0.265), stick, 0.265),
+            (GamepadButton::RightThumb, vec2(0.63, 0.385), stick, 0.46),
+            (GamepadButton::DPadUp, dpad - vec2(0., 0.05), vec2(0.025, 0.027), 0.337),
+            (GamepadButton::DPadLeft, dpad - vec2(0.05, 0.), vec2(0.027, 0.025), 0.3805),
+            (GamepadButton::DPadDown, dpad + vec2(0., 0.05), vec2(0.025, 0.027), 0.424),
+            (GamepadButton::DPadRight, dpad + vec2(0.05, 0.), vec2(0.027, 0.025), 0.4675),
+            (GamepadButton::North, face - vec2(0., 0.064), round, 0.216),
+            (GamepadButton::East, face + vec2(0.064, 0.), round, 0.28),
+            (GamepadButton::South, face + vec2(0., 0.064), round, 0.344),
+            (GamepadButton::West, face - vec2(0.064, 0.), round, 0.404),
         ];
         let mut clicked = None;
         let mut looks = [UiLook::default(); 17];
@@ -497,24 +483,42 @@ impl<D: UiDrawer> Drawable<D> for UiGamepad<'_> {
             let mut clip = ui.ui_clip(alloc.clip);
             let color = |style: &UiStyle, look: &UiLook, base: Color| if look.active { style.color.accent } else { base.lerp(style.color.text, 0.2 * look.hover) };
             clip.ui_paint(|_, ui, style| {
-                let unit = frame.body.size.x;
                 let base = device_color(style);
-                // Between the parts: they look cut.
-                let (gap, cut) = (0.007, style.color.background);
-                // The triggers, then the bumpers over them, then the body: each one goes on behind the next one.
-                for i in 0..4 {
-                    let (_, center, radius, _) = buttons[i];
-                    let (center, radius) = (center + vec2(0., 0.03), radius + vec2(0., 0.03));
-                    DrawWith::new(cut, RoundedRect::new(frame.shape(center, radius + Vec2::splat(gap)), (0.035 + gap) * unit)).draw_in(ui);
-                    DrawWith::new(color(style, &looks[i], base.lerp(style.color.background, 0.3)), RoundedRect::new(frame.shape(center, radius), 0.035 * unit)).draw_in(ui);
+                // The triggers, flat at the bottom, and the bumpers, which go on behind the body.
+                for (i, (_, center, radius, _)) in buttons.into_iter().enumerate().take(4) {
+                    let (min, max) = (center - radius, center + radius + vec2(0., if i < 2 { 0. } else { 0.03 }));
+                    let corner = 0.035;
+                    let mut shape = [max; 18];
+                    shape[..8].copy_from_slice(&arc::<8>(min + Vec2::splat(corner), Vec2::splat(corner), 0.5, 0.75));
+                    shape[8..16].copy_from_slice(&arc::<8>(vec2(max.x - corner, min.y + corner), Vec2::splat(corner), 0.75, 1.));
+                    shape[17].x = min.x;
+                    ui.fill_polygon(&shape.map(|p| frame.at(p)), color(style, &looks[i], base.lerp(style.color.background, 0.3)));
                 }
-                // The two grips, and what is between them.
-                for (grow, color) in [(gap, cut), (0., base)] {
-                    let grip = capsule::<64>(vec2(0.21, 0.305), 0.18 + grow, vec2(0.11, 0.585), 0.09 + grow);
-                    ui.fill_polygon(&grip.map(|p| frame.at(p)), color);
-                    ui.fill_polygon(&grip.map(|p| frame.at(vec2(1. - p.x, p.y))), color);
-                    DrawWith::new(color, frame.shape(vec2(0.5, 0.3275), vec2(0.29, 0.2025 + grow))).draw_in(ui);
-                }
+                // The outline of a side: around the shoulder, then straight to the end of the grip, and around it. The body is what
+                // is above `split`, and the grips are below.
+                let (shoulder, shoulder_radius, end, end_radius, split) = (vec2(0.185, 0.28), 0.155, vec2(0.1, 0.55), 0.072, 0.488);
+                let along: Vec2 = end - shoulder;
+                let tau = std::f32::consts::TAU as float;
+                // Where the straight parts touch the two circles.
+                let (direction, side) = (along.y.atan2(along.x) / tau, ((shoulder_radius - end_radius) / along.length()).acos() / tau);
+                let at_split = |angle: float| {
+                    let normal = angle.turn().to_vec2(1.);
+                    let (from, to) = (shoulder + normal * shoulder_radius, end + normal * end_radius);
+                    vec2(from.x + (to.x - from.x) * (split - from.y) / (to.y - from.y), split)
+                };
+                let (outside, inside) = (direction + side, direction - side);
+                let mirror = |p: Vec2| vec2(1. - p.x, p.y);
+                let mut left = [at_split(outside); 17];
+                left[..16].copy_from_slice(&arc::<16>(shoulder, Vec2::splat(shoulder_radius), 0.75, outside));
+                let body: [Vec2; 34] = std::array::from_fn(|i| frame.at(if i < 17 { left[i] } else { mirror(left[33 - i]) }));
+                let mut grip = [at_split(outside); 18];
+                grip[1..17].copy_from_slice(&arc::<16>(end, Vec2::splat(end_radius), outside, inside));
+                grip[17] = at_split(inside);
+                // A gap between the bumpers and the body.
+                ui.stroke_path(&body, true, 0.007 * frame.body.size.x, 1., style.color.background);
+                ui.fill_polygon(&body, base);
+                ui.fill_polygon(&grip.map(|p| frame.at(p)), base);
+                ui.fill_polygon(&grip.map(|p| frame.at(mirror(p))), base);
             });
             // Over the body, under the buttons.
             let label_of = |button| self.labels.iter().find(|(b, _)| *b == button).map(|(_, label)| *label);
@@ -525,7 +529,7 @@ impl<D: UiDrawer> Drawable<D> for UiGamepad<'_> {
             }));
             clip.ui_paint(|_, ui, style| {
                 // The middle of the d-pad.
-                for radius in [vec2(0.035, 0.027), vec2(0.027, 0.035)] {
+                for radius in [vec2(0.033, 0.025), vec2(0.025, 0.033)] {
                     DrawWith::new(style.color.background, frame.shape(dpad, radius)).draw_in(ui);
                 }
                 for ((button, center, radius, _), look) in buttons.into_iter().zip(&looks) {
@@ -554,7 +558,7 @@ impl<D: UiDrawer> Drawable<D> for UiGamepad<'_> {
                 }
                 if let Some(battery) = self.battery {
                     let level = battery.clamp(0., 1.);
-                    let (center, radius) = (vec2(0.5, 0.35), vec2(0.035, 0.01));
+                    let (center, radius) = (vec2(0.5, 0.33), vec2(0.035, 0.01));
                     let color = if level < 0.2 { Color::rgba(0.85, 0.25, 0.2, 1.) } else { style.color.accent };
                     DrawWith::new(style.color.background, frame.shape(center, radius)).draw_in(ui);
                     DrawWith::new(color, frame.shape(center - vec2(radius.x * (1. - level), 0.), vec2(radius.x * level, radius.y))).draw_in(ui);
@@ -609,15 +613,15 @@ impl<D: UiDrawer> Drawable<D> for UiMouse<'_> {
         let y_up = ui.ui_current().y_up;
         let frame = DeviceFrame::new(rect, 1.6, float::INFINITY, y_up);
         // Half of the gap between the parts, and where the buttons end.
-        let (gap, split) = (0.02, 0.68);
-        let (button, side, wheel) = (vec2(0.25 - gap / 2., split / 2.), vec2(0.04, 0.1), vec2(0.055, 0.14));
+        let (gap, split) = (0.02, 0.72);
+        let (button, side, wheel) = (vec2(0.25 - gap / 2., split / 2.), vec2(0.055, 0.12), vec2(0.08, 0.18));
         // Each button: its center, its half size, where the line to its label starts.
         let parts = [
             (MouseButton::Left, vec2(button.x, button.y), button, vec2(0.02, 0.4)),
-            (MouseButton::Forward, vec2(0.09, 0.87), side, vec2(0.09, 0.87)),
-            (MouseButton::Back, vec2(0.09, 1.1), side, vec2(0.09, 1.1)),
+            (MouseButton::Forward, vec2(0.1, 0.905), side, vec2(0.1, 0.905)),
+            (MouseButton::Back, vec2(0.1, 1.17), side, vec2(0.1, 1.17)),
             (MouseButton::Right, vec2(1. - button.x, button.y), button, vec2(0.9, 0.22)),
-            (MouseButton::Middle, vec2(0.5, 0.42), wheel, vec2(0.54, 0.42)),
+            (MouseButton::Middle, vec2(0.5, 0.42), wheel, vec2(0.56, 0.42)),
         ];
         let mut clicked = None;
         let mut looks = [UiLook::default(); 5];
@@ -639,14 +643,14 @@ impl<D: UiDrawer> Drawable<D> for UiMouse<'_> {
                 let base = device_color(style);
                 // The two buttons, round on their outer corner, and the rest of the body, round at the bottom.
                 let mut shape = [Vec2::ZERO; 19];
-                shape[..16].copy_from_slice(&quarter::<16>(vec2(0.5 - gap, 0.5), vec2(0.5 - gap, 0.5), 2.));
+                shape[..16].copy_from_slice(&arc::<16>(vec2(0.5 - gap, 0.5), vec2(0.5 - gap, 0.5), 0.5, 0.75));
                 shape[16..].copy_from_slice(&[vec2(0.5 - gap, split), vec2(0., split), vec2(0., 0.5)]);
                 ui.fill_polygon(&shape.map(|p| frame.at(p)), color(style, &looks[0], base));
                 ui.fill_polygon(&shape.map(|p| frame.at(vec2(1. - p.x, p.y))), color(style, &looks[3], base));
                 let mut shape = [Vec2::ZERO; 34];
                 shape[..2].copy_from_slice(&[vec2(0., split + gap * 2.), vec2(1., split + gap * 2.)]);
-                shape[2..18].copy_from_slice(&quarter::<16>(vec2(0.5, 1.1), Vec2::splat(0.5), 0.));
-                shape[18..].copy_from_slice(&quarter::<16>(vec2(0.5, 1.1), Vec2::splat(0.5), 1.));
+                shape[2..18].copy_from_slice(&arc::<16>(vec2(0.5, 1.1), Vec2::splat(0.5), 0., 0.25));
+                shape[18..].copy_from_slice(&arc::<16>(vec2(0.5, 1.1), Vec2::splat(0.5), 0.25, 0.5));
                 ui.fill_polygon(&shape.map(|p| frame.at(p)), base);
             });
             // Over the body, under the wheel and the buttons on the side.
