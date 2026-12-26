@@ -1,4 +1,5 @@
-//! A keyboard in `hexga_ui`, with what its keys do. The key clicked is written.
+//! A keyboard in `hexga_ui`, with what its keys do. The key clicked is written. Its letters (QWERTY, AZERTY, QWERTZ) and its
+//! numeric keypad can be changed.
 //!
 //! Run with `cargo run -p hexga_ui --example input_keyboard`
 use hexga_engine::prelude::*;
@@ -26,6 +27,9 @@ async fn main() {
         (KeyCode::Space, "Jump"),
         (KeyCode::Up, "Look up"),
         (KeyCode::Down, "Look down"),
+        // Only shown with the numeric keypad.
+        (KeyCode::Numpad5, "Center the view"),
+        (KeyCode::NumpadAdd, "Zoom"),
     ];
     let keyboard = UiTutoKeyboard::new().with_labels(&labels);
     // Another look: only the names of the keys with a label.
@@ -35,6 +39,8 @@ async fn main() {
             key.label = UiTutoLabel::new(UiTutoText::new(text).with_color(Color::rgba(1., 0.75, 0.2, 1.))).with_line(UiTutoLine::new().with_dashed(true));
         }
     }
+    let layouts = [(UiKeyboardLayout::System, "System"), (UiKeyboardLayout::Qwerty, "QWERTY"), (UiKeyboardLayout::Azerty, "AZERTY"), (UiKeyboardLayout::Qwertz, "QWERTZ")];
+    let (mut layout, mut numpad) = (UiKeyboardLayout::System, false);
     let mut clicked = None;
 
     loop {
@@ -46,7 +52,12 @@ async fn main() {
         let pressed: &[KeyCode] = if (ui.ui_time() * 1.5).fract() < 0.5 { &[KeyCode::W, KeyCode::Space] } else { &[] };
         let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         panel.ui_title("Keyboard");
-        clicked = panel.ui_add(keyboard.with_pressed(pressed).with_size(UiVec::new(UiFloat::ZERO, m(0.53)))).value.or(clicked);
+        {
+            let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, m(0.06)), UiSeparatorAxis::X);
+            row.ui_checkbox(&mut numpad, "Numeric keypad");
+            row.ui_radios(&mut layout, &layouts, UiChoiceLook::Button);
+        }
+        clicked = panel.ui_add(keyboard.with_layout(layout).with_numpad(numpad).with_pressed(pressed).with_size(UiVec::new(UiFloat::ZERO, m(0.47)))).value.or(clicked);
         match clicked {
             Some(code) => panel.ui_text(ui_format!("Clicked: {code:?}")),
             None => panel.ui_text("Click a key"),

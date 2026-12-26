@@ -364,11 +364,13 @@ impl DeviceFrame {
         let part = self.shape(center, radius);
         UiAlloc { id: alloc.id.child(i as u32), outer: part, rect: part, clip: ui.ui_clip_of(part, alloc.clip), align: None }
     }
-    /// The part clicked, and the look of each one. `parts`: its center, its half size, and if it is shown pressed.
-    fn interact<D: UiDrawer, const N: usize>(&self, ui: &mut D, alloc: &UiAlloc, parts: [(Vec2, Vec2, bool); N]) -> (Option<usize>, [UiLook; N]) {
+    /// The part clicked, and the look of each one. `parts`: its center, its half size, and if it is shown pressed. `None`: not on
+    /// this device.
+    fn interact<D: UiDrawer, const N: usize>(&self, ui: &mut D, alloc: &UiAlloc, parts: [impl Into<Option<(Vec2, Vec2, bool)>>; N]) -> (Option<usize>, [UiLook; N]) {
         let mut clicked = None;
         let mut looks = [UiLook::default(); N];
-        for (i, (center, radius, pressed)) in parts.into_iter().enumerate() {
+        for (i, part) in parts.into_iter().enumerate() {
+            let Some((center, radius, pressed)) = part.into() else { continue };
             let part = self.part(ui, alloc, i, center, radius);
             let interaction = ui.ui_interact(&part, UiSense::BLOCK);
             if interaction.is_clicked() {

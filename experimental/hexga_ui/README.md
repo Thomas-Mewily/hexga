@@ -52,7 +52,7 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
     `ui_toast`, `ui_dim` (before a modal window), drag and drop (`ui_drag`, `ui_drop`).
   - Display: `UiPlot` (a line, bars, a sparkline), `UiRepartition` (a pie, a donut, a bar of parts), `UiTable` (sorted,
     resized columns), `ui_badge`, `UiInputIcon` (a key, a button of the mouse or of a gamepad, a prompt for the device used
-    last), `UiTutoGamepad`, `UiTutoKeyboard` and `UiTutoMouse` (what each button does), and their parts (`UiTutoButton`, `UiTutoDpad`, `UiTutoStick`,
+    last), `UiTutoGamepad`, `UiTutoKeyboard` (QWERTY, AZERTY or QWERTZ, with or without the numeric keypad) and `UiTutoMouse` (what each button does), and their parts (`UiTutoButton`, `UiTutoDpad`, `UiTutoStick`,
     `UiTutoLabel`), `UiBatterie`.
   - Games and tools: `UiRadialMenu`, `UiDialogueBox`, `ui_floating_text`, `UiInspect` (an inspector made from the types),
     `UiConsole`, `ui_viewport` (a camera), `UiCurveEditor`, `UiGradientEditor`, `UiNodeGraph`, `UiTimeline`, `UiFileDialog`
