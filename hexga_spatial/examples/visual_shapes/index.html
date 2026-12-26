@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visual_shapes · hexga_spatial · Hexga</title>
+<meta name="description" content="The distance between the Shapes: 3 points, 3 rectangles, 3 ellipses (circles at first) and 3 lines (a segment, a ray and a line, with a thickness that can differ at its two ends), of 3 different sizes.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="visual_shapes · hexga_spatial · Hexga">
+<meta property="og:description" content="The distance between the Shapes: 3 points, 3 rectangles, 3 ellipses (circles at first) and 3 lines (a segment, a ray and a line, with a thickness that can differ at its two ends), of 3 different sizes.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_shapes/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_shapes/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_shapes/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_shapes/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_spatial/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_spatial</a><span>/</span><select id="example-select" aria-label="Example"><option value="grid">grid</option><option value="infinite_grid">infinite_grid</option><option value="spatial">spatial</option><option value="visual_int_float">visual_int_float</option><option value="visual_layers">visual_layers</option><option value="visual_no_overlap">visual_no_overlap</option><option value="visual_platformer">visual_platformer</option><option value="visual_shapes" selected>visual_shapes</option><option value="visual_spatial">visual_spatial</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/visual_shapes.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="visual_platformer" aria-label="Go to the previous example: visual_platformer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: visual_platformer</span></button><button class="button reveal nav-example" id="next-example" data-example="visual_spatial" aria-label="Go to the next example: visual_spatial"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: visual_spatial</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>The distance between the [<code>Shapes</code>]: 3 points, 3 rectangles, 3 ellipses (circles at first) and 3 lines (a
+segment, a ray and a line, with a thickness that can differ at its two ends), of 3 different sizes.</p>
+<ul>
+<li>Left click on a shape: selects it, and shows its bounding box (magenta). Drag it to move it.</li>
+<li>Drag a handle (the white squares) of the selected shape to edit it: the corners of a rectangle, the two radii of
+an ellipse, the two ends of a line. The round handle of an ellipse scales it, keeping its shape (a circle stays
+a circle).</li>
+<li>Scroll over the selected rectangle or ellipse: scales it around its center. Scroll over an end of the selected
+line: changes its thickness at this end. Scroll elsewhere: zooms.</li>
+<li>Tab: changes the kind of the selected line: segment, ray, line.</li>
+<li>Middle click on a line: changes its kind (segment, ray, line). On one of its ends: toggles this end between
+included and unbounded (a hollow handle), the kind follows.</li>
+<li>Left mouse button held on the background: drags the view. A click on the background, Right click or Escape:
+deselects.</li>
+<li>R: resets the scene.</li>
+</ul>
+<p>The shortest segment from the selected shape to every other shape is drawn, the nearest one in yellow. The shapes
+overlapping it are tinted red. The window title shows the nearest shape and its distance.</p>
+<p><code>cargo run -p hexga_spatial --example visual_shapes</code></p>
+</div><div class="command"><code>cargo run -p hexga_spatial --example visual_shapes</code><button class="button small" data-copy="cargo run -p hexga_spatial --example visual_shapes">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/visual_shapes.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! The distance between the [`Shapes`]: 3 points, 3 rectangles, 3 ellipses (circles at first) and 3 lines (a
+//! segment, a ray and a line, with a thickness that can differ at its two ends), of 3 different sizes.
+//!
+//! - Left click on a shape: selects it, and shows its bounding box (magenta). Drag it to move it.
+//! - Drag a handle (the white squares) of the selected shape to edit it: the corners of a rectangle, the two radii of
+//!   an ellipse, the two ends of a line. The round handle of an ellipse scales it, keeping its shape (a circle stays
+//!   a circle).
+//! - Scroll over the selected rectangle or ellipse: scales it around its center. Scroll over an end of the selected
+//!   line: changes its thickness at this end. Scroll elsewhere: zooms.
+//! - Tab: changes the kind of the selected line: segment, ray, line.
+//! - Middle click on a line: changes its kind (segment, ray, line). On one of its ends: toggles this end between
+//!   included and unbounded (a hollow handle), the kind follows.
+//! - Left mouse button held on the background: drags the view. A click on the background, Right click or Escape:
+//!   deselects.
+//! - R: resets the scene.
+//!
+//! The shortest segment from the selected shape to every other shape is drawn, the nearest one in yellow. The shapes
+//! overlapping it are tinted red. The window title shows the nearest shape and its distance.
+//!
+//! `cargo run -p hexga_spatial --example visual_shapes`
+use hexga_engine::prelude::*;
+use hexga_math::collision::Shapes;
+
+/// A drag shorter than this, in pixels, is a click.
+const CLICK_DISTANCE: float = 4.;
+/// The distance to grab a shape or a handle, in pixels.
+const GRAB_DISTANCE: float = 8.;
+/// The half size of a handle, in pixels.
+const HANDLE_SIZE: float = 4.;
+/// The thickness of an outline or of a distance segment, in pixels.
+const LINE_PIXELS: float = 2.;
+/// The scale of a rectangle or an ellipse per scroll step.
+const SCALE_STEP: float = 1.1;
+/// The thickness added to an end of a line per scroll step.
+const THICKNESS_STEP: float = 0.1;
+/// The smallest size of a rectangle and radius of an ellipse.
+const MIN_SIZE: float = 0.1;
+/// The number of sides of a drawn circle or ellipse.
+const ROUND_SEGMENTS: usize = 48;
+
+type Shape = Shapes&lt;float, 2&gt;;
+
+struct Object {
+    shape: Shape,
+    /// The number of the shape among the shapes of the same kind, from 1.
+    number: usize,
+}
+
+impl Object {
+    fn name(&amp;self) -&gt; String {
+        let kind = match &amp;self.shape {
+            Shapes::Point(_) =&gt; &quot;Point&quot;,
+            Shapes::Rect(_) =&gt; &quot;Rect&quot;,
+            Shapes::Ellipse(e) if e.radius.x == e.radius.y =&gt; &quot;Circle&quot;,
+            Shapes::Ellipse(_) =&gt; &quot;Ellipse&quot;,
+            Shapes::Linear(line) =&gt; line_kind_name(&amp;line.value),
+        };
+        format!(&quot;{kind} {}&quot;, self.number)
+    }
+
+    fn color(&amp;self) -&gt; Color {
+        match &amp;self.shape {
+            Shapes::Point(_) =&gt; Color::rgb(0.9, 0.9, 0.9),
+            Shapes::Rect(_) =&gt; Color::rgb(0.25, 0.5, 0.95),
+            Shapes::Ellipse(_) =&gt; Color::rgb(0.3, 0.8, 0.4),
+            Shapes::Linear(_) =&gt; Color::rgb(0.95, 0.6, 0.2),
+        }
+    }
+}
+
+fn segment(from: Vec2, to: Vec2, radius: [float; 2]) -&gt; Shape {
+    Shapes::Linear(Tickness { value: LineRange::Segment(Segment::new(from, to)), radius })
+}
+
+/// The scene: 3 shapes of each kind, small, medium and big.
+fn scene() -&gt; Vec&lt;Object&gt; {
+    let shapes = [
+        Shapes::Point(vec2(2., 20.)),
+        Shapes::Point(vec2(5., 21.)),
+        Shapes::Point(vec2(8., 19.5)),
+        Shapes::Rect(rect2(14., 19., 1., 1.)),
+        Shapes::Rect(rect2(18., 18., 3., 2.)),
+        Shapes::Rect(rect2(25., 16., 6., 4.)),
+        Shapes::Ellipse(Ellipse::new(vec2(3., 12.), Vec2::splat(0.5))),
+        Shapes::Ellipse(Ellipse::new(vec2(8.5, 12.), Vec2::splat(1.5))),
+        Shapes::Ellipse(Ellipse::new(vec2(17., 11.), Vec2::splat(3.))),
+        segment(vec2(2., 4.), vec2(6., 6.), [0.1, 0.1]),
+        segment(vec2(10., 3.), vec2(16., 6.), [0.3, 0.6]),
+        segment(vec2(22., 3.), vec2(32., 8.), [1., 0.4]),
+    ];
+    shapes
+        .into_iter()
+        .enumerate()
+        .map(|(i, shape)| Object { shape, number: i % 3 + 1 })
+        .collect()
+}
+
+// ---------- Lines ----------
+
+fn line_kind_name(line: &amp;LineRange&lt;float, 2&gt;) -&gt; &amp;&#39;static str {
+    if line.is_segment() {
+        &quot;Segment&quot;
+    } else if line.is_ray() {
+        &quot;Ray&quot;
+    } else {
+        &quot;Line&quot;
+    }
+}
+
+/// Segment, then ray, then line, then segment again, keeping both points.
+fn cycle_line_kind(line: &amp;mut LineRange&lt;float, 2&gt;) {
+    if line.is_segment() {
+        line.to_ray();
+    } else if line.is_ray() {
+        line.to_line();
+    } else {
+        line.to_segment();
+    }
+}
+
+/// The positions of the two bounds: the start and the end, or two points the line goes through.
+fn line_ends(line: &amp;LineRange&lt;float, 2&gt;) -&gt; [Vec2; 2] {
+    line.bounds().map(|b| b.pos())
+}
+
+/// Toggles a bound (`0` the start, `1` the end) between included and unbounded: the kind follows. A ray always
+/// starts at its included bound: making only the end included swaps the two ends, with their thickness.
+fn toggle_bound(line: &amp;mut TickLineRange&lt;float, 2&gt;, end: usize) {
+    let mut bounds = line.bounds();
+    bounds[end].toggle();
+    line.set_bounds(bounds[0], bounds[1]);
+}
+
+/// The end of the line (`0` the start, `1` the end) at `pos`: within `grab` or its thickness, the nearest.
+fn line_end_at(line: &amp;TickLineRange&lt;float, 2&gt;, pos: Vec2, grab: float) -&gt; Option&lt;usize&gt; {
+    line_ends(&amp;line.value)
+        .into_iter()
+        .enumerate()
+        .map(|(end, end_pos)| (end, (end_pos - pos).length()))
+        .filter(|&amp;(end, distance)| distance &lt;= grab.max(line.radius[end]))
+        .min_by(|a, b| a.1.total_cmp(&amp;b.1))
+        .map(|(end, _)| end)
+}
+
+/// The `t` range of the line seen, where its thickness is not negative: `from` at `0`, `to` at `1`.
+/// `far` is a `t` far enough to leave the view. `None` when nothing is left.
+fn line_range(line: &amp;TickLineRange&lt;float, 2&gt;, far: float) -&gt; Option&lt;(float, float)&gt; {
+    let [start, end] = line.bounds();
+    let mut lo = if start.is_included() { 0. } else { -far };
+    let mut hi = if end.is_included() { 1. } else { far };
+    // The thickness changes linearly along the line: `r0 + (r1 - r0) * t`.
+    let [r0, r1] = line.radius;
+    if r0 != r1 {
+        let zero = r0 / (r0 - r1);
+        if r1 &gt; r0 {
+            lo = lo.max(zero);
+        } else {
+            hi = hi.min(zero);
+        }
+    } else if r0 &lt; 0. {
+        return None;
+    }
+    (lo &lt;= hi).then_some((lo, hi))
+}
+
+// ---------- Geometry helpers ----------
+
+/// A point inside the shape.
+fn inside_point(shape: &amp;Shape) -&gt; Vec2 {
+    match shape {
+        Shapes::Point(p) =&gt; *p,
+        Shapes::Rect(r) =&gt; r.pos + r.size / 2.,
+        Shapes::Ellipse(e) =&gt; e.value,
+        Shapes::Linear(l) =&gt; line_ends(&amp;l.value)[0],
+    }
+}
+
+fn translate(shape: &amp;mut Shape, delta: Vec2) {
+    match shape {
+        Shapes::Point(p) =&gt; *p += delta,
+        Shapes::Rect(r) =&gt; r.pos += delta,
+        Shapes::Ellipse(e) =&gt; e.value += delta,
+        Shapes::Linear(l) =&gt; {
+            let [start, end] = l.bounds();
+            l.set_bounds(start.with_pos(start.pos() + delta), end.with_pos(end.pos() + delta));
+        }
+    }
+}
+
+/// The closest point of the shape to `point` (`point` itself when inside).
+fn closest_point(shape: &amp;Shape, point: Vec2) -&gt; Vec2 {
+    point - shape.direction_to(&amp;point)
+}
+
+/// The shortest segment from `a` to `b`: the closest point of `a` to `b`, and of `b` to `a`.
+///
+/// Found by projecting back and forth from one shape to the other, which converges for convex shapes.
+fn shortest_segment(a: &amp;Shape, b: &amp;Shape) -&gt; (Vec2, Vec2) {
+    let mut on_a = closest_point(a, inside_point(b));
+    let mut on_b = closest_point(b, on_a);
+    for _ in 0..64 {
+        on_a = closest_point(a, on_b);
+        on_b = closest_point(b, on_a);
+    }
+    (on_a, on_b)
+}
+
+// ---------- Handles ----------
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Handle {
+    /// A corner of a rectangle: bottom left, bottom right, top right, top left.
+    Corner(usize),
+    /// The radius of an ellipse on an axis.
+    Radius(usize),
+    /// An end of a line: `0` for `from`, `1` for `to`.
+    End(usize),
+    /// Scales an ellipse on both axes, keeping its shape: a circle stays a circle. On the ellipse, at 45 degrees.
+    Scale,
+}
+
+/// Where the [`Handle::Scale`] of an ellipse is, from its center, divided by its radius: at 45 degrees.
+fn scale_direction() -&gt; Vec2 {
+    Vec2::splat(0.5f32.sqrt() as float)
+}
+
+/// Scales a rectangle or an ellipse around its center, by `factor` on both axes, keeping its shape. Never smaller
+/// than [`MIN_SIZE`].
+fn scale(shape: &amp;mut Shape, factor: float) {
+    match shape {
+        Shapes::Rect(r) =&gt; {
+            let factor = factor.max(MIN_SIZE / r.size.x.min(r.size.y));
+            let center = r.pos + r.size / 2.;
+            r.size = r.size * factor;
+            r.pos = center - r.size / 2.;
+        }
+        Shapes::Ellipse(e) =&gt; {
+            let factor = factor.max(MIN_SIZE / e.radius.x.min(e.radius.y));
+            e.radius = e.radius * factor;
+        }
+        _ =&gt; {}
+    }
+}
+
+fn corners(rect: &amp;Rect2) -&gt; [Vec2; 4] {
+    let (min, max) = (rect.pos, rect.pos + rect.size);
+    [min, vec2(max.x, min.y), max, vec2(min.x, max.y)]
+}
+
+/// The handles of a shape, with their position.
+fn handles(shape: &amp;Shape) -&gt; Vec&lt;(Handle, Vec2)&gt; {
+    match shape {
+        Shapes::Point(_) =&gt; Vec::new(),
+        Shapes::Rect(r) =&gt; corners(r).into_iter().enumerate().map(|(i, pos)| (Handle::Corner(i), pos)).collect(),
+        Shapes::Ellipse(e) =&gt; vec![
+            (Handle::Radius(0), e.value + vec2(e.radius.x, 0.)),
+            (Handle::Radius(1), e.value + vec2(0., e.radius.y)),
+            (Handle::Scale, e.value + e.radius * scale_direction()),
+        ],
+        Shapes::Linear(l) =&gt; line_ends(&amp;l.value).into_iter().enumerate().map(|(i, pos)| (Handle::End(i), pos)).collect(),
+    }
+}
+
+/// Moves the handle of the shape to `pos`.
+fn drag_handle(shape: &amp;mut Shape, handle: Handle, pos: Vec2) {
+    if let (Shapes::Ellipse(e), Handle::Scale) = (&amp;*shape, handle) {
+        // The handle follows the cursor: scaled by the ratio of their distances to the center.
+        let factor = (pos - e.value).length() / (e.radius * scale_direction()).length();
+        scale(shape, factor);
+        return;
+    }
+    match (shape, handle) {
+        (Shapes::Rect(r), Handle::Corner(i)) =&gt; {
+            // The opposite corner stays.
+            let opposite = corners(r)[(i + 2) % 4];
+            let (min, max) = (pos.min(opposite), pos.max(opposite));
+            *r = Rect2::new(min, (max - min).max(Vec2::splat(MIN_SIZE)));
+        }
+        (Shapes::Ellipse(e), Handle::Radius(axis)) =&gt; {
+            e.radius[axis] = (pos[axis] - e.value[axis]).abs().max(MIN_SIZE);
+        }
+        (Shapes::Linear(l), Handle::End(i)) =&gt; {
+            let mut bounds = l.bounds();
+            bounds[i].set_pos(pos);
+            // A line needs two different points.
+            if bounds[0].pos() != bounds[1].pos() {
+                l.set_bounds(bounds[0], bounds[1]);
+            }
+        }
+        _ =&gt; {}
+    }
+}
+
+// ---------- Camera and drawing ----------
+
+/// The part of a line drawn: its two ends, with their thickness, and whether it ends on both sides (else it is cut
+/// out of the view).
+struct LineSpan {
+    ends: ((Vec2, float), (Vec2, float)),
+    bounded: bool,
+}
+
+/// A filled convex polygon, in normalized device coordinates.
+struct DrawConvex {
+    points: Vec&lt;Vec2&gt;,
+    color: Color,
+}
+
+impl&lt;D: GraphicsDrawer&gt; Drawable&lt;D&gt; for DrawConvex {
+    type Output = ();
+    fn draw_in(&amp;self, drawer: &amp;mut D) {
+        if self.points.len() &lt; 3 {
+            return;
+        }
+        let vertices: Vec&lt;Vertex&gt; = self.points.iter().map(|p| Vertex::new().with_position(vec3(p.x, p.y, 0.)).with_color(self.color)).collect();
+        // A triangle fan.
+        let indices: Vec&lt;VertexIndex&gt; = (1..self.points.len() - 1).flat_map(|i| [0, i as VertexIndex, (i + 1) as VertexIndex]).collect();
+        drawer.with_texture(None, |r| r.geometry_indexed(&amp;vertices, &amp;indices));
+    }
+}
+
+/// What part of the world is seen: drag the background to move, scroll to zoom.
+struct Camera {
+    /// The world position at the center of the window.
+    center: Vec2,
+    /// The world height seen.
+    height: float,
+    /// The size of the window, in pixels.
+    window: Vec2,
+}
+
+impl Camera {
+    fn half(&amp;self) -&gt; Vec2 {
+        let aspect = self.window.x / self.window.y;
+        vec2(self.height * aspect, self.height) / 2.
+    }
+
+    /// The world rectangle seen in the window.
+    fn visible(&amp;self) -&gt; Rect2 {
+        let half = self.half();
+        Rect2::new(self.center - half, half * 2.)
+    }
+
+    /// The world units per pixel.
+    fn pixel(&amp;self) -&gt; float {
+        self.height / self.window.y
+    }
+
+    /// From a pixel of the window (`(0, 0)` top left) to the world.
+    fn to_world(&amp;self, pixel: Vec2) -&gt; Vec2 {
+        let ndc = vec2(pixel.x / self.window.x * 2. - 1., 1. - pixel.y / self.window.y * 2.);
+        self.center + ndc * self.half()
+    }
+
+    /// From the world to the normalized device coordinates: `(-1, -1)` bottom left, `(1, 1)` top right.
+    fn to_ndc(&amp;self, pos: Vec2) -&gt; Vec2 {
+        (pos - self.center) / self.half()
+    }
+
+    fn update_window(&amp;mut self) {
+        let size = CurrentWindow.size();
+        self.window = vec2((size.x as float).max(1.), (size.y as float).max(1.));
+    }
+
+    /// The world follows the cursor, moved by `delta` pixels.
+    fn drag(&amp;mut self, delta: Vec2) {
+        self.center -= vec2(delta.x, -delta.y) * self.pixel();
+    }
+
+    /// Zooms around the cursor, which stays above the same world position.
+    fn zoom(&amp;mut self, wheel: float, cursor: Vec2) {
+        let before = self.to_world(cursor);
+        self.height = (self.height * (0.9 as float).powf(wheel.clamp(-3., 3.))).clamp(1., 1000.);
+        self.center += before - self.to_world(cursor);
+    }
+
+    /// A filled convex polygon, in world coordinates.
+    fn convex(&amp;self, points: impl IntoIterator&lt;Item = Vec2&gt;, color: Color) {
+        DrawConvex { points: points.into_iter().map(|p| self.to_ndc(p)).collect(), color }.draw();
+    }
+
+    fn ellipse(&amp;self, center: Vec2, radius: Vec2, color: Color) {
+        self.convex(
+            (0..ROUND_SEGMENTS).map(|i| {
+                let angle = (std::f64::consts::TAU as float) * (i as float / ROUND_SEGMENTS as float);
+                center + vec2(angle.cos() * radius.x, angle.sin() * radius.y)
+            }),
+            color,
+        );
+    }
+
+    /// A segment `pixels` thick, in world coordinates.
+    fn line(&amp;self, from: Vec2, to: Vec2, pixels: float, color: Color) {
+        let delta = to - from;
+        let length = delta.length();
+        if length == 0. {
+            return;
+        }
+        let normal = vec2(-delta.y, delta.x) * (pixels * self.pixel() / 2. / length);
+        self.convex([from - normal, to - normal, to + normal, from + normal], color);
+    }
+
+    fn outline(&amp;self, points: &amp;[Vec2], color: Color) {
+        for (i, &amp;from) in points.iter().enumerate() {
+            self.line(from, points[(i + 1) % points.len()], LINE_PIXELS, color);
+        }
+    }
+
+    /// A square handle `HANDLE_SIZE` pixels big: hollow when not `filled`.
+    fn handle(&amp;self, pos: Vec2, color: Color, filled: bool) {
+        let half = Vec2::splat(HANDLE_SIZE * self.pixel());
+        let (min, max) = (pos - half, pos + half);
+        let square = [min, vec2(max.x, min.y), max, vec2(min.x, max.y)];
+        if filled {
+            self.convex(square, color);
+        } else {
+            self.outline(&amp;square, color);
+        }
+    }
+
+    /// A line every `step` world units on each axis, hidden when they would be too close.
+    fn grid_lines(&amp;self, step: float, color: Color) {
+        if step / self.pixel() &lt; 6. {
+            return;
+        }
+        let visible = self.visible();
+        let (min, max) = (visible.pos, visible.pos + visible.size);
+        let mut x = (min.x / step).floor() * step;
+        while x &lt;= max.x {
+            self.line(vec2(x, min.y), vec2(x, max.y), 1., color);
+            x += step;
+        }
+        let mut y = (min.y / step).floor() * step;
+        while y &lt;= max.y {
+            self.line(vec2(min.x, y), vec2(max.x, y), 1., color);
+            y += step;
+        }
+    }
+
+    /// The disc of `center` and `radius` and the one of `center2` and `radius2`, and everything between them: a line
+    /// with a thickness changing from `radius` to `radius2`.
+    fn tapered(&amp;self, center: Vec2, radius: float, center2: Vec2, radius2: float, color: Color) {
+        let (radius, radius2) = (radius.max(0.), radius2.max(0.));
+        self.ellipse(center, Vec2::splat(radius), color);
+        self.ellipse(center2, Vec2::splat(radius2), color);
+        let delta = center2 - center;
+        let length = delta.length();
+        // One disc contains the other.
+        if length &lt;= (radius - radius2).abs() {
+            return;
+        }
+        // The two tangents touching both discs, on each side.
+        let (along, across) = (delta / length, vec2(-delta.y, delta.x) / length);
+        let cos = (radius - radius2) / length;
+        let sin = (1. - cos * cos).max(0.).sqrt();
+        let (left, right) = (along * cos + across * sin, along * cos - across * sin);
+        self.convex([center + right * radius, center2 + right * radius2, center2 + left * radius2, center + left * radius], color);
+    }
+
+    fn shape(&amp;self, shape: &amp;Shape, color: Color) {
+        match shape {
+            Shapes::Point(p) =&gt; self.ellipse(*p, Vec2::splat(3. * self.pixel()), color),
+            Shapes::Rect(r) =&gt; self.convex(corners(r), color),
+            Shapes::Ellipse(e) =&gt; self.ellipse(e.value, e.radius, color),
+            Shapes::Linear(l) =&gt; {
+                if let Some(span) = self.line_span(l) {
+                    let ((a, ra), (b, rb)) = span.ends;
+                    self.tapered(a, ra, b, rb, color);
+                }
+                // The axis of the line, even where it is not thick.
+                let [from, to] = line_ends(&amp;l.value);
+                self.line(from, to, 1., Color::rgb(0.1, 0.1, 0.1));
+            }
+        }
+    }
+
+    /// The part of the line to draw: where its thickness is not negative, and not further than out of the view.
+    /// `None` when nothing is left.
+    fn line_span(&amp;self, line: &amp;TickLineRange&lt;float, 2&gt;) -&gt; Option&lt;LineSpan&gt; {
+        let [from, to] = line_ends(&amp;line.value);
+        let length = (to - from).length();
+        // Far enough to leave the view from anywhere seen.
+        let far = ((from - self.center).length() + self.visible().size.length()) / length.max(1e-6) + 1.;
+        let (lo, hi) = line_range(line, far)?;
+        let [r0, r1] = line.radius;
+        let at = |t: float| (from + (to - from) * t, (r0 + (r1 - r0) * t).max(0.));
+        Some(LineSpan { ends: (at(lo), at(hi)), bounded: lo &gt; -far &amp;&amp; hi &lt; far })
+    }
+
+    /// The bounding box of the shape, and whether it is bounded. An unbounded line is cut out of the view.
+    fn bounding_box(&amp;self, shape: &amp;Shape) -&gt; Option&lt;(Rect2, bool)&gt; {
+        match shape {
+            Shapes::Point(p) =&gt; Some((Rect2::new(*p, Vec2::ZERO), true)),
+            Shapes::Rect(r) =&gt; Some((*r, true)),
+            Shapes::Ellipse(e) =&gt; Some((Rect2::new(e.value - e.radius, e.radius * 2.), true)),
+            Shapes::Linear(l) =&gt; {
+                // The two discs at the ends contain the line between them.
+                let span = self.line_span(l)?;
+                let ((a, ra), (b, rb)) = span.ends;
+                let min = (a - Vec2::splat(ra)).min(b - Vec2::splat(rb));
+                let max = (a + Vec2::splat(ra)).max(b + Vec2::splat(rb));
+                Some((Rect2::new(min, max - min), span.bounded))
+            }
+        }
+    }
+
+    /// The outline of the shape, to show it is selected.
+    fn shape_outline(&amp;self, shape: &amp;Shape, color: Color) {
+        match shape {
+            Shapes::Point(p) =&gt; self.ellipse(*p, Vec2::splat(5. * self.pixel()), color),
+            Shapes::Rect(r) =&gt; self.outline(&amp;corners(r), color),
+            Shapes::Ellipse(e) =&gt; {
+                let points: Vec&lt;Vec2&gt; = (0..ROUND_SEGMENTS)
+                    .map(|i| {
+                        let angle = (std::f64::consts::TAU as float) * (i as float / ROUND_SEGMENTS as float);
+                        e.value + vec2(angle.cos() * e.radius.x, angle.sin() * e.radius.y)
+                    })
+                    .collect();
+                self.outline(&amp;points, color);
+            }
+            Shapes::Linear(l) =&gt; {
+                let [from, to] = line_ends(&amp;l.value);
+                self.line(from, to, LINE_PIXELS, color);
+            }
+        }
+    }
+}
+
+// ---------- Input ----------
+
+/// What the left mouse button is dragging.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Drag {
+    None,
+    View,
+    /// The shape at this index.
+    Shape(usize),
+    /// A handle of the shape at this index.
+    Handle(usize, Handle),
+}
+
+/// The handle of the selected shape under the cursor.
+fn handle_at(objects: &amp;[Object], selected: Option&lt;usize&gt;, pos: Vec2, grab: float) -&gt; Option&lt;(usize, Handle)&gt; {
+    let index = selected?;
+    handles(&amp;objects[index].shape)
+        .into_iter()
+        .filter(|(_, handle_pos)| (*handle_pos - pos).length() &lt;= grab)
+        .min_by(|a, b| (a.1 - pos).length().total_cmp(&amp;(b.1 - pos).length()))
+        .map(|(handle, _)| (index, handle))
+}
+
+/// The shape under the cursor: the one drawn on top (the last one), the selected one first.
+fn shape_at(objects: &amp;[Object], selected: Option&lt;usize&gt;, pos: Vec2, grab: float) -&gt; Option&lt;usize&gt; {
+    let hit = |i: &amp;usize| objects[*i].shape.distance_to(&amp;pos) &lt;= grab;
+    selected.filter(hit).or_else(|| (0..objects.len()).rev().find(hit))
+}
+
+/// The distance and the shortest segment from the selected shape to every other one.
+struct Nearest {
+    index: usize,
+    distance: float,
+    segment: (Vec2, Vec2),
+}
+
+fn nearests(objects: &amp;[Object], selected: usize) -&gt; Vec&lt;Nearest&gt; {
+    let shape = &amp;objects[selected].shape;
+    (0..objects.len())
+        .filter(|&amp;i| i != selected)
+        .map(|index| Nearest {
+            index,
+            distance: shape.distance_to(&amp;objects[index].shape),
+            segment: shortest_segment(shape, &amp;objects[index].shape),
+        })
+        .collect()
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let mut objects = scene();
+    let mut camera = Camera { center: vec2(17., 12.), height: 26., window: vec2(1., 1.) };
+    let mut selected: Option&lt;usize&gt; = None;
+    let mut drag = Drag::None;
+    // The distance the cursor moved since the left button was pressed, in pixels: a click when small.
+    let mut dragged: float = 0.;
+    let mut last_title = String::new();
+
+    loop {
+        AppLoop.next_frame().await;
+        camera.update_window();
+
+        let cursor = Input.mouse_pos();
+        let world = camera.to_world(cursor);
+        let grab = GRAB_DISTANCE * camera.pixel();
+
+        // Left button: grabs a handle, a shape, or the view.
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = 0.;
+            drag = if let Some((index, handle)) = handle_at(&amp;objects, selected, world, grab) {
+                Drag::Handle(index, handle)
+            } else if let Some(index) = shape_at(&amp;objects, selected, world, grab) {
+                selected = Some(index);
+                Drag::Shape(index)
+            } else {
+                Drag::View
+            };
+        }
+        if Input.is_down(MouseButton::Left) {
+            let delta = Input.mouse_delta();
+            dragged += delta.length();
+            match drag {
+                Drag::None =&gt; {}
+                Drag::View =&gt; camera.drag(delta),
+                Drag::Shape(index) =&gt; translate(&amp;mut objects[index].shape, vec2(delta.x, -delta.y) * camera.pixel()),
+                Drag::Handle(index, handle) =&gt; drag_handle(&amp;mut objects[index].shape, handle, world),
+            }
+        }
+        if Input.is_released(MouseButton::Left) {
+            if drag == Drag::View &amp;&amp; dragged &lt; CLICK_DISTANCE {
+                selected = None;
+            }
+            drag = Drag::None;
+        }
+        if Input.is_pressed(MouseButton::Right) || Input.is_pressed(KeyCode::Escape) {
+            selected = None;
+        }
+
+        // Scroll: the thickness of the end of a line under the cursor, the scale of the selected rectangle or ellipse
+        // under the cursor, or the zoom.
+        let wheel = Input.mouse_wheel().y;
+        if wheel != 0. {
+            let wheel = wheel.clamp(-3., 3.);
+            let hovered_selected = selected.filter(|&amp;index| shape_at(&amp;objects, selected, world, grab) == Some(index));
+            match (handle_at(&amp;objects, selected, world, grab), hovered_selected) {
+                (Some((index, Handle::End(end))), _) =&gt; {
+                    if let Shapes::Linear(line) = &amp;mut objects[index].shape {
+                        line.radius[end] = (line.radius[end] + wheel * THICKNESS_STEP).max(0.);
+                    }
+                }
+                (_, Some(index)) if matches!(objects[index].shape, Shapes::Rect(_) | Shapes::Ellipse(_)) =&gt; {
+                    scale(&amp;mut objects[index].shape, SCALE_STEP.powf(wheel));
+                }
+                _ =&gt; camera.zoom(wheel, cursor),
+            }
+        }
+
+        // Middle click on a line: toggles the bound of the end under the cursor, or changes the kind.
+        if Input.is_pressed(MouseButton::Middle) {
+            if let Some(index) = shape_at(&amp;objects, selected, world, grab) {
+                if let Shapes::Linear(line) = &amp;mut objects[index].shape {
+                    match line_end_at(line, world, grab) {
+                        Some(end) =&gt; toggle_bound(line, end),
+                        None =&gt; cycle_line_kind(&amp;mut line.value),
+                    }
+                }
+            }
+        }
+        if Input.is_pressed(KeyCode::Tab) {
+            if let Some(Shapes::Linear(line)) = selected.map(|index| &amp;mut objects[index].shape) {
+                cycle_line_kind(&amp;mut line.value);
+            }
+        }
+        if Input.is_pressed(KeyCode::R) {
+            objects = scene();
+            selected = None;
+            drag = Drag::None;
+        }
+
+        let nearests = selected.map(|index| nearests(&amp;objects, index)).unwrap_or_default();
+        let nearest = nearests.iter().min_by(|a, b| a.distance.total_cmp(&amp;b.distance));
+
+        let bounding_box = selected.and_then(|index| camera.bounding_box(&amp;objects[index].shape));
+        let bounding_text = match bounding_box {
+            Some((rect, true)) =&gt; format!(&quot;bounding box: pos ({:.2}, {:.2}) size ({:.2}, {:.2})&quot;, rect.pos.x, rect.pos.y, rect.size.x, rect.size.y),
+            Some((_, false)) =&gt; &quot;bounding box: unbounded&quot;.to_owned(),
+            None =&gt; &quot;bounding box: empty&quot;.to_owned(),
+        };
+        let title = match (selected, nearest) {
+            (Some(index), Some(nearest)) =&gt; format!(
+                &quot;{} | nearest: {} at {:.3} | overlapping: {} | {bounding_text}&quot;,
+                objects[index].name(),
+                objects[nearest.index].name(),
+                nearest.distance,
+                nearests.iter().filter(|n| n.distance &lt;= 0.).count(),
+            ),
+            _ =&gt; &quot;Click a shape to see its distance to the others | R: reset&quot;.to_owned(),
+        };
+        if title != last_title {
+            CurrentWindow.set_title(title.clone());
+            last_title = title;
+        }
+
+        // Drawing.
+        camera.grid_lines(1., Color::rgb(0.13, 0.13, 0.15));
+        camera.grid_lines(10., Color::rgb(0.25, 0.25, 0.3));
+
+        for (i, object) in objects.iter().enumerate() {
+            let overlapping = nearests.iter().any(|n| n.index == i &amp;&amp; n.distance &lt;= 0.);
+            let color = if overlapping { Color::rgb(0.95, 0.25, 0.25) } else { object.color() };
+            camera.shape(&amp;object.shape, color);
+        }
+
+        for n in nearests.iter().filter(|n| n.distance &gt; 0.) {
+            let is_nearest = nearest.is_some_and(|nearest| nearest.index == n.index);
+            let color = if is_nearest { Color::rgb(1., 0.9, 0.2) } else { Color::rgb(0.5, 0.5, 0.55) };
+            let (from, to) = n.segment;
+            camera.line(from, to, if is_nearest { LINE_PIXELS * 1.5 } else { LINE_PIXELS / 2. }, color);
+            camera.ellipse(from, Vec2::splat(2. * camera.pixel()), color);
+            camera.ellipse(to, Vec2::splat(2. * camera.pixel()), color);
+        }
+
+        if let Some((rect, _)) = bounding_box {
+            camera.outline(&amp;corners(&amp;rect), Color::MAGENTA);
+        }
+
+        if let Some(index) = selected {
+            let shape = &amp;objects[index].shape;
+            camera.shape_outline(shape, Color::WHITE);
+            let hovered = handle_at(&amp;objects, selected, world, grab).map(|(_, handle)| handle);
+            for (handle, pos) in handles(shape) {
+                let color = if Some(handle) == hovered { Color::rgb(1., 0.9, 0.2) } else { Color::WHITE };
+                // An unbounded end of a line is hollow.
+                let filled = match (shape, handle) {
+                    (Shapes::Linear(line), Handle::End(end)) =&gt; line.bounds()[end].is_included(),
+                    _ =&gt; true,
+                };
+                if handle == Handle::Scale {
+                    // Round: scales without changing the shape.
+                    camera.ellipse(pos, Vec2::splat(HANDLE_SIZE * 1.2 * camera.pixel()), color);
+                } else {
+                    camera.handle(pos, color, filled);
+                }
+            }
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use hexga_math::collision::Shapes;
+
+/// A drag shorter than this, in pixels, is a click.
+const CLICK_DISTANCE: float = 4.;
+/// The distance to grab a shape or a handle, in pixels.
+const GRAB_DISTANCE: float = 8.;
+/// The half size of a handle, in pixels.
+const HANDLE_SIZE: float = 4.;
+/// The thickness of an outline or of a distance segment, in pixels.
+const LINE_PIXELS: float = 2.;
+/// The scale of a rectangle or an ellipse per scroll step.
+const SCALE_STEP: float = 1.1;
+/// The thickness added to an end of a line per scroll step.
+const THICKNESS_STEP: float = 0.1;
+/// The smallest size of a rectangle and radius of an ellipse.
+const MIN_SIZE: float = 0.1;
+/// The number of sides of a drawn circle or ellipse.
+const ROUND_SEGMENTS: usize = 48;
+
+type Shape = Shapes&lt;float, 2&gt;;
+
+struct Object {
+    shape: Shape,
+    /// The number of the shape among the shapes of the same kind, from 1.
+    number: usize,
+}
+
+impl Object {
+    fn name(&amp;self) -&gt; String {
+        let kind = match &amp;self.shape {
+            Shapes::Point(_) =&gt; &quot;Point&quot;,
+            Shapes::Rect(_) =&gt; &quot;Rect&quot;,
+            Shapes::Ellipse(e) if e.radius.x == e.radius.y =&gt; &quot;Circle&quot;,
+            Shapes::Ellipse(_) =&gt; &quot;Ellipse&quot;,
+            Shapes::Linear(line) =&gt; line_kind_name(&amp;line.value),
+        };
+        format!(&quot;{kind} {}&quot;, self.number)
+    }
+
+    fn color(&amp;self) -&gt; Color {
+        match &amp;self.shape {
+            Shapes::Point(_) =&gt; Color::rgb(0.9, 0.9, 0.9),
+            Shapes::Rect(_) =&gt; Color::rgb(0.25, 0.5, 0.95),
+            Shapes::Ellipse(_) =&gt; Color::rgb(0.3, 0.8, 0.4),
+            Shapes::Linear(_) =&gt; Color::rgb(0.95, 0.6, 0.2),
+        }
+    }
+}
+
+fn segment(from: Vec2, to: Vec2, radius: [float; 2]) -&gt; Shape {
+    Shapes::Linear(Tickness { value: LineRange::Segment(Segment::new(from, to)), radius })
+}
+
+/// The scene: 3 shapes of each kind, small, medium and big.
+fn scene() -&gt; Vec&lt;Object&gt; {
+    let shapes = [
+        Shapes::Point(vec2(2., 20.)),
+        Shapes::Point(vec2(5., 21.)),
+        Shapes::Point(vec2(8., 19.5)),
+        Shapes::Rect(rect2(14., 19., 1., 1.)),
+        Shapes::Rect(rect2(18., 18., 3., 2.)),
+        Shapes::Rect(rect2(25., 16., 6., 4.)),
+        Shapes::Ellipse(Ellipse::new(vec2(3., 12.), Vec2::splat(0.5))),
+        Shapes::Ellipse(Ellipse::new(vec2(8.5, 12.), Vec2::splat(1.5))),
+        Shapes::Ellipse(Ellipse::new(vec2(17., 11.), Vec2::splat(3.))),
+        segment(vec2(2., 4.), vec2(6., 6.), [0.1, 0.1]),
+        segment(vec2(10., 3.), vec2(16., 6.), [0.3, 0.6]),
+        segment(vec2(22., 3.), vec2(32., 8.), [1., 0.4]),
+    ];
+    shapes
+        .into_iter()
+        .enumerate()
+        .map(|(i, shape)| Object { shape, number: i % 3 + 1 })
+        .collect()
+}
+
+// ---------- Lines ----------
+
+fn line_kind_name(line: &amp;LineRange&lt;float, 2&gt;) -&gt; &amp;&#39;static str {
+    if line.is_segment() {
+        &quot;Segment&quot;
+    } else if line.is_ray() {
+        &quot;Ray&quot;
+    } else {
+        &quot;Line&quot;
+    }
+}
+
+/// Segment, then ray, then line, then segment again, keeping both points.
+fn cycle_line_kind(line: &amp;mut LineRange&lt;float, 2&gt;) {
+    if line.is_segment() {
+        line.to_ray();
+    } else if line.is_ray() {
+        line.to_line();
+    } else {
+        line.to_segment();
+    }
+}
+
+/// The positions of the two bounds: the start and the end, or two points the line goes through.
+fn line_ends(line: &amp;LineRange&lt;float, 2&gt;) -&gt; [Vec2; 2] {
+    line.bounds().map(|b| b.pos())
+}
+
+/// Toggles a bound (`0` the start, `1` the end) between included and unbounded: the kind follows. A ray always
+/// starts at its included bound: making only the end included swaps the two ends, with their thickness.
+fn toggle_bound(line: &amp;mut TickLineRange&lt;float, 2&gt;, end: usize) {
+    let mut bounds = line.bounds();
+    bounds[end].toggle();
+    line.set_bounds(bounds[0], bounds[1]);
+}
+
+/// The end of the line (`0` the start, `1` the end) at `pos`: within `grab` or its thickness, the nearest.
+fn line_end_at(line: &amp;TickLineRange&lt;float, 2&gt;, pos: Vec2, grab: float) -&gt; Option&lt;usize&gt; {
+    line_ends(&amp;line.value)
+        .into_iter()
+        .enumerate()
+        .map(|(end, end_pos)| (end, (end_pos - pos).length()))
+        .filter(|&amp;(end, distance)| distance &lt;= grab.max(line.radius[end]))
+        .min_by(|a, b| a.1.total_cmp(&amp;b.1))
+        .map(|(end, _)| end)
+}
+
+/// The `t` range of the line seen, where its thickness is not negative: `from` at `0`, `to` at `1`.
+/// `far` is a `t` far enough to leave the view. `None` when nothing is left.
+fn line_range(line: &amp;TickLineRange&lt;float, 2&gt;, far: float) -&gt; Option&lt;(float, float)&gt; {
+    let [start, end] = line.bounds();
+    let mut lo = if start.is_included() { 0. } else { -far };
+    let mut hi = if end.is_included() { 1. } else { far };
+    // The thickness changes linearly along the line: `r0 + (r1 - r0) * t`.
+    let [r0, r1] = line.radius;
+    if r0 != r1 {
+        let zero = r0 / (r0 - r1);
+        if r1 &gt; r0 {
+            lo = lo.max(zero);
+        } else {
+            hi = hi.min(zero);
+        }
+    } else if r0 &lt; 0. {
+        return None;
+    }
+    (lo &lt;= hi).then_some((lo, hi))
+}
+
+// ---------- Geometry helpers ----------
+
+/// A point inside the shape.
+fn inside_point(shape: &amp;Shape) -&gt; Vec2 {
+    match shape {
+        Shapes::Point(p) =&gt; *p,
+        Shapes::Rect(r) =&gt; r.pos + r.size / 2.,
+        Shapes::Ellipse(e) =&gt; e.value,
+        Shapes::Linear(l) =&gt; line_ends(&amp;l.value)[0],
+    }
+}
+
+fn translate(shape: &amp;mut Shape, delta: Vec2) {
+    match shape {
+        Shapes::Point(p) =&gt; *p += delta,
+        Shapes::Rect(r) =&gt; r.pos += delta,
+        Shapes::Ellipse(e) =&gt; e.value += delta,
+        Shapes::Linear(l) =&gt; {
+            let [start, end] = l.bounds();
+            l.set_bounds(start.with_pos(start.pos() + delta), end.with_pos(end.pos() + delta));
+        }
+    }
+}
+
+/// The closest point of the shape to `point` (`point` itself when inside).
+fn closest_point(shape: &amp;Shape, point: Vec2) -&gt; Vec2 {
+    point - shape.direction_to(&amp;point)
+}
+
+/// The shortest segment from `a` to `b`: the closest point of `a` to `b`, and of `b` to `a`.
+///
+/// Found by projecting back and forth from one shape to the other, which converges for convex shapes.
+fn shortest_segment(a: &amp;Shape, b: &amp;Shape) -&gt; (Vec2, Vec2) {
+    let mut on_a = closest_point(a, inside_point(b));
+    let mut on_b = closest_point(b, on_a);
+    for _ in 0..64 {
+        on_a = closest_point(a, on_b);
+        on_b = closest_point(b, on_a);
+    }
+    (on_a, on_b)
+}
+
+// ---------- Handles ----------
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Handle {
+    /// A corner of a rectangle: bottom left, bottom right, top right, top left.
+    Corner(usize),
+    /// The radius of an ellipse on an axis.
+    Radius(usize),
+    /// An end of a line: `0` for `from`, `1` for `to`.
+    End(usize),
+    /// Scales an ellipse on both axes, keeping its shape: a circle stays a circle. On the ellipse, at 45 degrees.
+    Scale,
+}
+
+/// Where the [`Handle::Scale`] of an ellipse is, from its center, divided by its radius: at 45 degrees.
+fn scale_direction() -&gt; Vec2 {
+    Vec2::splat(0.5f32.sqrt() as float)
+}
+
+/// Scales a rectangle or an ellipse around its center, by `factor` on both axes, keeping its shape. Never smaller
+/// than [`MIN_SIZE`].
+fn scale(shape: &amp;mut Shape, factor: float) {
+    match shape {
+        Shapes::Rect(r) =&gt; {
+            let factor = factor.max(MIN_SIZE / r.size.x.min(r.size.y));
+            let center = r.pos + r.size / 2.;
+            r.size = r.size * factor;
+            r.pos = center - r.size / 2.;
+        }
+        Shapes::Ellipse(e) =&gt; {
+            let factor = factor.max(MIN_SIZE / e.radius.x.min(e.radius.y));
+            e.radius = e.radius * factor;
+        }
+        _ =&gt; {}
+    }
+}
+
+fn corners(rect: &amp;Rect2) -&gt; [Vec2; 4] {
+    let (min, max) = (rect.pos, rect.pos + rect.size);
+    [min, vec2(max.x, min.y), max, vec2(min.x, max.y)]
+}
+
+/// The handles of a shape, with their position.
+fn handles(shape: &amp;Shape) -&gt; Vec&lt;(Handle, Vec2)&gt; {
+    match shape {
+        Shapes::Point(_) =&gt; Vec::new(),
+        Shapes::Rect(r) =&gt; corners(r).into_iter().enumerate().map(|(i, pos)| (Handle::Corner(i), pos)).collect(),
+        Shapes::Ellipse(e) =&gt; vec![
+            (Handle::Radius(0), e.value + vec2(e.radius.x, 0.)),
+            (Handle::Radius(1), e.value + vec2(0., e.radius.y)),
+            (Handle::Scale, e.value + e.radius * scale_direction()),
+        ],
+        Shapes::Linear(l) =&gt; line_ends(&amp;l.value).into_iter().enumerate().map(|(i, pos)| (Handle::End(i), pos)).collect(),
+    }
+}
+
+/// Moves the handle of the shape to `pos`.
+fn drag_handle(shape: &amp;mut Shape, handle: Handle, pos: Vec2) {
+    if let (Shapes::Ellipse(e), Handle::Scale) = (&amp;*shape, handle) {
+        // The handle follows the cursor: scaled by the ratio of their distances to the center.
+        let factor = (pos - e.value).length() / (e.radius * scale_direction()).length();
+        scale(shape, factor);
+        return;
+    }
+    match (shape, handle) {
+        (Shapes::Rect(r), Handle::Corner(i)) =&gt; {
+            // The opposite corner stays.
+            let opposite = corners(r)[(i + 2) % 4];
+            let (min, max) = (pos.min(opposite), pos.max(opposite));
+            *r = Rect2::new(min, (max - min).max(Vec2::splat(MIN_SIZE)));
+        }
+        (Shapes::Ellipse(e), Handle::Radius(axis)) =&gt; {
+            e.radius[axis] = (pos[axis] - e.value[axis]).abs().max(MIN_SIZE);
+        }
+        (Shapes::Linear(l), Handle::End(i)) =&gt; {
+            let mut bounds = l.bounds();
+            bounds[i].set_pos(pos);
+            // A line needs two different points.
+            if bounds[0].pos() != bounds[1].pos() {
+                l.set_bounds(bounds[0], bounds[1]);
+            }
+        }
+        _ =&gt; {}
+    }
+}
+
+// ---------- Camera and drawing ----------
+
+/// The part of a line drawn: its two ends, with their thickness, and whether it ends on both sides (else it is cut
+/// out of the view).
+struct LineSpan {
+    ends: ((Vec2, float), (Vec2, float)),
+    bounded: bool,
+}
+
+/// A filled convex polygon, in normalized device coordinates.
+struct DrawConvex {
+    points: Vec&lt;Vec2&gt;,
+    color: Color,
+}
+
+impl&lt;D: GraphicsDrawer&gt; Drawable&lt;D&gt; for DrawConvex {
+    type Output = ();
+    fn draw_in(&amp;self, drawer: &amp;mut D) {
+        if self.points.len() &lt; 3 {
+            return;
+        }
+        let vertices: Vec&lt;Vertex&gt; = self.points.iter().map(|p| Vertex::new().with_position(vec3(p.x, p.y, 0.)).with_color(self.color)).collect();
+        // A triangle fan.
+        let indices: Vec&lt;VertexIndex&gt; = (1..self.points.len() - 1).flat_map(|i| [0, i as VertexIndex, (i + 1) as VertexIndex]).collect();
+        drawer.with_texture(None, |r| r.geometry_indexed(&amp;vertices, &amp;indices));
+    }
+}
+
+/// What part of the world is seen: drag the background to move, scroll to zoom.
+struct Camera {
+    /// The world position at the center of the window.
+    center: Vec2,
+    /// The world height seen.
+    height: float,
+    /// The size of the window, in pixels.
+    window: Vec2,
+}
+
+impl Camera {
+    fn half(&amp;self) -&gt; Vec2 {
+        let aspect = self.window.x / self.window.y;
+        vec2(self.height * aspect, self.height) / 2.
+    }
+
+    /// The world rectangle seen in the window.
+    fn visible(&amp;self) -&gt; Rect2 {
+        let half = self.half();
+        Rect2::new(self.center - half, half * 2.)
+    }
+
+    /// The world units per pixel.
+    fn pixel(&amp;self) -&gt; float {
+        self.height / self.window.y
+    }
+
+    /// From a pixel of the window (`(0, 0)` top left) to the world.
+    fn to_world(&amp;self, pixel: Vec2) -&gt; Vec2 {
+        let ndc = vec2(pixel.x / self.window.x * 2. - 1., 1. - pixel.y / self.window.y * 2.);
+        self.center + ndc * self.half()
+    }
+
+    /// From the world to the normalized device coordinates: `(-1, -1)` bottom left, `(1, 1)` top right.
+    fn to_ndc(&amp;self, pos: Vec2) -&gt; Vec2 {
+        (pos - self.center) / self.half()
+    }
+
+    fn update_window(&amp;mut self) {
+        let size = CurrentWindow.size();
+        self.window = vec2((size.x as float).max(1.), (size.y as float).max(1.));
+    }
+
+    /// The world follows the cursor, moved by `delta` pixels.
+    fn drag(&amp;mut self, delta: Vec2) {
+        self.center -= vec2(delta.x, -delta.y) * self.pixel();
+    }
+
+    /// Zooms around the cursor, which stays above the same world position.
+    fn zoom(&amp;mut self, wheel: float, cursor: Vec2) {
+        let before = self.to_world(cursor);
+        self.height = (self.height * (0.9 as float).powf(wheel.clamp(-3., 3.))).clamp(1., 1000.);
+        self.center += before - self.to_world(cursor);
+    }
+
+    /// A filled convex polygon, in world coordinates.
+    fn convex(&amp;self, points: impl IntoIterator&lt;Item = Vec2&gt;, color: Color) {
+        DrawConvex { points: points.into_iter().map(|p| self.to_ndc(p)).collect(), color }.draw();
+    }
+
+    fn ellipse(&amp;self, center: Vec2, radius: Vec2, color: Color) {
+        self.convex(
+            (0..ROUND_SEGMENTS).map(|i| {
+                let angle = (std::f64::consts::TAU as float) * (i as float / ROUND_SEGMENTS as float);
+                center + vec2(angle.cos() * radius.x, angle.sin() * radius.y)
+            }),
+            color,
+        );
+    }
+
+    /// A segment `pixels` thick, in world coordinates.
+    fn line(&amp;self, from: Vec2, to: Vec2, pixels: float, color: Color) {
+        let delta = to - from;
+        let length = delta.length();
+        if length == 0. {
+            return;
+        }
+        let normal = vec2(-delta.y, delta.x) * (pixels * self.pixel() / 2. / length);
+        self.convex([from - normal, to - normal, to + normal, from + normal], color);
+    }
+
+    fn outline(&amp;self, points: &amp;[Vec2], color: Color) {
+        for (i, &amp;from) in points.iter().enumerate() {
+            self.line(from, points[(i + 1) % points.len()], LINE_PIXELS, color);
+        }
+    }
+
+    /// A square handle `HANDLE_SIZE` pixels big: hollow when not `filled`.
+    fn handle(&amp;self, pos: Vec2, color: Color, filled: bool) {
+        let half = Vec2::splat(HANDLE_SIZE * self.pixel());
+        let (min, max) = (pos - half, pos + half);
+        let square = [min, vec2(max.x, min.y), max, vec2(min.x, max.y)];
+        if filled {
+            self.convex(square, color);
+        } else {
+            self.outline(&amp;square, color);
+        }
+    }
+
+    /// A line every `step` world units on each axis, hidden when they would be too close.
+    fn grid_lines(&amp;self, step: float, color: Color) {
+        if step / self.pixel() &lt; 6. {
+            return;
+        }
+        let visible = self.visible();
+        let (min, max) = (visible.pos, visible.pos + visible.size);
+        let mut x = (min.x / step).floor() * step;
+        while x &lt;= max.x {
+            self.line(vec2(x, min.y), vec2(x, max.y), 1., color);
+            x += step;
+        }
+        let mut y = (min.y / step).floor() * step;
+        while y &lt;= max.y {
+            self.line(vec2(min.x, y), vec2(max.x, y), 1., color);
+            y += step;
+        }
+    }
+
+    /// The disc of `center` and `radius` and the one of `center2` and `radius2`, and everything between them: a line
+    /// with a thickness changing from `radius` to `radius2`.
+    fn tapered(&amp;self, center: Vec2, radius: float, center2: Vec2, radius2: float, color: Color) {
+        let (radius, radius2) = (radius.max(0.), radius2.max(0.));
+        self.ellipse(center, Vec2::splat(radius), color);
+        self.ellipse(center2, Vec2::splat(radius2), color);
+        let delta = center2 - center;
+        let length = delta.length();
+        // One disc contains the other.
+        if length &lt;= (radius - radius2).abs() {
+            return;
+        }
+        // The two tangents touching both discs, on each side.
+        let (along, across) = (delta / length, vec2(-delta.y, delta.x) / length);
+        let cos = (radius - radius2) / length;
+        let sin = (1. - cos * cos).max(0.).sqrt();
+        let (left, right) = (along * cos + across * sin, along * cos - across * sin);
+        self.convex([center + right * radius, center2 + right * radius2, center2 + left * radius2, center + left * radius], color);
+    }
+
+    fn shape(&amp;self, shape: &amp;Shape, color: Color) {
+        match shape {
+            Shapes::Point(p) =&gt; self.ellipse(*p, Vec2::splat(3. * self.pixel()), color),
+            Shapes::Rect(r) =&gt; self.convex(corners(r), color),
+            Shapes::Ellipse(e) =&gt; self.ellipse(e.value, e.radius, color),
+            Shapes::Linear(l) =&gt; {
+                if let Some(span) = self.line_span(l) {
+                    let ((a, ra), (b, rb)) = span.ends;
+                    self.tapered(a, ra, b, rb, color);
+                }
+                // The axis of the line, even where it is not thick.
+                let [from, to] = line_ends(&amp;l.value);
+                self.line(from, to, 1., Color::rgb(0.1, 0.1, 0.1));
+            }
+        }
+    }
+
+    /// The part of the line to draw: where its thickness is not negative, and not further than out of the view.
+    /// `None` when nothing is left.
+    fn line_span(&amp;self, line: &amp;TickLineRange&lt;float, 2&gt;) -&gt; Option&lt;LineSpan&gt; {
+        let [from, to] = line_ends(&amp;line.value);
+        let length = (to - from).length();
+        // Far enough to leave the view from anywhere seen.
+        let far = ((from - self.center).length() + self.visible().size.length()) / length.max(1e-6) + 1.;
+        let (lo, hi) = line_range(line, far)?;
+        let [r0, r1] = line.radius;
+        let at = |t: float| (from + (to - from) * t, (r0 + (r1 - r0) * t).max(0.));
+        Some(LineSpan { ends: (at(lo), at(hi)), bounded: lo &gt; -far &amp;&amp; hi &lt; far })
+    }
+
+    /// The bounding box of the shape, and whether it is bounded. An unbounded line is cut out of the view.
+    fn bounding_box(&amp;self, shape: &amp;Shape) -&gt; Option&lt;(Rect2, bool)&gt; {
+        match shape {
+            Shapes::Point(p) =&gt; Some((Rect2::new(*p, Vec2::ZERO), true)),
+            Shapes::Rect(r) =&gt; Some((*r, true)),
+            Shapes::Ellipse(e) =&gt; Some((Rect2::new(e.value - e.radius, e.radius * 2.), true)),
+            Shapes::Linear(l) =&gt; {
+                // The two discs at the ends contain the line between them.
+                let span = self.line_span(l)?;
+                let ((a, ra), (b, rb)) = span.ends;
+                let min = (a - Vec2::splat(ra)).min(b - Vec2::splat(rb));
+                let max = (a + Vec2::splat(ra)).max(b + Vec2::splat(rb));
+                Some((Rect2::new(min, max - min), span.bounded))
+            }
+        }
+    }
+
+    /// The outline of the shape, to show it is selected.
+    fn shape_outline(&amp;self, shape: &amp;Shape, color: Color) {
+        match shape {
+            Shapes::Point(p) =&gt; self.ellipse(*p, Vec2::splat(5. * self.pixel()), color),
+            Shapes::Rect(r) =&gt; self.outline(&amp;corners(r), color),
+            Shapes::Ellipse(e) =&gt; {
+                let points: Vec&lt;Vec2&gt; = (0..ROUND_SEGMENTS)
+                    .map(|i| {
+                        let angle = (std::f64::consts::TAU as float) * (i as float / ROUND_SEGMENTS as float);
+                        e.value + vec2(angle.cos() * e.radius.x, angle.sin() * e.radius.y)
+                    })
+                    .collect();
+                self.outline(&amp;points, color);
+            }
+            Shapes::Linear(l) =&gt; {
+                let [from, to] = line_ends(&amp;l.value);
+                self.line(from, to, LINE_PIXELS, color);
+            }
+        }
+    }
+}
+
+// ---------- Input ----------
+
+/// What the left mouse button is dragging.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Drag {
+    None,
+    View,
+    /// The shape at this index.
+    Shape(usize),
+    /// A handle of the shape at this index.
+    Handle(usize, Handle),
+}
+
+/// The handle of the selected shape under the cursor.
+fn handle_at(objects: &amp;[Object], selected: Option&lt;usize&gt;, pos: Vec2, grab: float) -&gt; Option&lt;(usize, Handle)&gt; {
+    let index = selected?;
+    handles(&amp;objects[index].shape)
+        .into_iter()
+        .filter(|(_, handle_pos)| (*handle_pos - pos).length() &lt;= grab)
+        .min_by(|a, b| (a.1 - pos).length().total_cmp(&amp;(b.1 - pos).length()))
+        .map(|(handle, _)| (index, handle))
+}
+
+/// The shape under the cursor: the one drawn on top (the last one), the selected one first.
+fn shape_at(objects: &amp;[Object], selected: Option&lt;usize&gt;, pos: Vec2, grab: float) -&gt; Option&lt;usize&gt; {
+    let hit = |i: &amp;usize| objects[*i].shape.distance_to(&amp;pos) &lt;= grab;
+    selected.filter(hit).or_else(|| (0..objects.len()).rev().find(hit))
+}
+
+/// The distance and the shortest segment from the selected shape to every other one.
+struct Nearest {
+    index: usize,
+    distance: float,
+    segment: (Vec2, Vec2),
+}
+
+fn nearests(objects: &amp;[Object], selected: usize) -&gt; Vec&lt;Nearest&gt; {
+    let shape = &amp;objects[selected].shape;
+    (0..objects.len())
+        .filter(|&amp;i| i != selected)
+        .map(|index| Nearest {
+            index,
+            distance: shape.distance_to(&amp;objects[index].shape),
+            segment: shortest_segment(shape, &amp;objects[index].shape),
+        })
+        .collect()
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let mut objects = scene();
+    let mut camera = Camera { center: vec2(17., 12.), height: 26., window: vec2(1., 1.) };
+    let mut selected: Option&lt;usize&gt; = None;
+    let mut drag = Drag::None;
+    // The distance the cursor moved since the left button was pressed, in pixels: a click when small.
+    let mut dragged: float = 0.;
+    let mut last_title = String::new();
+
+    loop {
+        AppLoop.next_frame().await;
+        camera.update_window();
+
+        let cursor = Input.mouse_pos();
+        let world = camera.to_world(cursor);
+        let grab = GRAB_DISTANCE * camera.pixel();
+
+        // Left button: grabs a handle, a shape, or the view.
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = 0.;
+            drag = if let Some((index, handle)) = handle_at(&amp;objects, selected, world, grab) {
+                Drag::Handle(index, handle)
+            } else if let Some(index) = shape_at(&amp;objects, selected, world, grab) {
+                selected = Some(index);
+                Drag::Shape(index)
+            } else {
+                Drag::View
+            };
+        }
+        if Input.is_down(MouseButton::Left) {
+            let delta = Input.mouse_delta();
+            dragged += delta.length();
+            match drag {
+                Drag::None =&gt; {}
+                Drag::View =&gt; camera.drag(delta),
+                Drag::Shape(index) =&gt; translate(&amp;mut objects[index].shape, vec2(delta.x, -delta.y) * camera.pixel()),
+                Drag::Handle(index, handle) =&gt; drag_handle(&amp;mut objects[index].shape, handle, world),
+            }
+        }
+        if Input.is_released(MouseButton::Left) {
+            if drag == Drag::View &amp;&amp; dragged &lt; CLICK_DISTANCE {
+                selected = None;
+            }
+            drag = Drag::None;
+        }
+        if Input.is_pressed(MouseButton::Right) || Input.is_pressed(KeyCode::Escape) {
+            selected = None;
+        }
+
+        // Scroll: the thickness of the end of a line under the cursor, the scale of the selected rectangle or ellipse
+        // under the cursor, or the zoom.
+        let wheel = Input.mouse_wheel().y;
+        if wheel != 0. {
+            let wheel = wheel.clamp(-3., 3.);
+            let hovered_selected = selected.filter(|&amp;index| shape_at(&amp;objects, selected, world, grab) == Some(index));
+            match (handle_at(&amp;objects, selected, world, grab), hovered_selected) {
+                (Some((index, Handle::End(end))), _) =&gt; {
+                    if let Shapes::Linear(line) = &amp;mut objects[index].shape {
+                        line.radius[end] = (line.radius[end] + wheel * THICKNESS_STEP).max(0.);
+                    }
+                }
+                (_, Some(index)) if matches!(objects[index].shape, Shapes::Rect(_) | Shapes::Ellipse(_)) =&gt; {
+                    scale(&amp;mut objects[index].shape, SCALE_STEP.powf(wheel));
+                }
+                _ =&gt; camera.zoom(wheel, cursor),
+            }
+        }
+
+        // Middle click on a line: toggles the bound of the end under the cursor, or changes the kind.
+        if Input.is_pressed(MouseButton::Middle) {
+            if let Some(index) = shape_at(&amp;objects, selected, world, grab) {
+                if let Shapes::Linear(line) = &amp;mut objects[index].shape {
+                    match line_end_at(line, world, grab) {
+                        Some(end) =&gt; toggle_bound(line, end),
+                        None =&gt; cycle_line_kind(&amp;mut line.value),
+                    }
+                }
+            }
+        }
+        if Input.is_pressed(KeyCode::Tab) {
+            if let Some(Shapes::Linear(line)) = selected.map(|index| &amp;mut objects[index].shape) {
+                cycle_line_kind(&amp;mut line.value);
+            }
+        }
+        if Input.is_pressed(KeyCode::R) {
+            objects = scene();
+            selected = None;
+            drag = Drag::None;
+        }
+
+        let nearests = selected.map(|index| nearests(&amp;objects, index)).unwrap_or_default();
+        let nearest = nearests.iter().min_by(|a, b| a.distance.total_cmp(&amp;b.distance));
+
+        let bounding_box = selected.and_then(|index| camera.bounding_box(&amp;objects[index].shape));
+        let bounding_text = match bounding_box {
+            Some((rect, true)) =&gt; format!(&quot;bounding box: pos ({:.2}, {:.2}) size ({:.2}, {:.2})&quot;, rect.pos.x, rect.pos.y, rect.size.x, rect.size.y),
+            Some((_, false)) =&gt; &quot;bounding box: unbounded&quot;.to_owned(),
+            None =&gt; &quot;bounding box: empty&quot;.to_owned(),
+        };
+        let title = match (selected, nearest) {
+            (Some(index), Some(nearest)) =&gt; format!(
+                &quot;{} | nearest: {} at {:.3} | overlapping: {} | {bounding_text}&quot;,
+                objects[index].name(),
+                objects[nearest.index].name(),
+                nearest.distance,
+                nearests.iter().filter(|n| n.distance &lt;= 0.).count(),
+            ),
+            _ =&gt; &quot;Click a shape to see its distance to the others | R: reset&quot;.to_owned(),
+        };
+        if title != last_title {
+            CurrentWindow.set_title(title.clone());
+            last_title = title;
+        }
+
+        // Drawing.
+        camera.grid_lines(1., Color::rgb(0.13, 0.13, 0.15));
+        camera.grid_lines(10., Color::rgb(0.25, 0.25, 0.3));
+
+        for (i, object) in objects.iter().enumerate() {
+            let overlapping = nearests.iter().any(|n| n.index == i &amp;&amp; n.distance &lt;= 0.);
+            let color = if overlapping { Color::rgb(0.95, 0.25, 0.25) } else { object.color() };
+            camera.shape(&amp;object.shape, color);
+        }
+
+        for n in nearests.iter().filter(|n| n.distance &gt; 0.) {
+            let is_nearest = nearest.is_some_and(|nearest| nearest.index == n.index);
+            let color = if is_nearest { Color::rgb(1., 0.9, 0.2) } else { Color::rgb(0.5, 0.5, 0.55) };
+            let (from, to) = n.segment;
+            camera.line(from, to, if is_nearest { LINE_PIXELS * 1.5 } else { LINE_PIXELS / 2. }, color);
+            camera.ellipse(from, Vec2::splat(2. * camera.pixel()), color);
+            camera.ellipse(to, Vec2::splat(2. * camera.pixel()), color);
+        }
+
+        if let Some((rect, _)) = bounding_box {
+            camera.outline(&amp;corners(&amp;rect), Color::MAGENTA);
+        }
+
+        if let Some(index) = selected {
+            let shape = &amp;objects[index].shape;
+            camera.shape_outline(shape, Color::WHITE);
+            let hovered = handle_at(&amp;objects, selected, world, grab).map(|(_, handle)| handle);
+            for (handle, pos) in handles(shape) {
+                let color = if Some(handle) == hovered { Color::rgb(1., 0.9, 0.2) } else { Color::WHITE };
+                // An unbounded end of a line is hollow.
+                let filled = match (shape, handle) {
+                    (Shapes::Linear(line), Handle::End(end)) =&gt; line.bounds()[end].is_included(),
+                    _ =&gt; true,
+                };
+                if handle == Handle::Scale {
+                    // Round: scales without changing the shape.
+                    camera.ellipse(pos, Vec2::splat(HANDLE_SIZE * 1.2 * camera.pixel()), color);
+                } else {
+                    camera.handle(pos, color, filled);
+                }
+            }
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="visual_shapes" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

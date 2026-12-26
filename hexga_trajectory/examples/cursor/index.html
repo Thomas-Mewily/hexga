@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cursor · hexga_trajectory · Hexga</title>
+<meta name="description" content="What a trajectory can tell: the closest point to the mouse, a cursor that follows it, laps and teleports.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="cursor · hexga_trajectory · Hexga">
+<meta property="og:description" content="What a trajectory can tell: the closest point to the mouse, a cursor that follows it, laps and teleports.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/cursor/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/cursor/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/cursor/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/cursor/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_trajectory/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_trajectory</a><span>/</span><select id="example-select" aria-label="Example"><option value="cursor" selected>cursor</option><option value="draw_on">draw_on</option><option value="interpolation">interpolation</option><option value="network_movers">network_movers</option><option value="network_texture">network_texture</option><option value="outline_align">outline_align</option><option value="outline_lines">outline_lines</option><option value="pipe">pipe</option><option value="rock_along">rock_along</option><option value="segments">segments</option><option value="text_along">text_along</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_trajectory/examples/cursor.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" aria-disabled="true" aria-label="No previous example"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">No previous example</span></button><button class="button reveal nav-example" id="next-example" data-example="draw_on" aria-label="Go to the next example: draw_on"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: draw_on</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>What a trajectory can tell: the closest point to the mouse, a cursor that follows it, laps and teleports.</p>
+<ul>
+<li>The loop (a closed Catmull-Rom curve) goes on forever ([<code>Laps::FOREVER</code>]): a dot goes around it, counting its laps.</li>
+<li>The closest point of the loop to the mouse ([<code>ITrajectory::nearest</code>]): its distance, and its coef (from 0 to 1 on a lap).</li>
+<li>A [<code>TrajectoryCursor</code>] goes toward it, never faster than its speed, by the shorter way around.</li>
+<li>Below, an open trajectory with a teleport: after its third point, it is at another point at once (a dashed line shows
+the jump). It is gone 3 times ([<code>Laps::Times</code>]), then it stops.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_trajectory --example cursor</code></p>
+</div><div class="command"><code>cargo run -p hexga_trajectory --example cursor</code><button class="button small" data-copy="cargo run -p hexga_trajectory --example cursor">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_trajectory/examples/cursor.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! What a trajectory can tell: the closest point to the mouse, a cursor that follows it, laps and teleports.
+//!
+//! - The loop (a closed Catmull-Rom curve) goes on forever ([`Laps::FOREVER`]): a dot goes around it, counting its laps.
+//! - The closest point of the loop to the mouse ([`ITrajectory::nearest`]): its distance, and its coef (from 0 to 1 on a lap).
+//! - A [`TrajectoryCursor`] goes toward it, never faster than its speed, by the shorter way around.
+//! - Below, an open trajectory with a teleport: after its third point, it is at another point at once (a dashed line shows
+//!   the jump). It is gone 3 times ([`Laps::Times`]), then it stops.
+//!
+//! Run with `cargo run -p hexga_trajectory --example cursor`
+use hexga_engine::prelude::*;
+use std::fmt::Write;
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+
+#[hexga_engine::main]
+async fn main() {
+    let ring = Trajectory::from_points([vec2(-1.2, 0.2), vec2(-0.6, 0.85), vec2(0.4, 0.7), vec2(1.3, 0.75), vec2(1.1, 0.0), vec2(0.2, 0.15), vec2(-0.5, -0.1)])
+        .with_interpolation(TrajectoryInterpolation::CatmullRom)
+        .with_closed(true)
+        .with_laps(Laps::FOREVER);
+    let jumpy = Trajectory::from_points([
+        TrajectoryPoint::new(vec2(-1.5, -0.75)),
+        TrajectoryPoint::new(vec2(-1.0, -0.4)),
+        TrajectoryPoint::new(vec2(-0.4, -0.7)).with_teleport(vec2(0.3, -0.35)),
+        TrajectoryPoint::new(vec2(0.9, -0.75)),
+        TrajectoryPoint::new(vec2(1.5, -0.4)),
+    ])
+    .with_laps(Laps::Times(3));
+
+    let mut around = TrajectoryCursor::new(0.);
+    let mut follower = TrajectoryCursor::new(0.);
+    let mut jumper = TrajectoryCursor::new(0.);
+    // Written again each frame, without allocating.
+    let mut text = String::new();
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs();
+        Draw.clear_target(Color::rgb(0.06, 0.07, 0.1));
+        let _focus = Draw.focus(WORLD);
+        let mouse = Input.mouse_pos_world();
+
+        // The loop, and the dot going around it.
+        DrawOutline::new(Curve::new(&amp;ring)).with_thickness(0.012).with_color(Color::rgb(0.4, 0.6, 1.)).draw();
+        around.advance(&amp;ring, 0.6 * dt);
+        let sample = around.sample(&amp;ring);
+        DrawLine::new(sample.pos, sample.pos + sample.tangent * 0.15).with_thickness(0.012).with_color(Color::RED).draw();
+        DrawLine::new(sample.pos, sample.pos + sample.normal() * 0.15).with_thickness(0.012).with_color(Color::GREEN).draw();
+        DrawCircle::new(sample.pos, 0.03).with_color(Color::YELLOW).draw();
+
+        // The closest point to the mouse, and the cursor going toward it.
+        let nearest = ring.nearest(mouse);
+        DrawLine::new(mouse, nearest.sample.pos).with_thickness(0.006).with_color(Color::GRAY).draw();
+        DrawCircle::new(nearest.sample.pos, 0.02).with_color(Color::WHITE).draw();
+        follower.move_toward(&amp;ring, mouse, 0.8 * dt);
+        DrawCircle::new(follower.pos(&amp;ring), 0.04).with_color(Color::ORANGE).draw();
+
+        // The open one, with its teleport, gone 3 times.
+        DrawOutline::new(Curve::new(&amp;jumpy)).with_thickness(0.012).with_color(Color::rgb(0.6, 1., 0.6)).draw();
+        let points = jumpy.points();
+        if let Some(teleport) = points[2].teleport {
+            DashedLine::new(Segment::new(points[2].pos, teleport)).with_thickness(0.006).with_dash(0.03, 0.03).with_color(Color::GRAY).draw();
+        }
+        jumper.advance(&amp;jumpy, 0.9 * dt);
+        if jumper.is_at_end(&amp;jumpy) &amp;&amp; Input.is_pressed(MouseButton::Left) {
+            jumper = TrajectoryCursor::new(0.);
+        }
+        DrawCircle::new(jumper.pos(&amp;jumpy), 0.035).with_color(Color::CYAN).draw();
+
+        let lap = (around.distance / ring.lap_length()).floor() + 1.;
+        let jumps = (jumper.distance / jumpy.lap_length()).floor().min(2.) + 1.;
+        let done = if jumper.is_at_end(&amp;jumpy) { &quot;done, click to start again&quot; } else { &quot;going&quot; };
+        text.clear();
+        let _ = write!(
+            text,
+            &quot;loop: lap {lap}, closest point to the mouse: coef {:.2}, {:.2} away\nbelow: lap {jumps} of 3, {done}&quot;,
+            ring.coef_of(mouse),
+            nearest.distance_to
+        );
+        DrawText::new(text.as_str(), vec2(WORLD.pos.x + 0.08, -0.88), 0.045).with_color(Color::GRAY).draw();
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use std::fmt::Write;
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+
+#[hexga_engine::main]
+async fn main() {
+    let ring = Trajectory::from_points([vec2(-1.2, 0.2), vec2(-0.6, 0.85), vec2(0.4, 0.7), vec2(1.3, 0.75), vec2(1.1, 0.0), vec2(0.2, 0.15), vec2(-0.5, -0.1)])
+        .with_interpolation(TrajectoryInterpolation::CatmullRom)
+        .with_closed(true)
+        .with_laps(Laps::FOREVER);
+    let jumpy = Trajectory::from_points([
+        TrajectoryPoint::new(vec2(-1.5, -0.75)),
+        TrajectoryPoint::new(vec2(-1.0, -0.4)),
+        TrajectoryPoint::new(vec2(-0.4, -0.7)).with_teleport(vec2(0.3, -0.35)),
+        TrajectoryPoint::new(vec2(0.9, -0.75)),
+        TrajectoryPoint::new(vec2(1.5, -0.4)),
+    ])
+    .with_laps(Laps::Times(3));
+
+    let mut around = TrajectoryCursor::new(0.);
+    let mut follower = TrajectoryCursor::new(0.);
+    let mut jumper = TrajectoryCursor::new(0.);
+    // Written again each frame, without allocating.
+    let mut text = String::new();
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs();
+        Draw.clear_target(Color::rgb(0.06, 0.07, 0.1));
+        let _focus = Draw.focus(WORLD);
+        let mouse = Input.mouse_pos_world();
+
+        // The loop, and the dot going around it.
+        DrawOutline::new(Curve::new(&amp;ring)).with_thickness(0.012).with_color(Color::rgb(0.4, 0.6, 1.)).draw();
+        around.advance(&amp;ring, 0.6 * dt);
+        let sample = around.sample(&amp;ring);
+        DrawLine::new(sample.pos, sample.pos + sample.tangent * 0.15).with_thickness(0.012).with_color(Color::RED).draw();
+        DrawLine::new(sample.pos, sample.pos + sample.normal() * 0.15).with_thickness(0.012).with_color(Color::GREEN).draw();
+        DrawCircle::new(sample.pos, 0.03).with_color(Color::YELLOW).draw();
+
+        // The closest point to the mouse, and the cursor going toward it.
+        let nearest = ring.nearest(mouse);
+        DrawLine::new(mouse, nearest.sample.pos).with_thickness(0.006).with_color(Color::GRAY).draw();
+        DrawCircle::new(nearest.sample.pos, 0.02).with_color(Color::WHITE).draw();
+        follower.move_toward(&amp;ring, mouse, 0.8 * dt);
+        DrawCircle::new(follower.pos(&amp;ring), 0.04).with_color(Color::ORANGE).draw();
+
+        // The open one, with its teleport, gone 3 times.
+        DrawOutline::new(Curve::new(&amp;jumpy)).with_thickness(0.012).with_color(Color::rgb(0.6, 1., 0.6)).draw();
+        let points = jumpy.points();
+        if let Some(teleport) = points[2].teleport {
+            DashedLine::new(Segment::new(points[2].pos, teleport)).with_thickness(0.006).with_dash(0.03, 0.03).with_color(Color::GRAY).draw();
+        }
+        jumper.advance(&amp;jumpy, 0.9 * dt);
+        if jumper.is_at_end(&amp;jumpy) &amp;&amp; Input.is_pressed(MouseButton::Left) {
+            jumper = TrajectoryCursor::new(0.);
+        }
+        DrawCircle::new(jumper.pos(&amp;jumpy), 0.035).with_color(Color::CYAN).draw();
+
+        let lap = (around.distance / ring.lap_length()).floor() + 1.;
+        let jumps = (jumper.distance / jumpy.lap_length()).floor().min(2.) + 1.;
+        let done = if jumper.is_at_end(&amp;jumpy) { &quot;done, click to start again&quot; } else { &quot;going&quot; };
+        text.clear();
+        let _ = write!(
+            text,
+            &quot;loop: lap {lap}, closest point to the mouse: coef {:.2}, {:.2} away\nbelow: lap {jumps} of 3, {done}&quot;,
+            ring.coef_of(mouse),
+            nearest.distance_to
+        );
+        DrawText::new(text.as_str(), vec2(WORLD.pos.x + 0.08, -0.88), 0.045).with_color(Color::GRAY).draw();
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="cursor" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

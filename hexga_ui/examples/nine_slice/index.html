@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nine_slice · hexga_ui · Hexga</title>
+<meta name="description" content="Nine slices (NineSlice): something cut in 9 cells, so that its corners keep their size whatever the size of the rectangle. What is inside is generic: anything drawn in a rectangle (DrawableInRect).">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="nine_slice · hexga_ui · Hexga">
+<meta property="og:description" content="Nine slices (NineSlice): something cut in 9 cells, so that its corners keep their size whatever the size of the rectangle. What is inside is generic: anything drawn in a rectangle (DrawableInRect).">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/nine_slice/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/nine_slice/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/nine_slice/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/nine_slice/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="input_devices">input_devices</option><option value="input_icons">input_icons</option><option value="input_keyboard">input_keyboard</option><option value="input_tuto">input_tuto</option><option value="numbers">numbers</option><option value="pickers">pickers</option><option value="progress">progress</option><option value="progress_shapes">progress_shapes</option><option value="toggles">toggles</option><option value="widgets">widgets</option><option value="components">components</option><option value="dynamic_theme">dynamic_theme</option><option value="glass_theme">glass_theme</option><option value="looks">looks</option><option value="nine_slice" selected>nine_slice</option><option value="style_editor">style_editor</option><option value="styles">styles</option><option value="ui_design">ui_design</option><option value="manual_events">manual_events</option><option value="dialogue">dialogue</option><option value="game_hud">game_hud</option><option value="radial_menu">radial_menu</option><option value="accordion">accordion</option><option value="collapsing">collapsing</option><option value="drag_and_drop">drag_and_drop</option><option value="layouts">layouts</option><option value="lists">lists</option><option value="masonry">masonry</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="table">table</option><option value="viewport">viewport</option><option value="carousel">carousel</option><option value="menus">menus</option><option value="navigation">navigation</option><option value="popups">popups</option><option value="tabs">tabs</option><option value="markdown">markdown</option><option value="text_input">text_input</option><option value="curve_editor">curve_editor</option><option value="file_explorer">file_explorer</option><option value="fs_explorer">fs_explorer</option><option value="inspector">inspector</option><option value="node_graph">node_graph</option><option value="plots">plots</option><option value="repartitions">repartitions</option><option value="serde_inspector">serde_inspector</option><option value="timeline">timeline</option><option value="bars">bars</option><option value="ide">ide</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/data_driven/nine_slice.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="looks" aria-label="Go to the previous example: looks"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: looks</span></button><button class="button reveal nav-example" id="next-example" data-example="style_editor" aria-label="Go to the next example: style_editor"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: style_editor</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>Nine slices ([<code>NineSlice</code>]): something cut in 9 cells, so that its corners keep their size whatever the size of the rectangle.
+What is inside is generic: anything drawn in a rectangle ([<code>DrawableInRect</code>]).</p>
+<ul>
+<li>"Stretched or sliced": the same texture of 16 x 16 pixels, stretched on the left, sliced on the right: its corners and its
+border stay crisp at any size. Then <code>9slice.png</code> (48 x 48 pixels), the same way.</li>
+<li>"Anything inside": a gif (its frames chosen by the time), and shapes drawn in a rectangle, cut by the scissor.</li>
+<li>"A theme": the panel, the window, the buttons, the fields and the tooltips drawn with nine slices (the [<code>UiSlices</code>] of
+the theme), the rest by the default theme. Hover the button for its tooltip.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_ui --example nine_slice</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example nine_slice</code><button class="button small" data-copy="cargo run -p hexga_ui --example nine_slice">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/data_driven/nine_slice.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! Nine slices ([`NineSlice`]): something cut in 9 cells, so that its corners keep their size whatever the size of the rectangle.
+//! What is inside is generic: anything drawn in a rectangle ([`DrawableInRect`]).
+//!
+//! - &quot;Stretched or sliced&quot;: the same texture of 16 x 16 pixels, stretched on the left, sliced on the right: its corners and its
+//!   border stay crisp at any size. Then `9slice.png` (48 x 48 pixels), the same way.
+//! - &quot;Anything inside&quot;: a gif (its frames chosen by the time), and shapes drawn in a rectangle, cut by the scissor.
+//! - &quot;A theme&quot;: the panel, the window, the buttons, the fields and the tooltips drawn with nine slices (the [`UiSlices`] of
+//!   the theme), the rest by the default theme. Hover the button for its tooltip.
+//!
+//! Run with `cargo run -p hexga_ui --example nine_slice`
+use hexga_engine::prelude::*;
+use std::rc::Rc;
+
+/// A texture with its own sampler, as a region of it: the whole of it.
+type Pixels = TextureRegion&lt;TextureSampled&gt;;
+
+/// An image of `size` pixels, drawn crisp (its own sampler is the nearest one): `pixel` gives the color of each one, `(0, 0)` being the top left one.
+fn pixel_art(size: int, pixel: impl Fn(int, int) -&gt; ColorU8) -&gt; Pixels {
+    let image = Image::from_fn(vec2i(size, size), |p: Vec2i| pixel(p.x, size - 1 - p.y));
+    TextureRegion::whole(Sampled::new(Texture::from(&amp;image), Sampler::NEAREST))
+}
+
+/// The distance of a pixel to the edge of an image of `size` pixels, and if it is on its top or left side (lit) rather than its
+/// bottom or right side (in the shadow).
+fn ring(size: int, x: int, y: int) -&gt; (int, bool) {
+    let ring = Ord::min(Ord::min(x, y), Ord::min(size - 1 - x, size - 1 - y));
+    (ring, Ord::min(x, y) == ring)
+}
+
+/// `9slice.png`: 48 x 48 pixels, 3 x 3 cells of 16 (a border of a third), drawn crisp. In the binary: it works on the web too.
+fn checker() -&gt; Pixels {
+    let texture = Texture::load_from_bytes(include_bytes!(&quot;9slice.png&quot;)).expect(&quot;failed to read 9slice.png&quot;);
+    TextureRegion::whole(Sampled::new(texture, Sampler::NEAREST))
+}
+
+/// A frame of stone with gold corners: 16 pixels, a border of 5.
+fn stone() -&gt; Pixels {
+    pixel_art(16, |x, y| {
+        let (ring, lit) = ring(16, x, y);
+        let corner = (x &lt; 5 || x &gt; 10) &amp;&amp; (y &lt; 5 || y &gt; 10);
+        match ring {
+            // Round corners.
+            0 if corner &amp;&amp; (x == 0 || x == 15) &amp;&amp; (y == 0 || y == 15) =&gt; ColorU8::rgba(0, 0, 0, 0),
+            0 =&gt; ColorU8::rgba(20, 16, 28, 255),
+            1 if lit =&gt; ColorU8::rgba(178, 168, 150, 255),
+            1 =&gt; ColorU8::rgba(70, 62, 66, 255),
+            // Rivets of gold in the corners.
+            2 | 3 if corner &amp;&amp; (x == 2 || x == 13) &amp;&amp; (y == 2 || y == 13) =&gt; ColorU8::rgba(250, 210, 90, 255),
+            2 | 3 =&gt; ColorU8::rgba(122, 112, 104, 255),
+            4 =&gt; ColorU8::rgba(30, 26, 36, 255),
+            _ =&gt; ColorU8::rgba(46, 44, 62, 255),
+        }
+    })
+}
+
+/// A button of wood: 12 pixels, a border of 4.
+fn wood() -&gt; Pixels {
+    pixel_art(12, |x, y| {
+        let (ring, lit) = ring(12, x, y);
+        match ring {
+            0 if (x == 0 || x == 11) &amp;&amp; (y == 0 || y == 11) =&gt; ColorU8::rgba(0, 0, 0, 0),
+            0 =&gt; ColorU8::rgba(36, 20, 14, 255),
+            1 if lit =&gt; ColorU8::rgba(232, 168, 100, 255),
+            1 =&gt; ColorU8::rgba(120, 66, 38, 255),
+            // The grain of the wood.
+            _ if (x + y * 3) % 7 == 0 =&gt; ColorU8::rgba(160, 96, 56, 255),
+            _ =&gt; ColorU8::rgba(186, 116, 66, 255),
+        }
+    })
+}
+
+/// A field, sunk in the panel: 12 pixels, a border of 4.
+fn field() -&gt; Pixels {
+    pixel_art(12, |x, y| {
+        let (ring, lit) = ring(12, x, y);
+        match ring {
+            0 =&gt; ColorU8::rgba(20, 16, 28, 255),
+            // The shadow is on the top: it is sunk.
+            1 if lit =&gt; ColorU8::rgba(12, 10, 18, 255),
+            1 =&gt; ColorU8::rgba(110, 104, 120, 255),
+            _ =&gt; ColorU8::rgba(24, 22, 34, 255),
+        }
+    })
+}
+
+/// A gif: a frame where a light runs around the border, one of 8 frames each tenth of a second. Only its current frame is
+/// drawn: a texture, so only its parts are drawn, nothing is cut.
+struct Gif {
+    frames: [Pixels; 8],
+}
+impl Gif {
+    fn new() -&gt; Self {
+        Self {
+            frames: std::array::from_fn(|frame| {
+                pixel_art(12, move |x, y| {
+                    let (ring, _) = ring(12, x, y);
+                    // Where the pixel is around the border, from 0 to 44.
+                    let around = if y == ring { x } else if 11 - x == ring { 11 + y } else if 11 - y == ring { 33 - x } else { 44 - y };
+                    match ring {
+                        0 | 1 if (around + 44 - frame as int * 5) % 22 &lt; 6 =&gt; ColorU8::rgba(130, 240, 255, 255),
+                        0 | 1 =&gt; ColorU8::rgba(40, 70, 120, 255),
+                        _ =&gt; ColorU8::rgba(14, 22, 40, 255),
+                    }
+                })
+            }),
+        }
+    }
+    fn frame(&amp;self) -&gt; &amp;Pixels {
+        &amp;self.frames[(Time::since_launch().secs() * 10.) as usize % self.frames.len()]
+    }
+}
+impl DrawableInRect&lt;Draw&gt; for Gif {
+    fn draw_in_rect_in(&amp;self, rect: Rect2, drawer: &amp;mut Draw) {
+        self.frame().draw_in_rect_in(rect, drawer);
+    }
+    fn draw_part_in_rect_in(&amp;self, part: Rect2, rect: Rect2, drawer: &amp;mut Draw) {
+        self.frame().draw_part_in_rect_in(part, rect, drawer);
+    }
+}
+
+/// Shapes drawn in a rectangle: a background, a disc in each corner and stripes. It only says how to draw all of it: a nine
+/// slice cuts it with the scissor, so the discs stay round.
+struct Shapes;
+impl DrawableInRect&lt;Draw&gt; for Shapes {
+    fn draw_in_rect_in(&amp;self, rect: Rect2, drawer: &amp;mut Draw) {
+        rect.with_color(Color::rgba(0.16, 0.05, 0.22, 1.)).draw_in(drawer);
+        // In the parts of the rectangle: whole in each corner of the nine slice (its border is 0.3), round in a square one.
+        let radius = rect.size * 0.12;
+        for i in 1..8 {
+            let x = rect.pos.x + rect.size.x * i as float / 8.;
+            DrawLine::new(vec2(x, rect.pos.y + rect.size.y * 0.3), vec2(x, rect.pos.y + rect.size.y * 0.7)).with(Color::rgba(0.4, 0.15, 0.5, 1.)).draw_in(drawer);
+        }
+        for corner in [vec2(0.15, 0.15), vec2(0.85, 0.15), vec2(0.15, 0.85), vec2(0.85, 0.85)] {
+            DrawEllipse::new(rect.pos + rect.size * corner, radius).with(Color::rgba(1., 0.55, 0.8, 1.)).draw_in(drawer);
+        }
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: nine slices&quot;.to_string());
+    let m = UiFloat::monitor_min;
+    let (stone, wood, field, gif, checker) = (stone(), wood(), field(), Gif::new(), checker());
+    // The images of the theme of `Draw` (`UiThemeImage`): textures, or frosted glass.
+    let sliced = |pixels: &amp;Pixels, border: float| NineSlice::uniform(UiThemeImage::from(pixels.clone_handle()), border);
+    let slices = UiSlices::new()
+        .with_panel(UiSlice::new(sliced(&amp;stone, 5. / 16.), m(0.03)).with_color(Color::WHITE))
+        .with_window(UiSlice::new(sliced(&amp;stone, 5. / 16.), m(0.03)).with_color(Color::WHITE))
+        .with_title_bar(UiSlice::new(sliced(&amp;wood, 4. / 12.), m(0.02)))
+        .with_button(UiSlice::new(sliced(&amp;wood, 4. / 12.), m(0.02)))
+        .with_field(UiSlice::new(sliced(&amp;field, 4. / 12.), m(0.02)).with_active(Color::rgba(0.8, 0.95, 1., 1.)))
+        .with_tooltip(UiSlice::new(sliced(&amp;wood, 4. / 12.), m(0.015)).with_color(Color::WHITE));
+    let theme = Rc::new(UiDrawTheme::new().with_slices(slices));
+    let (mut clicks, mut name, mut sound, mut window_open) = (0, &quot;Ferris&quot;.to_string(), true, true);
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.02, 0.022, 0.028, 1.)).draw();
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let corner = columns.ui_world(&amp;m(0.03));
+
+        // The same texture, stretched or sliced, at three sizes.
+        {
+            let mut panel = columns.ui_panel(UiVec::new(m(0.55), UiFloat::ZERO), UiSeparatorAxis::Y);
+            panel.ui_title(&quot;Stretched or sliced&quot;);
+            panel.ui_add(UiText::caption(&quot;The same texture of 16 x 16 pixels&quot;));
+            let sliced = NineSlice::uniform(&amp;stone, 5. / 16.).with_corner(Vec2::splat(corner));
+            for size in [UiVec::splat(m(0.1)), UiVec::new(m(0.24), m(0.07)), UiVec::new(m(0.08), m(0.2))] {
+                let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, size.y), UiSeparatorAxis::X);
+                row.ui_add(UiImage::new(&amp;stone, size));
+                row.ui_add(UiImage::new(sliced, size));
+            }
+            panel.ui_add(UiText::caption(&quot;9slice.png: 48 x 48 pixels, cells of 16&quot;));
+            let sliced = NineSlice::uniform(&amp;checker, 1. / 3.).with_corner(Vec2::splat(corner * 1.5));
+            let size = UiVec::new(m(0.24), m(0.1));
+            let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, size.y), UiSeparatorAxis::X);
+            row.ui_add(UiImage::new(&amp;checker, size));
+            row.ui_add(UiImage::new(sliced, size));
+        }
+
+        // What is sliced is generic.
+        {
+            let mut panel = columns.ui_panel(UiVec::new(m(0.45), UiFloat::ZERO), UiSeparatorAxis::Y);
+            panel.ui_title(&quot;Anything inside&quot;);
+            panel.ui_add(UiText::caption(&quot;A gif: only its frames are drawn&quot;));
+            panel.ui_add(UiImage::new(NineSlice::uniform(&amp;gif, 4. / 12.).with_corner(Vec2::splat(corner * 0.8)), UiVec::new(UiFloat::ZERO, m(0.14))));
+            panel.ui_add(UiText::caption(&quot;Shapes, cut by the scissor&quot;));
+            panel.ui_add(UiImage::new(NineSlice::uniform(Shapes, 0.3).with_corner(Vec2::splat(corner * 1.6)), UiVec::new(UiFloat::ZERO, m(0.14))));
+            panel.ui_add(UiImage::new(NineSlice::uniform(Shapes, 0.3).with_corner(Vec2::splat(corner * 1.6)), UiVec::new(m(0.16), m(0.3))));
+        }
+
+        // A whole theme.
+        {
+            let mut themed = columns.ui_scope_theme(theme.clone_handle());
+            // The texts and the elements inside the borders of stone.
+            let mut themed = themed.ui_scope_style_mut(|style| style.padding = m(0.035));
+            let mut panel = themed.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            panel.ui_title(&quot;A theme&quot;);
+            panel.ui_add(UiText::caption(&quot;Sliced: the panel, the buttons, the fields&quot;));
+            let button = panel.ui_button(ui_format!(&quot;Clicked {clicks} times&quot;));
+            if button.is_clicked() {
+                clicks += 1;
+            }
+            panel.ui_tooltip(button.id, &quot;A tooltip of wood&quot;);
+            panel.ui_property(&quot;Name&quot;).ui_text_input(&amp;mut name);
+            panel.ui_checkbox(&amp;mut sound, &quot;Sound&quot;);
+            if panel.ui_button(&quot;Open the window&quot;).is_clicked() {
+                window_open = true;
+            }
+            drop(panel);
+            let window = UiWindow::new(UiText::title(&quot;A window of stone&quot;)).with_align(UiAlign(vec2(0.97, 0.06))).with_size(UiVec::new(m(0.42), m(0.2)));
+            if let Some(mut window) = themed.ui_window(&amp;window, &amp;mut window_open) {
+                window.ui_text(&quot;Its title bar is of wood.&quot;);
+                window.ui_button(&quot;A button&quot;);
+            }
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use std::rc::Rc;
+
+/// A texture with its own sampler, as a region of it: the whole of it.
+type Pixels = TextureRegion&lt;TextureSampled&gt;;
+
+/// An image of `size` pixels, drawn crisp (its own sampler is the nearest one): `pixel` gives the color of each one, `(0, 0)` being the top left one.
+fn pixel_art(size: int, pixel: impl Fn(int, int) -&gt; ColorU8) -&gt; Pixels {
+    let image = Image::from_fn(vec2i(size, size), |p: Vec2i| pixel(p.x, size - 1 - p.y));
+    TextureRegion::whole(Sampled::new(Texture::from(&amp;image), Sampler::NEAREST))
+}
+
+/// The distance of a pixel to the edge of an image of `size` pixels, and if it is on its top or left side (lit) rather than its
+/// bottom or right side (in the shadow).
+fn ring(size: int, x: int, y: int) -&gt; (int, bool) {
+    let ring = Ord::min(Ord::min(x, y), Ord::min(size - 1 - x, size - 1 - y));
+    (ring, Ord::min(x, y) == ring)
+}
+
+/// `9slice.png`: 48 x 48 pixels, 3 x 3 cells of 16 (a border of a third), drawn crisp. In the binary: it works on the web too.
+fn checker() -&gt; Pixels {
+    let texture = Texture::load_from_bytes(include_bytes!(&quot;9slice.png&quot;)).expect(&quot;failed to read 9slice.png&quot;);
+    TextureRegion::whole(Sampled::new(texture, Sampler::NEAREST))
+}
+
+/// A frame of stone with gold corners: 16 pixels, a border of 5.
+fn stone() -&gt; Pixels {
+    pixel_art(16, |x, y| {
+        let (ring, lit) = ring(16, x, y);
+        let corner = (x &lt; 5 || x &gt; 10) &amp;&amp; (y &lt; 5 || y &gt; 10);
+        match ring {
+            // Round corners.
+            0 if corner &amp;&amp; (x == 0 || x == 15) &amp;&amp; (y == 0 || y == 15) =&gt; ColorU8::rgba(0, 0, 0, 0),
+            0 =&gt; ColorU8::rgba(20, 16, 28, 255),
+            1 if lit =&gt; ColorU8::rgba(178, 168, 150, 255),
+            1 =&gt; ColorU8::rgba(70, 62, 66, 255),
+            // Rivets of gold in the corners.
+            2 | 3 if corner &amp;&amp; (x == 2 || x == 13) &amp;&amp; (y == 2 || y == 13) =&gt; ColorU8::rgba(250, 210, 90, 255),
+            2 | 3 =&gt; ColorU8::rgba(122, 112, 104, 255),
+            4 =&gt; ColorU8::rgba(30, 26, 36, 255),
+            _ =&gt; ColorU8::rgba(46, 44, 62, 255),
+        }
+    })
+}
+
+/// A button of wood: 12 pixels, a border of 4.
+fn wood() -&gt; Pixels {
+    pixel_art(12, |x, y| {
+        let (ring, lit) = ring(12, x, y);
+        match ring {
+            0 if (x == 0 || x == 11) &amp;&amp; (y == 0 || y == 11) =&gt; ColorU8::rgba(0, 0, 0, 0),
+            0 =&gt; ColorU8::rgba(36, 20, 14, 255),
+            1 if lit =&gt; ColorU8::rgba(232, 168, 100, 255),
+            1 =&gt; ColorU8::rgba(120, 66, 38, 255),
+            // The grain of the wood.
+            _ if (x + y * 3) % 7 == 0 =&gt; ColorU8::rgba(160, 96, 56, 255),
+            _ =&gt; ColorU8::rgba(186, 116, 66, 255),
+        }
+    })
+}
+
+/// A field, sunk in the panel: 12 pixels, a border of 4.
+fn field() -&gt; Pixels {
+    pixel_art(12, |x, y| {
+        let (ring, lit) = ring(12, x, y);
+        match ring {
+            0 =&gt; ColorU8::rgba(20, 16, 28, 255),
+            // The shadow is on the top: it is sunk.
+            1 if lit =&gt; ColorU8::rgba(12, 10, 18, 255),
+            1 =&gt; ColorU8::rgba(110, 104, 120, 255),
+            _ =&gt; ColorU8::rgba(24, 22, 34, 255),
+        }
+    })
+}
+
+/// A gif: a frame where a light runs around the border, one of 8 frames each tenth of a second. Only its current frame is
+/// drawn: a texture, so only its parts are drawn, nothing is cut.
+struct Gif {
+    frames: [Pixels; 8],
+}
+impl Gif {
+    fn new() -&gt; Self {
+        Self {
+            frames: std::array::from_fn(|frame| {
+                pixel_art(12, move |x, y| {
+                    let (ring, _) = ring(12, x, y);
+                    // Where the pixel is around the border, from 0 to 44.
+                    let around = if y == ring { x } else if 11 - x == ring { 11 + y } else if 11 - y == ring { 33 - x } else { 44 - y };
+                    match ring {
+                        0 | 1 if (around + 44 - frame as int * 5) % 22 &lt; 6 =&gt; ColorU8::rgba(130, 240, 255, 255),
+                        0 | 1 =&gt; ColorU8::rgba(40, 70, 120, 255),
+                        _ =&gt; ColorU8::rgba(14, 22, 40, 255),
+                    }
+                })
+            }),
+        }
+    }
+    fn frame(&amp;self) -&gt; &amp;Pixels {
+        &amp;self.frames[(Time::since_launch().secs() * 10.) as usize % self.frames.len()]
+    }
+}
+impl DrawableInRect&lt;Draw&gt; for Gif {
+    fn draw_in_rect_in(&amp;self, rect: Rect2, drawer: &amp;mut Draw) {
+        self.frame().draw_in_rect_in(rect, drawer);
+    }
+    fn draw_part_in_rect_in(&amp;self, part: Rect2, rect: Rect2, drawer: &amp;mut Draw) {
+        self.frame().draw_part_in_rect_in(part, rect, drawer);
+    }
+}
+
+/// Shapes drawn in a rectangle: a background, a disc in each corner and stripes. It only says how to draw all of it: a nine
+/// slice cuts it with the scissor, so the discs stay round.
+struct Shapes;
+impl DrawableInRect&lt;Draw&gt; for Shapes {
+    fn draw_in_rect_in(&amp;self, rect: Rect2, drawer: &amp;mut Draw) {
+        rect.with_color(Color::rgba(0.16, 0.05, 0.22, 1.)).draw_in(drawer);
+        // In the parts of the rectangle: whole in each corner of the nine slice (its border is 0.3), round in a square one.
+        let radius = rect.size * 0.12;
+        for i in 1..8 {
+            let x = rect.pos.x + rect.size.x * i as float / 8.;
+            DrawLine::new(vec2(x, rect.pos.y + rect.size.y * 0.3), vec2(x, rect.pos.y + rect.size.y * 0.7)).with(Color::rgba(0.4, 0.15, 0.5, 1.)).draw_in(drawer);
+        }
+        for corner in [vec2(0.15, 0.15), vec2(0.85, 0.15), vec2(0.15, 0.85), vec2(0.85, 0.85)] {
+            DrawEllipse::new(rect.pos + rect.size * corner, radius).with(Color::rgba(1., 0.55, 0.8, 1.)).draw_in(drawer);
+        }
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: nine slices&quot;.to_string());
+    let m = UiFloat::monitor_min;
+    let (stone, wood, field, gif, checker) = (stone(), wood(), field(), Gif::new(), checker());
+    // The images of the theme of `Draw` (`UiThemeImage`): textures, or frosted glass.
+    let sliced = |pixels: &amp;Pixels, border: float| NineSlice::uniform(UiThemeImage::from(pixels.clone_handle()), border);
+    let slices = UiSlices::new()
+        .with_panel(UiSlice::new(sliced(&amp;stone, 5. / 16.), m(0.03)).with_color(Color::WHITE))
+        .with_window(UiSlice::new(sliced(&amp;stone, 5. / 16.), m(0.03)).with_color(Color::WHITE))
+        .with_title_bar(UiSlice::new(sliced(&amp;wood, 4. / 12.), m(0.02)))
+        .with_button(UiSlice::new(sliced(&amp;wood, 4. / 12.), m(0.02)))
+        .with_field(UiSlice::new(sliced(&amp;field, 4. / 12.), m(0.02)).with_active(Color::rgba(0.8, 0.95, 1., 1.)))
+        .with_tooltip(UiSlice::new(sliced(&amp;wood, 4. / 12.), m(0.015)).with_color(Color::WHITE));
+    let theme = Rc::new(UiDrawTheme::new().with_slices(slices));
+    let (mut clicks, mut name, mut sound, mut window_open) = (0, &quot;Ferris&quot;.to_string(), true, true);
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.02, 0.022, 0.028, 1.)).draw();
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let corner = columns.ui_world(&amp;m(0.03));
+
+        // The same texture, stretched or sliced, at three sizes.
+        {
+            let mut panel = columns.ui_panel(UiVec::new(m(0.55), UiFloat::ZERO), UiSeparatorAxis::Y);
+            panel.ui_title(&quot;Stretched or sliced&quot;);
+            panel.ui_add(UiText::caption(&quot;The same texture of 16 x 16 pixels&quot;));
+            let sliced = NineSlice::uniform(&amp;stone, 5. / 16.).with_corner(Vec2::splat(corner));
+            for size in [UiVec::splat(m(0.1)), UiVec::new(m(0.24), m(0.07)), UiVec::new(m(0.08), m(0.2))] {
+                let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, size.y), UiSeparatorAxis::X);
+                row.ui_add(UiImage::new(&amp;stone, size));
+                row.ui_add(UiImage::new(sliced, size));
+            }
+            panel.ui_add(UiText::caption(&quot;9slice.png: 48 x 48 pixels, cells of 16&quot;));
+            let sliced = NineSlice::uniform(&amp;checker, 1. / 3.).with_corner(Vec2::splat(corner * 1.5));
+            let size = UiVec::new(m(0.24), m(0.1));
+            let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, size.y), UiSeparatorAxis::X);
+            row.ui_add(UiImage::new(&amp;checker, size));
+            row.ui_add(UiImage::new(sliced, size));
+        }
+
+        // What is sliced is generic.
+        {
+            let mut panel = columns.ui_panel(UiVec::new(m(0.45), UiFloat::ZERO), UiSeparatorAxis::Y);
+            panel.ui_title(&quot;Anything inside&quot;);
+            panel.ui_add(UiText::caption(&quot;A gif: only its frames are drawn&quot;));
+            panel.ui_add(UiImage::new(NineSlice::uniform(&amp;gif, 4. / 12.).with_corner(Vec2::splat(corner * 0.8)), UiVec::new(UiFloat::ZERO, m(0.14))));
+            panel.ui_add(UiText::caption(&quot;Shapes, cut by the scissor&quot;));
+            panel.ui_add(UiImage::new(NineSlice::uniform(Shapes, 0.3).with_corner(Vec2::splat(corner * 1.6)), UiVec::new(UiFloat::ZERO, m(0.14))));
+            panel.ui_add(UiImage::new(NineSlice::uniform(Shapes, 0.3).with_corner(Vec2::splat(corner * 1.6)), UiVec::new(m(0.16), m(0.3))));
+        }
+
+        // A whole theme.
+        {
+            let mut themed = columns.ui_scope_theme(theme.clone_handle());
+            // The texts and the elements inside the borders of stone.
+            let mut themed = themed.ui_scope_style_mut(|style| style.padding = m(0.035));
+            let mut panel = themed.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            panel.ui_title(&quot;A theme&quot;);
+            panel.ui_add(UiText::caption(&quot;Sliced: the panel, the buttons, the fields&quot;));
+            let button = panel.ui_button(ui_format!(&quot;Clicked {clicks} times&quot;));
+            if button.is_clicked() {
+                clicks += 1;
+            }
+            panel.ui_tooltip(button.id, &quot;A tooltip of wood&quot;);
+            panel.ui_property(&quot;Name&quot;).ui_text_input(&amp;mut name);
+            panel.ui_checkbox(&amp;mut sound, &quot;Sound&quot;);
+            if panel.ui_button(&quot;Open the window&quot;).is_clicked() {
+                window_open = true;
+            }
+            drop(panel);
+            let window = UiWindow::new(UiText::title(&quot;A window of stone&quot;)).with_align(UiAlign(vec2(0.97, 0.06))).with_size(UiVec::new(m(0.42), m(0.2)));
+            if let Some(mut window) = themed.ui_window(&amp;window, &amp;mut window_open) {
+                window.ui_text(&quot;Its title bar is of wood.&quot;);
+                window.ui_button(&quot;A button&quot;);
+            }
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="nine_slice" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

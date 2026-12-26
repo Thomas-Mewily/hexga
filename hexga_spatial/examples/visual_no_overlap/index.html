@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visual_no_overlap · hexga_spatial · Hexga</title>
+<meta name="description" content="Squares that can&#39;t overlap: a SpatialWorld whose policy refuses every move onto another square (SpatialPolicyNoOverlap), and counts the moves itself.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="visual_no_overlap · hexga_spatial · Hexga">
+<meta property="og:description" content="Squares that can&#39;t overlap: a SpatialWorld whose policy refuses every move onto another square (SpatialPolicyNoOverlap), and counts the moves itself.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_no_overlap/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_no_overlap/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_no_overlap/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_no_overlap/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_spatial/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_spatial</a><span>/</span><select id="example-select" aria-label="Example"><option value="grid">grid</option><option value="infinite_grid">infinite_grid</option><option value="spatial">spatial</option><option value="visual_int_float">visual_int_float</option><option value="visual_layers">visual_layers</option><option value="visual_no_overlap" selected>visual_no_overlap</option><option value="visual_platformer">visual_platformer</option><option value="visual_shapes">visual_shapes</option><option value="visual_spatial">visual_spatial</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/visual_no_overlap.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="visual_layers" aria-label="Go to the previous example: visual_layers"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: visual_layers</span></button><button class="button reveal nav-example" id="next-example" data-example="visual_platformer" aria-label="Go to the next example: visual_platformer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: visual_platformer</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>Squares that can't overlap: a [<code>SpatialWorld</code>] whose policy refuses every move onto another square
+([<code>SpatialPolicyNoOverlap</code>]), and counts the moves itself.</p>
+<ul>
+<li>The squares move on their own: a refused move bounces the square (red flash).</li>
+<li>Left click on a square: drags it with the cursor. It follows only where it fits: outlined red while blocked.</li>
+<li>Up / Down: adds / removes squares. P / Enter: pauses or resumes.</li>
+</ul>
+<p>The window title shows the squares and the moves refused per frame (counted by the policy).</p>
+<p><code>cargo run -p hexga_spatial --example visual_no_overlap --release</code></p>
+</div><div class="command"><code>cargo run -p hexga_spatial --example visual_no_overlap</code><button class="button small" data-copy="cargo run -p hexga_spatial --example visual_no_overlap">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/visual_no_overlap.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! Squares that can&#39;t overlap: a [`SpatialWorld`] whose policy refuses every move onto another square
+//! ([`SpatialPolicyNoOverlap`]), and counts the moves itself.
+//!
+//! - The squares move on their own: a refused move bounces the square (red flash).
+//! - Left click on a square: drags it with the cursor. It follows only where it fits: outlined red while blocked.
+//! - Up / Down: adds / removes squares. P / Enter: pauses or resumes.
+//!
+//! The window title shows the squares and the moves refused per frame (counted by the policy).
+//!
+//! `cargo run -p hexga_spatial --example visual_no_overlap --release`
+use hexga_engine::{prelude::*, random::RngDummy64};
+use hexga_spatial::{SpatialPolicy, SpatialPolicyNoOverlap, SpatialPolicyNoOverlapError, SpatialWorld};
+
+const WIDTH: float = 64.;
+const HEIGHT: float = 36.;
+const SQUARE: float = 1.;
+const DEFAULT_SQUARES: usize = 300;
+const SQUARE_STEP: usize = 50;
+/// The seconds a square stays red after a refused move.
+const FLASH: float = 0.5;
+
+/// A moving square.
+#[derive(Clone, Copy, Debug)]
+struct Square {
+    velocity: Vec2,
+    /// The seconds left of the red flash.
+    flash: float,
+}
+
+type Squares = Spatial&lt;Square, 2&gt;;
+type SquareID = SpatialID&lt;Square, float, 2&gt;;
+
+/// [`SpatialPolicyNoOverlap`], also refusing to leave the room, and counting the moves: the policy keeps its own data.
+#[derive(Default)]
+struct RoomPolicy {
+    refused: usize,
+    accepted: usize,
+}
+
+/// The room: a move must stay inside it.
+fn room() -&gt; Rect2 {
+    rect2(0., 0., WIDTH, HEIGHT)
+}
+
+impl SpatialPolicy&lt;Squares&gt; for RoomPolicy {
+    type Key = SquareID;
+    type Value = Square;
+    type Hitbox = Rect2;
+    type Error = Refused;
+
+    fn insert(&amp;mut self, spatial: &amp;mut Squares, hitbox: Rect2, value: Square) -&gt; Result&lt;SquareID, (Self::Error, Square)&gt; {
+        SpatialPolicyNoOverlap.insert(spatial, hitbox, value).map_err(|(error, value)| (Refused::Other(error), value))
+    }
+    fn move_to(&amp;mut self, spatial: &amp;mut Squares, key: SquareID, hitbox: Rect2) -&gt; Result&lt;(), Self::Error&gt; {
+        let inside = (0..2).all(|axis| room().pos[axis] &lt;= hitbox.pos[axis] &amp;&amp; hitbox.pos[axis] + hitbox.size[axis] &lt;= room().pos[axis] + room().size[axis]);
+        let result = if inside {
+            SpatialPolicyNoOverlap.move_to(spatial, key, hitbox).map_err(Refused::Other)
+        } else {
+            Err(Refused::OutsideRoom)
+        };
+        match result {
+            Ok(()) =&gt; self.accepted += 1,
+            Err(_) =&gt; self.refused += 1,
+        }
+        result
+    }
+    fn remove(&amp;mut self, spatial: &amp;mut Squares, key: SquareID) -&gt; Result&lt;Square, Self::Error&gt; {
+        SpatialPolicyNoOverlap.remove(spatial, key).map_err(Refused::Other)
+    }
+}
+
+/// Why [`RoomPolicy`] refused a change.
+#[allow(dead_code)] // Only read by `Debug`.
+#[derive(Clone, Copy, Debug)]
+enum Refused {
+    OutsideRoom,
+    /// An overlap with another square, or a missing square.
+    Other(SpatialPolicyNoOverlapError&lt;SquareID&gt;),
+}
+
+/// Drags the square toward `target` in small steps, each one checked by the policy: it can&#39;t jump over another
+/// square. Returns `true` when it was blocked before reaching `target`.
+fn drag_to(world: &amp;mut World, id: SquareID, target: Vec2) -&gt; bool {
+    const STEP: float = SQUARE / 4.;
+    let Some(rect) = world.rect(id) else { return false };
+    let delta = target - rect.pos;
+    let steps = (delta.x.abs().max(delta.y.abs()) / STEP).ceil().max(1.) as usize;
+    let mut pos = rect.pos;
+    for _ in 0..steps {
+        let next = pos + delta / steps as float;
+        if world.move_to(id, Rect2::new(next, rect.size)).is_err() {
+            return true;
+        }
+        pos = next;
+    }
+    false
+}
+
+type World = SpatialWorld&lt;Squares, RoomPolicy&gt;;
+
+/// Adds a square at a free random place (refused by the policy where it would overlap: tried again).
+fn add_square(world: &amp;mut World, rng: &amp;mut RngDummy64) {
+    for _ in 0..100 {
+        let pos = vec2(rng.random_inside(&amp;(0. ..WIDTH - SQUARE)), rng.random_inside(&amp;(0. ..HEIGHT - SQUARE)));
+        let angle = rng.random_inside(&amp;(0. ..std::f32::consts::TAU as float));
+        let square = Square { velocity: vec2(angle.cos(), angle.sin()) * rng.random_inside::&lt;float, _&gt;(&amp;(2. ..8.)), flash: 0. };
+        if world.insert(Rect2::new(pos, Vec2::splat(SQUARE)), square).is_ok() {
+            return;
+        }
+    }
+}
+
+/// Moves every square: a refused move reverses its velocity on the axis that failed.
+fn update(world: &amp;mut World, dt: float) {
+    
+    let ids: Vec&lt;SquareID&gt; = world.ids().collect();
+    for id in ids {
+        let rect = world.rect(id).unwrap();
+        let mut square = world[id];
+        square.flash = (square.flash - dt).max(0.);
+        let mut pos = rect.pos;
+        // One axis at a time: slides along a blocked axis.
+        for axis in 0..2 {
+            let mut moved = pos;
+            moved[axis] += square.velocity[axis] * dt;
+            if world.move_to(id, Rect2::new(moved, rect.size)).is_ok() {
+                pos = moved;
+            } else {
+                square.velocity[axis] = -square.velocity[axis];
+                square.flash = FLASH;
+            }
+        }
+        // Changing the value can&#39;t move the square: no policy needed.
+        world[id] = square;
+    }
+}
+
+/// From the world to the window, keeping the room visible and not stretched.
+struct View {
+    window: Vec2,
+}
+impl View {
+    fn half(&amp;self) -&gt; Vec2 {
+        let aspect = self.window.x / self.window.y;
+        let height = (HEIGHT + 2.).max((WIDTH + 2.) / aspect);
+        vec2(height * aspect, height) / 2.
+    }
+    fn center(&amp;self) -&gt; Vec2 {
+        vec2(WIDTH, HEIGHT) / 2.
+    }
+    fn to_ndc(&amp;self, rect: Rect2) -&gt; Rect2 {
+        let half = self.half();
+        Rect2::new((rect.pos - self.center()) / half, rect.size / half)
+    }
+    /// From a pixel of the window (`(0, 0)` top left) to the world.
+    fn to_world(&amp;self, pixel: Vec2) -&gt; Vec2 {
+        let ndc = vec2(pixel.x / self.window.x * 2. - 1., 1. - pixel.y / self.window.y * 2.);
+        self.center() + ndc * self.half()
+    }
+    fn fill(&amp;self, rect: Rect2, color: Color) {
+        self.to_ndc(rect).with(color).draw();
+    }
+    fn outline(&amp;self, rect: Rect2, color: Color) {
+        let rect = self.to_ndc(rect);
+        let (min, max) = (rect.pos, rect.pos + rect.size);
+        let corners = [min, vec2(max.x, min.y), max, vec2(min.x, max.y)];
+        for i in 0..4 {
+            DrawLine::new(corners[i], corners[(i + 1) % 4]).with_thickness(0.003).with(color).draw();
+        }
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let mut world = World::new(Squares::new(), RoomPolicy::default());
+    let mut rng = RngDummy64::from_seed(0);
+    for _ in 0..DEFAULT_SQUARES {
+        add_square(&amp;mut world, &amp;mut rng);
+    }
+    let mut view = View { window: vec2(1., 1.) };
+    let mut paused = false;
+    // The dragged square, and where the cursor holds it.
+    let mut dragged: Option&lt;(SquareID, Vec2)&gt; = None;
+    let mut blocked = false;
+    let mut frames = 0;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs().min(0.1);
+        let size = CurrentWindow.size();
+        view.window = vec2((size.x as float).max(1.), (size.y as float).max(1.));
+        let cursor = view.to_world(Input.mouse_pos());
+
+        if Input.is_pressed(KeyCode::P) || Input.is_pressed(KeyCode::Enter) {
+            paused.toggle();
+        }
+        if Input.is_pressed(KeyCode::Up) {
+            for _ in 0..SQUARE_STEP {
+                add_square(&amp;mut world, &amp;mut rng);
+            }
+        }
+        if Input.is_pressed(KeyCode::Down) {
+            let removed: Vec&lt;SquareID&gt; = world.ids().take(SQUARE_STEP).collect();
+            for id in removed {
+                let _ = world.remove(id);
+            }
+        }
+
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = world.query_point(cursor).next().map(|entry| (entry.key(), cursor - entry.bounding_box().pos));
+        }
+        if Input.is_released(MouseButton::Left) {
+            dragged = None;
+            blocked = false;
+        }
+        if !paused {
+            update(&amp;mut world, dt);
+        }
+        if let Some((id, offset)) = dragged {
+            blocked = drag_to(&amp;mut world, id, cursor - offset);
+        }
+
+        frames += 1;
+        if frames % 30 == 0 {
+            let counters = std::mem::take(world.policy_mut());
+            let title = format!(
+                &quot;No overlap | {} squares | per frame: {:.0} moves accepted, {:.0} refused by the policy&quot;,
+                world.len(),
+                counters.accepted as f64 / 30.,
+                counters.refused as f64 / 30.,
+            );
+            CurrentWindow.set_title(title);
+        }
+
+        view.fill(room(), Color::rgb(0.1, 0.1, 0.12));
+        for entry in world.view() {
+            let t = entry.value().flash / FLASH;
+            view.fill(entry.bounding_box(), Color::rgb(0.3 + 0.7 * t, 0.7 * (1. - t), 1. - 0.8 * t));
+        }
+        if let Some((id, _)) = dragged {
+            if let Some(rect) = world.rect(id) {
+                view.outline(rect, if blocked { Color::RED } else { Color::WHITE });
+            }
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::{prelude::*, random::RngDummy64};
+use hexga_spatial::{SpatialPolicy, SpatialPolicyNoOverlap, SpatialPolicyNoOverlapError, SpatialWorld};
+
+const WIDTH: float = 64.;
+const HEIGHT: float = 36.;
+const SQUARE: float = 1.;
+const DEFAULT_SQUARES: usize = 300;
+const SQUARE_STEP: usize = 50;
+/// The seconds a square stays red after a refused move.
+const FLASH: float = 0.5;
+
+/// A moving square.
+#[derive(Clone, Copy, Debug)]
+struct Square {
+    velocity: Vec2,
+    /// The seconds left of the red flash.
+    flash: float,
+}
+
+type Squares = Spatial&lt;Square, 2&gt;;
+type SquareID = SpatialID&lt;Square, float, 2&gt;;
+
+/// [`SpatialPolicyNoOverlap`], also refusing to leave the room, and counting the moves: the policy keeps its own data.
+#[derive(Default)]
+struct RoomPolicy {
+    refused: usize,
+    accepted: usize,
+}
+
+/// The room: a move must stay inside it.
+fn room() -&gt; Rect2 {
+    rect2(0., 0., WIDTH, HEIGHT)
+}
+
+impl SpatialPolicy&lt;Squares&gt; for RoomPolicy {
+    type Key = SquareID;
+    type Value = Square;
+    type Hitbox = Rect2;
+    type Error = Refused;
+
+    fn insert(&amp;mut self, spatial: &amp;mut Squares, hitbox: Rect2, value: Square) -&gt; Result&lt;SquareID, (Self::Error, Square)&gt; {
+        SpatialPolicyNoOverlap.insert(spatial, hitbox, value).map_err(|(error, value)| (Refused::Other(error), value))
+    }
+    fn move_to(&amp;mut self, spatial: &amp;mut Squares, key: SquareID, hitbox: Rect2) -&gt; Result&lt;(), Self::Error&gt; {
+        let inside = (0..2).all(|axis| room().pos[axis] &lt;= hitbox.pos[axis] &amp;&amp; hitbox.pos[axis] + hitbox.size[axis] &lt;= room().pos[axis] + room().size[axis]);
+        let result = if inside {
+            SpatialPolicyNoOverlap.move_to(spatial, key, hitbox).map_err(Refused::Other)
+        } else {
+            Err(Refused::OutsideRoom)
+        };
+        match result {
+            Ok(()) =&gt; self.accepted += 1,
+            Err(_) =&gt; self.refused += 1,
+        }
+        result
+    }
+    fn remove(&amp;mut self, spatial: &amp;mut Squares, key: SquareID) -&gt; Result&lt;Square, Self::Error&gt; {
+        SpatialPolicyNoOverlap.remove(spatial, key).map_err(Refused::Other)
+    }
+}
+
+/// Why [`RoomPolicy`] refused a change.
+#[allow(dead_code)] // Only read by `Debug`.
+#[derive(Clone, Copy, Debug)]
+enum Refused {
+    OutsideRoom,
+    /// An overlap with another square, or a missing square.
+    Other(SpatialPolicyNoOverlapError&lt;SquareID&gt;),
+}
+
+/// Drags the square toward `target` in small steps, each one checked by the policy: it can&#39;t jump over another
+/// square. Returns `true` when it was blocked before reaching `target`.
+fn drag_to(world: &amp;mut World, id: SquareID, target: Vec2) -&gt; bool {
+    const STEP: float = SQUARE / 4.;
+    let Some(rect) = world.rect(id) else { return false };
+    let delta = target - rect.pos;
+    let steps = (delta.x.abs().max(delta.y.abs()) / STEP).ceil().max(1.) as usize;
+    let mut pos = rect.pos;
+    for _ in 0..steps {
+        let next = pos + delta / steps as float;
+        if world.move_to(id, Rect2::new(next, rect.size)).is_err() {
+            return true;
+        }
+        pos = next;
+    }
+    false
+}
+
+type World = SpatialWorld&lt;Squares, RoomPolicy&gt;;
+
+/// Adds a square at a free random place (refused by the policy where it would overlap: tried again).
+fn add_square(world: &amp;mut World, rng: &amp;mut RngDummy64) {
+    for _ in 0..100 {
+        let pos = vec2(rng.random_inside(&amp;(0. ..WIDTH - SQUARE)), rng.random_inside(&amp;(0. ..HEIGHT - SQUARE)));
+        let angle = rng.random_inside(&amp;(0. ..std::f32::consts::TAU as float));
+        let square = Square { velocity: vec2(angle.cos(), angle.sin()) * rng.random_inside::&lt;float, _&gt;(&amp;(2. ..8.)), flash: 0. };
+        if world.insert(Rect2::new(pos, Vec2::splat(SQUARE)), square).is_ok() {
+            return;
+        }
+    }
+}
+
+/// Moves every square: a refused move reverses its velocity on the axis that failed.
+fn update(world: &amp;mut World, dt: float) {
+    
+    let ids: Vec&lt;SquareID&gt; = world.ids().collect();
+    for id in ids {
+        let rect = world.rect(id).unwrap();
+        let mut square = world[id];
+        square.flash = (square.flash - dt).max(0.);
+        let mut pos = rect.pos;
+        // One axis at a time: slides along a blocked axis.
+        for axis in 0..2 {
+            let mut moved = pos;
+            moved[axis] += square.velocity[axis] * dt;
+            if world.move_to(id, Rect2::new(moved, rect.size)).is_ok() {
+                pos = moved;
+            } else {
+                square.velocity[axis] = -square.velocity[axis];
+                square.flash = FLASH;
+            }
+        }
+        // Changing the value can&#39;t move the square: no policy needed.
+        world[id] = square;
+    }
+}
+
+/// From the world to the window, keeping the room visible and not stretched.
+struct View {
+    window: Vec2,
+}
+impl View {
+    fn half(&amp;self) -&gt; Vec2 {
+        let aspect = self.window.x / self.window.y;
+        let height = (HEIGHT + 2.).max((WIDTH + 2.) / aspect);
+        vec2(height * aspect, height) / 2.
+    }
+    fn center(&amp;self) -&gt; Vec2 {
+        vec2(WIDTH, HEIGHT) / 2.
+    }
+    fn to_ndc(&amp;self, rect: Rect2) -&gt; Rect2 {
+        let half = self.half();
+        Rect2::new((rect.pos - self.center()) / half, rect.size / half)
+    }
+    /// From a pixel of the window (`(0, 0)` top left) to the world.
+    fn to_world(&amp;self, pixel: Vec2) -&gt; Vec2 {
+        let ndc = vec2(pixel.x / self.window.x * 2. - 1., 1. - pixel.y / self.window.y * 2.);
+        self.center() + ndc * self.half()
+    }
+    fn fill(&amp;self, rect: Rect2, color: Color) {
+        self.to_ndc(rect).with(color).draw();
+    }
+    fn outline(&amp;self, rect: Rect2, color: Color) {
+        let rect = self.to_ndc(rect);
+        let (min, max) = (rect.pos, rect.pos + rect.size);
+        let corners = [min, vec2(max.x, min.y), max, vec2(min.x, max.y)];
+        for i in 0..4 {
+            DrawLine::new(corners[i], corners[(i + 1) % 4]).with_thickness(0.003).with(color).draw();
+        }
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let mut world = World::new(Squares::new(), RoomPolicy::default());
+    let mut rng = RngDummy64::from_seed(0);
+    for _ in 0..DEFAULT_SQUARES {
+        add_square(&amp;mut world, &amp;mut rng);
+    }
+    let mut view = View { window: vec2(1., 1.) };
+    let mut paused = false;
+    // The dragged square, and where the cursor holds it.
+    let mut dragged: Option&lt;(SquareID, Vec2)&gt; = None;
+    let mut blocked = false;
+    let mut frames = 0;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs().min(0.1);
+        let size = CurrentWindow.size();
+        view.window = vec2((size.x as float).max(1.), (size.y as float).max(1.));
+        let cursor = view.to_world(Input.mouse_pos());
+
+        if Input.is_pressed(KeyCode::P) || Input.is_pressed(KeyCode::Enter) {
+            paused.toggle();
+        }
+        if Input.is_pressed(KeyCode::Up) {
+            for _ in 0..SQUARE_STEP {
+                add_square(&amp;mut world, &amp;mut rng);
+            }
+        }
+        if Input.is_pressed(KeyCode::Down) {
+            let removed: Vec&lt;SquareID&gt; = world.ids().take(SQUARE_STEP).collect();
+            for id in removed {
+                let _ = world.remove(id);
+            }
+        }
+
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = world.query_point(cursor).next().map(|entry| (entry.key(), cursor - entry.bounding_box().pos));
+        }
+        if Input.is_released(MouseButton::Left) {
+            dragged = None;
+            blocked = false;
+        }
+        if !paused {
+            update(&amp;mut world, dt);
+        }
+        if let Some((id, offset)) = dragged {
+            blocked = drag_to(&amp;mut world, id, cursor - offset);
+        }
+
+        frames += 1;
+        if frames % 30 == 0 {
+            let counters = std::mem::take(world.policy_mut());
+            let title = format!(
+                &quot;No overlap | {} squares | per frame: {:.0} moves accepted, {:.0} refused by the policy&quot;,
+                world.len(),
+                counters.accepted as f64 / 30.,
+                counters.refused as f64 / 30.,
+            );
+            CurrentWindow.set_title(title);
+        }
+
+        view.fill(room(), Color::rgb(0.1, 0.1, 0.12));
+        for entry in world.view() {
+            let t = entry.value().flash / FLASH;
+            view.fill(entry.bounding_box(), Color::rgb(0.3 + 0.7 * t, 0.7 * (1. - t), 1. - 0.8 * t));
+        }
+        if let Some((id, _)) = dragged {
+            if let Some(rect) = world.rect(id) {
+                view.outline(rect, if blocked { Color::RED } else { Color::WHITE });
+            }
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="visual_no_overlap" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>progress · hexga_ui · Hexga</title>
+<meta name="description" content="The progress bars of hexga_ui: from 0 to 1, from a range, and without a value, a bar that spins.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="progress · hexga_ui · Hexga">
+<meta property="og:description" content="The progress bars of hexga_ui: from 0 to 1, from a range, and without a value, a bar that spins.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/progress/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/progress/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/progress/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/progress/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="input_devices">input_devices</option><option value="input_icons">input_icons</option><option value="input_keyboard">input_keyboard</option><option value="input_tuto">input_tuto</option><option value="numbers">numbers</option><option value="pickers">pickers</option><option value="progress" selected>progress</option><option value="progress_shapes">progress_shapes</option><option value="toggles">toggles</option><option value="widgets">widgets</option><option value="components">components</option><option value="dynamic_theme">dynamic_theme</option><option value="glass_theme">glass_theme</option><option value="looks">looks</option><option value="nine_slice">nine_slice</option><option value="style_editor">style_editor</option><option value="styles">styles</option><option value="ui_design">ui_design</option><option value="manual_events">manual_events</option><option value="dialogue">dialogue</option><option value="game_hud">game_hud</option><option value="radial_menu">radial_menu</option><option value="accordion">accordion</option><option value="collapsing">collapsing</option><option value="drag_and_drop">drag_and_drop</option><option value="layouts">layouts</option><option value="lists">lists</option><option value="masonry">masonry</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="table">table</option><option value="viewport">viewport</option><option value="carousel">carousel</option><option value="menus">menus</option><option value="navigation">navigation</option><option value="popups">popups</option><option value="tabs">tabs</option><option value="markdown">markdown</option><option value="text_input">text_input</option><option value="curve_editor">curve_editor</option><option value="file_explorer">file_explorer</option><option value="fs_explorer">fs_explorer</option><option value="inspector">inspector</option><option value="node_graph">node_graph</option><option value="plots">plots</option><option value="repartitions">repartitions</option><option value="serde_inspector">serde_inspector</option><option value="timeline">timeline</option><option value="bars">bars</option><option value="ide">ide</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/basic/progress.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="pickers" aria-label="Go to the previous example: pickers"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: pickers</span></button><button class="button reveal nav-example" id="next-example" data-example="progress_shapes" aria-label="Go to the next example: progress_shapes"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: progress_shapes</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>The progress bars of <code>hexga_ui</code>: from 0 to 1, from a range, and without a value, a bar that spins.</p>
+<p>Run with <code>cargo run -p hexga_ui --example progress</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example progress</code><button class="button small" data-copy="cargo run -p hexga_ui --example progress">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/basic/progress.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! The progress bars of `hexga_ui`: from 0 to 1, from a range, and without a value, a bar that spins.
+//!
+//! Run with `cargo run -p hexga_ui --example progress`
+use hexga_engine::prelude::*;
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: progress&quot;.to_string());
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        // From 0 to 1, again and again.
+        let value = (ui.ui_time() * 0.2).fract();
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Bars&quot;);
+        panel.ui_add(UiProgressBar::new(value));
+        panel.ui_add(UiText::caption(ui_format!(&quot;From a range: {:.0} of 100&quot;, value * 100.)));
+        panel.ui_add(UiProgressBar::from_range(value * 100., 0., 100.));
+        panel.ui_add(UiText::caption(&quot;Without a value: it spins&quot;));
+        panel.ui_add(UiProgressBar::indeterminate());
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: progress&quot;.to_string());
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        // From 0 to 1, again and again.
+        let value = (ui.ui_time() * 0.2).fract();
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Bars&quot;);
+        panel.ui_add(UiProgressBar::new(value));
+        panel.ui_add(UiText::caption(ui_format!(&quot;From a range: {:.0} of 100&quot;, value * 100.)));
+        panel.ui_add(UiProgressBar::from_range(value * 100., 0., 100.));
+        panel.ui_add(UiText::caption(&quot;Without a value: it spins&quot;));
+        panel.ui_add(UiProgressBar::indeterminate());
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="progress" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

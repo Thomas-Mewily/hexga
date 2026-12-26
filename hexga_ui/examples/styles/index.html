@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>styles · hexga_ui · Hexga</title>
+<meta name="description" content="Different looks on the same screen: each panel is drawn with its own style (the look as data: UiStyle) and its own theme (the look as data too, drawn by the code of UiTheme), with ui_scope_style and ui_scope_theme. Dropped, the scopes give the previous look back.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="styles · hexga_ui · Hexga">
+<meta property="og:description" content="Different looks on the same screen: each panel is drawn with its own style (the look as data: UiStyle) and its own theme (the look as data too, drawn by the code of UiTheme), with ui_scope_style and ui_scope_theme. Dropped, the scopes give the previous look back.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/styles/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/styles/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/styles/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/styles/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="input_devices">input_devices</option><option value="input_icons">input_icons</option><option value="input_keyboard">input_keyboard</option><option value="input_tuto">input_tuto</option><option value="numbers">numbers</option><option value="pickers">pickers</option><option value="progress">progress</option><option value="progress_shapes">progress_shapes</option><option value="toggles">toggles</option><option value="widgets">widgets</option><option value="components">components</option><option value="dynamic_theme">dynamic_theme</option><option value="glass_theme">glass_theme</option><option value="looks">looks</option><option value="nine_slice">nine_slice</option><option value="style_editor">style_editor</option><option value="styles" selected>styles</option><option value="ui_design">ui_design</option><option value="manual_events">manual_events</option><option value="dialogue">dialogue</option><option value="game_hud">game_hud</option><option value="radial_menu">radial_menu</option><option value="accordion">accordion</option><option value="collapsing">collapsing</option><option value="drag_and_drop">drag_and_drop</option><option value="layouts">layouts</option><option value="lists">lists</option><option value="masonry">masonry</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="table">table</option><option value="viewport">viewport</option><option value="carousel">carousel</option><option value="menus">menus</option><option value="navigation">navigation</option><option value="popups">popups</option><option value="tabs">tabs</option><option value="markdown">markdown</option><option value="text_input">text_input</option><option value="curve_editor">curve_editor</option><option value="file_explorer">file_explorer</option><option value="fs_explorer">fs_explorer</option><option value="inspector">inspector</option><option value="node_graph">node_graph</option><option value="plots">plots</option><option value="repartitions">repartitions</option><option value="serde_inspector">serde_inspector</option><option value="timeline">timeline</option><option value="bars">bars</option><option value="ide">ide</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/data_driven/styles.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="style_editor" aria-label="Go to the previous example: style_editor"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: style_editor</span></button><button class="button reveal nav-example" id="next-example" data-example="ui_design" aria-label="Go to the next example: ui_design"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: ui_design</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>Different looks on the same screen: each panel is drawn with its own style (the look as data: [<code>UiStyle</code>]) and its own
+theme (the look as data too, drawn by the code of [<code>UiTheme</code>]), with <code>ui_scope_style</code> and <code>ui_scope_theme</code>. Dropped, the scopes give the previous
+look back.</p>
+<ul>
+<li>The four panels show the same values: click, check or slide in one of them, the others follow.</li>
+<li>"Default": <code>UiStyle::DEFAULT</code> and the default theme (<code>UiThemeShape::Flat</code>). Under it, a part with its own style, nested in the panel
+(<code>ui_scope_style_mut</code>): red, without margins.</li>
+<li>"Light": <code>UiStyle::LIGHT</code> with an orange accent, and round corners (<code>UiThemeShape::Round</code>).</li>
+<li>"Terminal": small texts, no animation, only outlines (<code>UiThemeShape::Outline</code>): the bars are made of blocks, the radios are
+diamonds.</li>
+<li>"Candy": big texts and elements, and the same theme as "Light" with rounder corners: pills.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_ui --example styles</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example styles</code><button class="button small" data-copy="cargo run -p hexga_ui --example styles">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/data_driven/styles.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! Different looks on the same screen: each panel is drawn with its own style (the look as data: [`UiStyle`]) and its own
+//! theme (the look as data too, drawn by the code of [`UiTheme`]), with `ui_scope_style` and `ui_scope_theme`. Dropped, the scopes give the previous
+//! look back.
+//!
+//! - The four panels show the same values: click, check or slide in one of them, the others follow.
+//! - &quot;Default&quot;: `UiStyle::DEFAULT` and the default theme (`UiThemeShape::Flat`). Under it, a part with its own style, nested in the panel
+//!   (`ui_scope_style_mut`): red, without margins.
+//! - &quot;Light&quot;: `UiStyle::LIGHT` with an orange accent, and round corners (`UiThemeShape::Round`).
+//! - &quot;Terminal&quot;: small texts, no animation, only outlines (`UiThemeShape::Outline`): the bars are made of blocks, the radios are
+//!   diamonds.
+//! - &quot;Candy&quot;: big texts and elements, and the same theme as &quot;Light&quot; with rounder corners: pills.
+//!
+//! Run with `cargo run -p hexga_ui --example styles`
+use hexga_engine::prelude::*;
+use std::rc::Rc;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Difficulty {
+    Easy,
+    Normal,
+    Hard,
+}
+
+/// What the panels show: the same values in each one.
+struct Values {
+    clicks: usize,
+    sound: bool,
+    music: bool,
+    difficulty: Difficulty,
+    volume: float,
+    name: String,
+}
+impl Default for Values {
+    fn default() -&gt; Self {
+        Self { clicks: 0, sound: true, music: false, difficulty: Difficulty::Normal, volume: 0.6, name: &quot;Ferris&quot;.to_string() }
+    }
+}
+
+/// A look: its style and its theme, in an `Rc` to use them each frame without allocating.
+struct Look {
+    name: &amp;&#39;static str,
+    about: &amp;&#39;static str,
+    style: Rc&lt;UiStyle&gt;,
+    theme: Rc&lt;UiDrawTheme&gt;,
+}
+
+/// `UiStyle::LIGHT` with an orange accent.
+fn light() -&gt; UiStyle {
+    let mut style = UiStyle::LIGHT;
+    style.color.accent = Color::rgba(1., 0.25, 0.02, 1.);
+    style
+}
+
+/// Green on black, small, without animation.
+fn terminal() -&gt; UiStyle {
+    let mut style = UiStyle::DEFAULT;
+    style.color = UiPalette {
+        background: Color::rgba(0., 0.004, 0.001, 1.),
+        surface: Color::rgba(0., 0.02, 0.004, 1.),
+        hot: Color::rgba(0., 0.06, 0.012, 1.),
+        active: Color::rgba(0., 0.12, 0.02, 1.),
+        accent: Color::rgba(0.1, 1., 0.15, 1.),
+        text: Color::rgba(0.25, 0.9, 0.3, 1.),
+        text_dim: Color::rgba(0.03, 0.25, 0.05, 1.),
+        border: Color::rgba(0.02, 0.3, 0.05, 1.),
+        on_accent: Color::rgba(0., 0., 0., 1.),
+    };
+    // The pixel font at its size: a line of 17 pixels on a monitor 1080 pixels high.
+    let small = UiFloat::monitor_min(0.0158);
+    (style.text.body, style.text.caption) = (small, small);
+    style.text.title = UiFloat::monitor_min(0.0315);
+    style.margin_coef = 0.5;
+    (style.fade_in, style.hover_time, style.toggle.time, style.switch.time) = (0., 0., 0., 0.);
+    style.button.size.y = UiFloat::monitor_min(0.026);
+    style.field.size.y = UiFloat::monitor_min(0.026);
+    style.slider.size.y = UiFloat::monitor_min(0.024);
+    style.toggle.size = UiFloat::monitor_min(0.018);
+    style.switch.size = UiVec::new(UiFloat::monitor_min(0.036), UiFloat::monitor_min(0.018));
+    style
+}
+
+/// Pink on purple, big.
+fn candy() -&gt; UiStyle {
+    let mut style = UiStyle::DEFAULT;
+    style.color = UiPalette {
+        background: Color::rgba(0.05, 0.008, 0.07, 1.),
+        surface: Color::rgba(0.16, 0.025, 0.2, 1.),
+        hot: Color::rgba(0.32, 0.05, 0.36, 1.),
+        active: Color::rgba(0.08, 0.012, 0.1, 1.),
+        accent: Color::rgba(1., 0.12, 0.45, 1.),
+        text: Color::rgba(1., 0.9, 0.97, 1.),
+        text_dim: Color::rgba(0.5, 0.25, 0.55, 1.),
+        border: Color::rgba(0.4, 0.08, 0.45, 1.),
+        on_accent: Color::rgba(1., 1., 1., 1.),
+    };
+    style.text.title = UiFloat::monitor_min(0.047);
+    style.text.caption = style.text.body;
+    style.margin_coef = 1.4;
+    style.padding = UiFloat::monitor_min(0.014);
+    style.button.size.y = UiFloat::monitor_min(0.046);
+    style.field.size.y = UiFloat::monitor_min(0.046);
+    style.progress_bar.size.y = UiFloat::monitor_min(0.028);
+    style.toggle.size = UiFloat::monitor_min(0.036);
+    style.switch.size = UiVec::new(UiFloat::monitor_min(0.066), UiFloat::monitor_min(0.036));
+    style
+}
+
+const DIFFICULTIES: [(Difficulty, &amp;str); 3] = [(Difficulty::Easy, &quot;Easy&quot;), (Difficulty::Normal, &quot;Normal&quot;), (Difficulty::Hard, &quot;Hard&quot;)];
+
+/// The same elements in each panel, with its look.
+fn showcase(ui: &amp;mut Draw, values: &amp;mut Values) {
+    if ui.ui_button(ui_format!(&quot;Clicked {} times&quot;, values.clicks)).is_clicked() {
+        values.clicks += 1;
+    }
+    ui.ui_checkbox(&amp;mut values.sound, &quot;Sound&quot;);
+    ui.ui_switch(&amp;mut values.music, &quot;Music&quot;);
+    for (value, name) in DIFFICULTIES {
+        ui.ui_radio(&amp;mut values.difficulty, value, name);
+    }
+    ui.ui_radios(&amp;mut values.difficulty, &amp;DIFFICULTIES, UiChoiceLook::Button);
+    ui.ui_property(&quot;Volume&quot;).ui_slider(&amp;mut values.volume, 0. ..=1.);
+    ui.ui_progress_bar(values.volume);
+    ui.ui_property(&quot;Name&quot;).ui_text_input(&amp;mut values.name);
+    ui.ui_add(UiText::caption(ui_format!(&quot;{} plays on {:?}&quot;, values.name, values.difficulty)));
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: styles&quot;.to_string());
+
+    let looks = [
+        Look { name: &quot;Default&quot;, about: &quot;UiStyle::DEFAULT&quot;, style: Rc::new(UiStyle::DEFAULT), theme: Rc::new(UiDrawTheme::new()) },
+        Look { name: &quot;Light&quot;, about: &quot;Orange, round corners&quot;, style: Rc::new(light()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Round { corner: 0.3 })) },
+        Look { name: &quot;Terminal&quot;, about: &quot;Small, no animation, only outlines&quot;, style: Rc::new(terminal()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Outline)) },
+        Look { name: &quot;Candy&quot;, about: &quot;Big, pills&quot;, style: Rc::new(candy()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Round { corner: 0.5 })) },
+    ];
+    let mut values = Values::default();
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.02, 0.022, 0.028, 1.)).draw();
+
+        // The rest of the screen keeps the style of the ui.
+        let mut screen = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+        screen.ui_title(&quot;Four looks on the same screen&quot;);
+        screen.ui_add(UiText::caption(&quot;Each panel has its own style and theme. They show the same values: change one, the others follow.&quot;));
+        let mut columns = screen.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let width = columns.rect().size.x / looks.len() as float;
+        for (i, look) in looks.iter().enumerate() {
+            let mut styled = columns.ui_scope_style(look.style.clone_handle());
+            let mut styled = styled.ui_scope_theme(look.theme.clone_handle());
+            // The last one takes what is left.
+            let margin = styled.ui_world(&amp;look.style.margin.x) * look.style.margin_coef;
+            let width = if i + 1 == looks.len() { UiFloat::ZERO } else { UiFloat::value(width - margin * 2.) };
+            let mut panel = styled.ui_panel(UiVec::new(width, UiFloat::ZERO), UiSeparatorAxis::Y);
+            panel.ui_title(look.name);
+            panel.ui_add(UiText::caption(look.about));
+            panel.ui_separator();
+            showcase(&amp;mut panel, &amp;mut values);
+
+            if i == 0 {
+                // A part with its own style, nested in the panel: from the style of the panel.
+                panel.ui_separator();
+                let mut danger = panel.ui_scope_style_mut(|style| {
+                    style.color.background = Color::rgba(0.08, 0.004, 0.004, 1.);
+                    style.color.surface = Color::rgba(0.3, 0.015, 0.01, 1.);
+                    style.color.hot = Color::rgba(0.6, 0.04, 0.02, 1.);
+                    style.color.accent = Color::rgba(1., 0.05, 0.02, 1.);
+                    style.margin_coef = 0.;
+                });
+                let mut part = danger.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+                part.ui_text(&quot;Nested, without margins&quot;);
+                if part.ui_button(&quot;Reset the values&quot;).is_clicked() {
+                    values = Values::default();
+                }
+                part.ui_progress_bar(1. - values.volume);
+            }
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use std::rc::Rc;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Difficulty {
+    Easy,
+    Normal,
+    Hard,
+}
+
+/// What the panels show: the same values in each one.
+struct Values {
+    clicks: usize,
+    sound: bool,
+    music: bool,
+    difficulty: Difficulty,
+    volume: float,
+    name: String,
+}
+impl Default for Values {
+    fn default() -&gt; Self {
+        Self { clicks: 0, sound: true, music: false, difficulty: Difficulty::Normal, volume: 0.6, name: &quot;Ferris&quot;.to_string() }
+    }
+}
+
+/// A look: its style and its theme, in an `Rc` to use them each frame without allocating.
+struct Look {
+    name: &amp;&#39;static str,
+    about: &amp;&#39;static str,
+    style: Rc&lt;UiStyle&gt;,
+    theme: Rc&lt;UiDrawTheme&gt;,
+}
+
+/// `UiStyle::LIGHT` with an orange accent.
+fn light() -&gt; UiStyle {
+    let mut style = UiStyle::LIGHT;
+    style.color.accent = Color::rgba(1., 0.25, 0.02, 1.);
+    style
+}
+
+/// Green on black, small, without animation.
+fn terminal() -&gt; UiStyle {
+    let mut style = UiStyle::DEFAULT;
+    style.color = UiPalette {
+        background: Color::rgba(0., 0.004, 0.001, 1.),
+        surface: Color::rgba(0., 0.02, 0.004, 1.),
+        hot: Color::rgba(0., 0.06, 0.012, 1.),
+        active: Color::rgba(0., 0.12, 0.02, 1.),
+        accent: Color::rgba(0.1, 1., 0.15, 1.),
+        text: Color::rgba(0.25, 0.9, 0.3, 1.),
+        text_dim: Color::rgba(0.03, 0.25, 0.05, 1.),
+        border: Color::rgba(0.02, 0.3, 0.05, 1.),
+        on_accent: Color::rgba(0., 0., 0., 1.),
+    };
+    // The pixel font at its size: a line of 17 pixels on a monitor 1080 pixels high.
+    let small = UiFloat::monitor_min(0.0158);
+    (style.text.body, style.text.caption) = (small, small);
+    style.text.title = UiFloat::monitor_min(0.0315);
+    style.margin_coef = 0.5;
+    (style.fade_in, style.hover_time, style.toggle.time, style.switch.time) = (0., 0., 0., 0.);
+    style.button.size.y = UiFloat::monitor_min(0.026);
+    style.field.size.y = UiFloat::monitor_min(0.026);
+    style.slider.size.y = UiFloat::monitor_min(0.024);
+    style.toggle.size = UiFloat::monitor_min(0.018);
+    style.switch.size = UiVec::new(UiFloat::monitor_min(0.036), UiFloat::monitor_min(0.018));
+    style
+}
+
+/// Pink on purple, big.
+fn candy() -&gt; UiStyle {
+    let mut style = UiStyle::DEFAULT;
+    style.color = UiPalette {
+        background: Color::rgba(0.05, 0.008, 0.07, 1.),
+        surface: Color::rgba(0.16, 0.025, 0.2, 1.),
+        hot: Color::rgba(0.32, 0.05, 0.36, 1.),
+        active: Color::rgba(0.08, 0.012, 0.1, 1.),
+        accent: Color::rgba(1., 0.12, 0.45, 1.),
+        text: Color::rgba(1., 0.9, 0.97, 1.),
+        text_dim: Color::rgba(0.5, 0.25, 0.55, 1.),
+        border: Color::rgba(0.4, 0.08, 0.45, 1.),
+        on_accent: Color::rgba(1., 1., 1., 1.),
+    };
+    style.text.title = UiFloat::monitor_min(0.047);
+    style.text.caption = style.text.body;
+    style.margin_coef = 1.4;
+    style.padding = UiFloat::monitor_min(0.014);
+    style.button.size.y = UiFloat::monitor_min(0.046);
+    style.field.size.y = UiFloat::monitor_min(0.046);
+    style.progress_bar.size.y = UiFloat::monitor_min(0.028);
+    style.toggle.size = UiFloat::monitor_min(0.036);
+    style.switch.size = UiVec::new(UiFloat::monitor_min(0.066), UiFloat::monitor_min(0.036));
+    style
+}
+
+const DIFFICULTIES: [(Difficulty, &amp;str); 3] = [(Difficulty::Easy, &quot;Easy&quot;), (Difficulty::Normal, &quot;Normal&quot;), (Difficulty::Hard, &quot;Hard&quot;)];
+
+/// The same elements in each panel, with its look.
+fn showcase(ui: &amp;mut Draw, values: &amp;mut Values) {
+    if ui.ui_button(ui_format!(&quot;Clicked {} times&quot;, values.clicks)).is_clicked() {
+        values.clicks += 1;
+    }
+    ui.ui_checkbox(&amp;mut values.sound, &quot;Sound&quot;);
+    ui.ui_switch(&amp;mut values.music, &quot;Music&quot;);
+    for (value, name) in DIFFICULTIES {
+        ui.ui_radio(&amp;mut values.difficulty, value, name);
+    }
+    ui.ui_radios(&amp;mut values.difficulty, &amp;DIFFICULTIES, UiChoiceLook::Button);
+    ui.ui_property(&quot;Volume&quot;).ui_slider(&amp;mut values.volume, 0. ..=1.);
+    ui.ui_progress_bar(values.volume);
+    ui.ui_property(&quot;Name&quot;).ui_text_input(&amp;mut values.name);
+    ui.ui_add(UiText::caption(ui_format!(&quot;{} plays on {:?}&quot;, values.name, values.difficulty)));
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: styles&quot;.to_string());
+
+    let looks = [
+        Look { name: &quot;Default&quot;, about: &quot;UiStyle::DEFAULT&quot;, style: Rc::new(UiStyle::DEFAULT), theme: Rc::new(UiDrawTheme::new()) },
+        Look { name: &quot;Light&quot;, about: &quot;Orange, round corners&quot;, style: Rc::new(light()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Round { corner: 0.3 })) },
+        Look { name: &quot;Terminal&quot;, about: &quot;Small, no animation, only outlines&quot;, style: Rc::new(terminal()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Outline)) },
+        Look { name: &quot;Candy&quot;, about: &quot;Big, pills&quot;, style: Rc::new(candy()), theme: Rc::new(UiDrawTheme::new().with_shape(UiThemeShape::Round { corner: 0.5 })) },
+    ];
+    let mut values = Values::default();
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.02, 0.022, 0.028, 1.)).draw();
+
+        // The rest of the screen keeps the style of the ui.
+        let mut screen = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+        screen.ui_title(&quot;Four looks on the same screen&quot;);
+        screen.ui_add(UiText::caption(&quot;Each panel has its own style and theme. They show the same values: change one, the others follow.&quot;));
+        let mut columns = screen.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let width = columns.rect().size.x / looks.len() as float;
+        for (i, look) in looks.iter().enumerate() {
+            let mut styled = columns.ui_scope_style(look.style.clone_handle());
+            let mut styled = styled.ui_scope_theme(look.theme.clone_handle());
+            // The last one takes what is left.
+            let margin = styled.ui_world(&amp;look.style.margin.x) * look.style.margin_coef;
+            let width = if i + 1 == looks.len() { UiFloat::ZERO } else { UiFloat::value(width - margin * 2.) };
+            let mut panel = styled.ui_panel(UiVec::new(width, UiFloat::ZERO), UiSeparatorAxis::Y);
+            panel.ui_title(look.name);
+            panel.ui_add(UiText::caption(look.about));
+            panel.ui_separator();
+            showcase(&amp;mut panel, &amp;mut values);
+
+            if i == 0 {
+                // A part with its own style, nested in the panel: from the style of the panel.
+                panel.ui_separator();
+                let mut danger = panel.ui_scope_style_mut(|style| {
+                    style.color.background = Color::rgba(0.08, 0.004, 0.004, 1.);
+                    style.color.surface = Color::rgba(0.3, 0.015, 0.01, 1.);
+                    style.color.hot = Color::rgba(0.6, 0.04, 0.02, 1.);
+                    style.color.accent = Color::rgba(1., 0.05, 0.02, 1.);
+                    style.margin_coef = 0.;
+                });
+                let mut part = danger.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+                part.ui_text(&quot;Nested, without margins&quot;);
+                if part.ui_button(&quot;Reset the values&quot;).is_clicked() {
+                    values = Values::default();
+                }
+                part.ui_progress_bar(1. - values.volume);
+            }
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="styles" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

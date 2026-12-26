@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[system] [fr-FR]\n[file]   [\"ja\",\"fr-CH\",]\n[used]   ja     日本語\n[used]   fr-CH  Français de Suisse",
+  "seconds": 0.0599709
+}

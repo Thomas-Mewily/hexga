@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[start]    play: Jouer      quit: TODO\n[edit]     play: Jouer      quit: TODO\n[reload]   play: Commencer  quit: Quitter\n[remove]   play: Commencer  quit: TODO\n[error]    1 file can't be read\n[kept]     play: Commencer  quit: TODO",
+  "seconds": 0.1413585
+}

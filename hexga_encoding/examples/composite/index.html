@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>composite · hexga_encoding · Hexga</title>
+<meta name="description" content="A path finds a resource, not always a file: french/hello is the entry hello of the file french.json (a composite file), or the file french/hello.json (flattened: one file per entry).">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="composite · hexga_encoding · Hexga">
+<meta property="og:description" content="A path finds a resource, not always a file: french/hello is the entry hello of the file french.json (a composite file), or the file french/hello.json (flattened: one file per entry).">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_encoding/examples/composite/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_encoding/examples/composite/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=b974c10">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_encoding</a><span>/</span><select id="example-select" aria-label="Example"><option value="composite" selected>composite</option></select></nav>
+<div class="search" id="search">
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions…" autocomplete="off" spellcheck="false" aria-label="Search">
+<kbd class="search-key">/</kbd>
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle" hidden>Log</button><button class="button" id="profiler-toggle" hidden>Profiler</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_encoding/examples/composite.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>A path finds a resource, not always a file: <code>french/hello</code> is the entry <code>hello</code> of the file <code>french.json</code> (a composite
+file), or the file <code>french/hello.json</code> (flattened: one file per entry).</p>
+<p>The same code loads, edits and saves an entry of a map and an element of a vector, in both layouts. Saving a
+<code>Portion</code> only changes it: the other entries stay as they are in the file.</p>
+<p>Run with <code>cargo run -p hexga_encoding --example composite</code></p>
+</div><div class="command"><code>cargo run -p hexga_encoding --example composite</code><button class="button small" data-copy="cargo run -p hexga_encoding --example composite">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_encoding/examples/composite.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! A path finds a resource, not always a file: `french/hello` is the entry `hello` of the file `french.json` (a composite
+//! file), or the file `french/hello.json` (flattened: one file per entry).
+//!
+//! The same code loads, edits and saves an entry of a map and an element of a vector, in both layouts. Saving a
+//! `Portion` only changes it: the other entries stay as they are in the file.
+//!
+//! Run with `cargo run -p hexga_encoding --example composite`
+use hexga_encoding::prelude::*;
+use hexga_io::prelude::*;
+use std::collections::HashMap;
+
+type Translation = HashMap&lt;String, String&gt;;
+type TranslationPortion = Portion&lt;Translation, String, String&gt;;
+type LetterPortion = Portion&lt;Vec&lt;char&gt;, usize, char, ByValue&gt;;
+
+/// A path, with `/` on every platform.
+fn show(path: &amp;std::path::Path) -&gt; String {
+    path.display().to_string().replace(&#39;\\&#39;, &quot;/&quot;)
+}
+
+/// Where a portion was found.
+fn found_in&lt;C, Index, Item, Access&gt;(portion: &amp;Portion&lt;C, Index, Item, Access&gt;) -&gt; String
+where
+    Index: std::str::FromStr + Clone + std::fmt::Debug,
+    C: FileIndexed&lt;Index, Item, Access&gt;,
+{
+    match portion.index() {
+        Some(index) =&gt; format!(&quot;the item {index:?} of {}&quot;, show(portion.file())),
+        None =&gt; format!(&quot;its own file {}&quot;, show(portion.file())),
+    }
+}
+
+fn main() -&gt; FileResult {
+    Fs.remove_at(&quot;_tmp/composite&quot;).map_err(FileError::new)?;
+    let french = Translation::from([(&quot;hello&quot;.to_owned(), &quot;bonjour&quot;.to_owned()), (&quot;goodbye&quot;.to_owned(), &quot;salut&quot;.to_owned())]);
+    let letters = vec![&#39;a&#39;, &#39;b&#39;, &#39;c&#39;];
+
+    // The same resources in two layouts. Composite: a file for the whole map, a file for the whole vector.
+    french.save(&quot;_tmp/composite/composite/french.json&quot;)?;
+    letters.save(&quot;_tmp/composite/composite/letters.ron&quot;)?;
+    // Flattened: a file per entry
+    for (key, value) in &amp;french {
+        value.save(format!(&quot;_tmp/composite/flatten/french/{key}.json&quot;))?;
+    }
+    for (index, letter) in letters.iter().enumerate() {
+        letter.save(format!(&quot;_tmp/composite/flatten/letters/{index}.ron&quot;))?;
+    }
+
+    for layout in [&quot;composite&quot;, &quot;flatten&quot;] {
+        let root = format!(&quot;_tmp/composite/{layout}&quot;);
+        println!(&quot;--- {layout} ---&quot;);
+
+        // An entry of a map: load, edit, save
+        let mut goodbye = TranslationPortion::load(format!(&quot;{root}/french/goodbye&quot;))?;
+        println!(&quot;[load] french/goodbye = {:?}, in {}&quot;, *goodbye, found_in(&amp;goodbye));
+        *goodbye = &quot;au revoir&quot;.to_owned();
+        goodbye.save()?;
+
+        // An element of a vector: load, edit, save
+        let mut b = LetterPortion::load(format!(&quot;{root}/letters/1&quot;))?;
+        println!(&quot;[load] letters/1 = {:?}, in {}&quot;, *b, found_in(&amp;b));
+        *b = b.to_ascii_uppercase();
+        b.save()?;
+
+        // Loaded again: only the edited ones changed
+        let goodbye = TranslationPortion::load(format!(&quot;{root}/french/goodbye&quot;))?;
+        let hello = TranslationPortion::load(format!(&quot;{root}/french/hello&quot;))?;
+        let letters: Vec&lt;char&gt; = (0..3).map(|index| LetterPortion::load(format!(&quot;{root}/letters/{index}&quot;)).map(Portion::into_inner)).collect::&lt;FileResult&lt;_&gt;&gt;()?;
+        println!(&quot;[save] french/goodbye = {:?}, french/hello = {:?}, letters = {letters:?}&quot;, *goodbye, *hello);
+        assert_eq!((goodbye.as_str(), hello.as_str()), (&quot;au revoir&quot;, &quot;bonjour&quot;));
+        assert_eq!(letters, [&#39;a&#39;, &#39;B&#39;, &#39;c&#39;]);
+
+        // Adding an entry to a composite file is not supported
+        let missing = TranslationPortion::load(format!(&quot;{root}/french/thanks&quot;));
+        println!(&quot;[missing] french/thanks: {:?}&quot;, missing.unwrap_err().kind);
+    }
+
+    // The composite files after the edits
+    println!(&quot;--- the composite files ---&quot;);
+    for file in [&quot;_tmp/composite/composite/french.json&quot;, &quot;_tmp/composite/composite/letters.ron&quot;] {
+        let content = Fs.read_bytes_at(file).map_err(FileError::new)?;
+        println!(&quot;{file}: {}&quot;, String::from_utf8_lossy(&amp;content).split_whitespace().collect::&lt;Vec&lt;_&gt;&gt;().join(&quot; &quot;));
+    }
+    Ok(())
+}
+</template><pre class="source"><code class="language-rust">use hexga_encoding::prelude::*;
+use hexga_io::prelude::*;
+use std::collections::HashMap;
+
+type Translation = HashMap&lt;String, String&gt;;
+type TranslationPortion = Portion&lt;Translation, String, String&gt;;
+type LetterPortion = Portion&lt;Vec&lt;char&gt;, usize, char, ByValue&gt;;
+
+/// A path, with `/` on every platform.
+fn show(path: &amp;std::path::Path) -&gt; String {
+    path.display().to_string().replace(&#39;\\&#39;, &quot;/&quot;)
+}
+
+/// Where a portion was found.
+fn found_in&lt;C, Index, Item, Access&gt;(portion: &amp;Portion&lt;C, Index, Item, Access&gt;) -&gt; String
+where
+    Index: std::str::FromStr + Clone + std::fmt::Debug,
+    C: FileIndexed&lt;Index, Item, Access&gt;,
+{
+    match portion.index() {
+        Some(index) =&gt; format!(&quot;the item {index:?} of {}&quot;, show(portion.file())),
+        None =&gt; format!(&quot;its own file {}&quot;, show(portion.file())),
+    }
+}
+
+fn main() -&gt; FileResult {
+    Fs.remove_at(&quot;_tmp/composite&quot;).map_err(FileError::new)?;
+    let french = Translation::from([(&quot;hello&quot;.to_owned(), &quot;bonjour&quot;.to_owned()), (&quot;goodbye&quot;.to_owned(), &quot;salut&quot;.to_owned())]);
+    let letters = vec![&#39;a&#39;, &#39;b&#39;, &#39;c&#39;];
+
+    // The same resources in two layouts. Composite: a file for the whole map, a file for the whole vector.
+    french.save(&quot;_tmp/composite/composite/french.json&quot;)?;
+    letters.save(&quot;_tmp/composite/composite/letters.ron&quot;)?;
+    // Flattened: a file per entry
+    for (key, value) in &amp;french {
+        value.save(format!(&quot;_tmp/composite/flatten/french/{key}.json&quot;))?;
+    }
+    for (index, letter) in letters.iter().enumerate() {
+        letter.save(format!(&quot;_tmp/composite/flatten/letters/{index}.ron&quot;))?;
+    }
+
+    for layout in [&quot;composite&quot;, &quot;flatten&quot;] {
+        let root = format!(&quot;_tmp/composite/{layout}&quot;);
+        println!(&quot;--- {layout} ---&quot;);
+
+        // An entry of a map: load, edit, save
+        let mut goodbye = TranslationPortion::load(format!(&quot;{root}/french/goodbye&quot;))?;
+        println!(&quot;[load] french/goodbye = {:?}, in {}&quot;, *goodbye, found_in(&amp;goodbye));
+        *goodbye = &quot;au revoir&quot;.to_owned();
+        goodbye.save()?;
+
+        // An element of a vector: load, edit, save
+        let mut b = LetterPortion::load(format!(&quot;{root}/letters/1&quot;))?;
+        println!(&quot;[load] letters/1 = {:?}, in {}&quot;, *b, found_in(&amp;b));
+        *b = b.to_ascii_uppercase();
+        b.save()?;
+
+        // Loaded again: only the edited ones changed
+        let goodbye = TranslationPortion::load(format!(&quot;{root}/french/goodbye&quot;))?;
+        let hello = TranslationPortion::load(format!(&quot;{root}/french/hello&quot;))?;
+        let letters: Vec&lt;char&gt; = (0..3).map(|index| LetterPortion::load(format!(&quot;{root}/letters/{index}&quot;)).map(Portion::into_inner)).collect::&lt;FileResult&lt;_&gt;&gt;()?;
+        println!(&quot;[save] french/goodbye = {:?}, french/hello = {:?}, letters = {letters:?}&quot;, *goodbye, *hello);
+        assert_eq!((goodbye.as_str(), hello.as_str()), (&quot;au revoir&quot;, &quot;bonjour&quot;));
+        assert_eq!(letters, [&#39;a&#39;, &#39;B&#39;, &#39;c&#39;]);
+
+        // Adding an entry to a composite file is not supported
+        let missing = TranslationPortion::load(format!(&quot;{root}/french/thanks&quot;));
+        println!(&quot;[missing] french/thanks: {:?}&quot;, missing.unwrap_err().kind);
+    }
+
+    // The composite files after the edits
+    println!(&quot;--- the composite files ---&quot;);
+    for file in [&quot;_tmp/composite/composite/french.json&quot;, &quot;_tmp/composite/composite/letters.ron&quot;] {
+        let content = Fs.read_bytes_at(file).map_err(FileError::new)?;
+        println!(&quot;{file}: {}&quot;, String::from_utf8_lossy(&amp;content).split_whitespace().collect::&lt;Vec&lt;_&gt;&gt;().join(&quot; &quot;));
+    }
+    Ok(())
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="composite" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="alloc-stats" id="alloc-stats" hidden></span><span class="spacer"></span><label class="panel-check" title="Show the allocations of the example beside the title"><input type="checkbox" id="profiler-alloc-stats" checked> Alloc stats</label><label class="panel-check" title="Also show the allocations made since the example started"><input type="checkbox" id="profiler-alloc-total"> Total</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-note">ⓘ These figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=b974c10"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=b974c10"></script>
+</body>
+</html>

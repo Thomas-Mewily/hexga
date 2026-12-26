@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4_gen_map · hexga_generational · Hexga</title>
+<meta name="description" content="An example of hexga_generational.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="4_gen_map · hexga_generational · Hexga">
+<meta property="og:description" content="An example of hexga_generational.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_generational/examples/4_gen_map/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_generational/examples/4_gen_map/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_generational/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_generational</a><span>/</span><select id="example-select" aria-label="Example"><option value="0_game">0_game</option><option value="1_self_referencing">1_self_referencing</option><option value="2_view">2_view</option><option value="3_array_vec">3_array_vec</option><option value="4_gen_map" selected>4_gen_map</option><option value="5_gen_set">5_gen_set</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions"><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_generational/examples/4_gen_map.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="3_array_vec" aria-label="Go to the previous example: 3_array_vec"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: 3_array_vec</span></button><button class="button reveal nav-example" id="next-example" data-example="5_gen_set" aria-label="Go to the next example: 5_gen_set"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: 5_gen_set</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="command"><code>cargo run -p hexga_generational --example 4_gen_map</code><button class="button small" data-copy="cargo run -p hexga_generational --example 4_gen_map">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_generational/examples/4_gen_map.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">use hexga_generational::prelude::*;
+
+fn main() {
+    let mut map: GenHashMap&lt;String, i32&gt; = GenHashMap::new();
+    assert!(map.insert(&quot;abc&quot;.to_owned(), 1).1.is_none());
+    assert!(map.insert(&quot;abc&quot;.to_owned(), 2).1.is_some());
+    dbg!(map);
+
+    let mut map: GenBTreeMap&lt;String, i32&gt; = GenBTreeMap::new();
+    assert!(map.insert(&quot;abc&quot;.to_owned(), 1).1.is_none());
+    assert!(map.insert(&quot;abc&quot;.to_owned(), 2).1.is_some());
+    dbg!(map);
+}
+</template><pre class="source"><code class="language-rust">use hexga_generational::prelude::*;
+
+fn main() {
+    let mut map: GenHashMap&lt;String, i32&gt; = GenHashMap::new();
+    assert!(map.insert(&quot;abc&quot;.to_owned(), 1).1.is_none());
+    assert!(map.insert(&quot;abc&quot;.to_owned(), 2).1.is_some());
+    dbg!(map);
+
+    let mut map: GenBTreeMap&lt;String, i32&gt; = GenBTreeMap::new();
+    assert!(map.insert(&quot;abc&quot;.to_owned(), 1).1.is_none());
+    assert!(map.insert(&quot;abc&quot;.to_owned(), 2).1.is_some());
+    dbg!(map);
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="console"><div class="console-head"><span>Console output</span><span>Didn&#39;t build</span></div><pre>(no output)</pre></div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

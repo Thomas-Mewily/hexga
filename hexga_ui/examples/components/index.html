@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>components · hexga_ui · Hexga</title>
+<meta name="description" content="The dictionary of hexga_ui: every component, alive, with its name.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="components · hexga_ui · Hexga">
+<meta property="og:description" content="The dictionary of hexga_ui: every component, alive, with its name.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/components/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/components/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/components/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/components/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="input_devices">input_devices</option><option value="input_icons">input_icons</option><option value="input_keyboard">input_keyboard</option><option value="input_tuto">input_tuto</option><option value="numbers">numbers</option><option value="pickers">pickers</option><option value="progress">progress</option><option value="progress_shapes">progress_shapes</option><option value="toggles">toggles</option><option value="widgets">widgets</option><option value="components" selected>components</option><option value="dynamic_theme">dynamic_theme</option><option value="glass_theme">glass_theme</option><option value="looks">looks</option><option value="nine_slice">nine_slice</option><option value="style_editor">style_editor</option><option value="styles">styles</option><option value="ui_design">ui_design</option><option value="manual_events">manual_events</option><option value="dialogue">dialogue</option><option value="game_hud">game_hud</option><option value="radial_menu">radial_menu</option><option value="accordion">accordion</option><option value="collapsing">collapsing</option><option value="drag_and_drop">drag_and_drop</option><option value="layouts">layouts</option><option value="lists">lists</option><option value="masonry">masonry</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="table">table</option><option value="viewport">viewport</option><option value="carousel">carousel</option><option value="menus">menus</option><option value="navigation">navigation</option><option value="popups">popups</option><option value="tabs">tabs</option><option value="markdown">markdown</option><option value="text_input">text_input</option><option value="curve_editor">curve_editor</option><option value="file_explorer">file_explorer</option><option value="fs_explorer">fs_explorer</option><option value="inspector">inspector</option><option value="node_graph">node_graph</option><option value="plots">plots</option><option value="repartitions">repartitions</option><option value="serde_inspector">serde_inspector</option><option value="timeline">timeline</option><option value="bars">bars</option><option value="ide">ide</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/components/main.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="widgets" aria-label="Go to the previous example: widgets"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: widgets</span></button><button class="button reveal nav-example" id="next-example" data-example="dynamic_theme" aria-label="Go to the next example: dynamic_theme"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: dynamic_theme</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>The dictionary of <code>hexga_ui</code>: every component, alive, with its name.</p>
+<ul>
+<li>By default, all of them in a random order: scroll, try them, click a name to open its page.</li>
+<li><code>Surprise me</code> opens one at random.</li>
+<li>To find one: type a part of its name or of what it does, choose a kind (a list, one of, a number...), or use the index on
+the left.</li>
+<li>The page of a component has its demo, the code of this demo, and the other components of its kind. The back button of the
+mouse (or <code>Alt + Left</code>) goes back.</li>
+</ul>
+<p>The demos are in <code>demos.rs</code>. Run with <code>cargo run -p hexga_ui --example components</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example components --features serde</code><button class="button small" data-copy="cargo run -p hexga_ui --example components --features serde">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/components/main.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! The dictionary of `hexga_ui`: every component, alive, with its name.
+//!
+//! - By default, all of them in a random order: scroll, try them, click a name to open its page.
+//! - `Surprise me` opens one at random.
+//! - To find one: type a part of its name or of what it does, choose a kind (a list, one of, a number...), or use the index on
+//!   the left.
+//! - The page of a component has its demo, the code of this demo, and the other components of its kind. The back button of the
+//!   mouse (or `Alt + Left`) goes back.
+//!
+//! The demos are in `demos.rs`. Run with `cargo run -p hexga_ui --example components`
+use hexga_engine::prelude::*;
+use hexga_engine::random::RngDummy64;
+
+mod demos;
+use demos::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Order {
+    Random,
+    Kind,
+    Name,
+}
+const ORDERS: &amp;[(Order, &amp;str)] = &amp;[(Order::Random, &quot;Random&quot;), (Order::Kind, &quot;By kind&quot;), (Order::Name, &quot;A to Z&quot;)];
+
+const BACKGROUND: Color = Color::rgba(0.004, 0.005, 0.008, 1.);
+
+/// What is shown.
+struct Dictionary {
+    search: String,
+    /// Only the components of this kind.
+    kind: Option&lt;Kind&gt;,
+    order: Order,
+    /// The page open: an index in [`COMPONENTS`]. `None`: all of them.
+    page: Option&lt;usize&gt;,
+    history: UiHistory&lt;Option&lt;usize&gt;&gt;,
+    /// The code of the demo of the page.
+    code: String,
+    /// The components, in a random order.
+    shuffled: Vec&lt;usize&gt;,
+    rng: RngDummy64,
+}
+impl Dictionary {
+    fn new() -&gt; Self {
+        let mut dictionary = Self {
+            search: String::new(),
+            kind: None,
+            order: Order::Random,
+            page: None,
+            history: UiHistory::new(),
+            code: String::new(),
+            shuffled: (0..COMPONENTS.len()).collect(),
+            rng: RngDummy64::from_seed(seed()),
+        };
+        dictionary.shuffle();
+        dictionary
+    }
+    fn shuffle(&amp;mut self) {
+        for i in (1..self.shuffled.len()).rev() {
+            let j = self.rng.random_inside(&amp;(0..=i));
+            self.shuffled.swap(i, j);
+        }
+    }
+    fn is_shown(&amp;self, index: usize) -&gt; bool {
+        let component = &amp;COMPONENTS[index];
+        self.kind.is_none_or(|kind| kind == component.kind) &amp;&amp; component.matches(&amp;self.search)
+    }
+    /// The components found, in the order chosen.
+    fn found(&amp;self) -&gt; Vec&lt;usize&gt; {
+        let mut found: Vec&lt;usize&gt; = match self.order {
+            Order::Random =&gt; self.shuffled.clone(),
+            // They are written by kind.
+            Order::Kind | Order::Name =&gt; (0..COMPONENTS.len()).collect(),
+        };
+        found.retain(|index| self.is_shown(*index));
+        if self.order == Order::Name {
+            found.sort_by_key(|index| COMPONENTS[*index].name.to_lowercase());
+        }
+        found
+    }
+    /// Opens a page, and keeps the previous one in the history.
+    fn open(&amp;mut self, page: Option&lt;usize&gt;) {
+        if page != self.page {
+            self.history.visit(self.page);
+            self.go(page);
+        }
+    }
+    fn go(&amp;mut self, page: Option&lt;usize&gt;) {
+        self.page = page;
+        self.code = page.map(|index| COMPONENTS[index].code()).unwrap_or_default();
+    }
+    fn open_random(&amp;mut self, found: &amp;[usize]) {
+        let others: Vec&lt;usize&gt; = found.iter().copied().filter(|index| Some(*index) != self.page).collect();
+        if !others.is_empty() {
+            let index = self.rng.random_inside(&amp;(0..others.len()));
+            self.open(Some(others[index]));
+        }
+    }
+
+    /// The search, the kinds, and the names of the components found.
+    fn index(&amp;mut self, ui: &amp;mut Draw, kinds: &amp;[(Option&lt;Kind&gt;, String)]) {
+        ui.ui_title(&quot;Components&quot;);
+        ui.ui_id(&quot;search&quot;);
+        let searched = UiTextInput::search().with_placeholder(&quot;Name, or what it does&quot;).show(ui, &amp;mut self.search).value.changed;
+        let filtered = ui.ui_radios(&amp;mut self.kind, kinds, UiChoiceLook::Combo).value;
+        if searched || filtered {
+            // What is found, and not the page of another one.
+            self.open(None);
+        }
+        let mut page = self.page;
+        {
+            let mut names = ui.ui_scroll_area(UiVec::ZERO);
+            for (kind, title) in Kind::ALL {
+                let of_kind: Vec&lt;_&gt; = (0..COMPONENTS.len()).filter(|index| COMPONENTS[*index].kind == kind &amp;&amp; self.is_shown(*index)).map(|index| (index, COMPONENTS[index].name)).collect();
+                if !of_kind.is_empty() {
+                    names.ui_id(title).ui_add(UiText::caption(title));
+                    names.ui_id((title, &quot;names&quot;)).ui_radios(&amp;mut page, &amp;of_kind, UiChoiceLook::List);
+                }
+            }
+        }
+        self.open(page);
+    }
+
+    /// All the components found, alive.
+    fn gallery(&amp;mut self, ui: &amp;mut Draw, state: &amp;mut State, found: &amp;[usize]) {
+        {
+            let mut bar = ui.ui_bar(false);
+            bar.ui_radios(&amp;mut self.order, ORDERS, UiChoiceLook::Button);
+        }
+        if found.is_empty() {
+            ui.ui_text(&quot;No component found.&quot;);
+            if ui.ui_button(&quot;Show all of them&quot;).is_clicked() {
+                self.search.clear();
+                self.kind = None;
+            }
+            return;
+        }
+        // 3 cards in a row, or less in a narrow window.
+        let area = ui.ui_remaining().size;
+        let card = ui.ui_world(&amp;UiFloat::viewport_min(0.36));
+        let columns = (area.x / card).floor().clamp(1., 3.);
+        let bar = ui.ui_style().scroll.bar;
+        let bar = ui.ui_world(&amp;bar);
+        let size = UiVec::new(UiFloat::value((area.x - bar * 2.) / columns), UiFloat::viewport_min(0.297));
+        let list = UiScrollList::new(found.iter().copied(), size).grid();
+        let mut clicked = None;
+        // From the top when something else is searched.
+        ui.ui_id((&amp;self.search, self.kind.map(Kind::name)));
+        ui.ui_scroll_list(&amp;list, |ui, _, index| {
+            let component = &amp;COMPONENTS[index];
+            ui.ui_id(component.name);
+            let mut card = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            let rect = card.rect();
+            card.ui_fill(&amp;rect, BACKGROUND);
+            if card.ui_button(component.name).is_clicked() {
+                clicked = Some(index);
+            }
+            card.ui_add(UiText::caption(component.kind.name()));
+            let mut demo = card.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+            (component.demo)(&amp;mut demo, state);
+        });
+        if clicked.is_some() {
+            self.open(clicked);
+        }
+    }
+
+    /// The page of a component.
+    fn page(&amp;mut self, ui: &amp;mut Draw, state: &amp;mut State, index: usize, found: &amp;[usize]) {
+        let v = UiFloat::viewport_min;
+        let component = &amp;COMPONENTS[index];
+        // In the order of the gallery.
+        let place = found.iter().position(|other| *other == index);
+        let mut to = None;
+        {
+            let mut bar = ui.ui_bar(false);
+            let button = UiVec::new(v(0.14), UiFloat::ZERO);
+            if bar.ui_set_next_size(button).ui_button(&quot;All&quot;).is_clicked() {
+                to = Some(None);
+            }
+            for (name, step) in [(&quot;Previous&quot;, found.len().saturating_sub(1)), (&quot;Next&quot;, 1)] {
+                if bar.ui_set_next_size(button).ui_button(name).is_clicked() &amp;&amp; !found.is_empty() {
+                    to = Some(Some(found[place.map_or(0, |place| (place + step) % found.len())]));
+                }
+            }
+        }
+        ui.ui_title(component.name);
+        ui.ui_text(component.about);
+        ui.ui_add(UiText::caption(ui_format!(&quot;{}. More in the example `{}`.&quot;, component.kind.name(), component.example)));
+        {
+            ui.ui_id(component.name);
+            let mut demo = ui.ui_group_box(UiVec::new(UiFloat::ZERO, v(0.42)), &quot;Demo&quot;);
+            (component.demo)(&amp;mut demo, state);
+        }
+        // The others of its kind, at the bottom.
+        {
+            let others: Vec&lt;(usize, &amp;str)&gt; = (0..COMPONENTS.len()).filter(|other| COMPONENTS[*other].kind == component.kind).map(|other| (other, COMPONENTS[other].name)).collect();
+            let mut other = index;
+            ui.ui_id(&quot;others&quot;).ui_at_end();
+            let mut others_area = ui.ui_scroll_area(UiVec::new(UiFloat::ZERO, v(0.1)));
+            if others_area.ui_radios(&amp;mut other, &amp;others, UiChoiceLook::Chip).value {
+                to = Some(Some(other));
+            }
+        }
+        ui.ui_id((component.name, &quot;code&quot;)).ui_set_next_size(UiVec::ZERO);
+        UiTextInput::code(8).with_read_only(true).show(ui, &amp;mut self.code);
+        if let Some(to) = to {
+            self.open(to);
+        }
+    }
+}
+
+/// Another one each time it is run.
+fn seed() -&gt; u64 {
+    #[cfg(target_arch = &quot;wasm32&quot;)]
+    return 0;
+    #[cfg(not(target_arch = &quot;wasm32&quot;))]
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_nanos() as u64)
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: components&quot;.to_string());
+    // Smaller than by default, and it follows the size of the window.
+    Draw.ui_style_mut(|style| {
+        let v = UiFloat::viewport_min;
+        style.text.title = v(0.035);
+        style.text.body = v(0.025);
+        style.text.caption = v(0.02);
+        style.field.size.y = v(0.045);
+        style.button.size.y = v(0.045);
+        style.button.padding = UiVec::splat(v(0.006));
+        style.list.item = v(0.034);
+        style.margin = UiVec::splat(v(0.003));
+        style.padding = v(0.008);
+    });
+    let mut dictionary = Dictionary::new();
+    let mut state = State::new();
+    let mut kinds = vec![(None, format!(&quot;All kinds ({})&quot;, COMPONENTS.len()))];
+    kinds.extend(Kind::ALL.map(|(kind, name)| (Some(kind), format!(&quot;{name} ({})&quot;, COMPONENTS.iter().filter(|component| component.kind == kind).count()))));
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(BACKGROUND).draw();
+        if let Some(page) = dictionary.history.ui_navigate(ui, &amp;dictionary.page) {
+            dictionary.go(page);
+        }
+
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        {
+            let mut left = columns.ui_panel(UiVec::new(UiFloat::viewport_min(0.45), UiFloat::ZERO), UiSeparatorAxis::Y);
+            let found = dictionary.found();
+            if left.ui_at_end().ui_button(&quot;Surprise me&quot;).is_clicked() {
+                dictionary.open_random(&amp;found);
+            }
+            left.ui_at_end().ui_add(UiText::caption(ui_format!(&quot;{} of {} components&quot;, found.len(), COMPONENTS.len())));
+            dictionary.index(&amp;mut left, &amp;kinds);
+        }
+        {
+            let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            let found = dictionary.found();
+            match dictionary.page {
+                Some(index) =&gt; dictionary.page(&amp;mut right, &amp;mut state, index, &amp;found),
+                None =&gt; dictionary.gallery(&amp;mut right, &amp;mut state, &amp;found),
+            }
+        }
+        drop(columns);
+
+        // What a demo opened, over the rest.
+        if let Some((source, over)) = state.over {
+            let mut open = true;
+            over(ui, &amp;mut state, source, &amp;mut open);
+            if !open {
+                state.over = None;
+            }
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use hexga_engine::random::RngDummy64;
+
+mod demos;
+use demos::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Order {
+    Random,
+    Kind,
+    Name,
+}
+const ORDERS: &amp;[(Order, &amp;str)] = &amp;[(Order::Random, &quot;Random&quot;), (Order::Kind, &quot;By kind&quot;), (Order::Name, &quot;A to Z&quot;)];
+
+const BACKGROUND: Color = Color::rgba(0.004, 0.005, 0.008, 1.);
+
+/// What is shown.
+struct Dictionary {
+    search: String,
+    /// Only the components of this kind.
+    kind: Option&lt;Kind&gt;,
+    order: Order,
+    /// The page open: an index in [`COMPONENTS`]. `None`: all of them.
+    page: Option&lt;usize&gt;,
+    history: UiHistory&lt;Option&lt;usize&gt;&gt;,
+    /// The code of the demo of the page.
+    code: String,
+    /// The components, in a random order.
+    shuffled: Vec&lt;usize&gt;,
+    rng: RngDummy64,
+}
+impl Dictionary {
+    fn new() -&gt; Self {
+        let mut dictionary = Self {
+            search: String::new(),
+            kind: None,
+            order: Order::Random,
+            page: None,
+            history: UiHistory::new(),
+            code: String::new(),
+            shuffled: (0..COMPONENTS.len()).collect(),
+            rng: RngDummy64::from_seed(seed()),
+        };
+        dictionary.shuffle();
+        dictionary
+    }
+    fn shuffle(&amp;mut self) {
+        for i in (1..self.shuffled.len()).rev() {
+            let j = self.rng.random_inside(&amp;(0..=i));
+            self.shuffled.swap(i, j);
+        }
+    }
+    fn is_shown(&amp;self, index: usize) -&gt; bool {
+        let component = &amp;COMPONENTS[index];
+        self.kind.is_none_or(|kind| kind == component.kind) &amp;&amp; component.matches(&amp;self.search)
+    }
+    /// The components found, in the order chosen.
+    fn found(&amp;self) -&gt; Vec&lt;usize&gt; {
+        let mut found: Vec&lt;usize&gt; = match self.order {
+            Order::Random =&gt; self.shuffled.clone(),
+            // They are written by kind.
+            Order::Kind | Order::Name =&gt; (0..COMPONENTS.len()).collect(),
+        };
+        found.retain(|index| self.is_shown(*index));
+        if self.order == Order::Name {
+            found.sort_by_key(|index| COMPONENTS[*index].name.to_lowercase());
+        }
+        found
+    }
+    /// Opens a page, and keeps the previous one in the history.
+    fn open(&amp;mut self, page: Option&lt;usize&gt;) {
+        if page != self.page {
+            self.history.visit(self.page);
+            self.go(page);
+        }
+    }
+    fn go(&amp;mut self, page: Option&lt;usize&gt;) {
+        self.page = page;
+        self.code = page.map(|index| COMPONENTS[index].code()).unwrap_or_default();
+    }
+    fn open_random(&amp;mut self, found: &amp;[usize]) {
+        let others: Vec&lt;usize&gt; = found.iter().copied().filter(|index| Some(*index) != self.page).collect();
+        if !others.is_empty() {
+            let index = self.rng.random_inside(&amp;(0..others.len()));
+            self.open(Some(others[index]));
+        }
+    }
+
+    /// The search, the kinds, and the names of the components found.
+    fn index(&amp;mut self, ui: &amp;mut Draw, kinds: &amp;[(Option&lt;Kind&gt;, String)]) {
+        ui.ui_title(&quot;Components&quot;);
+        ui.ui_id(&quot;search&quot;);
+        let searched = UiTextInput::search().with_placeholder(&quot;Name, or what it does&quot;).show(ui, &amp;mut self.search).value.changed;
+        let filtered = ui.ui_radios(&amp;mut self.kind, kinds, UiChoiceLook::Combo).value;
+        if searched || filtered {
+            // What is found, and not the page of another one.
+            self.open(None);
+        }
+        let mut page = self.page;
+        {
+            let mut names = ui.ui_scroll_area(UiVec::ZERO);
+            for (kind, title) in Kind::ALL {
+                let of_kind: Vec&lt;_&gt; = (0..COMPONENTS.len()).filter(|index| COMPONENTS[*index].kind == kind &amp;&amp; self.is_shown(*index)).map(|index| (index, COMPONENTS[index].name)).collect();
+                if !of_kind.is_empty() {
+                    names.ui_id(title).ui_add(UiText::caption(title));
+                    names.ui_id((title, &quot;names&quot;)).ui_radios(&amp;mut page, &amp;of_kind, UiChoiceLook::List);
+                }
+            }
+        }
+        self.open(page);
+    }
+
+    /// All the components found, alive.
+    fn gallery(&amp;mut self, ui: &amp;mut Draw, state: &amp;mut State, found: &amp;[usize]) {
+        {
+            let mut bar = ui.ui_bar(false);
+            bar.ui_radios(&amp;mut self.order, ORDERS, UiChoiceLook::Button);
+        }
+        if found.is_empty() {
+            ui.ui_text(&quot;No component found.&quot;);
+            if ui.ui_button(&quot;Show all of them&quot;).is_clicked() {
+                self.search.clear();
+                self.kind = None;
+            }
+            return;
+        }
+        // 3 cards in a row, or less in a narrow window.
+        let area = ui.ui_remaining().size;
+        let card = ui.ui_world(&amp;UiFloat::viewport_min(0.36));
+        let columns = (area.x / card).floor().clamp(1., 3.);
+        let bar = ui.ui_style().scroll.bar;
+        let bar = ui.ui_world(&amp;bar);
+        let size = UiVec::new(UiFloat::value((area.x - bar * 2.) / columns), UiFloat::viewport_min(0.297));
+        let list = UiScrollList::new(found.iter().copied(), size).grid();
+        let mut clicked = None;
+        // From the top when something else is searched.
+        ui.ui_id((&amp;self.search, self.kind.map(Kind::name)));
+        ui.ui_scroll_list(&amp;list, |ui, _, index| {
+            let component = &amp;COMPONENTS[index];
+            ui.ui_id(component.name);
+            let mut card = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            let rect = card.rect();
+            card.ui_fill(&amp;rect, BACKGROUND);
+            if card.ui_button(component.name).is_clicked() {
+                clicked = Some(index);
+            }
+            card.ui_add(UiText::caption(component.kind.name()));
+            let mut demo = card.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+            (component.demo)(&amp;mut demo, state);
+        });
+        if clicked.is_some() {
+            self.open(clicked);
+        }
+    }
+
+    /// The page of a component.
+    fn page(&amp;mut self, ui: &amp;mut Draw, state: &amp;mut State, index: usize, found: &amp;[usize]) {
+        let v = UiFloat::viewport_min;
+        let component = &amp;COMPONENTS[index];
+        // In the order of the gallery.
+        let place = found.iter().position(|other| *other == index);
+        let mut to = None;
+        {
+            let mut bar = ui.ui_bar(false);
+            let button = UiVec::new(v(0.14), UiFloat::ZERO);
+            if bar.ui_set_next_size(button).ui_button(&quot;All&quot;).is_clicked() {
+                to = Some(None);
+            }
+            for (name, step) in [(&quot;Previous&quot;, found.len().saturating_sub(1)), (&quot;Next&quot;, 1)] {
+                if bar.ui_set_next_size(button).ui_button(name).is_clicked() &amp;&amp; !found.is_empty() {
+                    to = Some(Some(found[place.map_or(0, |place| (place + step) % found.len())]));
+                }
+            }
+        }
+        ui.ui_title(component.name);
+        ui.ui_text(component.about);
+        ui.ui_add(UiText::caption(ui_format!(&quot;{}. More in the example `{}`.&quot;, component.kind.name(), component.example)));
+        {
+            ui.ui_id(component.name);
+            let mut demo = ui.ui_group_box(UiVec::new(UiFloat::ZERO, v(0.42)), &quot;Demo&quot;);
+            (component.demo)(&amp;mut demo, state);
+        }
+        // The others of its kind, at the bottom.
+        {
+            let others: Vec&lt;(usize, &amp;str)&gt; = (0..COMPONENTS.len()).filter(|other| COMPONENTS[*other].kind == component.kind).map(|other| (other, COMPONENTS[other].name)).collect();
+            let mut other = index;
+            ui.ui_id(&quot;others&quot;).ui_at_end();
+            let mut others_area = ui.ui_scroll_area(UiVec::new(UiFloat::ZERO, v(0.1)));
+            if others_area.ui_radios(&amp;mut other, &amp;others, UiChoiceLook::Chip).value {
+                to = Some(Some(other));
+            }
+        }
+        ui.ui_id((component.name, &quot;code&quot;)).ui_set_next_size(UiVec::ZERO);
+        UiTextInput::code(8).with_read_only(true).show(ui, &amp;mut self.code);
+        if let Some(to) = to {
+            self.open(to);
+        }
+    }
+}
+
+/// Another one each time it is run.
+fn seed() -&gt; u64 {
+    #[cfg(target_arch = &quot;wasm32&quot;)]
+    return 0;
+    #[cfg(not(target_arch = &quot;wasm32&quot;))]
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_nanos() as u64)
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: components&quot;.to_string());
+    // Smaller than by default, and it follows the size of the window.
+    Draw.ui_style_mut(|style| {
+        let v = UiFloat::viewport_min;
+        style.text.title = v(0.035);
+        style.text.body = v(0.025);
+        style.text.caption = v(0.02);
+        style.field.size.y = v(0.045);
+        style.button.size.y = v(0.045);
+        style.button.padding = UiVec::splat(v(0.006));
+        style.list.item = v(0.034);
+        style.margin = UiVec::splat(v(0.003));
+        style.padding = v(0.008);
+    });
+    let mut dictionary = Dictionary::new();
+    let mut state = State::new();
+    let mut kinds = vec![(None, format!(&quot;All kinds ({})&quot;, COMPONENTS.len()))];
+    kinds.extend(Kind::ALL.map(|(kind, name)| (Some(kind), format!(&quot;{name} ({})&quot;, COMPONENTS.iter().filter(|component| component.kind == kind).count()))));
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(BACKGROUND).draw();
+        if let Some(page) = dictionary.history.ui_navigate(ui, &amp;dictionary.page) {
+            dictionary.go(page);
+        }
+
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        {
+            let mut left = columns.ui_panel(UiVec::new(UiFloat::viewport_min(0.45), UiFloat::ZERO), UiSeparatorAxis::Y);
+            let found = dictionary.found();
+            if left.ui_at_end().ui_button(&quot;Surprise me&quot;).is_clicked() {
+                dictionary.open_random(&amp;found);
+            }
+            left.ui_at_end().ui_add(UiText::caption(ui_format!(&quot;{} of {} components&quot;, found.len(), COMPONENTS.len())));
+            dictionary.index(&amp;mut left, &amp;kinds);
+        }
+        {
+            let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            let found = dictionary.found();
+            match dictionary.page {
+                Some(index) =&gt; dictionary.page(&amp;mut right, &amp;mut state, index, &amp;found),
+                None =&gt; dictionary.gallery(&amp;mut right, &amp;mut state, &amp;found),
+            }
+        }
+        drop(columns);
+
+        // What a demo opened, over the rest.
+        if let Some((source, over)) = state.over {
+            let mut open = true;
+            over(ui, &amp;mut state, source, &amp;mut open);
+            if !open {
+                state.over = None;
+            }
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="components" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

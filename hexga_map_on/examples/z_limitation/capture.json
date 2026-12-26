@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "print type from macro name f32\nprint type from macro name f64",
+  "seconds": 0.1249494
+}

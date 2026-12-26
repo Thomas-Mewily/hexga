@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>input_keyboard · hexga_ui · Hexga</title>
+<meta name="description" content="A keyboard in hexga_ui, with what its keys do. The key clicked is written. Its letters (QWERTY, AZERTY, QWERTZ) and its numeric keypad can be changed.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="input_keyboard · hexga_ui · Hexga">
+<meta property="og:description" content="A keyboard in hexga_ui, with what its keys do. The key clicked is written. Its letters (QWERTY, AZERTY, QWERTZ) and its numeric keypad can be changed.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/input_keyboard/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/input_keyboard/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/input_keyboard/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/input_keyboard/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="input_devices">input_devices</option><option value="input_icons">input_icons</option><option value="input_keyboard" selected>input_keyboard</option><option value="input_tuto">input_tuto</option><option value="numbers">numbers</option><option value="pickers">pickers</option><option value="progress">progress</option><option value="progress_shapes">progress_shapes</option><option value="toggles">toggles</option><option value="widgets">widgets</option><option value="components">components</option><option value="dynamic_theme">dynamic_theme</option><option value="glass_theme">glass_theme</option><option value="looks">looks</option><option value="nine_slice">nine_slice</option><option value="style_editor">style_editor</option><option value="styles">styles</option><option value="ui_design">ui_design</option><option value="manual_events">manual_events</option><option value="dialogue">dialogue</option><option value="game_hud">game_hud</option><option value="radial_menu">radial_menu</option><option value="accordion">accordion</option><option value="collapsing">collapsing</option><option value="drag_and_drop">drag_and_drop</option><option value="layouts">layouts</option><option value="lists">lists</option><option value="masonry">masonry</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="table">table</option><option value="viewport">viewport</option><option value="carousel">carousel</option><option value="menus">menus</option><option value="navigation">navigation</option><option value="popups">popups</option><option value="tabs">tabs</option><option value="markdown">markdown</option><option value="text_input">text_input</option><option value="curve_editor">curve_editor</option><option value="file_explorer">file_explorer</option><option value="fs_explorer">fs_explorer</option><option value="inspector">inspector</option><option value="node_graph">node_graph</option><option value="plots">plots</option><option value="repartitions">repartitions</option><option value="serde_inspector">serde_inspector</option><option value="timeline">timeline</option><option value="bars">bars</option><option value="ide">ide</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions"><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/basic/input_keyboard.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="input_icons" aria-label="Go to the previous example: input_icons"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: input_icons</span></button><button class="button reveal nav-example" id="next-example" data-example="input_tuto" aria-label="Go to the next example: input_tuto"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: input_tuto</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>A keyboard in <code>hexga_ui</code>, with what its keys do. The key clicked is written. Its letters (QWERTY, AZERTY, QWERTZ) and its
+numeric keypad can be changed.</p>
+<p>Run with <code>cargo run -p hexga_ui --example input_keyboard</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example input_keyboard</code><button class="button small" data-copy="cargo run -p hexga_ui --example input_keyboard">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/basic/input_keyboard.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! A keyboard in `hexga_ui`, with what its keys do. The key clicked is written. Its letters (QWERTY, AZERTY, QWERTZ) and its
+//! numeric keypad can be changed.
+//!
+//! Run with `cargo run -p hexga_ui --example input_keyboard`
+use hexga_engine::prelude::*;
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: input keyboard&quot;.to_string());
+    let m = UiFloat::monitor_min;
+
+    // Where the keys are: `W` is written `Z` on an AZERTY keyboard.
+    let labels = [
+        (KeyCode::Escape, &quot;Menu&quot;),
+        (KeyCode::Digit1, &quot;Sword&quot;),
+        (KeyCode::Digit2, &quot;Bow&quot;),
+        (KeyCode::Digit3, &quot;Bomb&quot;),
+        (KeyCode::Tab, &quot;Inventory&quot;),
+        (KeyCode::W, &quot;Forward&quot;),
+        (KeyCode::E, &quot;Open&quot;),
+        (KeyCode::R, &quot;Reload&quot;),
+        (KeyCode::A, &quot;Left&quot;),
+        (KeyCode::S, &quot;Backward&quot;),
+        (KeyCode::D, &quot;Right&quot;),
+        (KeyCode::ShiftLeft, &quot;Run&quot;),
+        (KeyCode::ControlLeft, &quot;Crouch&quot;),
+        (KeyCode::Space, &quot;Jump&quot;),
+        (KeyCode::Up, &quot;Look up&quot;),
+        (KeyCode::Down, &quot;Look down&quot;),
+        // Only shown with the numeric keypad.
+        (KeyCode::Numpad5, &quot;Center the view&quot;),
+        (KeyCode::NumpadAdd, &quot;Zoom&quot;),
+    ];
+    let keyboard = UiTutoKeyboard::new().with_labels(&amp;labels);
+    // Another look: only the names of the keys with a label.
+    let mut used = UiTutoKeyboard::new().with_names(UiTutoNames::Used).with_layout(UiKeyboardLayout::Azerty);
+    for (code, text) in [(KeyCode::W, &quot;Forward&quot;), (KeyCode::Enter, &quot;Chat&quot;)] {
+        if let Some(key) = used.get_mut(code) {
+            key.label = UiTutoLabel::new(UiTutoText::new(text).with_color(Color::rgba(1., 0.75, 0.2, 1.))).with_line(UiTutoLine::new().with_dashed(true));
+        }
+    }
+    let layouts = [(UiKeyboardLayout::System, &quot;System&quot;), (UiKeyboardLayout::Qwerty, &quot;QWERTY&quot;), (UiKeyboardLayout::Azerty, &quot;AZERTY&quot;), (UiKeyboardLayout::Qwertz, &quot;QWERTZ&quot;)];
+    let (mut layout, mut numpad) = (UiKeyboardLayout::System, false);
+    let mut clicked = None;
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        // Pressed half of the time, to show it.
+        let pressed: &amp;[KeyCode] = if (ui.ui_time() * 1.5).fract() &lt; 0.5 { &amp;[KeyCode::W, KeyCode::Space] } else { &amp;[] };
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Keyboard&quot;);
+        {
+            let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, m(0.06)), UiSeparatorAxis::X);
+            row.ui_checkbox(&amp;mut numpad, &quot;Numeric keypad&quot;);
+            row.ui_radios(&amp;mut layout, &amp;layouts, UiChoiceLook::Button);
+        }
+        clicked = panel.ui_add(keyboard.with_layout(layout).with_numpad(numpad).with_pressed(pressed).with_size(UiVec::new(UiFloat::ZERO, m(0.47)))).value.or(clicked);
+        match clicked {
+            Some(code) =&gt; panel.ui_text(ui_format!(&quot;Clicked: {code:?}&quot;)),
+            None =&gt; panel.ui_text(&quot;Click a key&quot;),
+        };
+        panel.ui_separator();
+        panel.ui_add(used.with_size(UiVec::new(UiFloat::ZERO, m(0.17))));
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: input keyboard&quot;.to_string());
+    let m = UiFloat::monitor_min;
+
+    // Where the keys are: `W` is written `Z` on an AZERTY keyboard.
+    let labels = [
+        (KeyCode::Escape, &quot;Menu&quot;),
+        (KeyCode::Digit1, &quot;Sword&quot;),
+        (KeyCode::Digit2, &quot;Bow&quot;),
+        (KeyCode::Digit3, &quot;Bomb&quot;),
+        (KeyCode::Tab, &quot;Inventory&quot;),
+        (KeyCode::W, &quot;Forward&quot;),
+        (KeyCode::E, &quot;Open&quot;),
+        (KeyCode::R, &quot;Reload&quot;),
+        (KeyCode::A, &quot;Left&quot;),
+        (KeyCode::S, &quot;Backward&quot;),
+        (KeyCode::D, &quot;Right&quot;),
+        (KeyCode::ShiftLeft, &quot;Run&quot;),
+        (KeyCode::ControlLeft, &quot;Crouch&quot;),
+        (KeyCode::Space, &quot;Jump&quot;),
+        (KeyCode::Up, &quot;Look up&quot;),
+        (KeyCode::Down, &quot;Look down&quot;),
+        // Only shown with the numeric keypad.
+        (KeyCode::Numpad5, &quot;Center the view&quot;),
+        (KeyCode::NumpadAdd, &quot;Zoom&quot;),
+    ];
+    let keyboard = UiTutoKeyboard::new().with_labels(&amp;labels);
+    // Another look: only the names of the keys with a label.
+    let mut used = UiTutoKeyboard::new().with_names(UiTutoNames::Used).with_layout(UiKeyboardLayout::Azerty);
+    for (code, text) in [(KeyCode::W, &quot;Forward&quot;), (KeyCode::Enter, &quot;Chat&quot;)] {
+        if let Some(key) = used.get_mut(code) {
+            key.label = UiTutoLabel::new(UiTutoText::new(text).with_color(Color::rgba(1., 0.75, 0.2, 1.))).with_line(UiTutoLine::new().with_dashed(true));
+        }
+    }
+    let layouts = [(UiKeyboardLayout::System, &quot;System&quot;), (UiKeyboardLayout::Qwerty, &quot;QWERTY&quot;), (UiKeyboardLayout::Azerty, &quot;AZERTY&quot;), (UiKeyboardLayout::Qwertz, &quot;QWERTZ&quot;)];
+    let (mut layout, mut numpad) = (UiKeyboardLayout::System, false);
+    let mut clicked = None;
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        // Pressed half of the time, to show it.
+        let pressed: &amp;[KeyCode] = if (ui.ui_time() * 1.5).fract() &lt; 0.5 { &amp;[KeyCode::W, KeyCode::Space] } else { &amp;[] };
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Keyboard&quot;);
+        {
+            let mut row = panel.ui_container(UiVec::new(UiFloat::ZERO, m(0.06)), UiSeparatorAxis::X);
+            row.ui_checkbox(&amp;mut numpad, &quot;Numeric keypad&quot;);
+            row.ui_radios(&amp;mut layout, &amp;layouts, UiChoiceLook::Button);
+        }
+        clicked = panel.ui_add(keyboard.with_layout(layout).with_numpad(numpad).with_pressed(pressed).with_size(UiVec::new(UiFloat::ZERO, m(0.47)))).value.or(clicked);
+        match clicked {
+            Some(code) =&gt; panel.ui_text(ui_format!(&quot;Clicked: {code:?}&quot;)),
+            None =&gt; panel.ui_text(&quot;Click a key&quot;),
+        };
+        panel.ui_separator();
+        panel.ui_add(used.with_size(UiVec::new(UiFloat::ZERO, m(0.17))));
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><figure class="screenshot"><img src="cover.png" alt="Screenshot of input_keyboard"><figcaption>Screenshot: this example doesn't run in the browser. Run it with the command on the left.</figcaption></figure></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "This example impl the Zero trait for a lot of type with ease\n[crates\\hexga_map_on\\examples\\trait_0.rs:19:5] i16::ZERO = 0",
+  "seconds": 0.1566931
+}

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_bit_flags · Hexga</title>
+<meta name="description" content="Bitflags utilities">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_bit_flags · Hexga">
+<meta property="og:description" content="Bitflags utilities">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_bit_flags/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_bit_flags/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../hexga_bit_flags/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f5bf1f83">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<div class="header-start"><a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a><a class="header-link" href="../examples/">Examples</a></div>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_bit_flags">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_bit_flags">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/crates/hexga_bit_flags">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_ui/">hexga_ui</a></li><li><a href="../hexga_trajectory/">hexga_trajectory</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_locale/">hexga_locale</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/" class="current">hexga_bit_flags</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_app_event/">hexga_app_event</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_draw/">hexga_draw</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_native/">hexga_native</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><div class="crate-title"><div class="crate-head-icon thumb-name" style="--hue: 215"><img class="crate-icon" src="icon.png" alt=""></div><div><h1>hexga_bit_flags  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="1263 lines of Rust code, without the blank lines and the comments">1.3K LoC</span></span></h1><p class="lead">Bitflags utilities</p></div></div>
+<div class="crate-get"><div class="command"><code>cargo add hexga_bit_flags</code><button class="button small" data-copy="cargo add hexga_bit_flags">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_bit_flags" target="_blank" rel="noopener" title="The documentation of hexga_bit_flags on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_bit_flags" target="_blank" rel="noopener" title="hexga_bit_flags on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="bitflags" style="--hue: 215" title="The other crates tagged bitflags">bitflags<span class="count">0</span></button></div><div class="tag-panel" data-tag-panel="bitflags" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">bitflags</span></span><a href="../?tag=bitflags">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div></div><nav class="tabs"><a href="#examples">Examples (1)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=permission_flags"><pre class="thumb thumb-console">Permissions: 00000101
+Enabled permissions: [Read, Execute]</pre><div class="card-body"><h3>permission_flags</h3><p>For the same permissions example with indexed bits, run cargo run -p hexga_bit_set --example permissions.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><p>🚧 <strong>Warning: Experimental Crate!</strong> 🚧</p>
+<p>This crate is currently in <strong>beta</strong> and <strong>experimental</strong>.
+It is subject to <strong>breaking changes</strong> in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.</p>
+<h1>Hexga BitFlags</h1>
+<p>A bitflags crate, mainly inspired by <a href="https://crates.io/crates/enumflags2">enumflags2</a>.</p>
+<p>Provide a <code>#[bit_index]</code> attribute macro that can be applied to <strong>enum</strong> <code>X</code> to automatically generate a corresponding <strong>bitflags struct</strong> <code>XFlags</code> and implement various bitwise operations, conversions, and utility methods for working with sets of enum variants as bitflags.</p>
+<p>The <code>#[bit_index]</code> macro interprets each enum variant as defining the position of a bit in the generated flags type.</p>
+<h2>Features</h2>
+<ul>
+<li>
+<p><strong>Automatic Bitflag Generation:</strong> Annotate your enum <code>X</code> with <code>#[bit_index]</code> to generate a corresponding <code>XFlags</code> structure with the associated constant.</p>
+</li>
+<li>
+<p><strong>Custom Discriminant Value:</strong> Supports enums with explicit discriminants and non-contiguous values.</p>
+</li>
+<li>
+<p><strong>Type Safe Flags:</strong> The <code>Flags</code> structure contains only valid bit. Unused <code>enum</code> bit index will always be zero, when when calling not <code>!flags</code>.</p>
+</li>
+<li>
+<p><strong>Common Binary Operations:</strong> Use <code>|</code>, <code>&amp;</code>, <code>^</code>, and <code>!</code> operators directly on enum variants and the bitflags structure.</p>
+</li>
+<li>
+<p><strong>Iteration:</strong> iterate over the enabled bits or retrieve enum variants from a flag set.</p>
+</li>
+<li>
+<p><strong>Serde Support:</strong> Optional serialization/deserialization via the <code>serde</code> feature.</p>
+</li>
+<li>
+<p><strong>Simple API:</strong> Includes methods for insertion, remove, toggling bits...</p>
+</li>
+<li>
+<p><strong>Big Enums:</strong> The flags are a <code>BitSet</code> of <a href="https://crates.io/crates/hexga_bit_set"><code>hexga_bit_set</code></a>, with as many words as needed.</p>
+</li>
+</ul>
+<h2>Storage and <code>repr</code></h2>
+<p>The crate using the macro depends on <code>hexga_bit_set</code> (or on <code>hexga</code>): the flags are a <code>BitSet</code> of one unsigned integer
+(<code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>), or of an array of them.</p>
+<table><thead><tr><th>Written</th><th>Flags</th><th><code>repr</code> of the enum</th></tr></thead><tbody>
+<tr><td><code>#[bit_index(u32)]</code></td><td><code>BitSet&lt;u32&gt;</code></td><td><code>u32</code></td></tr>
+<tr><td><code>#[bit_index([u32; 4])]</code></td><td><code>BitSet&lt;[u32; 4]&gt;</code>, 128 bits</td><td><code>u32</code></td></tr>
+<tr><td><code>#[bit_index]</code> with <code>#[repr(u16)]</code></td><td><code>u16</code>, or <code>[u16; N]</code> with as many words as needed</td><td><code>u16</code></td></tr>
+<tr><td><code>#[bit_index]</code></td><td>the smallest integer, or <code>[u64; N]</code> beyond 64 bits</td><td>the smallest one for the discriminants</td></tr>
+</tbody></table>
+<p>A <code>#[repr]</code> written on the enum is kept, ex: <code>#[bit_index([u64; 5])]</code> with <code>#[repr(u16)]</code>.
+An explicit storage too small for the variants is a compile error, which gives the type to use.
+<code>bits()</code> is the integer with a single one, and the array with several.</p>
+<h2>Default</h2>
+<p>The flags implement <code>Default</code>, with the same value as the constant <code>XFlags::DEFAULT</code>. It is chosen with the <code>default</code>
+argument, alone or with the storage, ex: <code>#[bit_index(u64, default = one)]</code>.</p>
+<table><thead><tr><th>Written</th><th><code>XFlags::DEFAULT</code></th></tr></thead><tbody>
+<tr><td><code>#[bit_index]</code> or <code>#[bit_index(default = zero)]</code></td><td>no flag</td></tr>
+<tr><td><code>#[bit_index(default = one)]</code></td><td>every flag</td></tr>
+<tr><td><code>#[bit_index(default = Self::Red | Self::Blue)]</code></td><td>those flags, combined like a composite variant</td></tr>
+</tbody></table>
+<p>It is independent of the <code>Default</code> of the enum (<code>#[derive(Default)]</code> with <code>#[default]</code>).</p>
+<h2>Example</h2>
+<pre><code class="language-rust">use hexga_bit_flags::*;
+
+#[bit_index]
+#[repr(u8)]
+enum Color
+{
+    Red,
+    Green,
+    Blue = 5,
+    Yellow, // = 6
+    RedAndBlue = Color::Red | Self::Blue, // only defined in ColorFlags
+    Purple, // 7
+    GreenAndYellowAndPurple = ((Color::Yellow | Self::Purple)) | Self::Green, // only defined in ColorFlags
+}
+
+fn main()
+{
+    let mut flags = Color::Red | Color::Blue;
+    assert_eq!(flags, ColorFlags::RedAndBlue);
+    assert_eq!(flags, ColorFlags::Red | ColorFlags::Blue);
+
+    assert!(flags.contains(Color::Red));
+
+    for color in ColorFlags::GreenAndYellowAndPurple
+    {
+        println!("{:?}", color);
+    }
+
+    flags.remove(Color::Red);
+    let blue = Color::try_from(flags).unwrap();
+}
+</code></pre>
+<p>The generated code behind <code>#[bit_index]</code> will look like:</p>
+<pre><code class="language-rust">#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)] // The derive are also generated by `#[bit_index]`
+pub enum Color {
+    Red    = 0,
+    Green  = 1,
+    Blue   = 5,
+    Yellow = 6,
+    Purple = 7,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ColorFlags
+{
+    #[doc(hidden)]
+    _bits_do_not_use_it: u8,
+}
+
+impl ColorFlags
+{
+    pub const Red   : Self = Self {
+        _bits_do_not_use_it: 1 &lt;&lt; (Color::Red as u8),
+    };
+
+    pub const Green : Self = ...;
+    pub const Blue  : Self = ...;
+    pub const Yellow: Self = ...;
+
+    pub const RedAndBlue: Self = Self {
+        _bits_do_not_use_it: (Color::Red.bits() | Self::Blue.bits()),
+    };
+
+    pub const Purple: Self = ...;
+
+    pub const GreenAndYellowAndPurple: Self = Self {
+        _bits_do_not_use_it: ((Color::Yellow.bits() | Self::Purple.bits()) | Self::Green.bits()),
+    };
+}
+</code></pre>
+<p>+ some other methods and trait implementations.</p>
+<h2>Inspiration &amp; Motivation</h2>
+<p>This crate was mainly inspired by</p>
+<ul>
+<li>
+<p><a href="https://crates.io/crates/enumflags2">enumflags2</a> while also wanting a way to defined all the constant and constant combination inside the flags structure.</p>
+</li>
+<li>
+<p>Also check <a href="https://crates.io/crates/bitflags">bitflags</a> if you are looking for a popular crate for defining bitflags (without enum).</p>
+</li>
+</ul>
+</section><section id="relations"><h2>Relations</h2><h3>Used by <span class="count">5</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga/"><span><b>hexga</b></span><span class="loc" title="294 lines of Rust code, without the blank lines and the comments">294 LoC</span><span class="description">include all other console hexga crate in one !</span></a><a class="tag-crate" href="../hexga_app_event/" style="--hue: 90"><span><b>hexga_app_event</b></span><span class="loc" title="3749 lines of Rust code, without the blank lines and the comments">3.7K LoC</span><span class="description">The events of an app (keys, mouse, touches, gamepads, window...) as plain data, and the input state made from them</span></a><a class="tag-crate" href="../hexga_calendar/" style="--hue: 215"><span><b>hexga_calendar</b></span><span class="loc" title="981 lines of Rust code, without the blank lines and the comments">981 LoC</span><span class="description">A Calendar singleton: the local date and time, and named periods (xmas, night, weekend...) to check them</span></a><a class="tag-crate" href="../hexga_event_loop/" style="--hue: 45"><span><b>hexga_event_loop</b></span><span class="loc" title="3732 lines of Rust code, without the blank lines and the comments">3.7K LoC</span><span class="description">winit crate wrapper to handle the event loop</span></a><a class="tag-crate" href="../hexga_ui/" style="--hue: 140"><span><b>hexga_ui</b></span><span class="loc" title="22072 lines of Rust code, without the blank lines and the comments">22K LoC</span><span class="description">An immediate user interface for any Drawer of hexga_draw: units that depend on the screen, a layout, a style and a theme, elements, scrolling...</span></a></div><h3>Uses in its examples and tests <span class="count">1</span></h3><p class="muted">Its <code>[dev-dependencies]</code>.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_bit_set/" style="--hue: 250"><span><b>hexga_bit_set</b></span><span class="loc" title="785 lines of Rust code, without the blank lines and the comments">785 LoC</span><span class="description">Collections for bit oriented data like BitSet, BitArray</span></a></div><p><a href="../?graph=hexga_bit_flags#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-26 from <a href="https://github.com/Thomas-Mewily/hexga/commit/e0b710f0480518f2d71347bd229d943fe67a2136"><code>e0b710f0</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f5bf1f83"></script>
+</body>
+</html>

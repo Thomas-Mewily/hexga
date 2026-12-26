@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>progress</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000 }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none }
+  #title { position: fixed; top: 0; left: 0; max-width: 100%; box-sizing: border-box; padding: 4px 8px; font: 13px "Cascadia Code", Consolas, monospace; color: #fff; background: #000a; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  #title:empty { display: none }
+  #paused { display: none; position: fixed; right: 8px; top: 8px; padding: 4px 10px; font: 600 12px system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: #7c3aed; cursor: pointer; user-select: none }
+  #paused:hover { background: #8b4cf6 }
+  body.paused #paused { display: block }
+  #error { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 24px; color: #ccc; font: 14px system-ui, sans-serif; text-align: center; background: #181818 }
+  #error img { max-width: 80%; max-height: 60%; opacity: .4 }
+  #error code { color: #f48771; white-space: pre-wrap; max-width: 90% }
+  
+</style>
+</head>
+<body>
+  <div id="title"></div>
+  <div id="paused" title="Click to resume">PAUSED ▶</div>
+  <div id="error"><img src="cover.png" alt=""><p>This example stopped in the browser.</p><code id="error-message"></code></div>
+  
+  <script>
+    // Shows why the example stopped, over it.
+    window.hexgaFail = (error) => {
+      const message = String(error?.message ?? error);
+      // winit stops the JavaScript of `run` with an exception: it is not an error.
+      if (message.includes("Using exceptions for control flow")) return;
+      const shown = document.getElementById("error");
+      if (shown.style.display === "flex") return; // The first error explains the next ones.
+      document.getElementById("error-message").textContent = message.split("\n").slice(0, 2).join("\n");
+      shown.style.display = "flex";
+      document.querySelector("canvas")?.remove();
+    };
+    addEventListener("error", (event) => hexgaFail(event.error ?? event.message));
+    addEventListener("unhandledrejection", (event) => hexgaFail(event.reason));
+
+    // The log: what the example writes in the console.
+    window.hexgaLogs = [];
+    const consoleOutput = document.getElementById("console-output");
+    for (const level of ["log", "info", "warn", "error", "debug"]) {
+      const original = console[level].bind(console);
+      console[level] = (...args) => {
+        original(...args);
+        // `%c` styles the text in the console: removed, with their css.
+        if (typeof args[0] === "string" && args[0].includes("%c")) {
+          const styles = args[0].split("%c").length - 1;
+          args = [args[0].replaceAll("%c", ""), ...args.slice(1 + styles)];
+        }
+        const entry = { level, text: args.map((arg) => (typeof arg === "string" ? arg : arg instanceof Error ? arg.stack ?? String(arg) : JSON.stringify(arg) ?? String(arg))).join(" ") };
+        hexgaLogs.push(entry);
+        if (consoleOutput) {
+          consoleOutput.textContent += entry.text + "\n";
+          consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+        // A panic is only written in the console (`console_error_panic_hook`): the example is stopped.
+        if (level === "error" && entry.text.startsWith("panicked at")) hexgaFail(entry.text);
+        dispatchEvent(new CustomEvent("hexga-log", { detail: entry }));
+      };
+    }
+
+    // Pause: holds the frames (drawn with `requestAnimationFrame`), and stops the time (`performance.now`),
+    // so the example goes on where it was, without a jump.
+    let paused = false, pausedAt = 0, pausedTotal = 0;
+    const held = new Map();
+    const realNow = performance.now.bind(performance);
+    const realRequest = requestAnimationFrame.bind(window);
+    const realCancel = cancelAnimationFrame.bind(window);
+    performance.now = () => (paused ? pausedAt : realNow()) - pausedTotal;
+    window.requestAnimationFrame = (callback) => {
+      const id = realRequest((time) => (paused ? held.set(id, callback) : callback(time - pausedTotal)));
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      held.delete(id);
+      realCancel(id);
+    };
+    window.hexgaSetPaused = (pause) => {
+      if (pause === paused) return;
+      if (pause) {
+        pausedAt = realNow();
+      } else {
+        pausedTotal += realNow() - pausedAt;
+        const callbacks = [...held.values()];
+        held.clear();
+        realRequest((time) => callbacks.forEach((callback) => callback(time - pausedTotal)));
+      }
+      paused = pause;
+      document.body.classList.toggle("paused", pause);
+    };
+    // Paused and resized: the held frames are drawn once, at the new size, without the time going on (`performance.now`
+    // stays where it was paused). They ask for the next frame, which is held again.
+    window.addEventListener("resize", () => {
+      if (!paused || !held.size) return;
+      realRequest(() => {
+        const callbacks = [...held.values()];
+        held.clear();
+        callbacks.forEach((callback) => callback(pausedAt - pausedTotal));
+      });
+    });
+    // A click on the label resumes: the page of the example is told, to update its Pause button.
+    document.getElementById("paused").addEventListener("click", () => {
+      window.hexgaSetPaused(false);
+      window.dispatchEvent(new CustomEvent("hexga-resume"));
+    });
+  </script>
+  <script type="module">
+    // On the web, the window title is stored in the canvas `alt` attribute.
+    const overlay = document.getElementById("title");
+    new MutationObserver(() => {
+      const title = document.querySelector("canvas")?.getAttribute("alt");
+      // Only write on change: writing to the overlay triggers this observer again.
+      if (title && title !== overlay.textContent) {
+        document.title = overlay.textContent = title;
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributeFilter: ["alt"] });
+
+    import("./example.js").then(async (module) => {
+      await module.default();
+      
+    }).catch(hexgaFail);
+  </script>
+</body>
+</html>

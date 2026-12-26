@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[crates\\hexga_number\\examples\\cast.rs:18:5] cast::<_, u8>(-1f32) = 0\n[crates\\hexga_number\\examples\\cast.rs:19:5] cast::<_, u8>(-0.5f32) = 0\n[crates\\hexga_number\\examples\\cast.rs:20:5] cast::<_, u8>(0f32) = 0\n[crates\\hexga_number\\examples\\cast.rs:21:5] cast::<_, u8>(0.5f32) = 0\n[crates\\hexga_number\\examples\\cast.rs:22:5] cast::<_, u8>(1f32) = 1",
+  "seconds": 0.099258
+}

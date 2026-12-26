@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Before loading:\nsaves/\n└── slot.txt\n\nAfter loading:\nsaves/\n├── .corrupted/\n│   ├── .hexga\n│   └── slot.txt/\n│       └── 2026-12-25_22-10-07/\n│           └── slot.txt\n└── slot.txt\n\nOriginal bytes kept at /saves/.corrupted/slot.txt/2026-12-25_22-10-07\\slot.txt",
+  "seconds": 0.0557534
+}

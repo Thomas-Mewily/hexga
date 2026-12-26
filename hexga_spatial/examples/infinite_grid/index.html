@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>infinite_grid · hexga_spatial · Hexga</title>
+<meta name="description" content="An infinite grid: a value at any position, stored with the storage chosen by a zero sized marker.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="infinite_grid · hexga_spatial · Hexga">
+<meta property="og:description" content="An infinite grid: a value at any position, stored with the storage chosen by a zero sized marker.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/infinite_grid/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/infinite_grid/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_spatial/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_spatial</a><span>/</span><select id="example-select" aria-label="Example"><option value="grid">grid</option><option value="infinite_grid" selected>infinite_grid</option><option value="spatial">spatial</option><option value="visual_int_float">visual_int_float</option><option value="visual_layers">visual_layers</option><option value="visual_no_overlap">visual_no_overlap</option><option value="visual_platformer">visual_platformer</option><option value="visual_shapes">visual_shapes</option><option value="visual_spatial">visual_spatial</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions"><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/infinite_grid.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="grid" aria-label="Go to the previous example: grid"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: grid</span></button><button class="button reveal nav-example" id="next-example" data-example="spatial" aria-label="Go to the next example: spatial"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: spatial</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>An infinite grid: a value at any position, stored with the storage chosen by a zero sized marker.</p>
+<p><code>cargo run -p hexga_spatial --example infinite_grid</code></p>
+</div><div class="command"><code>cargo run -p hexga_spatial --example infinite_grid</code><button class="button small" data-copy="cargo run -p hexga_spatial --example infinite_grid">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/infinite_grid.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! An infinite grid: a value at any position, stored with the storage chosen by a zero sized marker.
+//!
+//! `cargo run -p hexga_spatial --example infinite_grid`
+use hexga_core::prelude::*;
+use hexga_encoding::markup::*;
+use hexga_math::prelude::*;
+use hexga_spatial::prelude::*;
+
+/// The values inside the area, with a space for an empty position.
+fn print_area&lt;S: InfiniteStorage&gt;(grid: &amp;InfiniteGrid&lt;char, 2, S&gt;, area: Rect2i) {
+    let image = grid.view().cropped(area).to_grid();
+    // An empty position is `char::default()` in the grid: shown as a space.
+    println!(&quot;{}&quot;, image.map(|c| if c == char::default() { &#39; &#39; } else { c }));
+}
+
+fn main() {
+    // Square chunks of 16x16 cells by default: good for values close to each other, anywhere.
+    let mut world = InfiniteGrid2::&lt;char&gt;::new();
+    world.insert(vec2i(0, 0), &#39;@&#39;);
+    for x in -4..=4 {
+        world.insert(vec2i(x, 2), &#39;=&#39;);
+    }
+    // A treasure far away: only its chunk is stored.
+    world.insert(vec2i(1_000_000, -300), &#39;$&#39;);
+    println!(&quot;{} values, bounding box: {:?}&quot;, world.len(), world.bounding_box());
+
+    // An empty position has no value.
+    assert_eq!(world.get(vec2i(5, 5)), None);
+    *world.get_or_insert_with(vec2i(3, 0), || &#39;0&#39;) = &#39;o&#39;;
+    print_area(&amp;world, rect2i(-5, -1, 11, 4));
+
+    // Several values at once: the player swaps with a plank of the bridge.
+    world.swap(vec2i(0, 0), vec2i(-4, 2));
+    print_area(&amp;world, rect2i(-5, -1, 11, 4));
+
+    // Another storage: the same values, the same behavior.
+    let hash_map = world.clone().with_storage::&lt;InfiniteStorageHashMap&gt;();
+    assert_eq!(world, hash_map);
+    // One vector growing from the origin: only for values packed around it (the treasure would need about 4 * 10^12 cells).
+    let near_origin: InfiniteGrid&lt;char, 2, InfiniteStorageSpanningFromOrigin&gt; =
+        world.view().into_iter().filter(|cell| cell.key().x.abs() &lt; 10).map(|cell| (cell.key(), *cell.value())).collect();
+    println!(&quot;{} values near the origin&quot;, near_origin.len());
+
+    // The same serialization for every storage: the (position, value), sorted by position.
+    println!(&quot;{}&quot;, hash_map.to_json().unwrap().split_whitespace().collect::&lt;String&gt;());
+}
+</template><pre class="source"><code class="language-rust">use hexga_core::prelude::*;
+use hexga_encoding::markup::*;
+use hexga_math::prelude::*;
+use hexga_spatial::prelude::*;
+
+/// The values inside the area, with a space for an empty position.
+fn print_area&lt;S: InfiniteStorage&gt;(grid: &amp;InfiniteGrid&lt;char, 2, S&gt;, area: Rect2i) {
+    let image = grid.view().cropped(area).to_grid();
+    // An empty position is `char::default()` in the grid: shown as a space.
+    println!(&quot;{}&quot;, image.map(|c| if c == char::default() { &#39; &#39; } else { c }));
+}
+
+fn main() {
+    // Square chunks of 16x16 cells by default: good for values close to each other, anywhere.
+    let mut world = InfiniteGrid2::&lt;char&gt;::new();
+    world.insert(vec2i(0, 0), &#39;@&#39;);
+    for x in -4..=4 {
+        world.insert(vec2i(x, 2), &#39;=&#39;);
+    }
+    // A treasure far away: only its chunk is stored.
+    world.insert(vec2i(1_000_000, -300), &#39;$&#39;);
+    println!(&quot;{} values, bounding box: {:?}&quot;, world.len(), world.bounding_box());
+
+    // An empty position has no value.
+    assert_eq!(world.get(vec2i(5, 5)), None);
+    *world.get_or_insert_with(vec2i(3, 0), || &#39;0&#39;) = &#39;o&#39;;
+    print_area(&amp;world, rect2i(-5, -1, 11, 4));
+
+    // Several values at once: the player swaps with a plank of the bridge.
+    world.swap(vec2i(0, 0), vec2i(-4, 2));
+    print_area(&amp;world, rect2i(-5, -1, 11, 4));
+
+    // Another storage: the same values, the same behavior.
+    let hash_map = world.clone().with_storage::&lt;InfiniteStorageHashMap&gt;();
+    assert_eq!(world, hash_map);
+    // One vector growing from the origin: only for values packed around it (the treasure would need about 4 * 10^12 cells).
+    let near_origin: InfiniteGrid&lt;char, 2, InfiniteStorageSpanningFromOrigin&gt; =
+        world.view().into_iter().filter(|cell| cell.key().x.abs() &lt; 10).map(|cell| (cell.key(), *cell.value())).collect();
+    println!(&quot;{} values near the origin&quot;, near_origin.len());
+
+    // The same serialization for every storage: the (position, value), sorted by position.
+    println!(&quot;{}&quot;, hash_map.to_json().unwrap().split_whitespace().collect::&lt;String&gt;());
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="console"><div class="console-head"><span>Console output</span><span>Finished in 0.1s</span></div><pre>11 values, bounding box: Some(((-4, -300), (1000005, 303)))
+
+  = = = = = = = = =   
+                      
+          @     o     
+                      
+size: (11, 4)
+
+
+  @ = = = = = = = =   
+                      
+          =     o     
+                      
+size: (11, 4)
+
+11 values near the origin
+[[[-4,2],&quot;@&quot;],[[-3,2],&quot;=&quot;],[[-2,2],&quot;=&quot;],[[-1,2],&quot;=&quot;],[[0,0],&quot;=&quot;],[[0,2],&quot;=&quot;],[[1,2],&quot;=&quot;],[[2,2],&quot;=&quot;],[[3,0],&quot;o&quot;],[[3,2],&quot;=&quot;],[[4,2],&quot;=&quot;],[[1000000,-300],&quot;$&quot;]]</pre></div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

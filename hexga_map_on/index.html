@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_map_on · Hexga</title>
+<meta name="description" content="Define the map_on! macro that can be used to impl a lot of trait quickly using macros.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_map_on · Hexga">
+<meta property="og:description" content="Define the map_on! macro that can be used to impl a lot of trait quickly using macros.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_map_on/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_map_on/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../hexga_map_on/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f5bf1f83">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<div class="header-start"><a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a><a class="header-link" href="../examples/">Examples</a></div>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_map_on">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_map_on">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/crates/hexga_map_on">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_ui/">hexga_ui</a></li><li><a href="../hexga_trajectory/">hexga_trajectory</a></li><li><a href="../hexga_map_on/" class="current">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_locale/">hexga_locale</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_app_event/">hexga_app_event</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_draw/">hexga_draw</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_native/">hexga_native</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><div class="crate-title"><div class="crate-head-icon thumb-name" style="--hue: 215"><img class="crate-icon" src="icon.png" alt=""></div><div><h1>hexga_map_on  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="515 lines of Rust code, without the blank lines and the comments">515 LoC</span></span></h1><p class="lead">Define the map_on! macro that can be used to impl a lot of trait quickly using macros.</p></div></div>
+<div class="crate-get"><div class="command"><code>cargo add hexga_map_on</code><button class="button small" data-copy="cargo add hexga_map_on">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_map_on" target="_blank" rel="noopener" title="The documentation of hexga_map_on on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_map_on" target="_blank" rel="noopener" title="hexga_map_on on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="map_on" style="--hue: 215" title="The other crates tagged map_on">map_on<span class="count">0</span></button><button class="tag" type="button" data-tag="macro" style="--hue: 90" title="The other crates tagged macro">macro<span class="count">0</span></button><button class="tag" type="button" data-tag="no-std" style="--hue: 45" title="The other crates tagged no-std">no-std<span class="count">1</span></button><button class="tag" type="button" data-tag="x-macro" style="--hue: 315" title="The other crates tagged x-macro">x-macro<span class="count">0</span></button><button class="tag" type="button" data-tag="metaprogramming" style="--hue: 285" title="The other crates tagged metaprogramming">metaprogramming<span class="count">0</span></button></div><div class="tag-panel" data-tag-panel="map_on" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">map_on</span></span><a href="../?tag=map_on">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="macro" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">macro</span></span><a href="../?tag=macro">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="no-std" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">no-std</span></span><a href="../?tag=no-std">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_core_utils/"><b>hexga_core_utils</b><span class="loc" title="252 lines of Rust code, without the blank lines and the comments">252 LoC</span><span class="description">Shared no-std traits and types</span></a></div></div><div class="tag-panel" data-tag-panel="x-macro" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">x-macro</span></span><a href="../?tag=x-macro">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="metaprogramming" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">metaprogramming</span></span><a href="../?tag=metaprogramming">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div></div><nav class="tabs"><a href="#examples">Examples (9)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=print"><pre class="thumb thumb-console">type f32
+type f64
+---
+type f32
+type f64
+---
+Hello, world!</pre><div class="card-body"><h3>print</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=trait_0"><pre class="thumb thumb-console">This example impl the Zero trait for a lot of type with ease
+[crates\hexga_map_on\examples\trait_0.rs:19:5] i16::ZERO = 0</pre><div class="card-body"><h3>trait_0</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=trait_1"><pre class="thumb thumb-console">This example impl the One trait for a lot of type with ease
+[crates\hexga_map_on\examples\trait_1.rs:32:5] i16::ONE = 1</pre><div class="card-body"><h3>trait_1</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=trait_cast"><pre class="thumb thumb-console">(no output)</pre><div class="card-body"><h3>trait_cast</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=trait_minus1"><pre class="thumb thumb-console">This example impl the MinusOne trait for a lot of type with ease
+[crates\hexga_map_on\examples\trait_minus1.rs:24:5] i16::MINUS_ONE = -1</pre><div class="card-body"><h3>trait_minus1</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=trait_operator"><pre class="thumb thumb-console">[crates\hexga_map_on\examples\trait_operator.rs:20:5] &amp;x = X(
+    15,
+)</pre><div class="card-body"><h3>trait_operator</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=tuple"><pre class="thumb thumb-console">foo from i32
+foo from bool
+Foo from tuple size 1
+Foo from tuple size 2
+Foo from tuple size 2
+Foo from tuple size 3</pre><div class="card-body"><h3>tuple</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=tuple_with_macro"><pre class="thumb thumb-console">foo from i32
+foo from bool
+Foo from tuple size 1
+Foo from tuple size 2
+Foo from tuple size 2
+Foo from tuple size 3</pre><div class="card-body"><h3>tuple_with_macro</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=z_limitation"><pre class="thumb thumb-console">print type from macro name f32
+print type from macro name f64</pre><div class="card-body"><h3>z_limitation</h3><p></p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><h2>HexGa Map On</h2>
+<p>The core <code>map_on!</code> macro allows you to iterate over a list of tokens and generate repetitive code patterns.
+This is particularly useful for avoiding repetitive boilerplate code when implementing traits for multiple primitive types for example.</p>
+<p>The fundamental idea is simple: take a list of tokens and apply a macro to each one.
+This is useful for avoiding boilerplate when implementing traits for multiple types:</p>
+<pre><code class="language-rust">use hexga_map_on::*;
+
+trait MinusOne
+{
+    const MINUS_ONE : Self;
+}
+
+map_on!
+(
+    (
+        i8, i16, i32, i64, isize,
+        f32, f64
+    ), 
+    ($name:ident) =&gt; 
+    {
+        impl MinusOne for $name
+        {
+            const MINUS_ONE : Self = -1 as Self;
+        }
+    }
+);
+</code></pre>
+<p>Some variation of <code>map_on</code> exist for different use case :</p>
+<pre><code class="language-rust">use hexga_map_on::*;
+
+trait Zero
+{
+    const ZERO : Self;
+}
+
+map_on_number!(
+    ($name:ident) =&gt; 
+    {
+        impl Zero for $name
+        {
+            const ZERO : Self = 0 as Self;
+        }
+    }
+);
+</code></pre>
+<p>Available <code>map_on!</code> macro :</p>
+<ul>
+<li>
+<p><code>map_on!</code></p>
+</li>
+<li>
+<p><code>map_on_integer_unsigned!</code> : <code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>usize</code></p>
+</li>
+<li>
+<p><code>map_on_integer_signed!</code> : <code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>isize</code></p>
+</li>
+<li>
+<p><code>map_on_integer</code> : (<code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>usize</code>) + (<code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>isize</code>)</p>
+</li>
+<li>
+<p><code>map_on_float!</code> : <code>f32</code>, <code>f64</code></p>
+</li>
+<li>
+<p><code>map_on_number!</code> : (<code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>usize</code>) + (<code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>isize</code>) + (<code>f32</code>, <code>f64</code>)</p>
+</li>
+<li>
+<p><code>map_on_number_and_bool!</code> : (<code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>usize</code>) + (<code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>isize</code>) + (<code>f32</code>, <code>f64</code>) + (<code>bool</code>)</p>
+</li>
+<li>
+<p><code>map_on_operator_binary_arithmetic_unit</code> : <code>Add</code>, <code>Sub</code></p>
+</li>
+<li>
+<p><code>map_on_operator_binary_arithmetic</code> : (<code>Add</code>, <code>Sub</code>) + (<code>Mul</code>, <code>Div</code>, <code>Rem</code>)</p>
+</li>
+<li>
+<p><code>map_on_operator_binary_bit</code> : <code>BitOr</code>, <code>BitAnd</code>, <code>Shl</code>, <code>Shr</code></p>
+</li>
+<li>
+<p><code>map_on_operator_binary</code> : (<code>Add</code>, <code>Sub</code>) + (<code>Mul</code>, <code>Div</code>, <code>Rem</code>) + (<code>BitOr</code>, <code>BitAnd</code>, <code>Shl</code>, <code>Shr</code>)</p>
+</li>
+<li>
+<p><code>map_on_operator_assign_arithmetic_unit</code> : <code>AddAssign</code>, <code>SubAssign</code></p>
+</li>
+<li>
+<p><code>map_on_operator_assign_arithmetic</code> : (<code>AddAssign</code>, <code>SubAssign</code>) + (<code>MulAssign</code>, <code>DivAssign</code>, <code>RemAssign</code>)</p>
+</li>
+<li>
+<p><code>map_on_operator_assign_bit</code> : <code>BitOrAssign</code>, <code>BitAndAssign</code>, <code>ShlAssign</code>, <code>ShrAssign</code></p>
+</li>
+<li>
+<p><code>map_on_operator_assign</code> : (<code>AddAssign</code>, <code>SubAssign</code>) + (<code>MulAssign</code>, <code>DivAssign</code>, <code>RemAssign</code>) + (<code>BitOrAssign</code>, <code>BitAndAssign</code>, <code>ShlAssign</code>, <code>ShrAssign</code>)</p>
+</li>
+<li>
+<p><code>map_on_operator_unary_bit</code> : <code>Not</code></p>
+</li>
+<li>
+<p><code>map_on_operator_unary_arithmetic_unit</code> : <code>Neg</code>, <code>Abs</code> (Note : <code>Abs</code> should be a user defined trait, currently there isn't such a operator on the standard lib)</p>
+</li>
+<li>
+<p><code>map_on_operator_unary</code> : (<code>Not</code>) + (<code>Neg</code>, <code>Abs</code>)</p>
+</li>
+</ul>
+<h2>More Example</h2>
+<p>You can also use the <code>map_on!</code> macro to call another macro :</p>
+<pre><code class="language-rust">use hexga_map_on::*;
+
+trait One
+{
+    const ONE : Self;
+}
+
+macro_rules! impl_one {
+    ($type_name:ty) =&gt; {
+        impl One for $type_name
+        {
+            const ONE : Self = 1 as Self;
+        }
+    };
+}
+
+map_on_number!(impl_one);
+</code></pre>
+<p>It is also possible to use nested <code>map_on!</code>*1 macro (only when using macro name, or in const context like implementing a trait) :</p>
+<pre><code class="language-rust">use hexga_map_on::*;
+
+pub trait CastInto&lt;T&gt;
+{
+    /// Might lose some precision.
+    /// Same semantics as the [as](https://practice.course.rs/type-conversions/as.html) keyword: `4f32 as u64`
+    fn cast_into(self) -&gt; T;
+}
+
+// Double recursive macro :)
+macro_rules! impl_cast_into 
+{ 
+    ($itself: ty, $cast_into: ty) =&gt; 
+    { 
+        impl CastInto&lt;$cast_into&gt; for $itself
+        {
+            fn cast_into(self) -&gt; $cast_into { self as _ }
+        }
+    }; 
+
+    ($cast_into: ty) =&gt; 
+    {
+        map_on_number!(impl_cast_into,$cast_into);
+    }; 
+}
+// Do 144 trait impl in a few lines :) 
+map_on_number!(impl_cast_into);
+
+fn main()
+{
+    assert_eq!(20.5f32 as i8, 20.5f32.cast_into());
+    assert_eq!(4.5 as u32, 4.5.cast_into());
+    assert_eq!(4u8 as i64, 4u8.cast_into());
+}
+</code></pre>
+<p>Implementing a binary operator is also possible :</p>
+<pre><code class="language-rust">use hexga_map_on::*;
+
+#[derive(Debug)]
+struct X(pub i32);
+
+map_on_operator_binary!(
+    (($trait_name: tt, $fn_name: tt)) =&gt; 
+    {
+        impl std::ops::$trait_name for X
+        {
+            type Output = X;
+            fn $fn_name(self, rhs : Self) -&gt; Self::Output { X(self.0.$fn_name(rhs.0)) }
+        }
+    }
+);
+
+fn main() 
+{
+    let x =         X(9) + X(3) * X(4) / X(2);
+    assert_eq!(x.0,   9  +   3  *   4  /   2 );
+}
+</code></pre>
+<h2>Limitation</h2>
+<p>Right now it is impossible to use the <code>map_on!</code> macro in a non const context (like in a function body) with lambda syntax.</p>
+<pre><code class="language-rust">macro_rules! print_type {
+    ($type_name:ty) =&gt; {
+        println!("print type from macro name {}", ::std::any::type_name::&lt;$type_name&gt;());
+    };
+}
+
+fn main() 
+{
+    // work fine
+    map_on!((f32, f64), print_type); 
+
+    // Don't work :/
+    map_on!((f32, f64),
+        ($type_name:ident) =&gt; 
+        {
+            println!("print type from macro lambda {}", ::std::any::type_name::&lt;$type_name&gt;());
+        }
+    );
+}
+</code></pre>
+<p>The reason is that the lambda macro form will create a temporary macro with the name <code>__map_on_inliner</code>.
+Because nested lambda map_on! macro call will generate a new macro each time with the same name <code>__map_on_inliner</code>, it will conflict with the previous one.
+So we need a mecansime to scope the macro name.</p>
+<p>Right now the only way to do that that I know is to use a <code>const</code> block, which is not ideal because it limit where the macro can be used : in a const context.</p>
+<pre><code class="language-rust">const _: () = {
+    // definitions, trait impls, etc…
+};
+</code></pre>
+<p><a href="https://internals.rust-lang.org/t/anonymous-modules/15441/2?u=thomas-mewily">https://internals.rust-lang.org/t/anonymous-modules/15441/2?u=thomas-mewily</a></p>
+<p>The definiton for lambda <code>map_on!</code> macro is the following :</p>
+<pre><code class="language-rust">($tokens:tt, $($macro_arms:tt)+) =&gt; {
+    const _: () = {
+        macro_rules! __map_on_inliner {
+            $($macro_arms)+
+        }
+
+        $crate::map_on!(@expand_tokens $tokens);
+    };
+};
+</code></pre>
+<p>This is the kind of stuff I was doing in C, ported to Rust while also using the full power of Rust macros.</p>
+<p>The official name for this technique seem to be <code>X macro</code>, but since the main focus is mapping tokens over tokens I prefer the name <code>map_on macro</code>.
+https://en.wikipedia.org/wiki/X_macro</p>
+</section><section id="relations"><h2>Relations</h2><h3>Used by <span class="count">5</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga/"><span><b>hexga</b></span><span class="loc" title="294 lines of Rust code, without the blank lines and the comments">294 LoC</span><span class="description">include all other console hexga crate in one !</span></a><a class="tag-crate" href="../hexga_bit/" style="--hue: 140"><span><b>hexga_bit</b></span><span class="loc" title="419 lines of Rust code, without the blank lines and the comments">419 LoC</span><span class="description">A bytemuck wrapper for hexga. A crate for manipulating bytes</span></a><a class="tag-crate" href="../hexga_core/"><span><b>hexga_core</b></span><span class="loc" title="8362 lines of Rust code, without the blank lines and the comments">8.4K LoC</span><span class="description">Basic set of functionalities common to all hexga crate</span></a><a class="tag-crate" href="../hexga_math/" style="--hue: 340"><span><b>hexga_math</b></span><span class="loc" title="9535 lines of Rust code, without the blank lines and the comments">9.5K LoC</span><span class="description">Math related crate that define number and casting, and support array programming...</span></a><a class="tag-crate" href="../hexga_number/" style="--hue: 340"><span><b>hexga_number</b></span><span class="loc" title="4632 lines of Rust code, without the blank lines and the comments">4.6K LoC</span><span class="description">Basic trait and constant for number, and the macro map_on! for number, integer, float... !</span></a></div><p><a href="../?graph=hexga_map_on#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-26 from <a href="https://github.com/Thomas-Mewily/hexga/commit/e0b710f0480518f2d71347bd229d943fe67a2136"><code>e0b710f0</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f5bf1f83"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[root]     current dir: /\n[read]     a level\n[cd]       current dir: \\levels\n[..]       a wall\n[/]        a wall\n[dir]      /levels\\level1.txt\n[denied]   PermissionDenied\n[value]    a wall\n[cursor]   a level\n[global]   password\n[data]     D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\target\\debug\\examples\\data (the root of `FsSandboxed::data()`)\n[nothing]  NotFound",
+  "seconds": 0.1399329
+}

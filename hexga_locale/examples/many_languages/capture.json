@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "The language of the system: fr-FR\n\n--- One text: in French, else in Japanese, else in English\nsword    Épée\nshield   Bouclier\npotion   ポーション\nmap      Map\n\n--- All of them\nsword    Épée (fr-FR), 剣 (ja)\nshield   Bouclier (fr-FR), 盾 (ja)\npotion   ポーション (ja)\nmap      \n\n--- Always between 1 and 4\n[]                                  [en-US]\n[\"not a locale\"]                    [en-US]\n[\"fr\", \"fr\", \"ja\"]                  [fr, ja]\n[\"fr\", \"ja\", \"de\", \"es\", \"it\"]      [fr, ja, de, es]",
+  "seconds": 0.1382687
+}

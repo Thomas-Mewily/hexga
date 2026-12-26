@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Commands: run [1..120], stats, stop, help. Open Profiler to see the timeline.\nRecording 4 frames. Use Pause to hold the next frame.\nframe 1 recorded (3 remaining)\nframe 2 recorded (2 remaining)\nframe 3 recorded (1 remaining)\nframe 4 recorded (0 remaining)\n4 frames, 4 separators\ngame/update: 4 samples, last 0.019 ms\ngame/draw: 4 samples, last 0.006 ms",
+  "seconds": 0.0806922
+}

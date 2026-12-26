@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_locale · Hexga</title>
+<meta name="description" content="A Locale singleton: the languages of the user (up to 4 at once), the translations split in many files, and how the dates and the numbers are written">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_locale · Hexga">
+<meta property="og:description" content="A Locale singleton: the languages of the user (up to 4 at once), the translations split in many files, and how the dates and the numbers are written">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_locale/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_locale/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../hexga_locale/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f5bf1f83">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<div class="header-start"><a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a><a class="header-link" href="../examples/">Examples</a></div>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_locale">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_locale">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/experimental/hexga_locale">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_ui/">hexga_ui</a></li><li><a href="../hexga_trajectory/">hexga_trajectory</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_locale/" class="current">hexga_locale</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_app_event/">hexga_app_event</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_draw/">hexga_draw</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_native/">hexga_native</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><div class="crate-title"><div class="crate-head-icon thumb-name" style="--hue: 215"><img class="crate-icon" src="icon.png" alt=""></div><div><h1>hexga_locale  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="911 lines of Rust code, without the blank lines and the comments">911 LoC</span></span></h1><p class="lead">A Locale singleton: the languages of the user (up to 4 at once), the translations split in many files, and how the dates and the numbers are written</p></div></div>
+<div class="crate-get"><div class="command"><code>cargo add hexga_locale</code><button class="button small" data-copy="cargo add hexga_locale">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_locale" target="_blank" rel="noopener" title="The documentation of hexga_locale on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_locale" target="_blank" rel="noopener" title="hexga_locale on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="locale" style="--hue: 215" title="The other crates tagged locale">locale<span class="count">0</span></button><button class="tag" type="button" data-tag="translation" style="--hue: 140" title="The other crates tagged translation">translation<span class="count">0</span></button><button class="tag" type="button" data-tag="localization" style="--hue: 250" title="The other crates tagged localization">localization<span class="count">0</span></button><button class="tag" type="button" data-tag="i18n" style="--hue: 170" title="The other crates tagged i18n">i18n<span class="count">0</span></button><button class="tag" type="button" data-tag="language" style="--hue: 215" title="The other crates tagged language">language<span class="count">0</span></button></div><div class="tag-panel" data-tag-panel="locale" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">locale</span></span><a href="../?tag=locale">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="translation" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">translation</span></span><a href="../?tag=translation">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="localization" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">localization</span></span><a href="../?tag=localization">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="i18n" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">i18n</span></span><a href="../?tag=i18n">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="language" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">language</span></span><a href="../?tag=language">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div></div><nav class="tabs"><a href="#examples">Examples (6)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=custom_locale"><pre class="thumb thumb-console">--- Français (fr)
+vendredi 25 décembre 2026
+20:30
+1 234 567,5
+TODO
+
+--- Français (fr)
+ven. 25 déc. 26
+20:30
+1 234 567,5
+Jouer
+
+--- Pirate (qpi)
+The 25th day of December, 2026</pre><div class="card-body"><h3>custom_locale</h3><p>A locale is only data: a file adds a new one, or changes how a known one writes its dates and its numbers.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=dates_and_numbers"><pre class="thumb thumb-console">--- en-US: English
+Friday, December 25, 2026
+12/25/2026 8:30 PM
+1,234,567.50
+LeftToRight, Qwerty
+
+--- en-GB: British English
+Friday 25 December 2026
+25/12/2026 20:30
+1,234,567.50
+LeftToRight, Qwerty
+
+--- fr-FR: Français
+vendredi 25 décembre 2026</pre><div class="card-body"><h3>dates_and_numbers</h3><p>How each locale writes the dates and the numbers, the direction of its text and its keyboard.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=hot_reload"><pre class="thumb thumb-console">[start]    play: Jouer      quit: TODO
+[edit]     play: Jouer      quit: TODO
+[reload]   play: Commencer  quit: Quitter
+[remove]   play: Commencer  quit: TODO
+[error]    1 file can&#39;t be read
+[kept]     play: Commencer  quit: TODO</pre><div class="card-body"><h3>hot_reload</h3><p>Hot reload: the translations are edited, added and removed while the app runs.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=many_languages"><pre class="thumb thumb-console">The language of the system: fr-FR
+
+--- One text: in French, else in Japanese, else in English
+sword    Épée
+shield   Bouclier
+potion   ポーション
+map      Map
+
+--- All of them
+sword    Épée (fr-FR), 剣 (ja)
+shield   Bouclier (fr-FR), 盾 (ja)
+potion   ポーション (ja)
+map      
+</pre><div class="card-body"><h3>many_languages</h3><p>From 1 to 4 locales, in order: the first one that has a text gives it, or all of them at once (to learn a language).</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=settings"><pre class="thumb thumb-console">[system] [fr-FR]
+[file]   [&quot;ja&quot;,&quot;fr-CH&quot;,]
+[used]   ja     日本語
+[used]   fr-CH  Français de Suisse</pre><div class="card-body"><h3>settings</h3><p>The locales chosen by the user are kept in a file, and used at the next launch.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=translations"><pre class="thumb thumb-console">--- In English
+menu.play    Play
+menu.quit    Quit
+item.sword   Sword
+item.shield  TODO
+
+--- In French
+menu.play    Jouer
+menu.quit    Quit
+item.sword   Épée
+item.shield  TODO
+
+The shield has no name yet
+</pre><div class="card-body"><h3>translations</h3><p>Translations split in many files, all asked with a single key, and a mod that replaces some of them.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><p>🚧 <strong>Warning: Experimental Crate!</strong> 🚧</p>
+<p>This crate is currently in <strong>beta</strong> and <strong>experimental</strong>.
+It is subject to <strong>breaking changes</strong> in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.</p>
+<h1>hexga_locale</h1>
+<p>The [<code>Locale</code>] singleton: the languages of the user, the translations, and how the dates and the numbers are written.</p>
+<pre><code class="language-rust,ignore">use hexga_locale::prelude::*;
+
+// The language of the system by default. From 1 to 4 locales, the preferred one first.
+Locale.set_locales(["fr-FR", "ja"]);
+// Where the translations are: a mod is over the app.
+Locale.set_sources(["assets", "mods/castle"]);
+
+Locale.translate("menu.play");       // "Jouer", or "TODO" if nothing has this key
+Locale.get_translation("menu.play"); // Some("Jouer"), or None
+Locale.translations("menu.play");    // [(fr-FR, "Jouer"), (ja, "プレイ")]: many languages at once
+
+let format = Locale.format();
+format.number(1234567.5); // "1 234 567,5"
+format.date_long(date);   // "vendredi 25 décembre 2026"
+format.direction;         // TextDirection::LeftToRight
+format.keyboard;          // KeyboardLayout::Azerty
+</code></pre>
+<h2>The files</h2>
+<p>A translation file is a map from keys to texts, in RON, JSON or XML. <strong>The end of its name is its locale</strong>, and it can be
+anywhere in the sources:</p>
+<pre><code class="language-text">assets/fr.ron                 { "menu.play": "Jouer" }
+assets/items/sword/fr.ron     { "item.sword": "Épée" }
+assets/items/shield.fr.json   { "item.shield": "Bouclier" }
+mods/castle/fr.ron            { "castle.name": "Le château", "menu.play": "À l'attaque !" }
+</code></pre>
+<p>The key is the one written in the file: where the file is doesn't matter, so a text is split or moved freely, and always asked
+with the same key.</p>
+<h2>Which text is used</h2>
+<ol>
+<li>Each locale of the user, in order.</li>
+<li>For a locale, the most precise file: <code>fr-CH</code>, then <code>und-CH</code> (any language of this region), then <code>fr</code>.</li>
+<li>For a same name of locale, the last source: a mod replaces the texts of the app.</li>
+<li>English (<code>en-US</code>, then <code>en</code>), also the locale used when none is set or when it isn't valid.</li>
+</ol>
+<h2>The locales are data too</h2>
+<p>The dates, the numbers, the direction and the keyboard are ordinary keys, that start with <code>locale.</code> (see [<code>LocaleFormat</code>]). Some
+locales are already in the crate (<code>locales/</code>), a file of the app changes them or adds a new one:</p>
+<pre><code class="language-ron">{
+    "locale.name": "Pirate",
+    "locale.date": "dd/MM/yyyy",
+    "locale.number.decimal": ".",
+    "menu.play": "Set sail!",
+}
+</code></pre>
+<p>The files are assets (<code>Asset&lt;Translations&gt;</code>): <code>Locale.hot_reload()</code> reads them again, and finds the new ones.</p>
+<h2>Main Hexga crate</h2>
+<p>Check <code>hexga</code> : <a href="https://crates.io/crates/hexga">https://crates.io/crates/hexga</a> if you are interested in a quick start, it regroup multiple hexga crates.</p>
+</section><section id="relations"><h2>Relations</h2><h3>Uses <span class="count">8</span></h3><p class="muted">The crates of Hexga it depends on.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_array_vec/" style="--hue: 340"><span><b>hexga_array_vec</b></span><span class="loc" title="835 lines of Rust code, without the blank lines and the comments">835 LoC</span><span class="description">A vector with fixed capacity, backed by an array based on arrayvec</span></a><a class="tag-crate" href="../hexga_asset/"><span><b>hexga_asset</b></span><span class="loc" title="3497 lines of Rust code, without the blank lines and the comments">3.5K LoC</span><span class="description">A crossplatform way to load file, and factorize them into asset, and hot reload them.</span></a><a class="tag-crate" href="../hexga_calendar/" style="--hue: 215"><span><b>hexga_calendar</b></span><span class="loc" title="981 lines of Rust code, without the blank lines and the comments">981 LoC</span><span class="description">A Calendar singleton: the local date and time, and named periods (xmas, night, weekend...) to check them</span></a><a class="tag-crate" href="../hexga_core/"><span><b>hexga_core</b></span><span class="loc" title="8362 lines of Rust code, without the blank lines and the comments">8.4K LoC</span><span class="description">Basic set of functionalities common to all hexga crate</span></a><a class="tag-crate" href="../hexga_encoding/" style="--hue: 250"><span><b>hexga_encoding</b></span><span class="loc" title="2998 lines of Rust code, without the blank lines and the comments">3.0K LoC</span><span class="description">Encoding and I/O abstraction for loading, saving, and converting data with custom extensions and media types, with optional Serde integration.</span></a><a class="tag-crate" href="../hexga_io/"><span><b>hexga_io</b></span><span class="loc" title="4574 lines of Rust code, without the blank lines and the comments">4.6K LoC</span><span class="description">io file system traits abstraction to allow read/write bytes from a file, and iterating over directory</span></a><a class="tag-crate" href="../hexga_log/" style="--hue: 315"><span><b>hexga_log</b></span><span class="loc" title="931 lines of Rust code, without the blank lines and the comments">931 LoC</span><span class="description">Lazy configurable logging for the Hexga ecosystem</span></a><a class="tag-crate" href="../hexga_native/" style="--hue: 25"><span><b>hexga_native</b></span><span class="loc" title="577 lines of Rust code, without the blank lines and the comments">577 LoC</span><span class="description">What the platform does for the app outside of its window: open a file or a link in another app, the open / save as dialogs, the downloads, the clipboard. Also on the web</span></a></div><h3>Used by <span class="count">1</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_engine/" style="--hue: 340"><span><b>hexga_engine</b></span><span class="loc" title="8799 lines of Rust code, without the blank lines and the comments">8.8K LoC</span><span class="description">A multimedia game and software engine for handling graphics, audio, and input.</span></a></div><p><a href="../?graph=hexga_locale#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-26 from <a href="https://github.com/Thomas-Mewily/hexga/commit/e0b710f0480518f2d71347bd229d943fe67a2136"><code>e0b710f0</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f5bf1f83"></script>
+</body>
+</html>

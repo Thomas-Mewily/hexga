@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "in the level: 3 walls, 4 bullets\nframe  19: a bullet hit the roof at (0.95000017, 3.850001)\nframe  50: a bullet hit the east wall at (9.999995, 0.0)\nframe  76: a bullet hit the west wall at (-10.133329, 1.7666655)\nstill flying: [(1.4999989, 1.5)]\nthe wall nearest to (-10.0, 0.0): west wall\nthe wall nearest to (10.0, 0.0): east wall",
+  "seconds": 0.1257785
+}

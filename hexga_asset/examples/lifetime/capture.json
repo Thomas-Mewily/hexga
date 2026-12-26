@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[rc]    while used  : 1 loaded, value = Asset hello at _tmp/lifetime\\hello.txt\n[rc]    after drop  : 0 loaded\n[pers]  after drop  : 2 loaded\n[rc]    after switch: 2 loaded (still `hello` and `world`)\n[asset] after drop  : 1 loaded (only `world`)\n[asset] world       : Persistent\n[rc]    reloaded    : Asset hello (edited) at _tmp/lifetime\\hello.txt",
+  "seconds": 0.1428745
+}

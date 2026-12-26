@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visual_layers · hexga_spatial · Hexga</title>
+<meta name="description" content="Several spatials seen as one: SpatialLayers. Each layer has its own acceleration structure, and stays usable on its own.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="visual_layers · hexga_spatial · Hexga">
+<meta property="og:description" content="Several spatials seen as one: SpatialLayers. Each layer has its own acceleration structure, and stays usable on its own.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_layers/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_layers/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_layers/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_layers/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_spatial/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_spatial</a><span>/</span><select id="example-select" aria-label="Example"><option value="grid">grid</option><option value="infinite_grid">infinite_grid</option><option value="spatial">spatial</option><option value="visual_int_float">visual_int_float</option><option value="visual_layers" selected>visual_layers</option><option value="visual_no_overlap">visual_no_overlap</option><option value="visual_platformer">visual_platformer</option><option value="visual_shapes">visual_shapes</option><option value="visual_spatial">visual_spatial</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/visual_layers.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="visual_int_float" aria-label="Go to the previous example: visual_int_float"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: visual_int_float</span></button><button class="button reveal nav-example" id="next-example" data-example="visual_no_overlap" aria-label="Go to the next example: visual_no_overlap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: visual_no_overlap</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>Several spatials seen as one: [<code>SpatialLayers</code>]. Each layer has its own acceleration structure, and stays usable on its own.</p>
+<ul>
+<li>1, 2, 3: choose a layer. Arrow keys or WASD: move everything inside it.</li>
+<li>Space: shows / hides the chosen layer. It leaves the queries: it isn't in the layers anymore.</li>
+<li>Mouse: the entities under the square, then the nearest ones, whatever their layer: one query for every layer.</li>
+</ul>
+<p><code>cargo run -p hexga_spatial --example visual_layers</code></p>
+</div><div class="command"><code>cargo run -p hexga_spatial --example visual_layers</code><button class="button small" data-copy="cargo run -p hexga_spatial --example visual_layers">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/visual_layers.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! Several spatials seen as one: [`SpatialLayers`]. Each layer has its own acceleration structure, and stays usable on its own.
+//!
+//! - 1, 2, 3: choose a layer. Arrow keys or WASD: move everything inside it.
+//! - Space: shows / hides the chosen layer. It leaves the queries: it isn&#39;t in the layers anymore.
+//! - Mouse: the entities under the square, then the nearest ones, whatever their layer: one query for every layer.
+//!
+//! `cargo run -p hexga_spatial --example visual_layers`
+use hexga_engine::prelude::*;
+use hexga_engine::random::RngDummy64;
+
+const WIDTH: float = 32.;
+const HEIGHT: float = 18.;
+/// The number of nearest entities linked to the cursor.
+const NEAREST: usize = 6;
+/// How fast a layer is moved, in units per second.
+const SPEED: float = 8.;
+
+#[derive(Clone, Copy, Debug)]
+struct Entity {
+    /// Moves by itself.
+    velocity: Vec2,
+}
+
+type LayerId = hexga_engine::generational::gen_id::GenID&lt;Spatial2&lt;Entity&gt;&gt;;
+
+struct LayerInfo {
+    name: &amp;&#39;static str,
+    color: Color,
+    /// Where the layer is. `None` when it is hidden.
+    id: Option&lt;LayerId&gt;,
+    /// The layer while it is hidden.
+    hidden: Option&lt;Spatial2&lt;Entity&gt;&gt;,
+}
+
+/// Random entities, the same ones every run.
+fn random_layer(seed: u64, count: usize, min_size: float, max_size: float, speed: float) -&gt; Spatial2&lt;Entity&gt; {
+    let mut rng = RngDummy64::from_seed(seed);
+    let mut random = |min: float, max: float| rng.random_inside::&lt;float, _&gt;(&amp;(min..max));
+    (0..count)
+        .map(|_| {
+            let size = vec2(random(min_size, max_size) * 1.6, random(min_size, max_size));
+            let pos = vec2(random(0., WIDTH - size.x), random(0., HEIGHT - size.y));
+            (Rect2::new(pos, size), Entity { velocity: vec2(random(-1., 1.), random(-0.3, 0.3)) * speed })
+        })
+        .collect()
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let mut layers = SpatialLayers::default();
+    let mut add = |name, color, spatial| LayerInfo { name, color, id: Some(layers.push(spatial)), hidden: None };
+    let mut infos = [
+        add(&quot;clouds&quot;, Color::rgb(0.03, 0.04, 0.08), random_layer(1, 14, 1.5, 3., 0.6)),
+        add(&quot;platforms&quot;, Color::rgb(0.04, 0.2, 0.09), random_layer(2, 24, 0.5, 1., 0.)),
+        add(&quot;birds&quot;, Color::rgb(0.9, 0.3, 0.05), random_layer(3, 40, 0.2, 0.4, 3.)),
+    ];
+    let mut chosen = 1;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs().min(0.05);
+
+        for (index, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].into_iter().enumerate() {
+            if Input.is_pressed(key) {
+                chosen = index;
+            }
+        }
+        let info = &amp;mut infos[chosen];
+        if Input.is_pressed(KeyCode::Space) {
+            match info.id.take() {
+                Some(id) =&gt; info.hidden = layers.remove(id),
+                None =&gt; info.id = info.hidden.take().map(|spatial| layers.push(spatial)),
+            }
+        }
+
+        // Only one layer.
+        let delta = (Input.direction_float(DpadAction::arrows()) + Input.direction_float(DpadAction::wasd())) * SPEED * dt;
+        if let Some(id) = info.id
+            &amp;&amp; delta != Vec2::ZERO
+        {
+            layers[id].view_move().for_each_move(|mut entity| {
+                entity.move_by(delta);
+            });
+        }
+        // Every layer at once.
+        layers.view_move().for_each_move(|mut entity| {
+            let delta = entity.value().velocity * dt;
+            if delta != Vec2::ZERO {
+                // Comes back on the other side.
+                let rect = entity.bounding_box().moved_by(delta);
+                let wrap = |pos: float, size: float, max: float| (pos + size).rem_euclid(max + size) - size;
+                entity.set_pos(vec2(wrap(rect.pos.x, rect.size.x, WIDTH), wrap(rect.pos.y, rect.size.y, HEIGHT)));
+            }
+        });
+
+        let focused = Draw.focus(rect2(0., 0., WIDTH, HEIGHT));
+        let cursor = focused.pixel_to_world(Input.mouse_pos());
+        Draw.set_thickness(UiFloat::pixel(2.).to_world());
+        (Color::rgb(0.005, 0.006, 0.012), focused.got).draw();
+
+        // In the order of the infos: a layer hidden then shown again has another id.
+        for info in &amp;infos {
+            let Some(id) = info.id else { continue };
+            for entity in &amp;layers[id].view() {
+                (info.color, entity.bounding_box()).draw();
+            }
+        }
+        if let Some(id) = infos[chosen].id {
+            for entity in &amp;layers[id].view() {
+                DrawOutline::new(entity.bounding_box()).with_color(Color::WHITE).draw();
+            }
+        }
+
+        // One query for every layer.
+        let area = Rect2::new_centered(cursor, Vec2::splat(4.));
+        let view = layers.view();
+        let under = view.view().cropped(area);
+        DrawOutline::new(area).with_color(Color::GRAY).draw();
+        for entity in &amp;under {
+            DrawOutline::new(entity.bounding_box()).with_color(Color::YELLOW).draw();
+        }
+        let mut nb_by_layer = [0; 3];
+        for entity in view.iter_nearest(cursor).take(NEAREST) {
+            let layer = infos.iter().position(|info| info.id == Some(entity.key().layer)).unwrap();
+            nb_by_layer[layer] += 1;
+            let line = Segment2::new(cursor, entity.bounding_box().center());
+            DashedLine::new(line).with_dash(0.25, 0.15).moving(DashDirection::Forward, 1.).with_color(Color::MAGENTA).draw();
+        }
+
+        let nearest: Vec&lt;_&gt; = infos.iter().zip(nb_by_layer).map(|(info, nb)| format!(&quot;{nb} {}&quot;, info.name)).collect();
+        let hidden = if infos[chosen].id.is_none() { &quot; (hidden)&quot; } else { &quot;&quot; };
+        CurrentWindow.set_title(format!(
+            &quot;SpatialLayers | layer {}: {}{hidden} | {} entities in {} layers | in the square: {} | nearest: {}&quot;,
+            chosen + 1,
+            infos[chosen].name,
+            view.iter().count(),
+            layers.len(),
+            under.iter().count(),
+            nearest.join(&quot;, &quot;),
+        ));
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use hexga_engine::random::RngDummy64;
+
+const WIDTH: float = 32.;
+const HEIGHT: float = 18.;
+/// The number of nearest entities linked to the cursor.
+const NEAREST: usize = 6;
+/// How fast a layer is moved, in units per second.
+const SPEED: float = 8.;
+
+#[derive(Clone, Copy, Debug)]
+struct Entity {
+    /// Moves by itself.
+    velocity: Vec2,
+}
+
+type LayerId = hexga_engine::generational::gen_id::GenID&lt;Spatial2&lt;Entity&gt;&gt;;
+
+struct LayerInfo {
+    name: &amp;&#39;static str,
+    color: Color,
+    /// Where the layer is. `None` when it is hidden.
+    id: Option&lt;LayerId&gt;,
+    /// The layer while it is hidden.
+    hidden: Option&lt;Spatial2&lt;Entity&gt;&gt;,
+}
+
+/// Random entities, the same ones every run.
+fn random_layer(seed: u64, count: usize, min_size: float, max_size: float, speed: float) -&gt; Spatial2&lt;Entity&gt; {
+    let mut rng = RngDummy64::from_seed(seed);
+    let mut random = |min: float, max: float| rng.random_inside::&lt;float, _&gt;(&amp;(min..max));
+    (0..count)
+        .map(|_| {
+            let size = vec2(random(min_size, max_size) * 1.6, random(min_size, max_size));
+            let pos = vec2(random(0., WIDTH - size.x), random(0., HEIGHT - size.y));
+            (Rect2::new(pos, size), Entity { velocity: vec2(random(-1., 1.), random(-0.3, 0.3)) * speed })
+        })
+        .collect()
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let mut layers = SpatialLayers::default();
+    let mut add = |name, color, spatial| LayerInfo { name, color, id: Some(layers.push(spatial)), hidden: None };
+    let mut infos = [
+        add(&quot;clouds&quot;, Color::rgb(0.03, 0.04, 0.08), random_layer(1, 14, 1.5, 3., 0.6)),
+        add(&quot;platforms&quot;, Color::rgb(0.04, 0.2, 0.09), random_layer(2, 24, 0.5, 1., 0.)),
+        add(&quot;birds&quot;, Color::rgb(0.9, 0.3, 0.05), random_layer(3, 40, 0.2, 0.4, 3.)),
+    ];
+    let mut chosen = 1;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs().min(0.05);
+
+        for (index, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].into_iter().enumerate() {
+            if Input.is_pressed(key) {
+                chosen = index;
+            }
+        }
+        let info = &amp;mut infos[chosen];
+        if Input.is_pressed(KeyCode::Space) {
+            match info.id.take() {
+                Some(id) =&gt; info.hidden = layers.remove(id),
+                None =&gt; info.id = info.hidden.take().map(|spatial| layers.push(spatial)),
+            }
+        }
+
+        // Only one layer.
+        let delta = (Input.direction_float(DpadAction::arrows()) + Input.direction_float(DpadAction::wasd())) * SPEED * dt;
+        if let Some(id) = info.id
+            &amp;&amp; delta != Vec2::ZERO
+        {
+            layers[id].view_move().for_each_move(|mut entity| {
+                entity.move_by(delta);
+            });
+        }
+        // Every layer at once.
+        layers.view_move().for_each_move(|mut entity| {
+            let delta = entity.value().velocity * dt;
+            if delta != Vec2::ZERO {
+                // Comes back on the other side.
+                let rect = entity.bounding_box().moved_by(delta);
+                let wrap = |pos: float, size: float, max: float| (pos + size).rem_euclid(max + size) - size;
+                entity.set_pos(vec2(wrap(rect.pos.x, rect.size.x, WIDTH), wrap(rect.pos.y, rect.size.y, HEIGHT)));
+            }
+        });
+
+        let focused = Draw.focus(rect2(0., 0., WIDTH, HEIGHT));
+        let cursor = focused.pixel_to_world(Input.mouse_pos());
+        Draw.set_thickness(UiFloat::pixel(2.).to_world());
+        (Color::rgb(0.005, 0.006, 0.012), focused.got).draw();
+
+        // In the order of the infos: a layer hidden then shown again has another id.
+        for info in &amp;infos {
+            let Some(id) = info.id else { continue };
+            for entity in &amp;layers[id].view() {
+                (info.color, entity.bounding_box()).draw();
+            }
+        }
+        if let Some(id) = infos[chosen].id {
+            for entity in &amp;layers[id].view() {
+                DrawOutline::new(entity.bounding_box()).with_color(Color::WHITE).draw();
+            }
+        }
+
+        // One query for every layer.
+        let area = Rect2::new_centered(cursor, Vec2::splat(4.));
+        let view = layers.view();
+        let under = view.view().cropped(area);
+        DrawOutline::new(area).with_color(Color::GRAY).draw();
+        for entity in &amp;under {
+            DrawOutline::new(entity.bounding_box()).with_color(Color::YELLOW).draw();
+        }
+        let mut nb_by_layer = [0; 3];
+        for entity in view.iter_nearest(cursor).take(NEAREST) {
+            let layer = infos.iter().position(|info| info.id == Some(entity.key().layer)).unwrap();
+            nb_by_layer[layer] += 1;
+            let line = Segment2::new(cursor, entity.bounding_box().center());
+            DashedLine::new(line).with_dash(0.25, 0.15).moving(DashDirection::Forward, 1.).with_color(Color::MAGENTA).draw();
+        }
+
+        let nearest: Vec&lt;_&gt; = infos.iter().zip(nb_by_layer).map(|(info, nb)| format!(&quot;{nb} {}&quot;, info.name)).collect();
+        let hidden = if infos[chosen].id.is_none() { &quot; (hidden)&quot; } else { &quot;&quot; };
+        CurrentWindow.set_title(format!(
+            &quot;SpatialLayers | layer {}: {}{hidden} | {} entities in {} layers | in the square: {} | nearest: {}&quot;,
+            chosen + 1,
+            infos[chosen].name,
+            view.iter().count(),
+            layers.len(),
+            under.iter().count(),
+            nearest.join(&quot;, &quot;),
+        ));
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="visual_layers" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

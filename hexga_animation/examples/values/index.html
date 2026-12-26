@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>values · hexga_animation · Hexga</title>
+<meta name="description" content="Animations of any value (positions, colors, sizes, your own types), and the ways to combine them.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="values · hexga_animation · Hexga">
+<meta property="og:description" content="Animations of any value (positions, colors, sizes, your own types), and the ways to combine them.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_animation/examples/values/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_animation/examples/values/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_animation/examples/values/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_animation/examples/values/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_animation/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_animation</a><span>/</span><select id="example-select" aria-label="Example"><option value="player">player</option><option value="player_assets">player_assets</option><option value="values" selected>values</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_animation/examples/values.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="player_assets" aria-label="Go to the previous example: player_assets"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: player_assets</span></button><button class="button reveal nav-example" id="next-example" aria-disabled="true" aria-label="No next example"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">No next example</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>Animations of any value (positions, colors, sizes, your own types), and the ways to combine them.</p>
+<ul>
+<li>Top: the same keyframes (the grey dots) with each interpolation, from top to bottom: step, linear, quad in out,
+bounce out, bezier. The value is a <code>Dot</code>, a type of this example: a position and a color.</li>
+<li>Bottom left: a crossfade between two animations of colors. <code>C</code> changes of animation.</li>
+<li>Bottom middle: a stack of animations: <code>Space</code> (or a click) interrupts the pulse with a pop, then the pulse continues.</li>
+<li>Bottom right: a queue of moves: each press of an arrow (or <code>WASD</code>) queues a move, played when the previous ones are over.</li>
+<li><code>P</code> toggles ping-pong on the top rows: forward, then backward.</li>
+</ul>
+<p>The coordinates go from <code>-1</code> to <code>1</code> on each axis, <code>(0, 0)</code> at the center of the window.</p>
+<p>Run with <code>cargo run -p hexga_animation --example values</code></p>
+</div><div class="command"><code>cargo run -p hexga_animation --example values</code><button class="button small" data-copy="cargo run -p hexga_animation --example values">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_animation/examples/values.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! Animations of any value (positions, colors, sizes, your own types), and the ways to combine them.
+//!
+//! - Top: the same keyframes (the grey dots) with each interpolation, from top to bottom: step, linear, quad in out,
+//!   bounce out, bezier. The value is a `Dot`, a type of this example: a position and a color.
+//! - Bottom left: a crossfade between two animations of colors. `C` changes of animation.
+//! - Bottom middle: a stack of animations: `Space` (or a click) interrupts the pulse with a pop, then the pulse continues.
+//! - Bottom right: a queue of moves: each press of an arrow (or `WASD`) queues a move, played when the previous ones are over.
+//! - `P` toggles ping-pong on the top rows: forward, then backward.
+//!
+//! The coordinates go from `-1` to `1` on each axis, `(0, 0)` at the center of the window.
+//!
+//! Run with `cargo run -p hexga_animation --example values`
+// The gpu types (wgpu) are deep: checking that they are `Sync` goes past the default recursion limit (128).
+#![recursion_limit = &quot;256&quot;]
+use hexga_engine::prelude::*;
+
+/// Any value that can be interpolated ([`Lerp`]) can be animated with an [`Interpolation`]. With [`Step`], any value at
+/// all (only cloned).
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Dot {
+    pos: Vec2,
+    color: Color,
+}
+
+impl Lerp&lt;float&gt; for Dot {
+    type Output = Self;
+    fn lerp_unclamped(self, dest: Self, coef: float) -&gt; Self {
+        Self 
+        { 
+            pos: self.pos.lerp_unclamped(dest.pos, coef), 
+            color: self.color.lerp_unclamped(dest.color, coef) 
+        }
+    }
+}
+
+/// The colors of the keyframes.
+const COLORS: [Color; 5] = [Color::RED, Color::ORANGE, Color::YELLOW, Color::GREEN, Color::CYAN];
+
+/// The keyframes of a row: a zigzag from left to right, then back to the first one (the animation repeats).
+fn keyframes(y: float) -&gt; [Dot; 5] {
+    std::array::from_fn(|i| Dot { pos: vec2(-0.8 + 0.4 * i as float, y + if i % 2 == 0 { 0.06 } else { -0.06 }), color: COLORS[i] })
+}
+
+type ColorAnimation = Animation&lt;AnimationModel&lt;Color, Interpolation&gt;&gt;;
+type SizeAnimation = Animation&lt;AnimationModel&lt;float, Interpolation&gt;&gt;;
+type MoveAnimation = Animation&lt;AnimationModel&lt;Vec2, Interpolation&gt;&gt;;
+
+/// Colors going from one to the next, again and again.
+fn colors(colors: [Color; 3]) -&gt; ColorAnimation {
+    Animation::new(AnimationModel::from_values(colors, 0.4.secs()).with_interpolation(Interpolation::LINEAR))
+}
+
+/// A move from `from` to `to`, played once.
+fn move_to(from: Vec2, to: Vec2) -&gt; MoveAnimation {
+    let mut model = AnimationModel::new().with_interpolation(Interpolation::lerp(Easing::CubicInOut)).with_repeat(false);
+    // A keyframe goes to the next one during its duration: the last one is where it stays.
+    model.push_value(from, 0.25.secs()).push_value(to, Duration::ZERO);
+    Animation::new(model)
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let interpolations = [
+        Interpolation::STEP,
+        Interpolation::LINEAR,
+        Interpolation::lerp(Easing::QuadInOut),
+        Interpolation::lerp(Easing::BounceOut),
+        Interpolation::BEZIER,
+    ];
+    let mut rows: Vec&lt;(Animation&lt;AnimationModel&lt;Dot, Interpolation&gt;&gt;, [Dot; 5])&gt; = interpolations
+        .into_iter()
+        .enumerate()
+        .map(|(i, interpolation)| {
+            let keyframes = keyframes(0.8 - 0.22 * i as float);
+            let model = AnimationModel::from_values(keyframes, 0.6.secs()).with_interpolation(interpolation);
+            (Animation::new(model), keyframes)
+        })
+        .collect();
+
+    // The crossfade blends the previous animation into the new one.
+    let warm = [Color::RED, Color::ORANGE, Color::YELLOW];
+    let cold = [Color::BLUE, Color::CYAN, Color::MAGENTA];
+    let mut ping_pong = false;
+    let title = |ping_pong: bool| {
+        let state = if ping_pong { &quot;on&quot; } else { &quot;off&quot; };
+        format!(&quot;Values : P ping-pong ({state}) | C crossfade | Space or click: pop | arrows/WASD: queue a move&quot;)
+    };
+    CurrentWindow.set_title(title(ping_pong));
+    let mut is_warm = true;
+    let mut crossfade = Crossfade::new(colors(warm)).with_easing(Easing::SineInOut);
+
+    // The last animation pushed plays: popped when it finishes.
+    let pulse: SizeAnimation = Animation::new(AnimationModel::from_values([0.08, 0.1], 0.4.secs()).with_interpolation(Interpolation::lerp(Easing::SineInOut)));
+    let pop = || -&gt; SizeAnimation {
+        let model = AnimationModel::from_values([0.09, 0.2, 0.05, 0.12, 0.09], 0.08.secs()).with_interpolation(Interpolation::BEZIER);
+        Animation::new(model.with_repeat(false))
+    };
+    let mut stack = NonEmptyStack::new(pulse);
+
+    // The front plays: popped when it finishes, if another one waits.
+    let mut target = vec2(0.6, -0.6);
+    let mut queue = NonEmptyVecDeque::new(move_to(target, target));
+    // The arrows and `WASD`. Requested when a key goes down, not while it is held: a move for each press.
+    let mut directions = DpadActions::default();
+    for keys in [&amp;mut directions.up, &amp;mut directions.down, &amp;mut directions.left, &amp;mut directions.right] {
+        for key in keys {
+            key.toggle = ButtonToggle::Toggle;
+        }
+    }
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+
+        if Input.is_pressed(KeyCode::P) {
+            ping_pong = !ping_pong;
+            CurrentWindow.set_title(title(ping_pong));
+            for (animation, _) in &amp;mut rows {
+                animation.model.set_ping_pong(ping_pong);
+            }
+        }
+        if Input.is_pressed(KeyCode::C) {
+            is_warm = !is_warm;
+            crossfade.transition_to(colors(if is_warm { warm } else { cold }), 1.secs());
+        }
+        if Input.is_pressed(KeyCode::Space) || Input.is_pressed(MouseButton::Left) {
+            stack.push(pop());
+        }
+        // `x` to the right, `y` up.
+        let direction = directions.direction_int(Input);
+        if direction != Vec2i::ZERO {
+            let next = target + direction.to_float() * 0.1;
+            let next = vec2(next.x.clamp(0.35, 0.85), next.y.clamp(-0.85, -0.35));
+            queue.push(move_to(target, next));
+            target = next;
+        }
+
+        // Update every animation with the time of the frame, then draw their values.
+        for (animation, _) in &amp;mut rows {
+            animation.update(frame.dt);
+        }
+        crossfade.update(frame.dt);
+        stack.update(frame.dt);
+        queue.update(frame.dt);
+
+        for (animation, keyframes) in &amp;rows {
+            for keyframe in keyframes {
+                DrawCircle::new(keyframe.pos, 0.012).with(Color::rgb(0.4, 0.4, 0.4)).draw();
+            }
+            if let Some(dot) = animation.value() {
+                DrawCircle::new(dot.pos, 0.035).with(dot.color).draw();
+            }
+        }
+
+        if let Some(color) = crossfade.value() {
+            Rect2::new(vec2(-0.8, -0.8), vec2(0.4, 0.4)).with(color).draw();
+        }
+
+        if let Some(radius) = stack.value() {
+            let color = if stack.len() &gt; 1 { Color::ORANGE } else { Color::WHITE };
+            DrawCircle::new(vec2(0., -0.6), radius).with(color).draw();
+        }
+
+        // Where the queued moves go, then the square.
+        for animation in queue.iter() {
+            if let Some(end) = animation.model.frames().last() {
+                DrawCircle::new(end.value, 0.01).with(Color::rgb(0.4, 0.4, 0.4)).draw();
+            }
+        }
+        if let Some(pos) = queue.value() {
+            Rect2::new(pos - vec2(0.04, 0.04), vec2(0.08, 0.08)).with(Color::GREEN).draw();
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">// The gpu types (wgpu) are deep: checking that they are `Sync` goes past the default recursion limit (128).
+#![recursion_limit = &quot;256&quot;]
+use hexga_engine::prelude::*;
+
+/// Any value that can be interpolated ([`Lerp`]) can be animated with an [`Interpolation`]. With [`Step`], any value at
+/// all (only cloned).
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Dot {
+    pos: Vec2,
+    color: Color,
+}
+
+impl Lerp&lt;float&gt; for Dot {
+    type Output = Self;
+    fn lerp_unclamped(self, dest: Self, coef: float) -&gt; Self {
+        Self 
+        { 
+            pos: self.pos.lerp_unclamped(dest.pos, coef), 
+            color: self.color.lerp_unclamped(dest.color, coef) 
+        }
+    }
+}
+
+/// The colors of the keyframes.
+const COLORS: [Color; 5] = [Color::RED, Color::ORANGE, Color::YELLOW, Color::GREEN, Color::CYAN];
+
+/// The keyframes of a row: a zigzag from left to right, then back to the first one (the animation repeats).
+fn keyframes(y: float) -&gt; [Dot; 5] {
+    std::array::from_fn(|i| Dot { pos: vec2(-0.8 + 0.4 * i as float, y + if i % 2 == 0 { 0.06 } else { -0.06 }), color: COLORS[i] })
+}
+
+type ColorAnimation = Animation&lt;AnimationModel&lt;Color, Interpolation&gt;&gt;;
+type SizeAnimation = Animation&lt;AnimationModel&lt;float, Interpolation&gt;&gt;;
+type MoveAnimation = Animation&lt;AnimationModel&lt;Vec2, Interpolation&gt;&gt;;
+
+/// Colors going from one to the next, again and again.
+fn colors(colors: [Color; 3]) -&gt; ColorAnimation {
+    Animation::new(AnimationModel::from_values(colors, 0.4.secs()).with_interpolation(Interpolation::LINEAR))
+}
+
+/// A move from `from` to `to`, played once.
+fn move_to(from: Vec2, to: Vec2) -&gt; MoveAnimation {
+    let mut model = AnimationModel::new().with_interpolation(Interpolation::lerp(Easing::CubicInOut)).with_repeat(false);
+    // A keyframe goes to the next one during its duration: the last one is where it stays.
+    model.push_value(from, 0.25.secs()).push_value(to, Duration::ZERO);
+    Animation::new(model)
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let interpolations = [
+        Interpolation::STEP,
+        Interpolation::LINEAR,
+        Interpolation::lerp(Easing::QuadInOut),
+        Interpolation::lerp(Easing::BounceOut),
+        Interpolation::BEZIER,
+    ];
+    let mut rows: Vec&lt;(Animation&lt;AnimationModel&lt;Dot, Interpolation&gt;&gt;, [Dot; 5])&gt; = interpolations
+        .into_iter()
+        .enumerate()
+        .map(|(i, interpolation)| {
+            let keyframes = keyframes(0.8 - 0.22 * i as float);
+            let model = AnimationModel::from_values(keyframes, 0.6.secs()).with_interpolation(interpolation);
+            (Animation::new(model), keyframes)
+        })
+        .collect();
+
+    // The crossfade blends the previous animation into the new one.
+    let warm = [Color::RED, Color::ORANGE, Color::YELLOW];
+    let cold = [Color::BLUE, Color::CYAN, Color::MAGENTA];
+    let mut ping_pong = false;
+    let title = |ping_pong: bool| {
+        let state = if ping_pong { &quot;on&quot; } else { &quot;off&quot; };
+        format!(&quot;Values : P ping-pong ({state}) | C crossfade | Space or click: pop | arrows/WASD: queue a move&quot;)
+    };
+    CurrentWindow.set_title(title(ping_pong));
+    let mut is_warm = true;
+    let mut crossfade = Crossfade::new(colors(warm)).with_easing(Easing::SineInOut);
+
+    // The last animation pushed plays: popped when it finishes.
+    let pulse: SizeAnimation = Animation::new(AnimationModel::from_values([0.08, 0.1], 0.4.secs()).with_interpolation(Interpolation::lerp(Easing::SineInOut)));
+    let pop = || -&gt; SizeAnimation {
+        let model = AnimationModel::from_values([0.09, 0.2, 0.05, 0.12, 0.09], 0.08.secs()).with_interpolation(Interpolation::BEZIER);
+        Animation::new(model.with_repeat(false))
+    };
+    let mut stack = NonEmptyStack::new(pulse);
+
+    // The front plays: popped when it finishes, if another one waits.
+    let mut target = vec2(0.6, -0.6);
+    let mut queue = NonEmptyVecDeque::new(move_to(target, target));
+    // The arrows and `WASD`. Requested when a key goes down, not while it is held: a move for each press.
+    let mut directions = DpadActions::default();
+    for keys in [&amp;mut directions.up, &amp;mut directions.down, &amp;mut directions.left, &amp;mut directions.right] {
+        for key in keys {
+            key.toggle = ButtonToggle::Toggle;
+        }
+    }
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+
+        if Input.is_pressed(KeyCode::P) {
+            ping_pong = !ping_pong;
+            CurrentWindow.set_title(title(ping_pong));
+            for (animation, _) in &amp;mut rows {
+                animation.model.set_ping_pong(ping_pong);
+            }
+        }
+        if Input.is_pressed(KeyCode::C) {
+            is_warm = !is_warm;
+            crossfade.transition_to(colors(if is_warm { warm } else { cold }), 1.secs());
+        }
+        if Input.is_pressed(KeyCode::Space) || Input.is_pressed(MouseButton::Left) {
+            stack.push(pop());
+        }
+        // `x` to the right, `y` up.
+        let direction = directions.direction_int(Input);
+        if direction != Vec2i::ZERO {
+            let next = target + direction.to_float() * 0.1;
+            let next = vec2(next.x.clamp(0.35, 0.85), next.y.clamp(-0.85, -0.35));
+            queue.push(move_to(target, next));
+            target = next;
+        }
+
+        // Update every animation with the time of the frame, then draw their values.
+        for (animation, _) in &amp;mut rows {
+            animation.update(frame.dt);
+        }
+        crossfade.update(frame.dt);
+        stack.update(frame.dt);
+        queue.update(frame.dt);
+
+        for (animation, keyframes) in &amp;rows {
+            for keyframe in keyframes {
+                DrawCircle::new(keyframe.pos, 0.012).with(Color::rgb(0.4, 0.4, 0.4)).draw();
+            }
+            if let Some(dot) = animation.value() {
+                DrawCircle::new(dot.pos, 0.035).with(dot.color).draw();
+            }
+        }
+
+        if let Some(color) = crossfade.value() {
+            Rect2::new(vec2(-0.8, -0.8), vec2(0.4, 0.4)).with(color).draw();
+        }
+
+        if let Some(radius) = stack.value() {
+            let color = if stack.len() &gt; 1 { Color::ORANGE } else { Color::WHITE };
+            DrawCircle::new(vec2(0., -0.6), radius).with(color).draw();
+        }
+
+        // Where the queued moves go, then the square.
+        for animation in queue.iter() {
+            if let Some(end) = animation.model.frames().last() {
+                DrawCircle::new(end.value, 0.01).with(Color::rgb(0.4, 0.4, 0.4)).draw();
+            }
+        }
+        if let Some(pos) = queue.value() {
+            Rect2::new(pos - vec2(0.04, 0.04), vec2(0.08, 0.08)).with(Color::GREEN).draw();
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="values" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

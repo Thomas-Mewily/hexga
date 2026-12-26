@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "foo from i32\nfoo from bool\nFoo from tuple size 1\nFoo from tuple size 2\nFoo from tuple size 2\nFoo from tuple size 3",
+  "seconds": 0.1092828
+}

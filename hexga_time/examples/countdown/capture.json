@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "What is your name? Hello you!\nHow many seconds (1 to 60)? \n[##############################]  0.0s \nTime is up, you!\nAgain (y/n)? Bye!",
+  "seconds": 2.2364813
+}

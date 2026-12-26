@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "HELLO = \"Hello from an embedded file!\\r\\n\"\n\nEvery embedded file:\n  - examples/embedded/data/numbers.txt    11 bytes, modified 956160.9190243s ago\n  - examples/embedded/hello.txt           30 bytes, modified 956160.9180414s ago\n\n41 bytes embedded",
+  "seconds": 0.0549388
+}

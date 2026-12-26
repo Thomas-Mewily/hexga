@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visual_platformer · hexga_spatial · Hexga</title>
+<meta name="description" content="A platformer without player: entities inside entities, where each one is placed relatively to its parent.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="visual_platformer · hexga_spatial · Hexga">
+<meta property="og:description" content="A platformer without player: entities inside entities, where each one is placed relatively to its parent.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_platformer/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_platformer/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_platformer/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_spatial/examples/visual_platformer/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_spatial/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_spatial</a><span>/</span><select id="example-select" aria-label="Example"><option value="grid">grid</option><option value="infinite_grid">infinite_grid</option><option value="spatial">spatial</option><option value="visual_int_float">visual_int_float</option><option value="visual_layers">visual_layers</option><option value="visual_no_overlap">visual_no_overlap</option><option value="visual_platformer" selected>visual_platformer</option><option value="visual_shapes">visual_shapes</option><option value="visual_spatial">visual_spatial</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/visual_platformer.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="visual_no_overlap" aria-label="Go to the previous example: visual_no_overlap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: visual_no_overlap</span></button><button class="button reveal nav-example" id="next-example" data-example="visual_shapes" aria-label="Go to the next example: visual_shapes"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: visual_shapes</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>A platformer without player: entities inside entities, where each one is placed relatively to its parent.</p>
+<p>Every entity is a [<code>Node</code>], and a node is also a spatial: a [<code>SpatialIntFloat</code>] with its tiles (integers) and its kids (floats),
+in its own coordinates. So a level, a train made of tiles or a planet with its moons are the same thing. Moving or turning a
+node only changes its local matrix: everything inside it follows, and nothing moves in its spatial. A node with few entries
+checks them one by one, a node with many of them uses an acceleration structure (see [<code>Content</code>]).</p>
+<p>Collisions: the orange layer (solid) and the violet layer (ghost) don't touch each other. The gray one (decor) touches nothing.</p>
+<ul>
+<li>Left click: selects an entity. Held: moves it, or the camera on the background. Scroll: zooms.</li>
+<li>P / Middle click: the entity under the cursor becomes the parent of the selected one, which stays at the same place.
+On the background, the selected one is detached. X: detaches it too.</li>
+<li>Right click: shows / hides the spatials (the boxes of the accelerated ones are colored by their number of entries: blue for
+few, red for many) and the links from each parent to its kids.</li>
+<li>Space: pauses. C: the camera moves by itself again. WASD / arrows: move the camera.</li>
+</ul>
+<p><code>cargo run -p hexga_spatial --example visual_platformer</code></p>
+</div><div class="command"><code>cargo run -p hexga_spatial --example visual_platformer</code><button class="button small" data-copy="cargo run -p hexga_spatial --example visual_platformer">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_spatial/examples/visual_platformer.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! A platformer without player: entities inside entities, where each one is placed relatively to its parent.
+//!
+//! Every entity is a [`Node`], and a node is also a spatial: a [`SpatialIntFloat`] with its tiles (integers) and its kids (floats),
+//! in its own coordinates. So a level, a train made of tiles or a planet with its moons are the same thing. Moving or turning a
+//! node only changes its local matrix: everything inside it follows, and nothing moves in its spatial. A node with few entries
+//! checks them one by one, a node with many of them uses an acceleration structure (see [`Content`]).
+//!
+//! Collisions: the orange layer (solid) and the violet layer (ghost) don&#39;t touch each other. The gray one (decor) touches nothing.
+//!
+//! - Left click: selects an entity. Held: moves it, or the camera on the background. Scroll: zooms.
+//! - P / Middle click: the entity under the cursor becomes the parent of the selected one, which stays at the same place.
+//!   On the background, the selected one is detached. X: detaches it too.
+//! - Right click: shows / hides the spatials (the boxes of the accelerated ones are colored by their number of entries: blue for
+//!   few, red for many) and the links from each parent to its kids.
+//! - Space: pauses. C: the camera moves by itself again. WASD / arrows: move the camera.
+//!
+//! `cargo run -p hexga_spatial --example visual_platformer`
+use hexga_engine::prelude::*;
+use hexga_engine::random::RngDummy64;
+use hexga_spatial::{SpatialHashGrid, SpatialLinear, SpatialTreeBi};
+use std::cell::Cell;
+
+/// A node with at least this number of entries gets an acceleration structure...
+const ACCELERATED_FROM: usize = 12;
+/// ...until it has less than this.
+const LINEAR_UNDER: usize = 8;
+const GRAVITY: float = 22.;
+/// A press moving the cursor less than this (in pixels) is a click, not a drag.
+const CLICK_DISTANCE: float = 4.;
+/// Two shapes side by side touch, but don&#39;t overlap.
+const EPSILON: float = 0.02;
+
+type NodeId = hexga_engine::generational::gen_id::GenID&lt;Node&gt;;
+
+/// What is in the spatial of a node.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Item {
+    Tile,
+    Kid(NodeId),
+}
+
+type Items&lt;IA, FA&gt; = SpatialIntFloat&lt;Item, Item, 2, int, float, IA, FA&gt;;
+/// Where a kid is in the spatial of its parent.
+type KidKey = SpatialID&lt;Item, float, 2&gt;;
+
+/// The spatial of a node: its tiles and its kids, in its own coordinates.
+enum Content {
+    /// Every entry is checked by every query.
+    Linear(Items&lt;SpatialLinear, SpatialLinear&gt;),
+    Accelerated(Items&lt;SpatialHashGrid&lt;4&gt;, SpatialTreeBi&gt;),
+}
+
+/// Runs `$body` with `$items` bound to the spatial, whatever its acceleration.
+macro_rules! with_content {
+    ($content:expr, $items:ident =&gt; $body:expr) =&gt; {
+        match $content {
+            Content::Linear($items) =&gt; $body,
+            Content::Accelerated($items) =&gt; $body,
+        }
+    };
+}
+
+impl Content {
+    fn len(&amp;self) -&gt; usize {
+        with_content!(self, items =&gt; items.len())
+    }
+
+    /// Adds or removes the acceleration structure. The entries keep their keys.
+    fn update_acceleration(&amp;mut self) {
+        let len = self.len();
+        match std::mem::replace(self, Content::Linear(___())) {
+            Content::Linear(items) if len &gt;= ACCELERATED_FROM =&gt; {
+                *self = Content::Accelerated(SpatialIntFloat::new(SpatialOf::from_entities(items.int.into_entities()), SpatialOf::from_entities(items.float.into_entities())));
+            }
+            Content::Accelerated(items) if len &lt; LINEAR_UNDER =&gt; {
+                *self = Content::Linear(SpatialIntFloat::new(SpatialOf::from_entities(items.int.into_entities()), SpatialOf::from_entities(items.float.into_entities())));
+            }
+            same =&gt; *self = same,
+        }
+    }
+
+    /// The tiles and the kids touching the area, in one query.
+    fn query(&amp;self, area: Rect2) -&gt; Vec&lt;(Item, Rect2)&gt; {
+        with_content!(self, items =&gt; {
+            let view = items.view().cropped(area);
+            view.iter().map(|entry| (*entry.value(), entry.bounding_box())).collect()
+        })
+    }
+    fn kids(&amp;self) -&gt; Vec&lt;NodeId&gt; {
+        with_content!(self, items =&gt; items.float.ids().filter_map(|id| match items.float[id] {
+            Item::Kid(kid) =&gt; Some(kid),
+            Item::Tile =&gt; None,
+        }).collect())
+    }
+    fn bounding_box(&amp;self) -&gt; Option&lt;Rect2&gt; {
+        with_content!(self, items =&gt; {
+            let tiles = items.int.bounding_box().map(|rect| Rect2::new(rect.pos.to_float(), rect.size.to_float()));
+            union(tiles, items.float.bounding_box())
+        })
+    }
+}
+
+/// What an entity can touch: only its own layer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Layer {
+    Solid,
+    Ghost,
+    Decor,
+}
+impl Layer {
+    fn collides(self, other: Layer) -&gt; bool {
+        self == other &amp;&amp; self != Layer::Decor
+    }
+    /// `light`: for the small entities, in front of the big ones.
+    fn color(self, light: bool) -&gt; Color {
+        match (self, light) {
+            (Layer::Solid, false) =&gt; Color::rgb(0.35, 0.12, 0.03),
+            (Layer::Solid, true) =&gt; Color::rgb(1., 0.4, 0.05),
+            (Layer::Ghost, false) =&gt; Color::rgb(0.14, 0.05, 0.35),
+            (Layer::Ghost, true) =&gt; Color::rgb(0.45, 0.2, 1.),
+            (Layer::Decor, false) =&gt; Color::rgb(0.03, 0.04, 0.06),
+            (Layer::Decor, true) =&gt; Color::rgb(0.25, 0.3, 0.35),
+        }
+    }
+}
+
+/// What a node draws, in addition to its tiles and its kids.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Shape {
+    /// Nothing.
+    Group,
+    Box(Vec2),
+    Ball(float),
+}
+impl Shape {
+    fn bounding_box(self) -&gt; Option&lt;Rect2&gt; {
+        match self {
+            Shape::Group =&gt; None,
+            Shape::Box(size) =&gt; Some(Rect2::new_centered(Vec2::ZERO, size)),
+            Shape::Ball(radius) =&gt; Some(Rect2::new_centered(Vec2::ZERO, Vec2::splat(radius * 2.))),
+        }
+    }
+    fn contains(self, pos: Vec2) -&gt; bool {
+        match self {
+            Shape::Group =&gt; false,
+            Shape::Box(size) =&gt; pos.x.abs() * 2. &lt;= size.x &amp;&amp; pos.y.abs() * 2. &lt;= size.y,
+            Shape::Ball(radius) =&gt; pos.length() &lt;= radius,
+        }
+    }
+}
+
+/// How a node moves with the time, relatively to its parent.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Motion {
+    Still,
+    /// Around its position, one turn every `period` seconds.
+    Orbit { radius: float, period: float, phase: float },
+    /// From its position minus `delta` to its position plus `delta`.
+    BackAndForth { delta: Vec2, period: float, phase: float },
+    /// Around itself.
+    Spin { period: float },
+    /// From `-angle` to `angle`, in turns.
+    Swing { angle: float, period: float },
+    /// Straight, until it touches something of its layer.
+    Slide { velocity: Vec2 },
+    /// Falls and bounces, while it has no parent.
+    Fall { velocity: Vec2 },
+}
+impl Motion {
+    /// The offset of the position and of the angle (in turns) at this time.
+    fn at(self, time: float) -&gt; (Vec2, float) {
+        let wave = |period: float, phase: float| ((time / period + phase) * std::f64::consts::TAU as float).sin_cos();
+        match self {
+            Motion::Still | Motion::Slide { .. } | Motion::Fall { .. } =&gt; (Vec2::ZERO, 0.),
+            Motion::Orbit { radius, period, phase } =&gt; {
+                let (sin, cos) = wave(period, phase);
+                (vec2(cos, sin) * radius, 0.)
+            }
+            Motion::BackAndForth { delta, period, phase } =&gt; (delta * wave(period, phase).0, 0.),
+            Motion::Spin { period } =&gt; (Vec2::ZERO, (time / period).fract()),
+            Motion::Swing { angle, period } =&gt; (Vec2::ZERO, wave(period, 0.).0 * angle),
+        }
+    }
+}
+
+struct Node {
+    name: &amp;&#39;static str,
+    layer: Layer,
+    shape: Shape,
+    motion: Motion,
+    /// `None` only for the root.
+    parent: Option&lt;NodeId&gt;,
+    /// Where it is in the spatial of its parent.
+    key: Option&lt;KidKey&gt;,
+    content: Content,
+
+    /// In the parent, without the motion.
+    pos: Vec2,
+    /// In turns.
+    angle: float,
+
+    /// From this node to its parent, with the motion.
+    local: Mat3,
+    /// From this node to the world: the one of its parent times the local one.
+    global: Mat3,
+    /// The global matrix of the previous frame: gives the speed of any point of the node.
+    previous: Mat3,
+}
+
+impl Node {
+    fn new(name: &amp;&#39;static str, layer: Layer, shape: Shape, pos: Vec2) -&gt; Self {
+        let local = affine(pos, 0.);
+        Self {
+            name,
+            layer,
+            shape,
+            motion: Motion::Still,
+            parent: None,
+            key: None,
+            content: Content::Linear(___()),
+            pos,
+            angle: 0.,
+            local,
+            global: local,
+            previous: local,
+        }
+    }
+    /// A node made of tiles: `#` in the lines, the first line on the top.
+    fn tiles(name: &amp;&#39;static str, layer: Layer, pos: Vec2, lines: &amp;[&amp;str]) -&gt; Self {
+        let mut node = Self::new(name, layer, Shape::Group, pos);
+        with_content!(&amp;mut node.content, items =&gt; for (y, line) in lines.iter().rev().enumerate() {
+            for (x, _) in line.chars().enumerate().filter(|(_, tile)| *tile == &#39;#&#39;) {
+                items.int.insert(rect2i(x as int, y as int, 1, 1), Item::Tile);
+            }
+        });
+        node.content.update_acceleration();
+        node
+    }
+    fn with_motion(self, motion: Motion) -&gt; Self {
+        Self { motion, ..self }
+    }
+    fn with_angle(self, angle: float) -&gt; Self {
+        Self { angle, ..self }
+    }
+
+    /// Everything inside it, in its own coordinates.
+    fn bounding_box(&amp;self) -&gt; Option&lt;Rect2&gt; {
+        union(self.shape.bounding_box(), self.content.bounding_box())
+    }
+    /// The same box, in the coordinates of its parent.
+    fn rect_in_parent(&amp;self) -&gt; Rect2 {
+        // An empty node is a point.
+        transform_rect(&amp;self.local, self.bounding_box().unwrap_or(Rect2::new(Vec2::ZERO, Vec2::ZERO)))
+    }
+}
+
+fn union(a: Option&lt;Rect2&gt;, b: Option&lt;Rect2&gt;) -&gt; Option&lt;Rect2&gt; {
+    match (a, b) {
+        (Some(a), Some(b)) =&gt; {
+            let (min, max) = (a.pos, a.pos + a.size);
+            let (other_min, other_max) = (b.pos, b.pos + b.size);
+            Some(Rect2::from_min_max(
+                vec2(float::min(min.x, other_min.x), float::min(min.y, other_min.y)),
+                vec2(float::max(max.x, other_max.x), float::max(max.y, other_max.y)),
+            ))
+        }
+        (a, b) =&gt; a.or(b),
+    }
+}
+
+/// A rotation (in turns) then a translation.
+fn affine(pos: Vec2, angle: float) -&gt; Mat3 {
+    let (sin, cos) = (angle * std::f64::consts::TAU as float).sin_cos();
+    Mat3::from_col(vector3(vec3(cos, sin, 0.), vec3(-sin, cos, 0.), vec3(pos.x, pos.y, 1.)))
+}
+/// The position and the angle of an [`affine`] matrix.
+fn affine_parts(matrix: &amp;Mat3) -&gt; (Vec2, float) {
+    let x_axis = matrix.transform_vector(vec2(1., 0.));
+    (matrix.transform_point(Vec2::ZERO), x_axis.y.atan2(x_axis.x) / std::f64::consts::TAU as float)
+}
+fn inverse(matrix: &amp;Mat3) -&gt; Mat3 {
+    matrix.inverse().expect(&quot;a rotation and a translation&quot;)
+}
+/// The same transformation for the renderer, which is in 3D.
+fn to_mat4(matrix: &amp;Mat3) -&gt; Mat4 {
+    let (x, y, pos) = (matrix.transform_vector(vec2(1., 0.)), matrix.transform_vector(vec2(0., 1.)), matrix.transform_point(Vec2::ZERO));
+    Mat4::from_col(vector4(vec4(x.x, x.y, 0., 0.), vec4(y.x, y.y, 0., 0.), vec4(0., 0., 1., 0.), vec4(pos.x, pos.y, 0., 1.)))
+}
+/// The box around the transformed rectangle.
+fn transform_rect(matrix: &amp;Mat3, rect: Rect2) -&gt; Rect2 {
+    let center = matrix.transform_point(rect.center());
+    let (x, y) = (matrix.transform_vector(vec2(rect.size.x, 0.)), matrix.transform_vector(vec2(0., rect.size.y)));
+    Rect2::new_centered(center, vec2(x.x.abs() + y.x.abs(), x.y.abs() + y.y.abs()))
+}
+
+/// A ball inside something, in the world.
+struct Contact {
+    /// Where the ball has to go, and how far.
+    normal: Vec2,
+    depth: float,
+    /// The speed of what it touches.
+    velocity: Vec2,
+}
+
+struct Scene {
+    nodes: GenVec&lt;Node&gt;,
+    /// The world: the node of the entities without parent.
+    root: NodeId,
+    time: float,
+    /// The nodes that move by themselves with collisions.
+    sliding: Vec&lt;NodeId&gt;,
+    falling: Vec&lt;NodeId&gt;,
+    /// The entries given by the spatials since the last refresh of the title.
+    checked: Cell&lt;usize&gt;,
+}
+
+impl Scene {
+    fn new() -&gt; Self {
+        let mut nodes = GenVec::new();
+        let root = nodes.insert(Node::new(&quot;world&quot;, Layer::Decor, Shape::Group, Vec2::ZERO));
+        Self { nodes, root, time: 0., sliding: Vec::new(), falling: Vec::new(), checked: Cell::new(0) }
+    }
+
+    fn add(&amp;mut self, parent: NodeId, node: Node) -&gt; NodeId {
+        let motion = node.motion;
+        let id = self.nodes.insert(node);
+        match motion {
+            Motion::Slide { .. } =&gt; self.sliding.push(id),
+            Motion::Fall { .. } =&gt; self.falling.push(id),
+            _ =&gt; {}
+        }
+        self.attach(id, parent);
+        id
+    }
+
+    fn attach(&amp;mut self, id: NodeId, parent: NodeId) {
+        let rect = self.nodes[id].rect_in_parent();
+        let content = &amp;mut self.nodes[parent].content;
+        let key = with_content!(content, items =&gt; items.float.insert(rect, Item::Kid(id)));
+        content.update_acceleration();
+        let node = &amp;mut self.nodes[id];
+        (node.parent, node.key) = (Some(parent), Some(key));
+        self.refresh(id);
+    }
+
+    /// `ancestor` is `id`, its parent, the parent of its parent...
+    fn is_inside(&amp;self, id: NodeId, ancestor: NodeId) -&gt; bool {
+        let mut current = Some(id);
+        while let Some(id) = current {
+            if id == ancestor {
+                return true;
+            }
+            current = self.nodes[id].parent;
+        }
+        false
+    }
+
+    /// Changes the parent of a node, which stays at the same place in the world. A node can&#39;t go inside itself.
+    fn set_parent(&amp;mut self, id: NodeId, parent: NodeId) -&gt; bool {
+        let Some(old) = self.nodes[id].parent else {
+            return false;
+        };
+        if old == parent || self.is_inside(parent, id) {
+            return false;
+        }
+        let key = self.nodes[id].key.unwrap();
+        let content = &amp;mut self.nodes[old].content;
+        with_content!(content, items =&gt; items.float.remove(key));
+        content.update_acceleration();
+
+        let local = inverse(&amp;self.nodes[parent].global) * self.nodes[id].global;
+        let node = &amp;mut self.nodes[id];
+        let (pos, angle) = affine_parts(&amp;local);
+        let (offset, turn) = node.motion.at(self.time);
+        (node.pos, node.angle) = (pos - offset, angle - turn);
+        self.attach(id, parent);
+        true
+    }
+
+    /// Computes the matrices of a node and of everything inside it, then where they are in the spatial of their parent.
+    fn update_matrices(&amp;mut self, id: NodeId, parent: &amp;Mat3) {
+        let node = &amp;mut self.nodes[id];
+        let (offset, turn) = node.motion.at(self.time);
+        node.local = affine(node.pos + offset, node.angle + turn);
+        node.global = *parent * node.local;
+        let global = node.global;
+        for kid in node.content.kids() {
+            self.update_matrices(kid, &amp;global);
+            let (key, rect) = (self.nodes[kid].key.unwrap(), self.nodes[kid].rect_in_parent());
+            with_content!(&amp;mut self.nodes[id].content, items =&gt; items.float.set_rect(key, rect));
+        }
+    }
+    /// The same for a node that just changed.
+    fn refresh(&amp;mut self, id: NodeId) {
+        let parent = self.nodes[id].parent.unwrap();
+        let global = self.nodes[parent].global;
+        self.update_matrices(id, &amp;global);
+        let (key, rect) = (self.nodes[id].key.unwrap(), self.nodes[id].rect_in_parent());
+        with_content!(&amp;mut self.nodes[parent].content, items =&gt; items.float.set_rect(key, rect));
+    }
+
+    fn query(&amp;self, id: NodeId, area: Rect2) -&gt; Vec&lt;(Item, Rect2)&gt; {
+        let found = self.nodes[id].content.query(area);
+        self.checked.set(self.checked.get() + found.len());
+        found
+    }
+
+    fn update(&amp;mut self, dt: float) {
+        self.time += dt;
+        for node in self.nodes.values_mut() {
+            node.previous = node.global;
+        }
+        let root = self.root;
+        self.update_matrices(root, &amp;Mat3::IDENTITY);
+        for id in self.sliding.clone() {
+            self.slide(id, dt);
+        }
+        for id in self.falling.clone() {
+            if self.nodes[id].parent == Some(root) {
+                self.fall(id, dt);
+            }
+        }
+    }
+
+    /// Goes back when it touches something of its layer.
+    fn slide(&amp;mut self, id: NodeId, dt: float) {
+        let Motion::Slide { velocity } = self.nodes[id].motion else { return };
+        // Already inside something (ex: dropped there): lets it go out.
+        let was_free = !self.is_blocked(id);
+        self.nodes[id].pos += velocity * dt;
+        self.refresh(id);
+        if was_free &amp;&amp; self.is_blocked(id) {
+            let node = &amp;mut self.nodes[id];
+            node.pos -= velocity * dt;
+            node.motion = Motion::Slide { velocity: -velocity };
+            self.refresh(id);
+        }
+    }
+
+    /// A tile or a box of the node (or of what is inside it) is in something of its layer, outside of the node.
+    fn is_blocked(&amp;self, id: NodeId) -&gt; bool {
+        self.any_part(id, &amp;mut |layer, global, rect| {
+            let to_root = inverse(&amp;self.nodes[self.root].global) * *global;
+            self.touches(self.root, &amp;to_root, rect.expand(-EPSILON), layer, id)
+        })
+    }
+    /// Every tile and every box inside the node, with its layer and its matrix, until `f` gives `true`.
+    fn any_part(&amp;self, id: NodeId, f: &amp;mut impl FnMut(Layer, &amp;Mat3, Rect2) -&gt; bool) -&gt; bool {
+        let node = &amp;self.nodes[id];
+        if node.layer == Layer::Decor &amp;&amp; node.content.len() == 0 {
+            return false;
+        }
+        if let Shape::Box(_) = node.shape
+            &amp;&amp; f(node.layer, &amp;node.global, node.shape.bounding_box().unwrap())
+        {
+            return true;
+        }
+        let Some(all) = node.content.bounding_box() else { return false };
+        self.query(id, all).into_iter().any(|(item, rect)| match item {
+            Item::Tile =&gt; f(node.layer, &amp;node.global, rect),
+            Item::Kid(kid) =&gt; self.any_part(kid, f),
+        })
+    }
+    /// Something in `id` touches `rect`, apart from the node `skip`. `to_node` goes from the coordinates of `rect` to the ones of `id`.
+    fn touches(&amp;self, id: NodeId, to_node: &amp;Mat3, rect: Rect2, layer: Layer, skip: NodeId) -&gt; bool {
+        let node = &amp;self.nodes[id];
+        let area = transform_rect(to_node, rect);
+        if let Shape::Box(_) = node.shape
+            &amp;&amp; node.layer.collides(layer)
+            &amp;&amp; node.shape.bounding_box().unwrap().intersect(area).is_some()
+        {
+            return true;
+        }
+        self.query(id, area).into_iter().any(|(item, _)| match item {
+            Item::Tile =&gt; node.layer.collides(layer),
+            Item::Kid(kid) =&gt; kid != skip &amp;&amp; self.touches(kid, &amp;(inverse(&amp;self.nodes[kid].local) * *to_node), rect, layer, skip),
+        })
+    }
+
+    fn fall(&amp;mut self, id: NodeId, dt: float) {
+        let Motion::Fall { mut velocity } = self.nodes[id].motion else { return };
+        let Shape::Ball(radius) = self.nodes[id].shape else { return };
+        let layer = self.nodes[id].layer;
+        let mut pos = self.nodes[id].pos;
+
+        velocity.y -= GRAVITY * dt;
+        pos += velocity * dt;
+        // The deepest contact first: the other ones are often already solved by it (ex: the next tile of a floor).
+        for _ in 0..4 {
+            let mut deepest: Option&lt;Contact&gt; = None;
+            self.contacts(self.root, pos, radius, layer, id, dt, &amp;mut |contact| {
+                if deepest.as_ref().is_none_or(|deepest| contact.depth &gt; deepest.depth) {
+                    deepest = Some(contact);
+                }
+            });
+            let Some(contact) = deepest else { break };
+            pos += contact.normal * contact.depth;
+            let relative = velocity - contact.velocity;
+            let speed = relative.x * contact.normal.x + relative.y * contact.normal.y;
+            if speed &lt; 0. {
+                let bounce = if speed &lt; -2. { 0.5 } else { 0. };
+                velocity -= contact.normal * (speed * (1. + bounce));
+                // Slows down along the surface: carried by what moves.
+                let along = velocity - contact.velocity;
+                velocity -= along * float::min(dt * 1.5, 1.);
+            }
+        }
+        if pos.y &lt; -25. {
+            // Comes back from the sky.
+            pos = vec2((pos.x * 7.3 + self.time * 11.).rem_euclid(60.) - 30., 30.);
+            velocity = Vec2::ZERO;
+        }
+        self.nodes[id].pos = pos;
+        self.nodes[id].motion = Motion::Fall { velocity };
+        self.refresh(id);
+    }
+
+    /// Gives what a ball touches in the node `id`. `center` is in the coordinates of the node: nothing is scaled, so the radius
+    /// is the same everywhere.
+    fn contacts(&amp;self, id: NodeId, center: Vec2, radius: float, layer: Layer, skip: NodeId, dt: float, f: &amp;mut impl FnMut(Contact)) {
+        let node = &amp;self.nodes[id];
+        let mut touch = |closest: Vec2, normal: Vec2, depth: float| {
+            if depth &gt; 0. {
+                let point = node.global.transform_point(closest);
+                let velocity = (point - node.previous.transform_point(closest)) / dt;
+                // Teleported (ex: dragged by the user): doesn&#39;t throw the balls away.
+                let velocity = if velocity.length() &gt; 20. { Vec2::ZERO } else { velocity };
+                f(Contact { normal: node.global.transform_vector(normal), depth, velocity });
+            }
+        };
+        let mut touch_rect = |rect: Rect2| {
+            let closest = vec2(center.x.clamp(rect.pos.x, rect.pos.x + rect.size.x), center.y.clamp(rect.pos.y, rect.pos.y + rect.size.y));
+            let direction = center - closest;
+            let distance = direction.length();
+            if distance &gt; 0. {
+                touch(closest, direction / distance, radius - distance);
+            } else {
+                // The center is inside: out by the nearest side.
+                let (from_middle, half) = (center - rect.center(), rect.size / 2.);
+                let out = vec2(half.x - from_middle.x.abs(), half.y - from_middle.y.abs());
+                let normal = if out.x &lt; out.y { vec2(from_middle.x.signum(), 0.) } else { vec2(0., from_middle.y.signum()) };
+                touch(closest, normal, radius + float::min(out.x, out.y));
+            }
+        };
+
+        let collides = node.layer.collides(layer);
+        let mut kids = Vec::new();
+        for (item, rect) in self.query(id, Rect2::new_centered(center, Vec2::splat(radius * 2.))) {
+            match item {
+                Item::Tile if collides =&gt; touch_rect(rect),
+                Item::Tile =&gt; {}
+                Item::Kid(kid) =&gt; kids.push(kid),
+            }
+        }
+        match node.shape {
+            Shape::Box(_) if collides =&gt; touch_rect(node.shape.bounding_box().unwrap()),
+            Shape::Ball(other) if collides &amp;&amp; center != Vec2::ZERO =&gt; {
+                let distance = center.length();
+                touch(center / distance * other, center / distance, radius + other - distance);
+            }
+            _ =&gt; {}
+        }
+        for kid in kids {
+            if kid != skip {
+                let center = inverse(&amp;self.nodes[kid].local).transform_point(center);
+                self.contacts(kid, center, radius, layer, skip, dt, f);
+            }
+        }
+    }
+
+    /// The entity drawn at this position of the node, the one in front.
+    fn pick(&amp;self, id: NodeId, pos: Vec2) -&gt; Option&lt;NodeId&gt; {
+        let node = &amp;self.nodes[id];
+        // A bit larger than a point, for the small entities.
+        let found = self.query(id, Rect2::new_centered(pos, Vec2::splat(0.1)));
+        for (item, _) in found.iter().rev() {
+            if let Item::Kid(kid) = item
+                &amp;&amp; let Some(kid) = self.pick(*kid, inverse(&amp;self.nodes[*kid].local).transform_point(pos))
+            {
+                return Some(kid);
+            }
+        }
+        let on_tile = found.iter().any(|(item, _)| *item == Item::Tile);
+        (on_tile || node.shape.contains(pos)).then_some(id)
+    }
+
+    /// `area`: what is visible, in the coordinates of the parent.
+    fn draw(&amp;self, id: NodeId, area: Rect2) {
+        let node = &amp;self.nodes[id];
+        let area = transform_rect(&amp;inverse(&amp;node.local), area);
+        Draw.push_mul(to_mat4(&amp;node.local));
+        let color = node.layer.color(false);
+        let found = self.query(id, area);
+        for (_, rect) in found.iter().filter(|(item, _)| *item == Item::Tile) {
+            (color, rect.expand(-0.03)).draw();
+        }
+        match node.shape {
+            Shape::Group =&gt; {}
+            Shape::Box(size) =&gt; (color, Rect2::new_centered(Vec2::ZERO, size)).draw(),
+            Shape::Ball(radius) =&gt; (node.layer.color(true), Circle::new(Vec2::ZERO, radius)).draw(),
+        }
+        for (item, _) in found {
+            if let Item::Kid(kid) = item {
+                self.draw(kid, area);
+            }
+        }
+        Draw.pop_matrix();
+    }
+
+    /// The spatial of the node and of everything inside it, each one in its own coordinates: they turn with their node.
+    fn draw_spatials(&amp;self, id: NodeId) {
+        let node = &amp;self.nodes[id];
+        Draw.push_mul(to_mat4(&amp;node.local));
+        match &amp;node.content {
+            Content::Linear(items) =&gt; {
+                // Only one box: every entry is checked.
+                if items.len() &gt; 0 &amp;&amp; id != self.root {
+                    DrawOutline::new(node.content.bounding_box().unwrap()).with_color(Color::rgb(0.12, 0.12, 0.15)).draw();
+                }
+            }
+            Content::Accelerated(items) =&gt; {
+                for (cell, count) in items.int.index().cells() {
+                    DrawOutline::new(items.int.index().cell_rect(cell)).with_color(heat(count as float / 12.)).draw();
+                }
+                items.float.index().for_each_box(|rect, _, count| {
+                    DrawOutline::new(*rect).with_color(heat(count as float / 12.)).draw();
+                });
+            }
+        }
+        for kid in node.content.kids() {
+            self.draw_spatials(kid);
+        }
+        Draw.pop_matrix();
+    }
+
+    /// The links from each parent to its kids, in the world.
+    fn draw_links(&amp;self, id: NodeId, depth: usize) {
+        let node = &amp;self.nodes[id];
+        let from = node.global.transform_point(Vec2::ZERO);
+        for kid in node.content.kids() {
+            if id != self.root {
+                let to = self.nodes[kid].global.transform_point(Vec2::ZERO);
+                let color = [Color::rgb(0., 0.6, 0.6), Color::rgb(0., 0.6, 0.1), Color::rgb(0.7, 0.6, 0.), Color::rgb(0.8, 0.1, 0.1)][depth % 4];
+                DashedLine::new(Segment2::new(from, to)).with_dash(0.3, 0.2).moving(DashDirection::Forward, 1.).with_color(color).draw();
+                // A ring for what moves by itself, a disk for the others.
+                (color, LineBound::new(to, self.nodes[kid].motion == Motion::Still)).draw();
+            }
+            self.draw_links(kid, if id == self.root { 0 } else { depth + 1 });
+        }
+    }
+
+    fn draw_selected(&amp;self, id: NodeId) {
+        let node = &amp;self.nodes[id];
+        Draw.push_mul(to_mat4(&amp;node.global));
+        if let Some(rect) = node.bounding_box() {
+            DrawOutline::new(rect.expand(0.1)).with_color(Color::YELLOW).draw();
+        }
+        Draw.pop_matrix();
+        // Up to the root.
+        let mut current = id;
+        while let Some(parent) = self.nodes[current].parent.filter(|parent| *parent != self.root) {
+            let line = [current, parent].map(|id| self.nodes[id].global.transform_point(Vec2::ZERO));
+            (Color::YELLOW, Segment2::new(line[0], line[1])).draw();
+            current = parent;
+        }
+    }
+
+    fn depth(&amp;self, id: NodeId) -&gt; usize {
+        self.nodes[id].content.kids().into_iter().map(|kid| 1 + self.depth(kid)).max().unwrap_or(0)
+    }
+}
+
+/// From blue (`0`) to red (`1`).
+fn heat(t: float) -&gt; Color {
+    let t = t.clamp(0., 1.);
+    Color::rgb(0.03 + 0.9 * t, 0.2 - 0.15 * t, 0.8 - 0.75 * t)
+}
+
+fn load() -&gt; Scene {
+    let mut scene = Scene::new();
+    let root = scene.root;
+    let mut rng = RngDummy64::from_seed(8);
+
+    // The ground: many tiles, so it is accelerated.
+    scene.add(root, Node::tiles(&quot;ground&quot;, Layer::Solid, vec2(-30., -6.), &amp;[
+        &quot;#                          ####                            #&quot;,
+        &quot;#          ###            ######                 ###       #&quot;,
+        &quot;######   ########     ###########    ########  ########  ###&quot;,
+        &quot;######   ########     ###########    ########  ########  ###&quot;,
+    ]));
+
+    // Platforms around a wheel. They turn the other way to stay flat, and each one has its own planet, with its moons.
+    let wheel = scene.add(root, Node::new(&quot;wheel&quot;, Layer::Decor, Shape::Ball(0.6), vec2(-16., 8.)).with_motion(Motion::Spin { period: 24. }));
+    for i in 0..5 {
+        let (sin, cos) = (i as float / 5. * std::f64::consts::TAU as float).sin_cos();
+        let platform = Node::new(&quot;platform&quot;, Layer::Solid, Shape::Box(vec2(3.6, 0.5)), vec2(cos, sin) * 6.).with_motion(Motion::Spin { period: -24. });
+        let platform = scene.add(wheel, platform);
+        let orbit = |radius: float, period: float| Motion::Orbit { radius, period, phase: i as float / 5. };
+        let planet = scene.add(platform, Node::new(&quot;planet&quot;, Layer::Ghost, Shape::Ball(0.35), vec2(0., 0.4)).with_motion(orbit(1.7, 5.)));
+        let moon = scene.add(planet, Node::new(&quot;moon&quot;, Layer::Decor, Shape::Ball(0.16), Vec2::ZERO).with_motion(orbit(0.7, 2.)));
+        scene.add(moon, Node::new(&quot;satellite&quot;, Layer::Decor, Shape::Ball(0.07), Vec2::ZERO).with_motion(orbit(0.3, 0.8)));
+    }
+
+    // An elevator made of tiles, with a grid turning inside it, with a swing inside it.
+    let elevator = Node::tiles(&quot;elevator&quot;, Layer::Solid, vec2(5., 3.), &amp;[&quot;#     #&quot;, &quot;#######&quot;]);
+    let elevator = scene.add(root, elevator.with_motion(Motion::BackAndForth { delta: vec2(0., 3.5), period: 9., phase: 0. }));
+    let cross = scene.add(elevator, Node::new(&quot;pivot&quot;, Layer::Decor, Shape::Ball(0.3), vec2(3.5, 5.)).with_motion(Motion::Spin { period: 11. }));
+    scene.add(cross, Node::tiles(&quot;cross&quot;, Layer::Solid, vec2(-2.5, -2.5), &amp;[&quot;  #  &quot;, &quot;  #  &quot;, &quot;#####&quot;, &quot;  #  &quot;, &quot;  #  &quot;]));
+    for x in [-3., 3.] {
+        let rope = scene.add(cross, Node::new(&quot;rope&quot;, Layer::Decor, Shape::Ball(0.1), vec2(x, 0.)).with_motion(Motion::Swing { angle: 0.12, period: 2.5 }));
+        scene.add(rope, Node::new(&quot;lantern&quot;, Layer::Ghost, Shape::Box(vec2(0.5, 0.7)), vec2(0., -1.4)));
+    }
+
+    // Trains on the same track: the solid ones bounce on each other, the ghost one goes through them.
+    for (name, layer, x, speed) in [(&quot;train&quot;, Layer::Solid, -12., 3.), (&quot;train&quot;, Layer::Solid, 10., -4.), (&quot;ghost train&quot;, Layer::Ghost, 0., 6.)] {
+        let train = scene.add(root, Node::tiles(name, layer, vec2(x, 18.), &amp;[&quot;##  ##&quot;, &quot;######&quot;]).with_motion(Motion::Slide { velocity: vec2(speed, 0.) }));
+        for x in [1., 5.] {
+            let wheel = scene.add(train, Node::new(&quot;train wheel&quot;, Layer::Decor, Shape::Ball(0.45), vec2(x, 0.)).with_motion(Motion::Spin { period: -18. / speed }));
+            scene.add(wheel, Node::new(&quot;bolt&quot;, Layer::Ghost, Shape::Ball(0.1), vec2(0.28, 0.)));
+        }
+    }
+    for (layer, x) in [(Layer::Solid, -27.), (Layer::Solid, 26.), (Layer::Ghost, -29.), (Layer::Ghost, 28.)] {
+        scene.add(root, Node::new(&quot;buffer&quot;, layer, Shape::Box(vec2(1., 3.)), vec2(x, 19.)));
+    }
+
+    // A cloud with many kids, each one moving: accelerated by a tree.
+    let cloud = scene.add(root, Node::new(&quot;cloud&quot;, Layer::Decor, Shape::Group, vec2(18., 10.)).with_motion(Motion::BackAndForth { delta: vec2(5., 0.), period: 20., phase: 0. }));
+    for _ in 0..160 {
+        let mut random = |min: float, max: float| rng.random_inside::&lt;float, _&gt;(&amp;(min..max));
+        let (angle, distance) = (random(0., std::f64::consts::TAU as float), random(0., 1.).sqrt());
+        let pos = vec2(angle.cos() * 7., angle.sin() * 3.) * distance;
+        let motion = Motion::BackAndForth { delta: vec2(0., 0.3), period: random(1.5, 4.), phase: random(0., 1.) };
+        scene.add(cloud, Node::new(&quot;drop&quot;, Layer::Decor, Shape::Ball(random(0.06, 0.16)), pos).with_motion(motion));
+    }
+
+    // A tilted slope for the ghosts only: the solid balls fall through it.
+    scene.add(root, Node::tiles(&quot;ghost slope&quot;, Layer::Ghost, vec2(8., 0.), &amp;[&quot;##############&quot;]).with_angle(0.03));
+    scene.add(root, Node::tiles(&quot;ghost slope&quot;, Layer::Ghost, vec2(-28., 3.), &amp;[&quot;############&quot;]).with_angle(-0.03));
+
+    for i in 0..44 {
+        let mut random = |min: float, max: float| rng.random_inside::&lt;float, _&gt;(&amp;(min..max));
+        let layer = if i % 3 == 0 { Layer::Ghost } else { Layer::Solid };
+        let ball = Node::new(&quot;ball&quot;, layer, Shape::Ball(random(0.25, 0.5)), vec2(random(-28., 28.), random(10., 60.)));
+        scene.add(root, ball.with_motion(Motion::Fall { velocity: Vec2::ZERO }));
+    }
+    scene
+}
+
+/// What is visible: moves by itself along the level, until the user moves it.
+struct Camera {
+    center: Vec2,
+    height: float,
+    automatic: bool,
+    time: float,
+}
+impl Camera {
+    fn focus(&amp;self) -&gt; FocusRect {
+        FocusRect::new(Rect2::new_centered(self.center, Vec2::splat(self.height)))
+    }
+
+    /// `focused`: what was visible with [`Self::focus`]. `grabbed`: the left button holds the background.
+    fn update(&amp;mut self, dt: float, focused: &amp;FocusedRect, grabbed: bool) {
+        let keys = Input.direction_float(DpadAction::arrows()) + Input.direction_float(DpadAction::wasd());
+        let mut delta = keys * self.height * 0.7 * dt;
+        if grabbed {
+            let pixel = Input.mouse_pos();
+            delta -= focused.pixel_to_world(pixel) - focused.pixel_to_world(pixel - Input.mouse_delta());
+        }
+        if delta != Vec2::ZERO {
+            self.automatic = false;
+            self.center += delta;
+        }
+        // Zooms around the cursor.
+        let wheel = Input.mouse_wheel().y.clamp(-3., 3.);
+        if wheel != 0. {
+            self.automatic = false;
+            let height = (self.height * (0.9 as float).powf(wheel)).clamp(3., 120.);
+            let cursor = focused.pixel_to_world(Input.mouse_pos());
+            self.center = cursor + (self.center - cursor) * (height / self.height);
+            self.height = height;
+        }
+        if Input.is_pressed(KeyCode::C) {
+            self.automatic = true;
+        }
+        if self.automatic {
+            self.time += dt;
+            let target = vec2((self.time * 0.22).sin() * 11., 7.5 + (self.time * 0.31).sin() * 1.5);
+            let coef = float::min(dt * 2., 1.);
+            self.center += (target - self.center) * coef;
+            self.height += (28. - self.height) * coef;
+        }
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let mut scene = load();
+    let mut camera = Camera { center: vec2(0., 7.5), height: 28., automatic: true, time: 0. };
+    let mut selected: Option&lt;NodeId&gt; = None;
+    // The node held by the left button, and the vector from the cursor to it.
+    let mut held: Option&lt;(NodeId, Vec2)&gt; = None;
+    let mut holds_background = false;
+    let mut dragged: float = 0.;
+    // Toggled by a right click.
+    let mut debug = true;
+    let mut paused = false;
+    let mut last_title: Option&lt;Time&gt; = None;
+    let mut updates = 0;
+    let mut update_time = Time::ZERO;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs().clamp(1e-4, 1. / 30.);
+
+        // What the user saw when clicking.
+        let visible = camera.focus().focus_in(Draw.viewport().rect);
+        let cursor = visible.pixel_to_world(Input.mouse_pos());
+        let root = scene.root;
+        // The node held by the cursor doesn&#39;t hide the one behind.
+        let under_cursor = scene.pick(root, cursor);
+
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = 0.;
+            held = under_cursor.map(|id| (id, scene.nodes[id].global.transform_point(Vec2::ZERO) - cursor));
+            holds_background = held.is_none();
+            selected = under_cursor.or(selected);
+        }
+        if Input.is_down(MouseButton::Left) {
+            dragged += Input.mouse_delta().length();
+        } else {
+            if Input.is_released(MouseButton::Left) &amp;&amp; holds_background &amp;&amp; dragged &lt; CLICK_DISTANCE {
+                selected = None;
+            }
+            held = None;
+            holds_background = false;
+        }
+        if let Some((id, offset)) = held.filter(|_| dragged &gt;= CLICK_DISTANCE) {
+            let parent = scene.nodes[id].parent.unwrap();
+            let pos = inverse(&amp;scene.nodes[parent].global).transform_point(cursor + offset);
+            let time = scene.time;
+            let node = &amp;mut scene.nodes[id];
+            node.pos = pos - node.motion.at(time).0;
+            if let Motion::Fall { velocity } = &amp;mut node.motion {
+                *velocity = Vec2::ZERO;
+            }
+            scene.refresh(id);
+        }
+        if let Some(id) = selected {
+            if Input.is_pressed(MouseButton::Middle) || Input.is_pressed(KeyCode::P) {
+                scene.set_parent(id, under_cursor.unwrap_or(root));
+                last_title = None;
+            }
+            if Input.is_pressed(KeyCode::X) {
+                scene.set_parent(id, root);
+                last_title = None;
+            }
+        }
+        if Input.is_pressed(MouseButton::Right) {
+            debug.toggle();
+        }
+        if Input.is_pressed(KeyCode::Space) {
+            paused.toggle();
+        }
+        camera.update(dt, &amp;visible, holds_background);
+
+        if !paused {
+            let start = Time::since_launch();
+            scene.update(dt);
+            update_time += start.elapsed_since_launch();
+            updates += 1;
+        }
+
+        {
+            let focused = Draw.focus(camera.focus());
+            (Color::rgb(0.004, 0.006, 0.012), focused.got).draw();
+            Draw.set_thickness(UiFloat::pixel(1.5).to_world());
+            if debug {
+                scene.draw_spatials(root);
+            }
+            scene.draw(root, focused.got);
+            if debug {
+                scene.draw_links(root, 0);
+            }
+            if let Some(id) = selected {
+                Draw.set_thickness(UiFloat::pixel(3.).to_world());
+                scene.draw_selected(id);
+            }
+        }
+
+        if last_title.is_none_or(|time| time.elapsed_since_launch() &gt;= Time::from_secs(0.5)) {
+            let accelerated = scene.nodes.values().filter(|node| matches!(node.content, Content::Accelerated(_))).count();
+            let tiles: usize = scene.nodes.values().map(|node| with_content!(&amp;node.content, items =&gt; items.int.len())).sum();
+            let selection = match selected {
+                Some(id) =&gt; {
+                    let mut path = vec![scene.nodes[id].name];
+                    let mut current = id;
+                    while let Some(parent) = scene.nodes[current].parent {
+                        path.push(scene.nodes[parent].name);
+                        current = parent;
+                    }
+                    path.join(&quot; &lt; &quot;)
+                }
+                None =&gt; &quot;click an entity&quot;.to_owned(),
+            };
+            CurrentWindow.set_title(format!(
+                &quot;{selection} | {} entities up to {} levels deep, {tiles} tiles, {accelerated} accelerated spatials | per frame: update {:.2} ms, {} entries found&quot;,
+                scene.nodes.len() - 1,
+                scene.depth(root),
+                update_time.millis() / Ord::max(updates, 1) as float,
+                scene.checked.take() / Ord::max(updates, 1),
+            ));
+            (updates, update_time, last_title) = (0, Time::ZERO, Some(Time::since_launch()));
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use hexga_engine::random::RngDummy64;
+use hexga_spatial::{SpatialHashGrid, SpatialLinear, SpatialTreeBi};
+use std::cell::Cell;
+
+/// A node with at least this number of entries gets an acceleration structure...
+const ACCELERATED_FROM: usize = 12;
+/// ...until it has less than this.
+const LINEAR_UNDER: usize = 8;
+const GRAVITY: float = 22.;
+/// A press moving the cursor less than this (in pixels) is a click, not a drag.
+const CLICK_DISTANCE: float = 4.;
+/// Two shapes side by side touch, but don&#39;t overlap.
+const EPSILON: float = 0.02;
+
+type NodeId = hexga_engine::generational::gen_id::GenID&lt;Node&gt;;
+
+/// What is in the spatial of a node.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Item {
+    Tile,
+    Kid(NodeId),
+}
+
+type Items&lt;IA, FA&gt; = SpatialIntFloat&lt;Item, Item, 2, int, float, IA, FA&gt;;
+/// Where a kid is in the spatial of its parent.
+type KidKey = SpatialID&lt;Item, float, 2&gt;;
+
+/// The spatial of a node: its tiles and its kids, in its own coordinates.
+enum Content {
+    /// Every entry is checked by every query.
+    Linear(Items&lt;SpatialLinear, SpatialLinear&gt;),
+    Accelerated(Items&lt;SpatialHashGrid&lt;4&gt;, SpatialTreeBi&gt;),
+}
+
+/// Runs `$body` with `$items` bound to the spatial, whatever its acceleration.
+macro_rules! with_content {
+    ($content:expr, $items:ident =&gt; $body:expr) =&gt; {
+        match $content {
+            Content::Linear($items) =&gt; $body,
+            Content::Accelerated($items) =&gt; $body,
+        }
+    };
+}
+
+impl Content {
+    fn len(&amp;self) -&gt; usize {
+        with_content!(self, items =&gt; items.len())
+    }
+
+    /// Adds or removes the acceleration structure. The entries keep their keys.
+    fn update_acceleration(&amp;mut self) {
+        let len = self.len();
+        match std::mem::replace(self, Content::Linear(___())) {
+            Content::Linear(items) if len &gt;= ACCELERATED_FROM =&gt; {
+                *self = Content::Accelerated(SpatialIntFloat::new(SpatialOf::from_entities(items.int.into_entities()), SpatialOf::from_entities(items.float.into_entities())));
+            }
+            Content::Accelerated(items) if len &lt; LINEAR_UNDER =&gt; {
+                *self = Content::Linear(SpatialIntFloat::new(SpatialOf::from_entities(items.int.into_entities()), SpatialOf::from_entities(items.float.into_entities())));
+            }
+            same =&gt; *self = same,
+        }
+    }
+
+    /// The tiles and the kids touching the area, in one query.
+    fn query(&amp;self, area: Rect2) -&gt; Vec&lt;(Item, Rect2)&gt; {
+        with_content!(self, items =&gt; {
+            let view = items.view().cropped(area);
+            view.iter().map(|entry| (*entry.value(), entry.bounding_box())).collect()
+        })
+    }
+    fn kids(&amp;self) -&gt; Vec&lt;NodeId&gt; {
+        with_content!(self, items =&gt; items.float.ids().filter_map(|id| match items.float[id] {
+            Item::Kid(kid) =&gt; Some(kid),
+            Item::Tile =&gt; None,
+        }).collect())
+    }
+    fn bounding_box(&amp;self) -&gt; Option&lt;Rect2&gt; {
+        with_content!(self, items =&gt; {
+            let tiles = items.int.bounding_box().map(|rect| Rect2::new(rect.pos.to_float(), rect.size.to_float()));
+            union(tiles, items.float.bounding_box())
+        })
+    }
+}
+
+/// What an entity can touch: only its own layer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Layer {
+    Solid,
+    Ghost,
+    Decor,
+}
+impl Layer {
+    fn collides(self, other: Layer) -&gt; bool {
+        self == other &amp;&amp; self != Layer::Decor
+    }
+    /// `light`: for the small entities, in front of the big ones.
+    fn color(self, light: bool) -&gt; Color {
+        match (self, light) {
+            (Layer::Solid, false) =&gt; Color::rgb(0.35, 0.12, 0.03),
+            (Layer::Solid, true) =&gt; Color::rgb(1., 0.4, 0.05),
+            (Layer::Ghost, false) =&gt; Color::rgb(0.14, 0.05, 0.35),
+            (Layer::Ghost, true) =&gt; Color::rgb(0.45, 0.2, 1.),
+            (Layer::Decor, false) =&gt; Color::rgb(0.03, 0.04, 0.06),
+            (Layer::Decor, true) =&gt; Color::rgb(0.25, 0.3, 0.35),
+        }
+    }
+}
+
+/// What a node draws, in addition to its tiles and its kids.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Shape {
+    /// Nothing.
+    Group,
+    Box(Vec2),
+    Ball(float),
+}
+impl Shape {
+    fn bounding_box(self) -&gt; Option&lt;Rect2&gt; {
+        match self {
+            Shape::Group =&gt; None,
+            Shape::Box(size) =&gt; Some(Rect2::new_centered(Vec2::ZERO, size)),
+            Shape::Ball(radius) =&gt; Some(Rect2::new_centered(Vec2::ZERO, Vec2::splat(radius * 2.))),
+        }
+    }
+    fn contains(self, pos: Vec2) -&gt; bool {
+        match self {
+            Shape::Group =&gt; false,
+            Shape::Box(size) =&gt; pos.x.abs() * 2. &lt;= size.x &amp;&amp; pos.y.abs() * 2. &lt;= size.y,
+            Shape::Ball(radius) =&gt; pos.length() &lt;= radius,
+        }
+    }
+}
+
+/// How a node moves with the time, relatively to its parent.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Motion {
+    Still,
+    /// Around its position, one turn every `period` seconds.
+    Orbit { radius: float, period: float, phase: float },
+    /// From its position minus `delta` to its position plus `delta`.
+    BackAndForth { delta: Vec2, period: float, phase: float },
+    /// Around itself.
+    Spin { period: float },
+    /// From `-angle` to `angle`, in turns.
+    Swing { angle: float, period: float },
+    /// Straight, until it touches something of its layer.
+    Slide { velocity: Vec2 },
+    /// Falls and bounces, while it has no parent.
+    Fall { velocity: Vec2 },
+}
+impl Motion {
+    /// The offset of the position and of the angle (in turns) at this time.
+    fn at(self, time: float) -&gt; (Vec2, float) {
+        let wave = |period: float, phase: float| ((time / period + phase) * std::f64::consts::TAU as float).sin_cos();
+        match self {
+            Motion::Still | Motion::Slide { .. } | Motion::Fall { .. } =&gt; (Vec2::ZERO, 0.),
+            Motion::Orbit { radius, period, phase } =&gt; {
+                let (sin, cos) = wave(period, phase);
+                (vec2(cos, sin) * radius, 0.)
+            }
+            Motion::BackAndForth { delta, period, phase } =&gt; (delta * wave(period, phase).0, 0.),
+            Motion::Spin { period } =&gt; (Vec2::ZERO, (time / period).fract()),
+            Motion::Swing { angle, period } =&gt; (Vec2::ZERO, wave(period, 0.).0 * angle),
+        }
+    }
+}
+
+struct Node {
+    name: &amp;&#39;static str,
+    layer: Layer,
+    shape: Shape,
+    motion: Motion,
+    /// `None` only for the root.
+    parent: Option&lt;NodeId&gt;,
+    /// Where it is in the spatial of its parent.
+    key: Option&lt;KidKey&gt;,
+    content: Content,
+
+    /// In the parent, without the motion.
+    pos: Vec2,
+    /// In turns.
+    angle: float,
+
+    /// From this node to its parent, with the motion.
+    local: Mat3,
+    /// From this node to the world: the one of its parent times the local one.
+    global: Mat3,
+    /// The global matrix of the previous frame: gives the speed of any point of the node.
+    previous: Mat3,
+}
+
+impl Node {
+    fn new(name: &amp;&#39;static str, layer: Layer, shape: Shape, pos: Vec2) -&gt; Self {
+        let local = affine(pos, 0.);
+        Self {
+            name,
+            layer,
+            shape,
+            motion: Motion::Still,
+            parent: None,
+            key: None,
+            content: Content::Linear(___()),
+            pos,
+            angle: 0.,
+            local,
+            global: local,
+            previous: local,
+        }
+    }
+    /// A node made of tiles: `#` in the lines, the first line on the top.
+    fn tiles(name: &amp;&#39;static str, layer: Layer, pos: Vec2, lines: &amp;[&amp;str]) -&gt; Self {
+        let mut node = Self::new(name, layer, Shape::Group, pos);
+        with_content!(&amp;mut node.content, items =&gt; for (y, line) in lines.iter().rev().enumerate() {
+            for (x, _) in line.chars().enumerate().filter(|(_, tile)| *tile == &#39;#&#39;) {
+                items.int.insert(rect2i(x as int, y as int, 1, 1), Item::Tile);
+            }
+        });
+        node.content.update_acceleration();
+        node
+    }
+    fn with_motion(self, motion: Motion) -&gt; Self {
+        Self { motion, ..self }
+    }
+    fn with_angle(self, angle: float) -&gt; Self {
+        Self { angle, ..self }
+    }
+
+    /// Everything inside it, in its own coordinates.
+    fn bounding_box(&amp;self) -&gt; Option&lt;Rect2&gt; {
+        union(self.shape.bounding_box(), self.content.bounding_box())
+    }
+    /// The same box, in the coordinates of its parent.
+    fn rect_in_parent(&amp;self) -&gt; Rect2 {
+        // An empty node is a point.
+        transform_rect(&amp;self.local, self.bounding_box().unwrap_or(Rect2::new(Vec2::ZERO, Vec2::ZERO)))
+    }
+}
+
+fn union(a: Option&lt;Rect2&gt;, b: Option&lt;Rect2&gt;) -&gt; Option&lt;Rect2&gt; {
+    match (a, b) {
+        (Some(a), Some(b)) =&gt; {
+            let (min, max) = (a.pos, a.pos + a.size);
+            let (other_min, other_max) = (b.pos, b.pos + b.size);
+            Some(Rect2::from_min_max(
+                vec2(float::min(min.x, other_min.x), float::min(min.y, other_min.y)),
+                vec2(float::max(max.x, other_max.x), float::max(max.y, other_max.y)),
+            ))
+        }
+        (a, b) =&gt; a.or(b),
+    }
+}
+
+/// A rotation (in turns) then a translation.
+fn affine(pos: Vec2, angle: float) -&gt; Mat3 {
+    let (sin, cos) = (angle * std::f64::consts::TAU as float).sin_cos();
+    Mat3::from_col(vector3(vec3(cos, sin, 0.), vec3(-sin, cos, 0.), vec3(pos.x, pos.y, 1.)))
+}
+/// The position and the angle of an [`affine`] matrix.
+fn affine_parts(matrix: &amp;Mat3) -&gt; (Vec2, float) {
+    let x_axis = matrix.transform_vector(vec2(1., 0.));
+    (matrix.transform_point(Vec2::ZERO), x_axis.y.atan2(x_axis.x) / std::f64::consts::TAU as float)
+}
+fn inverse(matrix: &amp;Mat3) -&gt; Mat3 {
+    matrix.inverse().expect(&quot;a rotation and a translation&quot;)
+}
+/// The same transformation for the renderer, which is in 3D.
+fn to_mat4(matrix: &amp;Mat3) -&gt; Mat4 {
+    let (x, y, pos) = (matrix.transform_vector(vec2(1., 0.)), matrix.transform_vector(vec2(0., 1.)), matrix.transform_point(Vec2::ZERO));
+    Mat4::from_col(vector4(vec4(x.x, x.y, 0., 0.), vec4(y.x, y.y, 0., 0.), vec4(0., 0., 1., 0.), vec4(pos.x, pos.y, 0., 1.)))
+}
+/// The box around the transformed rectangle.
+fn transform_rect(matrix: &amp;Mat3, rect: Rect2) -&gt; Rect2 {
+    let center = matrix.transform_point(rect.center());
+    let (x, y) = (matrix.transform_vector(vec2(rect.size.x, 0.)), matrix.transform_vector(vec2(0., rect.size.y)));
+    Rect2::new_centered(center, vec2(x.x.abs() + y.x.abs(), x.y.abs() + y.y.abs()))
+}
+
+/// A ball inside something, in the world.
+struct Contact {
+    /// Where the ball has to go, and how far.
+    normal: Vec2,
+    depth: float,
+    /// The speed of what it touches.
+    velocity: Vec2,
+}
+
+struct Scene {
+    nodes: GenVec&lt;Node&gt;,
+    /// The world: the node of the entities without parent.
+    root: NodeId,
+    time: float,
+    /// The nodes that move by themselves with collisions.
+    sliding: Vec&lt;NodeId&gt;,
+    falling: Vec&lt;NodeId&gt;,
+    /// The entries given by the spatials since the last refresh of the title.
+    checked: Cell&lt;usize&gt;,
+}
+
+impl Scene {
+    fn new() -&gt; Self {
+        let mut nodes = GenVec::new();
+        let root = nodes.insert(Node::new(&quot;world&quot;, Layer::Decor, Shape::Group, Vec2::ZERO));
+        Self { nodes, root, time: 0., sliding: Vec::new(), falling: Vec::new(), checked: Cell::new(0) }
+    }
+
+    fn add(&amp;mut self, parent: NodeId, node: Node) -&gt; NodeId {
+        let motion = node.motion;
+        let id = self.nodes.insert(node);
+        match motion {
+            Motion::Slide { .. } =&gt; self.sliding.push(id),
+            Motion::Fall { .. } =&gt; self.falling.push(id),
+            _ =&gt; {}
+        }
+        self.attach(id, parent);
+        id
+    }
+
+    fn attach(&amp;mut self, id: NodeId, parent: NodeId) {
+        let rect = self.nodes[id].rect_in_parent();
+        let content = &amp;mut self.nodes[parent].content;
+        let key = with_content!(content, items =&gt; items.float.insert(rect, Item::Kid(id)));
+        content.update_acceleration();
+        let node = &amp;mut self.nodes[id];
+        (node.parent, node.key) = (Some(parent), Some(key));
+        self.refresh(id);
+    }
+
+    /// `ancestor` is `id`, its parent, the parent of its parent...
+    fn is_inside(&amp;self, id: NodeId, ancestor: NodeId) -&gt; bool {
+        let mut current = Some(id);
+        while let Some(id) = current {
+            if id == ancestor {
+                return true;
+            }
+            current = self.nodes[id].parent;
+        }
+        false
+    }
+
+    /// Changes the parent of a node, which stays at the same place in the world. A node can&#39;t go inside itself.
+    fn set_parent(&amp;mut self, id: NodeId, parent: NodeId) -&gt; bool {
+        let Some(old) = self.nodes[id].parent else {
+            return false;
+        };
+        if old == parent || self.is_inside(parent, id) {
+            return false;
+        }
+        let key = self.nodes[id].key.unwrap();
+        let content = &amp;mut self.nodes[old].content;
+        with_content!(content, items =&gt; items.float.remove(key));
+        content.update_acceleration();
+
+        let local = inverse(&amp;self.nodes[parent].global) * self.nodes[id].global;
+        let node = &amp;mut self.nodes[id];
+        let (pos, angle) = affine_parts(&amp;local);
+        let (offset, turn) = node.motion.at(self.time);
+        (node.pos, node.angle) = (pos - offset, angle - turn);
+        self.attach(id, parent);
+        true
+    }
+
+    /// Computes the matrices of a node and of everything inside it, then where they are in the spatial of their parent.
+    fn update_matrices(&amp;mut self, id: NodeId, parent: &amp;Mat3) {
+        let node = &amp;mut self.nodes[id];
+        let (offset, turn) = node.motion.at(self.time);
+        node.local = affine(node.pos + offset, node.angle + turn);
+        node.global = *parent * node.local;
+        let global = node.global;
+        for kid in node.content.kids() {
+            self.update_matrices(kid, &amp;global);
+            let (key, rect) = (self.nodes[kid].key.unwrap(), self.nodes[kid].rect_in_parent());
+            with_content!(&amp;mut self.nodes[id].content, items =&gt; items.float.set_rect(key, rect));
+        }
+    }
+    /// The same for a node that just changed.
+    fn refresh(&amp;mut self, id: NodeId) {
+        let parent = self.nodes[id].parent.unwrap();
+        let global = self.nodes[parent].global;
+        self.update_matrices(id, &amp;global);
+        let (key, rect) = (self.nodes[id].key.unwrap(), self.nodes[id].rect_in_parent());
+        with_content!(&amp;mut self.nodes[parent].content, items =&gt; items.float.set_rect(key, rect));
+    }
+
+    fn query(&amp;self, id: NodeId, area: Rect2) -&gt; Vec&lt;(Item, Rect2)&gt; {
+        let found = self.nodes[id].content.query(area);
+        self.checked.set(self.checked.get() + found.len());
+        found
+    }
+
+    fn update(&amp;mut self, dt: float) {
+        self.time += dt;
+        for node in self.nodes.values_mut() {
+            node.previous = node.global;
+        }
+        let root = self.root;
+        self.update_matrices(root, &amp;Mat3::IDENTITY);
+        for id in self.sliding.clone() {
+            self.slide(id, dt);
+        }
+        for id in self.falling.clone() {
+            if self.nodes[id].parent == Some(root) {
+                self.fall(id, dt);
+            }
+        }
+    }
+
+    /// Goes back when it touches something of its layer.
+    fn slide(&amp;mut self, id: NodeId, dt: float) {
+        let Motion::Slide { velocity } = self.nodes[id].motion else { return };
+        // Already inside something (ex: dropped there): lets it go out.
+        let was_free = !self.is_blocked(id);
+        self.nodes[id].pos += velocity * dt;
+        self.refresh(id);
+        if was_free &amp;&amp; self.is_blocked(id) {
+            let node = &amp;mut self.nodes[id];
+            node.pos -= velocity * dt;
+            node.motion = Motion::Slide { velocity: -velocity };
+            self.refresh(id);
+        }
+    }
+
+    /// A tile or a box of the node (or of what is inside it) is in something of its layer, outside of the node.
+    fn is_blocked(&amp;self, id: NodeId) -&gt; bool {
+        self.any_part(id, &amp;mut |layer, global, rect| {
+            let to_root = inverse(&amp;self.nodes[self.root].global) * *global;
+            self.touches(self.root, &amp;to_root, rect.expand(-EPSILON), layer, id)
+        })
+    }
+    /// Every tile and every box inside the node, with its layer and its matrix, until `f` gives `true`.
+    fn any_part(&amp;self, id: NodeId, f: &amp;mut impl FnMut(Layer, &amp;Mat3, Rect2) -&gt; bool) -&gt; bool {
+        let node = &amp;self.nodes[id];
+        if node.layer == Layer::Decor &amp;&amp; node.content.len() == 0 {
+            return false;
+        }
+        if let Shape::Box(_) = node.shape
+            &amp;&amp; f(node.layer, &amp;node.global, node.shape.bounding_box().unwrap())
+        {
+            return true;
+        }
+        let Some(all) = node.content.bounding_box() else { return false };
+        self.query(id, all).into_iter().any(|(item, rect)| match item {
+            Item::Tile =&gt; f(node.layer, &amp;node.global, rect),
+            Item::Kid(kid) =&gt; self.any_part(kid, f),
+        })
+    }
+    /// Something in `id` touches `rect`, apart from the node `skip`. `to_node` goes from the coordinates of `rect` to the ones of `id`.
+    fn touches(&amp;self, id: NodeId, to_node: &amp;Mat3, rect: Rect2, layer: Layer, skip: NodeId) -&gt; bool {
+        let node = &amp;self.nodes[id];
+        let area = transform_rect(to_node, rect);
+        if let Shape::Box(_) = node.shape
+            &amp;&amp; node.layer.collides(layer)
+            &amp;&amp; node.shape.bounding_box().unwrap().intersect(area).is_some()
+        {
+            return true;
+        }
+        self.query(id, area).into_iter().any(|(item, _)| match item {
+            Item::Tile =&gt; node.layer.collides(layer),
+            Item::Kid(kid) =&gt; kid != skip &amp;&amp; self.touches(kid, &amp;(inverse(&amp;self.nodes[kid].local) * *to_node), rect, layer, skip),
+        })
+    }
+
+    fn fall(&amp;mut self, id: NodeId, dt: float) {
+        let Motion::Fall { mut velocity } = self.nodes[id].motion else { return };
+        let Shape::Ball(radius) = self.nodes[id].shape else { return };
+        let layer = self.nodes[id].layer;
+        let mut pos = self.nodes[id].pos;
+
+        velocity.y -= GRAVITY * dt;
+        pos += velocity * dt;
+        // The deepest contact first: the other ones are often already solved by it (ex: the next tile of a floor).
+        for _ in 0..4 {
+            let mut deepest: Option&lt;Contact&gt; = None;
+            self.contacts(self.root, pos, radius, layer, id, dt, &amp;mut |contact| {
+                if deepest.as_ref().is_none_or(|deepest| contact.depth &gt; deepest.depth) {
+                    deepest = Some(contact);
+                }
+            });
+            let Some(contact) = deepest else { break };
+            pos += contact.normal * contact.depth;
+            let relative = velocity - contact.velocity;
+            let speed = relative.x * contact.normal.x + relative.y * contact.normal.y;
+            if speed &lt; 0. {
+                let bounce = if speed &lt; -2. { 0.5 } else { 0. };
+                velocity -= contact.normal * (speed * (1. + bounce));
+                // Slows down along the surface: carried by what moves.
+                let along = velocity - contact.velocity;
+                velocity -= along * float::min(dt * 1.5, 1.);
+            }
+        }
+        if pos.y &lt; -25. {
+            // Comes back from the sky.
+            pos = vec2((pos.x * 7.3 + self.time * 11.).rem_euclid(60.) - 30., 30.);
+            velocity = Vec2::ZERO;
+        }
+        self.nodes[id].pos = pos;
+        self.nodes[id].motion = Motion::Fall { velocity };
+        self.refresh(id);
+    }
+
+    /// Gives what a ball touches in the node `id`. `center` is in the coordinates of the node: nothing is scaled, so the radius
+    /// is the same everywhere.
+    fn contacts(&amp;self, id: NodeId, center: Vec2, radius: float, layer: Layer, skip: NodeId, dt: float, f: &amp;mut impl FnMut(Contact)) {
+        let node = &amp;self.nodes[id];
+        let mut touch = |closest: Vec2, normal: Vec2, depth: float| {
+            if depth &gt; 0. {
+                let point = node.global.transform_point(closest);
+                let velocity = (point - node.previous.transform_point(closest)) / dt;
+                // Teleported (ex: dragged by the user): doesn&#39;t throw the balls away.
+                let velocity = if velocity.length() &gt; 20. { Vec2::ZERO } else { velocity };
+                f(Contact { normal: node.global.transform_vector(normal), depth, velocity });
+            }
+        };
+        let mut touch_rect = |rect: Rect2| {
+            let closest = vec2(center.x.clamp(rect.pos.x, rect.pos.x + rect.size.x), center.y.clamp(rect.pos.y, rect.pos.y + rect.size.y));
+            let direction = center - closest;
+            let distance = direction.length();
+            if distance &gt; 0. {
+                touch(closest, direction / distance, radius - distance);
+            } else {
+                // The center is inside: out by the nearest side.
+                let (from_middle, half) = (center - rect.center(), rect.size / 2.);
+                let out = vec2(half.x - from_middle.x.abs(), half.y - from_middle.y.abs());
+                let normal = if out.x &lt; out.y { vec2(from_middle.x.signum(), 0.) } else { vec2(0., from_middle.y.signum()) };
+                touch(closest, normal, radius + float::min(out.x, out.y));
+            }
+        };
+
+        let collides = node.layer.collides(layer);
+        let mut kids = Vec::new();
+        for (item, rect) in self.query(id, Rect2::new_centered(center, Vec2::splat(radius * 2.))) {
+            match item {
+                Item::Tile if collides =&gt; touch_rect(rect),
+                Item::Tile =&gt; {}
+                Item::Kid(kid) =&gt; kids.push(kid),
+            }
+        }
+        match node.shape {
+            Shape::Box(_) if collides =&gt; touch_rect(node.shape.bounding_box().unwrap()),
+            Shape::Ball(other) if collides &amp;&amp; center != Vec2::ZERO =&gt; {
+                let distance = center.length();
+                touch(center / distance * other, center / distance, radius + other - distance);
+            }
+            _ =&gt; {}
+        }
+        for kid in kids {
+            if kid != skip {
+                let center = inverse(&amp;self.nodes[kid].local).transform_point(center);
+                self.contacts(kid, center, radius, layer, skip, dt, f);
+            }
+        }
+    }
+
+    /// The entity drawn at this position of the node, the one in front.
+    fn pick(&amp;self, id: NodeId, pos: Vec2) -&gt; Option&lt;NodeId&gt; {
+        let node = &amp;self.nodes[id];
+        // A bit larger than a point, for the small entities.
+        let found = self.query(id, Rect2::new_centered(pos, Vec2::splat(0.1)));
+        for (item, _) in found.iter().rev() {
+            if let Item::Kid(kid) = item
+                &amp;&amp; let Some(kid) = self.pick(*kid, inverse(&amp;self.nodes[*kid].local).transform_point(pos))
+            {
+                return Some(kid);
+            }
+        }
+        let on_tile = found.iter().any(|(item, _)| *item == Item::Tile);
+        (on_tile || node.shape.contains(pos)).then_some(id)
+    }
+
+    /// `area`: what is visible, in the coordinates of the parent.
+    fn draw(&amp;self, id: NodeId, area: Rect2) {
+        let node = &amp;self.nodes[id];
+        let area = transform_rect(&amp;inverse(&amp;node.local), area);
+        Draw.push_mul(to_mat4(&amp;node.local));
+        let color = node.layer.color(false);
+        let found = self.query(id, area);
+        for (_, rect) in found.iter().filter(|(item, _)| *item == Item::Tile) {
+            (color, rect.expand(-0.03)).draw();
+        }
+        match node.shape {
+            Shape::Group =&gt; {}
+            Shape::Box(size) =&gt; (color, Rect2::new_centered(Vec2::ZERO, size)).draw(),
+            Shape::Ball(radius) =&gt; (node.layer.color(true), Circle::new(Vec2::ZERO, radius)).draw(),
+        }
+        for (item, _) in found {
+            if let Item::Kid(kid) = item {
+                self.draw(kid, area);
+            }
+        }
+        Draw.pop_matrix();
+    }
+
+    /// The spatial of the node and of everything inside it, each one in its own coordinates: they turn with their node.
+    fn draw_spatials(&amp;self, id: NodeId) {
+        let node = &amp;self.nodes[id];
+        Draw.push_mul(to_mat4(&amp;node.local));
+        match &amp;node.content {
+            Content::Linear(items) =&gt; {
+                // Only one box: every entry is checked.
+                if items.len() &gt; 0 &amp;&amp; id != self.root {
+                    DrawOutline::new(node.content.bounding_box().unwrap()).with_color(Color::rgb(0.12, 0.12, 0.15)).draw();
+                }
+            }
+            Content::Accelerated(items) =&gt; {
+                for (cell, count) in items.int.index().cells() {
+                    DrawOutline::new(items.int.index().cell_rect(cell)).with_color(heat(count as float / 12.)).draw();
+                }
+                items.float.index().for_each_box(|rect, _, count| {
+                    DrawOutline::new(*rect).with_color(heat(count as float / 12.)).draw();
+                });
+            }
+        }
+        for kid in node.content.kids() {
+            self.draw_spatials(kid);
+        }
+        Draw.pop_matrix();
+    }
+
+    /// The links from each parent to its kids, in the world.
+    fn draw_links(&amp;self, id: NodeId, depth: usize) {
+        let node = &amp;self.nodes[id];
+        let from = node.global.transform_point(Vec2::ZERO);
+        for kid in node.content.kids() {
+            if id != self.root {
+                let to = self.nodes[kid].global.transform_point(Vec2::ZERO);
+                let color = [Color::rgb(0., 0.6, 0.6), Color::rgb(0., 0.6, 0.1), Color::rgb(0.7, 0.6, 0.), Color::rgb(0.8, 0.1, 0.1)][depth % 4];
+                DashedLine::new(Segment2::new(from, to)).with_dash(0.3, 0.2).moving(DashDirection::Forward, 1.).with_color(color).draw();
+                // A ring for what moves by itself, a disk for the others.
+                (color, LineBound::new(to, self.nodes[kid].motion == Motion::Still)).draw();
+            }
+            self.draw_links(kid, if id == self.root { 0 } else { depth + 1 });
+        }
+    }
+
+    fn draw_selected(&amp;self, id: NodeId) {
+        let node = &amp;self.nodes[id];
+        Draw.push_mul(to_mat4(&amp;node.global));
+        if let Some(rect) = node.bounding_box() {
+            DrawOutline::new(rect.expand(0.1)).with_color(Color::YELLOW).draw();
+        }
+        Draw.pop_matrix();
+        // Up to the root.
+        let mut current = id;
+        while let Some(parent) = self.nodes[current].parent.filter(|parent| *parent != self.root) {
+            let line = [current, parent].map(|id| self.nodes[id].global.transform_point(Vec2::ZERO));
+            (Color::YELLOW, Segment2::new(line[0], line[1])).draw();
+            current = parent;
+        }
+    }
+
+    fn depth(&amp;self, id: NodeId) -&gt; usize {
+        self.nodes[id].content.kids().into_iter().map(|kid| 1 + self.depth(kid)).max().unwrap_or(0)
+    }
+}
+
+/// From blue (`0`) to red (`1`).
+fn heat(t: float) -&gt; Color {
+    let t = t.clamp(0., 1.);
+    Color::rgb(0.03 + 0.9 * t, 0.2 - 0.15 * t, 0.8 - 0.75 * t)
+}
+
+fn load() -&gt; Scene {
+    let mut scene = Scene::new();
+    let root = scene.root;
+    let mut rng = RngDummy64::from_seed(8);
+
+    // The ground: many tiles, so it is accelerated.
+    scene.add(root, Node::tiles(&quot;ground&quot;, Layer::Solid, vec2(-30., -6.), &amp;[
+        &quot;#                          ####                            #&quot;,
+        &quot;#          ###            ######                 ###       #&quot;,
+        &quot;######   ########     ###########    ########  ########  ###&quot;,
+        &quot;######   ########     ###########    ########  ########  ###&quot;,
+    ]));
+
+    // Platforms around a wheel. They turn the other way to stay flat, and each one has its own planet, with its moons.
+    let wheel = scene.add(root, Node::new(&quot;wheel&quot;, Layer::Decor, Shape::Ball(0.6), vec2(-16., 8.)).with_motion(Motion::Spin { period: 24. }));
+    for i in 0..5 {
+        let (sin, cos) = (i as float / 5. * std::f64::consts::TAU as float).sin_cos();
+        let platform = Node::new(&quot;platform&quot;, Layer::Solid, Shape::Box(vec2(3.6, 0.5)), vec2(cos, sin) * 6.).with_motion(Motion::Spin { period: -24. });
+        let platform = scene.add(wheel, platform);
+        let orbit = |radius: float, period: float| Motion::Orbit { radius, period, phase: i as float / 5. };
+        let planet = scene.add(platform, Node::new(&quot;planet&quot;, Layer::Ghost, Shape::Ball(0.35), vec2(0., 0.4)).with_motion(orbit(1.7, 5.)));
+        let moon = scene.add(planet, Node::new(&quot;moon&quot;, Layer::Decor, Shape::Ball(0.16), Vec2::ZERO).with_motion(orbit(0.7, 2.)));
+        scene.add(moon, Node::new(&quot;satellite&quot;, Layer::Decor, Shape::Ball(0.07), Vec2::ZERO).with_motion(orbit(0.3, 0.8)));
+    }
+
+    // An elevator made of tiles, with a grid turning inside it, with a swing inside it.
+    let elevator = Node::tiles(&quot;elevator&quot;, Layer::Solid, vec2(5., 3.), &amp;[&quot;#     #&quot;, &quot;#######&quot;]);
+    let elevator = scene.add(root, elevator.with_motion(Motion::BackAndForth { delta: vec2(0., 3.5), period: 9., phase: 0. }));
+    let cross = scene.add(elevator, Node::new(&quot;pivot&quot;, Layer::Decor, Shape::Ball(0.3), vec2(3.5, 5.)).with_motion(Motion::Spin { period: 11. }));
+    scene.add(cross, Node::tiles(&quot;cross&quot;, Layer::Solid, vec2(-2.5, -2.5), &amp;[&quot;  #  &quot;, &quot;  #  &quot;, &quot;#####&quot;, &quot;  #  &quot;, &quot;  #  &quot;]));
+    for x in [-3., 3.] {
+        let rope = scene.add(cross, Node::new(&quot;rope&quot;, Layer::Decor, Shape::Ball(0.1), vec2(x, 0.)).with_motion(Motion::Swing { angle: 0.12, period: 2.5 }));
+        scene.add(rope, Node::new(&quot;lantern&quot;, Layer::Ghost, Shape::Box(vec2(0.5, 0.7)), vec2(0., -1.4)));
+    }
+
+    // Trains on the same track: the solid ones bounce on each other, the ghost one goes through them.
+    for (name, layer, x, speed) in [(&quot;train&quot;, Layer::Solid, -12., 3.), (&quot;train&quot;, Layer::Solid, 10., -4.), (&quot;ghost train&quot;, Layer::Ghost, 0., 6.)] {
+        let train = scene.add(root, Node::tiles(name, layer, vec2(x, 18.), &amp;[&quot;##  ##&quot;, &quot;######&quot;]).with_motion(Motion::Slide { velocity: vec2(speed, 0.) }));
+        for x in [1., 5.] {
+            let wheel = scene.add(train, Node::new(&quot;train wheel&quot;, Layer::Decor, Shape::Ball(0.45), vec2(x, 0.)).with_motion(Motion::Spin { period: -18. / speed }));
+            scene.add(wheel, Node::new(&quot;bolt&quot;, Layer::Ghost, Shape::Ball(0.1), vec2(0.28, 0.)));
+        }
+    }
+    for (layer, x) in [(Layer::Solid, -27.), (Layer::Solid, 26.), (Layer::Ghost, -29.), (Layer::Ghost, 28.)] {
+        scene.add(root, Node::new(&quot;buffer&quot;, layer, Shape::Box(vec2(1., 3.)), vec2(x, 19.)));
+    }
+
+    // A cloud with many kids, each one moving: accelerated by a tree.
+    let cloud = scene.add(root, Node::new(&quot;cloud&quot;, Layer::Decor, Shape::Group, vec2(18., 10.)).with_motion(Motion::BackAndForth { delta: vec2(5., 0.), period: 20., phase: 0. }));
+    for _ in 0..160 {
+        let mut random = |min: float, max: float| rng.random_inside::&lt;float, _&gt;(&amp;(min..max));
+        let (angle, distance) = (random(0., std::f64::consts::TAU as float), random(0., 1.).sqrt());
+        let pos = vec2(angle.cos() * 7., angle.sin() * 3.) * distance;
+        let motion = Motion::BackAndForth { delta: vec2(0., 0.3), period: random(1.5, 4.), phase: random(0., 1.) };
+        scene.add(cloud, Node::new(&quot;drop&quot;, Layer::Decor, Shape::Ball(random(0.06, 0.16)), pos).with_motion(motion));
+    }
+
+    // A tilted slope for the ghosts only: the solid balls fall through it.
+    scene.add(root, Node::tiles(&quot;ghost slope&quot;, Layer::Ghost, vec2(8., 0.), &amp;[&quot;##############&quot;]).with_angle(0.03));
+    scene.add(root, Node::tiles(&quot;ghost slope&quot;, Layer::Ghost, vec2(-28., 3.), &amp;[&quot;############&quot;]).with_angle(-0.03));
+
+    for i in 0..44 {
+        let mut random = |min: float, max: float| rng.random_inside::&lt;float, _&gt;(&amp;(min..max));
+        let layer = if i % 3 == 0 { Layer::Ghost } else { Layer::Solid };
+        let ball = Node::new(&quot;ball&quot;, layer, Shape::Ball(random(0.25, 0.5)), vec2(random(-28., 28.), random(10., 60.)));
+        scene.add(root, ball.with_motion(Motion::Fall { velocity: Vec2::ZERO }));
+    }
+    scene
+}
+
+/// What is visible: moves by itself along the level, until the user moves it.
+struct Camera {
+    center: Vec2,
+    height: float,
+    automatic: bool,
+    time: float,
+}
+impl Camera {
+    fn focus(&amp;self) -&gt; FocusRect {
+        FocusRect::new(Rect2::new_centered(self.center, Vec2::splat(self.height)))
+    }
+
+    /// `focused`: what was visible with [`Self::focus`]. `grabbed`: the left button holds the background.
+    fn update(&amp;mut self, dt: float, focused: &amp;FocusedRect, grabbed: bool) {
+        let keys = Input.direction_float(DpadAction::arrows()) + Input.direction_float(DpadAction::wasd());
+        let mut delta = keys * self.height * 0.7 * dt;
+        if grabbed {
+            let pixel = Input.mouse_pos();
+            delta -= focused.pixel_to_world(pixel) - focused.pixel_to_world(pixel - Input.mouse_delta());
+        }
+        if delta != Vec2::ZERO {
+            self.automatic = false;
+            self.center += delta;
+        }
+        // Zooms around the cursor.
+        let wheel = Input.mouse_wheel().y.clamp(-3., 3.);
+        if wheel != 0. {
+            self.automatic = false;
+            let height = (self.height * (0.9 as float).powf(wheel)).clamp(3., 120.);
+            let cursor = focused.pixel_to_world(Input.mouse_pos());
+            self.center = cursor + (self.center - cursor) * (height / self.height);
+            self.height = height;
+        }
+        if Input.is_pressed(KeyCode::C) {
+            self.automatic = true;
+        }
+        if self.automatic {
+            self.time += dt;
+            let target = vec2((self.time * 0.22).sin() * 11., 7.5 + (self.time * 0.31).sin() * 1.5);
+            let coef = float::min(dt * 2., 1.);
+            self.center += (target - self.center) * coef;
+            self.height += (28. - self.height) * coef;
+        }
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    let mut scene = load();
+    let mut camera = Camera { center: vec2(0., 7.5), height: 28., automatic: true, time: 0. };
+    let mut selected: Option&lt;NodeId&gt; = None;
+    // The node held by the left button, and the vector from the cursor to it.
+    let mut held: Option&lt;(NodeId, Vec2)&gt; = None;
+    let mut holds_background = false;
+    let mut dragged: float = 0.;
+    // Toggled by a right click.
+    let mut debug = true;
+    let mut paused = false;
+    let mut last_title: Option&lt;Time&gt; = None;
+    let mut updates = 0;
+    let mut update_time = Time::ZERO;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        let dt = frame.dt.secs().clamp(1e-4, 1. / 30.);
+
+        // What the user saw when clicking.
+        let visible = camera.focus().focus_in(Draw.viewport().rect);
+        let cursor = visible.pixel_to_world(Input.mouse_pos());
+        let root = scene.root;
+        // The node held by the cursor doesn&#39;t hide the one behind.
+        let under_cursor = scene.pick(root, cursor);
+
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = 0.;
+            held = under_cursor.map(|id| (id, scene.nodes[id].global.transform_point(Vec2::ZERO) - cursor));
+            holds_background = held.is_none();
+            selected = under_cursor.or(selected);
+        }
+        if Input.is_down(MouseButton::Left) {
+            dragged += Input.mouse_delta().length();
+        } else {
+            if Input.is_released(MouseButton::Left) &amp;&amp; holds_background &amp;&amp; dragged &lt; CLICK_DISTANCE {
+                selected = None;
+            }
+            held = None;
+            holds_background = false;
+        }
+        if let Some((id, offset)) = held.filter(|_| dragged &gt;= CLICK_DISTANCE) {
+            let parent = scene.nodes[id].parent.unwrap();
+            let pos = inverse(&amp;scene.nodes[parent].global).transform_point(cursor + offset);
+            let time = scene.time;
+            let node = &amp;mut scene.nodes[id];
+            node.pos = pos - node.motion.at(time).0;
+            if let Motion::Fall { velocity } = &amp;mut node.motion {
+                *velocity = Vec2::ZERO;
+            }
+            scene.refresh(id);
+        }
+        if let Some(id) = selected {
+            if Input.is_pressed(MouseButton::Middle) || Input.is_pressed(KeyCode::P) {
+                scene.set_parent(id, under_cursor.unwrap_or(root));
+                last_title = None;
+            }
+            if Input.is_pressed(KeyCode::X) {
+                scene.set_parent(id, root);
+                last_title = None;
+            }
+        }
+        if Input.is_pressed(MouseButton::Right) {
+            debug.toggle();
+        }
+        if Input.is_pressed(KeyCode::Space) {
+            paused.toggle();
+        }
+        camera.update(dt, &amp;visible, holds_background);
+
+        if !paused {
+            let start = Time::since_launch();
+            scene.update(dt);
+            update_time += start.elapsed_since_launch();
+            updates += 1;
+        }
+
+        {
+            let focused = Draw.focus(camera.focus());
+            (Color::rgb(0.004, 0.006, 0.012), focused.got).draw();
+            Draw.set_thickness(UiFloat::pixel(1.5).to_world());
+            if debug {
+                scene.draw_spatials(root);
+            }
+            scene.draw(root, focused.got);
+            if debug {
+                scene.draw_links(root, 0);
+            }
+            if let Some(id) = selected {
+                Draw.set_thickness(UiFloat::pixel(3.).to_world());
+                scene.draw_selected(id);
+            }
+        }
+
+        if last_title.is_none_or(|time| time.elapsed_since_launch() &gt;= Time::from_secs(0.5)) {
+            let accelerated = scene.nodes.values().filter(|node| matches!(node.content, Content::Accelerated(_))).count();
+            let tiles: usize = scene.nodes.values().map(|node| with_content!(&amp;node.content, items =&gt; items.int.len())).sum();
+            let selection = match selected {
+                Some(id) =&gt; {
+                    let mut path = vec![scene.nodes[id].name];
+                    let mut current = id;
+                    while let Some(parent) = scene.nodes[current].parent {
+                        path.push(scene.nodes[parent].name);
+                        current = parent;
+                    }
+                    path.join(&quot; &lt; &quot;)
+                }
+                None =&gt; &quot;click an entity&quot;.to_owned(),
+            };
+            CurrentWindow.set_title(format!(
+                &quot;{selection} | {} entities up to {} levels deep, {tiles} tiles, {accelerated} accelerated spatials | per frame: update {:.2} ms, {} entries found&quot;,
+                scene.nodes.len() - 1,
+                scene.depth(root),
+                update_time.millis() / Ord::max(updates, 1) as float,
+                scene.checked.take() / Ord::max(updates, 1),
+            ));
+            (updates, update_time, last_title) = (0, Time::ZERO, Some(Time::since_launch()));
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="visual_platformer" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

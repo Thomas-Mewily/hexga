@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>widgets · hexga_ui · Hexga</title>
+<meta name="description" content="The elements of hexga_ui, drawn with the Draw of hexga_engine: texts, buttons, checkboxes, radios, progress bars, a grid, a resizable area and a popup window.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="widgets · hexga_ui · Hexga">
+<meta property="og:description" content="The elements of hexga_ui, drawn with the Draw of hexga_engine: texts, buttons, checkboxes, radios, progress bars, a grid, a resizable area and a popup window.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/widgets/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/widgets/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/widgets/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/widgets/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="input_devices">input_devices</option><option value="input_icons">input_icons</option><option value="input_keyboard">input_keyboard</option><option value="input_tuto">input_tuto</option><option value="numbers">numbers</option><option value="pickers">pickers</option><option value="progress">progress</option><option value="progress_shapes">progress_shapes</option><option value="toggles">toggles</option><option value="widgets" selected>widgets</option><option value="components">components</option><option value="dynamic_theme">dynamic_theme</option><option value="glass_theme">glass_theme</option><option value="looks">looks</option><option value="nine_slice">nine_slice</option><option value="style_editor">style_editor</option><option value="styles">styles</option><option value="ui_design">ui_design</option><option value="manual_events">manual_events</option><option value="dialogue">dialogue</option><option value="game_hud">game_hud</option><option value="radial_menu">radial_menu</option><option value="accordion">accordion</option><option value="collapsing">collapsing</option><option value="drag_and_drop">drag_and_drop</option><option value="layouts">layouts</option><option value="lists">lists</option><option value="masonry">masonry</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="table">table</option><option value="viewport">viewport</option><option value="carousel">carousel</option><option value="menus">menus</option><option value="navigation">navigation</option><option value="popups">popups</option><option value="tabs">tabs</option><option value="markdown">markdown</option><option value="text_input">text_input</option><option value="curve_editor">curve_editor</option><option value="file_explorer">file_explorer</option><option value="fs_explorer">fs_explorer</option><option value="inspector">inspector</option><option value="node_graph">node_graph</option><option value="plots">plots</option><option value="repartitions">repartitions</option><option value="serde_inspector">serde_inspector</option><option value="timeline">timeline</option><option value="bars">bars</option><option value="ide">ide</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/basic/widgets.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="toggles" aria-label="Go to the previous example: toggles"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: toggles</span></button><button class="button reveal nav-example" id="next-example" data-example="components" aria-label="Go to the next example: components"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: components</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>The elements of <code>hexga_ui</code>, drawn with the <code>Draw</code> of <code>hexga_engine</code>: texts, buttons, checkboxes, radios, progress bars, a grid,
+a resizable area and a popup window.</p>
+<ul>
+<li>Resize the window: the sizes depend on the monitor, so the elements keep their size on the screen.</li>
+<li>Hover the buttons: their color follows the cursor, and the second one changes its text.</li>
+<li>Click the first button: the grid gets more buttons, that fade in when they appear.</li>
+<li>"Light" and "Compact" change the style (data): the colors, and the coefficient of the margins.</li>
+<li>Uncheck "Bars": they are not drawn, but their space is kept (<code>ui_enable</code>).</li>
+<li>Drag the corner of the area to resize it, open the window and drag its title bar.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_ui --example widgets</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example widgets</code><button class="button small" data-copy="cargo run -p hexga_ui --example widgets">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/basic/widgets.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! The elements of `hexga_ui`, drawn with the `Draw` of `hexga_engine`: texts, buttons, checkboxes, radios, progress bars, a grid,
+//! a resizable area and a popup window.
+//!
+//! - Resize the window: the sizes depend on the monitor, so the elements keep their size on the screen.
+//! - Hover the buttons: their color follows the cursor, and the second one changes its text.
+//! - Click the first button: the grid gets more buttons, that fade in when they appear.
+//! - &quot;Light&quot; and &quot;Compact&quot; change the style (data): the colors, and the coefficient of the margins.
+//! - Uncheck &quot;Bars&quot;: they are not drawn, but their space is kept (`ui_enable`).
+//! - Drag the corner of the area to resize it, open the window and drag its title bar.
+//!
+//! Run with `cargo run -p hexga_ui --example widgets`
+use hexga_engine::prelude::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Difficulty {
+    Easy,
+    Normal,
+    Hard,
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: widgets&quot;.to_string());
+    let mut clicks = 0;
+    let (mut sound, mut music, mut light, mut compact, mut bars) = (true, false, false, false, true);
+    let mut difficulty = Difficulty::Normal;
+    let mut window_open = true;
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        // The style is data: it can change at any moment.
+        ui.ui_style_mut(|style| {
+            style.color = if light { UiPalette::LIGHT } else { UiPalette::DARK };
+            style.margin_coef = if compact { 0.3 } else { 1. };
+        });
+        let background = if light { Color::rgba(0.5, 0.55, 0.6, 1.) } else { Color::rgba(0.004, 0.005, 0.008, 1.) };
+        ui.ui_root().with_color(background).draw();
+
+        // The whole screen, split in two columns side by side.
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        {
+            // As wide on every screen, and all the height.
+            let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.42), UiFloat::ZERO), UiSeparatorAxis::Y);
+            left.ui_title(&quot;Widgets&quot;);
+            left.ui_add(UiText::caption(&quot;Resize the window: the sizes depend on the monitor.&quot;));
+            if left.ui_button(ui_format!(&quot;Clicked {clicks} times&quot;)).is_clicked() {
+                clicks += 1;
+            }
+            left.ui_add(UiProgressBar::from_range((clicks % 10) as float, 0., 9.));
+            // Its content changes while it is hot, with more margin around it.
+            left.ui_margin(UiFloat::monitor_min(0.008)).ui_add(UiButton::new(UiText::new(&quot;Hover me&quot;)).with_hover(UiText::new(&quot;Click me!&quot;)));
+            if left.ui_button(if window_open { &quot;Close the window&quot; } else { &quot;Open the window&quot; }).is_clicked() {
+                window_open = !window_open;
+            }
+            left.ui_separator();
+            // Two columns of checkboxes.
+            {
+                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.09)), UiSeparatorAxis::X);
+                {
+                    let mut column = row.ui_container(UiVec::new(UiFloat::monitor_min(0.18), UiFloat::ZERO), UiSeparatorAxis::Y);
+                    column.ui_checkbox(&amp;mut sound, &quot;Sound&quot;);
+                    column.ui_checkbox(&amp;mut music, &quot;Music&quot;);
+                }
+                let mut column = row.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+                column.ui_checkbox(&amp;mut light, &quot;Light&quot;);
+                column.ui_checkbox(&amp;mut compact, &quot;Compact&quot;);
+            }
+            left.ui_separator();
+            // Side by side.
+            {
+                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);
+                for (value, name) in [(Difficulty::Easy, &quot;Easy&quot;), (Difficulty::Normal, &quot;Normal&quot;), (Difficulty::Hard, &quot;Hard&quot;)] {
+                    row.ui_radio(&amp;mut difficulty, value, name);
+                }
+            }
+            left.ui_add(UiText::caption(ui_format!(&quot;Difficulty: {difficulty:?}&quot;)));
+            left.ui_separator();
+            left.ui_checkbox(&amp;mut bars, &quot;Bars (their space is kept)&quot;);
+            for i in 1..=4 {
+                left.ui_enable(bars, UiProgressBar::new(i as float / 4.));
+            }
+            left.ui_text(&quot;After the bars&quot;);
+        }
+        {
+            let mut right = columns.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+            right.ui_title(&quot;A grid&quot;);
+            {
+                // As many cells in a row as it fits. The new buttons fade in.
+                let cell = UiVec::new(UiFloat::monitor_min(0.11), UiFloat::monitor_min(0.055));
+                let mut grid = right.ui_grid(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.2)), cell);
+                for i in 0..(clicks % 20 + 3) {
+                    grid.ui_button(i);
+                }
+            }
+            right.ui_title(&quot;A resizable area&quot;);
+            {
+                let min = UiVec::new(UiFloat::monitor_min(0.3), UiFloat::monitor_min(0.12));
+                let max = UiVec::new(UiFloat::monitor_min(0.8), UiFloat::monitor_min(0.4));
+                let mut area = right.ui_area(&amp;UiArea::new(min).with_max(max).resizable());
+                let id = area.id();
+                area.ui_text(&quot;Drag the corner to resize me.&quot;);
+                let visible = area.ui_visible_time(id);
+                area.ui_add(UiText::caption(ui_format!(&quot;Visible for {visible:.1} s&quot;)));
+                // The id comes from a hint: it is kept when the elements before it change.
+                area.ui_id(&quot;always the same&quot;).ui_button(&quot;A button with a stable id&quot;);
+            }
+        }
+        drop(columns);
+
+        // Over the rest: drawn last.
+        let window = UiWindow::new(UiText::title(&quot;A window&quot;)).with_align(UiAlign::BOTTOM_RIGHT);
+        if let Some(mut window) = ui.ui_window(&amp;window, &amp;mut window_open) {
+            window.ui_text(&quot;Drag my title bar to move me.&quot;);
+            window.ui_checkbox(&amp;mut sound, &quot;Sound&quot;);
+            window.ui_checkbox(&amp;mut music, &quot;Music&quot;);
+            window.ui_add(UiProgressBar::new(if sound { 0.8 } else { 0.1 }));
+        }
+
+        //Draw.circle(Input.mouse_pos_world(), 0.25);
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Difficulty {
+    Easy,
+    Normal,
+    Hard,
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: widgets&quot;.to_string());
+    let mut clicks = 0;
+    let (mut sound, mut music, mut light, mut compact, mut bars) = (true, false, false, false, true);
+    let mut difficulty = Difficulty::Normal;
+    let mut window_open = true;
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        // The style is data: it can change at any moment.
+        ui.ui_style_mut(|style| {
+            style.color = if light { UiPalette::LIGHT } else { UiPalette::DARK };
+            style.margin_coef = if compact { 0.3 } else { 1. };
+        });
+        let background = if light { Color::rgba(0.5, 0.55, 0.6, 1.) } else { Color::rgba(0.004, 0.005, 0.008, 1.) };
+        ui.ui_root().with_color(background).draw();
+
+        // The whole screen, split in two columns side by side.
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        {
+            // As wide on every screen, and all the height.
+            let mut left = columns.ui_panel(UiVec::new(UiFloat::monitor_min(0.42), UiFloat::ZERO), UiSeparatorAxis::Y);
+            left.ui_title(&quot;Widgets&quot;);
+            left.ui_add(UiText::caption(&quot;Resize the window: the sizes depend on the monitor.&quot;));
+            if left.ui_button(ui_format!(&quot;Clicked {clicks} times&quot;)).is_clicked() {
+                clicks += 1;
+            }
+            left.ui_add(UiProgressBar::from_range((clicks % 10) as float, 0., 9.));
+            // Its content changes while it is hot, with more margin around it.
+            left.ui_margin(UiFloat::monitor_min(0.008)).ui_add(UiButton::new(UiText::new(&quot;Hover me&quot;)).with_hover(UiText::new(&quot;Click me!&quot;)));
+            if left.ui_button(if window_open { &quot;Close the window&quot; } else { &quot;Open the window&quot; }).is_clicked() {
+                window_open = !window_open;
+            }
+            left.ui_separator();
+            // Two columns of checkboxes.
+            {
+                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.09)), UiSeparatorAxis::X);
+                {
+                    let mut column = row.ui_container(UiVec::new(UiFloat::monitor_min(0.18), UiFloat::ZERO), UiSeparatorAxis::Y);
+                    column.ui_checkbox(&amp;mut sound, &quot;Sound&quot;);
+                    column.ui_checkbox(&amp;mut music, &quot;Music&quot;);
+                }
+                let mut column = row.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+                column.ui_checkbox(&amp;mut light, &quot;Light&quot;);
+                column.ui_checkbox(&amp;mut compact, &quot;Compact&quot;);
+            }
+            left.ui_separator();
+            // Side by side.
+            {
+                let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);
+                for (value, name) in [(Difficulty::Easy, &quot;Easy&quot;), (Difficulty::Normal, &quot;Normal&quot;), (Difficulty::Hard, &quot;Hard&quot;)] {
+                    row.ui_radio(&amp;mut difficulty, value, name);
+                }
+            }
+            left.ui_add(UiText::caption(ui_format!(&quot;Difficulty: {difficulty:?}&quot;)));
+            left.ui_separator();
+            left.ui_checkbox(&amp;mut bars, &quot;Bars (their space is kept)&quot;);
+            for i in 1..=4 {
+                left.ui_enable(bars, UiProgressBar::new(i as float / 4.));
+            }
+            left.ui_text(&quot;After the bars&quot;);
+        }
+        {
+            let mut right = columns.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+            right.ui_title(&quot;A grid&quot;);
+            {
+                // As many cells in a row as it fits. The new buttons fade in.
+                let cell = UiVec::new(UiFloat::monitor_min(0.11), UiFloat::monitor_min(0.055));
+                let mut grid = right.ui_grid(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.2)), cell);
+                for i in 0..(clicks % 20 + 3) {
+                    grid.ui_button(i);
+                }
+            }
+            right.ui_title(&quot;A resizable area&quot;);
+            {
+                let min = UiVec::new(UiFloat::monitor_min(0.3), UiFloat::monitor_min(0.12));
+                let max = UiVec::new(UiFloat::monitor_min(0.8), UiFloat::monitor_min(0.4));
+                let mut area = right.ui_area(&amp;UiArea::new(min).with_max(max).resizable());
+                let id = area.id();
+                area.ui_text(&quot;Drag the corner to resize me.&quot;);
+                let visible = area.ui_visible_time(id);
+                area.ui_add(UiText::caption(ui_format!(&quot;Visible for {visible:.1} s&quot;)));
+                // The id comes from a hint: it is kept when the elements before it change.
+                area.ui_id(&quot;always the same&quot;).ui_button(&quot;A button with a stable id&quot;);
+            }
+        }
+        drop(columns);
+
+        // Over the rest: drawn last.
+        let window = UiWindow::new(UiText::title(&quot;A window&quot;)).with_align(UiAlign::BOTTOM_RIGHT);
+        if let Some(mut window) = ui.ui_window(&amp;window, &amp;mut window_open) {
+            window.ui_text(&quot;Drag my title bar to move me.&quot;);
+            window.ui_checkbox(&amp;mut sound, &quot;Sound&quot;);
+            window.ui_checkbox(&amp;mut music, &quot;Music&quot;);
+            window.ui_add(UiProgressBar::new(if sound { 0.8 } else { 0.1 }));
+        }
+
+        //Draw.circle(Input.mouse_pos_world(), 0.25);
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="widgets" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

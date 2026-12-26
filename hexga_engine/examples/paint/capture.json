@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\nLeft: paint | Right or middle drag: move | Wheel: zoom | Ctrl + wheel: brush size | Wheel on the top right: color | C: clear | R: reset\nscreenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_engine\\examples\\paint\\cover.png",
+  "seconds": 8.6758367
+}

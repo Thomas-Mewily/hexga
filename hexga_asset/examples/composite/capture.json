@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "--- composite ---\n[load] french/goodbye = \"salut\", in the item \"goodbye\" of _tmp/composite/composite/french\n[load] letters/1 = 'b', in the item 1 of _tmp/composite/composite/letters\n[save] french/goodbye = \"au revoir\", french/hello = \"bonjour\", letters = ['a', 'B', 'c']\n[missing] french/thanks: Kind(NotFound)\n--- flatten ---\n[load] french/goodbye = \"salut\", in its own file _tmp/composite/flatten/french/goodbye\n[load] letters/1 = 'b', in its own file _tmp/composite/flatten/letters/1\n[save] french/goodbye = \"au revoir\", french/hello = \"bonjour\", letters = ['a', 'B', 'c']\n[missing] french/thanks: Kind(NotFound)\n--- the composite files ---\n_tmp/composite/composite/french.json: { \"hello\": \"bonjour\", \"goodbye\": \"au revoir\" }\n_tmp/composite/composite/letters.ron: [ 'a', 'B', 'c', ]",
+  "seconds": 0.176134
+}

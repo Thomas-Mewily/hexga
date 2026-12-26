@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ide · hexga_ui · Hexga</title>
+<meta name="description" content="The layout of an IDE with a dock of hexga_ui: a file explorer on the left, two codes side by side on the right, a terminal under them. The parts are resized, moved, and detached in windows.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="ide · hexga_ui · Hexga">
+<meta property="og:description" content="The layout of an IDE with a dock of hexga_ui: a file explorer on the left, two codes side by side on the right, a terminal under them. The parts are resized, moved, and detached in windows.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/ide/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/ide/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/ide/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/ide/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="input_devices">input_devices</option><option value="input_icons">input_icons</option><option value="input_keyboard">input_keyboard</option><option value="input_tuto">input_tuto</option><option value="numbers">numbers</option><option value="pickers">pickers</option><option value="progress">progress</option><option value="progress_shapes">progress_shapes</option><option value="toggles">toggles</option><option value="widgets">widgets</option><option value="components">components</option><option value="dynamic_theme">dynamic_theme</option><option value="glass_theme">glass_theme</option><option value="looks">looks</option><option value="nine_slice">nine_slice</option><option value="style_editor">style_editor</option><option value="styles">styles</option><option value="ui_design">ui_design</option><option value="manual_events">manual_events</option><option value="dialogue">dialogue</option><option value="game_hud">game_hud</option><option value="radial_menu">radial_menu</option><option value="accordion">accordion</option><option value="collapsing">collapsing</option><option value="drag_and_drop">drag_and_drop</option><option value="layouts">layouts</option><option value="lists">lists</option><option value="masonry">masonry</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="table">table</option><option value="viewport">viewport</option><option value="carousel">carousel</option><option value="menus">menus</option><option value="navigation">navigation</option><option value="popups">popups</option><option value="tabs">tabs</option><option value="markdown">markdown</option><option value="text_input">text_input</option><option value="curve_editor">curve_editor</option><option value="file_explorer">file_explorer</option><option value="fs_explorer">fs_explorer</option><option value="inspector">inspector</option><option value="node_graph">node_graph</option><option value="plots">plots</option><option value="repartitions">repartitions</option><option value="serde_inspector">serde_inspector</option><option value="timeline">timeline</option><option value="bars">bars</option><option value="ide" selected>ide</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/windows/ide.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="bars" aria-label="Go to the previous example: bars"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: bars</span></button><button class="button reveal nav-example" id="next-example" data-example="window_mode" aria-label="Go to the next example: window_mode"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: window_mode</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>The layout of an IDE with a dock of <code>hexga_ui</code>: a file explorer on the left, two codes side by side on the right, a
+terminal under them. The parts are resized, moved, and detached in windows.</p>
+<ul>
+<li>Drag a bar between two parts to resize them: over it, the cursor shows which way ([<code>UiCursor</code>]: the ui asks for it, the
+engine shows it), like over a text or while a tab is dragged.</li>
+<li>Drag a tab by its title: drop it on a square of the cross shown in a part (a side to split it, the middle to add a tab),
+or among the titles of a part.</li>
+<li>Drop it anywhere else to detach it in a window. Tabs can be dropped in a window too.</li>
+<li>Double click a title (or its menu, with the right button) to detach it, or to dock it back. Close a window to dock its tabs
+back.</li>
+<li><code>View</code>: reset the layout, or detach the tabs in their own windows (on desktop).</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_ui --example ide</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example ide</code><button class="button small" data-copy="cargo run -p hexga_ui --example ide">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/windows/ide.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! The layout of an IDE with a dock of `hexga_ui`: a file explorer on the left, two codes side by side on the right, a
+//! terminal under them. The parts are resized, moved, and detached in windows.
+//!
+//! - Drag a bar between two parts to resize them: over it, the cursor shows which way ([`UiCursor`]: the ui asks for it, the
+//!   engine shows it), like over a text or while a tab is dragged.
+//! - Drag a tab by its title: drop it on a square of the cross shown in a part (a side to split it, the middle to add a tab),
+//!   or among the titles of a part.
+//! - Drop it anywhere else to detach it in a window. Tabs can be dropped in a window too.
+//! - Double click a title (or its menu, with the right button) to detach it, or to dock it back. Close a window to dock its tabs
+//!   back.
+//! - `View`: reset the layout, or detach the tabs in their own windows (on desktop).
+//!
+//! Run with `cargo run -p hexga_ui --example ide`
+use hexga_engine::prelude::*;
+use std::fmt;
+
+/// The files of the project: their name, and their code.
+const FILES: [(&amp;str, &amp;str); 5] = [
+    (&quot;main.rs&quot;, &quot;use hexga_engine::prelude::*;\n\nmod player;\n\n#[hexga_engine::main]\nasync fn main() {\n    let mut player = player::Player::new();\n    loop {\n        AppLoop.next_frame().await;\n        player.update();\n        player.draw();\n    }\n}\n&quot;),
+    (&quot;player.rs&quot;, &quot;use hexga_engine::prelude::*;\n\n/// The hero of the game.\npub struct Player {\n    pub pos: Vec2,\n    pub speed: float,\n    pub life: u32,\n}\nimpl Player {\n    pub fn new() -&gt; Self {\n        Self { pos: Vec2::ZERO, speed: 4., life: 3 }\n    }\n    pub fn update(&amp;mut self) {\n        // Moved by the arrows.\n        self.pos.x += self.speed;\n    }\n    pub fn draw(&amp;self) {}\n}\n&quot;),
+    (&quot;level.rs&quot;, &quot;/// A level: its tiles, and where the player starts.\npub struct Level {\n    pub tiles: Vec&lt;u8&gt;,\n    pub width: usize,\n    pub start: (usize, usize),\n}\nimpl Level {\n    pub fn tile(&amp;self, x: usize, y: usize) -&gt; u8 {\n        self.tiles[y * self.width + x]\n    }\n}\n&quot;),
+    (&quot;Cargo.toml&quot;, &quot;[package]\nname = \&quot;game\&quot;\nversion = \&quot;0.1.0\&quot;\nedition = \&quot;2024\&quot;\n\n[dependencies]\nhexga_engine = \&quot;*\&quot;\n&quot;),
+    (&quot;README.md&quot;, &quot;# Game\n\nA small game made with Hexga.\n\nRun it with `cargo run`.\n&quot;),
+];
+
+/// A part of the IDE: a tab of the dock.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Tab {
+    Explorer,
+    Search,
+    /// A file of [`FILES`].
+    File(usize),
+    Terminal,
+    Problems,
+    Output,
+}
+/// Its title.
+impl fmt::Display for Tab {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;&#39;_&gt;) -&gt; fmt::Result {
+        match self {
+            Self::Explorer =&gt; write!(f, &quot;Explorer&quot;),
+            Self::Search =&gt; write!(f, &quot;Search&quot;),
+            Self::File(file) =&gt; write!(f, &quot;{}&quot;, FILES[*file].0),
+            Self::Terminal =&gt; write!(f, &quot;Terminal&quot;),
+            Self::Problems =&gt; write!(f, &quot;Problems&quot;),
+            Self::Output =&gt; write!(f, &quot;Output&quot;),
+        }
+    }
+}
+
+/// The explorer on the left. On the right: two codes side by side, the terminal under them.
+fn layout() -&gt; UiDock&lt;Tab&gt; {
+    let codes = UiDockNode::split_x(0.5, UiDockNode::tabs([Tab::File(0), Tab::File(1)]), UiDockNode::tab(Tab::File(2)));
+    let right = UiDockNode::split_y(0.6, codes, UiDockNode::tabs([Tab::Terminal, Tab::Problems, Tab::Output]));
+    UiDock::new(UiDockNode::split_x(0.18, UiDockNode::tabs([Tab::Explorer, Tab::Search]), right))
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: ide&quot;.to_string());
+    let mut dock = layout();
+    let mut codes: Vec&lt;String&gt; = FILES.iter().map(|(_, code)| code.to_string()).collect();
+    let mut console = UiConsole::new().with_commands([&quot;build&quot;, &quot;run&quot;, &quot;clear&quot;, &quot;help&quot;]);
+    console.log(&quot;Ready. Type help.&quot;);
+    let (mut query, mut src) = (String::new(), true);
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut page = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+
+        // A bar of menus. Built at each frame: the check of `View` changes.
+        let native = dock.mode == UiWindowMode::Native;
+        let view = [UiMenuItem::new(&quot;Reset the layout&quot;), UiMenuItem::new(&quot;Native windows&quot;).with_checked(native)];
+        match page.ui_menu_bar(&amp;[(&quot;View&quot;, &amp;view)]).map(|item| item.label) {
+            Some(&quot;Reset the layout&quot;) =&gt; dock = layout().with_mode(dock.mode),
+            Some(&quot;Native windows&quot;) =&gt; dock.mode = if native { UiWindowMode::Ui } else { UiWindowMode::Native },
+            _ =&gt; {}
+        }
+        // A status bar at the bottom.
+        {
+            let (tabs, windows) = (dock.len(), dock.windows.len());
+            let mut status = page.ui_bar(true);
+            status.ui_add(UiText::caption(ui_format!(&quot;{tabs} tabs, {windows} windows. Drag a tab by its title.&quot;)));
+        }
+
+        // The dock, in the room left. A file opened by the explorer or the search: after drawing it.
+        let mut opened = None;
+        page.ui_dock(&amp;mut dock, |ui, tab| match *tab {
+            Tab::Explorer =&gt; {
+                if let Some(mut folder) = ui.ui_collapsing(&quot;src&quot;, &amp;mut src) {
+                    for (file, (name, _)) in FILES.iter().enumerate().take(3) {
+                        if folder.ui_button(*name).is_clicked() {
+                            opened = Some(file);
+                        }
+                    }
+                }
+                for (file, (name, _)) in FILES.iter().enumerate().skip(3) {
+                    if ui.ui_button(*name).is_clicked() {
+                        opened = Some(file);
+                    }
+                }
+            }
+            Tab::Search =&gt; {
+                UiTextInput::search().with_placeholder(&quot;Search in the files&quot;).show(ui, &amp;mut query);
+                if query.is_empty() {
+                    return;
+                }
+                for (file, code) in codes.iter().enumerate() {
+                    for (line, text) in code.lines().enumerate().filter(|(_, text)| str::contains(text, query.as_str())) {
+                        if ui.ui_button(ui_format!(&quot;{}:{} {}&quot;, FILES[file].0, line + 1, text.trim())).is_clicked() {
+                            opened = Some(file);
+                        }
+                    }
+                }
+            }
+            Tab::File(file) =&gt; {
+                UiTextInput::code(1).with_size(UiVec::ZERO).show(ui, &amp;mut codes[file]);
+            }
+            Tab::Terminal =&gt; {
+                if let Some(command) = console.show(ui, UiVec::ZERO) {
+                    let reply = match command.as_str() {
+                        &quot;build&quot; =&gt; &quot;Compiling game v0.1.0. Finished in 1.2s.&quot;,
+                        &quot;run&quot; =&gt; &quot;Running target/debug/game.&quot;,
+                        &quot;clear&quot; =&gt; {
+                            console.lines.clear();
+                            return;
+                        }
+                        &quot;help&quot; =&gt; &quot;Commands: build, run, clear, help.&quot;,
+                        _ =&gt; &quot;Unknown command. Type help.&quot;,
+                    };
+                    console.log(format!(&quot;&gt; {command}&quot;));
+                    console.log(reply);
+                }
+            }
+            Tab::Problems =&gt; {
+                ui.ui_add(UiText::caption(&quot;warning: unused variable `start` (level.rs:5)&quot;));
+                ui.ui_add(UiText::caption(&quot;warning: method `draw` is never used (player.rs:17)&quot;));
+            }
+            Tab::Output =&gt; {
+                ui.ui_add(UiText::caption(&quot;Indexing the project: 5 files.&quot;));
+                ui.ui_add(UiText::caption(&quot;Ready.&quot;));
+            }
+        });
+        // Shown if it is open, else opened next to the first code.
+        if let Some(file) = opened
+            &amp;&amp; !dock.focus(&amp;Tab::File(file))
+        {
+            dock.insert_after(Tab::File(file), &amp;Tab::File(0));
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use std::fmt;
+
+/// The files of the project: their name, and their code.
+const FILES: [(&amp;str, &amp;str); 5] = [
+    (&quot;main.rs&quot;, &quot;use hexga_engine::prelude::*;\n\nmod player;\n\n#[hexga_engine::main]\nasync fn main() {\n    let mut player = player::Player::new();\n    loop {\n        AppLoop.next_frame().await;\n        player.update();\n        player.draw();\n    }\n}\n&quot;),
+    (&quot;player.rs&quot;, &quot;use hexga_engine::prelude::*;\n\n/// The hero of the game.\npub struct Player {\n    pub pos: Vec2,\n    pub speed: float,\n    pub life: u32,\n}\nimpl Player {\n    pub fn new() -&gt; Self {\n        Self { pos: Vec2::ZERO, speed: 4., life: 3 }\n    }\n    pub fn update(&amp;mut self) {\n        // Moved by the arrows.\n        self.pos.x += self.speed;\n    }\n    pub fn draw(&amp;self) {}\n}\n&quot;),
+    (&quot;level.rs&quot;, &quot;/// A level: its tiles, and where the player starts.\npub struct Level {\n    pub tiles: Vec&lt;u8&gt;,\n    pub width: usize,\n    pub start: (usize, usize),\n}\nimpl Level {\n    pub fn tile(&amp;self, x: usize, y: usize) -&gt; u8 {\n        self.tiles[y * self.width + x]\n    }\n}\n&quot;),
+    (&quot;Cargo.toml&quot;, &quot;[package]\nname = \&quot;game\&quot;\nversion = \&quot;0.1.0\&quot;\nedition = \&quot;2024\&quot;\n\n[dependencies]\nhexga_engine = \&quot;*\&quot;\n&quot;),
+    (&quot;README.md&quot;, &quot;# Game\n\nA small game made with Hexga.\n\nRun it with `cargo run`.\n&quot;),
+];
+
+/// A part of the IDE: a tab of the dock.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Tab {
+    Explorer,
+    Search,
+    /// A file of [`FILES`].
+    File(usize),
+    Terminal,
+    Problems,
+    Output,
+}
+/// Its title.
+impl fmt::Display for Tab {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;&#39;_&gt;) -&gt; fmt::Result {
+        match self {
+            Self::Explorer =&gt; write!(f, &quot;Explorer&quot;),
+            Self::Search =&gt; write!(f, &quot;Search&quot;),
+            Self::File(file) =&gt; write!(f, &quot;{}&quot;, FILES[*file].0),
+            Self::Terminal =&gt; write!(f, &quot;Terminal&quot;),
+            Self::Problems =&gt; write!(f, &quot;Problems&quot;),
+            Self::Output =&gt; write!(f, &quot;Output&quot;),
+        }
+    }
+}
+
+/// The explorer on the left. On the right: two codes side by side, the terminal under them.
+fn layout() -&gt; UiDock&lt;Tab&gt; {
+    let codes = UiDockNode::split_x(0.5, UiDockNode::tabs([Tab::File(0), Tab::File(1)]), UiDockNode::tab(Tab::File(2)));
+    let right = UiDockNode::split_y(0.6, codes, UiDockNode::tabs([Tab::Terminal, Tab::Problems, Tab::Output]));
+    UiDock::new(UiDockNode::split_x(0.18, UiDockNode::tabs([Tab::Explorer, Tab::Search]), right))
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: ide&quot;.to_string());
+    let mut dock = layout();
+    let mut codes: Vec&lt;String&gt; = FILES.iter().map(|(_, code)| code.to_string()).collect();
+    let mut console = UiConsole::new().with_commands([&quot;build&quot;, &quot;run&quot;, &quot;clear&quot;, &quot;help&quot;]);
+    console.log(&quot;Ready. Type help.&quot;);
+    let (mut query, mut src) = (String::new(), true);
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut page = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+
+        // A bar of menus. Built at each frame: the check of `View` changes.
+        let native = dock.mode == UiWindowMode::Native;
+        let view = [UiMenuItem::new(&quot;Reset the layout&quot;), UiMenuItem::new(&quot;Native windows&quot;).with_checked(native)];
+        match page.ui_menu_bar(&amp;[(&quot;View&quot;, &amp;view)]).map(|item| item.label) {
+            Some(&quot;Reset the layout&quot;) =&gt; dock = layout().with_mode(dock.mode),
+            Some(&quot;Native windows&quot;) =&gt; dock.mode = if native { UiWindowMode::Ui } else { UiWindowMode::Native },
+            _ =&gt; {}
+        }
+        // A status bar at the bottom.
+        {
+            let (tabs, windows) = (dock.len(), dock.windows.len());
+            let mut status = page.ui_bar(true);
+            status.ui_add(UiText::caption(ui_format!(&quot;{tabs} tabs, {windows} windows. Drag a tab by its title.&quot;)));
+        }
+
+        // The dock, in the room left. A file opened by the explorer or the search: after drawing it.
+        let mut opened = None;
+        page.ui_dock(&amp;mut dock, |ui, tab| match *tab {
+            Tab::Explorer =&gt; {
+                if let Some(mut folder) = ui.ui_collapsing(&quot;src&quot;, &amp;mut src) {
+                    for (file, (name, _)) in FILES.iter().enumerate().take(3) {
+                        if folder.ui_button(*name).is_clicked() {
+                            opened = Some(file);
+                        }
+                    }
+                }
+                for (file, (name, _)) in FILES.iter().enumerate().skip(3) {
+                    if ui.ui_button(*name).is_clicked() {
+                        opened = Some(file);
+                    }
+                }
+            }
+            Tab::Search =&gt; {
+                UiTextInput::search().with_placeholder(&quot;Search in the files&quot;).show(ui, &amp;mut query);
+                if query.is_empty() {
+                    return;
+                }
+                for (file, code) in codes.iter().enumerate() {
+                    for (line, text) in code.lines().enumerate().filter(|(_, text)| str::contains(text, query.as_str())) {
+                        if ui.ui_button(ui_format!(&quot;{}:{} {}&quot;, FILES[file].0, line + 1, text.trim())).is_clicked() {
+                            opened = Some(file);
+                        }
+                    }
+                }
+            }
+            Tab::File(file) =&gt; {
+                UiTextInput::code(1).with_size(UiVec::ZERO).show(ui, &amp;mut codes[file]);
+            }
+            Tab::Terminal =&gt; {
+                if let Some(command) = console.show(ui, UiVec::ZERO) {
+                    let reply = match command.as_str() {
+                        &quot;build&quot; =&gt; &quot;Compiling game v0.1.0. Finished in 1.2s.&quot;,
+                        &quot;run&quot; =&gt; &quot;Running target/debug/game.&quot;,
+                        &quot;clear&quot; =&gt; {
+                            console.lines.clear();
+                            return;
+                        }
+                        &quot;help&quot; =&gt; &quot;Commands: build, run, clear, help.&quot;,
+                        _ =&gt; &quot;Unknown command. Type help.&quot;,
+                    };
+                    console.log(format!(&quot;&gt; {command}&quot;));
+                    console.log(reply);
+                }
+            }
+            Tab::Problems =&gt; {
+                ui.ui_add(UiText::caption(&quot;warning: unused variable `start` (level.rs:5)&quot;));
+                ui.ui_add(UiText::caption(&quot;warning: method `draw` is never used (player.rs:17)&quot;));
+            }
+            Tab::Output =&gt; {
+                ui.ui_add(UiText::caption(&quot;Indexing the project: 5 files.&quot;));
+                ui.ui_add(UiText::caption(&quot;Ready.&quot;));
+            }
+        });
+        // Shown if it is open, else opened next to the first code.
+        if let Some(file) = opened
+            &amp;&amp; !dock.focus(&amp;Tab::File(file))
+        {
+            dock.insert_after(Tab::File(file), &amp;Tab::File(0));
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="ide" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "type f32\ntype f64\n---\ntype f32\ntype f64\n---\nHello, world!",
+  "seconds": 0.149649
+}

@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "integer: 64 bits, 4 set: [0, 20, 40, 60]\n  array: 128 bits, 3 set: [0, 50, 100]\n vector: 192 bits, 3 set: [0, 70, 140]\n  slice: 256 bits, 3 set: [0, 100, 200]",
+  "seconds": 0.1314208
+}

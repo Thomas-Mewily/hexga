@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "1 allocations, 128 bytes cumulative, 1 allocations and 128 bytes active (128 bytes in `values`)",
+  "seconds": 0.0736829
+}

@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "--- In English\nmenu.play    Play\nmenu.quit    Quit\nitem.sword   Sword\nitem.shield  TODO\n\n--- In French\nmenu.play    Jouer\nmenu.quit    Quit\nitem.sword   Épée\nitem.shield  TODO\n\nThe shield has no name yet\n\n--- In French, with a mod\nmenu.play    À l'abordage !\nmenu.quit    Quit\nitem.sword   Épée\nitem.shield  TODO\n",
+  "seconds": 0.1327958
+}

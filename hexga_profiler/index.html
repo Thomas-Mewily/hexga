@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexga_profiler · Hexga</title>
+<meta name="description" content="Profiling primitives for the HexGa ecosystem">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="hexga_profiler · Hexga">
+<meta property="og:description" content="Profiling primitives for the HexGa ecosystem">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_profiler/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_profiler/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../hexga_profiler/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../style.css?v=f5bf1f83">
+</head>
+<body class="crate-page" data-root="../">
+<header class="site-header">
+<div class="header-start"><a class="brand" href="../">Hexga <span class="badge beta">WIP BETA</span></a><a class="header-link" href="../examples/">Examples</a></div>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<nav class="actions"><a class="button" href="https://docs.rs/hexga_profiler">docs.rs</a><a class="button" href="https://crates.io/crates/hexga_profiler">crates.io</a><a class="button" href="https://github.com/Thomas-Mewily/hexga/tree/main/crates/hexga_profiler">GitHub</a><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button></nav>
+</header><div class="layout"><aside class="sidebar"><h4>Crates</h4><ul><li><a href="../hexga_engine/">hexga_engine</a></li><li><a href="../hexga_ui/">hexga_ui</a></li><li><a href="../hexga_trajectory/">hexga_trajectory</a></li><li><a href="../hexga_map_on/">hexga_map_on</a></li><li><a href="../hexga_spatial/">hexga_spatial</a></li><li><a href="../hexga_asset/">hexga_asset</a></li><li><a href="../hexga_generational/">hexga_generational</a></li><li><a href="../hexga_locale/">hexga_locale</a></li><li><a href="../hexga_bit_set/">hexga_bit_set</a></li><li><a href="../hexga_io/">hexga_io</a></li><li><a href="../hexga_profiler/" class="current">hexga_profiler</a></li><li><a href="../hexga_animation/">hexga_animation</a></li><li><a href="../hexga_arena/">hexga_arena</a></li><li><a href="../hexga_core/">hexga_core</a></li><li><a href="../hexga_guard/">hexga_guard</a></li><li><a href="../hexga_math/">hexga_math</a></li><li><a href="../hexga_bit/">hexga_bit</a></li><li><a href="../hexga_bit_flags/">hexga_bit_flags</a></li><li><a href="../hexga_image/">hexga_image</a></li><li><a href="../hexga_log/">hexga_log</a></li><li><a href="../hexga_number/">hexga_number</a></li><li><a href="../hexga_time/">hexga_time</a></li><li><a href="../hexga/">hexga</a></li><li><a href="../hexga_action/">hexga_action</a></li><li><a href="../hexga_animation_core/">hexga_animation_core</a></li><li><a href="../hexga_ansi_color/">hexga_ansi_color</a></li><li><a href="../hexga_app_event/">hexga_app_event</a></li><li><a href="../hexga_array/">hexga_array</a></li><li><a href="../hexga_array_vec/">hexga_array_vec</a></li><li><a href="../hexga_async/">hexga_async</a></li><li><a href="../hexga_bit_derive/">hexga_bit_derive</a></li><li><a href="../hexga_calendar/">hexga_calendar</a></li><li><a href="../hexga_compress/">hexga_compress</a></li><li><a href="../hexga_core_utils/">hexga_core_utils</a></li><li><a href="../hexga_draw/">hexga_draw</a></li><li><a href="../hexga_easing/">hexga_easing</a></li><li><a href="../hexga_encoding/">hexga_encoding</a></li><li><a href="../hexga_encoding_derive/">hexga_encoding_derive</a></li><li><a href="../hexga_engine_core/">hexga_engine_core</a></li><li><a href="../hexga_engine_macro/">hexga_engine_macro</a></li><li><a href="../hexga_event/">hexga_event</a></li><li><a href="../hexga_event_loop/">hexga_event_loop</a></li><li><a href="../hexga_graphics/">hexga_graphics</a></li><li><a href="../hexga_graphics_macro/">hexga_graphics_macro</a></li><li><a href="../hexga_io_macro/">hexga_io_macro</a></li><li><a href="../hexga_math_derive/">hexga_math_derive</a></li><li><a href="../hexga_native/">hexga_native</a></li><li><a href="../hexga_packing/">hexga_packing</a></li><li><a href="../hexga_random/">hexga_random</a></li><li><a href="../hexga_singleton/">hexga_singleton</a></li><li><a href="../hexga_typedef/">hexga_typedef</a></li><li><a href="../hexga_utils/">hexga_utils</a></li><li><a href="../hexga_wgpu/">hexga_wgpu</a></li></ul></aside><main class="content"><div class="crate-head"><div class="crate-title"><div class="crate-head-icon thumb-name" style="--hue: 170"><img class="crate-icon" src="icon.png" alt=""></div><div><h1>hexga_profiler  <span class="badge beta" title="Not stable yet: it can change at any time">beta</span><span class="version">v0.0.14-beta.0<br><span class="loc" title="1256 lines of Rust code, without the blank lines and the comments">1.3K LoC</span></span></h1><p class="lead">Profiling primitives for the HexGa ecosystem</p></div></div>
+<div class="crate-get"><div class="command"><code>cargo add hexga_profiler</code><button class="button small" data-copy="cargo add hexga_profiler">Copy</button></div><a class="button primary crate-link" href="https://docs.rs/hexga_profiler" target="_blank" rel="noopener" title="The documentation of hexga_profiler on docs.rs">docs.rs ↗</a><a class="button crate-link" href="https://crates.io/crates/hexga_profiler" target="_blank" rel="noopener" title="hexga_profiler on crates.io: its versions and downloads">crates.io ↗</a></div><div class="tags"><button class="tag" type="button" data-tag="profiling" style="--hue: 170" title="The other crates tagged profiling">profiling<span class="count">0</span></button><button class="tag" type="button" data-tag="telemetry" style="--hue: 140" title="The other crates tagged telemetry">telemetry<span class="count">0</span></button><button class="tag" type="button" data-tag="diagnostics" style="--hue: 340" title="The other crates tagged diagnostics">diagnostics<span class="count">1</span></button></div><div class="tag-panel" data-tag-panel="profiling" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">profiling</span></span><a href="../?tag=profiling">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="telemetry" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">telemetry</span></span><a href="../?tag=telemetry">See them on the home page</a></div><div class="tag-crates"><p class="muted">No other crate has this tag.</p></div></div><div class="tag-panel" data-tag-panel="diagnostics" hidden><div class="tag-panel-head"><span>Other crates tagged <span class="tag">diagnostics</span></span><a href="../?tag=diagnostics">See them on the home page</a></div><div class="tag-crates"><a class="tag-crate" href="../hexga_log/"><b>hexga_log</b><span class="loc" title="931 lines of Rust code, without the blank lines and the comments">931 LoC</span><span class="description">Lazy configurable logging for the Hexga ecosystem</span></a></div></div></div><nav class="tabs"><a href="#examples">Examples (4)</a><a href="#readme">Readme</a><a href="#relations">Relations</a></nav><section id="examples"><h2>Examples</h2><div class="grid"><a class="card" href="#example=alloc"><pre class="thumb thumb-console">1 allocations, 128 bytes cumulative, 1 allocations and 128 bytes active (128 bytes in `values`)</pre><div class="card-body"><h3>alloc</h3><p>Tracks allocations and shows how many there are and their size.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=console"><pre class="thumb thumb-console">Commands: run [1..120], stats, stop, help. Open Profiler to see the timeline.
+Recording 4 frames. Use Pause to hold the next frame.
+frame 1 recorded (3 remaining)
+frame 2 recorded (2 remaining)
+frame 3 recorded (1 remaining)
+frame 4 recorded (0 remaining)
+4 frames, 4 separators
+game/update: 4 samples, last 0.019 ms
+game/draw: 4 samples, last 0.006 ms</pre><div class="card-body"><h3>console</h3><p>Interactive console profiler: enter run 8 to record frames, then stats to inspect them. The website runs this example in a console with input, Pause, Restart, and a live timeline.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=singleton"><pre class="thumb thumb-console">one_shot: 2ms 
+game/update: 10 samples, max age None
+  0: 1ms 
+  1: 1ms 
+  2: 1ms 
+  3: 1ms 
+  4: 1ms 
+  5: 3ms 
+  6: 1ms 
+  7: 1ms 
+  8: 1ms 
+  9: 1ms 
+game/draw: 13 samples, max age Some(500ms )
+  0: 1ms </pre><div class="card-body"><h3>singleton</h3><p>Records zones in the Profiler singleton, shared by the whole program, and prints their history.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a><a class="card" href="#example=timeline_events"><pre class="thumb thumb-console">timeline: _tmp/hexga_profiler_events.html</pre><div class="card-body"><h3>timeline_events</h3><p>Shows zones, frame separators, logs, and allocations on one timeline.</p><div class="meta"><span class="badge live">Runs in the browser</span></div></div></a></div></section><section id="readme" class="markdown"><p>🚧 <strong>Warning: Experimental Crate!</strong> 🚧</p>
+<p>This crate is currently in <strong>beta</strong> and <strong>experimental</strong>.
+It is subject to <strong>breaking changes</strong> in future releases.
+Use it at your own risk, and keep in mind that the API may change in future versions.</p>
+<h2>HexGa Profiler</h2>
+<p>Profiling primitives for the HexGa ecosystem.</p>
+<p>What was recorded can be exported as text with <code>ProfilerExport</code>, from the <code>Profiler</code> singleton or a <code>ProfilerZones</code>:
+<code>to_timeline_html()</code> is a timeline to open in a browser, <code>to_tsv()</code> and <code>to_csv()</code> are the raw samples.</p>
+<p><code>separator("frame")</code> marks a named boundary without nesting the next zones. The timeline groups zones between boundaries
+of the same name and can show log and allocation events on the same clock. <code>examples/timeline_events.rs</code> exports a sample
+timeline; <code>examples/alloc.rs</code> shows allocation counts. To track allocations, install <code>AllocTrackBytes</code> or <code>AllocDebug</code>
+as the process global allocator. <code>Memory</code> reports allocation counts and byte totals.</p>
+<p>Run <code>cargo run -p hexga_profiler --example console</code> in a terminal to enter <code>run 8</code>, <code>stats</code>, <code>stop</code>, or <code>help</code>.
+On the website, the same example accepts commands in its console, records one frame per tick, and supports Pause,
+Restart, and the Profiler timeline.</p>
+<h2>Main Hexga crate</h2>
+<p>Check <code>hexga</code> : <a href="https://crates.io/crates/hexga">https://crates.io/crates/hexga</a> if you are interested in a quick start, it regroup multiple hexga crates.</p>
+</section><section id="relations"><h2>Relations</h2><h3>Uses <span class="count">3</span></h3><p class="muted">The crates of Hexga it depends on.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_core/"><span><b>hexga_core</b></span><span class="loc" title="8362 lines of Rust code, without the blank lines and the comments">8.4K LoC</span><span class="description">Basic set of functionalities common to all hexga crate</span></a><a class="tag-crate" href="../hexga_guard/" style="--hue: 315"><span><b>hexga_guard</b></span><span class="loc" title="503 lines of Rust code, without the blank lines and the comments">503 LoC</span><span class="description">Unified trait interface for Mutex, RwLock, RefCell, and other guard-based / interior mutability types</span></a><a class="tag-crate" href="../hexga_time/" style="--hue: 140"><span><b>hexga_time</b></span><span class="loc" title="650 lines of Rust code, without the blank lines and the comments">650 LoC</span><span class="description">Time and duration unit type, with conversion to seconds, minutes, days...</span></a></div><h3>Used by <span class="count">1</span></h3><p class="muted">The crates of Hexga that depend on it.</p><div class="tag-crates"><a class="tag-crate" href="../hexga_engine/" style="--hue: 340"><span><b>hexga_engine</b></span><span class="loc" title="8799 lines of Rust code, without the blank lines and the comments">8.8K LoC</span><span class="description">A multimedia game and software engine for handling graphics, audio, and input.</span></a></div><p><a href="../?graph=hexga_profiler#graph">See how all the crates relate</a></p></section><footer class="site-footer"><span>License: <a href="https://github.com/Thomas-Mewily/hexga/tree/main#license">MIT OR Apache-2.0</a></span><span class="dot">·</span><span>Built on 2026-12-26 from <a href="https://github.com/Thomas-Mewily/hexga/commit/e0b710f0480518f2d71347bd229d943fe67a2136"><code>e0b710f0</code></a> (vide_coded_slop_not_ready_to_be_merged_for_testing) <span title="The workspace had changes that were not committed">with local changes</span></span><span class="dot">·</span><span><a href="https://github.com/Thomas-Mewily/hexga/tree/main/hexga_website_generator">Made by hexga_website_generator</a></span><span class="dot">·</span><a class="lenny" href="../test_subject_sample_focus/" title="?">( ͡° ͜ʖ ͡°)</a></footer></main></div><div id="example-modal" class="modal" hidden><div class="modal-backdrop"></div><div class="modal-window"><iframe id="example-frame" title="Example" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe></div></div>
+<script src="../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../site.js?v=f5bf1f83"></script>
+</body>
+</html>

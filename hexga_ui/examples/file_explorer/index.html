@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>file_explorer · hexga_ui · Hexga</title>
+<meta name="description" content="A simple file explorer made with hexga_ui: the path of the folder, the places, the files of the folder in a table sorted by a click on a column, a preview of the file chosen (its text or its image), a status bar and a context menu.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="file_explorer · hexga_ui · Hexga">
+<meta property="og:description" content="A simple file explorer made with hexga_ui: the path of the folder, the places, the files of the folder in a table sorted by a click on a column, a preview of the file chosen (its text or its image), a status bar and a context menu.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/file_explorer/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/file_explorer/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/file_explorer/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/file_explorer/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="input_devices">input_devices</option><option value="input_icons">input_icons</option><option value="input_keyboard">input_keyboard</option><option value="input_tuto">input_tuto</option><option value="numbers">numbers</option><option value="pickers">pickers</option><option value="progress">progress</option><option value="progress_shapes">progress_shapes</option><option value="toggles">toggles</option><option value="widgets">widgets</option><option value="components">components</option><option value="dynamic_theme">dynamic_theme</option><option value="glass_theme">glass_theme</option><option value="looks">looks</option><option value="nine_slice">nine_slice</option><option value="style_editor">style_editor</option><option value="styles">styles</option><option value="ui_design">ui_design</option><option value="manual_events">manual_events</option><option value="dialogue">dialogue</option><option value="game_hud">game_hud</option><option value="radial_menu">radial_menu</option><option value="accordion">accordion</option><option value="collapsing">collapsing</option><option value="drag_and_drop">drag_and_drop</option><option value="layouts">layouts</option><option value="lists">lists</option><option value="masonry">masonry</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="table">table</option><option value="viewport">viewport</option><option value="carousel">carousel</option><option value="menus">menus</option><option value="navigation">navigation</option><option value="popups">popups</option><option value="tabs">tabs</option><option value="markdown">markdown</option><option value="text_input">text_input</option><option value="curve_editor">curve_editor</option><option value="file_explorer" selected>file_explorer</option><option value="fs_explorer">fs_explorer</option><option value="inspector">inspector</option><option value="node_graph">node_graph</option><option value="plots">plots</option><option value="repartitions">repartitions</option><option value="serde_inspector">serde_inspector</option><option value="timeline">timeline</option><option value="bars">bars</option><option value="ide">ide</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/tools/file_explorer.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="curve_editor" aria-label="Go to the previous example: curve_editor"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: curve_editor</span></button><button class="button reveal nav-example" id="next-example" data-example="fs_explorer" aria-label="Go to the next example: fs_explorer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: fs_explorer</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>A simple file explorer made with <code>hexga_ui</code>: the path of the folder, the places, the files of the folder in a table sorted
+by a click on a column, a preview of the file chosen (its text or its image), a status bar and a context menu.</p>
+<p>It reads the disk from the folder it was run in ([<code>UiStdFileSystem</code>]), and files in memory on the web
+([<code>UiMemoryFileSystem</code>]).</p>
+<ul>
+<li>The path ([<code>UiPathBar</code>]): click a folder to go back to it. Click the last one, or after it, to edit the path as a text:
+copy it (<code>Ctrl + C</code>), or type another one and press <code>Enter</code> to go there (<code>Escape</code> to cancel).</li>
+<li>Before it, the icons: refresh the folder, and search in it.</li>
+<li>Double click a folder to open it, a file to open it with its app ([<code>Native::open</code>]).</li>
+<li>Click a file to preview it: the text of a text file (<code>.txt</code>, <code>.md</code>, <code>.rs</code>, <code>.toml</code>, <code>.json</code>...), an image (<code>.png</code>, <code>.jpg</code>,
+<code>.bmp</code>, <code>.webp</code>, <code>.ico</code>), nothing for the others.</li>
+<li>Back and forward in the folders ([<code>UiHistory</code>]): the buttons <code>Back</code> and <code>Forward</code> of the mouse, <code>Alt + Left</code> and
+<code>Alt + Right</code>.</li>
+<li>Click the name of the file chosen with the right button for its context menu: open it, show it in its folder, copy its path.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_ui --example file_explorer</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example file_explorer</code><button class="button small" data-copy="cargo run -p hexga_ui --example file_explorer">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/tools/file_explorer.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! A simple file explorer made with `hexga_ui`: the path of the folder, the places, the files of the folder in a table sorted
+//! by a click on a column, a preview of the file chosen (its text or its image), a status bar and a context menu.
+//!
+//! It reads the disk from the folder it was run in ([`UiStdFileSystem`]), and files in memory on the web
+//! ([`UiMemoryFileSystem`]).
+//!
+//! - The path ([`UiPathBar`]): click a folder to go back to it. Click the last one, or after it, to edit the path as a text:
+//!   copy it (`Ctrl + C`), or type another one and press `Enter` to go there (`Escape` to cancel).
+//! - Before it, the icons: refresh the folder, and search in it.
+//! - Double click a folder to open it, a file to open it with its app ([`Native::open`]).
+//! - Click a file to preview it: the text of a text file (`.txt`, `.md`, `.rs`, `.toml`, `.json`...), an image (`.png`, `.jpg`,
+//!   `.bmp`, `.webp`, `.ico`), nothing for the others.
+//! - Back and forward in the folders ([`UiHistory`]): the buttons `Back` and `Forward` of the mouse, `Alt + Left` and
+//!   `Alt + Right`.
+//! - Click the name of the file chosen with the right button for its context menu: open it, show it in its folder, copy its path.
+//!
+//! Run with `cargo run -p hexga_ui --example file_explorer`
+use hexga_engine::prelude::*;
+
+/// The disk, from the folder it was run in.
+#[cfg(not(target_arch = &quot;wasm32&quot;))]
+fn file_system() -&gt; (UiStdFileSystem, String) {
+    let dir = std::env::current_dir().map(|dir| dir.to_string_lossy().replace(&#39;\\&#39;, &quot;/&quot;)).unwrap_or_else(|_| &quot;/&quot;.to_string());
+    (UiStdFileSystem, dir)
+}
+/// No disk on the web: files in memory.
+#[cfg(target_arch = &quot;wasm32&quot;)]
+fn file_system() -&gt; (UiMemoryFileSystem, String) {
+    let files = UiMemoryFileSystem::new([
+        (&quot;/hexga/README.md&quot;, &quot;# Hexga\n\nA game engine in Rust.\n&quot;),
+        (&quot;/hexga/Cargo.toml&quot;, &quot;[workspace]\nmembers = [\&quot;hexga_ui\&quot;]\n&quot;),
+        (&quot;/hexga/hexga_ui/src/lib.rs&quot;, &quot;//! An immediate user interface.\npub mod prelude;\n&quot;),
+        (&quot;/hexga/hexga_ui/examples/file_explorer.rs&quot;, &quot;//! A simple file explorer.\nfn main() {}\n&quot;),
+        (&quot;/hexga/assets/levels/level_1.txt&quot;, &quot;#######\n#  @  #\n#######\n&quot;),
+        (&quot;/hexga/assets/levels/level_2.txt&quot;, &quot;#########\n# @   $ #\n#########\n&quot;),
+        (&quot;/hexga/assets/readme.txt&quot;, &quot;The assets of the game.\n&quot;),
+    ]);
+    (files, &quot;/hexga&quot;.to_string())
+}
+
+const ACTIONS: &amp;[UiMenuItem] = &amp;[
+    UiMenuItem::new(&quot;Open&quot;),
+    UiMenuItem::new(&quot;Show in its folder&quot;),
+    UiMenuItem::SEPARATOR,
+    UiMenuItem::new(&quot;Copy the path&quot;),
+    UiMenuItem::new(&quot;Copy the name&quot;),
+    UiMenuItem::SEPARATOR,
+    UiMenuItem::new(&quot;Close the preview&quot;),
+];
+
+/// The extensions of the files previewed as a text, as some code, as an image. A file without one (`README`, `.gitignore`...)
+/// is previewed as a text, if it is one.
+const TEXTS: &amp;[&amp;str] = &amp;[&quot;txt&quot;, &quot;md&quot;, &quot;toml&quot;, &quot;json&quot;, &quot;ron&quot;, &quot;yaml&quot;, &quot;yml&quot;, &quot;csv&quot;, &quot;log&quot;, &quot;ini&quot;, &quot;cfg&quot;, &quot;xml&quot;, &quot;html&quot;, &quot;css&quot;, &quot;svg&quot;, &quot;lock&quot;, &quot;gitignore&quot;];
+const CODES: &amp;[&amp;str] = &amp;[&quot;rs&quot;, &quot;wgsl&quot;, &quot;glsl&quot;, &quot;c&quot;, &quot;h&quot;, &quot;cpp&quot;, &quot;hpp&quot;, &quot;cs&quot;, &quot;js&quot;, &quot;ts&quot;, &quot;py&quot;, &quot;lua&quot;, &quot;java&quot;, &quot;go&quot;, &quot;sh&quot;, &quot;ps1&quot;, &quot;bat&quot;];
+const IMAGES: &amp;[&amp;str] = &amp;[&quot;png&quot;, &quot;jpg&quot;, &quot;jpeg&quot;, &quot;bmp&quot;, &quot;webp&quot;, &quot;ico&quot;];
+
+/// The preview of the file chosen.
+enum Preview {
+    /// Its text, and if it is some code.
+    Text(String, bool),
+    Image(Texture),
+    /// Why there is none.
+    Nothing(String),
+}
+
+/// What is shown: the folder, its entries, the file chosen.
+struct Explorer {
+    dir: String,
+    entries: Result&lt;Vec&lt;UiFileEntry&gt;, String&gt;,
+    chosen: Option&lt;String&gt;,
+    preview: Preview,
+}
+impl Explorer {
+    fn open(&amp;mut self, files: &amp;impl UiFileSystem, dir: String) {
+        self.entries = files.read_dir(&amp;dir);
+        self.dir = dir;
+        self.chosen = None;
+    }
+    fn path(&amp;self, name: &amp;str) -&gt; String {
+        UiPath::join(&amp;self.dir, name)
+    }
+    fn choose(&amp;mut self, files: &amp;impl UiFileSystem, entry: &amp;UiFileEntry) {
+        let path = self.path(&amp;entry.name);
+        let extension = match entry.name.rsplit_once(&#39;.&#39;) {
+            Some((stem, extension)) if !stem.is_empty() =&gt; Some(extension),
+            _ =&gt; None,
+        };
+        let is = |list: &amp;[&amp;str]| extension.is_none_or(|extension| list.iter().any(|known| extension.eq_ignore_ascii_case(known)));
+        self.preview = match entry.size {
+            _ if extension.is_some() &amp;&amp; is(IMAGES) =&gt; match Texture::load(&amp;path) {
+                Ok(texture) =&gt; Preview::Image(texture),
+                Err(error) =&gt; Preview::Nothing(format!(&quot;Can&#39;t read the image: {error}&quot;)),
+            },
+            _ if !is(TEXTS) &amp;&amp; !is(CODES) =&gt; Preview::Nothing(format!(&quot;No preview for the {}&quot;, kind(entry).to_lowercase())),
+            0..=262_144 =&gt; match files.read_text(&amp;path) {
+                Ok(text) =&gt; Preview::Text(text, extension.is_some() &amp;&amp; is(CODES)),
+                Err(error) =&gt; Preview::Nothing(format!(&quot;Can&#39;t read the text: {error}&quot;)),
+            },
+            _ =&gt; Preview::Nothing(format!(&quot;Too big to show: {}&quot;, UiBytes(entry.size))),
+        };
+        self.chosen = Some(entry.name.clone());
+    }
+}
+
+/// The kind of a file, from its extension.
+fn kind(entry: &amp;UiFileEntry) -&gt; String {
+    match entry.name.rsplit_once(&#39;.&#39;) {
+        _ if entry.dir =&gt; &quot;Folder&quot;.to_string(),
+        Some((_, extension)) if !extension.is_empty() =&gt; format!(&quot;{} file&quot;, extension.to_uppercase()),
+        _ =&gt; &quot;File&quot;.to_string(),
+    }
+}
+
+/// An icon drawn with lines, as the content of a button: as high as a text.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Icon {
+    /// A circle with an arrow.
+    Refresh,
+    /// A magnifying glass.
+    Search,
+}
+impl Drawable&lt;Draw&gt; for Icon {
+    type Output = ();
+    fn draw_in(&amp;self, ui: &amp;mut Draw) {
+        let size = self.ui_size(ui);
+        let rect = ui.ui_alloc(size).rect;
+        // Toward the bottom of the screen.
+        let down = if ui.ui_y_up() { -1. } else { 1. };
+        let icon = *self;
+        ui.ui_paint(|_, ui, style| {
+            let (center, radius) = (rect.center(), rect.size.x.abs().min(rect.size.y.abs()) * 0.38);
+            let thickness = ui.ui_world(&amp;style.line) * 1.5;
+            let color = style.color.text;
+            let mut circle = [Vec2::ZERO; 20];
+            match icon {
+                Icon::Refresh =&gt; {
+                    // Most of a circle, and the head of its arrow at its end, along it.
+                    let (from, to) = (0.15, 0.95);
+                    for (i, point) in circle.iter_mut().enumerate() {
+                        *point = center + (from + (to - from) * i as float / 19.).turn().to_vec2(radius * 0.85);
+                    }
+                    ui.stroke_path(&amp;circle, false, thickness, 0., color);
+                    let end = circle[19];
+                    let (along, out) = ((to + 0.25).turn().to_vec2(radius * 0.5), to.turn().to_vec2(radius * 0.4));
+                    ui.fill_polygon(&amp;[end + along, end + out, end - out], color);
+                }
+                Icon::Search =&gt; {
+                    // The glass in the top left, the handle toward the bottom right.
+                    let glass = center + vec2(-1., -down) * radius * 0.25;
+                    for (i, point) in circle.iter_mut().enumerate() {
+                        *point = glass + (i as float / 20.).turn().to_vec2(radius * 0.6);
+                    }
+                    ui.stroke_path(&amp;circle, true, thickness, 0., color);
+                    let handle = vec2(1., down) * radius * 0.42;
+                    ui.stroke_path(&amp;[glass + handle, glass + handle * 2.4], false, thickness * 1.4, 0., color);
+                }
+            }
+        });
+    }
+}
+impl UiElement&lt;Draw&gt; for Icon {
+    fn ui_size(&amp;self, ui: &amp;mut Draw) -&gt; UiVec {
+        UiVec::splat(ui.ui_style().text.body)
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: file explorer&quot;.to_string());
+    let m = UiFloat::monitor_min;
+    let (files, start) = file_system();
+    let mut explorer = Explorer { dir: String::new(), entries: Ok(Vec::new()), chosen: None, preview: Preview::Nothing(String::new()) };
+    explorer.open(&amp;files, start.clone());
+    let mut history: UiHistory&lt;String&gt; = UiHistory::new();
+    // The path, as a text: kept while it is edited.
+    let mut address = String::new();
+    let (mut search, mut searching, mut focus_search) = (String::new(), false, false);
+    let mut sort: Option&lt;(usize, bool)&gt; = None;
+    // The places: where it started, the root of its disk, the downloads.
+    let root = UiPath::parts(&amp;start).into_iter().next();
+    let downloads = Native.download_dir().map(|dir| dir.to_string_lossy().replace(&#39;\\&#39;, &quot;/&quot;));
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        // Darker than the panels: they are apart.
+        ui.ui_root().with_color(Color::rgba(0.0005, 0.0006, 0.001, 1.)).draw();
+        // Changed after the frame: the entries are borrowed while they are drawn.
+        let mut go_to: Option&lt;String&gt; = None;
+        let mut chose: Option&lt;UiFileEntry&gt; = None;
+        let mut open: Option&lt;String&gt; = None;
+        let mut reveal: Option&lt;String&gt; = None;
+        // Back and forward with the mouse or the keyboard.
+        let moved = history.ui_navigate(&amp;mut *ui, &amp;explorer.dir);
+        let icon = UiVec::new(m(0.05), UiFloat::ZERO);
+
+        // The icons, then the path.
+        {
+            let mut top = ui.ui_bar(false);
+            if top.ui_set_next_size(icon).ui_add(UiButton::new(Icon::Refresh)).is_clicked() {
+                explorer.entries = files.read_dir(&amp;explorer.dir);
+            }
+            if top.ui_set_next_size(icon).ui_add(UiButton::new(Icon::Search)).is_clicked() {
+                searching = !searching;
+                focus_search = searching;
+                search.clear();
+            }
+            if searching {
+                top.ui_id(&quot;search&quot;);
+                if std::mem::take(&amp;mut focus_search) {
+                    let id = top.ui_next_id();
+                    top.ui_set_focus(Some(id));
+                }
+                top.ui_set_next_size(UiVec::new(m(0.3), UiFloat::ZERO));
+                let edited = UiTextInput::search().with_placeholder(&quot;Search in the folder&quot;).show(&amp;mut *top, &amp;mut search).value;
+                // Closed when it is left empty.
+                searching = edited.focused || !search.is_empty();
+            }
+            if let Some(dir) = UiPathBar::new().show(&amp;mut *top, &amp;explorer.dir, &amp;mut address).value {
+                match files.read_dir(&amp;dir) {
+                    Ok(_) =&gt; go_to = Some(dir),
+                    Err(error) =&gt; {
+                        top.ui_toast(ui_format!(&quot;Can&#39;t open {dir}: {error}&quot;));
+                    }
+                }
+            }
+        }
+
+        // The status bar, at the end.
+        let entries: &amp;[UiFileEntry] = explorer.entries.as_deref().unwrap_or_default();
+        {
+            let mut status = ui.ui_bar(true);
+            let folders = entries.iter().filter(|entry| entry.dir).count();
+            let size: u64 = entries.iter().map(|entry| entry.size).sum();
+            status.ui_add(UiText::caption(ui_format!(&quot;{folders} folders, {} files, {}&quot;, entries.len() - folders, UiBytes(size))));
+            if let Some(chosen) = &amp;explorer.chosen {
+                status.ui_at_end().ui_add(UiText::caption(ui_format!(&quot;{chosen}&quot;)));
+            }
+        }
+
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        // The places.
+        {
+            let mut places = columns.ui_panel(UiVec::new(m(0.2), UiFloat::ZERO), UiSeparatorAxis::Y);
+            places.ui_title(&quot;Places&quot;);
+            if places.ui_button(&quot;Start&quot;).is_clicked() {
+                go_to = Some(start.clone());
+            }
+            if let Some((name, path)) = &amp;root
+                &amp;&amp; places.ui_button(name.as_str()).is_clicked()
+            {
+                go_to = Some(path.clone());
+            }
+            if let Some(downloads) = &amp;downloads
+                &amp;&amp; places.ui_button(&quot;Downloads&quot;).is_clicked()
+            {
+                go_to = Some(downloads.clone());
+            }
+        }
+
+        // The files of the folder.
+        {
+            let mut list = columns.ui_panel(UiVec::new(m(0.75), UiFloat::ZERO), UiSeparatorAxis::Y);
+            if let Err(error) = &amp;explorer.entries {
+                list.ui_add(UiText::new(ui_format!(&quot;Can&#39;t read the folder: {error}&quot;)));
+            }
+            // Filtered by the search, sorted by the column chosen (the folders first, by name, at first).
+            let search = search.to_lowercase();
+            let mut rows: Vec&lt;&amp;UiFileEntry&gt; = entries.iter().filter(|entry| str::contains(&amp;entry.name.to_lowercase(), search.as_str())).collect();
+            match sort {
+                Some((column, ascending)) =&gt; {
+                    rows.sort_by(|a, b| match column {
+                        0 =&gt; a.name.to_lowercase().cmp(&amp;b.name.to_lowercase()),
+                        1 =&gt; a.size.cmp(&amp;b.size),
+                        _ =&gt; kind(a).cmp(&amp;kind(b)),
+                    });
+                    if !ascending {
+                        rows.reverse();
+                    }
+                }
+                None =&gt; rows.sort_by(|a, b| b.dir.cmp(&amp;a.dir).then_with(|| a.name.to_lowercase().cmp(&amp;b.name.to_lowercase()))),
+            }
+            let selected = rows.iter().position(|entry| Some(&amp;entry.name) == explorer.chosen.as_ref());
+            let table = UiTable::new(&amp;[&quot;Name&quot;, &quot;Size&quot;, &quot;Kind&quot;], rows.len()).with_selected(selected).with_widths(&amp;[0.55, 0.2, 0.25]);
+            let output = table.show(&amp;mut *list, |ui, row, column| {
+                let entry = rows[row];
+                match column {
+                    0 if entry.dir =&gt; ui.ui_text(ui_format!(&quot;{}/&quot;, entry.name)),
+                    0 =&gt; ui.ui_text(entry.name.as_str()),
+                    1 if entry.dir =&gt; ui.ui_text(&quot;&quot;),
+                    1 =&gt; ui.ui_text(UiBytes(entry.size)),
+                    _ =&gt; ui.ui_text(kind(entry)),
+                };
+            });
+            sort = output.value.sort;
+            if let Some(row) = output.value.opened {
+                match rows[row].dir {
+                    true =&gt; go_to = Some(explorer.path(&amp;rows[row].name)),
+                    false =&gt; open = Some(explorer.path(&amp;rows[row].name)),
+                }
+            } else if let Some(row) = output.value.clicked {
+                chose = Some(rows[row].clone());
+            }
+        }
+
+        // The preview.
+        {
+            let mut preview = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            match explorer.chosen.clone() {
+                Some(name) =&gt; {
+                    let path = explorer.path(&amp;name);
+                    let title = preview.ui_button(name.as_str());
+                    match preview.ui_context_menu(&amp;title.value, ACTIONS).map(|item| item.label) {
+                        Some(&quot;Open&quot;) =&gt; open = Some(path.clone()),
+                        Some(&quot;Show in its folder&quot;) =&gt; reveal = Some(path.clone()),
+                        Some(&quot;Copy the path&quot;) =&gt; {
+                            preview.ui_set_clipboard(path.clone());
+                            preview.ui_toast(&quot;Path copied&quot;);
+                        }
+                        Some(&quot;Copy the name&quot;) =&gt; {
+                            preview.ui_set_clipboard(name.clone());
+                            preview.ui_toast(&quot;Name copied&quot;);
+                        }
+                        Some(_) =&gt; explorer.chosen = None,
+                        None =&gt; {}
+                    }
+                    match &amp;mut explorer.preview {
+                        Preview::Text(text, code) =&gt; {
+                            let input = if *code { UiTextInput::code(30) } else { UiTextInput::multiline(30) };
+                            preview.ui_set_next_size(UiVec::ZERO);
+                            input.with_read_only(true).show(&amp;mut *preview, text);
+                        }
+                        Preview::Image(texture) =&gt; {
+                            preview.ui_add(UiText::caption(ui_format!(&quot;{} x {} pixels&quot;, texture.size().x, texture.size().y)));
+                            preview.ui_add(UiImage::new(&amp;*texture, UiVec::ZERO).with_aspect(texture.size().to_float()));
+                        }
+                        Preview::Nothing(why) =&gt; {
+                            preview.ui_add(UiText::caption(why.as_str()));
+                        }
+                    }
+                }
+                None =&gt; {
+                    preview.ui_title(&quot;Preview&quot;);
+                    preview.ui_add(UiText::caption(&quot;Click a file to preview it.&quot;));
+                    preview.ui_add(UiText::caption(&quot;Double click it to open it.&quot;));
+                }
+            }
+        }
+        drop(columns);
+
+        if let Some(dir) = moved {
+            explorer.open(&amp;files, dir);
+        } else if let Some(dir) = go_to {
+            if dir != explorer.dir {
+                history.visit(explorer.dir.clone());
+            }
+            explorer.open(&amp;files, dir);
+        } else if let Some(entry) = chose {
+            match entry.dir {
+                true =&gt; explorer.chosen = Some(entry.name),
+                false =&gt; explorer.choose(&amp;files, &amp;entry),
+            }
+        }
+        // With the app of the platform for it: an image in the image viewer, a text in the text editor...
+        if let Some(path) = open
+            &amp;&amp; let Err(error) = Native.open(&amp;path)
+        {
+            ui.ui_toast(ui_format!(&quot;Can&#39;t open {path}: {error}&quot;));
+        }
+        if let Some(path) = reveal
+            &amp;&amp; let Err(error) = Native.reveal(&amp;path)
+        {
+            ui.ui_toast(ui_format!(&quot;Can&#39;t show {path}: {error}&quot;));
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+
+/// The disk, from the folder it was run in.
+#[cfg(not(target_arch = &quot;wasm32&quot;))]
+fn file_system() -&gt; (UiStdFileSystem, String) {
+    let dir = std::env::current_dir().map(|dir| dir.to_string_lossy().replace(&#39;\\&#39;, &quot;/&quot;)).unwrap_or_else(|_| &quot;/&quot;.to_string());
+    (UiStdFileSystem, dir)
+}
+/// No disk on the web: files in memory.
+#[cfg(target_arch = &quot;wasm32&quot;)]
+fn file_system() -&gt; (UiMemoryFileSystem, String) {
+    let files = UiMemoryFileSystem::new([
+        (&quot;/hexga/README.md&quot;, &quot;# Hexga\n\nA game engine in Rust.\n&quot;),
+        (&quot;/hexga/Cargo.toml&quot;, &quot;[workspace]\nmembers = [\&quot;hexga_ui\&quot;]\n&quot;),
+        (&quot;/hexga/hexga_ui/src/lib.rs&quot;, &quot;//! An immediate user interface.\npub mod prelude;\n&quot;),
+        (&quot;/hexga/hexga_ui/examples/file_explorer.rs&quot;, &quot;//! A simple file explorer.\nfn main() {}\n&quot;),
+        (&quot;/hexga/assets/levels/level_1.txt&quot;, &quot;#######\n#  @  #\n#######\n&quot;),
+        (&quot;/hexga/assets/levels/level_2.txt&quot;, &quot;#########\n# @   $ #\n#########\n&quot;),
+        (&quot;/hexga/assets/readme.txt&quot;, &quot;The assets of the game.\n&quot;),
+    ]);
+    (files, &quot;/hexga&quot;.to_string())
+}
+
+const ACTIONS: &amp;[UiMenuItem] = &amp;[
+    UiMenuItem::new(&quot;Open&quot;),
+    UiMenuItem::new(&quot;Show in its folder&quot;),
+    UiMenuItem::SEPARATOR,
+    UiMenuItem::new(&quot;Copy the path&quot;),
+    UiMenuItem::new(&quot;Copy the name&quot;),
+    UiMenuItem::SEPARATOR,
+    UiMenuItem::new(&quot;Close the preview&quot;),
+];
+
+/// The extensions of the files previewed as a text, as some code, as an image. A file without one (`README`, `.gitignore`...)
+/// is previewed as a text, if it is one.
+const TEXTS: &amp;[&amp;str] = &amp;[&quot;txt&quot;, &quot;md&quot;, &quot;toml&quot;, &quot;json&quot;, &quot;ron&quot;, &quot;yaml&quot;, &quot;yml&quot;, &quot;csv&quot;, &quot;log&quot;, &quot;ini&quot;, &quot;cfg&quot;, &quot;xml&quot;, &quot;html&quot;, &quot;css&quot;, &quot;svg&quot;, &quot;lock&quot;, &quot;gitignore&quot;];
+const CODES: &amp;[&amp;str] = &amp;[&quot;rs&quot;, &quot;wgsl&quot;, &quot;glsl&quot;, &quot;c&quot;, &quot;h&quot;, &quot;cpp&quot;, &quot;hpp&quot;, &quot;cs&quot;, &quot;js&quot;, &quot;ts&quot;, &quot;py&quot;, &quot;lua&quot;, &quot;java&quot;, &quot;go&quot;, &quot;sh&quot;, &quot;ps1&quot;, &quot;bat&quot;];
+const IMAGES: &amp;[&amp;str] = &amp;[&quot;png&quot;, &quot;jpg&quot;, &quot;jpeg&quot;, &quot;bmp&quot;, &quot;webp&quot;, &quot;ico&quot;];
+
+/// The preview of the file chosen.
+enum Preview {
+    /// Its text, and if it is some code.
+    Text(String, bool),
+    Image(Texture),
+    /// Why there is none.
+    Nothing(String),
+}
+
+/// What is shown: the folder, its entries, the file chosen.
+struct Explorer {
+    dir: String,
+    entries: Result&lt;Vec&lt;UiFileEntry&gt;, String&gt;,
+    chosen: Option&lt;String&gt;,
+    preview: Preview,
+}
+impl Explorer {
+    fn open(&amp;mut self, files: &amp;impl UiFileSystem, dir: String) {
+        self.entries = files.read_dir(&amp;dir);
+        self.dir = dir;
+        self.chosen = None;
+    }
+    fn path(&amp;self, name: &amp;str) -&gt; String {
+        UiPath::join(&amp;self.dir, name)
+    }
+    fn choose(&amp;mut self, files: &amp;impl UiFileSystem, entry: &amp;UiFileEntry) {
+        let path = self.path(&amp;entry.name);
+        let extension = match entry.name.rsplit_once(&#39;.&#39;) {
+            Some((stem, extension)) if !stem.is_empty() =&gt; Some(extension),
+            _ =&gt; None,
+        };
+        let is = |list: &amp;[&amp;str]| extension.is_none_or(|extension| list.iter().any(|known| extension.eq_ignore_ascii_case(known)));
+        self.preview = match entry.size {
+            _ if extension.is_some() &amp;&amp; is(IMAGES) =&gt; match Texture::load(&amp;path) {
+                Ok(texture) =&gt; Preview::Image(texture),
+                Err(error) =&gt; Preview::Nothing(format!(&quot;Can&#39;t read the image: {error}&quot;)),
+            },
+            _ if !is(TEXTS) &amp;&amp; !is(CODES) =&gt; Preview::Nothing(format!(&quot;No preview for the {}&quot;, kind(entry).to_lowercase())),
+            0..=262_144 =&gt; match files.read_text(&amp;path) {
+                Ok(text) =&gt; Preview::Text(text, extension.is_some() &amp;&amp; is(CODES)),
+                Err(error) =&gt; Preview::Nothing(format!(&quot;Can&#39;t read the text: {error}&quot;)),
+            },
+            _ =&gt; Preview::Nothing(format!(&quot;Too big to show: {}&quot;, UiBytes(entry.size))),
+        };
+        self.chosen = Some(entry.name.clone());
+    }
+}
+
+/// The kind of a file, from its extension.
+fn kind(entry: &amp;UiFileEntry) -&gt; String {
+    match entry.name.rsplit_once(&#39;.&#39;) {
+        _ if entry.dir =&gt; &quot;Folder&quot;.to_string(),
+        Some((_, extension)) if !extension.is_empty() =&gt; format!(&quot;{} file&quot;, extension.to_uppercase()),
+        _ =&gt; &quot;File&quot;.to_string(),
+    }
+}
+
+/// An icon drawn with lines, as the content of a button: as high as a text.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Icon {
+    /// A circle with an arrow.
+    Refresh,
+    /// A magnifying glass.
+    Search,
+}
+impl Drawable&lt;Draw&gt; for Icon {
+    type Output = ();
+    fn draw_in(&amp;self, ui: &amp;mut Draw) {
+        let size = self.ui_size(ui);
+        let rect = ui.ui_alloc(size).rect;
+        // Toward the bottom of the screen.
+        let down = if ui.ui_y_up() { -1. } else { 1. };
+        let icon = *self;
+        ui.ui_paint(|_, ui, style| {
+            let (center, radius) = (rect.center(), rect.size.x.abs().min(rect.size.y.abs()) * 0.38);
+            let thickness = ui.ui_world(&amp;style.line) * 1.5;
+            let color = style.color.text;
+            let mut circle = [Vec2::ZERO; 20];
+            match icon {
+                Icon::Refresh =&gt; {
+                    // Most of a circle, and the head of its arrow at its end, along it.
+                    let (from, to) = (0.15, 0.95);
+                    for (i, point) in circle.iter_mut().enumerate() {
+                        *point = center + (from + (to - from) * i as float / 19.).turn().to_vec2(radius * 0.85);
+                    }
+                    ui.stroke_path(&amp;circle, false, thickness, 0., color);
+                    let end = circle[19];
+                    let (along, out) = ((to + 0.25).turn().to_vec2(radius * 0.5), to.turn().to_vec2(radius * 0.4));
+                    ui.fill_polygon(&amp;[end + along, end + out, end - out], color);
+                }
+                Icon::Search =&gt; {
+                    // The glass in the top left, the handle toward the bottom right.
+                    let glass = center + vec2(-1., -down) * radius * 0.25;
+                    for (i, point) in circle.iter_mut().enumerate() {
+                        *point = glass + (i as float / 20.).turn().to_vec2(radius * 0.6);
+                    }
+                    ui.stroke_path(&amp;circle, true, thickness, 0., color);
+                    let handle = vec2(1., down) * radius * 0.42;
+                    ui.stroke_path(&amp;[glass + handle, glass + handle * 2.4], false, thickness * 1.4, 0., color);
+                }
+            }
+        });
+    }
+}
+impl UiElement&lt;Draw&gt; for Icon {
+    fn ui_size(&amp;self, ui: &amp;mut Draw) -&gt; UiVec {
+        UiVec::splat(ui.ui_style().text.body)
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: file explorer&quot;.to_string());
+    let m = UiFloat::monitor_min;
+    let (files, start) = file_system();
+    let mut explorer = Explorer { dir: String::new(), entries: Ok(Vec::new()), chosen: None, preview: Preview::Nothing(String::new()) };
+    explorer.open(&amp;files, start.clone());
+    let mut history: UiHistory&lt;String&gt; = UiHistory::new();
+    // The path, as a text: kept while it is edited.
+    let mut address = String::new();
+    let (mut search, mut searching, mut focus_search) = (String::new(), false, false);
+    let mut sort: Option&lt;(usize, bool)&gt; = None;
+    // The places: where it started, the root of its disk, the downloads.
+    let root = UiPath::parts(&amp;start).into_iter().next();
+    let downloads = Native.download_dir().map(|dir| dir.to_string_lossy().replace(&#39;\\&#39;, &quot;/&quot;));
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        // Darker than the panels: they are apart.
+        ui.ui_root().with_color(Color::rgba(0.0005, 0.0006, 0.001, 1.)).draw();
+        // Changed after the frame: the entries are borrowed while they are drawn.
+        let mut go_to: Option&lt;String&gt; = None;
+        let mut chose: Option&lt;UiFileEntry&gt; = None;
+        let mut open: Option&lt;String&gt; = None;
+        let mut reveal: Option&lt;String&gt; = None;
+        // Back and forward with the mouse or the keyboard.
+        let moved = history.ui_navigate(&amp;mut *ui, &amp;explorer.dir);
+        let icon = UiVec::new(m(0.05), UiFloat::ZERO);
+
+        // The icons, then the path.
+        {
+            let mut top = ui.ui_bar(false);
+            if top.ui_set_next_size(icon).ui_add(UiButton::new(Icon::Refresh)).is_clicked() {
+                explorer.entries = files.read_dir(&amp;explorer.dir);
+            }
+            if top.ui_set_next_size(icon).ui_add(UiButton::new(Icon::Search)).is_clicked() {
+                searching = !searching;
+                focus_search = searching;
+                search.clear();
+            }
+            if searching {
+                top.ui_id(&quot;search&quot;);
+                if std::mem::take(&amp;mut focus_search) {
+                    let id = top.ui_next_id();
+                    top.ui_set_focus(Some(id));
+                }
+                top.ui_set_next_size(UiVec::new(m(0.3), UiFloat::ZERO));
+                let edited = UiTextInput::search().with_placeholder(&quot;Search in the folder&quot;).show(&amp;mut *top, &amp;mut search).value;
+                // Closed when it is left empty.
+                searching = edited.focused || !search.is_empty();
+            }
+            if let Some(dir) = UiPathBar::new().show(&amp;mut *top, &amp;explorer.dir, &amp;mut address).value {
+                match files.read_dir(&amp;dir) {
+                    Ok(_) =&gt; go_to = Some(dir),
+                    Err(error) =&gt; {
+                        top.ui_toast(ui_format!(&quot;Can&#39;t open {dir}: {error}&quot;));
+                    }
+                }
+            }
+        }
+
+        // The status bar, at the end.
+        let entries: &amp;[UiFileEntry] = explorer.entries.as_deref().unwrap_or_default();
+        {
+            let mut status = ui.ui_bar(true);
+            let folders = entries.iter().filter(|entry| entry.dir).count();
+            let size: u64 = entries.iter().map(|entry| entry.size).sum();
+            status.ui_add(UiText::caption(ui_format!(&quot;{folders} folders, {} files, {}&quot;, entries.len() - folders, UiBytes(size))));
+            if let Some(chosen) = &amp;explorer.chosen {
+                status.ui_at_end().ui_add(UiText::caption(ui_format!(&quot;{chosen}&quot;)));
+            }
+        }
+
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        // The places.
+        {
+            let mut places = columns.ui_panel(UiVec::new(m(0.2), UiFloat::ZERO), UiSeparatorAxis::Y);
+            places.ui_title(&quot;Places&quot;);
+            if places.ui_button(&quot;Start&quot;).is_clicked() {
+                go_to = Some(start.clone());
+            }
+            if let Some((name, path)) = &amp;root
+                &amp;&amp; places.ui_button(name.as_str()).is_clicked()
+            {
+                go_to = Some(path.clone());
+            }
+            if let Some(downloads) = &amp;downloads
+                &amp;&amp; places.ui_button(&quot;Downloads&quot;).is_clicked()
+            {
+                go_to = Some(downloads.clone());
+            }
+        }
+
+        // The files of the folder.
+        {
+            let mut list = columns.ui_panel(UiVec::new(m(0.75), UiFloat::ZERO), UiSeparatorAxis::Y);
+            if let Err(error) = &amp;explorer.entries {
+                list.ui_add(UiText::new(ui_format!(&quot;Can&#39;t read the folder: {error}&quot;)));
+            }
+            // Filtered by the search, sorted by the column chosen (the folders first, by name, at first).
+            let search = search.to_lowercase();
+            let mut rows: Vec&lt;&amp;UiFileEntry&gt; = entries.iter().filter(|entry| str::contains(&amp;entry.name.to_lowercase(), search.as_str())).collect();
+            match sort {
+                Some((column, ascending)) =&gt; {
+                    rows.sort_by(|a, b| match column {
+                        0 =&gt; a.name.to_lowercase().cmp(&amp;b.name.to_lowercase()),
+                        1 =&gt; a.size.cmp(&amp;b.size),
+                        _ =&gt; kind(a).cmp(&amp;kind(b)),
+                    });
+                    if !ascending {
+                        rows.reverse();
+                    }
+                }
+                None =&gt; rows.sort_by(|a, b| b.dir.cmp(&amp;a.dir).then_with(|| a.name.to_lowercase().cmp(&amp;b.name.to_lowercase()))),
+            }
+            let selected = rows.iter().position(|entry| Some(&amp;entry.name) == explorer.chosen.as_ref());
+            let table = UiTable::new(&amp;[&quot;Name&quot;, &quot;Size&quot;, &quot;Kind&quot;], rows.len()).with_selected(selected).with_widths(&amp;[0.55, 0.2, 0.25]);
+            let output = table.show(&amp;mut *list, |ui, row, column| {
+                let entry = rows[row];
+                match column {
+                    0 if entry.dir =&gt; ui.ui_text(ui_format!(&quot;{}/&quot;, entry.name)),
+                    0 =&gt; ui.ui_text(entry.name.as_str()),
+                    1 if entry.dir =&gt; ui.ui_text(&quot;&quot;),
+                    1 =&gt; ui.ui_text(UiBytes(entry.size)),
+                    _ =&gt; ui.ui_text(kind(entry)),
+                };
+            });
+            sort = output.value.sort;
+            if let Some(row) = output.value.opened {
+                match rows[row].dir {
+                    true =&gt; go_to = Some(explorer.path(&amp;rows[row].name)),
+                    false =&gt; open = Some(explorer.path(&amp;rows[row].name)),
+                }
+            } else if let Some(row) = output.value.clicked {
+                chose = Some(rows[row].clone());
+            }
+        }
+
+        // The preview.
+        {
+            let mut preview = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            match explorer.chosen.clone() {
+                Some(name) =&gt; {
+                    let path = explorer.path(&amp;name);
+                    let title = preview.ui_button(name.as_str());
+                    match preview.ui_context_menu(&amp;title.value, ACTIONS).map(|item| item.label) {
+                        Some(&quot;Open&quot;) =&gt; open = Some(path.clone()),
+                        Some(&quot;Show in its folder&quot;) =&gt; reveal = Some(path.clone()),
+                        Some(&quot;Copy the path&quot;) =&gt; {
+                            preview.ui_set_clipboard(path.clone());
+                            preview.ui_toast(&quot;Path copied&quot;);
+                        }
+                        Some(&quot;Copy the name&quot;) =&gt; {
+                            preview.ui_set_clipboard(name.clone());
+                            preview.ui_toast(&quot;Name copied&quot;);
+                        }
+                        Some(_) =&gt; explorer.chosen = None,
+                        None =&gt; {}
+                    }
+                    match &amp;mut explorer.preview {
+                        Preview::Text(text, code) =&gt; {
+                            let input = if *code { UiTextInput::code(30) } else { UiTextInput::multiline(30) };
+                            preview.ui_set_next_size(UiVec::ZERO);
+                            input.with_read_only(true).show(&amp;mut *preview, text);
+                        }
+                        Preview::Image(texture) =&gt; {
+                            preview.ui_add(UiText::caption(ui_format!(&quot;{} x {} pixels&quot;, texture.size().x, texture.size().y)));
+                            preview.ui_add(UiImage::new(&amp;*texture, UiVec::ZERO).with_aspect(texture.size().to_float()));
+                        }
+                        Preview::Nothing(why) =&gt; {
+                            preview.ui_add(UiText::caption(why.as_str()));
+                        }
+                    }
+                }
+                None =&gt; {
+                    preview.ui_title(&quot;Preview&quot;);
+                    preview.ui_add(UiText::caption(&quot;Click a file to preview it.&quot;));
+                    preview.ui_add(UiText::caption(&quot;Double click it to open it.&quot;));
+                }
+            }
+        }
+        drop(columns);
+
+        if let Some(dir) = moved {
+            explorer.open(&amp;files, dir);
+        } else if let Some(dir) = go_to {
+            if dir != explorer.dir {
+                history.visit(explorer.dir.clone());
+            }
+            explorer.open(&amp;files, dir);
+        } else if let Some(entry) = chose {
+            match entry.dir {
+                true =&gt; explorer.chosen = Some(entry.name),
+                false =&gt; explorer.choose(&amp;files, &amp;entry),
+            }
+        }
+        // With the app of the platform for it: an image in the image viewer, a text in the text editor...
+        if let Some(path) = open
+            &amp;&amp; let Err(error) = Native.open(&amp;path)
+        {
+            ui.ui_toast(ui_format!(&quot;Can&#39;t open {path}: {error}&quot;));
+        }
+        if let Some(path) = reveal
+            &amp;&amp; let Err(error) = Native.reveal(&amp;path)
+        {
+            ui.ui_toast(ui_format!(&quot;Can&#39;t show {path}: {error}&quot;));
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="file_explorer" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>

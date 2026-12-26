@@ -1,0 +1,6 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "from the disk: \"Hello from an embedded file!\"\n[memory] examples/embedded/hello.txt  \"Hello from an embedded file!\"\n[memory] greeting.txt                 \"Hello from an embedded file!\"\n[memory] assets/hello.txt             \"Hello from an embedded file!\"\n[memory] assets/data/numbers.txt      \"1 2 3 4 5\"\nborrowed from the binary: true",
+  "seconds": 0.0757355
+}

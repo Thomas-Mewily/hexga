@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>color_grade · hexga_engine · Hexga</title>
+<meta name="description" content="ColorGrade: the brightness, the contrast, the gamma, sepia and the temperature of a scene.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="color_grade · hexga_engine · Hexga">
+<meta property="og:description" content="ColorGrade: the brightness, the contrast, the gamma, sepia and the temperature of a scene.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_engine/examples/color_grade/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_engine/examples/color_grade/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_engine/examples/color_grade/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_engine/examples/color_grade/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_engine/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=f5bf1f83">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_engine</a><span>/</span><select id="example-select" aria-label="Example"><option value="cursor">cursor</option><option value="custom_cursor">custom_cursor</option><option value="debug_menu">debug_menu</option><option value="event_handler">event_handler</option><option value="gamepad">gamepad</option><option value="next_event">next_event</option><option value="single_main">single_main</option><option value="single_main_param">single_main_param</option><option value="touch_mouse_position_to_world">touch_mouse_position_to_world</option><option value="color_mix">color_mix</option><option value="color_mix_button">color_mix_button</option><option value="color_mix_day_night">color_mix_day_night</option><option value="color_stack">color_stack</option><option value="draw_state">draw_state</option><option value="matrix_stack">matrix_stack</option><option value="image_viewer">image_viewer</option><option value="native">native</option><option value="crab_mark">crab_mark</option><option value="crab_mark_draw_not_locked">crab_mark_draw_not_locked</option><option value="paint">paint</option><option value="rectangle_3d">rectangle_3d</option><option value="render_state">render_state</option><option value="retain_geometry">retain_geometry</option><option value="shapes">shapes</option><option value="split_screen">split_screen</option><option value="texture">texture</option><option value="textured_circle">textured_circle</option><option value="bloom">bloom</option><option value="blur">blur</option><option value="chromatic_aberration">chromatic_aberration</option><option value="color_grade" selected>color_grade</option><option value="dither">dither</option><option value="edge_detect">edge_detect</option><option value="effect_stack">effect_stack</option><option value="film_grain">film_grain</option><option value="frosted_glass">frosted_glass</option><option value="glow">glow</option><option value="gradient_map">gradient_map</option><option value="halftone">halftone</option><option value="hologram">hologram</option><option value="holographic">holographic</option><option value="light_rays">light_rays</option><option value="normal_map">normal_map</option><option value="posterize">posterize</option><option value="rust_wgsl">rust_wgsl</option><option value="shader">shader</option><option value="shader_effects">shader_effects</option><option value="shader_line">shader_line</option><option value="shader_warp">shader_warp</option><option value="shockwave">shockwave</option><option value="teleport_transition">teleport_transition</option><option value="teleport_transition_stack">teleport_transition_stack</option><option value="toon">toon</option><option value="voronoi">voronoi</option><option value="wireframe">wireframe</option><option value="wobble">wobble</option><option value="coverage_dither">coverage_dither</option><option value="glass">glass</option><option value="hollow">hollow</option><option value="iridescence">iridescence</option><option value="rainbow">rainbow</option><option value="shader_clip">shader_clip</option><option value="shader_lab">shader_lab</option><option value="stars">stars</option><option value="transition_lab">transition_lab</option><option value="vignette">vignette</option><option value="waveforms">waveforms</option><option value="font_file">font_file</option><option value="font_size">font_size</option><option value="pixel_font">pixel_font</option><option value="sdf_font">sdf_font</option><option value="texture_font">texture_font</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_engine/examples/shader_effect/color_grade.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="chromatic_aberration" aria-label="Go to the previous example: chromatic_aberration"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: chromatic_aberration</span></button><button class="button reveal nav-example" id="next-example" data-example="dither" aria-label="Go to the next example: dither"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: dither</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>[<code>ColorGrade</code>]: the brightness, the contrast, the gamma, sepia and the temperature of a scene.</p>
+<p>The scene is drawn once on a [<code>RenderTarget</code>], then its texture six times. From the top left: as it is, the brightness, the
+contrast, the gamma, sepia, and the temperature (from cold to warm), each one going back and forth.</p>
+<p>Run with <code>cargo run -p hexga_engine --example color_grade</code>.</p>
+</div><div class="command"><code>cargo run -p hexga_engine --example color_grade</code><button class="button small" data-copy="cargo run -p hexga_engine --example color_grade">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_engine/examples/shader_effect/color_grade.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! [`ColorGrade`]: the brightness, the contrast, the gamma, sepia and the temperature of a scene.
+//!
+//! The scene is drawn once on a [`RenderTarget`], then its texture six times. From the top left: as it is, the brightness, the
+//! contrast, the gamma, sepia, and the temperature (from cold to warm), each one going back and forth.
+//!
+//! Run with `cargo run -p hexga_engine --example color_grade`.
+use hexga_engine::prelude::*;
+
+fn draw_scene(rock: &amp;Texture, guard: &amp;Texture, time: float) {
+    let world = Rect2::ASPECT_16_9;
+    let _focus = Draw.focus(world);
+    world.with_texture(rock).draw();
+    for i in 0..12 {
+        let turn = i as float / 12.;
+        let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
+        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
+    }
+    // A gray scale, from black to white.
+    for i in 0..8 {
+        let gray = (i as float / 7.).powi(2);
+        rect2(4. + i as float, 0.3, 1., 0.8).with_color(Color::rgb(gray, gray, gray)).draw();
+    }
+    let size = guard.size().to_float();
+    (Rect2::new_centered(vec2(8., 4.8), vec2(3.5 * size.x / size.y, 3.5))).with_texture(guard).draw();
+}
+
+#[hexga_engine::main]
+async fn main() {
+    wasm_embbed_dir!(&quot;asset&quot;, &quot;experimental/hexga_engine/asset&quot;);
+    let rock = Texture::load(&quot;experimental/hexga_engine/asset/rock&quot;).expect(&quot;failed to read the rock&quot;);
+    let guard = Texture::load(&quot;experimental/hexga_engine/asset/guard&quot;).expect(&quot;failed to read the guard&quot;);
+    let scene = RenderTarget::new(vec2i(960, 540));
+    CurrentWindow.set_title(&quot;Color grade: as it is, brightness, contrast | gamma, sepia, temperature&quot;.to_string());
+
+    loop {
+        AppLoop.next_frame().await;
+        let time = TimeOf::&lt;f64&gt;::since_launch().secs() as float;
+        Draw.with_render_target(scene.clone_handle(), |pen| {
+            pen.clear_target(Color::BLACK);
+            draw_scene(&amp;rock, &amp;guard, time);
+        });
+
+        let wave = (time * 0.8).sin();
+        let grades = [
+            ColorGrade::default(),
+            ColorGrade { brightness: 0.3 * wave, ..___() },
+            ColorGrade { contrast: 1. + 0.8 * wave, ..___() },
+            ColorGrade { gamma: float::powf(2., wave), ..___() },
+            ColorGrade { sepia: 0.5 + 0.5 * wave, ..___() },
+            ColorGrade { temperature: wave, ..___() },
+        ];
+
+        let mut panels = Vec::new();
+        for row in Draw.viewport().split_y(2.) {
+            panels.extend(row.split_x(3.));
+        }
+        for (viewport, grade) in panels.into_iter().zip(grades) {
+            let focused = Draw.focus_in(viewport, Rect2::ASPECT_16_9);
+            focused.got.with_color(Color::rgb(0.02, 0.02, 0.03)).draw();
+            let quad = focused.expected.expand(-0.15).with_texture(Texture::from(&amp;scene));
+            let _effect = Draw.scope_shader(grade);
+            quad.draw();
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+
+fn draw_scene(rock: &amp;Texture, guard: &amp;Texture, time: float) {
+    let world = Rect2::ASPECT_16_9;
+    let _focus = Draw.focus(world);
+    world.with_texture(rock).draw();
+    for i in 0..12 {
+        let turn = i as float / 12.;
+        let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
+        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
+    }
+    // A gray scale, from black to white.
+    for i in 0..8 {
+        let gray = (i as float / 7.).powi(2);
+        rect2(4. + i as float, 0.3, 1., 0.8).with_color(Color::rgb(gray, gray, gray)).draw();
+    }
+    let size = guard.size().to_float();
+    (Rect2::new_centered(vec2(8., 4.8), vec2(3.5 * size.x / size.y, 3.5))).with_texture(guard).draw();
+}
+
+#[hexga_engine::main]
+async fn main() {
+    wasm_embbed_dir!(&quot;asset&quot;, &quot;experimental/hexga_engine/asset&quot;);
+    let rock = Texture::load(&quot;experimental/hexga_engine/asset/rock&quot;).expect(&quot;failed to read the rock&quot;);
+    let guard = Texture::load(&quot;experimental/hexga_engine/asset/guard&quot;).expect(&quot;failed to read the guard&quot;);
+    let scene = RenderTarget::new(vec2i(960, 540));
+    CurrentWindow.set_title(&quot;Color grade: as it is, brightness, contrast | gamma, sepia, temperature&quot;.to_string());
+
+    loop {
+        AppLoop.next_frame().await;
+        let time = TimeOf::&lt;f64&gt;::since_launch().secs() as float;
+        Draw.with_render_target(scene.clone_handle(), |pen| {
+            pen.clear_target(Color::BLACK);
+            draw_scene(&amp;rock, &amp;guard, time);
+        });
+
+        let wave = (time * 0.8).sin();
+        let grades = [
+            ColorGrade::default(),
+            ColorGrade { brightness: 0.3 * wave, ..___() },
+            ColorGrade { contrast: 1. + 0.8 * wave, ..___() },
+            ColorGrade { gamma: float::powf(2., wave), ..___() },
+            ColorGrade { sepia: 0.5 + 0.5 * wave, ..___() },
+            ColorGrade { temperature: wave, ..___() },
+        ];
+
+        let mut panels = Vec::new();
+        for row in Draw.viewport().split_y(2.) {
+            panels.extend(row.split_x(3.));
+        }
+        for (viewport, grade) in panels.into_iter().zip(grades) {
+            let focused = Draw.focus_in(viewport, Rect2::ASPECT_16_9);
+            focused.got.with_color(Color::rgb(0.02, 0.02, 0.03)).draw();
+            let quad = focused.expected.expand(-0.15).with_texture(Texture::from(&amp;scene));
+            let _effect = Draw.scope_shader(grade);
+            quad.draw();
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="color_grade" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=f5bf1f83"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=f5bf1f83"></script>
+</body>
+</html>
