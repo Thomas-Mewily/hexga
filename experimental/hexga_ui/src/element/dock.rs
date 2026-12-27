@@ -306,6 +306,8 @@ struct UiDockFrame {
     target: Option<UiDockTarget>,
     /// In a window: the menu of a tab docks it back (in the docked leaf `home`), instead of detaching it.
     in_window: bool,
+    /// There is no docked part: see [`UiDock::show_windows`].
+    floating: bool,
     home: usize,
     action: Option<UiDockAction>,
 }
@@ -313,6 +315,8 @@ struct UiDockFrame {
 /// The menu of a tab of the dock (a click with the other button), and the one of a tab in a window.
 const DOCKED: &[UiMenuItem] = &[UiMenuItem::new("Detach"), UiMenuItem::new("Split right"), UiMenuItem::new("Split down")];
 const DETACHED: &[UiMenuItem] = &[UiMenuItem::new("Dock"), UiMenuItem::new("Split right"), UiMenuItem::new("Split down")];
+/// The one of a tab when there are only windows ([`UiDock::show_windows`]).
+const FLOATING: &[UiMenuItem] = &[UiMenuItem::new("Detach"), UiMenuItem::new("Split right"), UiMenuItem::new("Split down"), UiMenuItem::new("Close")];
 
 impl<T: UiFormat + Hash> UiDockNode<T> {
     /// Draws it in `alloc`: `content` draws the shown tab of each leaf.
@@ -384,9 +388,10 @@ impl<T: UiFormat + Hash> UiDockNode<T> {
 
                     // Detached (or docked back) by a double click, or by its menu.
                     let split = |side| UiDockAction::Move { tab: flat, from: (leaf, index), leaf, place: UiDockPlace::Side(side) };
-                    let away = if frame.in_window {
-                        // Back in the docked leaf it came from.
-                        UiDockAction::Move { tab: flat, from: (leaf, index), leaf: home, place: UiDockPlace::Tab(usize::MAX) }
+                    // Back in the docked leaf it came from.
+                    let dock = UiDockAction::Move { tab: flat, from: (leaf, index), leaf: home, place: UiDockPlace::Tab(usize::MAX) };
+                    let away = if frame.in_window && !frame.floating {
+                        dock
                     } else {
                         let at = bar.ui_input().cursor.unwrap_or_default();
                         UiDockAction::Detach { tab: flat, at, size: rect.size, home }
@@ -394,7 +399,13 @@ impl<T: UiFormat + Hash> UiDockNode<T> {
                     if interaction.double_clicked {
                         frame.action = Some(away);
                     }
-                    match bar.ui_context_menu(&interaction, if frame.in_window { DETACHED } else { DOCKED }).map(|item| item.label) {
+                    let menu = match (frame.in_window, frame.floating) {
+                        (true, true) => FLOATING,
+                        (true, false) => DETACHED,
+                        _ => DOCKED,
+                    };
+                    match bar.ui_context_menu(&interaction, menu).map(|item| item.label) {
+                        Some("Close") => frame.action = Some(dock),
                         Some("Split right") => frame.action = Some(split(UiSide::Right)),
                         Some("Split down") => frame.action = Some(split(UiSide::Bottom)),
                         Some(_) => frame.action = Some(away),
@@ -581,20 +592,42 @@ impl<T: PartialEq> Remove<&T> for UiDock<T> {
 impl<T: UiFormat + Hash> UiDock<T> {
     /// Draws its docked tabs in the next space of this size, then its windows over the rest: draw it after the rest. `content`
     /// draws the shown tab of each leaf. See [`UiDrawer::ui_dock`].
-    pub fn show<D: UiDrawer>(&mut self, ui: &mut D, size: UiVec, mut content: impl FnMut(&mut D, &mut T)) {
+    pub fn show<D: UiDrawer>(&mut self, ui: &mut D, size: UiVec, content: impl FnMut(&mut D, &mut T)) {
         let alloc = ui.ui_alloc(size);
+        self.show_in(ui, Some(&alloc), alloc.id, content);
+    }
+
+    /// Only draws its windows ([`Self::windows`]), over the rest: there is no docked part. For windows that are split, and merged by
+    /// dragging the title of a tab to another one.
+    ///
+    /// Gives the tabs closed in this frame, with the button of their window or their menu: they aren't in the dock anymore. The
+    /// docked ones ([`Self::root`]) count as closed.
+    pub fn show_windows<D: UiDrawer>(&mut self, ui: &mut D, content: impl FnMut(&mut D, &mut T)) -> Vec<T> {
+        let id = ui.ui_next_id();
+        self.show_in(ui, None, id, content);
+        let mut closed = Vec::new();
+        std::mem::take(&mut self.root).move_into(&mut closed);
+        closed
+    }
+
+    /// `docked`: where its docked tabs are drawn, if they are.
+    fn show_in<D: UiDrawer>(&mut self, ui: &mut D, docked: Option<&UiAlloc>, dock_id: UiID, mut content: impl FnMut(&mut D, &mut T)) {
         let style = ui.ui_style();
         let drag = ui.with_ui(|ui| ui.memory.drag).filter(|drag| drag.moved);
         let y_up = ui.ui_current().y_up;
-        let mut frame = UiDockFrame { id: alloc.id, leaf: 0, tab: 0, drag, source: None, target: None, in_window: false, home: 0, action: None };
-        self.root.show(ui, &alloc, &mut frame, &mut content);
+        let mut frame = UiDockFrame { id: dock_id, leaf: 0, tab: 0, drag, source: None, target: None, in_window: false, floating: docked.is_none(), home: 0, action: None };
+        match docked {
+            Some(alloc) => self.root.show(ui, alloc, &mut frame, &mut content),
+            None => (frame.leaf, frame.tab) = (self.root.leaves(), self.root.len()),
+        }
+        let whole = docked.map_or_else(|| ui.ui_root().size, |alloc| alloc.rect.size);
 
         // The windows.
         frame.in_window = true;
         let docked = frame.leaf;
         let title_height = ui.ui_world(&style.window.title);
         for (index, window) in self.windows.iter_mut().enumerate() {
-            let hint = (alloc.id, window.id);
+            let hint = (dock_id, window.id);
             let id = ui.ui_id(hint).ui_next_id();
             // Its title bar under the cursor, but all of it on the screen if it fits: from its center, in pixels from the center of
             // the viewport.
@@ -619,7 +652,7 @@ impl<T: UiFormat + Hash> UiDock<T> {
             };
             frame.home = Ord::min(window.home, docked.saturating_sub(1));
             let mut open = true;
-            let shown = UiWindow::new(UiText::title(title)).with_size(window.size).with_mode(self.mode).with_minimizable(true).with_maximizable(true);
+            let shown = UiWindow::new(UiText::title(title)).with_size(window.size).with_mode(self.mode).with_minimizable(true).with_maximizable(true).with_switchable(true);
             match ui.ui_id(hint).ui_window(&shown, &mut open) {
                 Some(mut scope) => {
                     // Over the leaves under it.
@@ -684,7 +717,7 @@ impl<T: UiFormat + Hash> UiDock<T> {
         if let Some(action) = frame.action {
             let action = match action {
                 // In a window as big as its leaf, but not as the whole dock.
-                UiDockAction::Detach { tab, at, size, home } => UiDockAction::Detach { tab, at, size: size.min(alloc.rect.size * 0.6) + vec2(0., title_height), home },
+                UiDockAction::Detach { tab, at, size, home } => UiDockAction::Detach { tab, at, size: size.min(whole * 0.6) + vec2(0., title_height), home },
                 action => action,
             };
             self.apply(action);
@@ -747,6 +780,19 @@ mod tests {
         assert_eq!(leaves(&dock.root), [vec![1], vec![2, 3, 0]]);
         let UiDockNode::Split { nodes, .. } = &dock.root else { panic!("the root is still split") };
         assert_eq!(nodes[1], UiDockNode::Tabs { tabs: vec![2, 3, 0], active: 1 });
+    }
+
+    #[test]
+    fn without_a_docked_part_a_closed_tab_leaves_the_dock() {
+        let mut dock = UiDock::default();
+        let node = UiDockNode::split_y(0.5, UiDockNode::tab(0), UiDockNode::tabs([1, 2]));
+        dock.windows.push(UiDockWindow { id: 0, node, size: UiVec::ZERO, home: 0, at: None });
+        // The leaf of index 0 is the docked one, always there: "Close" moves the tab in it.
+        dock.apply(UiDockAction::Move { tab: 1, from: (2, 0), leaf: 0, place: UiDockPlace::Tab(usize::MAX) });
+        assert_eq!((leaves(&dock.root), leaves(&dock.windows[0].node)), (vec![vec![1]], vec![vec![0], vec![2]]));
+        dock.apply(UiDockAction::Close { window: 0 });
+        assert!(dock.windows.is_empty());
+        assert_eq!(leaves(&dock.root), [vec![1, 0, 2]]);
     }
 
     #[test]

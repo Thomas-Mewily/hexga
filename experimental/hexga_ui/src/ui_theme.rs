@@ -132,7 +132,8 @@ pub trait UiTheme<D: UiDrawer> {
         }
     }
     /// A button at the end of the title bar of a window, before the one that closes it: a line at the bottom to minimize it, a square
-    /// to maximize it, two squares to restore it. `y_up`: `y` goes up in `rect`.
+    /// to maximize it, two squares to restore it, an arrow out of a square to show it in its own window, and into it to put it
+    /// back. `y_up`: `y` goes up in `rect`.
     fn window_button(&self, ui: &mut D, style: &UiStyle, look: &UiLook, button: UiWindowButton, rect: Rect2, y_up: bool) {
         let fade = look.fade(style.fade_in);
         let hover = if look.active { 1. } else { look.hover };
@@ -152,6 +153,13 @@ pub trait UiTheme<D: UiDrawer> {
                 ui.stroke_path(&[at(-1.1, -0.5), at(0.5, -0.5), at(0.5, 1.1), at(-1.1, 1.1)], true, thickness, 0., color);
                 // The one behind: what the first one doesn't hide.
                 ui.stroke_path(&[at(-0.5, -1.1), at(1.1, -1.1), at(1.1, 0.5)], false, thickness, 0., color);
+            }
+            UiWindowButton::Native | UiWindowButton::Ui => {
+                // The square, open where the arrow goes.
+                ui.stroke_path(&[at(-0.2, -0.8), at(-1.1, -0.8), at(-1.1, 1.1), at(0.8, 1.1), at(0.8, 0.2)], false, thickness, 0., color);
+                let (from, tip, back) = if button == UiWindowButton::Native { ((-0.2, 0.2), (1.2, -1.2), -0.8) } else { ((1.2, -1.2), (-0.3, 0.3), 0.8) };
+                ui.stroke_path(&[at(from.0, from.1), at(tip.0, tip.1)], false, thickness, 0., color);
+                ui.stroke_path(&[at(tip.0 + back, tip.1), at(tip.0, tip.1), at(tip.0, tip.1 - back)], false, thickness, 0., color);
             }
         }
     }

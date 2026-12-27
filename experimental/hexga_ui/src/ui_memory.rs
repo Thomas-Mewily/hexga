@@ -1192,6 +1192,8 @@ impl UiMemory {
             AppEventAction::Clipboard(clipboard) if self.focus_keyboard => {
                 match clipboard {
                     ClipboardEvent::Paste(text) => self.pointer.keys.push(UiKeyPress::text(text.as_str())),
+                    // Not a text.
+                    ClipboardEvent::PasteImage(_) => return false,
                     ClipboardEvent::Copy => self.pointer.copy = true,
                     ClipboardEvent::Cut => self.pointer.cut = true,
                 }

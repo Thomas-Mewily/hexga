@@ -281,9 +281,14 @@ fn rotated(vector: Vec2, angle: Angle) -> Vec2 {
 /// See [`UiDrawer::ui_viewport`].
 pub(crate) fn viewport<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, camera: &mut UiCamera) -> UiScope<'a, D> {
     let alloc = ui.ui_alloc(size);
+    viewport_in(ui, &alloc, camera).1
+}
+
+/// The same in `alloc`, with what the view did with the input.
+pub(crate) fn viewport_in<'a, D: UiDrawer>(ui: &'a mut D, alloc: &UiAlloc, camera: &mut UiCamera) -> (UiInteraction, UiScope<'a, D>) {
     let (id, rect) = (alloc.id, alloc.rect);
     let y_up = ui.ui_current().y_up;
-    let interaction = ui.ui_interact(&alloc, UiSense { zoom: true, ..UiSense::COVER.with_pan(UiFingerAxes::Both) });
+    let interaction = ui.ui_interact(alloc, UiSense { zoom: true, ..UiSense::COVER.with_pan(UiFingerAxes::Both) });
     ui.ui_cursor_drag(&interaction);
     let input = ui.ui_input();
     let to_world = |ui: &D, pixel: Vec2| ui.ui_pixel_to_world(pixel);
@@ -330,7 +335,8 @@ pub(crate) fn viewport<'a, D: UiDrawer>(ui: &'a mut D, size: UiVec, camera: &mut
     ui.push_matrix(matrix);
     let inner = Rect2::new(camera.pos - rect.size / camera.zoom / 2., rect.size / camera.zoom);
     let container = UiContainer::new(id.child_hint(UiID::hash_hint("world")), inner, UiAxis::Y, y_up, alloc.clip);
-    ui.ui_push_container(container).with_on_end(|ui: &mut D| {
+    let scope = ui.ui_push_container(container).with_on_end(|ui: &mut D| {
         ui.pop_matrix();
-    })
+    });
+    (interaction, scope)
 }

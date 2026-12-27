@@ -5,7 +5,8 @@ use super::*;
 /// first). Its edges and its corners are dragged to resize it.
 ///
 /// It can have a button to minimize it (only its title bar is shown), and one to maximize it (as big as the viewport): each one
-/// becomes a button to restore it.
+/// becomes a button to restore it. Another one shows it in its own window of the platform, then back in the one of the app
+/// ([`Self::switchable`]).
 ///
 /// Draw it after the rest: it is on top, and the clicks on it don't go through it.
 ///
@@ -33,6 +34,10 @@ pub struct UiWindow<C = UiText> {
     /// It has a button to take the whole viewport, then to restore it. A double click on its title bar does it too. Drawn by the
     /// ui only: a native window has one if it is [`Self::resizable`].
     pub maximizable: bool,
+    /// It has a button to switch between the two [`UiWindowMode`]s, when the drawer can open a native window. The mode chosen is
+    /// kept in [`UiMemory::windows`], and replaces [`Self::mode`].
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub switchable: bool,
     /// It can be moved outside of the screen. `false`: its center stays on the screen.
     pub outside_screen: bool,
     /// How it is ordered with the other windows, in [`UiWindowMode::Native`]. See [`Windowable::set_level`].
@@ -59,7 +64,7 @@ pub enum UiWindowMode {
     Native,
 }
 
-/// If a [`UiWindow`] is minimized or maximized, kept in [`UiMemory::windows`].
+/// If a [`UiWindow`] is minimized or maximized, and the mode chosen with its button, kept in [`UiMemory::windows`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(default))]
 pub struct UiWindowState {
@@ -67,6 +72,8 @@ pub struct UiWindowState {
     pub minimized: bool,
     /// As big as the viewport. Minimized too: it is maximized again once it is restored.
     pub maximized: bool,
+    /// The mode chosen with its button ([`UiWindow::switchable`]): `None` for the one of the window.
+    pub mode: Option<UiWindowMode>,
 }
 
 /// A button of the title bar of a [`UiWindow`], beside the one that closes it: what [`UiTheme::window_button`] draws.
@@ -77,6 +84,10 @@ pub enum UiWindowButton {
     Maximize,
     /// Back to its size.
     Restore,
+    /// In its own window of the platform.
+    Native,
+    /// Back in the window of the app: drawn in the native window.
+    Ui,
 }
 
 /// The edges that a handle of a window moves, from `-1` (left, top) to `1` (right, bottom). The corners are last: they are over
@@ -112,6 +123,7 @@ impl<C> UiWindow<C> {
             resizable: true,
             minimizable: false,
             maximizable: false,
+            switchable: false,
             outside_screen: true,
             level: WindowLevel::Normal,
             mode: UiWindowMode::Ui,
@@ -141,6 +153,11 @@ impl<C> UiWindow<C> {
     pub fn with_maximizable(self, maximizable: bool) -> Self {
         Self { maximizable, ..self }
     }
+    /// It has a button to show it in its own window of the platform, then back in the window of the app. Only when the drawer can
+    /// open a native window (see [`UiDrawer::ui_can_open_native_window`]).
+    pub fn with_switchable(self, switchable: bool) -> Self {
+        Self { switchable, ..self }
+    }
     /// It can be moved outside of the screen. `false`: its center stays on the screen.
     pub fn with_outside_screen(self, outside_screen: bool) -> Self {
         Self { outside_screen, ..self }
@@ -152,9 +169,13 @@ impl<C> UiWindow<C> {
         Self { axis, ..self }
     }
 
-    /// The mode it is shown in by `ui`: [`UiWindowMode::Native`] only if `ui` can open a native window.
+    /// The mode it is shown in by `ui`, before the user changes it with its button ([`Self::switchable`]): [`UiWindowMode::Native`]
+    /// only if `ui` can open a native window.
     pub fn shown_mode<D: UiDrawer>(&self, ui: &D) -> UiWindowMode {
-        match self.mode {
+        Self::possible_mode(self.mode, ui)
+    }
+    fn possible_mode<D: UiDrawer>(mode: UiWindowMode, ui: &D) -> UiWindowMode {
+        match mode {
             UiWindowMode::Native if ui.ui_can_open_native_window() => UiWindowMode::Native,
             _ => UiWindowMode::Ui,
         }
@@ -187,13 +208,14 @@ impl<C> UiWindow<C> {
         let title_id = id.child_hint(UiID::hash_hint("title"));
         let handle_id = |index: usize| id.child_hint(UiID::hash_hint(&("resize", index)));
         let title_pixels = ui.ui_world(&style.window.title) * pixel_per_unit.y.abs();
-        let buttons = self.closable as usize + self.minimizable as usize + self.maximizable as usize;
-        let mode = self.shown_mode(ui);
+        let switchable = self.switchable && ui.ui_can_open_native_window();
+        let buttons = self.closable as usize + self.minimizable as usize + self.maximizable as usize + switchable as usize;
+        let mut state = ui.with_ui(|ui| ui.memory.windows.get(&id).copied()).unwrap_or_default();
+        let mode = Self::possible_mode(state.mode.filter(|_| switchable).unwrap_or(self.mode), ui);
         // A native window is minimized and maximized by the platform.
-        let mut state = match mode {
-            UiWindowMode::Ui => ui.with_ui(|ui| ui.memory.windows.get(&id).copied()).unwrap_or_default(),
-            UiWindowMode::Native => UiWindowState::default(),
-        };
+        if mode == UiWindowMode::Native {
+            state = UiWindowState { mode: state.mode, ..UiWindowState::default() };
+        }
         let kept = state;
         let center = viewport.pos + viewport.size / 2.;
         let (input, active) = (ui.ui_input(), ui.ui_active());
@@ -215,7 +237,7 @@ impl<C> UiWindow<C> {
             ui.with_ui(|ui| ui.memory.positions.insert(id, offset));
         }
         // The same for its handles.
-        let resizable = self.resizable && mode == UiWindowMode::Ui && state == UiWindowState::default();
+        let resizable = self.resizable && mode == UiWindowMode::Ui && !state.minimized && !state.maximized;
         let handle = active.and_then(|active| (0..HANDLES.len()).find(|index| handle_id(*index) == active));
         if resizable
             && let Some(handle) = handle
@@ -331,13 +353,20 @@ impl<C> UiWindow<C> {
                 window.ui_id("maximize").ui_place_next(place(index));
                 index += 1;
                 if window_button(&mut *window, if restore { UiWindowButton::Restore } else { UiWindowButton::Maximize }) {
-                    state = UiWindowState { minimized: false, maximized: !restore };
+                    state = UiWindowState { minimized: false, maximized: !restore, ..state };
                 }
             }
             if self.minimizable {
                 window.ui_id("minimize").ui_place_next(place(index));
+                index += 1;
                 if window_button(&mut *window, if state.minimized { UiWindowButton::Restore } else { UiWindowButton::Minimize }) {
                     state.minimized = !state.minimized;
+                }
+            }
+            if switchable {
+                window.ui_id("native").ui_place_next(place(index));
+                if window_button(&mut *window, UiWindowButton::Native) {
+                    state = UiWindowState { mode: Some(UiWindowMode::Native), ..UiWindowState::default() };
                 }
             }
         }

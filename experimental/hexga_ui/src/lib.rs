@@ -81,7 +81,7 @@ pub mod prelude {
     pub use hexga_draw::ui::prelude::*;
     pub use super::traits::*;
     pub use super::{
-        UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFlatTheme, UiFloat, UiID, UiImage, UiSlice, UiSlices, UiThemeShape, UiInteraction, UiList, UiListed, UiLook,
+        UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFlatTheme, UiFloat, UiID, UiImage, UiSlice, UiSlices, UiThemeShape, UiInteraction, UiLightbox, UiList, UiListed, UiLook,
         UiMargin, UiOutput, UiPalette, UiProgressBar, UiProgressShape, UiRadio, UiRect, UiScope, UiStyleScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense,
         UiSeparator, UiSeparatorAxis, UiState, UiStyle, UiStrID, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind,
         UiTextSpan, UiToggled, UiToggleLook, UiVec, UiVecOf, UiWindow, UiWindowButton, UiWindowMode, UiWindowState, UiWriter,

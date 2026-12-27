@@ -13,6 +13,9 @@ pub use text::*;
 mod image;
 pub use image::*;
 
+mod lightbox;
+pub use lightbox::*;
+
 mod nine_slice;
 pub use nine_slice::*;
 
