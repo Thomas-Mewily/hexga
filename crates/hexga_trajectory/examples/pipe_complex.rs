@@ -87,12 +87,11 @@ struct Down<P>(DrawAlong<P>);
 impl<P: ITrajectory<float, 2>> DrawShape for Down<P> {
     fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, drawer: &mut D) {
         let color = drawer.mixed_color();
-        let vertices: Vec<Vertex> = self.0.triangles_in(drawer).flatten().map(|point| {
+        let triangles = self.0.triangles_in(drawer).map(|triangle| triangle.map_into(|point| {
             let uv = UV::new(point.coef.y as _, point.coef.x as _);
             Vertex { uv: std::array::from_fn(|t| textures[t].uv_of(uv)), ..point.vertex(color) }
-        }).collect();
-        let indices: Vec<VertexIndex> = (0..vertices.len() as VertexIndex).collect();
-        drawer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &indices);
+        }));
+        drawer.triangles_with_textures(textures.each_ref().map(DrawTexture::texture), triangles);
     }
 }
 

@@ -330,6 +330,10 @@ impl MeshExtend for Graphics {
 impl TexturedMeshExtend for Graphics {
     type Texture = TextureSampled;
     #[inline]
+    fn extend_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
+        self.immediate.extend_indexed_with_textures(textures, vertex, index);
+    }
+    #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         self.immediate.geometry_indexed_with_textures(textures, vertex, index);
     }

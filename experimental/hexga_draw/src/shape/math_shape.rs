@@ -23,8 +23,8 @@ pub trait DrawPolygonExt: Drawer + Sized {
         }
         let points: Vec<GVec2> = points.iter().map(|pos| (*pos).cast_into()).collect();
         let color = color.cast_into();
-        let vertices: Vec<_> = points.iter().map(|pos| Vertex::new().with_position(pos.with_z(0.)).with_color(color)).collect();
-        self.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &polygon_indices(&points));
+        let vertices = points.iter().map(|pos| Vertex::new().with_position(pos.with_z(0.)).with_color(color));
+        self.extend_indexed_with_textures([None; MAX_TEXTURES], vertices, polygon_indices(&points));
     }
 
     /// The outline of a closed polygon, centered on its edges, with sharp corners.
@@ -94,8 +94,7 @@ pub trait DrawPolygonExt: Drawer + Sized {
         let (outer, inner) = (((1. + align) / 2. * thickness) as Gfloat, ((1. - align) / 2. * thickness) as Gfloat);
 
         let color = color.cast_into();
-        let mut vertices = Vec::with_capacity(nb * 2);
-        for i in 0..nb {
+        let vertices = (0..nb).flat_map(|i| {
             let before = (closed || i > 0).then(|| side(corners[(i + nb - 1) % nb], corners[i]));
             let after = (closed || i + 1 < nb).then(|| side(corners[i], corners[(i + 1) % nb]));
             // The corner of the two offset edges. Limited: it goes to the infinite when the edges fold back.
@@ -104,22 +103,19 @@ pub trait DrawPolygonExt: Drawer + Sized {
                 (Some(side), None) | (None, Some(side)) => side,
                 (None, None) => GVec2::ZERO,
             };
-            for pos in [corners[i] + corner * outer, corners[i] - corner * inner] {
-                vertices.push(Vertex::new().with_position(pos.with_z(0.)).with_color(color));
-            }
-        }
+            [corners[i] + corner * outer, corners[i] - corner * inner].map(|pos| Vertex::new().with_position(pos.with_z(0.)).with_color(color))
+        });
         let edges = if closed { nb } else { nb - 1 };
-        let mut indices = Vec::with_capacity(edges * 6);
-        for i in 0..edges {
+        let indices = (0..edges).flat_map(|i| {
             let (side, other) = ((i * 2) as VertexIndex, (i * 2 + 1) as VertexIndex);
             let (next_side, next_other) = (((i + 1) % nb * 2) as VertexIndex, ((i + 1) % nb * 2 + 1) as VertexIndex);
             // Counterclockwise: the other side isn't visible.
             match closed {
-                true => indices.extend([side, next_side, next_other, side, next_other, other]),
-                false => indices.extend([side, next_other, next_side, side, other, next_other]),
+                true => [side, next_side, next_other, side, next_other, other],
+                false => [side, next_other, next_side, side, other, next_other],
             }
-        }
-        self.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &indices);
+        });
+        self.extend_indexed_with_textures([None; MAX_TEXTURES], vertices, indices);
     }
 }
 impl<D: Drawer> DrawPolygonExt for D {}
@@ -321,11 +317,8 @@ where
         let color = drawer.mixed_color().cast_into();
         let vertices = self.points.map(|pos| Vertex::new().with_position(pos.cast_into()).with_color(color));
         // A triangle fan around the first point, on each side.
-        let mut indices = Vec::with_capacity((N - 2) * 6);
-        for i in 2..N as VertexIndex {
-            indices.extend([0, i - 1, i, i, i - 1, 0]);
-        }
-        drawer.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &indices);
+        let indices = (2..N as VertexIndex).flat_map(|i| [0, i - 1, i, i, i - 1, 0]);
+        drawer.extend_indexed_with_textures([None; MAX_TEXTURES], vertices, indices);
     }
 }
 
@@ -384,10 +377,10 @@ where
     type Precision = T::Float;
     fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath> {
         let (center, radius): (GVec2, GVec2) = (self.value.cast_into(), self.radius.cast_into());
-        let segments = segments.for_arc(drawer, Gfloat::max(radius.x.abs(), radius.y.abs()) as float, std::f64::consts::TAU as float, 3);
+        let segments = segments.for_arc(drawer, Gfloat::max(radius.x.abs(), radius.y.abs()) as float, float::TAU, 3);
         let points = (0..segments)
             .map(|i| {
-                let angle = std::f64::consts::TAU as Gfloat * (i as Gfloat / segments as Gfloat);
+                let angle = Gfloat::TAU * (i as Gfloat / segments as Gfloat);
                 center + gvec2(angle.cos() * radius.x, angle.sin() * radius.y)
             })
             .collect();

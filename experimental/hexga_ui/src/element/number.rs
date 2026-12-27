@@ -169,7 +169,7 @@ impl UiNumber {
             let coef = ((value - self.min) / (self.max - self.min)).clamp(0., 1.);
             let mut clip = ui.ui_clip(alloc.clip);
             clip.ui_paint(|_, ui, style| {
-                let tau = std::f32::consts::TAU as float;
+                let tau = float::TAU;
                 let (center, radius) = (rect.center(), rect.size.x.min(rect.size.y) * 0.46);
                 // From the bottom left to the bottom right, by the top.
                 let turn = if y_up { -1. } else { 1. };

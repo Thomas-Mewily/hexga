@@ -481,7 +481,9 @@ pub trait Float: FloatConst + Rounding + PrimitiveSigned + CastPrimitive + Half 
     /// Archimedes' constant (π)
     const PI: Self;
 
-    /// `2.0 * PI`
+    /// The full circle constant (τ): `2.0 * PI`, a whole turn in radians.
+    const TAU: Self;
+    /// The same as [`Self::TAU`].
     const TWO_PI: Self;
     /// `0.5 * PI`
     const HALF_PI: Self;
@@ -1073,7 +1075,8 @@ macro_rules! impl_floating_number {
 
         impl Float for $primitive_name {
             const PI: Self = std::$primitive_name::consts::PI;
-            const TWO_PI: Self = Self::PI * 2.;
+            const TAU: Self = std::$primitive_name::consts::TAU;
+            const TWO_PI: Self = Self::TAU;
             const HALF_PI: Self = Self::PI * 0.5;
 
             fn sqrt(self) -> Self {

@@ -10,7 +10,7 @@ fn text_pos<D: UiDrawer>(ui: &D, x: float, center_y: float, size: float, y_up: b
 
 /// The points of a star of 5 branches.
 fn star(center: Vec2, radius: float, y_up: bool) -> [Vec2; 10] {
-    let tau = std::f32::consts::TAU as float;
+    let tau = float::TAU;
     std::array::from_fn(|i| {
         let angle = tau * i as float / 10. - tau / 4.;
         let r = if i % 2 == 0 { radius } else { radius * 0.45 };
@@ -389,7 +389,7 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiRadialMenu<'_, T> {
         let center = rect.center();
         let radius = rect.size.x.min(rect.size.y) / 2.;
         let count = Ord::max(self.items.len(), 1);
-        let tau = std::f32::consts::TAU as float;
+        let tau = float::TAU;
         // The direction, `y` going down: the stick first, else the cursor.
         let direction = if input.stick.length() > 0.4 {
             Some(input.stick)

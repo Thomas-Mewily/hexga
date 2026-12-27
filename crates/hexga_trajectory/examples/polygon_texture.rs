@@ -26,7 +26,7 @@ fn moss() -> Image {
     const SIDE: int = 128;
     Image::from_fn(vec2i(SIDE, SIDE), |p: Vec2i| {
         let (x, y) = (p.x as float / SIDE as float, p.y as float / SIDE as float);
-        let wave = |i: float, j: float, phase: float| ((x * i + y * j) * std::f64::consts::TAU as float + phase).sin();
+        let wave = |i: float, j: float, phase: float| ((x * i + y * j) * float::TAU + phase).sin();
         let patch = wave(1., 2., 0.3) + wave(-2., 1., 1.7) + wave(3., 1., 4.) * 0.6 + wave(1., -4., 2.) * 0.5 + wave(5., 6., 0.) * 0.3;
         let grain = wave(23., 9., 0.) * wave(-7., 19., 1.);
         let alpha = float::clamp((patch - 0.4) * 2., 0., 1.) * 230.;

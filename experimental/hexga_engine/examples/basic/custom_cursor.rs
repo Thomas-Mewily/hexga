@@ -5,7 +5,6 @@
 //!
 //! Run with `cargo run -p hexga_engine --example custom_cursor`
 use hexga_engine::prelude::*;
-use std::f32::consts::TAU;
 use std::path::Path;
 
 const CURSORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/asset/cursors");
@@ -54,7 +53,7 @@ fn crosshair() -> Image {
 fn wait(t: f32) -> Image {
     outlined(|x, y| {
         (0..8).find_map(|dot| {
-            let angle = dot as f32 / 8. * TAU;
+            let angle = dot as f32 / 8. * float::TAU;
             // How long ago the dot was the bright one: it is then smaller and darker.
             let age = (t - dot as f32 / 8.).rem_euclid(1.);
             let radius = 3.0 - age * 1.6;
@@ -67,7 +66,7 @@ fn wait(t: f32) -> Image {
 
 /// A ring around a dot, beating. `t` goes from 0 to 1 over the animation.
 fn pointer(t: f32) -> Image {
-    let beat = (t * TAU).sin() * 2.;
+    let beat = (t * float::TAU).sin() * 2.;
     outlined(|x, y| {
         let distance = ((x - 16.).powi(2) + (y - 16.).powi(2)).sqrt();
         let ring = (distance - (9. + beat)).abs() <= 1.5;

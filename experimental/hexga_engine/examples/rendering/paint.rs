@@ -19,7 +19,6 @@ const WHITE: ColorU8 = ColorU8::new(255, 255, 255, 255);
 const WHEEL_RADIUS: float = 70.;
 const WHEEL_MARGIN: float = 24.;
 const WHEEL_SEGMENTS: usize = 72;
-const TAU: float = std::f32::consts::TAU;
 
 /// The camera: the world is the canvas, one unit for each of its pixels.
 struct View {
@@ -99,7 +98,7 @@ impl ColorWheel {
     /// The hue and the saturation under a pixel of the window: also outside of the wheel, the closest ones.
     fn pick(&self, pixel: Vec2) -> (float, float) {
         let d = pixel - self.center;
-        let hue = ((-d.y).atan2(d.x) / TAU).rem_euclid(1.);
+        let hue = ((-d.y).atan2(d.x) / float::TAU).rem_euclid(1.);
         (hue, (d.x.hypot(d.y) / WHEEL_RADIUS).min(1.))
     }
 
@@ -114,14 +113,14 @@ impl ColorWheel {
         let mut vertices = vec![vertex(center, [1., 1., 1.])];
         for i in 0..=WHEEL_SEGMENTS {
             let turn = i as float / WHEEL_SEGMENTS as float;
-            let direction = vec2((turn * TAU).cos(), (turn * TAU).sin());
+            let direction = vec2((turn * float::TAU).cos(), (turn * float::TAU).sin());
             vertices.push(vertex(center + direction * radius, hue_color(turn)));
         }
         let indices: Vec<_> = (0..WHEEL_SEGMENTS as u32).flat_map(|i| [0, i + 1, i + 2]).map(|i| i as _).collect();
         Draw.geometry_indexed(&vertices, &indices);
 
         // Where the current color is.
-        let direction = vec2((hue * TAU).cos(), (hue * TAU).sin());
+        let direction = vec2((hue * float::TAU).cos(), (hue * float::TAU).sin());
         let marker = center + direction * radius * saturation;
         DrawEllipse::new(marker, radius * 0.1).with_color(Color::BLACK).draw();
         Draw.ellipse(marker, radius * 0.07);

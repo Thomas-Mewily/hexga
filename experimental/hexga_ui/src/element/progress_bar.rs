@@ -69,7 +69,7 @@ impl<D: UiDrawer> Drawable<D> for UiProgressBar {
         let y_up = ui.ui_current().y_up;
         if alloc.is_visible() {
             let rect = alloc.rect;
-            let tau = std::f32::consts::TAU as float;
+            let tau = float::TAU;
             // Clockwise from the top: the angles of the world go counterclockwise when `y` goes up.
             let (top, turn) = if y_up { (tau / 4., -1.) } else { (-tau / 4., 1.) };
             let mut clip = ui.ui_clip(alloc.clip);

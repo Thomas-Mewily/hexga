@@ -109,7 +109,7 @@ where
     fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
         let color = renderer.mixed_color().cast_into();
         let (center, radius): (GVec2, GVec2) = (self.ellipse.value.cast_into(), self.ellipse.radius.radius_xy().cast_into());
-        let segments = self.segments.for_arc(renderer, Gfloat::max(radius.x.abs(), radius.y.abs()) as float, std::f64::consts::TAU as float, 3);
+        let segments = self.segments.for_arc(renderer, Gfloat::max(radius.x.abs(), radius.y.abs()) as float, float::TAU, 3);
         let vertex = |pos: GVec2| {
             // From the top left corner of the bounding box.
             let local = |offset: Gfloat, radius: Gfloat| if radius == 0. { 0.5 } else { offset / radius / 2. + 0.5 };
@@ -120,18 +120,12 @@ where
         };
 
         // A triangle fan around the center, counterclockwise.
-        let mut vertices = Vec::with_capacity(segments + 1);
-        vertices.push(vertex(center));
-        for i in 0..segments {
-            let angle = std::f64::consts::TAU as Gfloat * (i as Gfloat / segments as Gfloat);
-            vertices.push(vertex(center + gvec2(angle.cos() * radius.x, angle.sin() * radius.y)));
-        }
-
-        let mut indices = Vec::with_capacity(segments * 3);
-        for i in 0..segments {
-            indices.extend([0, (i + 1) as VertexIndex, ((i + 1) % segments + 1) as VertexIndex]);
-        }
-        renderer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &indices);
+        let edge = (0..segments).map(|i| {
+            let angle = Gfloat::TAU * (i as Gfloat / segments as Gfloat);
+            vertex(center + gvec2(angle.cos() * radius.x, angle.sin() * radius.y))
+        });
+        let indices = (0..segments).flat_map(|i| [0, (i + 1) as VertexIndex, ((i + 1) % segments + 1) as VertexIndex]);
+        renderer.extend_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), std::iter::once(vertex(center)).chain(edge), indices);
     }
 }
 

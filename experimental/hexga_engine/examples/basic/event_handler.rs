@@ -8,7 +8,6 @@ use hexga_engine::event_loop::window::traits::WindowableNative;
 use hexga_engine::prelude::*;
 use std::convert::Infallible;
 
-const TAU: float = std::f64::consts::TAU as float;
 
 #[derive(Default)]
 struct SpinningTriangle {
@@ -18,10 +17,10 @@ struct SpinningTriangle {
 impl SpinningTriangle {
     fn draw(&mut self, dt: Duration) {
         // A quarter turn per second.
-        self.angle += dt.secs() * TAU / 4.0;
+        self.angle += dt.secs() * float::TAU / 4.0;
 
         let corner = |i: float| {
-            let a = self.angle + i * TAU / 3.0;
+            let a = self.angle + i * float::TAU / 3.0;
             vec3(0.8 * a.cos(), 0.8 * a.sin(), 0.0)
         };
         let triangle = [

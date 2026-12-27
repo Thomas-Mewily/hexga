@@ -19,12 +19,12 @@ impl<T: Float> Default for Waveform<T> {
 
 /// A rising sawtooth, period tau, centered on zero at angle zero. Works for negative angles too.
 pub fn sawtooth<T: Float>(angle: T) -> T {
-    let t = angle / T::cast_from(std::f64::consts::TAU) + T::HALF;
+    let t = angle / T::TAU + T::HALF;
     (t - t.floor()) * T::TWO - T::ONE
 }
 /// A triangle with the same zero crossings and peaks as sine.
 pub fn triangle_wave<T: Float>(angle: T) -> T {
-    T::ONE - T::TWO * sawtooth(angle - T::cast_from(std::f64::consts::FRAC_PI_2)).abs()
+    T::ONE - T::TWO * sawtooth(angle - T::HALF_PI).abs()
 }
 /// A square wave, zero at sine's exact zero crossings.
 pub fn square_wave<T: Float>(angle: T) -> T {

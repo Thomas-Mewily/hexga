@@ -44,8 +44,7 @@ pub trait MeshExtend<const N: usize = 3> {
     where
         V: std::borrow::Borrow<VertexOf<N>>,
     {
-        let vertices: Vec<VertexOf<N>> = vertices.into_iter().map(|vertex| *vertex.borrow()).collect();
-        self.geometry_indexed(&vertices, &automatic_indices(vertices.len()));
+        self.extend(vertices.into_iter().map(|vertex| *vertex.borrow()));
     }
 
     /*
@@ -71,12 +70,3 @@ pub trait MeshExtendTriangle<const N: usize = 3>: MeshExtend<N> {
     }
 }
 impl<S, const N: usize> MeshExtendTriangle<N> for S where S: MeshExtend<N> + ?Sized {}
-
-fn automatic_indices(len: usize) -> Vec<VertexIndex> {
-    if len == 4 {
-        vec![0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0]
-    } else {
-        assert!(len % 3 == 0, "geometry needs triangles or four quad vertices");
-        (0..len).map(|i| VertexIndex::try_from(i).expect("too many vertices for VertexIndex")).collect()
-    }
-}

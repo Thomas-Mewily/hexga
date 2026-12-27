@@ -9,7 +9,6 @@
 //!
 //! Run with `cargo run -p hexga_trajectory --example pipe_wave`
 use hexga_engine::prelude::*;
-use std::f32::consts::{PI, TAU};
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
 const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
@@ -73,12 +72,11 @@ struct Waved<'a> {
 impl DrawShape for Waved<'_> {
     fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, drawer: &mut D) {
         let color = drawer.mixed_color();
-        let vertices: Vec<Vertex> = moved_triangles(&self.part, self.wave, self.time, drawer).flatten().map(|point| {
+        let triangles = moved_triangles(&self.part, self.wave, self.time, drawer).map(|triangle| triangle.map_into(|point| {
             let uv = point.uv();
             Vertex { uv: std::array::from_fn(|t| textures[t].uv_of(uv)), ..point.vertex(color) }
-        }).collect();
-        let indices: Vec<VertexIndex> = (0..vertices.len() as VertexIndex).collect();
-        drawer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &indices);
+        }));
+        drawer.triangles_with_textures(textures.each_ref().map(DrawTexture::texture), triangles);
     }
 }
 
@@ -89,7 +87,7 @@ async fn main() {
     let part = |i: float| TextureRegion::new(pipe.clone_handle(), Rect2::new(vec2(i * 32., 0.), vec2(32., 32.)));
     let parts = [part(0.), part(1.), part(2.)];
     let mut curve = Trajectory::from_points([vec2(-1.6, 0.5), vec2(-0.7, 0.7), vec2(0.4, 0.3), vec2(-0.5, -0.1), vec2(-1.4, -0.4), vec2(-0.5, -0.75), vec2(0.5, -0.6)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
-    let mut wave = Wave { period: Wave::points(|x| (x * TAU).sin()), heights: [0.; SAMPLES + 1], height: 0.05, length: 0.6, speed: 0.4, swell: false };
+    let mut wave = Wave { period: Wave::points(|x| (x * float::TAU).sin()), heights: [0.; SAMPLES + 1], height: 0.05, length: 0.6, speed: 0.4, swell: false };
     let mut dragged: Option<usize> = None;
     let mut triangles = false;
     let mut time: float = 0.;
@@ -157,10 +155,10 @@ async fn main() {
         {
             let mut row = panel.ui_grid(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)), UiVec::new(UiFloat::monitor_min(0.125), UiFloat::monitor_min(0.05)));
             if row.ui_button("Sine").is_clicked() {
-                wave.period = Wave::points(|x| (x * TAU).sin());
+                wave.period = Wave::points(|x| (x * float::TAU).sin());
             }
             if row.ui_button("Bumps").is_clicked() {
-                wave.period = Wave::points(|x| (x * PI).sin().powi(4));
+                wave.period = Wave::points(|x| (x * float::PI).sin().powi(4));
             }
             if row.ui_button("Flat").is_clicked() {
                 wave.period = Wave::points(|_| 0.);

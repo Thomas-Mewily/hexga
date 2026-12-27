@@ -32,7 +32,7 @@ impl RoundedRect {
         if radius <= 0. {
             return vec![min, gvec2(max.x, min.y), max, gvec2(min.x, max.y)];
         }
-        let quarter = std::f64::consts::FRAC_PI_2 as Gfloat;
+        let quarter = Gfloat::HALF_PI;
         let steps = segments.for_arc(drawer, radius as float, quarter as float, 1);
         // From the top right corner, counterclockwise.
         let centers = [gvec2(max.x - radius, max.y - radius), gvec2(min.x + radius, max.y - radius), gvec2(min.x + radius, min.y + radius), gvec2(max.x - radius, min.y + radius)];
@@ -107,22 +107,19 @@ impl<D: Drawer> Drawable<D> for DrawArc {
         let vertex = |pos: GVec2| Vertex::new().with_position(pos.with_z(0.)).with_color(color);
         let (start, end) = (self.start as Gfloat, self.end as Gfloat);
         // Each step: a point on the outer edge, then one on the inner edge (or the center).
-        let mut vertices = Vec::with_capacity((segments + 1) * 2);
-        for i in 0..=segments {
+        let vertices = (0..=segments).flat_map(|i| {
             let angle = start + (end - start) * i as Gfloat / segments as Gfloat;
-            vertices.push(vertex(at(angle, 1.)));
-            vertices.push(vertex(at(angle, inner)));
-        }
+            [vertex(at(angle, 1.)), vertex(at(angle, inner))]
+        });
         // Counterclockwise whatever the direction of the arc: the other side isn't visible.
         let turn = (end - start) * radius.x * radius.y;
-        let mut indices = Vec::with_capacity(segments * 6);
-        for i in 0..segments as VertexIndex {
+        let indices = (0..segments as VertexIndex).flat_map(|i| {
             let (outer, inside, next_outer, next_inside) = (i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 3);
             match turn > 0. {
-                true => indices.extend([inside, outer, next_outer, inside, next_outer, next_inside]),
-                false => indices.extend([inside, next_outer, outer, inside, next_inside, next_outer]),
+                true => [inside, outer, next_outer, inside, next_outer, next_inside],
+                false => [inside, next_outer, outer, inside, next_inside, next_outer],
             }
-        }
-        drawer.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &indices);
+        });
+        drawer.extend_indexed_with_textures([None; MAX_TEXTURES], vertices, indices);
     }
 }

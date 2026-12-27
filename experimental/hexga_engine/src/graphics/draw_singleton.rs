@@ -105,6 +105,10 @@ impl MeshExtend for Draw {
 impl TexturedMeshExtend for Draw {
     type Texture = TextureSampled;
     #[inline]
+    fn extend_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
+        Self::with(|g| g.extend_indexed_with_textures(textures, vertex, index))
+    }
+    #[inline]
     fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
         Self::with(|g| g.geometry_indexed_with_textures(textures, vertex, index))
     }

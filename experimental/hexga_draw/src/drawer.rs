@@ -96,10 +96,41 @@ pub trait TexturedMeshExtend {
     /// A texture ready to be drawn, with how it is read.
     type Texture;
 
-    /// Adds geometry drawn with its own textures, without changing the textures of the next draws.
+    /// Adds geometry drawn with its own textures, without changing the textures of the next draws. The vertices and the indices (relative
+    /// to these vertices) go straight in the frame: no need to collect them first. Like [`MeshExtend::extend_indexed`]. All the vertices are read before the first
+    /// index.
     ///
     /// `None` for a texture that isn't used (the first one is stretched on the shapes, the other ones are for the shaders).
-    fn geometry_indexed_with_textures(&mut self, textures: [Option<&Self::Texture>; MAX_TEXTURES], vertex: &[Vertex], index: &[VertexIndex]);
+    ///
+    /// The iterators are read while the drawer is used: they can't draw, nor read the state of a drawer shared by the whole app.
+    fn extend_indexed_with_textures(&mut self, textures: [Option<&Self::Texture>; MAX_TEXTURES], vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>);
+
+    /// The same with triangles, whatever their number: each one has its own vertices, counterclockwise.
+    ///
+    /// ```ignore
+    /// let triangles = along.triangles_in(drawer).map(|triangle| triangle.map_into(|point| point.vertex(color)));
+    /// drawer.triangles_with_textures([None; MAX_TEXTURES], triangles);
+    /// ```
+    fn triangles_with_textures(&mut self, textures: [Option<&Self::Texture>; MAX_TEXTURES], triangles: impl IntoIterator<Item = Triangle<Vertex>>) {
+        // Known once the vertices are read.
+        let count = std::cell::Cell::new(0);
+        let vertices = triangles.into_iter().flat_map(|triangle| {
+            count.set(count.get() + 3);
+            triangle.points
+        });
+        let mut next: VertexIndex = 0;
+        let indices = std::iter::from_fn(|| {
+            let index = (next < count.get()).then_some(next);
+            next += 1;
+            index
+        });
+        self.extend_indexed_with_textures(textures, vertices, indices);
+    }
+
+    /// [`Self::extend_indexed_with_textures`] with vertices and indices already stored.
+    fn geometry_indexed_with_textures(&mut self, textures: [Option<&Self::Texture>; MAX_TEXTURES], vertex: &[Vertex], index: &[VertexIndex]) {
+        self.extend_indexed_with_textures(textures, vertex.iter().copied(), index.iter().copied());
+    }
 }
 
 /// A stack of the state of a drawer, one for each type `T` of value. The last value is the current one.

@@ -65,15 +65,12 @@ impl<S: Outline> DrawShape for DrawPolygon<S> {
                     (min, max - min)
                 }
             };
-            let vertices: Vec<_> = points
-                .iter()
-                .map(|point| {
-                    // The top of a texture is up.
-                    let local = UV::new((point.x - pos.x) / size.x, 1. - (point.y - pos.y) / size.y);
-                    Vertex { pos: point.with_z(0.), color, uv: std::array::from_fn(|t| textures[t].uv_of(local)) }
-                })
-                .collect();
-            renderer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &indices);
+            let vertices = points.iter().map(|point| {
+                // The top of a texture is up.
+                let local = UV::new((point.x - pos.x) / size.x, 1. - (point.y - pos.y) / size.y);
+                Vertex { pos: point.with_z(0.), color, uv: std::array::from_fn(|t| textures[t].uv_of(local)) }
+            });
+            renderer.extend_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), vertices, indices);
         }
     }
 }
@@ -118,7 +115,7 @@ mod tests {
         // A pill: two half circles, the first point repeated at the end.
         let mut points: Vec<GVec2> = (0..=32)
             .map(|i| {
-                let angle = i as Gfloat / 32. * std::f64::consts::TAU as Gfloat;
+                let angle = i as Gfloat / 32. * Gfloat::TAU;
                 gvec2(angle.cos() + if (8..24).contains(&i) { -3. } else { 3. }, angle.sin())
             })
             .collect();

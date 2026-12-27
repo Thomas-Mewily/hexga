@@ -207,7 +207,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
         if mode == 7 {
             let points: Vec<Vec2> = (0..256).map(|i| {
                 let x = i as float / 255.;
-                preview.pos + preview.size * vec2(x, 0.5 + wave.sample(x * (std::f64::consts::TAU as float) * 2.) * 0.4)
+                preview.pos + preview.size * vec2(x, 0.5 + wave.sample(x * float::TAU * 2.) * 0.4)
             }).collect();
             let _line = Draw.scope_thickness(preview.size.y * 0.004);
             for pair in points.windows(2) { Segment2::new(pair[0], pair[1]).with_color(Color::WHITE).draw(); }

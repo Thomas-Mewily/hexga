@@ -119,7 +119,7 @@ mod tests {
     fn a_round_corner_is_an_arc() {
         let corner = Trajectory::from_points([vec2(0., 0.), vec2(4., 0.), vec2(4., 4.)]).with_corner(TrajectoryCorner::Round(1.));
         // Two lines of 3 and a quarter of a circle.
-        assert!((corner.lap_length() - (6. + std::f64::consts::FRAC_PI_2 as float)).abs() < 1e-2);
+        assert!((corner.lap_length() - (6. + float::HALF_PI)).abs() < 1e-2);
         let middle = corner.sample_coef(0.5);
         let center = vec2(3., 1.);
         assert!(((middle.pos - center).length() - 1.).abs() < 1e-3);

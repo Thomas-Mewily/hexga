@@ -237,7 +237,7 @@ impl<D: UiDrawer, T: std::fmt::Display> Drawable<D> for UiRepartition<'_, T> {
         let y_up = ui.ui_current().y_up;
         let caption = ui.ui_world(&style.text.caption);
         let total: float = self.parts.iter().map(|(_, value)| value.max(0.)).sum::<float>().max(0.0001);
-        let tau = std::f32::consts::TAU as float;
+        let tau = float::TAU;
         let (top, turn) = if y_up { (tau / 4., -1.) } else { (-tau / 4., 1.) };
 
         // The chart on the left, the legend on the right.

@@ -69,15 +69,13 @@ where
             wireframe_vertices(all, &builder.render.geometry.indices()[range.indices.start..range.indices.end], self.triangles, &mut vertices);
             calls.push((call.param.textures.each_ref().map(Option::as_ref), start..vertices.len()));
         }
-        let longest = calls.iter().map(|(_, range)| range.len()).max().unwrap_or(0);
-        let indices: Vec<VertexIndex> = (0..longest as VertexIndex).collect();
 
         let state = drawer.render_state();
         let pass = |drawer: &mut D, wire: Wireframe<T>, render_state: RenderState| {
             drawer.set_render_state(render_state);
             wire.push_in(drawer);
             for (textures, range) in &calls {
-                drawer.geometry_indexed_with_textures(*textures, &vertices[range.clone()], &indices[..range.len()]);
+                drawer.extend_indexed_with_textures(*textures, vertices[range.clone()].iter().copied(), 0..range.len() as VertexIndex);
             }
             drawer.pop_shader();
         };

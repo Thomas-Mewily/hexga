@@ -169,7 +169,7 @@ enum Motion {
 impl Motion {
     /// The offset of the position and of the angle (in turns) at this time.
     fn at(self, time: float) -> (Vec2, float) {
-        let wave = |period: float, phase: float| ((time / period + phase) * std::f64::consts::TAU as float).sin_cos();
+        let wave = |period: float, phase: float| ((time / period + phase) * float::TAU).sin_cos();
         match self {
             Motion::Still | Motion::Slide { .. } | Motion::Fall { .. } => (Vec2::ZERO, 0.),
             Motion::Orbit { radius, period, phase } => {
@@ -270,13 +270,13 @@ fn union(a: Option<Rect2>, b: Option<Rect2>) -> Option<Rect2> {
 
 /// A rotation (in turns) then a translation.
 fn affine(pos: Vec2, angle: float) -> Mat3 {
-    let (sin, cos) = (angle * std::f64::consts::TAU as float).sin_cos();
+    let (sin, cos) = (angle * float::TAU).sin_cos();
     Mat3::from_col(vector3(vec3(cos, sin, 0.), vec3(-sin, cos, 0.), vec3(pos.x, pos.y, 1.)))
 }
 /// The position and the angle of an [`affine`] matrix.
 fn affine_parts(matrix: &Mat3) -> (Vec2, float) {
     let x_axis = matrix.transform_vector(vec2(1., 0.));
-    (matrix.transform_point(Vec2::ZERO), x_axis.y.atan2(x_axis.x) / std::f64::consts::TAU as float)
+    (matrix.transform_point(Vec2::ZERO), x_axis.y.atan2(x_axis.x) / float::TAU)
 }
 fn inverse(matrix: &Mat3) -> Mat3 {
     matrix.inverse().expect("a rotation and a translation")
@@ -692,7 +692,7 @@ fn load() -> Scene {
     // Platforms around a wheel. They turn the other way to stay flat, and each one has its own planet, with its moons.
     let wheel = scene.add(root, Node::new("wheel", Layer::Decor, Shape::Ball(0.6), vec2(-16., 8.)).with_motion(Motion::Spin { period: 24. }));
     for i in 0..5 {
-        let (sin, cos) = (i as float / 5. * std::f64::consts::TAU as float).sin_cos();
+        let (sin, cos) = (i as float / 5. * float::TAU).sin_cos();
         let platform = Node::new("platform", Layer::Solid, Shape::Box(vec2(3.6, 0.5)), vec2(cos, sin) * 6.).with_motion(Motion::Spin { period: -24. });
         let platform = scene.add(wheel, platform);
         let orbit = |radius: float, period: float| Motion::Orbit { radius, period, phase: i as float / 5. };
@@ -727,7 +727,7 @@ fn load() -> Scene {
     let cloud = scene.add(root, Node::new("cloud", Layer::Decor, Shape::Group, vec2(18., 10.)).with_motion(Motion::BackAndForth { delta: vec2(5., 0.), period: 20., phase: 0. }));
     for _ in 0..160 {
         let mut random = |min: float, max: float| rng.random_inside::<float, _>(&(min..max));
-        let (angle, distance) = (random(0., std::f64::consts::TAU as float), random(0., 1.).sqrt());
+        let (angle, distance) = (random(0., float::TAU), random(0., 1.).sqrt());
         let pos = vec2(angle.cos() * 7., angle.sin() * 3.) * distance;
         let motion = Motion::BackAndForth { delta: vec2(0., 0.3), period: random(1.5, 4.), phase: random(0., 1.) };
         scene.add(cloud, Node::new("drop", Layer::Decor, Shape::Ball(random(0.06, 0.16)), pos).with_motion(motion));

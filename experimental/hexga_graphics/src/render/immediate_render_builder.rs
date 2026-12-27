@@ -301,12 +301,10 @@ impl<F: Float, const N: usize> MeshExtend<N> for ImmediateRenderBuilder<F, N> {
     }
 }
 
-impl TexturedMeshExtend for ImmediateRenderBuilder {
-    type Texture = TextureSampled;
+impl ImmediateRenderBuilder {
+    /// The geometry added from `vertex_start` and `index_start` is drawn with `textures`.
     #[inline]
-    fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
-        let (vertex_start, index_start) = (self.render.geometry.nb_vertex(), self.render.geometry.nb_index());
-        self.render.geometry.geometry_indexed(vertex, index);
+    fn textures_added(&mut self, textures: SampledTexturesRef<'_>, vertex_start: usize, index_start: usize) {
         match self.page_texture(textures, vertex_start) {
             Some(page) => self.join_page(page, textures[0].is_none(), vertex_start, index_start),
             None => {
@@ -315,6 +313,21 @@ impl TexturedMeshExtend for ImmediateRenderBuilder {
             }
         }
         self.update_last_draw_call();
+    }
+}
+impl TexturedMeshExtend for ImmediateRenderBuilder {
+    type Texture = TextureSampled;
+    #[inline]
+    fn extend_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
+        let (vertex_start, index_start) = (self.render.geometry.nb_vertex(), self.render.geometry.nb_index());
+        self.render.geometry.extend_indexed(vertex, index);
+        self.textures_added(textures, vertex_start, index_start);
+    }
+    #[inline]
+    fn geometry_indexed_with_textures(&mut self, textures: SampledTexturesRef<'_>, vertex: &[Vertex], index: &[VertexIndex]) {
+        let (vertex_start, index_start) = (self.render.geometry.nb_vertex(), self.render.geometry.nb_index());
+        self.render.geometry.geometry_indexed(vertex, index);
+        self.textures_added(textures, vertex_start, index_start);
     }
 }
 impl DrawerState for ImmediateRenderBuilder {
@@ -762,7 +775,7 @@ impl ImmediateRenderBuilder {
         wire.push_in(self);
         let effect = self.param();
         self.pop_shader();
-        let (mut vertices, mut indices) = (Vec::new(), Vec::new());
+        let mut vertices = Vec::new();
         for i in first..count {
             let (range, mut param) = match &self.render.draw_call[i] {
                 DrawCall { geometry: DrawGeometry::Immediate(range), param } if !range.is_empty() => (range.clone(), param.clone()),
@@ -770,14 +783,12 @@ impl ImmediateRenderBuilder {
             };
             vertices.clear();
             crate::draw::wireframe::wireframe_vertices(self.render.geometry.vertices(), &self.render.geometry.indices()[range.indices.start..range.indices.end], true, &mut vertices);
-            indices.clear();
-            indices.extend(0..vertices.len() as VertexIndex);
             param.shader = effect.shader.clone_handle();
             param.shader_params = effect.shader_params;
             // Each triangle is drawn once (see `wireframe_vertices`): seen from behind too.
             param.render_state.cull_mode = CullMode::None;
             let (vertex_start, index_start) = (self.render.geometry.nb_vertex(), self.render.geometry.nb_index());
-            self.render.geometry.geometry_indexed(&vertices, &indices);
+            self.render.geometry.extend_indexed(vertices.iter().copied(), 0..vertices.len() as VertexIndex);
             let geometry = DrawGeometryImmediate { vertices: Range { start: vertex_start, end: self.render.geometry.nb_vertex() }, indices: Range { start: index_start, end: self.render.geometry.nb_index() } };
             self.render.draw_call.push(DrawCall { geometry: DrawGeometry::Immediate(geometry), param });
         }

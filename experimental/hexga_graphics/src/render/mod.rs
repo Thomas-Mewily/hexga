@@ -581,6 +581,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn iterators_give_the_same_geometry_as_slices() {
+        let vertices: Vec<Vertex> = (0..9).map(|i| Vertex::new().with_position(GVec3::new(i as Gfloat, 0., 0.))).collect();
+        let indices: Vec<VertexIndex> = (0..9).collect();
+        let mut builders: [ImmediateRenderBuilder; 3] = std::array::from_fn(|_| {
+            let mut builder = ImmediateRenderBuilder::default();
+            // The next indices are after these vertices.
+            builder.geometry_indexed(&[Vertex::new(); 3], &[0, 1, 2]);
+            builder
+        });
+        builders[0].geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &indices);
+        builders[1].extend_indexed_with_textures([None; MAX_TEXTURES], vertices.iter().copied(), 0..9);
+        // Their number isn't known before they are read.
+        let triangles = vertices.chunks_exact(3).map(|v| Triangle::new(v[0], v[1], v[2])).filter(|_| true);
+        builders[2].triangles_with_textures([None; MAX_TEXTURES], triangles);
+        for builder in &builders {
+            assert_eq!(builder.render.geometry.vertices(), builders[0].render.geometry.vertices());
+            assert_eq!(builder.render.geometry.indices(), (0..12).collect::<Vec<VertexIndex>>());
+            assert_eq!(builder.render.draw_call.len(), builders[0].render.draw_call.len());
+        }
+    }
+
+    #[test]
     fn geometry_updates_draw_ranges() {
         let mut builder = <ImmediateRenderBuilder>::default();
         builder.geometry_indexed(&[Vertex::new(); 4], &[0, 1, 2, 0, 2, 3]);

@@ -102,7 +102,7 @@ type World = SpatialWorld<Squares, RoomPolicy>;
 fn add_square(world: &mut World, rng: &mut RngDummy64) {
     for _ in 0..100 {
         let pos = vec2(rng.random_inside(&(0. ..WIDTH - SQUARE)), rng.random_inside(&(0. ..HEIGHT - SQUARE)));
-        let angle = rng.random_inside(&(0. ..std::f32::consts::TAU as float));
+        let angle = rng.random_inside(&(0. ..float::TAU));
         let square = Square { velocity: vec2(angle.cos(), angle.sin()) * rng.random_inside::<float, _>(&(2. ..8.)), flash: 0. };
         if world.insert(Rect2::new(pos, Vec2::splat(SQUARE)), square).is_ok() {
             return;

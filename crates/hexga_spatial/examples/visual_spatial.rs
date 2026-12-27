@@ -442,7 +442,7 @@ impl<'a, A: SpatialAcceleration> Simulation<'a, A> {
             } else {
                 let size = vec2(rng.random_inside(&(0.6..MAX_MOVER_SIZE)), rng.random_inside(&(0.6..MAX_MOVER_SIZE)));
                 let rect = Rect2::new(pos + half_slot - size / 2., size);
-                let angle = rng.random_inside(&(0. ..std::f32::consts::TAU as float));
+                let angle = rng.random_inside(&(0. ..float::TAU));
                 let velocity = vec2(angle.cos(), angle.sin()) * rng.random_inside::<float, _>(&(2. ..6.));
                 let mover = Kind::Mover { velocity, pause: 0., flash: 0., indexed: rect.expand(MOVER_SPEED) };
                 world.insert(rect, Entity::new(mover));

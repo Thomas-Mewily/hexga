@@ -176,9 +176,9 @@ impl MeshExtend for Recorder {
 }
 impl TexturedMeshExtend for Recorder {
     type Texture = FakeTexture;
-    fn geometry_indexed_with_textures(&mut self, textures: [Option<&FakeTexture>; MAX_TEXTURES], vertex: &[Vertex], index: &[VertexIndex]) {
+    fn extend_indexed_with_textures(&mut self, textures: [Option<&FakeTexture>; MAX_TEXTURES], vertex: impl IntoIterator<Item = Vertex>, index: impl IntoIterator<Item = VertexIndex>) {
         self.textures.push(textures[0].copied());
-        self.geometry_indexed(vertex, index);
+        self.extend_indexed(vertex, index);
     }
 }
 impl DrawerState for Recorder {

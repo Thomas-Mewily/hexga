@@ -382,7 +382,7 @@ impl Camera {
     fn ellipse(&self, center: Vec2, radius: Vec2, color: Color) {
         self.convex(
             (0..ROUND_SEGMENTS).map(|i| {
-                let angle = (std::f64::consts::TAU as float) * (i as float / ROUND_SEGMENTS as float);
+                let angle = float::TAU * (i as float / ROUND_SEGMENTS as float);
                 center + vec2(angle.cos() * radius.x, angle.sin() * radius.y)
             }),
             color,
@@ -512,7 +512,7 @@ impl Camera {
             Shapes::Ellipse(e) => {
                 let points: Vec<Vec2> = (0..ROUND_SEGMENTS)
                     .map(|i| {
-                        let angle = (std::f64::consts::TAU as float) * (i as float / ROUND_SEGMENTS as float);
+                        let angle = float::TAU * (i as float / ROUND_SEGMENTS as float);
                         e.value + vec2(angle.cos() * e.radius.x, angle.sin() * e.radius.y)
                     })
                     .collect();

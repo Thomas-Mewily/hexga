@@ -365,12 +365,11 @@ impl<P: ITrajectory<float, 2>> DrawAlong<P> {
     /// }
     /// ```
     pub fn triangles_in<D: Drawer>(&self, drawer: &D) -> impl Iterator<Item = Triangle<AlongPoint>> + use<P, D> {
-        let (points, triangles) = self.mesh_in(drawer);
-        triangles.into_iter().map(move |triangle| triangle.map_into(|i| points[i as usize]))
+        let mesh = self.mesh_in(drawer);
+        (0..mesh.quads()).filter_map(move |i| mesh.quad(i).map(|quad| quad.map(|triangle| triangle.map_into(|i| mesh.point(i))))).flatten()
     }
 
-    /// Its points, and its triangles made of their indices.
-    fn mesh_in<D: Drawer>(&self, drawer: &D) -> (Vec<AlongPoint>, Vec<TriangleVertexIndex>) {
+    fn mesh_in<D: Drawer>(&self, drawer: &D) -> AlongMesh {
         let (bottom, top) = (self.size.y * (self.align - 1.) / 2., self.size.y * (self.align + 1.) / 2.);
         let up = vec2(0., 1.);
 
@@ -392,14 +391,12 @@ impl<P: ITrajectory<float, 2>> DrawAlong<P> {
         let slant = |across: Vec2, miter: Vec2| across.y * miter.x - across.x * miter.y;
         // Where, its position, across, its slant.
         let mut sides: Vec<(float, Vec2, Vec2, float)> = Vec::with_capacity(cuts.len());
-        // Nothing is drawn from these sides to the next one: the two sides of a corner.
-        let mut corners = Vec::new();
         let corner_length = self.splits.corner_length(drawer, self.size.x);
         for along in cuts {
             let (pos, across) = side(along);
             // A sharp corner: its two sides are at the same place, like the corner of a frame.
             // Not twice in a row: the last side is already the one of a corner.
-            let is_corner = corners.last().is_some_and(|corner| corner + 2 == sides.len());
+            let is_corner = matches!(sides[..], [.., before, last] if before.0 == last.0);
             if let Some((last, before, last_across, last_slant)) = sides.last_mut()
                 && !is_corner
                 && self.splits.spacing != SegmentSpacing::Even
@@ -410,7 +407,6 @@ impl<P: ITrajectory<float, 2>> DrawAlong<P> {
                 (*last, *before, *last_slant) = ((*last + along) / 2., (*before + pos) / 2., slant(*last_across, corner));
                 *last_across = corner;
                 let after = (*last, *before, corner, slant(across, corner));
-                corners.push(sides.len() - 1);
                 sides.push(after);
                 continue;
             }
@@ -427,29 +423,46 @@ impl<P: ITrajectory<float, 2>> DrawAlong<P> {
             (first.3, last.3) = (slant(first.2, across), slant(last.2, across));
             (first.2, last.2) = (across, across);
         }
-        let quads = sides.len() - 1;
+        AlongMesh { sides, start, length: self.size.x, bottom, top }
+    }
+}
 
-        let mut points = Vec::with_capacity(sides.len() * 2);
-        for (along, middle, across, slant) in sides {
-            for (offset, y) in [(bottom, 0.), (top, 1.)] {
-                let x = if self.size.x == 0. { 0. } else { (along + slant * offset) / self.size.x };
-                points.push(AlongPoint { distance: start + along, middle, across, offset, coef: vec2(x, y) });
-            }
+/// The sides of the quads of a [`DrawAlong`]: its points and its triangles are made from them when they are read.
+struct AlongMesh {
+    /// Its distance from the start, its position, the direction across it, its slant.
+    sides: Vec<(float, Vec2, Vec2, float)>,
+    start: float,
+    length: float,
+    bottom: float,
+    top: float,
+}
+impl AlongMesh {
+    /// Two for each side: at its bottom, then at its top.
+    fn points(&self) -> impl Iterator<Item = AlongPoint> + '_ {
+        (0..self.sides.len() as VertexIndex * 2).map(|i| self.point(i))
+    }
+    fn point(&self, i: VertexIndex) -> AlongPoint {
+        let (along, middle, across, slant) = self.sides[i as usize / 2];
+        let (offset, y) = if i % 2 == 0 { (self.bottom, 0.) } else { (self.top, 1.) };
+        let x = if self.length == 0. { 0. } else { (along + slant * offset) / self.length };
+        AlongPoint { distance: self.start + along, middle, across, offset, coef: vec2(x, y) }
+    }
+    fn quads(&self) -> usize {
+        self.sides.len().saturating_sub(1)
+    }
+    /// The triangles from the side `i` to the next one. `None` between the two sides of a corner: they are at the same place.
+    fn quad(&self, i: usize) -> Option<[TriangleVertexIndex; 2]> {
+        if self.sides[i].0 == self.sides[i + 1].0 {
+            return None;
         }
         // Counterclockwise, even where the trajectory turns back: the other side isn't visible.
         let counterclockwise = |[a, b, c]: [VertexIndex; 3]| {
-            let [a, b, c] = [a, b, c].map(|i| points[i as usize].pos());
+            let [a, b, c] = [a, b, c].map(|i| self.point(i).pos());
             (b - a).cross(c - a) >= 0.
         };
-        let mut triangles = Vec::with_capacity(quads * 2);
-        for i in (0..quads).filter(|i| corners.iter().all(|corner| corner != i)) {
-            let i = i as VertexIndex;
-            let (low, high, next_low, next_high) = (i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 3);
-            for [a, b, c] in [[low, next_low, next_high], [low, next_high, high]] {
-                triangles.push(if counterclockwise([a, b, c]) { Triangle::new(a, b, c) } else { Triangle::new(a, c, b) });
-            }
-        }
-        (points, triangles)
+        let i = i as VertexIndex;
+        let (low, high, next_low, next_high) = (i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+        Some([[low, next_low, next_high], [low, next_high, high]].map(|[a, b, c]| if counterclockwise([a, b, c]) { Triangle::new(a, b, c) } else { Triangle::new(a, c, b) }))
     }
 }
 
@@ -466,13 +479,13 @@ impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
     /// turns.
     fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
         let color = renderer.mixed_color();
-        let (points, triangles) = self.mesh_in(renderer);
-        let vertices: Vec<Vertex> = points.iter().map(|point| {
+        let mesh = self.mesh_in(renderer);
+        let vertices = mesh.points().map(|point| {
             let uv = point.uv();
             Vertex { uv: std::array::from_fn(|t| textures[t].uv_of(uv)), ..point.vertex(color) }
-        }).collect();
-        let indices: Vec<VertexIndex> = triangles.into_iter().flatten().collect();
-        renderer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &indices);
+        });
+        let indices = (0..mesh.quads()).filter_map(|i| mesh.quad(i)).flatten().flatten();
+        renderer.extend_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), vertices, indices);
     }
 }
 
