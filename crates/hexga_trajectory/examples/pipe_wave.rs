@@ -55,7 +55,7 @@ impl Wave {
 }
 
 /// The triangles of a part of the pipe, moved. Counterclockwise: the wave can turn one over in a sharp turn, and it wouldn't be visible.
-fn moved_triangles(part: &DrawAlong<&Trajectory>, wave: &Wave, time: float, drawer: &impl Drawer) -> impl Iterator<Item = Triangle<AlongPoint>> {
+fn moved_triangles<'a, D: Drawer>(part: &DrawAlong<&'a Trajectory>, wave: &'a Wave, time: float, drawer: &D) -> impl Iterator<Item = Triangle<AlongPoint>> + use<'a, D> {
     part.triangles_in(drawer).map(move |triangle| {
         let [a, b, c] = triangle.points.map(|point| wave.moved(point, time));
         let is_over = (b.pos() - a.pos()).cross(c.pos() - a.pos()) < 0.;
