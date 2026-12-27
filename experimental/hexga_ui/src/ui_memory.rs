@@ -645,6 +645,8 @@ pub struct UiMemory {
     /// Where each window was moved: the offset of its center from the center of the viewport, in pixels. The scroll of a
     /// scroll area, the camera of a viewport...
     pub positions: BTreeMap<UiID, Vec2>,
+    /// The windows that are, or were, minimized or maximized. See [`UiWindow::minimizable`].
+    pub windows: BTreeMap<UiID, UiWindowState>,
     /// A number kept for an element: if a part is open, the page of a list, the part of a splitter, the sorted column of a
     /// table...
     pub numbers: BTreeMap<UiID, float>,
@@ -731,6 +733,7 @@ impl UiMemory {
             scroll_anchors: BTreeMap::new(),
             sizes: BTreeMap::new(),
             positions: BTreeMap::new(),
+            windows: BTreeMap::new(),
             numbers: BTreeMap::new(),
             concepts: BTreeMap::new(),
             texts: BTreeMap::new(),

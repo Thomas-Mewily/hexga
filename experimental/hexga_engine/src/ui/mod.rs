@@ -9,6 +9,8 @@ pub use ui_float::*;
 mod ui_drawer;
 pub(crate) use ui_drawer::{begin_ui_frame, end_ui_frame};
 
+pub(crate) mod tools;
+
 mod ui_theme;
 pub use ui_theme::{UiDrawTheme, UiGlass, UiThemeImage};
 

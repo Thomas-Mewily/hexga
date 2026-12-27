@@ -152,7 +152,9 @@ impl PathDiagnostics for Path {
 ///
 /// ```text
 /// config/
-///     shortcut.ron    the keys of the shortcuts (`AppShortcut` of `hexga_event_loop`), remapped in the debug menu of `hexga_engine`
+///     shortcut.ron      the keys of the shortcuts (`AppShortcut` of `hexga_event_loop`), remapped in the debug menu of `hexga_engine`
+///     default_ui.ron    which design of the ui is used when the app starts, chosen in the same menu
+///     ui/               the designs of the ui made in the same menu
 /// ```
 ///
 /// Implemented for [`Path`]: `Path::config_dir()`.
@@ -161,6 +163,10 @@ pub trait PathConfig {
     fn config_dir() -> &'static Path;
     /// `config/shortcut.ron`: the keys of the shortcuts.
     fn shortcut_path() -> &'static Path;
+    /// `config/ui`: the designs of the ui made in the debug menu, a file for each one.
+    fn ui_design_dir() -> &'static Path;
+    /// `config/default_ui.ron`: which design of the ui is used when the app starts.
+    fn default_ui_design_path() -> &'static Path;
 }
 impl PathConfig for Path {
     fn config_dir() -> &'static Path {
@@ -168,6 +174,12 @@ impl PathConfig for Path {
     }
     fn shortcut_path() -> &'static Path {
         Path::new("config/shortcut.ron")
+    }
+    fn ui_design_dir() -> &'static Path {
+        Path::new("config/ui")
+    }
+    fn default_ui_design_path() -> &'static Path {
+        Path::new("config/default_ui.ron")
     }
 }
 

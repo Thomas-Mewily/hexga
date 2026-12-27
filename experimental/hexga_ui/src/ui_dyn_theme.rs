@@ -134,6 +134,9 @@ macro_rules! theme_of {
         fn close_button(&self, ui: &mut D, style: &UiStyle, look: &UiLook, rect: Rect2) {
             self.as_theme().close_button(ui, style, look, rect);
         }
+        fn window_button(&self, ui: &mut D, style: &UiStyle, look: &UiLook, button: UiWindowButton, rect: Rect2, y_up: bool) {
+            self.as_theme().window_button(ui, style, look, button, rect, y_up);
+        }
         fn toast_time(&self, ui: &mut D, style: &UiStyle, bar: Rect2, fade: float) {
             self.as_theme().toast_time(ui, style, bar, fade);
         }

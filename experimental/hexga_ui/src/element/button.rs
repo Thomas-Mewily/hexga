@@ -77,6 +77,19 @@ pub(crate) fn close_button<D: UiDrawer>(ui: &mut D) -> bool {
     area.value.is_clicked()
 }
 
+/// A button of the title bar of a window ([`UiTheme::window_button`]), in all the space left. `true` when it is clicked.
+pub(crate) fn window_button<D: UiDrawer>(ui: &mut D, button: UiWindowButton) -> bool {
+    let area = UiAreaPressable::new(UiVec::ZERO).draw_in(ui);
+    ui.ui_cursor_over(&area.value, UiCursor::Pointer);
+    let clip = current_clip(ui, area.rect);
+    if clip.size.x > 0 && clip.size.y > 0 {
+        let y_up = ui.ui_current().y_up;
+        let mut scope = ui.ui_clip(clip);
+        scope.ui_paint(|theme, ui, style| theme.window_button(ui, style, &area.value.look, button, area.rect, y_up));
+    }
+    area.value.is_clicked()
+}
+
 /// Paints a reset arrow (a circle that goes back to where it starts, `↺`) in `rect`: the one of a value back to its default.
 pub(crate) fn paint_reset_arrow<D: UiDrawer>(ui: &mut D, rect: Rect2, y_up: bool, color: Color) {
     let side = rect.size.x.min(rect.size.y);

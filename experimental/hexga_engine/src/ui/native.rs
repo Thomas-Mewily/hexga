@@ -12,6 +12,7 @@ struct Native {
     position: Vec2i,
     level: crate::event_loop::window::WindowLevel,
     closable: bool,
+    resizable: bool,
     requested: bool,
     closed: bool,
 }
@@ -75,7 +76,7 @@ pub(crate) fn begin<'a, C: Drawable<Draw>>(draw: &'a mut Draw, descriptor: &UiWi
     let ready = WINDOWS.with_borrow_mut(|windows| {
         let native = windows.entry(id).or_insert_with(|| Native {
             window: None, graphics: None, ui: UiState::new(), size, position: rect.pos.to_int(),
-            level: descriptor.level, closable: descriptor.closable, requested: true, closed: false,
+            level: descriptor.level, closable: descriptor.closable, resizable: descriptor.resizable, requested: true, closed: false,
         });
         if native.closed {
             *open = false;
@@ -141,6 +142,7 @@ pub(crate) fn finish_frame(event_loop: &mut AppInternalEventLoop<'_>) {
             param.position = Some(native.position);
             param.level = native.level;
             param.set_closable(native.closable);
+            param.resizable = native.resizable;
             let Ok(mut window): Result<AppWindow, _> = event_loop.create_window(param) else { continue; };
             window.set_size(native.size);
             if let Some(client) = client_position(&window) {

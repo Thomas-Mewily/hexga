@@ -70,6 +70,13 @@ impl<T> UiDockNode<T> {
         }
     }
 
+    fn for_each_mut(&mut self, f: &mut impl FnMut(&mut T)) {
+        match self {
+            Self::Tabs { tabs, .. } => tabs.iter_mut().for_each(f),
+            Self::Split { nodes, .. } => nodes.iter_mut().for_each(|node| node.for_each_mut(f)),
+        }
+    }
+
     /// The number of leaves in it.
     fn leaves(&self) -> usize {
         match self {
@@ -478,6 +485,11 @@ impl<T> UiDock<T> {
         self.len() == 0
     }
 
+    /// Changes each of its tabs, docked or in a window: ex: their titles.
+    pub fn for_each_mut(&mut self, mut f: impl FnMut(&mut T)) {
+        self.nodes_mut().for_each(|node| node.for_each_mut(&mut f));
+    }
+
     /// Its trees, in their order: the docked one, then the one of each window.
     fn nodes_mut(&mut self) -> impl Iterator<Item = &mut UiDockNode<T>> {
         std::iter::once(&mut self.root).chain(self.windows.iter_mut().map(|window| &mut window.node))
@@ -519,6 +531,10 @@ impl<T> UiDock<T> {
                 }
             }
         }
+        self.clean();
+    }
+    /// Removes the empty leaves and windows.
+    fn clean(&mut self) {
         self.root.clean();
         self.windows.retain_mut(|window| {
             window.node.clean();
@@ -552,6 +568,16 @@ impl<T: PartialEq> UiDock<T> {
         self.root.insert(tab, UiDockPlace::Tab(usize::MAX));
     }
 }
+/// Takes a tab out of the dock: ex: a file that is closed. `None`: it isn't in the dock.
+impl<T: PartialEq> Remove<&T> for UiDock<T> {
+    type Output = T;
+    fn remove(&mut self, tab: &T) -> Option<T> {
+        let (tabs, _, index) = self.nodes_mut().find_map(|node| node.find_mut(tab))?;
+        let removed = tabs.remove(index);
+        self.clean();
+        Some(removed)
+    }
+}
 impl<T: UiFormat + Hash> UiDock<T> {
     /// Draws its docked tabs in the next space of this size, then its windows over the rest: draw it after the rest. `content`
     /// draws the shown tab of each leaf. See [`UiDrawer::ui_dock`].
@@ -580,7 +606,12 @@ impl<T: UiFormat + Hash> UiDock<T> {
                 let (min, max) = (viewport.pos + size / 2., viewport.pos + viewport.size - size / 2.);
                 let fit = |center: float, min: float, max: float| if min <= max { center.clamp(min, max) } else { (min + max) / 2. };
                 let center = vec2(fit(center.x, min.x, max.x), fit(center.y, min.y, max.y));
-                ui.with_ui(|ui| ui.memory.positions.insert(id, center - viewport.pos - viewport.size / 2.));
+                ui.with_ui(|ui| {
+                    ui.memory.positions.insert(id, center - viewport.pos - viewport.size / 2.);
+                    // Of a window closed before, with the same id.
+                    ui.memory.sizes.remove(&id);
+                    ui.memory.windows.remove(&id);
+                });
             }
             let title = match window.node.active_tab() {
                 Some(tab) => ui.with_ui(|ui| ui.text.write(tab)),
@@ -588,7 +619,7 @@ impl<T: UiFormat + Hash> UiDock<T> {
             };
             frame.home = Ord::min(window.home, docked.saturating_sub(1));
             let mut open = true;
-            let shown = UiWindow::new(UiText::title(title)).with_size(window.size).with_mode(self.mode);
+            let shown = UiWindow::new(UiText::title(title)).with_size(window.size).with_mode(self.mode).with_minimizable(true).with_maximizable(true);
             match ui.ui_id(hint).ui_window(&shown, &mut open) {
                 Some(mut scope) => {
                     // Over the leaves under it.
@@ -736,5 +767,8 @@ mod tests {
         dock.insert_after(5, &2);
         assert!(dock.contains(&5));
         assert_eq!(leaves(&dock.root), [vec![0, 1], vec![2, 5]]);
+        assert_eq!((Remove::remove(&mut dock, &2), Remove::remove(&mut dock, &2)), (Some(2), None));
+        assert_eq!(Remove::remove(&mut dock, &5), Some(5));
+        assert_eq!(leaves(&dock.root), [vec![0, 1]]);
     }
 }

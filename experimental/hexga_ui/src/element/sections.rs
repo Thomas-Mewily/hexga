@@ -199,7 +199,8 @@ impl<T, L: std::fmt::Display> UiSections<'_, T, L> {
         }
     }
 
-    /// The names on the left, the open contents on the right.
+    /// The names on the left, the open contents on the right. The bar between them is dragged to resize them, and a double click on it
+    /// gives the names the width they need again.
     fn list<D: UiDrawer, S: UiPick<T>>(&self, ui: &mut D, state: &mut S, add: bool, mut part: impl FnMut(&mut D, &T, UiSectionPart)) -> UiOutput<bool> {
         let names = UiNames { names: self.sections, groups: self.groups, look: UiChoiceLook::List, many: S::MANY, actions: self.actions };
         let list = names.list_size(ui);
@@ -218,7 +219,22 @@ impl<T, L: std::fmt::Display> UiSections<'_, T, L> {
         let y_up = ui.ui_current().y_up;
         let (gap, bar, line) = (ui.ui_world(&style.padding) * 1.5, ui.ui_world(&style.scroll.bar), ui.ui_world(&style.line));
         let scrolled = self.scroll && list.y > rect.size.y;
-        let left = (list.x + if scrolled { bar } else { 0. }).min(rect.size.x * 0.45);
+        let needed = (list.x + if scrolled { bar } else { 0. }).min(rect.size.x * 0.45);
+        // The width chosen, in pixels.
+        let split_id = id.child_hint(UiID::hash_hint("split"));
+        let pixel_per_unit = ui.ui_resolution().pixel_per_unit.x.abs();
+        let chosen = ui.with_ui(|ui| ui.memory.numbers.get(&split_id).copied()).map(|width| width / pixel_per_unit.max(1e-6));
+        let limit = |width: float| {
+            let min = (gap * 4.).min(rect.size.x / 2.);
+            width.clamp(min, (rect.size.x - gap - min).max(min))
+        };
+        let mut left = chosen.map_or(needed, limit);
+        // It is dragged: it moves before the rest is placed, to follow the cursor in this frame.
+        let active = ui.ui_active() == Some(split_id);
+        if active && let Some(cursor) = ui.ui_input().cursor.map(|cursor| ui.ui_pixel_to_world(cursor)) && ui.ui_input().delta.x != 0. {
+            left = limit(cursor.x - rect.pos.x - gap / 2.);
+            ui.with_ui(|ui| ui.memory.numbers.insert(split_id, left * pixel_per_unit));
+        }
         let mut whole = ui.ui_push_container(UiContainer::new(id, rect, UiAxis::X, y_up, alloc.clip));
 
         let names_rect = Rect2::new(rect.pos, vec2(left, rect.size.y));
@@ -231,7 +247,17 @@ impl<T, L: std::fmt::Display> UiSections<'_, T, L> {
         let changed = pick_clicked(state, self.sections, clicked, add);
 
         let between = Rect2::new(vec2(rect.pos.x + left + (gap - line) / 2., rect.pos.y), vec2(line, rect.size.y));
-        whole.ui_paint(|theme, ui, style| theme.separator(ui, style, between));
+        let handle = Rect2::new(vec2(rect.pos.x + left, rect.pos.y), vec2(gap, rect.size.y));
+        let handle = UiAlloc { id: split_id, outer: handle, rect: handle, clip: whole.ui_clip_of(handle, alloc.clip), align: None };
+        let split = whole.ui_interact(&handle, UiSense::DRAG);
+        whole.ui_cursor_over(&split, UiCursor::ColResize);
+        if split.double_clicked {
+            whole.with_ui(|ui| ui.memory.numbers.remove(&split_id));
+        }
+        whole.ui_paint(|theme, ui, style| match split.is_hot() || split.is_down() {
+            true => theme.splitter(ui, style, &split.look, handle.rect),
+            false => theme.separator(ui, style, between),
+        });
 
         let x = left + gap;
         let contents = Rect2::new(vec2(rect.pos.x + x, rect.pos.y), vec2((rect.size.x - x).max(0.), rect.size.y));

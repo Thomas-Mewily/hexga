@@ -20,6 +20,13 @@ impl<T: Default> Default for UiLayoutTheme<T> {
     }
 }
 
+/// A random style and a random theme: to find ideas. See [`UiStyle`] and [`UiPalette`].
+impl<T: Random> Random for UiLayoutTheme<T> {
+    fn random<R: RandomSource + ?Sized>(rng: &mut R) -> Self {
+        Self { name: "Random".into(), style: UiStyle::random(rng), theme: T::random(rng) }
+    }
+}
+
 /// Set, then multiply, then add. Negative `add` subtracts; units can be mixed.
 /// Example: `(set: None, multiply: 1.2, add: (pixel: -2.0))`.
 #[derive(Clone, Copy, Debug, PartialEq)]

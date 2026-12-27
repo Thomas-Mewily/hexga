@@ -1,5 +1,6 @@
 //! The debug menu of the engine: see [`DebugMenu`].
 use super::*;
+use crate::ui::tools::{before_path_buttons, button_row, path_buttons, path_row};
 use hexga::allocation::{AllocationStats, Memory};
 use hexga::asset::{AssetInfo, Assets};
 use hexga::io::{FileSystemFreePath, FileSystemRead, FileSystemWrite, Fs, Path, PathBuf, PathConfig, PathDiagnostics};
@@ -220,7 +221,9 @@ impl DebugMenu {
         let toast = match saved {
             Ok(path) => {
                 info!("screenshot saved to {}", path.display());
-                format!("Screenshot saved to {}", path.display())
+                let toast = format!("Screenshot saved to {}", path.display());
+                Self::with(|state| state.last_screenshot = Some(path));
+                toast
             }
             Err(error) => {
                 error!("can't take the screenshot: {error:?}");
@@ -300,6 +303,10 @@ struct DebugMenuState {
     log_filter: String,
     /// The log stays scrolled to its last message.
     log_follow: bool,
+    /// Where the texture packer, the profiler and the screenshot were last exported.
+    texture_export: Option<PathBuf>,
+    profiler_export: Option<PathBuf>,
+    last_screenshot: Option<PathBuf>,
     /// Shown in a toast at the next frame.
     toast: Option<String>,
 }
@@ -321,6 +328,9 @@ impl DebugMenuState {
         log_level: LogLevel::Trace,
         log_filter: String::new(),
         log_follow: true,
+        texture_export: None,
+        profiler_export: None,
+        last_screenshot: None,
         toast: None,
     };
 
@@ -434,7 +444,7 @@ impl DebugMenuState {
 
     /// The window of the menu, on the right: every panel, open or not.
     fn menu(&mut self, ui: &mut Draw) {
-        let window = UiWindow::new(UiText::title("Debug / tools")).with_align(UiAlign::TOP_RIGHT).with_size(UiVec::new(UiFloat::window_min(0.65), UiFloat::window_min(0.94)));
+        let window = UiWindow::new(UiText::title("Debug / tools")).with_align(UiAlign::TOP_RIGHT).with_size(UiVec::new(UiFloat::window_min(0.65), UiFloat::window_min(0.94))).with_minimizable(true).with_maximizable(true);
         let mut open = true;
         if let Some(mut window) = ui.ui_id("hexga_debug_menu").ui_window(&window, &mut open) {
             let shortcut = AppShortcut::current().debug_menu;
@@ -502,7 +512,7 @@ impl DebugMenuState {
             let window = UiWindow::new(UiText::title(panel.name())).with_mode(UiWindowMode::Native).with_size(UiVec::splat(m(0.5)));
             let mut open = true;
             if let Some(mut window) = ui.ui_id(("hexga_debug_detached", panel.name())).ui_window(&window, &mut open) {
-                if panel == DebugPanel::Log {
+                if matches!(panel, DebugPanel::Log | DebugPanel::UiDesign) {
                     self.panel(&mut window, panel, true);
                 } else {
                     let mut content = window.ui_scroll_area(UiVec::ZERO);
@@ -520,7 +530,7 @@ impl DebugMenuState {
         let style = ui.ui_style();
         let chrome = ui.ui_world(&style.window.title) + ui.ui_world(&style.padding) * 2.;
         let height = self.pinned_height.map_or(UiFloat::window_min(0.5), |height| UiFloat::value(height + chrome));
-        let window = UiWindow { closable: false, ..UiWindow::new(UiText::title("Debug")) }.with_align(UiAlign::TOP_LEFT).with_size(UiVec::new(m(0.28), height));
+        let window = UiWindow { closable: false, resizable: false, minimizable: true, ..UiWindow::new(UiText::title("Debug")) }.with_align(UiAlign::TOP_LEFT).with_size(UiVec::new(m(0.28), height));
         if let Some(mut window) = ui.ui_id("hexga_debug_pinned").ui_window(&window, &mut true) {
             let shown = |state: &Self| state.param.pinned.iter().filter(|panel| !state.param.detached.contains(*panel)).collect::<Vec<_>>();
             let shown = shown(self);
@@ -607,8 +617,15 @@ impl DebugMenuState {
                 }
             }
         }
-        if ui.ui_button("Export the texture packer").is_clicked() {
-            self.toast = Some(exported(&ProfilerEvent::TexturePacker { page: None }));
+        let (clicked, message) = export_row(ui, "Export the textures", None, self.texture_export.as_deref());
+        self.toast = message.or(self.toast.take());
+        if clicked {
+            let (message, path) = exported(&ProfilerEvent::TexturePacker { page: None });
+            self.toast = Some(message);
+            self.texture_export = path.or(self.texture_export.take());
+        }
+        if let Some(path) = &self.texture_export {
+            ui.ui_add(UiText::caption(ui_format!("{}", path.display())));
         }
     }
 
@@ -719,10 +736,13 @@ impl DebugMenuState {
         {
             let mut row = button_row(ui);
             row.ui_checkbox(&mut self.log_follow, "Follow");
-            if let Some(path) = Log.file_path()
-                && row.ui_button("Open the file").is_clicked()
-            {
-                self.toast = native_result(Native.open(&path), "open", &path);
+            if let Some(path) = Log.file_path() {
+                let size = before_path_buttons(&mut row);
+                row.ui_set_next_size(size);
+                if row.ui_button("Open the file").is_clicked() {
+                    self.toast = native_result(Native.open(&path), "open", &path);
+                }
+                self.toast = path_buttons(&mut row, Some(&path)).or(self.toast.take());
             }
         }
 
@@ -781,14 +801,13 @@ impl DebugMenuState {
                 self.remapping = if self.remapping == Some(index) { None } else { Some(index) };
             }
         }
-        let mut row = button_row(ui);
-        row.ui_set_next_size(UiVec::new(m(0.05), UiFloat::ZERO));
-        if row.ui_button("Reset").is_clicked() {
+        if ui.ui_button("Reset").is_clicked() {
             self.remapping = None;
             AppShortcut::set_current(self.app_shortcut.unwrap_or_default());
             save_shortcut(None);
         }
-        row.ui_add(UiText::caption(ui_format!("Saved in {}", Path::shortcut_path().display())));
+        ui.ui_add(UiText::caption("Saved in"));
+        self.toast = path_row(ui, Path::shortcut_path()).or(self.toast.take());
     }
 
     fn render_panel(&mut self, ui: &mut Draw) {
@@ -803,28 +822,34 @@ impl DebugMenuState {
             ui.ui_property("Hidden lines").ui_slider(&mut wireframe.hidden, 0.0..=1.);
         }
         let shortcut = AppShortcut::current();
-        if ui.ui_button(ui_format!("Take a screenshot ({})", shortcut_text(shortcut.screenshot))).is_clicked() {
+        let (clicked, message) = export_row(ui, "Take a screenshot", shortcut.screenshot, self.last_screenshot.as_deref());
+        self.toast = message.or(self.toast.take());
+        if clicked {
             self.screenshot = ScreenshotState::Asked;
         }
         if ui.ui_button("Open the screenshots").is_clicked() {
             self.toast = native_result(Native.open(Path::screenshot_dir()), "open", Path::screenshot_dir());
         }
-        if ui.ui_button(ui_format!("Export the profiler ({})", shortcut_text(shortcut.export_profiler))).is_clicked() {
-            let toasts: Vec<String> = ProfilerEvent::ALL.iter().map(exported).collect();
-            self.toast = Some(toasts.join("\n"));
+        let (clicked, message) = export_row(ui, "Export the profiler", shortcut.export_profiler, self.profiler_export.as_deref());
+        self.toast = message.or(self.toast.take());
+        if clicked {
+            let (messages, paths): (Vec<String>, Vec<Option<PathBuf>>) = ProfilerEvent::ALL.iter().map(exported).unzip();
+            self.toast = Some(messages.join("\n"));
+            // Each one is in its own directory, in the one of the run.
+            if paths.iter().any(Option::is_some) {
+                self.profiler_export = Some(Path::run_dir().to_path_buf());
+            }
         }
-        if ui.ui_button("Open the diagnostics").is_clicked() {
-            self.toast = native_result(Native.open(Path::run_dir()), "open", Path::run_dir());
-        }
+        ui.ui_add(UiText::caption("The diagnostics of this run"));
+        self.toast = path_row(ui, Path::run_dir()).or(self.toast.take());
     }
 }
 
 /// The style and the theme of the app: the ones of its [`UiDesign`], else of the ui.
 fn app_design() -> (UiStyle, UiDrawTheme) {
     #[cfg(feature = "serde")]
-    if let Some(document) = UiDesign.document() {
-        let theme = &document.themes[document.catalog.default_theme];
-        return (theme.style.clone(), theme.theme.clone());
+    if let Some(theme) = UiDesign.theme() {
+        return (theme.style, theme.theme);
     }
     ((*Draw.ui_style()).clone(), (*Draw.ui_theme()).clone())
 }
@@ -965,16 +990,16 @@ fn draw_panel(ui: &mut Draw) {
     });
 }
 
-/// Exports the profiler: the message to show.
-fn exported(event: &ProfilerEvent) -> String {
+/// Exports the profiler: the message to show, and where it is.
+fn exported(event: &ProfilerEvent) -> (String, Option<PathBuf>) {
     match diagnostics::export_profiler(event) {
         Ok(path) => {
             info!("{event:?} exported to {}", path.display());
-            format!("Exported to {}", path.display())
+            (format!("Exported to {}", path.display()), Some(path))
         }
         Err(error) => {
             error!("failed to export {event:?}: {error}");
-            format!("Can't export: {error}")
+            (format!("Can't export: {error}"), None)
         }
     }
 }
@@ -987,13 +1012,17 @@ fn native_result(result: hexga::io::IoResult, action: &str, path: &Path) -> Opti
     })
 }
 
-/// A row for buttons side by side, as high as a button with its margin. A button takes all the room left: give it a size.
-fn button_row(ui: &mut Draw) -> UiScope<'_, Draw> {
-    let style = ui.ui_style();
-    let button = UiButton::new(UiText::new("A")).ui_size(ui);
-    let height = ui.ui_world(&button.y) + ui.ui_world(&style.margin.y) * style.margin_coef * 2.;
-    ui.ui_set_margin_coef(0.);
-    ui.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::value(height)), UiSeparatorAxis::X)
+/// A button that exports something to `path` (or in it), with the buttons to open its folder and to copy its path. Gives if it is
+/// clicked, and the message to show. `shortcut`: does the same, shown in its tooltip.
+fn export_row(ui: &mut Draw, label: &str, shortcut: Option<KeyShortcut>, path: Option<&Path>) -> (bool, Option<String>) {
+    let mut row = button_row(ui);
+    let size = before_path_buttons(&mut row);
+    row.ui_set_next_size(size);
+    let button = row.ui_button(label);
+    if shortcut.is_some() {
+        row.ui_tooltip(button.id, shortcut_text(shortcut));
+    }
+    (button.is_clicked(), path_buttons(&mut row, path))
 }
 
 /// Only this part of the smallest side of the monitor.

@@ -5,6 +5,12 @@
 //! saved in `config/shortcut.ron`), the wireframe, and the screenshots (`F12`, in `diagnostics/<launch>/screenshots`).
 //! "Log" shows the last messages of the logs. A pinned panel stays once the menu is closed, and a detached one is in its own window.
 //!
+//! The window of the menu is resized by its edges and its corners, minimized and maximized with the buttons of its title bar, and the
+//! list of the panels is resized by the bar on its right. Beside what is exported, two small buttons open its folder and copy its path.
+//!
+//! "UI design" edits the style of the ui: several files open in tabs, one of them used by the app. The default one is used each time
+//! the app starts (`config/default_ui.ron`).
+//!
 //! Run with `cargo run -p hexga_engine --example debug_menu`
 use hexga_engine::prelude::*;
 

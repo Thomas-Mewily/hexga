@@ -37,7 +37,7 @@ An immediate mode user interface for any `Drawer` of `hexga_draw`, without any r
   A `UiStrID` made from a `&'static str` or an `Arc<str>` isn't copied in this string, and never expires.
 - **Elements** (`UiElement`): `UiText`, `UiImage`, `UiButton` (with any content: a text, an image...), `UiCheckbox`, `UiRadio`,
   `UiProgressBar`, `UiSeparator`, `UiList`, `UiScrollList` (only the visible elements are made: a million is fine), `UiArea`
-  (resizable), `UiWindow` (a popup that can be moved and closed). `UiAreaPressable` and `UiAreaToggle` are the invisible parts
+  (resizable), `UiWindow` (a popup that can be moved, resized, minimized, maximized and closed). `UiAreaPressable` and `UiAreaToggle` are the invisible parts
   that read the input. `ui_enable(false, element)` keeps the space of an element without drawing it. Each one gives a `UiOutput`.
   Few types, with long parameters: a password is a `UiTextInput`, a list can be dragged to swap its elements or shown by pages, a
   progress is a bar, a ring, a pie or a cooldown.
@@ -164,7 +164,9 @@ subtracting units.
 With `hexga_engine` and its `serde` feature, `UiDesign.load` installs a catalog.
 Code uses `ui_named_button("game_over").is_clicked()` and named panels/text;
 the files control presentation. F7 → Interface design → UI design edits the
-same document live, with Save, Reload, Undo, backups, and folder shortcuts.
+same document live, with Save, Reload, Undo, Export and backups. It is a dock:
+several files can be open, new ones created or randomized, and one of them used
+by the app, or as soon as it starts (`UiDesign.apply` and `UiDesign.set_default`).
 
 `UiDynTheme` is the code-backed alternative: a borrowed static `&dyn UiTheme<D>`
 or shared `Rc<dyn UiTheme<D>>`, scoped with `ui_scope_dynamic_theme`. It has serde

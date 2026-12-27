@@ -28,3 +28,10 @@ the user should be able to change the current policy kind, and also change the c
 I like the piple example.
 
 make another new pipe example (keep the current pipe exaple unchanged), with more customisation. Per vertex policy. Possibility to influence the derivate at a given point (optional)
+
+
+I guess Curve/Trajectory and Polygon should share the same api, maybe even the same data structure in common.
+
+Make some exemple about displaying polygon outline,
+filling polygon with a uniform color,
+filling a polygon with one or multiple seamless textures (like rock.png) with different UV/scalling, and also having some repeating textures for the edge (similar to pipe)

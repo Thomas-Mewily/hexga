@@ -27,6 +27,8 @@ pub(crate) fn begin_ui_frame() {
     UI.with_borrow_mut(|ui| {
         ui.memory.touch_scale = scale;
         ui.begin_frame(time);
+        #[cfg(feature = "serde")]
+        super::ui_design::style_ui(ui);
     });
 }
 

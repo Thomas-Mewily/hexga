@@ -84,7 +84,7 @@ pub mod prelude {
         UiRange, UiRangeSource, UiAlign, UiAlloc, UiArea, UiAreaPressable, UiAreaToggle, UiAxis, UiButton, UiCheckbox, UiDefaultTheme, UiFlatTheme, UiFloat, UiID, UiImage, UiSlice, UiSlices, UiThemeShape, UiInteraction, UiList, UiListed, UiLook,
         UiMargin, UiOutput, UiPalette, UiProgressBar, UiProgressShape, UiRadio, UiRect, UiScope, UiStyleScope, UiScroll, UiScrollLayout, UiScrollList, UiScrollParam, UiScrollPos, UiSense,
         UiSeparator, UiSeparatorAxis, UiState, UiStyle, UiStrID, UiText, UiTextAllow, UiTextAllowFlags, UiTextBlock, UiTextFormat, UiTextFormatFlags, UiTextKind,
-        UiTextSpan, UiToggled, UiToggleLook, UiVec, UiVecOf, UiWindow, UiWindowMode, UiWriter,
+        UiTextSpan, UiToggled, UiToggleLook, UiVec, UiVecOf, UiWindow, UiWindowButton, UiWindowMode, UiWindowState, UiWriter,
     };
     pub use super::{UiActions, UiChoice, UiCollection, UiFloating, UiIcon, UiIconKind, UiNumber, UiPick, UiSectionPart, UiSections};
     pub use super::{UiActionsLook, UiChoiceLook, UiCollectionLook, UiConcept, UiFloatingLook, UiLookKind, UiLookPatch, UiLooks, UiNumberLook, UiSectionsLook};

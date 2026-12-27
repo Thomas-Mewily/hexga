@@ -128,6 +128,22 @@ impl Default for UiStyle {
     }
 }
 
+/// Random colors that stay readable ([`UiPalette`]), with the margins, the padding and the lines of [`UiStyle::DEFAULT`] made a bit
+/// smaller or bigger. The looks and the sizes of the elements are the default ones.
+impl Random for UiStyle {
+    fn random<R: RandomSource + ?Sized>(rng: &mut R) -> Self {
+        let default = Self::DEFAULT;
+        let margin = rng.random_inside(&(0.6..=1.4));
+        Self {
+            color: UiPalette::random(rng),
+            margin: default.margin.map(|side| side * margin),
+            padding: default.padding * rng.random_inside(&(0.7..=1.4)),
+            line: default.line * rng.random_inside(&(0.5..=1.5)),
+            ..default
+        }
+    }
+}
+
 /// The colors of a [`UiStyle`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -179,10 +195,46 @@ impl UiPalette {
         danger: Color::rgba(0.75, 0.02, 0.03, 1.),
     };
 
+    /// How well `a` is read over `b`: from `1` (the same) to `21` (black on white). A text needs at least `4.5`.
+    pub fn contrast(a: Color, b: Color) -> float {
+        // The colors are linear.
+        let light = |color: Color| 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b + 0.05;
+        let (a, b) = (light(a), light(b));
+        a.max(b) / a.min(b)
+    }
+
     /// The color of an element that can be hot or active: [`Self::surface`], toward [`Self::hot`] when it is hot, and
     /// [`Self::active`] while it is held down.
     pub fn surface_for(&self, look: &UiLook) -> Color {
         if look.active { self.active } else { self.surface.lerp(self.hot, look.hover) }
+    }
+}
+
+/// Dark or light, around a random hue, with an accent of a hue that goes with it. The texts are always readable over what is behind
+/// them.
+impl Random for UiPalette {
+    fn random<R: RandomSource + ?Sized>(rng: &mut R) -> Self {
+        let hue: float = rng.random();
+        let tint = rng.random_inside(&(0.05..=0.4));
+        // The same hue, close to it, or on the other side.
+        let accent_hue = hue + rng.random_inside(&[0., 0.08, -0.08, 0.33, -0.33, 0.42, 0.5, 0.58]);
+        let accent_tint = rng.random_inside(&(0.6..=1.));
+        // As light as it looks: the colors are linear.
+        let color = |hue: float, saturation: float, light: float| {
+            let color: Color = Hsla::hsl(hue.rem_euclid(1.), saturation, light).to_rgba();
+            let linear = |channel: float| channel.powf(2.2);
+            Color::rgba(linear(color.r), linear(color.g), linear(color.b), 1.)
+        };
+        let gray = |light: float| color(hue, tint, light);
+        let dark = rng.random_chance(0.65 as float);
+        // The background, what is over it, the hot one, the active one and the border.
+        let base: float = rng.random_inside(&(0.05..=0.14));
+        let [background, surface, hot, active, border] = if dark { [0., 0.09, 0.17, 0.04, 0.27] } else { [0., 0.09, 0.19, 0.26, 0.33] }.map(|step: float| gray(if dark { base + step } else { 1. - base - step }));
+        let (text, text_dim) = if dark { (gray(0.96), gray(0.68)) } else { (gray(0.05), gray(0.3)) };
+        let accent = color(accent_hue, accent_tint, if dark { rng.random_inside(&(0.45..=0.62)) } else { rng.random_inside(&(0.35..=0.48)) });
+        let (white, black) = (color(accent_hue, 0.2, 0.98), color(accent_hue, 0.2, 0.05));
+        let on_accent = if Self::contrast(white, accent) >= Self::contrast(black, accent) { white } else { black };
+        Self { background, surface, hot, active, accent, text, text_dim, border, on_accent, danger: Self::DARK.danger }
     }
 }
 
@@ -434,5 +486,33 @@ impl UiAlign {
 impl Default for UiAlign {
     fn default() -> Self {
         Self::CENTER
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_random_palette_is_readable() {
+        struct Steps(u64);
+        impl RandomSource for Steps {
+            /// SplitMix64.
+            fn next_u64(&mut self) -> u64 {
+                self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+                let z = (self.0 ^ (self.0 >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                let z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+                z ^ (z >> 31)
+            }
+        }
+        let mut rng = Steps(1);
+        for _ in 0..2000 {
+            let color = UiPalette::random(&mut rng);
+            for behind in [color.background, color.surface, color.hot, color.active] {
+                assert!(UiPalette::contrast(color.text, behind) >= 4.5, "{color:?}");
+            }
+            assert!(UiPalette::contrast(color.text_dim, color.background) >= 3., "{color:?}");
+            assert!(UiPalette::contrast(color.on_accent, color.accent) >= 4., "{color:?}");
+        }
     }
 }

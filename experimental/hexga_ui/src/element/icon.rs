@@ -11,6 +11,10 @@ pub enum UiIconKind {
     More,
     /// An arrow that leaves a square: in its own window.
     Detach,
+    /// A folder: where a file is.
+    Folder,
+    /// Two sheets: to copy.
+    Copy,
 }
 
 /// A small icon drawn with shapes, with the colors of the style: bright when it is on, dim when it is off. Often the label of a
@@ -31,6 +35,8 @@ impl UiIcon {
     pub const PIN: Self = Self::new(UiIconKind::Pin);
     pub const MORE: Self = Self::new(UiIconKind::More);
     pub const DETACH: Self = Self::new(UiIconKind::Detach);
+    pub const FOLDER: Self = Self::new(UiIconKind::Folder);
+    pub const COPY: Self = Self::new(UiIconKind::Copy);
     /// On.
     pub const fn new(kind: UiIconKind) -> Self {
         Self { kind, on: true, size: None }
@@ -69,6 +75,21 @@ impl UiIcon {
                 ui.stroke_path(&[at(-0.04, -0.28), at(-0.36, -0.28), at(-0.36, 0.36), at(0.28, 0.36), at(0.28, 0.04)], false, line, 0., color);
                 ui.stroke_path(&[at(-0.08, 0.08), at(0.3, -0.3)], false, line, 0., color);
                 ui.fill_polygon(&[at(0.08, -0.4), at(0.4, -0.4), at(0.4, -0.08)], color);
+            }
+            UiIconKind::Folder => {
+                let color = if self.on { style.color.text } else { style.color.text_dim };
+                let at = |x: float, y: float| center + vec2(x, if y_up { -y } else { y }) * side;
+                let line = side * 0.09;
+                ui.stroke_path(&[at(-0.42, 0.32), at(-0.42, -0.3), at(-0.12, -0.3), at(0., -0.16), at(0.42, -0.16), at(0.42, 0.32)], true, line, 0., color);
+                ui.stroke_path(&[at(-0.42, -0.01), at(0.42, -0.01)], false, line, 0., color);
+            }
+            UiIconKind::Copy => {
+                let color = if self.on { style.color.text } else { style.color.text_dim };
+                let at = |x: float, y: float| center + vec2(x, if y_up { -y } else { y }) * side;
+                let line = side * 0.09;
+                ui.stroke_path(&[at(-0.12, -0.16), at(0.34, -0.16), at(0.34, 0.42), at(-0.12, 0.42)], true, line, 0., color);
+                // The sheet behind: what the first one doesn't hide.
+                ui.stroke_path(&[at(-0.24, 0.2), at(-0.34, 0.2), at(-0.34, -0.38), at(0.12, -0.38), at(0.12, -0.28)], false, line, 0., color);
             }
             UiIconKind::More => {
                 let color = if self.on { style.color.text } else { style.color.text_dim };

@@ -131,6 +131,30 @@ pub trait UiTheme<D: UiDrawer> {
             ui.stroke_path(&[center - side, center + side], false, thickness, 0., color);
         }
     }
+    /// A button at the end of the title bar of a window, before the one that closes it: a line at the bottom to minimize it, a square
+    /// to maximize it, two squares to restore it. `y_up`: `y` goes up in `rect`.
+    fn window_button(&self, ui: &mut D, style: &UiStyle, look: &UiLook, button: UiWindowButton, rect: Rect2, y_up: bool) {
+        let fade = look.fade(style.fade_in);
+        let hover = if look.active { 1. } else { look.hover };
+        if hover > 0. {
+            let color = if look.active { style.color.active } else { style.color.hot };
+            DrawWith::new(color.faded(fade * hover), rect).draw_in(ui);
+        }
+        let (center, arm) = (rect.center(), rect.size.x.min(rect.size.y) * 0.17);
+        let thickness = ui.ui_world(&style.line) * 1.4;
+        let color = style.color.text.faded(fade);
+        // `y` going down, in parts of its size.
+        let at = |x: float, y: float| center + vec2(x, if y_up { -y } else { y }) * arm;
+        match button {
+            UiWindowButton::Minimize => ui.stroke_path(&[at(-1., 0.8), at(1., 0.8)], false, thickness, 0., color),
+            UiWindowButton::Maximize => ui.stroke_path(&[at(-1., -1.), at(1., -1.), at(1., 1.), at(-1., 1.)], true, thickness, 0., color),
+            UiWindowButton::Restore => {
+                ui.stroke_path(&[at(-1.1, -0.5), at(0.5, -0.5), at(0.5, 1.1), at(-1.1, 1.1)], true, thickness, 0., color);
+                // The one behind: what the first one doesn't hide.
+                ui.stroke_path(&[at(-0.5, -1.1), at(1.1, -1.1), at(1.1, 0.5)], false, thickness, 0., color);
+            }
+        }
+    }
     /// The handle that resizes an area, in its corner.
     fn resize_handle(&self, ui: &mut D, style: &UiStyle, look: &UiLook, rect: Rect2) {
         let color = if look.active { style.color.accent } else { style.color.border.lerp(style.color.hot, look.hover) };
@@ -431,6 +455,17 @@ pub enum UiThemeShape {
     Outline,
 }
 
+impl Random for UiThemeShape {
+    /// Often round.
+    fn random<R: RandomSource + ?Sized>(rng: &mut R) -> Self {
+        match rng.random_inside(&(0..5)) {
+            0 => Self::Flat,
+            1 => Self::Outline,
+            _ => Self::Round { corner: rng.random_inside(&(0.08..=0.5)) },
+        }
+    }
+}
+
 /// The default theme, as data: the shape of the elements ([`UiThemeShape`]), and images to draw some of them ([`UiSlices`]: a
 /// frame of pixel art, a texture of wood...). Everything else is drawn flat ([`UiFlatTheme`]), the texts too.
 ///
@@ -453,6 +488,12 @@ pub struct UiDefaultTheme<I = ()> {
 impl<I> Default for UiDefaultTheme<I> {
     fn default() -> Self {
         Self::new()
+    }
+}
+/// A random shape, without any image.
+impl<I> Random for UiDefaultTheme<I> {
+    fn random<R: RandomSource + ?Sized>(rng: &mut R) -> Self {
+        Self::new().with_shape(UiThemeShape::random(rng))
     }
 }
 impl<I> UiDefaultTheme<I> {

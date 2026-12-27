@@ -79,11 +79,27 @@ Only the look of the concept of the element is used. Without it: the look asked 
 The editor lists the looks that fit the selected name once it was drawn, and the names found in the code that aren't in the catalog
 yet: editing one adds it. The `looks` example shows every look of every concept.
 
+## Several files, one in use
+
+Use the embedded editor, or **F7 → Interface design → UI design**. It is a dock, like in an IDE: the tab **Files**, then a tab for each
+file open. Drag a title to split the editor, or to detach a file in a window.
+
+- **New** creates a theme file, **Random** creates one with random colors (always readable), margins and shape. They are in `config/ui`
+  once they are saved. **Random** in a tab does it again to its theme.
+- **Open...** picks any file: a theme (`UiLayoutTheme`), a catalog (`UiLayoutFiles`), or everything in one file (`UiDesignDocument`), in
+  RON or in JSON (`.json`).
+- **Export** writes a theme, or a catalog with all its themes, in one file somewhere else.
+- **In use** gives the style of the file to the whole ui: one file at once. Without it, the app has its own style, or the design it
+  loaded. A theme file only changes the style: the named elements are still the ones of the catalog of the app.
+- **Default** uses it each time the app starts. Which file it is, is kept in `config/default_ui.ron`.
+
+The code can do the same: `UiDesign.apply(Some(path))`, `UiDesign.set_default(Some(path))`. What is drawn with a style given by the code
+(`ui_scope_style`) keeps it.
+
 ## Editing and recovery
 
-Use the embedded editor, or **F7 → Interface design → UI design**. Quick controls
-edit colors, shape/rounding, proportional sizes, labels, icon assets, theme
-indices, and axes. The advanced tree + RON/JSON editor exposes all fields,
+The tab **Fields** edits colors, shape/rounding, proportional sizes, labels, icon assets, theme
+indices, and axes. **RON / JSON** has a tree and a text editor of all the fields,
 including nine slices and window styles. Add another named layout by editing the
 catalog's `widgets` map there. To add a theme, add its model and matching file
 path in the resolved document.
@@ -104,7 +120,7 @@ file replacements are atomic by default; a multi-file save attempts rollback
 on failure and retains the complete backup. It is not a filesystem-wide
 transaction.
 
-**Folder** opens the catalog directory; **Backups** opens its recovery directory.
+The two buttons beside the path of the file open its folder and copy the path; **Backups** opens its recovery directory.
 The paths and errors remain visible in the editor. On the web, files use the
 engine's in-memory filesystem and a native folder explorer is unavailable;
 folder-opening errors are reported. Copy files from the native example for

@@ -107,6 +107,9 @@ pub trait AppRun: EventHandler<AppEvent, Error: Debug> + Sized + 'static {
         diagnostics::init_profiler_if_needed();
         // The shortcuts remapped by the player in the debug menu, over the ones of the app.
         param.event_loop.shortcut = DebugMenu::init(param.debug_menu, param.event_loop.shortcut);
+        // The design of the ui chosen in it too.
+        #[cfg(feature = "serde")]
+        UiDesign.load_default();
         let p = param.event_loop.clone();
         let screenshot = Screenshot::from_env();
         if let Some(screenshot) = &screenshot {

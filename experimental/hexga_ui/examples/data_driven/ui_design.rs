@@ -1,8 +1,9 @@
 //! An artist-editable menu: code uses semantic names; files own the presentation.
 //!
 //! Edit themes and named layouts on the left, or open F7 / Interface design / UI design.
-//! Every valid change previews immediately. Save, Reload, Undo, Folder and Backups
+//! Every valid change previews immediately. Save, Reload, Undo, Export and Backups
 //! are available in either editor. Shared themes live in separate reusable files.
+//! Several files can be open in tabs: "In use" chooses the one of the app.
 //!
 //! Run with `cargo run -p hexga_ui --example ui_design`.
 use hexga_engine::prelude::*;
