@@ -318,19 +318,58 @@ impl<P> DrawAlong<P> {
     }
 }
 
-impl<D: Drawer, P: ITrajectory<float, 2>> Drawable<D> for DrawAlong<P> {
-    type Output = ();
-    fn draw_in(&self, drawer: &mut D) {
-        self.draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], drawer);
+/// A corner of a triangle of a [`DrawAlong`]: where it is ([`Self::pos`]), and from what, to move it, to color it...
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AlongPoint {
+    /// How far along the trajectory, from its start.
+    pub distance: float,
+    /// The point of the trajectory there.
+    pub middle: Vec2,
+    /// The direction across the trajectory, on the side of its normal. Of length one, or longer at a sharp corner.
+    pub across: Vec2,
+    /// How far across.
+    pub offset: float,
+    /// Where it is in the [`DrawAlong`]: `x` from `0` at its start to `1` at its end, `y` from `0` at its bottom to `1` at its top.
+    pub coef: Vec2,
+}
+impl AlongPoint {
+    pub fn pos(&self) -> Vec2 {
+        self.middle + self.across * self.offset
+    }
+    /// Closer to the trajectory, or farther. With a function of [`Self::coef`], the shape gets thinner at an end...
+    pub fn with_offset(self, offset: float) -> Self {
+        Self { offset, ..self }
+    }
+    /// The uv of a texture stretched on the whole [`DrawAlong`].
+    pub fn uv(&self) -> UV {
+        UV::new(self.coef.x as Gfloat, 1. - self.coef.y as Gfloat)
+    }
+    /// To draw it, in this color.
+    pub fn vertex(&self, color: Color) -> Vertex {
+        let pos: GVec2 = self.pos().cast_into();
+        Vertex::new().with_position(pos.with_z(0.)).with_color(color.cast_into()).with_uv(self.uv())
     }
 }
 
-/// The texture goes from its left (the start of the part of the trajectory) to its right, from its bottom (`-align`) to its top.
-impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
-    /// With [`SegmentSpacing::Even`], a cut every 8 pixels of its length on the screen. With [`SegmentSpacing::Curvature`], only where the
-    /// trajectory turns.
-    fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
-        let color = renderer.mixed_color().cast_into();
+impl<P: ITrajectory<float, 2>> DrawAlong<P> {
+    /// The triangles that are drawn, counterclockwise: to build something else on the trajectory (thinner at an end, with a color that
+    /// fades...), or to know what is in them ([`Triangle::is_inside`]).
+    ///
+    /// `drawer` isn't drawn on: how many there are depends on their size on it (see [`Self::splits`]).
+    ///
+    /// ```ignore
+    /// // The trail of a sword: nothing at its start, whole at its end.
+    /// for triangle in DrawAlong::new(&path, distance, vec2(0.5, 0.1)).with_splits(12..).triangles_in(&Draw) {
+    ///     triangle.map_into(|p| p.with_offset(p.offset * p.coef.x).vertex(Color::WHITE.faded(p.coef.x))).draw();
+    /// }
+    /// ```
+    pub fn triangles_in<D: Drawer>(&self, drawer: &D) -> impl Iterator<Item = Triangle<AlongPoint>> + use<P, D> {
+        let (points, triangles) = self.mesh_in(drawer);
+        triangles.into_iter().map(move |triangle| triangle.map_into(|i| points[i as usize]))
+    }
+
+    /// Its points, and its triangles made of their indices.
+    fn mesh_in<D: Drawer>(&self, drawer: &D) -> (Vec<AlongPoint>, Vec<TriangleVertexIndex>) {
         let (bottom, top) = (self.size.y * (self.align - 1.) / 2., self.size.y * (self.align + 1.) / 2.);
         let up = vec2(0., 1.);
 
@@ -339,7 +378,7 @@ impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
         let start = self.distance - self.size.x * 0.5;
         let across = float::max(bottom.abs(), top.abs()) * self.bend.abs();
         // From its start: precise even far along the trajectory.
-        let cuts = segments.cuts(renderer, (0., self.size.x), 8., across, |along| self.trajectory.sample(start + along).tangent);
+        let cuts = segments.cuts(drawer, (0., self.size.x), 8., across, |along| self.trajectory.sample(start + along).tangent);
         // Its sides there: its position, and the direction across it.
         let side = |along: float| {
             let sample = self.trajectory.sample(start + along);
@@ -354,7 +393,7 @@ impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
         let mut sides: Vec<(float, Vec2, Vec2, float)> = Vec::with_capacity(cuts.len());
         // Nothing is drawn from these sides to the next one: the two sides of a corner.
         let mut corners = Vec::new();
-        let corner_length = SegmentPrecision::corner_length(renderer, self.size.x);
+        let corner_length = SegmentPrecision::corner_length(drawer, self.size.x);
         for along in cuts {
             let (pos, across) = side(along);
             // A sharp corner: its two sides are at the same place, like the corner of a frame.
@@ -386,29 +425,49 @@ impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
         }
         let quads = sides.len() - 1;
 
-        let mut vertices = Vec::with_capacity(sides.len() * 2);
+        let mut points = Vec::with_capacity(sides.len() * 2);
         for (along, middle, across, slant) in sides {
-            for (offset, v) in [(bottom, 1.), (top, 0.)] {
-                let coef = if self.size.x == 0. { 0. } else { (along + slant * offset) / self.size.x };
-                let pos: GVec2 = (middle + across * offset).cast_into();
-                vertices.push(Vertex { pos: pos.with_z(0.), color, uv: std::array::from_fn(|t| textures[t].uv_of(UV::new(coef as Gfloat, v))) });
+            for (offset, y) in [(bottom, 0.), (top, 1.)] {
+                let x = if self.size.x == 0. { 0. } else { (along + slant * offset) / self.size.x };
+                points.push(AlongPoint { distance: start + along, middle, across, offset, coef: vec2(x, y) });
             }
         }
         // Counterclockwise, even where the trajectory turns back: the other side isn't visible.
         let counterclockwise = |[a, b, c]: [VertexIndex; 3]| {
-            let pos = |i: VertexIndex| vertices[i as usize].pos;
-            let (a, b, c) = (pos(a), pos(b), pos(c));
-            (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) >= 0.
+            let [a, b, c] = [a, b, c].map(|i| points[i as usize].pos());
+            (b - a).cross(c - a) >= 0.
         };
-        let mut indices = Vec::with_capacity(quads * 6);
+        let mut triangles = Vec::with_capacity(quads * 2);
         for i in (0..quads).filter(|i| corners.iter().all(|corner| corner != i)) {
             let i = i as VertexIndex;
             let (low, high, next_low, next_high) = (i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 3);
-            for triangle in [[low, next_low, next_high], [low, next_high, high]] {
-                let [a, b, c] = triangle;
-                indices.extend(if counterclockwise(triangle) { [a, b, c] } else { [a, c, b] });
+            for [a, b, c] in [[low, next_low, next_high], [low, next_high, high]] {
+                triangles.push(if counterclockwise([a, b, c]) { Triangle::new(a, b, c) } else { Triangle::new(a, c, b) });
             }
         }
+        (points, triangles)
+    }
+}
+
+impl<D: Drawer, P: ITrajectory<float, 2>> Drawable<D> for DrawAlong<P> {
+    type Output = ();
+    fn draw_in(&self, drawer: &mut D) {
+        self.draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], drawer);
+    }
+}
+
+/// The texture goes from its left (the start of the part of the trajectory) to its right, from its bottom (`-align`) to its top.
+impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
+    /// With [`SegmentSpacing::Even`], a cut every 8 pixels of its length on the screen. With [`SegmentSpacing::Curvature`], only where the
+    /// trajectory turns.
+    fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
+        let color = renderer.mixed_color();
+        let (points, triangles) = self.mesh_in(renderer);
+        let vertices: Vec<Vertex> = points.iter().map(|point| {
+            let uv = point.uv();
+            Vertex { uv: std::array::from_fn(|t| textures[t].uv_of(uv)), ..point.vertex(color) }
+        }).collect();
+        let indices: Vec<VertexIndex> = triangles.into_iter().flatten().collect();
         renderer.geometry_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), &vertices, &indices);
     }
 }
@@ -441,6 +500,37 @@ mod tests {
         assert_eq!(distances(DrawOn::new(square, ()).with_every(1.)), [0., 1., 2., 3.]);
         assert_eq!(distances(DrawOn::new(square, ()).with_count(4).with_offset(3.5)), [3.5, 0.5, 1.5, 2.5]);
         assert_eq!(distances(DrawOn::at(square, (), -1.)), [3.]);
+    }
+
+    #[test]
+    fn the_triangles_are_the_ones_drawn() {
+        let recorder = recorder();
+        // Going back to the left: its normal is down.
+        let curve = Trajectory::from_points([vec2(0., 0.), vec2(2., 1.), vec2(3., 0.), vec2(1., -1.)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
+        let along = DrawAlong::whole(&curve, 0.2).with_align(1.);
+        let triangles: Vec<_> = along.triangles_in(&recorder).collect();
+        assert!(triangles.len() > 10);
+        for triangle in &triangles {
+            let [a, b, c] = triangle.points.map(|point| point.pos());
+            assert!((b - a).cross(c - a) >= 0.);
+            for point in triangle {
+                assert!((point.middle - curve.sample(point.distance).pos).length() < 1e-4);
+                assert!((point.offset - point.coef.y * 0.2).abs() < 1e-4 && (0. ..=1.).contains(&point.coef.x), "{point:?}");
+            }
+        }
+        // What is on the side of the normal is in one of them, what is on the other side isn't.
+        let middle = curve.sample(1.);
+        let is_inside = |pos| triangles.iter().any(|triangle| triangle.map_into(|point| point.pos()).is_inside(pos));
+        assert!(is_inside(middle.pos + middle.normal() * 0.1) && !is_inside(middle.pos - middle.normal() * 0.1));
+        // The same corners as what is drawn.
+        let mut drawn = self::recorder();
+        along.draw_in(&mut drawn);
+        for triangle in &triangles {
+            for point in triangle {
+                let vertex = point.vertex(Color::WHITE);
+                assert!(drawn.vertices.iter().any(|drawn| drawn.pos == vertex.pos && drawn.uv[0] == vertex.uv[0]));
+            }
+        }
     }
 
     #[test]

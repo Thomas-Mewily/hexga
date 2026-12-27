@@ -295,6 +295,17 @@ where
     }
 }
 
+/// A [`Triangle`] with a color and an uv for each of its points, multiplied by the current color: to draw what is built from other triangles
+/// ([`DrawAlong::triangles_in`]...). Only its front is visible: its points are counterclockwise.
+impl<D: Drawer> Drawable<D> for Triangle<Vertex> {
+    type Output = ();
+    fn draw_in(&self, drawer: &mut D) {
+        let color: GColor = drawer.mixed_color().cast_into();
+        let vertices = self.points.map(|vertex| vertex.with_color(vertex.color * color));
+        drawer.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &[0, 1, 2]);
+    }
+}
+
 /// A [`Triangle`] or any convex polygon in 3D (a face of a box...), filled with the current color, and seen from both sides. An
 /// [`Edge`] isn't drawn: a line has no width in 3D.
 impl<D: Drawer, T, const N: usize> Drawable<D> for Geometry<Vector<T, 3>, N>

@@ -55,6 +55,31 @@ impl<'a, T, const N: usize> IntoIterator for &'a mut Geometry<T, N> {
     }
 }
 
+impl<T, const N: usize> Map for Geometry<T, N> {
+    type Item = T;
+    #[inline]
+    fn map<F>(self, f: F) -> Self
+    where
+        F: FnMut(T) -> T,
+    {
+        Self::from_array(self.points.map(f))
+    }
+}
+impl<T, const N: usize> MapInto for Geometry<T, N> {
+    type Item = T;
+    type WithType<R> = Geometry<R, N>;
+    #[inline]
+    fn map_into<F, R>(self, f: F) -> Self::WithType<R>
+    where
+        F: FnMut(T) -> R,
+    {
+        Geometry::from_array(self.points.map(f))
+    }
+}
+// Too small to be worth many threads: the regular maps.
+impl<T, const N: usize> ParMap for Geometry<T, N> {}
+impl<T, const N: usize> ParMapInto for Geometry<T, N> {}
+
 /// Two values linked by a line, such as positions, mesh vertices, or indices.
 pub type Edge<P> = Geometry<P, 2>;
 /// Three values in winding order, such as positions, mesh vertices, or indices.
@@ -78,6 +103,25 @@ where
     pub fn normal(self) -> Vector3<T> {
         let [a, b, c] = self.points;
         (b - a).cross(c - a).normalized()
+    }
+}
+impl<T> Triangle<Vector2<T>>
+where
+    T: Float,
+{
+    /// `pos` is in the triangle or on its edges, whatever its winding. Nothing is in a flat one.
+    ///
+    /// ```rust
+    /// use hexga_math::prelude::*;
+    /// let triangle = Triangle::new(vec2(0., 0.), vec2(2., 0.), vec2(0., 2.));
+    /// assert!(triangle.is_inside(vec2(0.5, 0.5)));
+    /// assert!(!triangle.is_inside(vec2(1.5, 1.5)));
+    /// ```
+    #[inline]
+    pub fn is_inside(self, pos: Vector2<T>) -> bool {
+        let [a, b, c] = self.points;
+        let sides = [(b - a).cross(pos - a), (c - b).cross(pos - b), (a - c).cross(pos - c)];
+        (b - a).cross(c - a) != T::ZERO && (sides.iter().all(|side| *side >= T::ZERO) || sides.iter().all(|side| *side <= T::ZERO))
     }
 }
 /// Four values in winding order.
