@@ -61,6 +61,7 @@ pub(super) fn event_action_zone(action: &AppEventAction) -> (&'static str, Optio
         AppEventAction::Clipboard(clipboard) => ("clipboard", Some(match clipboard {
             ClipboardEvent::Cut => "cut",
             ClipboardEvent::Paste(_) => "paste",
+            ClipboardEvent::PasteImage(_) => "paste_image",
             ClipboardEvent::Copy => "copy",
         })),
         AppEventAction::File(file) => ("file", Some(match file {

@@ -286,14 +286,14 @@ pub fn export_profiler(event: &ProfilerEvent) -> IoResult<PathBuf> {
             let dir = dir.clone().unwrap_or_else(file_system_root);
             write_file_system(&Fs, Path::file_system_dir(), &Fs.snapshot_at(dir, FsSnapshotLimit::default())?)
         }
-        ProfilerEvent::TexturePacker { page } => {
+        ProfilerEvent::TexturePacker { page, outlines } => {
             let snapshot = TexturePacker.snapshot();
             let snapshot = match page {
                 Some(id) if snapshot.page(*id).is_none() => return Err(IoError::new(IoErrorKind::NotFound, format!("the texture packer has no page {id}: see `TexturePacker.page_ids()`"))),
                 Some(id) => snapshot.only(*id),
                 None => snapshot,
             };
-            write_texture_packer(&Fs, Path::texture_packer_dir(), &snapshot)
+            write_texture_packer(&Fs, Path::texture_packer_dir(), &snapshot, *outlines)
         }
         _ => Err(IoError::new(IoErrorKind::Unsupported, "this profiler can't be exported")),
     }
@@ -680,17 +680,22 @@ fn write_file_system(fs: &impl FileSystemWrite, directory: &Path, snapshot: &hex
 
 /// Writes the pages of the texture packer in `directory`, or the next free one (`directory_1`...): `texture_packer.html` to see them in a browser,
 /// `texture_packer.json` (see [`TexturePackerSnapshot::to_json`]) and the pixels of each page that can be read back,
-/// `page_<id>.png`. Returns the path of the page.
-fn write_texture_packer(fs: &impl FileSystemWrite, directory: &Path, snapshot: &TexturePackerSnapshot) -> IoResult<PathBuf> {
+/// `page_<id>.png`. With `outlines`, also `page_<id>_outlines.png` (see [`draw_texture_outlines`]). Returns the path of the page.
+fn write_texture_packer(fs: &impl FileSystemWrite, directory: &Path, snapshot: &TexturePackerSnapshot, outlines: bool) -> IoResult<PathBuf> {
     use hexga::encoding::Save;
     let export = fs.free_path_incremented_at(directory)?;
     let mut images = std::collections::HashSet::new();
     if hexga_graphics::gpu::Gpu::is_init() {
         for page in &snapshot.pages {
-            let Ok(image) = page.to_image() else { continue };
+            let Ok(mut image) = page.to_image() else { continue };
             let Ok((png, _)) = image.save_to_bytes_with_extension(Some("png")) else { continue };
             fs.write_bytes_at(export.join(format!("page_{}.png", page.id)), png)?;
             images.insert(page.id);
+            if outlines {
+                draw_texture_outlines(&mut image, &page.textures);
+                let Ok((png, _)) = image.save_to_bytes_with_extension(Some("png")) else { continue };
+                fs.write_bytes_at(export.join(format!("page_{}_outlines.png", page.id)), png)?;
+            }
         }
     }
     let image = |page: &hexga_graphics::texture::TexturePage| images.contains(&page.id).then(|| format!("page_{}.png", page.id));
@@ -698,6 +703,27 @@ fn write_texture_packer(fs: &impl FileSystemWrite, directory: &Path, snapshot: &
     let page = export.join("texture_packer.html");
     fs.write_bytes_at(&page, snapshot.to_html(image).into_bytes())?;
     Ok(page)
+}
+
+/// The color of the outline of each texture in a page of the texture packer.
+pub(super) const TEXTURE_OUTLINE: Color = Color::rgba(1., 0.75, 0.1, 0.8);
+
+/// Draws an outline of one pixel in `image` (a page of the texture packer), inside the border of each one of its `textures`.
+pub(super) fn draw_texture_outlines(image: &mut Image, textures: &[Rect2i]) {
+    let color: ColorU8 = Color::rgb(TEXTURE_OUTLINE.r, TEXTURE_OUTLINE.g, TEXTURE_OUTLINE.b).cast_range_into();
+    for rect in textures {
+        let (min, max) = (rect.pos, rect.pos + rect.size - Vec2i::ONE);
+        if max.x < min.x || max.y < min.y {
+            continue;
+        }
+        let across = (min.x..=max.x).flat_map(|x| [vec2i(x, min.y), vec2i(x, max.y)]);
+        let along = (min.y..=max.y).flat_map(|y| [vec2i(min.x, y), vec2i(max.x, y)]);
+        for pos in across.chain(along) {
+            if let Some(pixel) = image.get_mut(pos) {
+                *pixel = color;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -763,14 +789,26 @@ mod tests {
     fn a_texture_packer_is_exported_as_a_page() {
         let fs = FsMemory::default();
         let snapshot = TexturePackerSnapshot::default();
-        let page = write_texture_packer(&fs, Path::new("diagnostics"), &snapshot).unwrap();
+        let page = write_texture_packer(&fs, Path::new("diagnostics"), &snapshot, true).unwrap();
         assert_eq!(&*fs.read_bytes_at(&page).unwrap(), snapshot.to_html(|_| None).as_bytes());
         assert_eq!(&*fs.read_bytes_at(page.with_file_name("texture_packer.json")).unwrap(), b"{\"pages\":[]}");
     }
 
     #[test]
+    fn the_outline_of_a_texture_is_inside_its_border() {
+        let empty = ColorU8::rgba(0, 0, 0, 0);
+        let mut image = Image::from_fn(vec2i(6, 5), |_| empty);
+        draw_texture_outlines(&mut image, &[Rect2i::new(vec2i(1, 1), vec2i(4, 3)), Rect2i::new(vec2i(5, 4), vec2i(3, 3))]);
+        let drawn = |x, y| image[vec2i(x, y)] != empty;
+        assert!(drawn(1, 1) && drawn(4, 1) && drawn(1, 3) && drawn(4, 3) && drawn(2, 1) && drawn(1, 2));
+        assert!(!drawn(2, 2) && !drawn(3, 2) && !drawn(0, 0) && !drawn(5, 1));
+        // Cut by the end of the image.
+        assert!(drawn(5, 4));
+    }
+
+    #[test]
     fn a_missing_texture_page_is_not_exported() {
-        let error = export_profiler(&ProfilerEvent::TexturePacker { page: Some(TexturePageID::MAX) }).unwrap_err();
+        let error = export_profiler(&ProfilerEvent::TexturePacker { page: Some(TexturePageID::MAX), outlines: false }).unwrap_err();
         assert_eq!(error.kind(), IoErrorKind::NotFound);
     }
 

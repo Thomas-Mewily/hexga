@@ -24,12 +24,17 @@ fn mime(path: &Path) -> &'static str {
     }
 }
 
-/// The bytes as a file for the browser (a `blob:` url), removed after [`BLOB_LIFETIME_MS`].
-fn blob_url(bytes: &[u8], mime: &str) -> IoResult<String> {
+/// The bytes as a file of the browser.
+fn blob(bytes: &[u8], mime: &str) -> IoResult<Blob> {
     let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
     let options = BlobPropertyBag::new();
     options.set_type(mime);
-    let blob = Blob::new_with_u8_array_sequence_and_options(&parts, &options).map_err(error)?;
+    Blob::new_with_u8_array_sequence_and_options(&parts, &options).map_err(error)
+}
+
+/// The bytes as a file for the browser (a `blob:` url), removed after [`BLOB_LIFETIME_MS`].
+fn blob_url(bytes: &[u8], mime: &str) -> IoResult<String> {
+    let blob = blob(bytes, mime)?;
     let url = Url::create_object_url_with_blob(&blob).map_err(error)?;
     let revoked = url.clone();
     let revoke = Closure::once_into_js(move || {
@@ -77,8 +82,34 @@ pub(crate) fn get_clipboard() -> Option<String> {
     None
 }
 
-pub(crate) fn set_clipboard(_text: String) -> IoResult {
-    Err(IoError::new(IoErrorKind::Unsupported, "No clipboard on the web"))
+/// The clipboard of the browser: none in a page that is not secure (`http:`), or in a program without a window.
+fn clipboard() -> IoResult<web_sys::Clipboard> {
+    let navigator = window()?.navigator();
+    match js_sys::Reflect::get(&navigator, &JsValue::from_str("clipboard")) {
+        Ok(clipboard) if !clipboard.is_undefined() => Ok(clipboard.unchecked_into()),
+        _ => Err(IoError::new(IoErrorKind::Unsupported, "No clipboard in this page")),
+    }
+}
+
+/// The browser copies it a bit later. If it refuses, it only says it in its console.
+pub(crate) fn set_clipboard(text: String) -> IoResult {
+    let _ = clipboard()?.write_text(&text);
+    Ok(())
+}
+
+pub(crate) fn get_clipboard_image() -> Option<Image> {
+    None
+}
+
+/// As a png: the only image all the browsers copy.
+pub(crate) fn set_clipboard_image(image: &Image) -> IoResult {
+    let clipboard = clipboard()?;
+    let (png, _) = image.save_to_bytes_with_extension(Some("png")).map_err(|error| IoError::other(format!("{error:?}")))?;
+    let types = js_sys::Object::new();
+    js_sys::Reflect::set(&types, &JsValue::from_str("image/png"), &blob(&png, "image/png")?.into()).map_err(error)?;
+    let item = web_sys::ClipboardItem::new_with_record_from_str_to_blob_promise(&types).map_err(error)?;
+    let _ = clipboard.write(&js_sys::Array::of1(&item));
+    Ok(())
 }
 
 /// The browser chooses where it goes: only the name.

@@ -1,4 +1,4 @@
-//! An image viewer, with `Native`: open an image with the dialog of the platform (or drop it on the window), change it, save it
+//! An image viewer, with `Native`: open an image with the dialog of the platform (drop it on the window, paste it), change it, save it
 //! in another format, download it, open it in another app. Also on the web.
 //!
 //! - O, "Open...": pick an image (png, jpg, gif, bmp, webp, ico).
@@ -7,11 +7,13 @@
 //! - I, "Invert the colors": a change, to have something to save.
 //! - S, "Save as...": where to save it. Its format is the extension of the file: `.png`, `.jpg`, `.bmp`... (`SaveTarget::save`).
 //! - D, "Download": as a png, in the download folder (on the web: the browser downloads it).
+//! - Ctrl + C, "Copy": the image in the clipboard, to paste it in another app. Ctrl + V, "Paste": an image copied in another app, a
+//!   screenshot... (not on the web: the browser doesn't give it).
 //! - E, "Open in its app": the file in the image viewer of the platform (on the web: in a new tab). Without the changes: save
 //!   them first, the saved file is the one opened then.
 //!
 //! Run with `cargo run -p hexga_engine --example image_viewer`
-use hexga_engine::event_loop::app::FileEvent;
+use hexga_engine::event_loop::app::{ClipboardEvent, FileEvent};
 use hexga_engine::prelude::*;
 
 const START: &str = "experimental/hexga_engine/asset/ferris.png";
@@ -35,6 +37,11 @@ impl Viewer {
     fn open(path: &Path) -> FileResult<Self> {
         let image = Image::load(path)?;
         Ok(Self { texture: Texture::from(&image), image, path: path.to_path_buf(), changed: false })
+    }
+
+    /// An image from the clipboard: it has no file.
+    fn paste(image: Image) -> Self {
+        Self { texture: Texture::from(&image), image, path: PathBuf::from("pasted.png"), changed: true }
     }
 
     fn invert(&mut self) {
@@ -82,6 +89,7 @@ async fn main() {
 
         // A dropped file, or the answer of a dialog: the image to show.
         let mut to_open = None;
+        let (mut do_copy, mut pasted) = (false, None);
         for event in &frame.events {
             match event {
                 AppEventAction::File(FileEvent::Drop(file)) => {
@@ -90,6 +98,8 @@ async fn main() {
                 }
                 AppEventAction::File(FileEvent::Hover(file)) => hovered = Some(hovered == Some(true) || file.mime.starts_with("image/")),
                 AppEventAction::File(FileEvent::HoveredCancel) => hovered = None,
+                AppEventAction::Clipboard(ClipboardEvent::Copy) => do_copy = true,
+                AppEventAction::Clipboard(ClipboardEvent::PasteImage(image)) => pasted = Some(image.clone()),
                 _ => {}
             }
         }
@@ -138,6 +148,13 @@ async fn main() {
             do_save |= panel.ui_button("Save as... (S)").is_clicked();
             do_download |= panel.ui_button("Download (D)").is_clicked();
             do_external |= panel.ui_button("Open in its app (E)").is_clicked();
+            do_copy |= panel.ui_button("Copy (Ctrl + C)").is_clicked();
+            if panel.ui_button("Paste (Ctrl + V)").is_clicked() {
+                pasted = Native.get_clipboard_image();
+                if pasted.is_none() {
+                    status = "Paste: no image in the clipboard".to_owned();
+                }
+            }
             panel.ui_separator();
             let size = viewer.image.size();
             panel.ui_text(ui_format!("{}{}", name(&viewer.path), if viewer.changed { " (changed)" } else { "" }));
@@ -166,6 +183,16 @@ async fn main() {
                 dialog = dialog.with_filter(extension.to_uppercase(), [extension]);
             }
             save_as = Native.save_file(dialog);
+        }
+        if do_copy {
+            status = match Native.set_clipboard_image(&viewer.image) {
+                Ok(()) => "Copied".to_owned(),
+                Err(error) => format!("Copy: {error}"),
+            };
+        }
+        if let Some(image) = pasted {
+            viewer = Viewer::paste(image);
+            status = "Pasted".to_owned();
         }
         if do_download {
             let saved = Native.download(viewer.file_name("png")).map_err(FileError::new).and_then(|target| target.save(&viewer.image).map(|()| target));

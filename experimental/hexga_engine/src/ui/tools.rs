@@ -25,22 +25,30 @@ fn path_button_side(row: &mut Draw) -> float {
     row.ui_world(&button)
 }
 
+/// Opens the folder in the file explorer. When it doesn't exist yet (nothing was exported), the closest one around it. Gives the
+/// message to show when it can't.
+pub(crate) fn open_folder(folder: &Path) -> Option<String> {
+    let there = folder.ancestors().find(|folder| !folder.as_os_str().is_empty() && Fs.exist_at(folder)).unwrap_or(Path::new("."));
+    Native.open(there).err().map(|error| format!("Can't open {}: {error}", there.display()))
+}
+
 /// Two small square buttons at the end of a [`button_row`]: to open the folder where `path` is (or itself if it is one), and to
-/// copy it. Dim when there is no path yet. Gives the message to show, if any.
-pub(crate) fn path_buttons(row: &mut Draw, path: Option<&Path>) -> Option<String> {
+/// copy it. Gives the message to show, if any.
+pub(crate) fn path_buttons(row: &mut Draw, path: &Path) -> Option<String> {
     let side = path_button_side(row);
     let mut button = |icon: UiIcon, tooltip: &str| {
         row.ui_set_next_size(UiVec::new(UiFloat::value(side), UiFloat::ZERO));
-        let output = row.ui_id(tooltip).ui_add(UiButton::new(icon.with_on(path.is_some())));
+        let output = row.ui_id(tooltip).ui_add(UiButton::new(icon));
         row.ui_tooltip(output.id, tooltip);
         output.is_clicked()
     };
     let open = button(UiIcon::FOLDER, "Open the folder");
     let copy = button(UiIcon::COPY, "Copy the path");
-    let path = path?;
     if open {
-        let opened = if path.is_dir() { Native.open(path) } else { Native.reveal(path) };
-        return opened.err().map(|error| format!("Can't open the folder of {}: {error}", path.display()));
+        if path.is_dir() || !Fs.exist_at(path) {
+            return open_folder(path);
+        }
+        return Native.reveal(path).err().map(|error| format!("Can't open the folder of {}: {error}", path.display()));
     }
     if copy {
         // Whole: it is pasted in another app.
@@ -57,5 +65,5 @@ pub(crate) fn path_row(ui: &mut Draw, path: &Path) -> Option<String> {
     let size = before_path_buttons(&mut row);
     row.ui_set_next_size(size);
     row.ui_add(UiText::caption(ui_format!("{}", path.display())));
-    path_buttons(&mut row, Some(path))
+    path_buttons(&mut row, path)
 }

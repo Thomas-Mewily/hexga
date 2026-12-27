@@ -1,41 +1,89 @@
 //! Windows, macOS, Linux, Android...: the apps of the platform open the files and the links, and the files are on the disk.
+use hexga_math::prelude::*;
 use super::*;
-use copypasta::{ClipboardContext, ClipboardProvider};
+#[cfg(not(target_os = "android"))]
+pub(crate) use clipboard::*;
+#[cfg(target_os = "android")]
+pub(crate) use no_clipboard::*;
 use hexga_io::FsGlobal;
-use std::cell::RefCell;
 #[cfg(any(windows, target_os = "macos"))]
 use std::process::Command;
 
-thread_local! {
-    /// The clipboard, opened the first time it is used. Kept: on Linux, the text copied is lost when it is closed.
-    static CLIPBOARD: RefCell<Option<ClipboardContext>> = const { RefCell::new(None) };
-}
+#[cfg(not(target_os = "android"))]
+pub(crate) mod clipboard {
+    use super::*;
+    use arboard::{Clipboard, ImageData};
+    use hexga_spatial::prelude::*;
+    use std::cell::RefCell;
 
-fn with_clipboard<T>(f: impl FnOnce(&mut ClipboardContext) -> Result<T, Box<dyn std::error::Error + Send + Sync>>) -> IoResult<T> {
-    let error = |error: Box<dyn std::error::Error + Send + Sync>| IoError::other(format!("Clipboard: {error}"));
-    CLIPBOARD.with_borrow_mut(|clipboard| {
-        if clipboard.is_none() {
-            *clipboard = Some(ClipboardContext::new().map_err(error)?);
-        }
-        let clipboard = clipboard.as_mut().expect("opened just before");
-        f(clipboard).map_err(error)
-    })
-}
-
-pub(crate) fn get_clipboard() -> Option<String> {
-    with_clipboard(|clipboard| clipboard.get_contents()).ok()
-}
-
-pub(crate) fn set_clipboard(text: String) -> IoResult {
-    with_clipboard(|clipboard| clipboard.set_contents(text))
-}
-
-/// The path on the disk: an absolute one as it is, a relative one as [`Fs`] reads it.
-fn on_disk(path: &Path) -> IoResult<PathBuf> {
-    match path.is_absolute() {
-        true => Ok(path.to_path_buf()),
-        false => Fs.canonicalize(path),
+    thread_local! {
+        /// The clipboard, opened the first time it is used. Kept: on Linux, what is copied is lost when it is closed.
+        static CLIPBOARD: RefCell<Option<Clipboard>> = const { RefCell::new(None) };
     }
+
+    fn with_clipboard<T>(f: impl FnOnce(&mut Clipboard) -> Result<T, arboard::Error>) -> IoResult<T> {
+        let error = |error: arboard::Error| IoError::other(format!("Clipboard: {error}"));
+        CLIPBOARD.with_borrow_mut(|clipboard| {
+            if clipboard.is_none() {
+                *clipboard = Some(Clipboard::new().map_err(error)?);
+            }
+            let clipboard = clipboard.as_mut().expect("opened just before");
+            f(clipboard).map_err(error)
+        })
+    }
+
+    pub(crate) fn get_clipboard() -> Option<String> {
+        with_clipboard(|clipboard| clipboard.get_text()).ok()
+    }
+
+    pub(crate) fn set_clipboard(text: String) -> IoResult {
+        with_clipboard(|clipboard| clipboard.set_text(text))
+    }
+
+    pub(crate) fn get_clipboard_image() -> Option<Image> {
+        let image = with_clipboard(|clipboard| clipboard.get_image()).ok()?;
+        // Its top row first, like the pixels of an [`Image`].
+        let pixels: Vec<ColorU8> = image.bytes.chunks_exact(4).map(|pixel| ColorU8::rgba(pixel[0], pixel[1], pixel[2], pixel[3])).collect();
+        Image::from_vec(vec2i(image.width as _, image.height as _), pixels)
+    }
+
+    pub(crate) fn set_clipboard_image(image: &Image) -> IoResult {
+        let size = image.size();
+        let bytes: Vec<u8> = image.pixels().iter().flat_map(|pixel| [pixel.r, pixel.g, pixel.b, pixel.a]).collect();
+        with_clipboard(|clipboard| clipboard.set_image(ImageData { width: size.x as _, height: size.y as _, bytes: bytes.into() }))
+    }
+}
+
+/// Android has no clipboard for an app without Java.
+#[cfg(target_os = "android")]
+pub(crate) mod no_clipboard {
+    use super::*;
+
+    fn unsupported() -> IoResult {
+        Err(IoError::new(IoErrorKind::Unsupported, "No clipboard on Android"))
+    }
+    pub(crate) fn get_clipboard() -> Option<String> {
+        None
+    }
+    pub(crate) fn set_clipboard(_text: String) -> IoResult {
+        unsupported()
+    }
+    pub(crate) fn get_clipboard_image() -> Option<Image> {
+        None
+    }
+    pub(crate) fn set_clipboard_image(_image: &Image) -> IoResult {
+        unsupported()
+    }
+}
+
+/// The path on the disk: an absolute one as it is, a relative one as [`Fs`] reads it. With the separators of the platform: the file
+/// explorer of Windows only knows `\` (with a `/`, it opens another folder), and [`Fs`] gives `/`.
+fn on_disk(path: &Path) -> IoResult<PathBuf> {
+    let path = match path.is_absolute() {
+        true => path.to_path_buf(),
+        false => Fs.canonicalize(path)?,
+    };
+    Ok(path.components().collect())
 }
 
 pub(crate) fn open(path: &Path) -> IoResult {
@@ -125,6 +173,32 @@ pub(crate) fn download(name: &Path) -> IoResult<PathBuf> {
 
 pub(crate) fn write(path: &Path, bytes: Cow<'static, [u8]>) -> IoResult {
     FsGlobal.write_bytes_at(path, bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use hexga_spatial::prelude::*;
+    use super::*;
+
+    #[test]
+    #[cfg(windows)]
+    fn a_path_on_the_disk_has_the_separators_of_windows() {
+        assert_eq!(on_disk(Path::new("D:/a/b.png")).unwrap().to_str(), Some(r"D:\a\b.png"));
+        let relative = on_disk(Path::new("Cargo.toml")).unwrap();
+        let relative = relative.to_str().unwrap();
+        assert!(relative.ends_with(r"\Cargo.toml") && relative.find('/').is_none(), "{relative}");
+    }
+
+    /// Replaces the clipboard of the user: only when asked, `cargo test -p hexga_native -- --ignored`.
+    #[test]
+    #[ignore]
+    #[cfg(not(target_os = "android"))]
+    fn an_image_goes_through_the_clipboard() {
+        let image = Image::from_fn(vec2i(3, 2), |pos| ColorU8::rgba(pos.x as u8 * 50, pos.y as u8 * 90, 7, 255));
+        set_clipboard_image(&image).unwrap();
+        assert_eq!(get_clipboard_image().unwrap().pixels(), image.pixels());
+        assert_eq!(get_clipboard(), None);
+    }
 }
 
 /// The path of a picked file: on the disk.

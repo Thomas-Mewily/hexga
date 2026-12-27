@@ -14,7 +14,8 @@ What the platform does for the app outside of its window, with [`Native`]. Also 
 - [`Native::open_url`]: opens a link in the web browser (a new tab on the web).
 - [`Native::reveal`]: shows a file in the file explorer, selected.
 - [`Native::download`]: saves a file in the download folder, without asking. On the web: the browser downloads it.
-- [`Native::get_clipboard`] and [`Native::set_clipboard`]: the text of the clipboard (not on the web).
+- [`Native::get_clipboard`] and [`Native::set_clipboard`]: the text of the clipboard, [`Native::get_clipboard_image`] and
+  [`Native::set_clipboard_image`]: its image. On the web, they can only be copied, not read.
 - [`Native::open_file`], [`Native::open_files`], [`Native::open_dir`] and [`Native::save_file`]: the open and save as dialogs of
   the platform, described by a [`FileDialog`]. They don't stop the app: their [`DialogAnswer`] comes later, asked each frame
   with [`DialogAnswer::take`], or awaited.

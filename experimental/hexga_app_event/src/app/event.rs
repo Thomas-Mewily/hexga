@@ -76,7 +76,9 @@ pub enum ProfilerEvent {
     FileSystem { dir: Option<PathBuf> },
     /// The textures on the gpu and how they are packed: only the page `page` (`None`: all of them). The valid ones are the
     /// `page_ids` of the `TexturePacker` (`hexga_graphics`).
-    TexturePacker { page: Option<u64> },
+    ///
+    /// `outlines`: also the image of each page with an outline around each texture in it.
+    TexturePacker { page: Option<u64>, outlines: bool },
 }
 
 impl ProfilerEvent {
@@ -85,7 +87,7 @@ impl ProfilerEvent {
         Self::Timeline { begin: None, end: None },
         Self::Allocations,
         Self::FileSystem { dir: None },
-        Self::TexturePacker { page: None },
+        Self::TexturePacker { page: None, outlines: false },
     ];
 }
 
@@ -96,6 +98,8 @@ pub enum ClipboardEvent {
     Cut,
     /// Text pasted from the clipboard
     Paste(String),
+    /// Image pasted from the clipboard, when it has no text: ex: a screenshot, or a picture copied in another app
+    PasteImage(Image),
     /// Need to copy the text/image/selection to the clipboard
     Copy,
 }

@@ -1,8 +1,8 @@
 //! A pipe along a curve: the 3 parts of `asset/pipe.png` (its start, its middle, its end, 32 x 32 pixels each) bent along it
 //! with [`DrawAlong`].
 //!
-//! - The start and the end are drawn once, the middle as many times as it fits between them (stretched a bit, so they
-//!   join).
+//! - The start and the end are drawn once, always as long as high. The middle is drawn as many times as it fits between them: only
+//!   it is stretched a bit, so they join. It isn't visible, its pixels are the same all along it.
 //! - Drag the white points with the mouse to change the curve (a Catmull-Rom curve through them).
 //! - Its parts are cut where the curve turns ([`SegmentPrecision::AUTO`], the default one): "Triangles" shows them, or segments of the
 //!   same length everywhere ([`SegmentSpacing::Even`]).
@@ -46,14 +46,22 @@ async fn main() {
         }
 
         for (trajectory, splits) in [(&curve, if even { SegmentPrecision::from(SegmentSpacing::Even) } else { SegmentPrecision::AUTO }), (&low, SegmentPrecision::exactly(0))] {
-            // The start, the middles, the end: their lengths.
+            // The start, the middles, the end: their lengths. The ones of the ends don't change when a point moves, else they are seen
+            // stretching.
             let length = trajectory.lap_length();
-            let middles = float::max(((length - 2. * THICKNESS) / THICKNESS).round(), 0.) as usize;
-            let each = length / (middles + 2) as float;
+            let end = float::min(THICKNESS, length / 2.);
+            let between = length - 2. * end;
+            let middles = (between / THICKNESS).ceil() as usize;
             for i in 0..middles + 2 {
-                let region = if i == 0 { &parts[0] } else if i == middles + 1 { &parts[2] } else { &parts[1] };
-                let middle = each * (i as float + 0.5);
-                let part = DrawAlong::new(trajectory, middle, vec2(each, THICKNESS)).with_splits(splits);
+                let (region, middle, long) = if i == 0 {
+                    (&parts[0], end / 2., end)
+                } else if i == middles + 1 {
+                    (&parts[2], length - end / 2., end)
+                } else {
+                    let long = between / middles as float;
+                    (&parts[1], end + long * (i as float - 0.5), long)
+                };
+                let part = DrawAlong::new(trajectory, middle, vec2(long, THICKNESS)).with_splits(splits);
                 part.with_texture(region).with(Sampler::NEAREST).draw();
                 if triangles {
                     DrawWireframe::new(part).with_triangles(true).draw();

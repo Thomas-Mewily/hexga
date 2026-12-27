@@ -668,7 +668,7 @@ impl AppShortcut {
         [
             ("Debug menu", &mut self.debug_menu),
             ("Screenshot", &mut self.screenshot),
-            ("Export the profiler", &mut self.export_profiler),
+            ("Export profiler", &mut self.export_profiler),
             ("Fullscreen", &mut self.fullscreen),
             ("Exit", &mut self.exit),
             ("Reload", &mut self.reload),
@@ -959,10 +959,12 @@ where
                         if AppShortcut::current().copy.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Copy));
                         }
-                        if AppShortcut::current().paste.is_requested_in(&k)
-                            && let Some(txt) = self.state.get_clipboard()
-                        {
-                            let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Paste(txt)));
+                        if AppShortcut::current().paste.is_requested_in(&k) {
+                            if let Some(txt) = self.state.get_clipboard() {
+                                let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Paste(txt)));
+                            } else if let Some(image) = hexga_native::Native.get_clipboard_image() {
+                                let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::PasteImage(image)));
+                            }
                         }
                         if AppShortcut::current().cut.is_requested_in(&k) {
                             let _ = self.send_event(AppEventAction::Clipboard(ClipboardEvent::Cut));

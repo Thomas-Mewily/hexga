@@ -56,6 +56,13 @@ impl DebugPanel {
     }
 }
 
+/// Its [`DebugPanel::name`].
+impl std::fmt::Display for DebugPanel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// Any number of panels: the ones open, the ones pinned.
 impl UiPick<DebugPanel> for DebugPanelFlags {
     const MANY: bool = true;

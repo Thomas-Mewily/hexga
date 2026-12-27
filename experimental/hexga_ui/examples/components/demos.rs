@@ -158,6 +158,7 @@ pub const COMPONENTS: &[Component] = components! {
     "ui_align and ui_at_end" Layout align "bars" "Where the next element goes in its space."
 
     "UiWindow" Overlay window "window_mode" "A window to move, to resize and to close. Also as a window of the system."
+    "UiLightbox" Overlay lightbox "components" "An image over the whole screen: drag to move, the wheel zooms."
     "UiFloating" Overlay floating "looks" "Over the rest: a window, a modal, a popup, a side panel or the full screen."
     "UiPopup" Overlay popup "popups" "Next to an element, with an arrow. A click out of it closes it."
     "ui_side_panel" Overlay side_panel "bars" "Slides in from a side of the screen."
@@ -247,6 +248,7 @@ pub struct State {
     clicks: u32,
     chosen: String,
     dock: UiDock<&'static str>,
+    lightbox: UiLightbox,
     texture: Texture,
     joystick: Vec2,
     line: usize,
@@ -305,6 +307,7 @@ impl State {
             slots: ["Axe", "Bow", "", "Key", "", "Map", "Gem", ""],
             clicks: 0,
             chosen: "nothing".into(),
+            lightbox: UiLightbox::new(),
             dock: UiDock::new(UiDockNode::split_x(0.35, UiDockNode::tab("Files"), UiDockNode::tabs(["Code", "Notes"]))),
             texture: Texture::load_from_bytes(include_bytes!("../data_driven/design/ferris.png")).expect("the image of the demo"),
             joystick: Vec2::ZERO,
@@ -717,10 +720,26 @@ fn window(ui: &mut Draw, s: &mut State) {
     }
 }
 fn window_over(ui: &mut Draw, s: &mut State, _: Rect2, open: &mut bool) {
-    let window = UiWindow::new(UiText::title("A window")).with_align(UiAlign::CENTER);
+    let window = UiWindow::new(UiText::title("A window")).with_align(UiAlign::CENTER).with_switchable(true);
     if let Some(mut window) = ui.ui_window(&window, open) {
         window.ui_checkbox(&mut s.on, "Fullscreen");
     }
+}
+fn lightbox(ui: &mut Draw, s: &mut State) {
+    let small = ui.ui_button("Open the image");
+    if small.is_clicked() {
+        s.lightbox.open();
+        s.over = Some((small.rect, lightbox_over));
+    }
+}
+fn lightbox_over(ui: &mut Draw, s: &mut State, _: Rect2, open: &mut bool) {
+    // The size of the image, in its pixels.
+    let size = vec2(640., 400.);
+    s.lightbox.show(ui, size, |_, rect| {
+        rect.with(Color::rgb(0.2, 0.45, 0.7)).draw();
+        DrawCircle::new(rect.center(), rect.size.y * 0.3).with_color(Color::rgb(1., 0.8, 0.3)).draw();
+    });
+    *open = s.lightbox.open;
 }
 fn floating(ui: &mut Draw, s: &mut State) {
     ui.ui_combo_box(&mut s.selected, &UiFloatingLook::ALL.iter().map(|look| look.name()).collect::<Vec<_>>());

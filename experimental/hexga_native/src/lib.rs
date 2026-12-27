@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 use hexga_core::prelude::*;
 use hexga_encoding::prelude::*;
+use hexga_image::prelude::*;
 use hexga_io::prelude::*;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -91,9 +92,25 @@ impl Native {
     /// On Linux, the app gives the text itself when another one pastes it: it is lost when the thread that called this ends
     /// (unless the desktop keeps it). Call it from the main thread.
     ///
-    /// Unsupported on the web.
+    /// On the web: the browser copies it a bit later, and can refuse it if it is not asked right after a click or a key.
     pub fn set_clipboard<T: Into<String>>(self, text: T) -> IoResult {
         platform::set_clipboard(text.into())
+    }
+
+    /// The image in the clipboard of the platform: a screenshot, a picture copied in another app... `None` if it has no image, or
+    /// if it can't be read.
+    ///
+    /// Always `None` on the web (the browser only gives it later, once the user allows it) and on Android.
+    pub fn get_clipboard_image(self) -> Option<Image> {
+        platform::get_clipboard_image()
+    }
+
+    /// Puts the image in the clipboard of the platform, instead of what it had: to paste it in another app. Like
+    /// [`Self::set_clipboard`], also on the web (as a png).
+    ///
+    /// Unsupported on Android.
+    pub fn set_clipboard_image(self, image: &Image) -> IoResult {
+        platform::set_clipboard_image(image)
     }
 
     /// Where to save a file named `name` in the download folder of the user, without asking: there, or with an increment if

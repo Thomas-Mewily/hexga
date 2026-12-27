@@ -1,12 +1,12 @@
 //! The debug menu of the engine: see [`DebugMenu`].
 use super::*;
-use crate::ui::tools::{before_path_buttons, button_row, path_buttons, path_row};
+use crate::ui::tools::{before_path_buttons, button_row, open_folder, path_buttons, path_row};
 use hexga::allocation::{AllocationStats, Memory};
 use hexga::asset::{AssetInfo, Assets};
 use hexga::io::{FileSystemFreePath, FileSystemRead, FileSystemWrite, Fs, Path, PathBuf, PathConfig, PathDiagnostics};
 use hexga_graphics::gpu::{Gpu, GpuMemory};
 use hexga::log::{Log, LogLevel};
-use hexga_graphics::texture::{TexturePacker, TexturePackerExt};
+use hexga_graphics::texture::{TexturePacker, TexturePackerExt, TexturePage};
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Mutex;
@@ -17,8 +17,9 @@ use std::sync::Mutex;
 ///
 /// Each [`DebugPanel`] shows a part of the diagnostics: the frames per second, the time of the last frames, the memory, what
 /// is drawn, the pages of the texture packer, the loaded assets, the log, the shortcuts (to remap them), the wireframe and the
-/// screenshots. A pinned panel is still shown once the menu is closed, ex: the frames per second over the game. A detached one is in
-/// its own window, ex: the log on another screen.
+/// screenshots. A pinned panel is still shown once the menu is closed, ex: the frames per second over the game. The pinned ones are
+/// in a window with splits ([`UiDock`]): drag the title of one out of it to put it in another window, or on another one to merge them.
+/// A detached one is in its own window, ex: the log on another screen.
 ///
 /// ```ignore
 /// // The frames per second, always shown.
@@ -295,8 +296,16 @@ struct DebugMenuState {
     asset_selected: Option<(&'static str, Option<PathBuf>)>,
     /// The index of the page of the texture packer shown.
     texture_page: usize,
-    /// The height of the content of the window of the pinned panels at the last frame, to fit it.
-    pinned_height: Option<float>,
+    /// The windows of the pinned panels, split and merged by the player: there is no docked part. See [`Self::arrange_pinned`].
+    pinned: UiDock<DebugPanel>,
+    /// The page of the texture packer over the whole window, and the native window it was opened in, if it is one.
+    lightbox: UiLightbox,
+    lightbox_window: Option<UiID>,
+    /// Also export (and copy) the outline of each texture of a page.
+    texture_outlines: bool,
+    /// The page of the texture packer was under the cursor at the last frame: the shortcut copies it.
+    texture_hot: bool,
+    copy_texture: bool,
     logs: LogLines,
     /// The most verbose level shown in the log, and the text the messages shown have.
     log_level: LogLevel,
@@ -323,7 +332,12 @@ impl DebugMenuState {
         asset_sort: None,
         asset_selected: None,
         texture_page: 0,
-        pinned_height: None,
+        pinned: UiDock { root: UiDockNode::Tabs { tabs: Vec::new(), active: 0 }, windows: Vec::new(), mode: UiWindowMode::Ui },
+        lightbox: UiLightbox::new(),
+        lightbox_window: None,
+        texture_outlines: false,
+        texture_hot: false,
+        copy_texture: false,
         logs: LogLines(VecDeque::new()),
         log_level: LogLevel::Trace,
         log_filter: String::new(),
@@ -378,6 +392,10 @@ impl DebugMenuState {
                 self.screenshot = ScreenshotState::Asked;
                 false
             }
+            AppEventAction::Clipboard(ClipboardEvent::Copy) if self.texture_hot => {
+                self.copy_texture = true;
+                true
+            }
             _ => false,
         }
     }
@@ -386,7 +404,9 @@ impl DebugMenuState {
     fn show(&mut self, button: bool) {
         let menu = self.param.enabled && self.param.open;
         let button = button && self.param.enabled && self.param.button && !menu;
+        self.texture_hot = false;
         if !menu && !button && self.param.pinned.is_empty() && self.param.detached.is_empty() && self.toast.is_none() {
+            self.lightbox.open = false;
             return;
         }
         let window = CurrentWindow.size();
@@ -434,6 +454,10 @@ impl DebugMenuState {
             }
         }
         self.detached(ui);
+        if self.lightbox_window.is_none() {
+            self.show_lightbox(ui);
+        }
+        self.copy_texture = false;
 
         drop(scope);
         drop(painter);
@@ -444,7 +468,7 @@ impl DebugMenuState {
 
     /// The window of the menu, on the right: every panel, open or not.
     fn menu(&mut self, ui: &mut Draw) {
-        let window = UiWindow::new(UiText::title("Debug / tools")).with_align(UiAlign::TOP_RIGHT).with_size(UiVec::new(UiFloat::window_min(0.65), UiFloat::window_min(0.94))).with_minimizable(true).with_maximizable(true);
+        let window = UiWindow::new(UiText::title("Debug / tools")).with_align(UiAlign::TOP_RIGHT).with_size(UiVec::new(UiFloat::window_min(0.65), UiFloat::window_min(0.94))).with_minimizable(true).with_maximizable(true).with_switchable(true);
         let mut open = true;
         if let Some(mut window) = ui.ui_id("hexga_debug_menu").ui_window(&window, &mut open) {
             let shortcut = AppShortcut::current().debug_menu;
@@ -509,15 +533,10 @@ impl DebugMenuState {
     /// The detached panels, each in its own window. A closed one goes back in the menu.
     fn detached(&mut self, ui: &mut Draw) {
         for panel in self.param.detached.iter() {
-            let window = UiWindow::new(UiText::title(panel.name())).with_mode(UiWindowMode::Native).with_size(UiVec::splat(m(0.5)));
+            let window = UiWindow::new(UiText::title(panel.name())).with_mode(UiWindowMode::Native).with_switchable(true).with_minimizable(true).with_maximizable(true).with_size(UiVec::splat(m(0.5)));
             let mut open = true;
             if let Some(mut window) = ui.ui_id(("hexga_debug_detached", panel.name())).ui_window(&window, &mut open) {
-                if matches!(panel, DebugPanel::Log | DebugPanel::UiDesign) {
-                    self.panel(&mut window, panel, true);
-                } else {
-                    let mut content = window.ui_scroll_area(UiVec::ZERO);
-                    self.panel(&mut content, panel, true);
-                }
+                self.whole_panel(&mut window, panel);
             }
             if !open {
                 self.param.detached.set(panel, false);
@@ -525,23 +544,59 @@ impl DebugMenuState {
         }
     }
 
-    /// The pinned panels while the menu is closed, in a window on the left that fits them.
+    /// The pinned panels while the menu is closed, in windows. A closed one isn't pinned anymore.
     fn pinned(&mut self, ui: &mut Draw) {
-        let style = ui.ui_style();
-        let chrome = ui.ui_world(&style.window.title) + ui.ui_world(&style.padding) * 2.;
-        let height = self.pinned_height.map_or(UiFloat::window_min(0.5), |height| UiFloat::value(height + chrome));
-        let window = UiWindow { closable: false, resizable: false, minimizable: true, ..UiWindow::new(UiText::title("Debug")) }.with_align(UiAlign::TOP_LEFT).with_size(UiVec::new(m(0.28), height));
-        if let Some(mut window) = ui.ui_id("hexga_debug_pinned").ui_window(&window, &mut true) {
-            let shown = |state: &Self| state.param.pinned.iter().filter(|panel| !state.param.detached.contains(*panel)).collect::<Vec<_>>();
-            let shown = shown(self);
-            let several = shown.len() > 1;
-            for panel in shown {
-                if several {
-                    window.ui_add(UiText::caption(panel.name()));
-                }
-                self.panel(&mut window, panel, false);
+        self.arrange_pinned(ui);
+        let mut dock = std::mem::take(&mut self.pinned);
+        for closed in dock.show_windows(ui.ui_id("hexga_debug_pinned"), |ui, panel| self.whole_panel(ui, *panel)) {
+            self.param.pinned.set(closed, false);
+        }
+        self.pinned = dock;
+    }
+
+    /// Puts the panels pinned since the last time in the first window of the pinned ones, under the others: in a new one on the left
+    /// if there is none. Removes the ones that aren't pinned anymore.
+    fn arrange_pinned(&mut self, ui: &mut Draw) {
+        let mut under: Option<(UiDockNode<DebugPanel>, float)> = None;
+        for panel in DebugPanel::ALL {
+            let shown = self.param.pinned.contains(panel) && !self.param.detached.contains(panel);
+            if !shown {
+                self.pinned.remove(&panel);
+            } else if !self.pinned.contains(&panel) {
+                let (node, height) = (UiDockNode::tab(panel), pinned_height(panel));
+                under = Some(match under {
+                    None => (node, height),
+                    Some((above, used)) => (UiDockNode::split_y(used / (used + height), above, node), used + height),
+                });
             }
-            self.pinned_height = Some(window.ui_current().used);
+        }
+        let Some((node, height)) = under else {
+            return;
+        };
+        if let Some(window) = self.pinned.windows.first_mut() {
+            let used: float = DebugPanel::ALL.into_iter().filter(|panel| window.node.contains(panel)).map(pinned_height).sum();
+            window.node = UiDockNode::split_y(used / (used + height), std::mem::take(&mut window.node), node);
+            return;
+        }
+        let title = ui.ui_style().window.title;
+        let most = ui.ui_root().size * 0.95;
+        // The design of the ui has a list beside its fields.
+        let width = if node.contains(&DebugPanel::UiDesign) { 0.55 } else { 0.44 };
+        let size = vec2(ui.ui_world(&m(width)), ui.ui_world(&m(height)) + ui.ui_world(&title)).min(most);
+        // In the top left corner.
+        self.pinned.windows.push(UiDockWindow { id: 0, node, size: UiFloat::value_vec(size), home: 0, at: Some(Vec2::ZERO) });
+    }
+
+    /// The panel in all the room of its window: scrolled if it is too small.
+    fn whole_panel(&mut self, ui: &mut Draw, panel: DebugPanel) {
+        if matches!(panel, DebugPanel::Log | DebugPanel::UiDesign) {
+            self.panel(ui, panel, true);
+        } else {
+            let mut content = ui.ui_scroll_area(UiVec::ZERO);
+            self.panel(&mut content, panel, true);
+        }
+        if panel == DebugPanel::Textures && self.lightbox_window.is_some() && self.lightbox_window == crate::ui::native::current() {
+            self.show_lightbox(ui);
         }
     }
 
@@ -592,40 +647,88 @@ impl DebugMenuState {
         let kind = if page.atlased { "atlas" } else { "own texture" };
         ui.ui_add(UiText::caption(ui_format!("Page {}, {kind}: {} x {}, {:?}", page.id, size.x, size.y, page.format)));
         ui.ui_add(UiText::caption(ui_format!("{} textures, {:.0}% used, {}", page.textures.len(), page.used_coef() * 100., Bytes(page.gpu_bytes()))));
-        // As big as it fits, without stretching it: its empty part on a background, each texture in a frame.
-        let width = ui.ui_size().x;
+        // As big as it fits, without stretching it. A click shows it over the whole window.
+        let style = ui.ui_style();
+        let width = (ui.ui_remaining().size.x - ui.ui_world(&style.margin.x) * style.margin_coef * 2.).max(0.0001);
         let most = ui.ui_world(&m(0.3));
         let scale = Min::min(width / Ord::max(size.x, 1) as float, most / Ord::max(size.y, 1) as float);
         let alloc = ui.ui_alloc(UiVec::new(UiFloat::value(size.x as float * scale), UiFloat::value(size.y as float * scale)));
         if alloc.is_visible() {
-            let rect = alloc.rect;
             let _clip = ui.ui_clip(alloc.clip);
-            rect.with(Color::rgba(0.05, 0.05, 0.06, 1.)).draw();
-            rect.with_texture(&page.texture()).draw();
-            let line = Max::max(scale, 1.);
-            let frame = Color::rgba(1., 0.75, 0.1, 0.8);
-            for texture in &page.textures {
-                // `y` goes up in the page, like in the world of the menu.
-                let place = Rect2::new(rect.pos + texture.pos.to_float() * scale, texture.size.to_float() * scale);
-                for side in [
-                    Rect2::new(place.pos, vec2(place.size.x, line)),
-                    Rect2::new(place.pos + vec2(0., place.size.y - line), vec2(place.size.x, line)),
-                    Rect2::new(place.pos, vec2(line, place.size.y)),
-                    Rect2::new(place.pos + vec2(place.size.x - line, 0.), vec2(line, place.size.y)),
-                ] {
-                    side.with(frame).draw();
-                }
-            }
+            draw_texture_page(page, alloc.rect, Max::max(scale, 1.));
         }
-        let (clicked, message) = export_row(ui, "Export the textures", None, self.texture_export.as_deref());
+        let interaction = ui.ui_interact(&alloc, UiSense::CLICK);
+        ui.ui_cursor_over(&interaction, UiCursor::Pointer);
+        ui.ui_tooltip(interaction.id, ui_format!("Click: over the whole window. {}: copy it", shortcut_text(AppShortcut::current().copy)));
+        self.texture_actions(ui, &interaction, page);
+        if interaction.is_clicked() {
+            self.lightbox.open();
+            self.lightbox_window = crate::ui::native::current();
+        }
+        let outlines = ui.ui_checkbox(&mut self.texture_outlines, "With the outlines");
+        ui.ui_tooltip(outlines.id, "Also export an image of each page with an outline around each texture. The copied page has them too");
+        let (clicked, message) = export_row(ui, "Export the textures", None, self.texture_export.as_deref().unwrap_or(Path::texture_packer_dir()));
         self.toast = message.or(self.toast.take());
         if clicked {
-            let (message, path) = exported(&ProfilerEvent::TexturePacker { page: None });
+            let (message, path) = exported(&ProfilerEvent::TexturePacker { page: None, outlines: self.texture_outlines });
             self.toast = Some(message);
             self.texture_export = path.or(self.texture_export.take());
         }
         if let Some(path) = &self.texture_export {
             ui.ui_add(UiText::caption(ui_format!("{}", path.display())));
+        }
+    }
+
+    /// The page of the texture packer over the whole window, while it is open: moved and zoomed.
+    fn show_lightbox(&mut self, ui: &mut Draw) {
+        if !self.lightbox.open {
+            return;
+        }
+        let snapshot = TexturePacker.snapshot();
+        let Some(page) = snapshot.pages.get(self.texture_page) else {
+            self.lightbox.open = false;
+            return;
+        };
+        // As thick on the screen at any zoom.
+        let line = 1.5 / self.lightbox.camera.zoom.max(0.0001);
+        let mut lightbox = self.lightbox;
+        if let Some(interaction) = lightbox.show(ui, page.size().to_float(), |_, rect| draw_texture_page(page, rect, line)) {
+            self.texture_actions(ui, &interaction, page);
+        }
+        self.lightbox = lightbox;
+    }
+
+    /// The menu of the image of a page of the texture packer, with the other button: to copy it. With the shortcut too, over it.
+    fn texture_actions(&mut self, ui: &mut Draw, interaction: &UiInteraction, page: &TexturePage) {
+        self.texture_hot |= interaction.is_hot();
+        let shortcut = shortcut_text(AppShortcut::current().copy);
+        let chosen = ui.ui_context_menu(interaction, &[UiMenuItem::new("Copy").with_shortcut(&shortcut)]).is_some();
+        if !chosen && !std::mem::take(&mut self.copy_texture) {
+            return;
+        }
+        let outlines = if self.texture_outlines { page.textures.clone() } else { Vec::new() };
+        let copy = move |image: EncodeResult<Image>| {
+            let copied = image.map_err(|error| format!("{error:?}")).and_then(|mut image| {
+                diagnostics::draw_texture_outlines(&mut image, &outlines);
+                Native.set_clipboard_image(&image).map_err(|error| error.to_string())
+            });
+            match copied {
+                Ok(()) => "Image copied".to_owned(),
+                Err(error) => {
+                    warn!("can't copy the page of the texture packer: {error}");
+                    format!("Can't copy the image: {error}")
+                }
+            }
+        };
+        // A browser can't wait for the gpu.
+        #[cfg(target_arch = "wasm32")]
+        page.read_back_then(move |image| {
+            let message = copy(image);
+            DebugMenu::with(|state| state.toast = Some(message));
+        });
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.toast = Some(copy(page.to_image()));
         }
     }
 
@@ -742,7 +845,7 @@ impl DebugMenuState {
                 if row.ui_button("Open the file").is_clicked() {
                     self.toast = native_result(Native.open(&path), "open", &path);
                 }
-                self.toast = path_buttons(&mut row, Some(&path)).or(self.toast.take());
+                self.toast = path_buttons(&mut row, &path).or(self.toast.take());
             }
         }
 
@@ -790,7 +893,11 @@ impl DebugMenuState {
         ui.ui_add(UiText::caption("Escape: cancel, Delete: none"));
         let mut current = AppShortcut::current();
         for (index, (name, shortcut)) in current.actions_mut().into_iter().enumerate() {
-            let mut row = ui.ui_id(name).ui_property(name);
+            // As high as a button: the row of a property is as high as a field, it would cut its text.
+            let mut row = button_row(ui.ui_id(name));
+            let label = row.ui_size().x * 0.45;
+            row.ui_set_next_size(UiVec::new(UiFloat::value(label), UiFloat::ZERO));
+            row.ui_text(name);
             row.ui_set_next_size(UiVec::ZERO);
             let clicked = if self.remapping == Some(index) {
                 row.ui_button("Press the keys...").is_clicked()
@@ -822,15 +929,15 @@ impl DebugMenuState {
             ui.ui_property("Hidden lines").ui_slider(&mut wireframe.hidden, 0.0..=1.);
         }
         let shortcut = AppShortcut::current();
-        let (clicked, message) = export_row(ui, "Take a screenshot", shortcut.screenshot, self.last_screenshot.as_deref());
+        let (clicked, message) = export_row(ui, "Take a screenshot", shortcut.screenshot, self.last_screenshot.as_deref().unwrap_or(Path::screenshot_dir()));
         self.toast = message.or(self.toast.take());
         if clicked {
             self.screenshot = ScreenshotState::Asked;
         }
         if ui.ui_button("Open the screenshots").is_clicked() {
-            self.toast = native_result(Native.open(Path::screenshot_dir()), "open", Path::screenshot_dir());
+            self.toast = open_folder(Path::screenshot_dir()).or(self.toast.take());
         }
-        let (clicked, message) = export_row(ui, "Export the profiler", shortcut.export_profiler, self.profiler_export.as_deref());
+        let (clicked, message) = export_row(ui, "Export the profiler", shortcut.export_profiler, self.profiler_export.as_deref().unwrap_or(Path::run_dir()));
         self.toast = message.or(self.toast.take());
         if clicked {
             let (messages, paths): (Vec<String>, Vec<Option<PathBuf>>) = ProfilerEvent::ALL.iter().map(exported).unzip();
@@ -1013,8 +1120,9 @@ fn native_result(result: hexga::io::IoResult, action: &str, path: &Path) -> Opti
 }
 
 /// A button that exports something to `path` (or in it), with the buttons to open its folder and to copy its path. Gives if it is
-/// clicked, and the message to show. `shortcut`: does the same, shown in its tooltip.
-fn export_row(ui: &mut Draw, label: &str, shortcut: Option<KeyShortcut>, path: Option<&Path>) -> (bool, Option<String>) {
+/// clicked, and the message to show. `path`: the last export, else the folder where it would be. `shortcut`: does the same, shown in
+/// its tooltip.
+fn export_row(ui: &mut Draw, label: &str, shortcut: Option<KeyShortcut>, path: &Path) -> (bool, Option<String>) {
     let mut row = button_row(ui);
     let size = before_path_buttons(&mut row);
     row.ui_set_next_size(size);
@@ -1023,6 +1131,36 @@ fn export_row(ui: &mut Draw, label: &str, shortcut: Option<KeyShortcut>, path: O
         row.ui_tooltip(button.id, shortcut_text(shortcut));
     }
     (button.is_clicked(), path_buttons(&mut row, path))
+}
+
+/// A page of the texture packer in `rect`: its empty part on a background, each texture in a frame of this thickness.
+fn draw_texture_page(page: &TexturePage, rect: Rect2, line: float) {
+    let scale = rect.size.x / Ord::max(page.size().x, 1) as float;
+    rect.with(Color::rgba(0.05, 0.05, 0.06, 1.)).draw();
+    rect.with_texture(&page.texture()).draw();
+    for texture in &page.textures {
+        // `y` goes up in the page, like in the world of the menu.
+        let place = Rect2::new(rect.pos + texture.pos.to_float() * scale, texture.size.to_float() * scale);
+        for side in [
+            Rect2::new(place.pos, vec2(place.size.x, line)),
+            Rect2::new(place.pos + vec2(0., place.size.y - line), vec2(place.size.x, line)),
+            Rect2::new(place.pos, vec2(line, place.size.y)),
+            Rect2::new(place.pos + vec2(place.size.x - line, 0.), vec2(line, place.size.y)),
+        ] {
+            side.with(diagnostics::TEXTURE_OUTLINE).draw();
+        }
+    }
+}
+
+/// The height a pinned panel has at first, in parts of the smallest side of the monitor: about its content.
+fn pinned_height(panel: DebugPanel) -> float {
+    match panel {
+        DebugPanel::Frame => 0.2,
+        DebugPanel::Timeline | DebugPanel::Memory | DebugPanel::Draw => 0.24,
+        DebugPanel::Render => 0.3,
+        DebugPanel::Textures | DebugPanel::Assets | DebugPanel::Log | DebugPanel::Shortcuts => 0.45,
+        DebugPanel::UiDesign => 0.8,
+    }
 }
 
 /// Only this part of the smallest side of the monitor.
