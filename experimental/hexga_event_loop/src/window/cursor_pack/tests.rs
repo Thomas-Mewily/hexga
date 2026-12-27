@@ -1,5 +1,6 @@
 use super::*;
-use hexga_event_loop::window::CursorIcon;
+use hexga_image::{color::RgbaU8, image::Image};
+use hexga_spatial::prelude::IGrid;
 
 const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../hexga_engine/asset/cursors");
 
@@ -29,10 +30,28 @@ fn the_folder_of_the_example_is_loaded() {
 }
 
 #[test]
+fn the_last_source_is_over_the_others() {
+    let mut over = FsSource::from("over");
+    Fs.scope_fn_with(FileSystem::new(hexga_io::FsMemory::default()), |_| {
+        let image = Image::from_fn(vec2i(4, 4), |_: Vec2i| RgbaU8::rgba(255, 0, 0, 255));
+        image.save_to_fs("over/crosshair.png").unwrap();
+        over = FsSource::from("over");
+    });
+    let size = |packs: &mut CursorPacks, icon| packs.show(icon).then(|| packs.image_after(Duration::default()).unwrap().image.size());
+    let sources = [FsSource::from(FOLDER), over.clone(), FsSource::from("not/a/folder")];
+    let mut packs = CursorPacks::load(&sources);
+    assert_eq!(size(&mut packs, CursorIcon::Crosshair), Some(vec2i(4, 4)));
+    assert_eq!(size(&mut packs, CursorIcon::Wait), Some(vec2i(32, 32)));
+    assert_eq!(size(&mut packs, CursorIcon::Grab), None);
+    let mut packs = CursorPacks::load(&[over, FsSource::from(FOLDER)]);
+    assert_eq!(size(&mut packs, CursorIcon::Crosshair), Some(vec2i(32, 32)));
+}
+
+#[test]
 fn the_center_is_the_middle_unless_a_data_file_gives_it() {
     let dir = std::env::temp_dir().join(format!("hexga_cursor_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let image = Image::from_fn(vec2i(10, 6), |_: Vec2i| ColorU8::rgba(255, 0, 0, 255));
+    let image = Image::from_fn(vec2i(10, 6), |_: Vec2i| RgbaU8::rgba(255, 0, 0, 255));
     image.save_to_fs(dir.join("hand.png")).unwrap();
     std::fs::write(dir.join("moved.ron"), "(image: \"hand.png\", center: (1, 2))").unwrap();
     std::fs::write(dir.join("kept.ron"), "(image: \"hand.png\")").unwrap();

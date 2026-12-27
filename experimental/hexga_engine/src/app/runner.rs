@@ -396,8 +396,11 @@ where
         {
             window.request_draw();
         }
+        // The ui takes the mouse, the touches and the keys that are for it: a click on a button isn't for the game behind it. Unless
+        // the app passes the events to the ui itself.
+        let taken = !self.param.event_loop.manual_ui_events && crate::ui::ui_takes(&ev);
         // Before the app, so `Input` already sees the event when the app receives it.
-        let _ = INPUT.get_mut().handle_event(&ev);
+        Input::read(&mut INPUT.get_mut(), &ev, taken);
         // Before the app: done even if the app fails.
         if let AppEventAction::Profiler(export) = &ev {
             match diagnostics::export_profiler(export) {
@@ -405,16 +408,9 @@ where
                 Err(error) => error!("failed to export {export:?}: {error}"),
             }
         }
-        // The ui takes the mouse and the touches over what it drew: a click on a button isn't for the game behind it. Unless the
-        // app passes the events to the ui itself.
-        let ev = if self.param.event_loop.manual_ui_events {
-            ev
-        } else {
-            let Ok(Some(ev)) = Draw.handle_event(ev) else {
-                return Ok(None);
-            };
-            ev
-        };
+        if taken {
+            return Ok(None);
+        }
         drop(engine);
         let _event = diagnostics::FrameGuard::new(diagnostics::EVENT);
         let returned = self.send(AppEvent::Event(ev));

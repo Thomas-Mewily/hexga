@@ -64,7 +64,7 @@ hot_reload = ["hexga_event_loop/hot_reload"]
 gamepad = ["hexga_event_loop/gamepad", "hexga_ui/gamepad"]
 
 # Load the Aseprite files (`.aseprite`, `.ase`) as animations of textures.
-aseprite = ["hexga/aseprite"]
+aseprite = ["hexga/aseprite", "hexga_event_loop/aseprite"]
 
 [dependencies]
 hexga.workspace = true

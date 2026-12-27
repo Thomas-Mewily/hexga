@@ -49,7 +49,7 @@ impl UiBatterie {
         DrawWith::new(style.color.background, RoundedRect::new(inside, height * 0.16)).draw_in(ui);
         let room = Rect2::new(inside.pos + Vec2::splat(line * 0.7), inside.size - Vec2::splat(line * 1.4));
         let (full, empty) = (Rect2::new(room.pos, vec2(room.size.x * level, room.size.y)), Rect2::new(room.pos + vec2(room.size.x * level, 0.), vec2(room.size.x * (1. - level), room.size.y)));
-        let color = if level < Self::LOW { Color::rgba(0.85, 0.25, 0.2, 1.) } else { style.color.accent };
+        let color = if level < Self::LOW { style.color.danger } else { style.color.accent };
         if level > 0. {
             DrawWith::new(color, RoundedRect::new(full, (height * 0.1).min(full.size.x / 2.))).draw_in(ui);
         }

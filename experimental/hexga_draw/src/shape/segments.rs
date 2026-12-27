@@ -1,10 +1,11 @@
 //! How many segments a curve is drawn with, and where they are: [`SegmentPrecision`].
 use super::*;
+use hexga_core::range::Range;
 use std::ops::{RangeFrom, RangeInclusive, RangeToInclusive};
 
 /// How a curve is cut in segments: an ellipse, the outline of a circle, a trajectory, a texture along a trajectory...
 ///
-/// Their count is chosen when it is drawn, from its size on the screen, between [`Self::min`] and [`Self::max`]: the segments aren't
+/// Their count is chosen when it is drawn, from its size on the screen, in [`Self::precision`]: the segments aren't
 /// visible, and a small curve has few of them. Times the detail of the drawer ([`Drawer::detail`]): the engine lowers it when the frames
 /// take too long. Where they are along the curve is its [`SegmentSpacing`].
 ///
@@ -12,17 +13,16 @@ use std::ops::{RangeFrom, RangeInclusive, RangeToInclusive};
 ///
 /// ```ignore
 /// DrawCircle::new(center, radius).with_segments(6); // a hexagon
-/// DrawOutline::new(curve).with_segments(8..=64);
+/// DrawOutline::new(curve).with_segments(8..=64); // the same as 8..65
 /// DrawOutline::new(curve).with_segments(SegmentSpacing::Even);
 /// DrawOutline::new(curve).with_segments(SegmentPrecision::exactly(20).with_spacing(SegmentSpacing::Even));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(default))]
 pub struct SegmentPrecision {
-    /// At least that many, and never less than the fewest the shape needs. The same as [`Self::max`]: always that many.
-    pub min: usize,
-    /// At most that many.
-    pub max: usize,
+    /// How many: at least its start (and never less than the fewest the shape needs), and less than its end. `8..65`: from 8 to 64. A
+    /// single one in it (`20..21`): always that many.
+    pub precision: Range<usize>,
     pub spacing: SegmentSpacing,
 }
 
@@ -34,8 +34,11 @@ pub enum SegmentSpacing {
     Even,
     /// Where they are needed: many short ones where the direction of the curve changes fast (a sharp turn, a corner), a few long ones
     /// where it is almost straight.
-    #[default]
     Curvature,
+    /// The same, but how fast the direction changes counts twice: even more segments in the sharpest turns, however small they are. The
+    /// outer side of a wide shape (a texture along a trajectory) stays round there.
+    #[default]
+    CurvatureSquared,
 }
 
 impl Default for SegmentPrecision {
@@ -51,7 +54,17 @@ impl From<usize> for SegmentPrecision {
 }
 impl From<RangeInclusive<usize>> for SegmentPrecision {
     fn from(range: RangeInclusive<usize>) -> Self {
-        Self { min: *range.start(), max: Ord::max(*range.start(), *range.end()), ..Self::AUTO }
+        Self::from(*range.start()..range.end().saturating_add(1))
+    }
+}
+impl From<Range<usize>> for SegmentPrecision {
+    fn from(precision: Range<usize>) -> Self {
+        Self { precision, ..Self::AUTO }
+    }
+}
+impl From<std::ops::Range<usize>> for SegmentPrecision {
+    fn from(range: std::ops::Range<usize>) -> Self {
+        Self::from(Range::from(range))
     }
 }
 impl From<RangeFrom<usize>> for SegmentPrecision {
@@ -77,30 +90,37 @@ impl SegmentPrecision {
     pub const TOLERANCE: float = 0.25;
     /// How far a texture along a trajectory can be from its true place, in pixels, at a detail of `1`.
     const TEXTURE_TOLERANCE: float = 1.;
+    /// How many times more a sharp turn is seen, at most, with [`SegmentSpacing::CurvatureSquared`].
+    const SHARPEST: float = 2.;
 
     /// As many as needed, where they are needed: the default one.
-    pub const AUTO: Self = Self { min: 0, max: Self::MAX_AUTO, spacing: SegmentSpacing::Curvature };
+    pub const AUTO: Self = Self { precision: Range { start: 0, end: Self::MAX_AUTO + 1 }, spacing: SegmentSpacing::CurvatureSquared };
 
     /// Always that many (at least the fewest the shape needs).
     pub const fn exactly(count: usize) -> Self {
-        Self { min: count, max: count, ..Self::AUTO }
+        Self { precision: Range { start: count, end: count.saturating_add(1) }, ..Self::AUTO }
     }
     pub const fn with_spacing(self, spacing: SegmentSpacing) -> Self {
         Self { spacing, ..self }
     }
     /// `count` more at least, and at most.
     pub(crate) fn more(self, count: usize) -> Self {
-        Self { min: self.min.saturating_add(count), max: self.max.saturating_add(count), ..self }
+        let Range { start, end } = self.precision;
+        Self { precision: Range { start: start.saturating_add(count), end: end.saturating_add(count) }, ..self }
     }
     /// For a part of the curve: `share` of its length.
     pub(crate) fn part(self, share: float) -> Self {
         let part = |count: usize| (count as float * share).ceil() as usize;
-        Self { min: part(self.min), max: part(self.max), ..self }
+        Self { precision: Range { start: part(self.precision.start), end: part(self.most()) + 1 }, ..self }
     }
 
+    /// The most segments in [`Self::precision`]: its start if it's empty.
+    fn most(self) -> usize {
+        Ord::max(self.precision.end.saturating_sub(1), self.precision.start)
+    }
     /// `count` in the limits, and the fewest the shape needs.
     fn limit(self, count: usize, fewest: usize) -> usize {
-        Ord::max(Ord::max(Ord::min(count, self.max), self.min), fewest)
+        Ord::max(Ord::clamp(count, self.precision.start, self.most()), fewest)
     }
 
     /// The segments of an arc of `angle` radians and of `radius` (in the unit of the current matrix), drawn by `drawer`, `fewest` at
@@ -123,12 +143,14 @@ impl SegmentPrecision {
     }
 
     /// Where a line of `length` turns sharply, its two sides are closer than twice this.
-    fn shortest<D: Drawer + ?Sized>(drawer: &D, length: float) -> float {
-        float::max(Self::TOLERANCE / float::max(drawer.pixels_per_unit() * float::max(drawer.detail(), 0.01), 1e-6), length / 2048.)
+    fn shortest<D: Drawer + ?Sized>(self, drawer: &D, length: float) -> float {
+        // Smaller than a pixel, but a turn that small is still big on the outer side of a wide shape.
+        let closer = if self.spacing == SegmentSpacing::CurvatureSquared { 32. } else { 1. };
+        float::max(Self::TOLERANCE / float::max(drawer.pixels_per_unit() * float::max(drawer.detail(), 0.01), 1e-6), length / 2048.) / closer
     }
     /// The longest distance between the two [`Self::cuts`] around a sharp corner of a trajectory of `length`.
-    pub(crate) fn corner_length<D: Drawer + ?Sized>(drawer: &D, length: float) -> float {
-        Self::shortest(drawer, length) * 2.1
+    pub(crate) fn corner_length<D: Drawer + ?Sized>(self, drawer: &D, length: float) -> float {
+        self.shortest(drawer, length) * 2.1
     }
 
     /// Where to cut a trajectory from `from` to `to` (both in it): the distances of the ends of its segments, in order. `tangent`
@@ -136,7 +158,8 @@ impl SegmentPrecision {
     ///
     /// With [`SegmentSpacing::Curvature`], a segment is as long as it can be without being seen, from how much the direction turns along
     /// it. What is drawn goes `across` on each side of the trajectory, turned with it: the wider it is, the more a turn is seen. Out of
-    /// the limits, what can be seen is changed until the count is in them. With [`SegmentSpacing::Even`], see [`Self::for_length`].
+    /// the limits, what can be seen is changed until the count is in them. With [`SegmentSpacing::CurvatureSquared`], it is seen up to
+    /// [`Self::SHARPEST`] times more in a sharp turn. With [`SegmentSpacing::Even`], see [`Self::for_length`].
     pub(crate) fn cuts<D: Drawer + ?Sized>(self, drawer: &D, (from, to): (float, float), pixels: float, across: float, tangent: impl Fn(float) -> Vec2) -> Vec<float> {
         let length = to - from;
         let even = |count: usize| (0..=count).map(move |i| if i == count { to } else { from + length * i as float / count as float });
@@ -145,7 +168,11 @@ impl SegmentPrecision {
         }
         let (scale, detail) = (drawer.pixels_per_unit(), float::max(drawer.detail(), 0.01));
         // Too far from the trajectory, or its texture too stretched: a segment of this length that turns by this angle.
+        let squared = self.spacing == SegmentSpacing::CurvatureSquared;
         let is_seen = |length: float, turn: float, coef: float| {
+            // `across * turn / length`: more than one when the turn is smaller than what is drawn is wide.
+            let sharp = if squared { float::min(1. + turn + across * turn / float::max(length, 1e-9), Self::SHARPEST) } else { 1. };
+            let coef = coef / sharp;
             let bow = (length + across * turn) * turn / 8. * scale;
             let stretch = across * turn / 2. * scale;
             bow > Self::TOLERANCE * coef / detail || stretch > Self::TEXTURE_TOLERANCE * coef / detail
@@ -153,7 +180,7 @@ impl SegmentPrecision {
         let turn = |a: Vec2, b: Vec2| (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y).abs();
 
         // Its direction every few pixels: a turn is never missed. More often in a sharp turn, down to a corner.
-        let shortest = Self::shortest(drawer, length);
+        let shortest = self.shortest(drawer, length);
         let probes = Ord::clamp((length * scale / 4.).ceil() as usize, 8, Self::MAX_AUTO / 2);
         let mut found: Vec<(float, Vec2)> = Vec::with_capacity(probes + 1);
         let mut next: Vec<(float, Vec2)> = Vec::new();
@@ -164,7 +191,7 @@ impl SegmentPrecision {
                     && end - start > shortest * 2.
                     && let turned = turn(before, direction)
                     // A corner is found exactly, even when it's too small to be seen: it's drawn sharp.
-                    && (turned > 0.3 || is_seen(end - start, turned, 1.))
+                    && (turned > 0.3 || (turned > 0.01 || end - start > shortest * 64.) && is_seen(end - start, turned, 1.))
                 {
                     let middle = (start + end) / 2.;
                     next.push((middle, tangent(middle)));

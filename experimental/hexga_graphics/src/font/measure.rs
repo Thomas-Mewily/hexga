@@ -145,6 +145,11 @@ pub trait SetFont {
 }
 
 
+/// A space where a line isn't cut, ex: between the thousands of a number in French. Few pixel fonts have them: a normal space is drawn.
+pub(crate) fn is_no_break_space(c: char) -> bool {
+    matches!(c, '\u{a0}' | '\u{202f}')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

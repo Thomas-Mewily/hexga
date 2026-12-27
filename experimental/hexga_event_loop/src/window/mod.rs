@@ -14,6 +14,9 @@ pub use current_cursor::*;
 mod cursor_image;
 pub use cursor_image::*;
 
+mod cursor_pack;
+pub use cursor_pack::*;
+
 mod cursor_size;
 mod system_cursor;
 
@@ -37,6 +40,8 @@ pub mod prelude {
     pub use hexga_app_event::window::prelude::*;
     pub use super::current_cursor::CurrentCursor;
     pub use super::cursor_image::CursorImage;
+    pub use super::cursor_pack::{CursorAnimation, CursorAnimations, CursorPack};
+    pub use hexga_io::traits::Sources;
     pub use super::traits::*;
     pub(crate) use super::winit_convert::ExternLibConvert;
 }

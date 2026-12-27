@@ -34,7 +34,7 @@ fn main() -> IoResult {
     show("In French");
 
     // To do something else when nothing has it.
-    if Locale.get_translation("item.shield").is_none() {
+    if Locale.try_translate("item.shield").is_none() {
         println!("The shield has no name yet\n");
     }
 

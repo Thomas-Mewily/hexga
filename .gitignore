@@ -9,7 +9,8 @@
 _tmp/
 .tmp/
 diagnostics/
-
+# config for the UI rendering for ex
+config/
 # The generated website (see hexga_website_generator).
 /docs/
 # The web build of the examples (see experimental/hexga_engine/how_to_compile_for_web.md).

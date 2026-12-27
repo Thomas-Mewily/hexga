@@ -37,7 +37,8 @@ pub mod prelude {
     pub use hexga::prelude::*;
     // The animations of textures: `SpriteAnimation`, `TextureAnimation`...
     pub use hexga_engine_core::animation::prelude::*;
-    pub use hexga_engine_core::cursor::prelude::*;
+    // The cursors loaded from a folder: `CursorPack`...
+    pub use hexga_engine_core::event_loop::window::{CurrentCursor, CursorAnimation, CursorAnimations, CursorImage, CursorPack};
     // Open a file or a link in another app, the dialogs, the downloads: `Native`, `FileDialog`...
     pub use hexga_native::prelude::*;
     // The languages of the user and the translations: `Locale`.
@@ -48,5 +49,6 @@ pub mod traits {
     pub use super::app::traits::*;
     pub use super::input::traits::*;
     pub use super::ui::traits::*;
+    pub use hexga::io::traits::Sources;
     pub use hexga::traits::*;
 }

@@ -136,14 +136,21 @@ impl OutlineFont {
 
     pub fn kerning(&self, left: char, right: char, size: float) -> float {
         let font = self.scaled(size);
-        font.kern(font.glyph_id(left), font.glyph_id(right)) as float
+        font.kern(self.glyph_id(left), self.glyph_id(right)) as float
+    }
+
+    /// The glyph of `c`. A space that isn't in the font (see [`is_no_break_space`]) is a normal one.
+    fn glyph_id(&self, c: char) -> ab_glyph::GlyphId {
+        let id = self.font.glyph_id(c);
+        // `0`: the glyph of the missing chars.
+        if id.0 == 0 && is_no_break_space(c) { self.font.glyph_id(' ') } else { id }
     }
 
     /// The measures of `c` in font units: read from the font the first time only.
     fn unscaled_glyph_metrics(&self, c: char) -> GlyphMetrics {
         let font = &self.font;
         *self.unscaled.lock().unwrap_or_else(|poison| poison.into_inner()).entry(c).or_insert_with(|| {
-            let id = font.glyph_id(c);
+            let id = self.glyph_id(c);
             // The outline is in font units, y up: no rasterization, no gpu.
             let bounds = match font.outline(id) {
                 Some(outline) => {
@@ -162,7 +169,7 @@ impl OutlineFont {
     /// transparent (a pixel font).
     pub fn rasterize(&self, c: char, font_size: FontSize, binarize: bool) -> Glyph {
         let font = self.scaled(font_size as float);
-        let id = font.glyph_id(c);
+        let id = self.glyph_id(c);
         let advance = font.h_advance(id) as float;
         let empty = || Glyph { char: c, font_size, metrics: GlyphMetrics { advance, bounds: Rect2::new(Vec2::ZERO, Vec2::ZERO) }, image: GlyphImage::None };
         let Some(outline) = self.font.outline_glyph(id.with_scale_and_position(font.scale(), ab_glyph::point(0., 0.))) else {
@@ -214,7 +221,7 @@ impl OutlineFont {
 
         let font_size = SDF_FONT_SIZE;
         let font = self.scaled(font_size as float);
-        let id = font.glyph_id(c);
+        let id = self.glyph_id(c);
         let advance = font.h_advance(id) as float;
         let empty = || Glyph { char: c, font_size, metrics: GlyphMetrics { advance, bounds: Rect2::new(Vec2::ZERO, Vec2::ZERO) }, image: GlyphImage::None };
 

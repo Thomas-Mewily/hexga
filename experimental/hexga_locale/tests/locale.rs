@@ -45,7 +45,7 @@ fn translations() {
     write("mod/fr.ron", r#"{ "play": "En avant" }"#);
 
     Locale.set_locales(["fr-CH", "ja"]);
-    assert_eq!(Locale.get_translation("play"), None);
+    assert_eq!(Locale.try_translate("play"), None);
     assert_eq!(&*Locale.translate("play"), "TODO");
 
     Locale.set_sources(["app"]);
@@ -56,7 +56,21 @@ fn translations() {
     assert_eq!(&*Locale.translate("tea"), "お茶");
     assert_eq!(&*Locale.translate("quit"), "Quit");
     let all = Locale.translations("sword");
-    assert_eq!(all.iter().map(|(id, text)| (id.to_string(), &**text)).collect::<Vec<_>>(), [("fr-CH".to_owned(), "Épée"), ("ja".to_owned(), "剣")]);
+    assert_eq!(all.iter().map(|all| (all.id.to_string(), &*all.text)).collect::<Vec<_>>(), [("fr-CH".to_owned(), "Épée"), ("ja".to_owned(), "剣")]);
+
+    // The language is next to the text only when there are many.
+    let written = |label: LocaleLabel| {
+        Locale.set_label(label);
+        Locale.translations("sword").iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
+    };
+    assert_eq!(written(LocaleLabel::Never), "Épée, 剣");
+    assert_eq!(written(LocaleLabel::Always), "Épée (fr-CH), 剣 (ja)");
+    assert_eq!(written(LocaleLabel::Language), "Épée (fr), 剣 (ja)");
+    Locale.set_locales(["fr-CH", "fr-FR", "ja"]);
+    assert_eq!(written(LocaleLabel::Language), "Épée (fr-CH), Épée (fr-FR), 剣 (ja)");
+    Locale.set_locales("fr-CH");
+    assert_eq!(written(LocaleLabel::Always), "Épée");
+    Locale.set_locales(["fr-CH", "ja"]);
 
     // The last source is over the others.
     Locale.add_source("mod");

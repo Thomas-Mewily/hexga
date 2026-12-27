@@ -23,10 +23,14 @@ fn main() -> IoResult {
         println!("{key:8} {}", Locale.translate(key));
     }
 
-    println!("\n--- All of them");
-    for key in ["sword", "shield", "potion", "map"] {
-        let texts: Vec<String> = Locale.translations(key).into_iter().map(|(locale, text)| format!("{text} ({locale})")).collect();
-        println!("{key:8} {}", texts.join(", "));
+    // Their language is next to them, or not: chosen by the user.
+    for label in [LocaleLabel::Never, LocaleLabel::Language, LocaleLabel::Always] {
+        Locale.set_label(label);
+        println!("\n--- All of them, LocaleLabel::{label:?}");
+        for key in ["sword", "shield", "potion", "map"] {
+            let texts: Vec<String> = Locale.translations(key).iter().map(ToString::to_string).collect();
+            println!("{key:8} {}", texts.join(", "));
+        }
     }
 
     println!("\n--- Always between 1 and {}", Locales::MAX);

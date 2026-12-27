@@ -1,7 +1,7 @@
 //! Named UI presentation, file persistence, and the live design editor.
 use super::*;
 use hexga::encoding::traits::{FromJson, FromRon, ToJson, ToRon};
-use hexga::io::{FileSystemFreePath, FileSystemRead, FileSystemWrite, Fs, PathCommon, PathConfig};
+use hexga::io::{CurrentWorkingDirectory, FileSystemFreePath, FileSystemRead, FileSystemWrite, Fs, FsSource, PathCommon, PathConfig, Sources, traits::ScopeWith};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -49,6 +49,8 @@ struct DesignSession {
     /// Kept while it is open: the one of its tab.
     id: u64,
     path: PathBuf,
+    /// Where its icons are too.
+    fs: CurrentWorkingDirectory,
     file: DesignFile,
     document: Rc<UiDesignDocument>,
     originals: BTreeMap<PathBuf, Vec<u8>>,
@@ -73,8 +75,9 @@ struct UsedDesign {
 struct Designs {
     open: Vec<DesignSession>,
     next_id: u64,
-    /// The one the app loaded ([`UiDesign::load`]).
-    app: Option<u64>,
+    /// The ones the app loaded ([`UiDesign::load`], [`Sources::set_sources`]): the last one is over the others.
+    app: Vec<u64>,
+    sources: Vec<FsSource>,
     /// The one chosen by the user ([`UiDesign::apply`]), over the one of the app.
     applied: Option<u64>,
     /// The file used when the app starts.
@@ -151,6 +154,7 @@ impl DesignSession {
         Self {
             id: 0,
             path,
+            fs: Fs.current(),
             file,
             document: Rc::new(document),
             dirty: originals.is_empty(),
@@ -349,13 +353,32 @@ impl Designs {
     /// The one whose names are used. A theme alone has none: it only changes the style, the names are the ones of the app.
     fn current(&self) -> Option<u64> {
         match self.get(self.applied) {
-            Some(session) if session.file != DesignFile::Theme || self.app.is_none() => Some(session.id),
-            _ => self.app,
+            Some(session) if session.file != DesignFile::Theme || self.app.is_empty() => Some(session.id),
+            _ => self.app.iter().rev().copied().find(|id| self.get(Some(*id)).is_some_and(|session| session.file != DesignFile::Theme)).or(self.app.last().copied()),
+        }
+    }
+    /// The one that has the presentation of `name`: a source over the others only has what it changes.
+    fn named(&self, name: &str) -> Option<u64> {
+        let current = self.current();
+        let has = |id: &u64| self.get(Some(*id)).is_some_and(|session| session.document.catalog.widgets.contains_key(name));
+        match current {
+            Some(id) if self.app.iter().any(|app| *app == id) => self.app.iter().rev().copied().find(has).or(current),
+            _ => current,
+        }
+    }
+    /// Uses them for the app. The previous ones that are no longer used are forgotten.
+    fn set_app(&mut self, app: Vec<u64>, sources: Vec<FsSource>) {
+        let previous = std::mem::replace(&mut self.app, app);
+        self.sources = sources;
+        for id in previous {
+            if let Err(error) = self.close(id) {
+                warn!("can't keep the edits of a design of the ui: {error}");
+            }
         }
     }
     /// The one whose style is used.
     fn styled(&self) -> Option<u64> {
-        self.applied.or(self.app)
+        self.applied.or(self.app.last().copied())
     }
 
     fn find(&self, path: &Path) -> Option<u64> {
@@ -399,7 +422,7 @@ impl Designs {
     }
     /// Forgets a design, unless the app uses it. The edits not saved are kept in the backups: gives where.
     fn close(&mut self, id: u64) -> Result<Option<PathBuf>, String> {
-        if self.app == Some(id) || self.applied == Some(id) {
+        if self.app.iter().any(|app| *app == id) || self.applied == Some(id) {
             return Ok(None);
         }
         let backup = match self.get(Some(id)) {
@@ -478,7 +501,7 @@ pub(crate) fn style_ui(ui: &mut UiState<UiDrawTheme>) {
 
 /// The designs of the ui: files with its style, its theme and how the named elements are shown.
 ///
-/// The app calls [`Self::load`] once, then draws semantic names with [`UiDesignExt`]. In the UI design panel of the debug menu,
+/// The app calls [`Self::load`] once (or [`Sources::set_sources`], for a design and the mods over it), then draws semantic names with [`UiDesignExt`]. In the UI design panel of the debug menu,
 /// several files can be open and edited, and the user chooses the one the app uses: its style then replaces the one of the whole
 /// ui, even if the app loads none. The default one ([`Self::set_default`]) is used as soon as the app starts.
 ///
@@ -487,14 +510,16 @@ pub(crate) fn style_ui(ui: &mut UiState<UiDrawTheme>) {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct UiDesign;
 impl UiDesign {
-    /// Opens the design of the app, and uses it, under the one chosen by the user if any. A failed load leaves the current design
+    /// Opens the design of the app, and uses it alone (see [`Sources::set_sources`] for many of them), under the one chosen by the user if any. A failed load leaves the current design
     /// untouched.
     pub fn load(self, path: impl AsRef<Path>) -> Result<(), String> {
+        let source = FsSource::from(path.as_ref());
         let path = Fs.resolve_path(path).map_err(|e| e.to_string())?;
         let session = DesignSession::load(path)?;
         DESIGNS.with_borrow_mut(|designs| {
-            let replaced = designs.find(&session.path).or(designs.app.filter(|app| designs.applied != Some(*app)));
-            designs.app = Some(designs.insert(session, replaced));
+            let replaced = designs.find(&session.path).or(designs.app.last().copied().filter(|app| designs.applied != Some(*app)));
+            let app = designs.insert(session, replaced);
+            designs.set_app(vec![app], vec![source]);
         });
         Ok(())
     }
@@ -569,24 +594,51 @@ impl UiDesign {
     }
 }
 
-/// The presentation of `name` in the current document.
-fn layout_of(name: &str) -> UiWidgetLayout {
+/// The files of the design of the app: themes and catalogs. The style is the one of the last source, and the presentation of a name the one
+/// of the last source that has it: a mod can be a theme alone, or a catalog with a few names.
+///
+/// A file already open keeps its edits. The design chosen by the user ([`UiDesign::apply`]) is over all of them.
+impl Sources for UiDesign {
+    fn sources(&self) -> Vec<FsSource> {
+        DESIGNS.with_borrow(|designs| designs.sources.clone())
+    }
+    fn set_sources<S: Into<FsSource>>(&mut self, sources: impl IntoIterator<Item = S>) {
+        let sources: Vec<FsSource> = sources.into_iter().map(Into::into).collect();
+        DESIGNS.with_borrow_mut(|designs| {
+            let mut app = Vec::new();
+            for source in &sources {
+                match source.read(|path| designs.open(&Fs.resolve_path(path).map_err(|error| error.to_string())?)) {
+                    Ok(id) => {
+                        // Twice the same file: where it is the last time.
+                        app.retain(|other| *other != id);
+                        app.push(id);
+                    }
+                    Err(error) => warn!("can't read the design of the ui {}: {error}", source.path.display()),
+                }
+            }
+            designs.set_app(app, sources);
+        });
+    }
+}
+
+/// The presentation of `name`, and the document it is in.
+fn layout_of(name: &str) -> (UiWidgetLayout, Option<Rc<UiDesignDocument>>) {
     DESIGNS.with_borrow_mut(|designs| {
         let current = designs.current();
         let Some(session) = designs.get_mut(current) else {
-            return UiWidgetLayout::default();
+            return Default::default();
         };
         if !session.seen.contains(name) {
             session.seen.insert(name.to_owned());
         }
-        session.document.catalog.widgets.get(name).cloned().unwrap_or_default()
+        let document = designs.get(designs.named(name)).map(|session| session.document.clone());
+        (document.as_ref().and_then(|document| document.catalog.widgets.get(name)).cloned().unwrap_or_default(), document)
     })
 }
 
 /// Draws with the presentation of `name`: its style while it lives, the rest for the next element.
-fn scope_layout<'a>(ui: &'a mut Draw, name: &str, layout: &UiWidgetLayout) -> UiStyleScope<'a, Draw> {
-    let document = UiDesign.document();
-    let (style, theme) = match document.as_ref().and_then(|d| layout.theme.map(|index| &d.themes[index])) {
+fn scope_layout<'a>(ui: &'a mut Draw, name: &str, layout: &UiWidgetLayout, document: Option<&UiDesignDocument>) -> UiStyleScope<'a, Draw> {
+    let (style, theme) = match document.and_then(|d| layout.theme.map(|index| &d.themes[index])) {
         Some(theme) => (layout.style.apply(&theme.style), Rc::new(theme.theme.clone())),
         None => (layout.style.apply(&ui.ui_style()), ui.ui_theme()),
     };
@@ -602,14 +654,14 @@ fn scope_layout<'a>(ui: &'a mut Draw, name: &str, layout: &UiWidgetLayout) -> Ui
 }
 
 fn named(ui: &mut Draw, name: &str, f: impl FnOnce(&mut Draw, &UiWidgetLayout, Option<Texture>)) {
-    let layout = layout_of(name);
+    let (layout, document) = layout_of(name);
     let icon = layout.icon.as_ref().and_then(|file| {
         DESIGNS.with_borrow_mut(|designs| {
-            let current = designs.current();
-            let session = designs.get_mut(current)?;
+            let named = designs.named(name);
+            let session = designs.get_mut(named)?;
             let path = session.path.parent().unwrap_or(Path::new(".")).join(file);
             if !session.icons.contains_key(&path) {
-                let icon = match Texture::load(&path) {
+                let icon = match Fs.scope_fn_with(session.fs.clone(), |_| Texture::load(&path)) {
                     Ok(icon) => Some(icon),
                     Err(error) => {
                         session.status = format!("Icon {}: {error}", path.display());
@@ -621,7 +673,7 @@ fn named(ui: &mut Draw, name: &str, f: impl FnOnce(&mut Draw, &UiWidgetLayout, O
             session.icons.get(&path).cloned().flatten()
         })
     });
-    f(&mut scope_layout(ui, name, &layout), &layout, icon);
+    f(&mut scope_layout(ui, name, &layout, document.as_deref()), &layout, icon);
 }
 
 /// Semantic UI calls: code owns behavior and values; the catalog owns appearance.
@@ -645,7 +697,8 @@ pub trait UiDesignExt {
 }
 impl UiDesignExt for Draw {
     fn ui_named(&mut self, name: &str) -> UiStyleScope<'_, Draw> {
-        scope_layout(self, name, &layout_of(name))
+        let (layout, document) = layout_of(name);
+        scope_layout(self, name, &layout, document.as_deref())
     }
     fn ui_named_button(&mut self, name: &str) -> UiOutput<UiInteraction> {
         let mut output = None;
@@ -830,7 +883,7 @@ mod tests {
         let mine = Rc::new(UiStyle::LIGHT);
         ui.set_style(mine.clone());
         let app = designs.insert(fixture.load(), None);
-        designs.app = Some(app);
+        designs.app = vec![app];
         // The app has its own scope for its design: the ui keeps its style.
         designs.style(&mut ui);
         assert!(Rc::ptr_eq(&ui.style(), &mine));
@@ -859,6 +912,32 @@ mod tests {
         // Its edits not saved are kept in a backup.
         assert!(designs.close(arcade).unwrap().is_some_and(|backup| DesignSession::load(backup).is_ok()));
         assert_eq!(designs.open.len(), 1);
+    }
+
+    #[test]
+    fn the_last_source_is_over_the_others() {
+        let fixture = Fixture::new();
+        let path = |name: &str| fixture.0.join(name);
+        // A mod with a single name, then another one with a theme alone.
+        let mut document = (*fixture.load().document).clone();
+        document.catalog.widgets.retain(|name, _| name == "game_over");
+        document.catalog.widgets.get_mut("game_over").unwrap().text = Some("From the mod".into());
+        std::fs::write(path("mod.ron"), document.to_ron().unwrap()).unwrap();
+
+        let text = |name: &str| layout_of(name).0.text;
+        let of_the_app = fixture.load().document.catalog.widgets["options"].text.clone();
+        UiDesign.set_sources([path("layouts.ron"), path("mod.ron"), path("arcade.ron")]);
+        assert_eq!((text("game_over").as_deref(), text("options")), (Some("From the mod"), of_the_app.clone()));
+        assert_eq!(UiDesign.theme().unwrap(), fixture.load().document.themes[1]);
+
+        // One that can't be read is skipped.
+        UiDesign.set_sources([path("layouts.ron"), path("not_a_file.ron")]);
+        assert_ne!(text("game_over").as_deref(), Some("From the mod"));
+        assert_eq!((UiDesign.sources().len(), UiDesign.theme()), (2, Some(fixture.load().theme().clone())));
+        assert_eq!(DESIGNS.with_borrow(|designs| designs.open.len()), 1);
+
+        UiDesign.set_sources::<PathBuf>([]);
+        assert_eq!((UiDesign.theme(), text("options")), (None, None));
     }
 
     #[test]

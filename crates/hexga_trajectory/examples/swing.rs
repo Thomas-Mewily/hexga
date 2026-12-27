@@ -122,7 +122,7 @@ async fn main() {
         let _focus = Draw.focus(WORLD);
 
         alone += frame.dt.secs();
-        if Input.is_pressed(MouseButton::Left) && !Draw.with_ui(|ui| ui.memory.is_hovered()) {
+        if Input.is_pressed(MouseButton::Left) {
             alone = 0.;
             next = Some(Input.mouse_pos_world());
         }

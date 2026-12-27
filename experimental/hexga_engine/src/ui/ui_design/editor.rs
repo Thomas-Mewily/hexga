@@ -71,7 +71,7 @@ impl Default for DesignView {
 pub(super) struct DesignEditor {
     dock: UiDock<DesignTab>,
     /// The design of the app that got its tab.
-    app_shown: Option<u64>,
+    app_shown: Vec<u64>,
     opening: DialogAnswer<PathBuf>,
     exporting: Option<(u64, DialogAnswer<SaveTarget>)>,
     /// The files of [`PathConfig::ui_design_dir`].
@@ -116,9 +116,9 @@ impl Designs {
         }
         self.editor.dock = dock;
         if self.app != self.editor.app_shown {
-            self.editor.app_shown = self.app;
-            if let Some(app) = self.app {
-                self.editor.open_tab(app);
+            self.editor.app_shown = self.app.clone();
+            for app in &self.app {
+                self.editor.open_tab(*app);
             }
         }
         let mut dock = std::mem::take(&mut self.editor.dock);
@@ -186,7 +186,7 @@ impl Designs {
                 let id = self.open(&path)?;
                 self.editor.open_tab(id);
             }
-            DesignAction::Apply(id) => self.applied = id.filter(|id| self.app != Some(*id)),
+            DesignAction::Apply(id) => self.applied = id.filter(|id| self.app.last() != Some(id)),
             DesignAction::Default(id, default) => {
                 if !default {
                     return self.set_default(None);
@@ -257,7 +257,7 @@ impl Designs {
                 let states = [
                     (id.is_some() && id == self.styled(), "in use"),
                     (self.is_default(path), "default"),
-                    (id.is_some() && id == self.app, "of the app"),
+                    (id.is_some_and(|id| self.app.iter().any(|app| *app == id)), "of the app"),
                     (self.get(id).is_some_and(|session| session.dirty), "not saved"),
                 ];
                 let states: Vec<&str> = states.into_iter().filter(|(is, _)| *is).map(|(_, name)| name).collect();
@@ -383,7 +383,7 @@ impl DesignSession {
             if let UiThemeShape::Round { corner } = &mut theme.theme.shape {
                 quick.ui_property("Rounding").ui_slider(corner, 0.0..=0.5);
             }
-            let UiPalette { background, surface, hot, active, accent, text, text_dim, border, on_accent, danger } = &mut theme.style.color;
+            let UiPalette { background, surface, hot, active, accent, text, text_dim, border, on_accent, danger, warning, success, info } = &mut theme.style.color;
             let colors = [
                 ("Background", background),
                 ("Surface", surface),
@@ -395,6 +395,9 @@ impl DesignSession {
                 ("Dim text", text_dim),
                 ("Border", border),
                 ("Danger", danger),
+                ("Warning", warning),
+                ("Success", success),
+                ("Info", info),
             ];
             for (name, color) in colors {
                 quick.ui_property(name).ui_color(color);

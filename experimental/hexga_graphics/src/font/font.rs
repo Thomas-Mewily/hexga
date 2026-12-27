@@ -646,6 +646,14 @@ mod tests {
         assert_eq!(font.with_settings(FontSettings::SMOOTH).draw_size(1., 40.), 1.);
     }
 
+    #[test]
+    fn a_no_break_space_is_a_space() {
+        let font = Font::hexga_pixel();
+        // Not in the font. It is between the thousands in many locales.
+        assert_eq!(font.glyph_metrics('\u{a0}', 17.), font.glyph_metrics(' ', 17.));
+        assert_ne!(font.glyph_metrics('漢', 17.), font.glyph_metrics(' ', 17.));
+    }
+
     #[cfg(feature = "serde")]
     #[test]
     fn a_texture_font_is_serialized_with_its_image() {

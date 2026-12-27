@@ -3,6 +3,7 @@ use core::ops::{Bound, RangeBounds};
 
 /// Range compatibilty type that support `Copy`. Will be replaced by the next `core::range::Range` type when stable.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Range<Idx> {
     pub start: Idx,
     pub end: Idx,

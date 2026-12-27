@@ -308,9 +308,9 @@ impl BitmapFont {
         self.line_height as FontSize
     }
 
-    /// `c`, or the fallback char.
+    /// `c` (a normal space for the ones of [`is_no_break_space`]), or the fallback char.
     fn get(&self, c: char) -> Option<&BitmapChar> {
-        self.chars.get(&c).or_else(|| self.chars.get(&self.file.fallback?))
+        self.chars.get(&c).or_else(|| is_no_break_space(c).then(|| self.chars.get(&' ')).flatten()).or_else(|| self.chars.get(&self.file.fallback?))
     }
     /// In pixels of the image.
     fn pixel_metrics(&self, c: char) -> (GlyphMetrics, Option<&BitmapChar>) {
@@ -541,6 +541,7 @@ mod tests {
         let advance = |c: char| font.chars[&c].advance;
         assert_eq!((advance(' '), advance('!'), advance('A')), (11, 7, 10));
         assert!(!font.chars[&' '].visible && font.chars[&'A'].visible);
+        assert_eq!(font.glyph_metrics('\u{a0}', 8.), font.glyph_metrics(' ', 8.));
         // The rows of `g` below the baseline (its cell goes 5 rows below).
         assert_eq!(font.chars[&'g'].below, 5);
         assert!(font.chars.contains_key(&'é'));

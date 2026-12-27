@@ -6,7 +6,7 @@
 //! - Below, an open trajectory with a teleport: after its third point, it is at another point at once (a dashed line shows
 //!   the jump). It is gone 3 times ([`Laps::Times`]), then it stops.
 //!
-//! Run with `cargo run -p hexga_trajectory --example cursor`
+//! Run with `cargo run -p hexga_trajectory --example nearest_point`
 use hexga_engine::prelude::*;
 use std::fmt::Write;
 

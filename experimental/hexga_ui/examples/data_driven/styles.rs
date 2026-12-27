@@ -65,6 +65,9 @@ fn terminal() -> UiStyle {
         border: Color::rgba(0.02, 0.3, 0.05, 1.),
         on_accent: Color::rgba(0., 0., 0., 1.),
         danger: Color::rgba(1., 0.1, 0.1, 1.),
+        warning: Color::rgba(1., 0.6, 0.05, 1.),
+        success: Color::rgba(0.1, 1., 0.15, 1.),
+        info: Color::rgba(0.1, 0.8, 0.9, 1.),
     };
     // The pixel font at its size: a line of 17 pixels on a monitor 1080 pixels high.
     let small = UiFloat::monitor_min(0.0158);
@@ -94,6 +97,9 @@ fn candy() -> UiStyle {
         border: Color::rgba(0.4, 0.08, 0.45, 1.),
         on_accent: Color::rgba(1., 1., 1., 1.),
         danger: Color::rgba(0.75, 0.02, 0.03, 1.),
+        warning: Color::rgba(1., 0.4, 0.05, 1.),
+        success: Color::rgba(0.1, 0.7, 0.35, 1.),
+        info: Color::rgba(0.2, 0.4, 1., 1.),
     };
     style.text.title = UiFloat::monitor_min(0.047);
     style.text.caption = style.text.body;

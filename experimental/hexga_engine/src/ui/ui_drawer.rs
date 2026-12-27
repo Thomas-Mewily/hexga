@@ -10,6 +10,11 @@ thread_local! {
     static KEYBOARD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// The ui reads this event: gives `true` if it is for the ui, and not for the app.
+pub(crate) fn ui_takes(event: &AppEventAction) -> bool {
+    UI.with_borrow_mut(|ui| ui.memory.consumes(event))
+}
+
 /// For a new frame: the first container is the whole screen again, and the input of the frame is made from the events received
 /// since the previous one. The style, the theme and the memory are kept. A text copied in the ui goes to the clipboard, and the
 /// clipboard is pasted in the focused text that asks for it.
@@ -96,8 +101,8 @@ impl UiDrawer for Draw {
     }
 }
 
-/// The ui reads the mouse and the touches. An event over the ui drawn in the previous frame is consumed: it is not sent to the
-/// app (but [`Input`] still sees it). Done by the engine before the app receives an event.
+/// The ui reads the mouse and the touches. An event over the ui drawn in the previous frame is consumed: neither [`Input`] nor the app
+/// sees it. Done by the engine before the app receives an event.
 impl EventHandler<AppEventAction> for Draw {
     type Error = ();
     fn handle_event(&mut self, event: AppEventAction) -> EventResult<AppEventAction, Self::Error> {

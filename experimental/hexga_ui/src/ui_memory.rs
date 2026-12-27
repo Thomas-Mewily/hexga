@@ -261,6 +261,42 @@ pub(crate) struct UiPointer {
     redo: bool,
     back: bool,
     forward: bool,
+    /// What the ui took when it went down: it takes its release too.
+    taken: UiTaken,
+}
+
+/// The buttons and the keys pressed for the ui, until they go up.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct UiTaken {
+    keys: Vec<KeyCode>,
+    mouse: Vec<MouseButton>,
+    #[cfg(feature = "gamepad")]
+    gamepads: Vec<(GamepadID, GamepadButton)>,
+}
+impl UiTaken {
+    const NONE: Self = Self {
+        keys: Vec::new(),
+        mouse: Vec::new(),
+        #[cfg(feature = "gamepad")]
+        gamepads: Vec::new(),
+    };
+    /// `button` goes down or up, and the ui `reads` it or not: gives `true` if the event is for the ui. A release is for the one that
+    /// got the press, wherever the cursor and the focus are now: the game never misses one, nor gets one alone.
+    fn takes<B: PartialEq>(taken: &mut Vec<B>, button: B, down: bool, repeated: bool, reads: bool) -> bool {
+        let index = taken.iter().position(|other| *other == button);
+        match (down, index) {
+            (false, index) => index.map(|index| taken.swap_remove(index)).is_some(),
+            (true, None) if reads && !repeated => {
+                taken.push(button);
+                true
+            }
+            (true, Some(index)) if !reads && !repeated => {
+                taken.swap_remove(index);
+                false
+            }
+            _ => reads,
+        }
+    }
 }
 
 /// What a part of the ui reacts to: it then takes the events over it (see [`UiMemory::consumes`]).
@@ -782,6 +818,7 @@ impl UiMemory {
                 redo: false,
                 back: false,
                 forward: false,
+                taken: UiTaken::NONE,
             },
             repeat_at: None,
         }
@@ -1148,8 +1185,23 @@ impl UiMemory {
     }
 
     /// Reads an event: the mouse, the touches, the keys, the gamepads. Gives `true` if the ui takes it (based on the ui of the
-    /// frame drawn last): a click on a button, the wheel over a list, a key typed in a text input...
+    /// frame drawn last): a click on a button, the wheel over a list, a key typed in a text input... What it took when it went down,
+    /// it also takes when it goes up.
     pub fn consumes(&mut self, event: &AppEventAction) -> bool {
+        let reads = self.reads(event);
+        let taken = &mut self.pointer.taken;
+        match event {
+            AppEventAction::Mouse(MouseEvent::Click(click)) => UiTaken::takes(&mut taken.mouse, click.button, click.state.is_down(), click.repeat.is_repeated(), reads),
+            AppEventAction::Key(key) => UiTaken::takes(&mut taken.keys, key.code, key.state.is_down(), key.repeat.is_repeated(), reads),
+            #[cfg(feature = "gamepad")]
+            AppEventAction::Gamepad(GamepadEvent { id, kind: GamepadEventKind::Button(button) }) => {
+                UiTaken::takes(&mut taken.gamepads, (*id, button.button), button.state.is_down(), false, reads)
+            }
+            _ => reads,
+        }
+    }
+
+    fn reads(&mut self, event: &AppEventAction) -> bool {
         match event {
             AppEventAction::Mouse(MouseEvent::Move(pos)) => {
                 self.pointer.cursor = Some(*pos);
@@ -1481,6 +1533,34 @@ mod tests {
         // A drop target can now accept it without first drawing the source row.
         memory.begin_frame(0.2);
         assert!(memory.drag.is_none());
+    }
+
+    #[test]
+    fn a_release_is_for_the_one_that_got_the_press() {
+        let mut memory = UiMemory::new();
+        let hits = vec![UiHit { id: UiID(1), rect: Rect2::new(Vec2::ZERO, Vec2::splat(20.)), sense: UiSense::COVER }];
+        let move_to = |x| AppEventAction::Mouse(MouseEvent::Move(vec2(x, 10.)));
+        memory.hits = hits;
+        // Pressed on a panel (nothing is active), released over the game: the game doesn't see any of them.
+        memory.consumes(&move_to(10.));
+        assert!(memory.consumes(&click(ButtonState::Down)));
+        memory.consumes(&move_to(100.));
+        assert!(memory.consumes(&click(ButtonState::Up)));
+        // Pressed in the game, released over the panel: the game sees both.
+        assert!(!memory.consumes(&click(ButtonState::Down)));
+        memory.consumes(&move_to(10.));
+        assert!(!memory.consumes(&click(ButtonState::Up)));
+        // The same for a key, when a text is focused while it is held.
+        let key_up = |code| match key_down(code, "", KeyModifiersFlags::EMPTY) {
+            AppEventAction::Key(key) => AppEventAction::Key(KeyEvent { state: ButtonState::Up, ..key }),
+            event => event,
+        };
+        assert!(!press(&mut memory, KeyCode::W));
+        memory.focus_keyboard = true;
+        assert!(press(&mut memory, KeyCode::X));
+        assert!(!memory.consumes(&key_up(KeyCode::W)));
+        memory.focus_keyboard = false;
+        assert!(memory.consumes(&key_up(KeyCode::X)));
     }
 
     #[test]

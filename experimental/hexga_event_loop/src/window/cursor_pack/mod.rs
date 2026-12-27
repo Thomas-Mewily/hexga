@@ -1,20 +1,19 @@
-//! Custom cursors loaded from a folder: [`CursorPack`], shown with [`CurrentCursor::set_theme`].
+//! Custom cursors loaded from folders: [`CursorPack`], shown with [`CurrentCursor::set_sources`](Sources::set_sources).
 //!
-//! The folder is a pack of animations (see [`hexga::animation`]): one file for each cursor, named after its
+//! The folder is a pack of animations (see [`hexga_animation`]): one file for each cursor, named after its
 //! [`CursorIcon`] (`pointer.gif`, `col-resize.cur` or `col_resize.cur`). The cursors it doesn't have stay the ones of
 //! the engine. A `animations.ron` file can make cursors of the other ones: `(animations: {"progress": "wait"})`.
 use super::*;
-use hexga::animation::{AnimationFile, Gif};
-use hexga_event_loop::window::{CurrentCursor, CursorIcon, CursorImage, CursorTheme};
-use std::sync::Arc;
+use hexga_animation::prelude::*;
+use hexga_animation::{AnimationFile, Gif};
+use hexga_encoding::prelude::*;
+use hexga_image::prelude::*;
+use hexga_io::prelude::*;
+#[cfg(feature = "serde")]
+use serde::Deserializer;
 
 #[cfg(test)]
 mod tests;
-
-pub mod prelude {
-    pub use super::{CursorAnimation, CursorAnimations, CursorPack};
-    pub use hexga_event_loop::window::{CurrentCursor, CursorImage};
-}
 
 /// The cursors of a [`CursorPack`], by name.
 pub type CursorAnimations = Animations<CursorAnimation>;
@@ -61,7 +60,7 @@ const ASEPRITE: [&extension; 2] = ["aseprite", "ase"];
 const IMAGE_DURATION: Duration = Duration::from_secs(1.);
 
 fn is_data(extension: Option<&extension>) -> bool {
-    extension.is_some_and(|extension| hexga::encoding::FormatMarkup::ALL.iter().any(|format| format.extension() == extension))
+    extension.is_some_and(|extension| hexga_encoding::FormatMarkup::ALL.iter().any(|format| format.extension() == extension))
 }
 
 impl CursorAnimation {
@@ -183,7 +182,7 @@ impl<'de> Deserialize<'de> for CursorAnimation {
 
 impl AnimationFile for CursorAnimation {
     fn animation_file_extensions() -> impl Iterator<Item = &'static extension> {
-        Self::load_custom_extensions().chain(hexga::encoding::FormatMarkup::ALL.iter().map(|format| format.extension()))
+        Self::load_custom_extensions().chain(hexga_encoding::FormatMarkup::ALL.iter().map(|format| format.extension()))
     }
     fn animation_file_extension(&self) -> &'static extension {
         CUR
@@ -200,10 +199,11 @@ impl AnimationFile for CursorAnimation {
     }
 }
 
-/// Custom cursors, shown with [`CurrentCursor::set_theme`]:
+/// Custom cursors, from a folder:
 ///
 /// ```ignore
-/// CurrentCursor.set_theme(CursorPack::load_folder("asset/cursors")?);
+/// CurrentCursor.set_sources(["asset/cursors"]); // or many of them, the last one over the others
+/// CurrentCursor.set_theme(CursorPack::load_folder("asset/cursors")?); // the same, with its error
 /// CurrentWindow.set_cursor(CursorIcon::Pointer);
 /// ```
 ///
@@ -263,5 +263,42 @@ impl CursorTheme for CursorPack {
             Some(AnimationNode::Model(cursor)) => cursor.0.frames().len() > 1,
             _ => true,
         }
+    }
+}
+
+/// The packs of the sources of [`CurrentCursor`]: the last one that has a cursor is over the others.
+pub(crate) struct CursorPacks {
+    packs: Vec<CursorPack>,
+    /// The one of the cursor shown.
+    shown: Option<usize>,
+}
+impl CursorPacks {
+    /// A pack that can't be read is skipped, with a warning.
+    pub fn load(sources: &[FsSource]) -> Self {
+        let load = |source: &FsSource| match source.read(|path| CursorPack::load_folder(path)) {
+            Ok(pack) => Some(pack),
+            Err(error) => {
+                warn!("can't read the cursors of {}: {error:?}", source.path.display());
+                None
+            }
+        };
+        Self { packs: sources.iter().filter_map(load).collect(), shown: None }
+    }
+}
+impl CursorTheme for CursorPacks {
+    fn show(&mut self, icon: CursorIcon) -> bool {
+        let shown = self.packs.iter().rposition(|pack| pack.name_of(icon).is_some());
+        // The one that had the previous cursor no longer has it: nothing to make a transition from later.
+        for (index, pack) in self.packs.iter_mut().enumerate() {
+            pack.shown &= Some(index) == shown;
+        }
+        self.shown = shown;
+        shown.is_some_and(|index| self.packs[index].show(icon))
+    }
+    fn image_after(&mut self, dt: Duration) -> Option<Arc<CursorImage>> {
+        self.packs[self.shown?].image_after(dt)
+    }
+    fn is_animated(&self) -> bool {
+        self.shown.is_some_and(|index| self.packs[index].is_animated())
     }
 }

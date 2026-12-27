@@ -1,0 +1,14 @@
+{
+    "welcome": "Willkommen! Viel Spaß!",
+    "language": "Sprache",
+    "system": "System",
+    "today": "Heute",
+    "gold": "Gold",
+    "dig": "Graben",
+    "keys": "Tastatur",
+    "keys.forward": "Vorwärts",
+    "keys.backward": "Rückwärts",
+    "keys.left": "Links",
+    "keys.right": "Rechts",
+    "keys.jump": "Springen",
+}

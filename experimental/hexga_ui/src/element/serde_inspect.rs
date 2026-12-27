@@ -263,8 +263,9 @@ impl UiSerdeEditor {
         match &self.error {
             Some(error) => {
                 let mut red = ui.ui_scope_style_mut(|style| {
-                    style.color.text = ERROR;
-                    style.color.text_dim = ERROR;
+                    let error = style.color.readable(style.color.danger);
+                    style.color.text = error;
+                    style.color.text_dim = error;
                 });
                 red.ui_add(UiText::caption(error.as_str()));
             }
@@ -281,9 +282,6 @@ impl UiSerdeEditor {
         self.error = None;
     }
 }
-
-/// The color of an error.
-const ERROR: Color = Color::rgba(1., 0.25, 0.2, 1.);
 
 /// A value, as serde sees it: what it was serialized into. Kept to edit a part of it, then serialized again (see
 /// [`Node::splice`]).

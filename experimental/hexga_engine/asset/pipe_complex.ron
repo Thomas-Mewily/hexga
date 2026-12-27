@@ -1,0 +1,28 @@
+// The sprites of the `pipe_complex` example. A pipe goes down: a top, some middles, a bottom, with overlays drawn over them.
+//
+// Each part is an array of variations, the plain one first. A sprite is either:
+// - a part of the texture: `((x, y), (width, height))`, in pixels from its bottom left,
+// - a file next to this one: a gif, an Aseprite file, an image, a sprite sheet (`.ron`)...
+(
+    texture: "pipe_complex.png",
+    top: [
+        ((0, 96), (32, 32)),
+        ((32, 96), (32, 32)),
+        ((64, 96), (32, 32)),
+    ],
+    middle: [
+        ((0, 64), (32, 32)),
+        ((32, 64), (32, 32)),
+        ((64, 64), (32, 32)),
+        "pipe_coin.gif",
+    ],
+    bottom: [
+        ((0, 32), (32, 32)),
+        ((32, 32), (32, 32)),
+        ((64, 32), (32, 32)),
+    ],
+    overlays: {
+        "valve": ((32, 0), (32, 32)),
+        "window": ((64, 0), (32, 32)),
+    },
+)

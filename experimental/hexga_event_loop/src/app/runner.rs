@@ -29,7 +29,7 @@ pub struct EventLoopParam {
     pub update_rate: UpdateRate,
     /// The app passes the events to the ui itself (with `Draw.handle_event` in `hexga_engine`): it chooses which ones the ui
     /// sees, and what to do with the ones it doesn't take. Off by default: the engine gives each event to the ui first, and the
-    /// app only receives the ones the ui didn't take (a click on a button isn't for the game behind it).
+    /// app and its `Input` only see the ones the ui didn't take (a click on a button isn't for the game behind it).
     #[cfg_attr(feature = "serde", serde(default))]
     pub manual_ui_events: bool,
 }

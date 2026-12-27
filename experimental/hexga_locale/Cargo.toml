@@ -38,3 +38,7 @@ hexga_log.workspace = true
 hexga_native.workspace = true
 
 serde = { version = "1.0.0", features = ["derive", "rc"] }
+
+[dev-dependencies]
+# The example `language_menu` draws with the engine. Path only, no version: `cargo publish` strips it (hexga_engine depends on this crate, so it can't be published first).
+hexga_engine = { path = "../hexga_engine", features = ["default"] }

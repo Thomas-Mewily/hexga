@@ -104,6 +104,9 @@ pub use sandbox::*;
 mod get_file_system;
 pub use get_file_system::*;
 
+mod sources;
+pub use sources::*;
+
 pub use hexga_io_macro::{embbed_dir, embbed_file, map_on_dir, map_on_file};
 pub use hexga_core::utils::on_wasm;
 
@@ -146,12 +149,12 @@ macro_rules! wasm_embbed_dir {
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        FileSystem, Fs, CurrentWorkingDirectory, FsSandboxed, TMP_DIR_NAME, CORRUPTED_DIR_NAME, RESERVED_DIR_MARKER_NAME, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
+        FileSystem, Fs, CurrentWorkingDirectory, FsSandboxed, FsSource, TMP_DIR_NAME, CORRUPTED_DIR_NAME, RESERVED_DIR_MARKER_NAME, IoError, IoErrorKind, IoResult, IoSandbox, IoSandboxInternedPath, IoSandboxOf, IoSandboxPathBuf, Path, PathBuf,
         embbed_dir, embbed_file, map_on_dir, map_on_file, on_wasm, wasm_embbed_dir, wasm_embbed_file,
     };
 }
 
 pub mod traits {
-    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemReservedDir, FileSystemProfile, FsDebugTree, CrossplatformPath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, PathConfig, PathDiagnostics, PathMimeType, SetPath, ToPortablePath};
+    pub use super::{GetFileSystem, GetFsCwd, FileSystemDyn, FileSystemFreePath, FileSystemReservedDir, FileSystemProfile, FsDebugTree, CrossplatformPath, FileSystemDynRead, FileSystemDynWrite, FileSystemRead, FileSystemWrite, GetPath, IoErrorExt, FileSystemSandboxable, NormalizeLexically, PathCommon, PathConfig, PathDiagnostics, PathMimeType, SetPath, Sources, ToPortablePath};
     pub use hexga_core::utils::{Scope, ScopeWith};
 }

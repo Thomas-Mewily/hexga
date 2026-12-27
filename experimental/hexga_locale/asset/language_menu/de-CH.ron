@@ -1,0 +1,4 @@
+// Only what is not the same as in `de.ron`.
+{
+    "welcome": "Willkommen! Viel Spass!",
+}

@@ -7,7 +7,7 @@ mod ui_float;
 pub use ui_float::*;
 
 mod ui_drawer;
-pub(crate) use ui_drawer::{begin_ui_frame, end_ui_frame};
+pub(crate) use ui_drawer::{begin_ui_frame, end_ui_frame, ui_takes};
 
 pub(crate) mod tools;
 

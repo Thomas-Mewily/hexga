@@ -34,6 +34,10 @@ Draw.ui_design(|ui| {
 });
 ```
 
+Many files at once, like a mod over the app: `UiDesign.set_sources(["my_project/ui/layouts.ron", "mods/castle/theme.ron"])`. The style is
+the one of the last file, and each name is read in the last file that has it (see the trait `Sources`, also used by `Locale` and
+`CurrentCursor`).
+
 A named layout selects a theme with `theme: Some(0)`, or inherits its parent
 with `None`. Optional `size` and `align` determine placement; a centered panel
 uses the remaining space. `axis` can be `x`, `y`, `min`, `max`, `current`, or

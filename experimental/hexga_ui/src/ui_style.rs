@@ -146,7 +146,7 @@ impl Random for UiStyle {
 
 /// The colors of a [`UiStyle`].
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(default))]
 pub struct UiPalette {
     /// Behind the elements: a panel, a window.
     pub background: Color,
@@ -165,8 +165,20 @@ pub struct UiPalette {
     pub border: Color,
     /// What is drawn over [`Self::accent`]: the knob of a switch that is on.
     pub on_accent: Color,
-    /// What closes or destroys, under the cursor: the close button of a window.
+    /// What closes or destroys, under the cursor: the close button of a window. An error too, like in the log of the debug menu.
     pub danger: Color,
+    /// To be careful about: a warning, a value close to its limit.
+    pub warning: Color,
+    /// It worked, it is on, it is saved...
+    pub success: Color,
+    /// Good to know: a hint, a message of a log.
+    pub info: Color,
+}
+/// [`UiPalette::DARK`].
+impl Default for UiPalette {
+    fn default() -> Self {
+        Self::DARK
+    }
 }
 impl UiPalette {
     /// The colors are linear: they look lighter on the screen.
@@ -181,6 +193,9 @@ impl UiPalette {
         border: Color::rgba(0.15, 0.17, 0.22, 1.),
         on_accent: Color::rgba(0.95, 0.96, 1., 1.),
         danger: Color::rgba(0.75, 0.02, 0.03, 1.),
+        warning: Color::rgba(0.9, 0.38, 0.02, 1.),
+        success: Color::rgba(0.05, 0.5, 0.1, 1.),
+        info: Color::rgba(0.03, 0.42, 0.75, 1.),
     };
     pub const LIGHT: Self = Self {
         background: Color::rgba(0.8, 0.82, 0.86, 1.),
@@ -193,6 +208,9 @@ impl UiPalette {
         border: Color::rgba(0.3, 0.32, 0.38, 1.),
         on_accent: Color::rgba(1., 1., 1., 1.),
         danger: Color::rgba(0.75, 0.02, 0.03, 1.),
+        warning: Color::rgba(0.5, 0.17, 0., 1.),
+        success: Color::rgba(0.01, 0.22, 0.04, 1.),
+        info: Color::rgba(0., 0.17, 0.38, 1.),
     };
 
     /// How well `a` is read over `b`: from `1` (the same) to `21` (black on white). A text needs at least `4.5`.
@@ -201,6 +219,15 @@ impl UiPalette {
         let light = |color: Color| 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b + 0.05;
         let (a, b) = (light(a), light(b));
         a.max(b) / a.min(b)
+    }
+
+    /// `color` for a text: changed toward [`Self::text`] as little as needed to be read over [`Self::background`].
+    ///
+    /// ```ignore
+    /// style.color.text = style.color.readable(style.color.danger);
+    /// ```
+    pub fn readable(&self, color: Color) -> Color {
+        (0..20).map(|i| color.lerp(self.text, i as float / 20.)).find(|color| Self::contrast(*color, self.background) >= 4.5).unwrap_or(self.text)
     }
 
     /// The color of an element that can be hot or active: [`Self::surface`], toward [`Self::hot`] when it is hot, and
@@ -234,7 +261,7 @@ impl Random for UiPalette {
         let accent = color(accent_hue, accent_tint, if dark { rng.random_inside(&(0.45..=0.62)) } else { rng.random_inside(&(0.35..=0.48)) });
         let (white, black) = (color(accent_hue, 0.2, 0.98), color(accent_hue, 0.2, 0.05));
         let on_accent = if Self::contrast(white, accent) >= Self::contrast(black, accent) { white } else { black };
-        Self { background, surface, hot, active, accent, text, text_dim, border, on_accent, danger: Self::DARK.danger }
+        Self { background, surface, hot, active, accent, text, text_dim, border, on_accent, ..if dark { Self::DARK } else { Self::LIGHT } }
     }
 }
 
@@ -513,6 +540,9 @@ mod tests {
             }
             assert!(UiPalette::contrast(color.text_dim, color.background) >= 3., "{color:?}");
             assert!(UiPalette::contrast(color.on_accent, color.accent) >= 4., "{color:?}");
+            for message in [color.danger, color.warning, color.success, color.info] {
+                assert!(UiPalette::contrast(color.readable(message), color.background) >= 4.5, "{color:?}");
+            }
         }
     }
 }

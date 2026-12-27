@@ -16,12 +16,33 @@ singleton_zst!(
     /// if Input.is_down(MouseButton::Left) { shoot_at(Input.mouse_pos()); }
     /// ```
     ///
+    /// What is for the ui isn't in it: a click on a button, a slider that is dragged, the wheel over a list, a key typed in a text... So
+    /// a camera that follows the mouse doesn't move behind a menu. Where the mouse is ([`MouseInput::mouse_pos`]) is always known.
+    /// With `AppParam::with_manual_ui_events(true)`, everything is in it.
+    ///
     /// [`ButtonInput::is_pressed`] stays true until the end of the frame, so with several updates
     /// before a draw, every update sees the press.
     pub struct Input;
 );
 
 impl Input {
+    /// `state` reads an event, `taken` by the ui or not. Of the ones that are taken, it only keeps where the mouse is, and what stops.
+    pub(crate) fn read(state: &mut InputState, event: &AppEventAction, taken: bool) {
+        let seen = !taken || match event {
+            AppEventAction::Mouse(event) => matches!(event, MouseEvent::Move(_) | MouseEvent::Focus(_)),
+            AppEventAction::Gesture(gesture) => matches!(gesture.phase, TouchPhase::End | TouchPhase::Cancel),
+            // The stick moves the focus: it is at rest for the game.
+            #[cfg(feature = "gamepad")]
+            AppEventAction::Gamepad(GamepadEvent { id, kind: GamepadEventKind::Axis(axis) }) => {
+                let _ = state.gamepads.handle_event(&GamepadEvent { id: *id, kind: GamepadEventKind::Axis(GamepadAxisEvent { value: 0., ..*axis }) });
+                false
+            }
+            _ => false,
+        };
+        if seen {
+            let _ = state.handle_event(event);
+        }
+    }
     /// A copy of the whole state (keyboard, mouse).
     pub fn state(&self) -> InputState {
         INPUT.get_mut().clone()
@@ -47,7 +68,7 @@ impl Input {
     /// camera.angle += gestures.rotate;
     /// ```
     ///
-    /// The gestures over the ui too: the events of the app are only the ones the ui didn't take.
+    /// Not the ones over the ui.
     pub fn gestures(&self) -> Gestures {
         INPUT.get_mut().gestures
     }
@@ -233,6 +254,27 @@ mod tests {
         fn requested_by_in(&self, _: &Input) -> Option<&Self> {
             self.0.then_some(self)
         }
+    }
+
+    #[test]
+    fn what_the_ui_takes_is_not_in_the_input() {
+        let mut state = InputState::default();
+        let click = |state| AppEventAction::Mouse(MouseEvent::Click(MouseClick { button: MouseButton::Left, state, repeat: ButtonRepeat::NotRepeated }));
+        let gesture = |phase| AppEventAction::Gesture(GestureEvent { phase, pos: Vec2::ZERO, fingers: 1, kind: GestureKind::Scroll(Vec2::ONE) });
+        // A slider is dragged: the mouse moves, and isn't down.
+        Input::read(&mut state, &click(ButtonState::Down), true);
+        Input::read(&mut state, &AppEventAction::Mouse(MouseEvent::Move(vec2(5., 3.))), true);
+        Input::read(&mut state, &AppEventAction::Mouse(MouseEvent::Wheel(MouseWheel { delta: vec2(0., 1.), phase: TouchPhase::Move })), true);
+        Input::read(&mut state, &gesture(TouchPhase::Move), true);
+        assert!(state.is_up(MouseButton::Left) && !state.is_pressed(MouseButton::Left) && state.touchs.is_empty());
+        assert_eq!((state.mouse_pos(), state.mouse_wheel(), state.gestures.scroll), (vec2(5., 3.), Vec2::ZERO, Vec2::ZERO));
+        // A gesture of the game stops, even over the ui.
+        Input::read(&mut state, &gesture(TouchPhase::Begin), false);
+        assert!(state.gestures.is_scrolling);
+        Input::read(&mut state, &gesture(TouchPhase::End), true);
+        assert!(!state.gestures.is_scrolling);
+        Input::read(&mut state, &click(ButtonState::Down), false);
+        assert!(state.is_pressed(MouseButton::Left));
     }
 
     #[test]

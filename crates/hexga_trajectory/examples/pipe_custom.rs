@@ -87,7 +87,7 @@ async fn main() {
 
         // The points, and the arrow of the tangents.
         let mouse = Input.mouse_pos_world();
-        if Input.is_pressed(MouseButton::Left) && !Draw.with_ui(|ui| ui.memory.is_hovered()) {
+        if Input.is_pressed(MouseButton::Left) {
             let arrow = |point: &TrajectoryPoint| point.tangent.is_some_and(|tangent| (point.pos + tangent * ARROW - mouse).length() < REACH);
             let points = path.points();
             let tangent = points.iter().position(arrow).map(Handle::Tangent);

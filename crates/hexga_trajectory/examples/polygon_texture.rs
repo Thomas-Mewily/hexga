@@ -82,7 +82,7 @@ async fn main() {
 
         let moved = Input.mouse_pos_world() - mouse;
         mouse += moved;
-        if Input.is_pressed(MouseButton::Left) && !Draw.with_ui(|ui| ui.memory.is_hovered()) {
+        if Input.is_pressed(MouseButton::Left) {
             dragged = islands.iter().position(|island| is_inside(island.points(), mouse));
         }
         if !Input.is_down(MouseButton::Left) {

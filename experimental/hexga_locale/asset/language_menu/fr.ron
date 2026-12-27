@@ -1,0 +1,14 @@
+{
+    "welcome": "Bienvenue ! Amuse-toi bien !",
+    "language": "Langue",
+    "system": "Système",
+    "today": "Aujourd'hui",
+    "gold": "Or",
+    "dig": "Creuser",
+    "keys": "Clavier",
+    "keys.forward": "Avancer",
+    "keys.backward": "Reculer",
+    "keys.left": "Gauche",
+    "keys.right": "Droite",
+    "keys.jump": "Sauter",
+}

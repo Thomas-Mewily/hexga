@@ -13,7 +13,6 @@ pub use hexga_event_loop as event_loop;
 
 pub mod animation;
 pub mod app;
-pub mod cursor;
 pub mod graphics;
 pub mod window;
 pub use hexga_ui as ui;
@@ -21,8 +20,10 @@ pub use hexga_ui as ui;
 use prelude::*;
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{animation::prelude::*, app::*, cursor::prelude::*, graphics::prelude::*, window::*, ui::prelude::*};
+    pub use super::{animation::prelude::*, app::*, graphics::prelude::*, window::*, ui::prelude::*};
     pub use hexga::prelude::*;
+    // The cursors loaded from a folder: `CursorPack`...
+    pub use hexga_event_loop::window::{CurrentCursor, CursorAnimation, CursorAnimations, CursorImage, CursorPack};
 }
 
 pub mod traits {

@@ -5,6 +5,7 @@
 use super::*;
 use hexga_core::singleton::SingletonLazyMutex;
 use hexga_encoding::prelude::*;
+use hexga_io::{FsSource, traits::Sources};
 use std::sync::Weak;
 use winit::{
     event_loop::ActiveEventLoop,
@@ -60,6 +61,8 @@ struct Cursors {
     /// The bundled cursors used.
     replaced: CursorIconFlags,
     theme: Option<Box<dyn CursorTheme>>,
+    /// What `theme` was read from, if it is the one of [`Sources::set_sources`].
+    sources: Vec<FsSource>,
     /// Set by the app, in place of the size of the system.
     scale: Option<float>,
     /// Once read.
@@ -127,7 +130,8 @@ impl CurrentCursor {
         self
     }
 
-    /// Shows the images of this theme. The cursors it doesn't have stay the ones of the engine.
+    /// Shows the images of this theme, in place of the ones of [`Sources::set_sources`]. The cursors it doesn't have stay the ones of the
+    /// engine.
     pub fn set_theme(&mut self, theme: impl CursorTheme) -> &mut Self {
         CURSORS.get_mut().set_theme(Some(Box::new(theme)));
         self
@@ -226,11 +230,27 @@ impl CurrentCursor {
     }
 }
 
+/// The folders of its images: see [`CursorPack`]. Without any, the cursors are the ones of the engine.
+impl Sources for CurrentCursor {
+    fn sources(&self) -> Vec<FsSource> {
+        CURSORS.get_mut().sources.clone()
+    }
+    fn set_sources<S: Into<FsSource>>(&mut self, sources: impl IntoIterator<Item = S>) {
+        let sources: Vec<FsSource> = sources.into_iter().map(Into::into).collect();
+        // Read without the lock: a file system can use the cursor.
+        let theme: Option<Box<dyn CursorTheme>> = if sources.is_empty() { None } else { Some(Box::new(CursorPacks::load(&sources))) };
+        let mut cursors = CURSORS.get_mut();
+        cursors.set_theme(theme);
+        cursors.sources = sources;
+    }
+}
+
 impl Cursors {
     fn new() -> Self {
         Self {
             replaced: CursorIconFlags::DEFAULT,
             theme: None,
+            sources: Vec::new(),
             scale: None,
             system_scale: None,
             window: Weak::new(),
@@ -272,6 +292,7 @@ impl Cursors {
 
     fn set_theme(&mut self, theme: Option<Box<dyn CursorTheme>>) {
         self.theme = theme;
+        self.sources.clear();
         self.themed = false;
         self.changed = true;
         self.made.clear();

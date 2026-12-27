@@ -17,8 +17,11 @@ Locale.set_locales(["fr-FR", "ja"]);
 Locale.set_sources(["assets", "mods/castle"]);
 
 Locale.translate("menu.play");       // "Jouer", or "TODO" if nothing has this key
-Locale.get_translation("menu.play"); // Some("Jouer"), or None
-Locale.translations("menu.play");    // [(fr-FR, "Jouer"), (ja, "プレイ")]: many languages at once
+Locale.try_translate("menu.play");   // Some("Jouer"), or None
+
+// Many languages at once, with their language if there are many: "Jouer (fr)", "プレイ (ja)".
+Locale.set_label(LocaleLabel::Language); // or Never, or Always: "Jouer (fr-FR)"
+Locale.translations("menu.play");
 
 let format = Locale.format();
 format.number(1234567.5); // "1 234 567,5"

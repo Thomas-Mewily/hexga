@@ -857,14 +857,14 @@ impl DebugMenuState {
             let lines: Vec<String> = shown.iter().map(|line| line.to_string()).collect();
             ui.ui_set_clipboard(lines.join("\n"));
         }
-        // The errors and the warnings have their color.
+        // Each level has its color, readable whatever the style.
         let style = ui.ui_style();
         let colored = |color: Color| {
             let mut style = (*style).clone();
-            style.color.text = color;
+            style.color.text = style.color.readable(color);
             Rc::new(style)
         };
-        let (error, warn) = (colored(Color::rgba(1., 0.2, 0.17, 1.)), colored(Color::rgba(1., 0.6, 0.12, 1.)));
+        let [error, warn, info] = [style.color.danger, style.color.warning, style.color.info].map(colored);
         ui.ui_id("log_lines");
         let area = ui.ui_next_id();
         if self.log_follow && added {
@@ -879,7 +879,7 @@ impl DebugMenuState {
             match line.level {
                 LogLevel::Error => lines.ui_scope_style(error.clone_handle()).ui_text(text),
                 LogLevel::Warn => lines.ui_scope_style(warn.clone_handle()).ui_text(text),
-                LogLevel::Info => lines.ui_text(text),
+                LogLevel::Info => lines.ui_scope_style(info.clone_handle()).ui_text(text),
                 _ => {
                     lines.ui_add(UiText::caption(text));
                     continue;

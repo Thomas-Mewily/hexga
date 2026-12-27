@@ -1,4 +1,4 @@
-//! Draws the custom cursors of `asset/cursors`, a folder loaded with [`CursorPack::load_folder`]: an arrow
+//! Draws the custom cursors of `asset/cursors`, a folder shown with `CurrentCursor.set_sources(["asset/cursors"])`: an arrow
 //! (`default.cur`), a crosshair (`crosshair.png`), and the animated `wait.gif` and `pointer.gif`.
 //!
 //! Only the arrow needs to say where it points (at its tip, in the `.cur` file): the other ones point with their middle.

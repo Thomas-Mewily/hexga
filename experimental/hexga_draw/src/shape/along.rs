@@ -200,8 +200,7 @@ impl<P> Curve<P> {
 
 impl<P: ITrajectory<float, 2>> Outline for Curve<P> {
     type Precision = float;
-    /// With [`SegmentSpacing::Even`], a point every 4 pixels of its length on the screen. With [`SegmentSpacing::Curvature`], only where it
-    /// turns.
+    /// With [`SegmentSpacing::Even`], a point every 4 pixels of its length on the screen. With the others, only where it turns.
     fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath> {
         let lap = self.trajectory.lap_length();
         let (from, to) = self.range.unwrap_or((0., lap));
@@ -222,7 +221,7 @@ impl<P: ITrajectory<float, 2>> Outline for Curve<P> {
             let segments = match segments.spacing {
                 // The same length on both sides of a jump.
                 SegmentSpacing::Even => SegmentPrecision::exactly(count).with_spacing(SegmentSpacing::Even),
-                SegmentSpacing::Curvature => segments,
+                SegmentSpacing::Curvature | SegmentSpacing::CurvatureSquared => segments,
             };
             let cuts = segments.part((end - start) / length).cuts(drawer, (start, last), 4., 0., |distance| self.trajectory.lap_sample(distance).tangent);
             let points = cuts.into_iter().map(|distance| self.trajectory.lap_sample(distance).pos.cast_into()).collect();
@@ -337,6 +336,8 @@ impl AlongPoint {
         self.middle + self.across * self.offset
     }
     /// Closer to the trajectory, or farther. With a function of [`Self::coef`], the shape gets thinner at an end...
+    ///
+    /// Farther than the other side, its triangle turns over: only a counterclockwise one is visible.
     pub fn with_offset(self, offset: float) -> Self {
         Self { offset, ..self }
     }
@@ -393,12 +394,15 @@ impl<P: ITrajectory<float, 2>> DrawAlong<P> {
         let mut sides: Vec<(float, Vec2, Vec2, float)> = Vec::with_capacity(cuts.len());
         // Nothing is drawn from these sides to the next one: the two sides of a corner.
         let mut corners = Vec::new();
-        let corner_length = SegmentPrecision::corner_length(drawer, self.size.x);
+        let corner_length = self.splits.corner_length(drawer, self.size.x);
         for along in cuts {
             let (pos, across) = side(along);
             // A sharp corner: its two sides are at the same place, like the corner of a frame.
+            // Not twice in a row: the last side is already the one of a corner.
+            let is_corner = corners.last().is_some_and(|corner| corner + 2 == sides.len());
             if let Some((last, before, last_across, last_slant)) = sides.last_mut()
-                && self.splits.spacing == SegmentSpacing::Curvature
+                && !is_corner
+                && self.splits.spacing != SegmentSpacing::Even
                 && along - *last <= corner_length
                 && last_across.dot(across) < 0.95
             {
@@ -458,8 +462,8 @@ impl<D: Drawer, P: ITrajectory<float, 2>> Drawable<D> for DrawAlong<P> {
 
 /// The texture goes from its left (the start of the part of the trajectory) to its right, from its bottom (`-align`) to its top.
 impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
-    /// With [`SegmentSpacing::Even`], a cut every 8 pixels of its length on the screen. With [`SegmentSpacing::Curvature`], only where the
-    /// trajectory turns.
+    /// With [`SegmentSpacing::Even`], a cut every 8 pixels of its length on the screen. With the others, only where the trajectory
+    /// turns.
     fn draw_textured_in<D: Drawer>(&self, textures: &DrawTextures<D::Texture>, renderer: &mut D) {
         let color = renderer.mixed_color();
         let (points, triangles) = self.mesh_in(renderer);
@@ -554,6 +558,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_tiny_turn_is_round_and_whole() {
+        let recorder = recorder();
+        for half in [0.03, 0.01, 0.004, 0.0015, 0.0004] {
+            let curve = Trajectory::from_points([vec2(-1., -2.), vec2(-half, 0.), vec2(half, 0.), vec2(1., -2.)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
+            let middle = curve.lap_length() / 2.;
+            let triangles = |spacing| DrawAlong::new(&curve, middle, vec2(1., 1.)).with_splits(spacing).triangles_in(&recorder).collect::<Vec<_>>();
+            let (squared, curvature) = (triangles(SegmentSpacing::CurvatureSquared), triangles(SegmentSpacing::Curvature));
+            assert!(squared.len() > curvature.len(), "{half}: {} and {}", squared.len(), curvature.len());
+            // Around the tip, on its outer side: in a triangle, up to the height of the shape and not farther.
+            for i in -10..=10 {
+                let (sin, cos) = (i as float * 0.1).sin_cos();
+                let is_inside = |away: float| squared.iter().any(|triangle| triangle.map_into(|point| point.pos()).is_inside(vec2(sin, cos) * away));
+                assert!([0.1, 0.25, 0.4, 0.48].into_iter().all(is_inside) && !is_inside(0.55), "{half}: {i}");
+            }
+        }
+    }
+
     /// One unit is 100 pixels.
     fn recorder() -> crate::tests::Recorder {
         crate::tests::Recorder::pixels_per_unit(100.)
@@ -622,7 +644,7 @@ mod tests {
         let curve = Trajectory::from_points([vec2(0., 0.), vec2(3., 0.1), vec2(6., 0.), vec2(6.2, 0.4), vec2(5.9, 0.7), vec2(3., 1.)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
         let length = curve.lap_length();
         let cuts = |precision: SegmentPrecision, across| precision.cuts(&recorder, (0., length), 8., across, |distance| curve.lap_sample(distance).tangent);
-        for spacing in [SegmentSpacing::Even, SegmentSpacing::Curvature] {
+        for spacing in [SegmentSpacing::Even, SegmentSpacing::Curvature, SegmentSpacing::CurvatureSquared] {
             for count in [1, 2, 3, 7, 20, 100, 700] {
                 for across in [0., 0.3] {
                     let cuts = cuts(SegmentPrecision::exactly(count).with_spacing(spacing), across);
@@ -638,6 +660,9 @@ mod tests {
         assert_eq!(cuts((..=auto - 3).into(), 0.).len(), auto - 2);
         assert_eq!(cuts((auto + 3..).into(), 0.).len(), auto + 4);
         assert_eq!(cuts((1..=auto + 3).into(), 0.).len(), auto + 1);
+        // A range without its end, and an empty one: its start.
+        assert_eq!(cuts((1..11).into(), 0.).len(), 11);
+        assert_eq!(cuts((7..7).into(), 0.).len(), 8);
         // Straight: of the same length.
         let straight = SegmentPrecision::exactly(3).cuts(&recorder, (0., 3.), 8., 0., |_| vec2(1., 0.));
         assert!(straight.iter().zip([0., 1., 2., 3.]).all(|(a, b)| (a - b).abs() < 1e-4), "{straight:?}");

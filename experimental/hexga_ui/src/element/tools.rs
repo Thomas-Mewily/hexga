@@ -120,6 +120,9 @@ impl UiInspect for UiPalette {
             changed |= self.border.ui_inspect(fields, "Border");
             changed |= self.on_accent.ui_inspect(fields, "On accent");
             changed |= self.danger.ui_inspect(fields, "Danger");
+            changed |= self.warning.ui_inspect(fields, "Warning");
+            changed |= self.success.ui_inspect(fields, "Success");
+            changed |= self.info.ui_inspect(fields, "Info");
         }
         ui.with_ui(|ui| ui.memory.numbers.insert(open_id, if open { 1. } else { 0. }));
         changed

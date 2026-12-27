@@ -4,31 +4,23 @@ use super::*;
 /// The directories in a directory, at most: a link to a parent directory would never end.
 const MAX_DEPTH: usize = 16;
 
-/// Where the files are: a path, and its file system.
-#[derive(Clone, PartialEq)]
-struct Source {
-    path: PathBuf,
-    fs: CurrentWorkingDirectory,
-}
-impl Source {
-    /// All its files.
-    fn files(&self) -> Vec<PathBuf> {
-        fn visit(path: PathBuf, depth: usize, files: &mut Vec<PathBuf>) {
-            let Ok(metadata) = Fs.metadata_at(&path) else { return };
-            if !metadata.file_type().is_dir() {
-                files.push(path);
-            } else if depth > 0
-                && let Ok(content) = Fs.read_dir_at(&path)
-            {
-                content.filter_map(Result::ok).for_each(|path| visit(path, depth - 1, files));
-            }
+/// All the files of a source.
+fn files_in(source: &FsSource) -> Vec<PathBuf> {
+    fn visit(path: PathBuf, depth: usize, files: &mut Vec<PathBuf>) {
+        let Ok(metadata) = Fs.metadata_at(&path) else { return };
+        if !metadata.file_type().is_dir() {
+            files.push(path);
+        } else if depth > 0
+            && let Ok(content) = Fs.read_dir_at(&path)
+        {
+            content.filter_map(Result::ok).for_each(|path| visit(path, depth - 1, files));
         }
-        let mut files = Vec::new();
-        Fs.scope_fn_with(self.fs.clone(), |_| visit(self.path.clone(), MAX_DEPTH, &mut files));
-        // The same order on every platform.
-        files.sort();
-        files
     }
+    let mut files = Vec::new();
+    source.read(|path| visit(path.to_path_buf(), MAX_DEPTH, &mut files));
+    // The same order on every platform.
+    files.sort();
+    files
 }
 
 /// The locale of the translations in a file: `fr-CH` for `fr-CH.ron` and `menu.fr-CH.json`.
@@ -51,8 +43,8 @@ struct Loaded {
     formats: Vec<Arc<LocaleFormat>>,
 }
 impl Loaded {
-    fn new(locales: &Locales, sources: &[Source]) -> Self {
-        let sources: Vec<(&Source, Vec<PathBuf>)> = sources.iter().map(|source| (source, source.files())).collect();
+    fn new(locales: &Locales, sources: &[FsSource]) -> Self {
+        let sources: Vec<(&FsSource, Vec<PathBuf>)> = sources.iter().map(|source| (source, files_in(source))).collect();
         let files_of = |id: LocaleID| {
             let mut found = Vec::new();
             for tag in id.fallbacks().map(|id| id.to_string()) {
@@ -80,15 +72,47 @@ fn texts<'a>(files: impl Iterator<Item = &'a Asset<Translations>>, key: &str) ->
     files.filter_map(move |file| Get::get(&*file.value(), key).cloned())
 }
 
+/// Whether the language of a text is written next to it, when many locales are used at once (see [`Locale::translations`]). With a single
+/// one there is nothing to tell apart: it isn't written.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LocaleLabel {
+    /// `Épée`
+    Never,
+    /// Only the language, without the region: `Épée (fr)`. The whole locale if another one has the same language.
+    #[default]
+    Language,
+    /// The whole locale: `Épée (fr-FR)`.
+    Always,
+}
+
+/// A text in one of the locales: see [`Locale::translations`]. Written with its label: `Épée (fr)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Translation {
+    pub id: LocaleID,
+    pub text: Arc<str>,
+    /// The language to show next to it, if any: see [`Locale::label_of`].
+    pub label: Option<String>,
+}
+impl Display for Translation {
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        match &self.label {
+            Some(label) => write!(f, "{} ({label})", self.text),
+            None => f.write_str(&self.text),
+        }
+    }
+}
+
 struct LocaleState {
     locales: Locales,
-    sources: Vec<Source>,
+    sources: Vec<FsSource>,
+    label: LocaleLabel,
     loaded: Arc<Loaded>,
 }
 impl Default for LocaleState {
     fn default() -> Self {
         let locales = LocaleID::system().into();
-        Self { loaded: Arc::new(Loaded::new(&locales, &[])), locales, sources: Vec::new() }
+        Self { loaded: Arc::new(Loaded::new(&locales, &[])), locales, sources: Vec::new(), label: LocaleLabel::default() }
     }
 }
 
@@ -125,28 +149,6 @@ impl Locale {
         self.reload(|state| state.locales = locales);
     }
 
-    /// Where the translations are.
-    pub fn sources(self) -> Vec<PathBuf> {
-        LOCALE.get_mut().sources.iter().map(|source| source.path.clone()).collect()
-    }
-    /// Looks for the translations in these directories (or files) of the current [`Fs`], and in the directories inside them.
-    ///
-    /// The name of a file ends with its locale: `fr.ron`, `menu.fr-CH.json`. Where it is doesn't change its keys, so they can be
-    /// split and moved freely. The same key in many files of a locale: the last source is used.
-    pub fn set_sources<P: Into<PathBuf>>(self, paths: impl IntoIterator<Item = P>) {
-        let fs = Fs.current();
-        let sources = paths.into_iter().map(|path| Source { path: path.into(), fs: fs.clone() }).collect();
-        self.reload(|state| state.sources = sources);
-    }
-    /// Also looks for the translations there, before the other sources (see [`Self::set_sources`]): ex: a mod.
-    pub fn add_source(self, path: impl Into<PathBuf>) {
-        let source = Source { path: path.into(), fs: Fs.current() };
-        self.reload(|state| {
-            state.sources.retain(|other| *other != source);
-            state.sources.push(source);
-        });
-    }
-
     fn reload(self, change: impl FnOnce(&mut LocaleState)) {
         let (locales, sources) = {
             let mut state = LOCALE.get_mut();
@@ -165,17 +167,44 @@ impl Locale {
     /// The text of `key` in the first locale that has it (else in English), `"TODO"` if there is none.
     pub fn translate(self, key: &str) -> Arc<str> {
         static TODO: LazyLock<Arc<str>> = LazyLock::new(|| "TODO".into());
-        self.get_translation(key).unwrap_or_else(|| TODO.clone())
+        self.try_translate(key).unwrap_or_else(|| TODO.clone())
     }
     /// The text of `key` in the first locale that has it (else in English), `None` if there is none.
-    pub fn get_translation(self, key: &str) -> Option<Arc<str>> {
+    pub fn try_translate(self, key: &str) -> Option<Arc<str>> {
         let loaded = self.loaded();
         texts(loaded.files.iter().flatten().chain(&loaded.fallback), key).next()
     }
     /// The text of `key` in each of the locales that has it, in their order: to show many languages at once.
-    pub fn translations(self, key: &str) -> Vec<(LocaleID, Arc<str>)> {
+    ///
+    /// Each one is written with its language, if [`Self::label`] wants it: `Épée (fr)`.
+    pub fn translations(self, key: &str) -> Vec<Translation> {
         let loaded = self.loaded();
-        loaded.formats.iter().zip(&loaded.files).filter_map(|(format, files)| Some((format.id, texts(files.iter(), key).next()?))).collect()
+        let text = |files: &Vec<Asset<Translations>>| texts(files.iter(), key).next();
+        loaded.formats.iter().zip(&loaded.files).filter_map(|(format, files)| Some(Translation { id: format.id, text: text(files)?, label: self.label_of(format.id) })).collect()
+    }
+
+    /// How the language of a text is shown when many of them are used.
+    pub fn label(self) -> LocaleLabel {
+        LOCALE.get_mut().label
+    }
+    /// See [`LocaleLabel`]. Not read from a file: to be kept in the settings of the app, with its locales.
+    pub fn set_label(self, label: LocaleLabel) {
+        LOCALE.get_mut().label = label;
+    }
+    /// What to write next to a text in this locale: `fr`, `fr-FR`... `None` when its language doesn't have to be shown: with
+    /// [`LocaleLabel::Never`], or when a single locale is used.
+    pub fn label_of(self, id: LocaleID) -> Option<String> {
+        let state = LOCALE.get_mut();
+        if state.locales.len() < 2 {
+            return None;
+        }
+        match state.label {
+            LocaleLabel::Never => None,
+            // Two locales of the same language (`fr-FR` and `fr-CH`) wouldn't be told apart.
+            LocaleLabel::Language if state.locales.iter().any(|other| *other != id && other.language() == id.language()) => Some(id.to_string()),
+            LocaleLabel::Language => Some(id.language().to_owned()),
+            LocaleLabel::Always => Some(id.to_string()),
+        }
     }
 
     /// How the preferred locale writes the dates and the numbers, its direction and its keyboard.
@@ -185,6 +214,20 @@ impl Locale {
     /// As [`Self::format`], for each of the locales.
     pub fn formats(self) -> Vec<Arc<LocaleFormat>> {
         self.loaded().formats.clone()
+    }
+}
+
+/// Where the translations are: directories (with the ones inside them) or files.
+///
+/// The name of a file ends with its locale: `fr.ron`, `menu.fr-CH.json`. Where it is doesn't change its keys, so they can be split and
+/// moved freely. The same key in many files of a locale: the last source is used.
+impl Sources for Locale {
+    fn sources(&self) -> Vec<FsSource> {
+        LOCALE.get_mut().sources.clone()
+    }
+    fn set_sources<S: Into<FsSource>>(&mut self, sources: impl IntoIterator<Item = S>) {
+        let sources = sources.into_iter().map(Into::into).collect();
+        self.reload(|state| state.sources = sources);
     }
 }
 
