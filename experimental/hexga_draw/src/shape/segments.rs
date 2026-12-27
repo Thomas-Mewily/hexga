@@ -122,6 +122,15 @@ impl SegmentPrecision {
         self.limit((length / float::max(pixels, 0.01)).ceil() as usize, fewest)
     }
 
+    /// Where a line of `length` turns sharply, its two sides are closer than twice this.
+    fn shortest<D: Drawer + ?Sized>(drawer: &D, length: float) -> float {
+        float::max(Self::TOLERANCE / float::max(drawer.pixels_per_unit() * float::max(drawer.detail(), 0.01), 1e-6), length / 2048.)
+    }
+    /// The longest distance between the two [`Self::cuts`] around a sharp corner of a trajectory of `length`.
+    pub(crate) fn corner_length<D: Drawer + ?Sized>(drawer: &D, length: float) -> float {
+        Self::shortest(drawer, length) * 2.1
+    }
+
     /// Where to cut a trajectory from `from` to `to` (both in it): the distances of the ends of its segments, in order. `tangent`
     /// is its direction at a distance.
     ///
@@ -144,7 +153,7 @@ impl SegmentPrecision {
         let turn = |a: Vec2, b: Vec2| (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y).abs();
 
         // Its direction every few pixels: a turn is never missed. More often in a sharp turn, down to a corner.
-        let shortest = float::max(Self::TOLERANCE / float::max(scale * detail, 1e-6), length / 2048.);
+        let shortest = Self::shortest(drawer, length);
         let probes = Ord::clamp((length * scale / 4.).ceil() as usize, 8, Self::MAX_AUTO / 2);
         let mut found: Vec<(float, Vec2)> = Vec::with_capacity(probes + 1);
         let mut next: Vec<(float, Vec2)> = Vec::new();
@@ -177,6 +186,14 @@ impl SegmentPrecision {
                     (start, turned) = (before, 0.);
                 }
                 turned += more;
+                // A sharp corner: cut on both of its sides, so neither of them is bent.
+                if coef <= 1. && more > 0.3 && end - before <= shortest * 2.1 && end < to {
+                    if before > start {
+                        cuts.push(before);
+                    }
+                    cuts.push(end);
+                    (start, turned) = (end, 0.);
+                }
             }
             cuts.push(to);
             // A line: the two sides of a corner are a single point, to draw it sharp.

@@ -15,6 +15,10 @@ Trajectories, in any dimension, generic over the float.
 - [`Trajectory`]: points to reach, and how to go from one to the next ([`TrajectoryInterpolation`]: in a straight line, axis by
   axis, along a smooth spline...). A point can jump somewhere else once reached, and the trajectory can be closed, gone along
   several times, or forever ([`Laps`]).
+  - Closed, it is a polygon ([`Trajectory::polygon`]). Its corners are sharp, round, curved or cut ([`TrajectoryCorner`]): the same
+    for every point, or a different one for a point ([`TrajectoryPoint::corner`]).
+  - A curve can be given its direction at a point ([`TrajectoryPoint::tangent`]).
+  - Its points are in a `Vec`, or in any container, without copying them ([`Trajectory::over`], [`TrajectoryPoints`]).
 - [`TrajectoryCursor`]: a place on a trajectory (given to each of its methods): to move along it, toward a point...
   [`TrajectoryWalk`] is the same with the trajectory, an `IteratorStep` (see `ping_pong` to go back and forth).
 - [`TrajectoryNetwork`]: trajectories joined at their ends, branching at junctions. A [`NetworkCursor`] goes along it: at a

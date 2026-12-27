@@ -1,6 +1,9 @@
 //! Polygon primitives and the square faces of axis-aligned rectangles.
 use super::*;
 
+mod points;
+pub use points::PolygonPoints;
+
 impl<T> Geometry<T, 2> {
     pub const fn new(a: T, b: T) -> Self {
         Self::from_array([a, b])
@@ -143,8 +146,8 @@ where
 }
 
 pub mod prelude {
-    pub use super::{Edge, Face, Geometry, RectangleFaces, Triangle, Triangles};
+    pub use super::{Edge, Face, Geometry, PolygonPoints, RectangleFaces, Triangle, Triangles};
 }
 pub mod traits {
-    pub use super::{RectangleFaces, Triangles};
+    pub use super::{PolygonPoints, RectangleFaces, Triangles};
 }

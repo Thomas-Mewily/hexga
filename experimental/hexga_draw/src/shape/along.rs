@@ -276,6 +276,31 @@ impl<P> DrawAlong<P> {
     pub const fn new(trajectory: P, distance: float, size: Vec2) -> Self {
         Self { trajectory, distance, size, splits: SegmentPrecision::AUTO, bend: 1., align: 0. }
     }
+    /// All along a lap of `trajectory`, `height` across it: a road, the edge of a polygon... Its texture is stretched on the whole
+    /// lap, or repeated: [`Self::with_texture_every`].
+    pub fn whole(trajectory: P, height: float) -> Self
+    where
+        P: ITrajectory<float, 2>,
+    {
+        let length = trajectory.lap_length();
+        Self::new(trajectory, length / 2., vec2(length, height))
+    }
+    /// With a texture repeated along it, about every `length`: a bit more or less, to have a whole number of them. The sampler has to
+    /// repeat it, and it repeats a whole texture: not a region of one (a frame of a sprite sheet).
+    ///
+    /// ```ignore
+    /// let grass = DrawAlong::whole(&polygon, 0.1).with_texture_every(0.1, &grass);
+    /// grass.with(Sampler::NEAREST.with_address(SamplerAddress::Repeat)).draw();
+    /// ```
+    pub fn with_texture_every<T: IntoDrawTexture>(self, length: float, texture: T) -> Textured<Self, T::Texture>
+    where
+        P: ITrajectory<float, 2>,
+    {
+        let count = if length > 0. { float::max((self.size.x / length).round(), 1.) } else { 1. };
+        let mut texture = texture.into_draw_texture();
+        texture.uv.size.x *= count as Gfloat;
+        self.with_texture(texture)
+    }
     /// How many times it is cut along its length (`0`: one quad), or a [`SegmentPrecision`].
     pub fn with_splits(self, splits: impl Into<SegmentPrecision>) -> Self {
         Self { splits: splits.into(), ..self }
@@ -315,16 +340,57 @@ impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
         let across = float::max(bottom.abs(), top.abs()) * self.bend.abs();
         // From its start: precise even far along the trajectory.
         let cuts = segments.cuts(renderer, (0., self.size.x), 8., across, |along| self.trajectory.sample(start + along).tangent);
-        let quads = cuts.len() - 1;
-
-        let mut vertices = Vec::with_capacity(cuts.len() * 2);
-        for along in cuts {
-            let coef = if self.size.x == 0. { 0. } else { along / self.size.x };
+        // Its sides there: its position, and the direction across it.
+        let side = |along: float| {
             let sample = self.trajectory.sample(start + along);
             let across = (up + (sample.normal() - up) * self.bend).normalized_euclid();
-            let across = if across == Vec2::ZERO { up } else { across };
+            (sample.pos, if across == Vec2::ZERO { up } else { across })
+        };
+        // Where two lines `height` wide meet. Limited: it goes to the infinite when they fold back.
+        let miter = |a: Vec2, b: Vec2| (a + b) / float::max(1. + a.dot(b), 0.25);
+        // How far along the texture is a point of a miter, for each unit across it: the texture isn't skewed, it is cut by the corner.
+        let slant = |across: Vec2, miter: Vec2| across.y * miter.x - across.x * miter.y;
+        // Where, its position, across, its slant.
+        let mut sides: Vec<(float, Vec2, Vec2, float)> = Vec::with_capacity(cuts.len());
+        // Nothing is drawn from these sides to the next one: the two sides of a corner.
+        let mut corners = Vec::new();
+        let corner_length = SegmentPrecision::corner_length(renderer, self.size.x);
+        for along in cuts {
+            let (pos, across) = side(along);
+            // A sharp corner: its two sides are at the same place, like the corner of a frame.
+            if let Some((last, before, last_across, last_slant)) = sides.last_mut()
+                && self.splits.spacing == SegmentSpacing::Curvature
+                && along - *last <= corner_length
+                && last_across.dot(across) < 0.95
+            {
+                let corner = miter(*last_across, across);
+                (*last, *before, *last_slant) = ((*last + along) / 2., (*before + pos) / 2., slant(*last_across, corner));
+                *last_across = corner;
+                let after = (*last, *before, corner, slant(across, corner));
+                corners.push(sides.len() - 1);
+                sides.push(after);
+                continue;
+            }
+            sides.push((along, pos, across, 0.));
+        }
+        // A whole closed lap: its start and its end meet too.
+        let lap = self.trajectory.lap_length();
+        if let [first, .., last] = &mut sides[..]
+            && (self.size.x - lap).abs() <= lap * 1e-4
+            && self.trajectory.is_lap_closed()
+            && first.2.dot(last.2) > -0.99
+        {
+            let across = miter(first.2, last.2);
+            (first.3, last.3) = (slant(first.2, across), slant(last.2, across));
+            (first.2, last.2) = (across, across);
+        }
+        let quads = sides.len() - 1;
+
+        let mut vertices = Vec::with_capacity(sides.len() * 2);
+        for (along, middle, across, slant) in sides {
             for (offset, v) in [(bottom, 1.), (top, 0.)] {
-                let pos: GVec2 = (sample.pos + across * offset).cast_into();
+                let coef = if self.size.x == 0. { 0. } else { (along + slant * offset) / self.size.x };
+                let pos: GVec2 = (middle + across * offset).cast_into();
                 vertices.push(Vertex { pos: pos.with_z(0.), color, uv: std::array::from_fn(|t| textures[t].uv_of(UV::new(coef as Gfloat, v))) });
             }
         }
@@ -335,7 +401,8 @@ impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
             (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) >= 0.
         };
         let mut indices = Vec::with_capacity(quads * 6);
-        for i in 0..quads as VertexIndex {
+        for i in (0..quads).filter(|i| corners.iter().all(|corner| corner != i)) {
+            let i = i as VertexIndex;
             let (low, high, next_low, next_high) = (i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 3);
             for triangle in [[low, next_low, next_high], [low, next_high, high]] {
                 let [a, b, c] = triangle;
@@ -376,6 +443,27 @@ mod tests {
         assert_eq!(distances(DrawOn::at(square, (), -1.)), [3.]);
     }
 
+    #[test]
+    fn a_sharp_corner_is_a_miter() {
+        let square = Trajectory::polygon([vec2(0., 0.), vec2(4., 0.), vec2(4., 4.), vec2(0., 4.)]);
+        let mut recorder = recorder();
+        DrawAlong::whole(&square, 0.2).draw_in(&mut recorder);
+        // Two points for each side of a corner. The first corner is at both ends.
+        let corners = [(0., 0.), (4., 0.), (4., 0.), (4., 4.), (4., 4.), (0., 4.), (0., 4.), (0., 0.)].map(|(x, y)| vec2(x, y));
+        assert_eq!(recorder.vertices.len(), corners.len() * 2);
+        for (i, corner) in corners.into_iter().enumerate() {
+            let out = (corner - vec2(2., 2.)) / 2. * 0.1;
+            for (vertex, pos) in recorder.vertices[i * 2..].iter().zip([corner + out, corner - out]) {
+                let away = (gvec2(vertex.pos.x, vertex.pos.y) - gvec2(pos.x as Gfloat, pos.y as Gfloat)).length();
+                assert!(away < 0.01, "{:?} for {pos:?}", vertex.pos);
+            }
+        }
+        // The texture isn't skewed: along the first side, its uv follows `x`.
+        for vertex in &recorder.vertices[..4] {
+            assert!((vertex.uv[0].x - vertex.pos.x / 16.).abs() < 1e-3, "{:?}", vertex.uv[0]);
+        }
+    }
+
     /// One unit is 100 pixels.
     fn recorder() -> crate::tests::Recorder {
         crate::tests::Recorder::pixels_per_unit(100.)
@@ -395,6 +483,17 @@ mod tests {
         let corner = points(&[vec2(0., 0.), vec2(5., 0.), vec2(5., 3.)], SegmentPrecision::AUTO);
         assert_eq!(corner.len(), 3, "{corner:?}");
         assert!((corner[1] - gvec2(5., 0.)).length() < 0.005);
+    }
+
+    #[test]
+    fn the_corners_of_a_line_are_exact() {
+        let recorder = recorder();
+        for i in 0..200 {
+            let x = i as float * 0.0137;
+            let house = [vec2(x, 0.), vec2(x + 0.24, 0.), vec2(x + 0.24, 0.16), vec2(x + 0.12, 0.26), vec2(x, 0.16)];
+            let points = Trajectory::polygon(house).outline_in(&recorder, SegmentPrecision::AUTO).remove(0).points;
+            assert_eq!(points.len(), 5, "{points:?}");
+        }
     }
 
     #[test]

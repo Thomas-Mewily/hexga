@@ -86,8 +86,47 @@ impl AxisOrder {
     }
 }
 
+/// The curve between two points of a trajectory.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum WayCurve<T, const N: usize> {
+    /// Between the points `1` and `2`, the other ones being their neighbors.
+    Spline(TrajectoryInterpolation, [Vector<T, N>; 4]),
+    /// From its ends, and its derivatives there (a cubic Hermite curve).
+    Hermite { from: Vector<T, N>, to: Vector<T, N>, leave: Vector<T, N>, arrive: Vector<T, N> },
+}
+impl<T: Float, const N: usize> WayCurve<T, N> {
+    /// The same curve, with another derivative at its start or at its end.
+    pub fn with_tangents(self, leave: Option<Vector<T, N>>, arrive: Option<Vector<T, N>>) -> Self {
+        if leave.is_none() && arrive.is_none() {
+            return self;
+        }
+        // The splines are cubic: 4 points give their exact derivatives.
+        let third = T::ONE / T::cast_from(3);
+        let [a, b, c, d] = [T::ZERO, third, third * T::TWO, T::ONE].map(|u| self.point(u));
+        let slope = |a: Vector<T, N>, b: Vector<T, N>, c: Vector<T, N>, d: Vector<T, N>| (a * T::cast_from(-11) + b * T::cast_from(18) - c * T::cast_from(9) + d * T::TWO) / T::TWO;
+        Self::Hermite { from: a, to: d, leave: leave.unwrap_or_else(|| slope(a, b, c, d)), arrive: arrive.unwrap_or_else(|| -slope(d, c, b, a)) }
+    }
+    /// The point at `u`, from `0` to `1`.
+    pub fn point(&self, u: T) -> Vector<T, N> {
+        match *self {
+            Self::Spline(interpolation, points) => curve_point(interpolation, points, u),
+            Self::Hermite { from, to, leave, arrive } => {
+                let v = T::ONE - u;
+                let (three, u2, v2) = (T::cast_from(3), u * u, v * v);
+                from * (v2 * (T::ONE + T::TWO * u)) + leave * (u * v2) - arrive * (u2 * v) + to * (u2 * (three - T::TWO * u))
+            }
+        }
+    }
+    /// The direction at `u`, of length one.
+    pub fn tangent(&self, u: T) -> Vector<T, N> {
+        let h = T::ONE / T::cast_from(128);
+        let (before, after) = ((u - h).max_partial(T::ZERO), (u + h).min_partial(T::ONE));
+        (self.point(after) - self.point(before)).normalized_euclid()
+    }
+}
+
 /// The point at `u` (from `0` to `1`) of the curve between `points[1]` and `points[2]`, the other ones being their neighbors.
-pub(crate) fn curve_point<T: Float, const N: usize>(interpolation: TrajectoryInterpolation, points: [Vector<T, N>; 4], u: T) -> Vector<T, N> {
+fn curve_point<T: Float, const N: usize>(interpolation: TrajectoryInterpolation, points: [Vector<T, N>; 4], u: T) -> Vector<T, N> {
     match interpolation {
         TrajectoryInterpolation::BSpline => b_spline(points, u),
         _ => catmull_rom(points, u),
@@ -147,6 +186,22 @@ mod tests {
         assert_eq!(corners(AxisOrder::LongestLeft, from, to), vec![vec2(3., 0.), to]);
         // Nothing to do on an axis without a move.
         assert_eq!(corners(AxisOrder::Forward, from, vec2(0., 3.)), vec![vec2(0., 3.)]);
+    }
+
+    #[test]
+    fn a_curve_with_its_own_tangents_is_the_same_curve() {
+        for interpolation in [TrajectoryInterpolation::CatmullRom, TrajectoryInterpolation::BSpline] {
+            let spline = WayCurve::Spline(interpolation, [vec2(-1., 0.), vec2(0., 0.), vec2(1., 1.), vec2(3., 1.)]);
+            let WayCurve::Hermite { leave, .. } = spline.with_tangents(Some(Vec2::ZERO), None).with_tangents(None, Some(Vec2::ZERO)) else { panic!() };
+            assert!(leave.length() < 1e-4);
+            // Its own derivative, given back: nothing changes.
+            let WayCurve::Hermite { leave, .. } = spline.with_tangents(None, Some(Vec2::ZERO)) else { panic!() };
+            let same = spline.with_tangents(Some(leave), None);
+            for i in 0..=10 {
+                let u = i as float / 10.;
+                assert!((same.point(u) - spline.point(u)).length() < 1e-4, "{interpolation:?} at {u}");
+            }
+        }
     }
 
     #[test]

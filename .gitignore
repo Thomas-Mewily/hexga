@@ -7,6 +7,7 @@
 /out
 .icarukTime.json
 _tmp/
+.tmp/
 diagnostics/
 
 # The generated website (see hexga_website_generator).

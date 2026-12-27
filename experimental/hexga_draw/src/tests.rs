@@ -13,7 +13,7 @@ pub(crate) struct FakeFont;
 pub(crate) struct FakeMesh;
 
 pub(crate) struct Recorder {
-    vertices: Vec<Vertex>,
+    pub(crate) vertices: Vec<Vertex>,
     /// The first texture of each geometry.
     textures: Vec<Option<FakeTexture>>,
     meshes: usize,

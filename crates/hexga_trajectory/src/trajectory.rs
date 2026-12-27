@@ -13,11 +13,19 @@ pub struct TrajectoryPoint<T = float, const N: usize = 2> {
     /// How the trajectory goes to the next point. `None`: the one of the trajectory.
     #[cfg_attr(feature = "serde", serde(default))]
     pub interpolation: Option<TrajectoryInterpolation>,
+    /// How the trajectory turns there, between two straight lines. `None`: the one of the trajectory.
+    #[cfg_attr(feature = "serde", serde(default = "Option::default", skip_serializing_if = "Option::is_none"))]
+    pub corner: Option<TrajectoryCorner<T>>,
+    /// The derivative of the curve there: where it goes, and how strongly. As long as the distance to the next point for a soft
+    /// curve; longer, it goes further that way before turning. Only for a curve ([`TrajectoryInterpolation::is_curve`]).
+    /// `None`: the one of the curve.
+    #[cfg_attr(feature = "serde", serde(default = "Option::default", skip_serializing_if = "Option::is_none"))]
+    pub tangent: Option<Vector<T, N>>,
 }
 
 impl<T, const N: usize> TrajectoryPoint<T, N> {
     pub const fn new(pos: Vector<T, N>) -> Self {
-        Self { pos, teleport: None, interpolation: None }
+        Self { pos, teleport: None, interpolation: None, corner: None, tangent: None }
     }
     /// Once reached, the trajectory goes on from `teleport`.
     pub fn with_teleport(self, teleport: Vector<T, N>) -> Self {
@@ -26,6 +34,14 @@ impl<T, const N: usize> TrajectoryPoint<T, N> {
     /// Goes to the next point with `interpolation`, whatever the one of the trajectory.
     pub fn with_interpolation(self, interpolation: TrajectoryInterpolation) -> Self {
         Self { interpolation: Some(interpolation), ..self }
+    }
+    /// Turns there with `corner`, whatever the one of the trajectory.
+    pub fn with_corner(self, corner: TrajectoryCorner<T>) -> Self {
+        Self { corner: Some(corner), ..self }
+    }
+    /// The curve goes through it along `tangent`: see [`Self::tangent`].
+    pub fn with_tangent(self, tangent: Vector<T, N>) -> Self {
+        Self { tangent: Some(tangent), ..self }
     }
 }
 impl<T, const N: usize> From<Vector<T, N>> for TrajectoryPoint<T, N> {
@@ -39,7 +55,11 @@ impl<T, const N: usize> From<Vector<T, N>> for TrajectoryPoint<T, N> {
 ///
 /// - A point can jump somewhere else once reached ([`TrajectoryPoint::teleport`]), and go to the next one in its own way
 ///   ([`TrajectoryPoint::interpolation`]).
-/// - Closed, the last point goes back to the first one. It can be gone along several times, or forever ([`Laps`]).
+/// - Between two straight lines, it turns with its [`TrajectoryCorner`]: sharp, round... A point can have its own one
+///   ([`TrajectoryPoint::corner`]). A curve can be given its direction at a point ([`TrajectoryPoint::tangent`]).
+/// - Closed, the last point goes back to the first one: it is a polygon ([`Self::polygon`]). It can be gone along several times, or
+///   forever ([`Laps`]).
+/// - Its points are in a [`Vec`], or in any container `C` ([`Self::over`], [`TrajectoryPoints`]).
 ///
 /// It is computed once, when it is first gone along (a point every [`Self::CURVE_DIVISIONS`] of a curve), and again after a change.
 ///
@@ -51,10 +71,12 @@ impl<T, const N: usize> From<Vector<T, N>> for TrajectoryPoint<T, N> {
 /// ```
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct Trajectory<T = float, const N: usize = 2> {
-    points: Vec<TrajectoryPoint<T, N>>,
+pub struct Trajectory<T = float, const N: usize = 2, C = Vec<TrajectoryPoint<T, N>>> {
+    points: C,
     #[cfg_attr(feature = "serde", serde(default))]
     interpolation: TrajectoryInterpolation,
+    #[cfg_attr(feature = "serde", serde(default = "TrajectoryCorner::default"))]
+    corner: TrajectoryCorner<T>,
     #[cfg_attr(feature = "serde", serde(default))]
     closed: bool,
     #[cfg_attr(feature = "serde", serde(default))]
@@ -66,14 +88,14 @@ pub struct Trajectory<T = float, const N: usize = 2> {
 
 impl<T, const N: usize> Default for Trajectory<T, N> {
     fn default() -> Self {
-        Self { points: Vec::new(), interpolation: TrajectoryInterpolation::default(), closed: false, laps: Laps::ONCE, flat: OnceLock::new() }
+        Self::over(Vec::new())
     }
 }
 
 /// The points computed along it are not compared.
-impl<T: PartialEq, const N: usize> PartialEq for Trajectory<T, N> {
+impl<T: PartialEq, const N: usize, C: PartialEq> PartialEq for Trajectory<T, N, C> {
     fn eq(&self, other: &Self) -> bool {
-        self.points == other.points && self.interpolation == other.interpolation && self.closed == other.closed && self.laps == other.laps
+        self.points == other.points && self.interpolation == other.interpolation && self.corner == other.corner && self.closed == other.closed && self.laps == other.laps
     }
 }
 
@@ -86,7 +108,11 @@ impl<T, const N: usize> Trajectory<T, N> {
         Self::default()
     }
     pub fn from_points<P: Into<TrajectoryPoint<T, N>>>(points: impl IntoIterator<Item = P>) -> Self {
-        Self { points: points.into_iter().map(Into::into).collect(), ..Self::default() }
+        Self::over(points.into_iter().map(Into::into).collect())
+    }
+    /// A closed one: the last point goes back to the first one.
+    pub fn polygon<P: Into<TrajectoryPoint<T, N>>>(points: impl IntoIterator<Item = P>) -> Self {
+        Self::from_points(points).with_closed(true)
     }
 
     pub fn points(&self) -> &[TrajectoryPoint<T, N>] {
@@ -106,6 +132,25 @@ impl<T, const N: usize> Trajectory<T, N> {
         self.push(point);
         self
     }
+}
+
+impl<T, const N: usize, C> Trajectory<T, N, C> {
+    /// Through the points of a container: an array, a slice, a reference to a [`Vec`]... See [`TrajectoryPoints`].
+    pub fn over(points: C) -> Self {
+        Self { points, interpolation: TrajectoryInterpolation::default(), corner: TrajectoryCorner::default(), closed: false, laps: Laps::ONCE, flat: OnceLock::new() }
+    }
+    /// What its points are in.
+    pub fn container(&self) -> &C {
+        &self.points
+    }
+    /// What its points are in, to change them.
+    pub fn container_mut(&mut self) -> &mut C {
+        self.flat = OnceLock::new();
+        &mut self.points
+    }
+    pub fn into_container(self) -> C {
+        self.points
+    }
 
     pub fn interpolation(&self) -> TrajectoryInterpolation {
         self.interpolation
@@ -117,6 +162,23 @@ impl<T, const N: usize> Trajectory<T, N> {
     }
     pub fn with_interpolation(mut self, interpolation: TrajectoryInterpolation) -> Self {
         self.set_interpolation(interpolation);
+        self
+    }
+
+    /// How it turns at the points without their own [`TrajectoryPoint::corner`].
+    pub fn corner(&self) -> TrajectoryCorner<T>
+    where
+        T: Copy,
+    {
+        self.corner
+    }
+    pub fn set_corner(&mut self, corner: TrajectoryCorner<T>) -> &mut Self {
+        self.flat = OnceLock::new();
+        self.corner = corner;
+        self
+    }
+    pub fn with_corner(mut self, corner: TrajectoryCorner<T>) -> Self {
+        self.set_corner(corner);
         self
     }
 
@@ -144,14 +206,14 @@ impl<T, const N: usize> Trajectory<T, N> {
     }
 }
 
-impl<T: Float, const N: usize> Trajectory<T, N> {
+impl<T: Float, const N: usize, C: TrajectoryPoints<T, N>> Trajectory<T, N, C> {
     fn flat(&self) -> &Flat<T, N> {
         self.flat.get_or_init(|| Flat::new(self))
     }
 
     /// The number of ways from a point to the next one.
     fn way_count(&self) -> usize {
-        match self.points.len() {
+        match self.points.nb_point() {
             0 | 1 => 0,
             len if self.closed => len,
             len => len - 1,
@@ -159,16 +221,20 @@ impl<T: Float, const N: usize> Trajectory<T, N> {
     }
     /// The interpolation from the point `i` to the next one.
     fn way_interpolation(&self, i: usize) -> TrajectoryInterpolation {
-        self.points[i].interpolation.unwrap_or(self.interpolation)
+        self.points.point(i).interpolation.unwrap_or(self.interpolation)
     }
     /// Where the way `i` starts and ends.
     fn way_ends(&self, i: usize) -> (Vector<T, N>, Vector<T, N>) {
-        let point = &self.points[i];
-        (point.teleport.unwrap_or(point.pos), self.points[(i + 1) % self.points.len()].pos)
+        let point = self.points.point(i);
+        (point.teleport.unwrap_or(point.pos), self.way_end(i).pos)
+    }
+    /// The point at the end of the way `i`.
+    fn way_end(&self, i: usize) -> TrajectoryPoint<T, N> {
+        self.points.point((i + 1) % self.points.nb_point())
     }
     /// The way `i` with the ones next to it: the 4 points of its curve. A missing neighbor (an end, a jump, a way that isn't a
     /// curve) is mirrored, so the curve reaches its ends.
-    fn way_curve(&self, i: usize) -> [Vector<T, N>; 4] {
+    fn way_curve(&self, i: usize) -> WayCurve<T, N> {
         let count = self.way_count();
         let interpolation = self.way_interpolation(i);
         let (p1, p2) = self.way_ends(i);
@@ -179,15 +245,15 @@ impl<T: Float, const N: usize> Trajectory<T, N> {
         };
         let previous = if i > 0 { Some(i - 1) } else if self.closed { Some(count - 1) } else { None };
         let next = if i + 1 < count { Some(i + 1) } else if self.closed { Some(0) } else { None };
-        let previous = previous.filter(|previous| self.points[i].teleport.is_none() && joins(*previous));
-        let next = next.filter(|next| self.points[*next].teleport.is_none() && joins(*next));
+        let previous = previous.filter(|previous| self.points.point(i).teleport.is_none() && joins(*previous));
+        let next = next.filter(|next| self.points.point(*next).teleport.is_none() && joins(*next));
         let p0 = previous.map_or(p1 * T::TWO - p2, |previous| self.way_ends(previous).0);
         let p3 = next.map_or(p2 * T::TWO - p1, |next| self.way_ends(next).1);
-        [p0, p1, p2, p3]
+        WayCurve::Spline(interpolation, [p0, p1, p2, p3]).with_tangents(self.points.point(i).tangent, self.way_end(i).tangent)
     }
 }
 
-impl<T: Float, const N: usize> ITrajectory<T, N> for Trajectory<T, N> {
+impl<T: Float, const N: usize, C: TrajectoryPoints<T, N>> ITrajectory<T, N> for Trajectory<T, N, C> {
     fn lap_length(&self) -> T {
         self.flat().length
     }
@@ -206,14 +272,25 @@ impl<T: Float, const N: usize> ITrajectory<T, N> for Trajectory<T, N> {
     }
 }
 
+/// How a point computed along a trajectory is reached from the one before it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum FlatLine<T, const N: usize> {
+    /// Without length.
+    Jump,
+    Straight,
+    /// A small part of a curve: its directions at its start and at its end.
+    Curve(Vector<T, N>, Vector<T, N>),
+}
+
 /// A point computed along a trajectory.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct FlatPoint<T, const N: usize> {
     pos: Vector<T, N>,
     /// From the start of the lap.
     distance: T,
-    /// The direction of the curve there. `None`: a corner, the direction is the one of the line to the next point.
-    tangent: Option<Vector<T, N>>,
+    line: FlatLine<T, N>,
+    /// How it turns there, between two straight lines.
+    corner: TrajectoryCorner<T>,
 }
 
 /// A trajectory as the points along it: two points at the same distance are a jump.
@@ -226,78 +303,142 @@ struct Flat<T, const N: usize> {
 }
 
 impl<T: Float, const N: usize> Flat<T, N> {
-    fn new(trajectory: &Trajectory<T, N>) -> Self {
+    fn new<C: TrajectoryPoints<T, N>>(trajectory: &Trajectory<T, N, C>) -> Self {
         let mut flat = Self { points: Vec::new(), jumps: Vec::new(), length: T::ZERO };
-        let Some(first) = trajectory.points.first() else {
+        if trajectory.points.nb_point() == 0 {
             return flat;
-        };
+        }
+        let first = trajectory.points.point(0);
         let count = trajectory.way_count();
         let divisions = Trajectory::<T, N>::CURVE_DIVISIONS;
-        let curve_tangent = |interpolation, curve: [Vector<T, N>; 4], u: T| {
-            let h = T::ONE / T::cast_from(divisions * 4);
-            let (before, after) = ((u - h).max_partial(T::ZERO), (u + h).min_partial(T::ONE));
-            (curve_point(interpolation, curve, after) - curve_point(interpolation, curve, before)).normalized_euclid()
-        };
+        let corner_of = |point: TrajectoryPoint<T, N>| point.corner.unwrap_or(trajectory.corner);
 
         // The start: the one of the first way (a B-spline doesn't always start at its point).
-        match count {
-            0 => flat.push(first.pos, None),
-            _ => {
-                let interpolation = trajectory.way_interpolation(0);
-                match interpolation.is_curve() {
-                    true => {
-                        let curve = trajectory.way_curve(0);
-                        flat.push(curve_point(interpolation, curve, T::ZERO), Some(curve_tangent(interpolation, curve, T::ZERO)));
-                    }
-                    false => {
-                        flat.push(first.pos, None);
-                        if let Some(teleport) = first.teleport {
-                            flat.jump(teleport);
-                        }
-                    }
+        match count > 0 && trajectory.way_interpolation(0).is_curve() {
+            true => flat.push(trajectory.way_curve(0).point(T::ZERO), FlatLine::Jump, TrajectoryCorner::Sharp),
+            false => {
+                flat.push(first.pos, FlatLine::Jump, TrajectoryCorner::Sharp);
+                if let Some(teleport) = first.teleport.filter(|_| count > 0) {
+                    flat.push(teleport, FlatLine::Jump, TrajectoryCorner::Sharp);
                 }
             }
         }
         for i in 0..count {
+            let point = trajectory.points.point(i);
             if i > 0 {
-                if let Some(teleport) = trajectory.points[i].teleport {
-                    flat.jump(teleport);
+                if let Some(teleport) = point.teleport {
+                    flat.push(teleport, FlatLine::Jump, TrajectoryCorner::Sharp);
                 }
             }
             let (from, to) = trajectory.way_ends(i);
+            let corner = corner_of(trajectory.way_end(i));
             match trajectory.way_interpolation(i) {
-                TrajectoryInterpolation::Step => flat.jump(to),
-                TrajectoryInterpolation::Linear => flat.push(to, None),
-                TrajectoryInterpolation::Axis(order) => order.corners(from, to, |corner| flat.push(corner, None)),
-                interpolation => {
+                TrajectoryInterpolation::Step => flat.push(to, FlatLine::Jump, TrajectoryCorner::Sharp),
+                TrajectoryInterpolation::Linear => flat.push(to, FlatLine::Straight, corner),
+                // The corners between the two points turn like the first one.
+                TrajectoryInterpolation::Axis(order) => order.corners(from, to, |pos| flat.push(pos, FlatLine::Straight, if pos == to { corner } else { corner_of(point) })),
+                _ => {
                     let curve = trajectory.way_curve(i);
+                    let mut before = curve.tangent(T::ZERO);
                     for division in 1..=divisions {
                         let u = T::cast_from(division) / T::cast_from(divisions);
-                        flat.push(curve_point(interpolation, curve, u), Some(curve_tangent(interpolation, curve, u)));
+                        let tangent = curve.tangent(u);
+                        flat.push(curve.point(u), FlatLine::Curve(before, tangent), TrajectoryCorner::Sharp);
+                        before = tangent;
                     }
                 }
             }
+        }
+        if flat.points.iter().any(|point| point.corner != TrajectoryCorner::Sharp) {
+            flat = flat.with_corners(trajectory.closed);
         }
         flat.length = flat.points.last().map_or(T::ZERO, |last| last.distance);
         flat
     }
 
-    fn push(&mut self, pos: Vector<T, N>, tangent: Option<Vector<T, N>>) {
-        let distance = self.points.last().map_or(T::ZERO, |last| last.distance + (pos - last.pos).length());
-        self.points.push(FlatPoint { pos, distance, tangent });
-    }
-    /// Goes on from `pos`, without length.
-    fn jump(&mut self, pos: Vector<T, N>) {
-        let Some(last) = self.points.last().copied() else {
-            return self.push(pos, None);
+    fn push(&mut self, pos: Vector<T, N>, line: FlatLine<T, N>, corner: TrajectoryCorner<T>) {
+        let Some(last) = self.points.last_mut() else {
+            return self.points.push(FlatPoint { pos, distance: T::ZERO, line, corner });
         };
         if last.pos == pos {
+            // Already there: it only turns another way.
+            if line == FlatLine::Straight {
+                last.corner = corner;
+            }
             return;
         }
-        self.points.push(FlatPoint { pos, distance: last.distance, tangent: None });
-        if self.jumps.last() != Some(&last.distance) {
-            self.jumps.push(last.distance);
+        let mut distance = last.distance;
+        if line == FlatLine::Jump {
+            if self.jumps.last() != Some(&distance) {
+                self.jumps.push(distance);
+            }
+        } else {
+            distance = distance + (pos - last.pos).length();
         }
+        self.points.push(FlatPoint { pos, distance, line, corner });
+    }
+
+    /// The same points, with the corners replaced by what they are: an arc, a curve... The first corner of a closed one is at
+    /// both ends of the lap, that starts in its middle.
+    fn with_corners(&self, closed: bool) -> Self {
+        let points = &self.points;
+        let last = points.len() - 1;
+        let closed = closed && last > 1 && (points[0].pos - points[last].pos).length_squared() <= T::ZERO;
+        let mut turns: Vec<Option<Turn<T, N>>> = (0..=last)
+            .map(|i| {
+                let i = if i == 0 && closed { last } else { i };
+                let next = if i < last { i + 1 } else { 1 };
+                let is_corner = i > 0 && (i < last || closed) && points[i].line == FlatLine::Straight && points[next].line == FlatLine::Straight;
+                if is_corner { Turn::new(points[i].corner, points[i - 1].pos, points[i].pos, points[next].pos) } else { None }
+            })
+            .collect();
+
+        // Two corners too big for the line between them share it.
+        let cut = |turn: &Option<Turn<T, N>>| turn.map_or(T::ZERO, |turn| turn.cut);
+        let mut fits = vec![T::ONE; points.len()];
+        for i in 0..last {
+            let (length, wanted) = ((points[i + 1].pos - points[i].pos).length(), cut(&turns[i]) + cut(&turns[i + 1]));
+            if wanted > length {
+                for fit in &mut fits[i..=i + 1] {
+                    *fit = (*fit).min_partial(length / wanted);
+                }
+            }
+        }
+        if closed {
+            let fit = fits[0].min_partial(fits[last]);
+            (fits[0], fits[last]) = (fit, fit);
+        }
+        for (turn, fit) in turns.iter_mut().zip(fits) {
+            if let Some(turn) = turn {
+                turn.cut = turn.cut * fit;
+            }
+        }
+
+        let mut flat = Self { points: Vec::with_capacity(points.len()), jumps: Vec::new(), length: T::ZERO };
+        let divisions = Trajectory::<T, N>::CURVE_DIVISIONS;
+        for (i, (point, turn)) in points.iter().zip(turns).enumerate() {
+            let Some(turn) = turn else {
+                flat.push(point.pos, point.line, TrajectoryCorner::Sharp);
+                continue;
+            };
+            // Half of it at each end of a closed lap.
+            let (from, to) = if i == 0 { (divisions / 2, divisions) } else if i == last { (0, divisions / 2) } else { (0, divisions) };
+            if turn.is_straight() {
+                let at = |division: usize| if division == 0 { turn.start() } else if division == divisions { turn.end() } else { (turn.start() + turn.end()) / T::TWO };
+                flat.push(at(from), point.line, TrajectoryCorner::Sharp);
+                flat.push(at(to), FlatLine::Straight, TrajectoryCorner::Sharp);
+                continue;
+            }
+            let at = |division: usize| turn.at(T::cast_from(division) / T::cast_from(divisions));
+            let (pos, mut before) = at(from);
+            flat.push(pos, point.line, TrajectoryCorner::Sharp);
+            for division in from + 1..=to {
+                let (pos, tangent) = at(division);
+                flat.push(pos, FlatLine::Curve(before, tangent), TrajectoryCorner::Sharp);
+                before = tangent;
+            }
+        }
+        flat
     }
 
     /// The line where `distance` is, with some length: the indices of its two points.
@@ -322,8 +463,8 @@ impl<T: Float, const N: usize> Flat<T, N> {
         let (a, b) = (self.points[a], self.points[b]);
         let coef = ((distance - a.distance) / (b.distance - a.distance)).max_partial(T::ZERO).min_partial(T::ONE);
         let pos = a.pos + (b.pos - a.pos) * coef;
-        let tangent = match (a.tangent, b.tangent) {
-            (Some(from), Some(to)) => (from + (to - from) * coef).normalized_euclid(),
+        let tangent = match b.line {
+            FlatLine::Curve(from, to) => (from + (to - from) * coef).normalized_euclid(),
             _ => (b.pos - a.pos).normalized_euclid(),
         };
         TrajectorySample { distance, pos, tangent }
@@ -420,6 +561,34 @@ mod tests {
         }
         let catmull = Trajectory::from_points(points).with_interpolation(TrajectoryInterpolation::CatmullRom);
         assert!(catmull.nearest(points[1]).distance_to < 1e-4);
+    }
+
+    #[test]
+    fn a_curve_goes_along_the_tangent_of_a_point() {
+        let points = [vec2(0., 0.), vec2(1., 0.), vec2(2., 0.)];
+        let mut curve = Trajectory::from_points(points).with_interpolation(TrajectoryInterpolation::CatmullRom);
+        assert!((curve.lap_length() - 2.).abs() < 1e-4);
+        curve.points_mut()[1].tangent = Some(vec2(0., 2.));
+        // Still through its points, up at the second one: a wave.
+        let middle = curve.nearest(points[1]);
+        assert!(middle.distance_to < 1e-4 && (middle.sample.tangent - vec2(0., 1.)).length() < 0.05, "{middle:?}");
+        assert!(curve.nearest(vec2(0.7, -0.3)).distance_to < 0.05 && curve.nearest(vec2(1.3, 0.3)).distance_to < 0.05);
+        assert!(curve.lap_length() > 2.1);
+    }
+
+    #[test]
+    fn the_points_can_be_in_any_container() {
+        let points = [vec2(0., 0.), vec2(3., 0.), vec2(3., 4.)];
+        let owned = Trajectory::polygon(points).lap_length();
+        assert_eq!(owned, 12.);
+        assert_eq!(Trajectory::over(points).with_closed(true).lap_length(), owned);
+        assert_eq!(Trajectory::over(&points[..]).with_closed(true).lap_length(), owned);
+        assert_eq!(Trajectory::over(points.to_vec()).with_closed(true).lap_length(), owned);
+        assert_eq!(Trajectory::over(std::sync::Arc::new(points)).with_closed(true).lap_length(), owned);
+        let mut moved = Trajectory::over(points);
+        assert_eq!(moved.lap_length(), 7.);
+        moved.container_mut()[2] = vec2(3., 1.);
+        assert_eq!(moved.lap_length(), 4.);
     }
 
     #[test]

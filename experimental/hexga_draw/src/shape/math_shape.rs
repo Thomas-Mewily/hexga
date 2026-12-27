@@ -12,7 +12,7 @@ use super::*;
 ///
 /// The points can be of any number: they are converted to the one of the vertices ([`Gfloat`]).
 pub trait DrawPolygonExt: Drawer + Sized {
-    /// A convex polygon, whatever its winding.
+    /// A polygon, convex or not, whatever its winding. [`DrawPolygon`] is the same for any shape, with textures.
     fn fill_polygon<T>(&mut self, points: &[Vector2<T>], color: Color)
     where
         T: Number,
@@ -24,11 +24,7 @@ pub trait DrawPolygonExt: Drawer + Sized {
         let points: Vec<GVec2> = points.iter().map(|pos| (*pos).cast_into()).collect();
         let color = color.cast_into();
         let vertices: Vec<_> = points.iter().map(|pos| Vertex::new().with_position(pos.with_z(0.)).with_color(color)).collect();
-        // Counterclockwise: the other side isn't visible.
-        let area: Gfloat = (2..points.len()).map(|i| (points[i - 1] - points[0]).cross(points[i] - points[0])).sum();
-        let mut indices = Vec::with_capacity((points.len() - 2) * 3);
-        triangulate_convex(&points, 0, points.len() - 1, area < 0., &mut indices);
-        self.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &indices);
+        self.geometry_indexed_with_textures([None; MAX_TEXTURES], &vertices, &polygon_indices(&points));
     }
 
     /// The outline of a closed polygon, centered on its edges, with sharp corners.
@@ -127,24 +123,6 @@ pub trait DrawPolygonExt: Drawer + Sized {
     }
 }
 impl<D: Drawer> DrawPolygonExt for D {}
-
-/// The triangles of the convex polygon `points[first..=last]`: the largest one on the edge from `first` to `last`, then the ones
-/// of what is left on its two other sides. A round corner is cut from its middle: a fan would make long and thin triangles, all
-/// from the same point.
-fn triangulate_convex(points: &[GVec2], first: usize, last: usize, clockwise: bool, indices: &mut Vec<VertexIndex>) {
-    if last - first < 2 {
-        return;
-    }
-    let (from, edge) = (points[first], points[last] - points[first]);
-    let height = |i: usize| edge.cross(points[i] - from).abs();
-    // The one in the middle if they are all the same: `first` and `last` at the same place.
-    let middle = (first + last) / 2;
-    let farthest = (first + 1..last).fold(middle, |best, i| if height(i) > height(best) { i } else { best });
-    let [a, b, c] = [first, farthest, last].map(|i| i as VertexIndex);
-    indices.extend(if clockwise { [a, c, b] } else { [a, b, c] });
-    triangulate_convex(points, first, farthest, clockwise, indices);
-    triangulate_convex(points, farthest, last, clockwise, indices);
-}
 
 /// What is visible of a line without end.
 pub(crate) trait VisibleLineExt: Drawer {
@@ -299,7 +277,7 @@ where
         DrawEllipse::new(GVec2::cast_from(self.value), GVec2::cast_from(self.radius)).draw_in(drawer);
     }
 }
-/// An [`Edge`] is a line with the current thickness, a [`Triangle`] or any convex polygon is filled, with the current color.
+/// An [`Edge`] is a line with the current thickness, a [`Triangle`] or any polygon is filled, with the current color.
 ///
 /// To draw only the edges of a polygon: [`DrawOutline`].
 impl<D: Drawer, T, const N: usize> Drawable<D> for Geometry<Vector<T, 2>, N>
@@ -426,6 +404,38 @@ where
         vec![OutlinePath::open(vec![self.0.cast_into(), self.1.cast_into()])]
     }
 }
+/// The outline of the shape it refers to.
+impl<S: Outline + ?Sized> Outline for &S {
+    type Precision = S::Precision;
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath> {
+        S::outline_in(self, drawer, segments)
+    }
+}
+macro_rules! impl_outline_points {
+    ($([$($generic:tt)*] $points:ty),*) => {
+        $(
+            /// The points of a polygon: closed.
+            impl<T, $($generic)*> Outline for $points
+            where
+                T: DistanceScalar,
+                Gfloat: CastFrom<T>,
+            {
+                type Precision = T::Float;
+                fn outline_in<D: Drawer>(&self, _: &D, _: SegmentPrecision) -> Vec<OutlinePath> {
+                    vec![OutlinePath::closed(self.iter().map(|pos| (*pos).cast_into()).collect())]
+                }
+            }
+        )*
+    };
+}
+impl_outline_points!([] [Vector2<T>], [const N: usize] [Vector2<T>; N], [] Vec<Vector2<T>>);
+/// Like a [`Curve`]: closed if it is.
+impl<C: TrajectoryPoints<float, 2>> Outline for Trajectory<float, 2, C> {
+    type Precision = float;
+    fn outline_in<D: Drawer>(&self, drawer: &D, segments: SegmentPrecision) -> Vec<OutlinePath> {
+        Curve::new(self).outline_in(drawer, segments)
+    }
+}
 macro_rules! impl_outline_infinite_line {
     ($($line:ident),*) => {
         $(
@@ -534,38 +544,3 @@ pub trait DrawOutlineExt: Drawer + Sized {
     }
 }
 impl<R: Drawer> DrawOutlineExt for R {}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_triangles_of_a_convex_polygon_cover_it_once() {
-        // A pill: two half circles, the first point repeated at the end.
-        let mut points: Vec<GVec2> = (0..=32)
-            .map(|i| {
-                let angle = i as Gfloat / 32. * std::f64::consts::TAU as Gfloat;
-                gvec2(angle.cos() + if (8..24).contains(&i) { -3. } else { 3. }, angle.sin())
-            })
-            .collect();
-        for clockwise in [false, true] {
-            if clockwise {
-                points.reverse();
-            }
-            let mut indices = Vec::new();
-            triangulate_convex(&points, 0, points.len() - 1, clockwise, &mut indices);
-            assert_eq!(indices.len(), (points.len() - 2) * 3);
-            let areas: Vec<Gfloat> = indices
-                .chunks(3)
-                .map(|t| {
-                    let [a, b, c] = [t[0], t[1], t[2]].map(|i| points[i as usize]);
-                    (b - a).cross(c - a) / 2.
-                })
-                .collect();
-            // Counterclockwise, and as large as the polygon in total.
-            assert!(areas.iter().all(|area| *area > -0.0001));
-            let area: Gfloat = (0..points.len()).map(|i| points[i].cross(points[(i + 1) % points.len()])).sum::<Gfloat>().abs() / 2.;
-            assert!((areas.iter().sum::<Gfloat>() - area).abs() < 0.001);
-        }
-    }
-}
