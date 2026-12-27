@@ -11,18 +11,18 @@ use hexga_engine::prelude::*;
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
     let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
-    world.with_texture(rock).draw();
+    Draw.quad().rect(world).texture(rock);
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
-        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
+        Draw.circle().center(pos).radius(0.6).color(hsla(turn, 1., 0.5, 1.).to_rgba());
     }
     for i in 0..64 {
         let t = i as float / 63.;
-        rect2(i as float / 4., 0., 0.26, 1.).with_color(Color::rgb(t * t, t * t, t * t)).draw();
+        Draw.quad().rect(rect2(i as float / 4., 0., 0.26, 1.)).color(Color::rgb(t * t, t * t, t * t));
     }
     let size = guard.size().to_float();
-    (Rect2::new_centered(vec2(8., 4.8), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(8., 4.8), vec2(4. * size.x / size.y, 4.))).texture(guard);
 }
 
 #[hexga_engine::main]
@@ -44,7 +44,7 @@ async fn main() {
         black ^= Input.is_pressed(MouseButton::Left);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let size = if Input.is_mouse_inside() { 4. + mouse.x.clamp(0., 1.) * 20. } else { 8. };
@@ -56,7 +56,7 @@ async fn main() {
             false => Halftone { size, angle: degree.degree(), paper: Color::rgb(0.95, 0.92, 0.85), ink, strength: 1. },
         };
         Draw.set_effects(halftone);
-        rect.with_texture(Texture::from(&scene)).draw();
+        Draw.quad().rect(rect).texture(Texture::from(&scene));
         CurrentWindow.set_title(format!("Halftone: dots of {size:.0} pixels at {degree:.0}° | mouse x: size, scroll: angle, click: ink, Space: without"));
     }
 }

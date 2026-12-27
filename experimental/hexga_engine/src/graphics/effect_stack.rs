@@ -39,12 +39,12 @@ impl EffectStack {
         &self.effects
     }
 
-    /// Draws the texture with the effects, in `rect` of the current target (with the current camera), like a [`DrawQuad`] of the
+    /// Draws the texture with the effects, in `rect` of the current target (with the current camera), like a `Draw.quad()` of the
     /// texture.
     pub fn draw(&mut self, texture: &Texture, rect: Rect2) {
         let effects: Vec<&ShaderState> = self.effects.iter().filter(|effect| effect.shader.is_some()).collect();
         let Some((last, before)) = effects.split_last() else {
-            rect.with_texture(texture).draw();
+            Draw.quad().rect(rect).texture(texture);
             return;
         };
         let size = texture.size();
@@ -65,12 +65,12 @@ impl EffectStack {
                 // The current color and its mix (an opacity...) are only applied once: by the last effect.
                 let mix = Draw.color_mix();
                 Draw.set_color_mix(ColorMix::IDENTITY);
-                world.with_texture(source).with((Color::WHITE, *effect)).draw();
+                Draw.quad().rect(world).texture(source).color(Color::WHITE).with(*effect);
                 Draw.set_color_mix(mix);
             });
             source = Texture::from(target);
         }
-        rect.with_texture(source).with(*last).draw();
+        Draw.quad().rect(rect).texture(source).with(*last);
     }
 }
 

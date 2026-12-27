@@ -28,10 +28,10 @@ impl State {
 /// Doesn't know anything about the states, but all its colors follow them: the border, the background, the icon and the text.
 fn draw_button(rect: Rect2, text: &str, color: Color) {
     let border = 0.1;
-    rect.with_color(Color::WHITE).draw();
-    rect2(rect.pos.x + border, rect.pos.y + border, rect.size.x - 2. * border, rect.size.y - 2. * border).with_color(color).draw();
-    DrawCircle::new(rect.pos + vec2(0.65, rect.size.y / 2.), 0.3).with_color(Color::YELLOW).draw();
-    DrawText::new(text, rect.pos + vec2(1.15, 0.55), 0.5).with_color(Color::WHITE).draw();
+    Draw.quad().rect(rect).color(Color::WHITE);
+    Draw.quad().rect(rect2(rect.pos.x + border, rect.pos.y + border, rect.size.x - 2. * border, rect.size.y - 2. * border)).color(color);
+    Draw.circle().center(rect.pos + vec2(0.65, rect.size.y / 2.)).radius(0.3).color(Color::YELLOW);
+    Draw.text(text).pos(rect.pos + vec2(1.15, 0.55)).size(0.5).color(Color::WHITE);
 }
 
 #[hexga_engine::main]

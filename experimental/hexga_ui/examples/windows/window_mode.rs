@@ -17,7 +17,7 @@ async fn main() {
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
         let background = ui.ui_style().color.background;
-        ui.ui_root().with_color(background).draw();
+        Draw.quad().rect(ui.ui_root()).color(background);
 
         if ui.ui_button("Open window").is_clicked() {
             open = true;

@@ -139,10 +139,10 @@ impl Drawable<Draw> for Icon {
                     for (i, point) in circle.iter_mut().enumerate() {
                         *point = center + (from + (to - from) * i as float / 19.).turn().to_vec2(radius * 0.85);
                     }
-                    ui.stroke_path(&circle, false, thickness, 0., color);
+                    ui.path(&circle).thickness(thickness).color(color);
                     let end = circle[19];
                     let (along, out) = ((to + 0.25).turn().to_vec2(radius * 0.5), to.turn().to_vec2(radius * 0.4));
-                    ui.fill_polygon(&[end + along, end + out, end - out], color);
+                    ui.polygon([end + along, end + out, end - out]).color(color);
                 }
                 Icon::Search => {
                     // The glass in the top left, the handle toward the bottom right.
@@ -150,9 +150,9 @@ impl Drawable<Draw> for Icon {
                     for (i, point) in circle.iter_mut().enumerate() {
                         *point = glass + (i as float / 20.).turn().to_vec2(radius * 0.6);
                     }
-                    ui.stroke_path(&circle, true, thickness, 0., color);
+                    ui.path(&circle).closed(true).thickness(thickness).color(color);
                     let handle = vec2(1., down) * radius * 0.42;
-                    ui.stroke_path(&[glass + handle, glass + handle * 2.4], false, thickness * 1.4, 0., color);
+                    ui.path([glass + handle, glass + handle * 2.4]).thickness(thickness * 1.4).color(color);
                 }
             }
         });
@@ -185,7 +185,7 @@ async fn main() {
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
         // Darker than the panels: they are apart.
-        ui.ui_root().with_color(Color::rgba(0.0005, 0.0006, 0.001, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.0005, 0.0006, 0.001, 1.));
         // Changed after the frame: the entries are borrowed while they are drawn.
         let mut go_to: Option<String> = None;
         let mut chose: Option<UiFileEntry> = None;

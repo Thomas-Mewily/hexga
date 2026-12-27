@@ -103,11 +103,11 @@ pub(crate) fn paint_reset_arrow<D: UiDrawer>(ui: &mut D, rect: Rect2, y_up: bool
     for (i, point) in points.iter_mut().enumerate() {
         *point = at(start + sweep * i as float / 24.);
     }
-    ui.stroke_path(&points, false, thickness, 0., color);
+    ui.path(&points).thickness(thickness).color(color);
     // The head at the end of the circle, toward where it goes.
     let end = start + sweep;
     let (tip, tangent) = (at(end), vec2(-end.sin(), end.cos() * turn));
     let normal = vec2(tangent.y, -tangent.x);
     let head = thickness * 2.;
-    ui.fill_polygon(&[tip + tangent * head, tip + normal * head, tip - normal * head], color);
+    ui.polygon([tip + tangent * head, tip + normal * head, tip - normal * head]).color(color);
 }

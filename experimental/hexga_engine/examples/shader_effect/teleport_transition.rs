@@ -96,16 +96,16 @@ async fn main() {
                 DrawTexture::NONE,
                 DrawTexture::NONE,
             ]);
-            Draw.with_shader(shader.clone(), params, |pen| quad.draw_in(pen));
+            Draw.with_shader(shader.clone(), params, |pen| { pen.shape(quad); });
         } else {
-            Rect2::NDC.with_texture(Texture::from(&new_view)).draw();
+            Draw.quad().rect(Rect2::NDC).texture(Texture::from(&new_view));
         }
 
         // Draw instructions after compositing, so they never get wiped away.
         let hud = Draw.focus(Rect2::ASPECT_16_9);
         let pos = hud.got.pos + vec2(0.3, 0.3);
-        Rect2::new(pos - vec2(0.1, 0.15), vec2(12., 1.)).with_color(rgb(0.018, 0.025, 0.04)).draw();
-        DrawText::new("WASD / arrows: move    E: teleport", pos + vec2(0., 0.4), 0.28).draw();
+        Draw.quad().pos(pos - vec2(0.1, 0.15)).size(vec2(12., 1.)).color(rgb(0.018, 0.025, 0.04));
+        Draw.text("WASD / arrows: move    E: teleport").pos(pos + vec2(0., 0.4)).size(0.28);
         let status = if transition.is_some() {
             "Two cameras + an expanding circle mask"
         } else if near_portal {
@@ -113,6 +113,6 @@ async fn main() {
         } else {
             "Walk to the glowing pad"
         };
-        DrawText::new(status, pos, 0.26).with_color(Color::CYAN).draw();
+        Draw.text(status).pos(pos).size(0.26).color(Color::CYAN);
     }
 }

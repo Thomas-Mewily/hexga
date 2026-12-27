@@ -190,54 +190,75 @@ where
     }
 }
 
-/// Draws a [`DrawQuad`] with any [`Drawer`]: `Draw.quad(rect)`.
+/// Draws a [`DrawQuad`] with any [`Drawer`]: `Draw.quad().rect(rect)`.
 pub trait DrawQuadExt: Drawer + Sized {
-    #[inline(always)]
-    fn quad<F>(&mut self, rect: Rectangle2<F>)
-    where
-        F: Float,
-        Gfloat: CastFrom<F>,
-    {
-        rect.draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], self);
+    /// A filled rectangle, from `(0, 0)` to `(1, 1)` by default.
+    #[inline]
+    fn quad(&mut self) -> Drawing<'_, Self, DrawQuad> {
+        self.shape(DrawQuad::SIZED_ONE)
     }
 }
-impl<R: Drawer> DrawQuadExt for R {}
+impl<D: Drawer> DrawQuadExt for D {}
+impl<D: Drawer, T: DrawState<D>> Drawing<'_, D, DrawQuad, T> {
+    /// `size` big, around `center`.
+    #[inline]
+    pub fn centered(self, center: Vec2, size: Vec2) -> Self {
+        self.rect(Rect2::new_centered(center, size))
+    }
+}
+drawing_properties! {
+    impl[] DrawQuad<> {
+        rect(Rect2), map_rect, get_rect: Rect2 = |shape| *shape;
+        /// Its min corner.
+        pos(Vec2), map_pos, get_pos: Vec2 = |shape| shape.pos;
+        /// Its size, from [`Self::pos`].
+        size(Vec2), map_size, get_size: Vec2 = |shape| shape.size;
+    }
+}
 
-/// Draws a [`DrawEllipse`] with any [`Drawer`]: `Draw.ellipse(center, radius)`.
+/// Draws a [`DrawEllipse`] with any [`Drawer`]: `Draw.ellipse().center(center).radius(radius)`.
 pub trait DrawEllipseExt: Drawer + Sized {
-    #[inline(always)]
-    fn ellipse<F>(&mut self, center: Vector2<F>, radius: Vector2<F>)
-    where
-        F: Float,
-        Gfloat: CastFrom<F>,
-    {
-        DrawEllipse::new(center, radius).draw_in(self);
+    /// A filled ellipse, of radius `1` on the origin by default.
+    #[inline]
+    fn ellipse(&mut self) -> Drawing<'_, Self, DrawEllipse> {
+        self.shape(DrawEllipse::new(Vec2::ZERO, Vec2::ONE))
     }
 }
-impl<R: Drawer> DrawEllipseExt for R {}
+impl<D: Drawer> DrawEllipseExt for D {}
 
-/// Draws a [`DrawCircle`] with any [`Drawer`]: `Draw.circle(center, radius)`.
+/// Draws a [`DrawCircle`] with any [`Drawer`]: `Draw.circle().center(center).radius(radius)`.
 pub trait DrawCircleExt: Drawer + Sized {
-    #[inline(always)]
-    fn circle<F>(&mut self, center: Vector2<F>, radius: F)
-    where
-        F: Float,
-        Gfloat: CastFrom<F>,
-    {
-        DrawCircle::new(center, radius).draw_in(self);
+    /// A filled circle, of radius `1` on the origin by default.
+    #[inline]
+    fn circle(&mut self) -> Drawing<'_, Self, DrawCircle> {
+        self.shape(DrawCircle::new(Vec2::ZERO, 1.))
     }
 }
-impl<R: Drawer> DrawCircleExt for R {}
+impl<D: Drawer> DrawCircleExt for D {}
 
-/// Draws a [`DrawLine`] with any [`Drawer`]: `Draw.line(from, to)`, with the current color and thickness.
-pub trait DrawLineExt: Drawer + Sized {
-    #[inline(always)]
-    fn line<F>(&mut self, from: Vector2<F>, to: Vector2<F>)
-    where
-        F: Float,
-        Gfloat: CastFrom<F>,
-    {
-        DrawLine::new(from, to).draw_textured_in(&[DrawTexture::NONE; MAX_TEXTURES], self);
+// The circles and the ellipses.
+drawing_properties! {
+    impl[R: EllipseRadius<float>] DrawEllipse<float, R> {
+        center(Vec2), map_center, get_center: Vec2 = |shape| shape.ellipse.value;
+        /// A number for a circle, one for each axis for an ellipse.
+        radius(R), map_radius, get_radius: R = |shape| shape.ellipse.radius;
+        /// The number of triangles, or [`SegmentPrecision::AUTO`].
+        segments(impl Into<SegmentPrecision>), map_segments, get_segments: SegmentPrecision = |shape| shape.segments;
     }
 }
-impl<R: Drawer> DrawLineExt for R {}
+
+/// Draws a [`DrawLine`] with any [`Drawer`]: `Draw.line().from(a).to(b)`.
+pub trait DrawLineExt: Drawer + Sized {
+    /// A line between two points, from `(0, 0)` to `(1, 1)` by default, with the current color and thickness.
+    #[inline]
+    fn line(&mut self) -> Drawing<'_, Self, DrawLine> {
+        self.shape(DrawLine::SIZED_ONE)
+    }
+}
+impl<D: Drawer> DrawLineExt for D {}
+drawing_properties! {
+    impl[] DrawLine<> {
+        from(Vec2), map_from, get_from: Vec2 = |shape| shape.from;
+        to(Vec2), map_to, get_to: Vec2 = |shape| shape.to;
+    }
+}

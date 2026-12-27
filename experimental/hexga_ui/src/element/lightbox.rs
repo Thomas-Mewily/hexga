@@ -13,7 +13,7 @@ use super::*;
 /// if ui.ui_add(UiButton::new(UiImage::new(&texture, small).with_aspect(size))).is_clicked() {
 ///     lightbox.open();
 /// }
-/// lightbox.show(ui, size, |ui, rect| rect.with_texture(&texture).draw());
+/// lightbox.show(ui, size, |ui, rect| { Draw.quad().rect(rect).texture(&texture); });
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(default))]

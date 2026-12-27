@@ -11,24 +11,24 @@ fn draw_sprites(ferris: &Texture, guard: &Texture, time: float) {
     let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     let size = guard.size().to_float();
-    (Rect2::new_centered(vec2(5.5, 5. + (time * 1.5).sin() * 0.15), vec2(5. * size.x / size.y, 5.))).with_texture(guard).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(5.5, 5. + (time * 1.5).sin() * 0.15), vec2(5. * size.x / size.y, 5.))).texture(guard);
     let size = ferris.size().to_float();
-    (Rect2::new_centered(vec2(11., 5. + (time * 1.5).cos() * 0.15), vec2(5., 5. * size.y / size.x))).with_texture(ferris).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(11., 5. + (time * 1.5).cos() * 0.15), vec2(5., 5. * size.y / size.x))).texture(ferris);
 }
 
 /// A dark floor with a grid, and the projectors.
 fn draw_background() {
-    Rect2::ASPECT_16_9.with_color(Color::rgb(0.01, 0.015, 0.03)).draw();
+    Draw.quad().rect(Rect2::ASPECT_16_9).color(Color::rgb(0.01, 0.015, 0.03));
     Draw.set_color(Color::rgb(0.03, 0.08, 0.12)).set_thickness(0.03);
     for x in 0..=16 {
-        Segment2::new(vec2(x as float, 0.), vec2(8. + (x as float - 8.) * 0.3, 2.)).draw();
+        Draw.line().from(vec2(x as float, 0.)).to(vec2(8. + (x as float - 8.) * 0.3, 2.));
     }
     for y in 0..4 {
         let y = 2. - (y as float * 0.6).powf(1.3);
-        Segment2::new(vec2(0., y), vec2(16., y)).draw();
+        Draw.line().from(vec2(0., y)).to(vec2(16., y));
     }
     for x in [5.5, 11.] {
-        DrawEllipse::new(vec2(x, 1.6), vec2(1.6, 0.3)).with_color(Color::rgb(0.05, 0.2, 0.3)).draw();
+        Draw.ellipse().center(vec2(x, 1.6)).radius(vec2(1.6, 0.3)).color(Color::rgb(0.05, 0.2, 0.3));
     }
 }
 
@@ -48,7 +48,7 @@ async fn main() {
         });
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         draw_background();
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
@@ -59,7 +59,7 @@ async fn main() {
             false => Hologram { strength, ..___() },
         };
         Draw.set_effects(hologram);
-        rect.with_texture(Texture::from(&sprites)).draw();
+        Draw.quad().rect(rect).texture(Texture::from(&sprites));
         CurrentWindow.set_title(format!("Hologram: strength {strength:.2} | mouse x: strength, Space: without"));
     }
 }

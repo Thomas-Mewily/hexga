@@ -11,14 +11,14 @@ use hexga_engine::prelude::*;
 fn draw_scene(time: float) {
     let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
-    world.with_color(Color::rgb(0.005, 0.005, 0.02)).draw();
+    Draw.quad().rect(world).color(Color::rgb(0.005, 0.005, 0.02));
     for i in 0..10 {
         let height = 2. + ((i * 7) % 5) as float;
-        rect2(i as float * 1.7, 0., 1.4, height).with_color(Color::rgb(0.02, 0.02, 0.04)).draw();
+        Draw.quad().rect(rect2(i as float * 1.7, 0., 1.4, height)).color(Color::rgb(0.02, 0.02, 0.04));
         // Some windows are lit.
         for floor in 0..(height as i32 - 1) {
             if (i + floor * 3) % 4 == 0 {
-                rect2(i as float * 1.7 + 0.3, 0.6 + floor as float, 0.3, 0.4).with_color(Color::rgb(1., 0.8, 0.4)).draw();
+                Draw.quad().rect(rect2(i as float * 1.7 + 0.3, 0.6 + floor as float, 0.3, 0.4)).color(Color::rgb(1., 0.8, 0.4));
             }
         }
     }
@@ -26,11 +26,11 @@ fn draw_scene(time: float) {
         let turn = i as float / 5.;
         let pos = vec2(8., 6.) + (turn + time * 0.08).turn().to_vec2(1.) * vec2(5., 1.5);
         let color = hsla(turn, 1., 0.6, 1.).to_rgba();
-        DrawCircle::new(pos, 0.45).with(color).draw();
-        DrawCircle::new(pos, 0.2).draw();
+        Draw.circle().center(pos).radius(0.45).color(color);
+        Draw.circle().center(pos).radius(0.2);
     }
     // A laser.
-    DrawLine::new(vec2(0., 8.), vec2(16., 7. + (time * 0.7).sin())).with_thickness(0.08).with_color(Color::rgb(0.6, 1., 0.6)).draw();
+    Draw.line().from(vec2(0., 8.)).to(vec2(16., 7. + (time * 0.7).sin())).thickness(0.08).color(Color::rgb(0.6, 1., 0.6));
 }
 
 #[hexga_engine::main]
@@ -49,7 +49,7 @@ async fn main() {
         radius = (radius + Input.mouse_wheel().y * 0.25 * 4.).clamp(4., 96.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         let rect = focused.expected;
         let mouse = ((focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size).map(|value| value.clamp(0., 1.));
         let (intensity, threshold) = if Input.is_mouse_inside() { (mouse.x * 4., 0.3 + mouse.y * 0.65) } else { (2., 0.6) };
@@ -59,7 +59,7 @@ async fn main() {
             false => Bloom { threshold, intensity, radius, ..___() },
         };
         Draw.set_effects(bloom);
-        rect.with_texture(Texture::from(&scene)).draw();
+        Draw.quad().rect(rect).texture(Texture::from(&scene));
         CurrentWindow.set_title(format!(
             "Bloom: intensity {intensity:.2}, threshold {threshold:.2}, radius {radius} | mouse x: intensity, y: threshold, scroll: radius, Space: without"
         ));

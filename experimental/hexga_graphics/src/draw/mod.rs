@@ -10,13 +10,13 @@ mod texture;
 pub use texture::draw_texture;
 
 mod transformed;
-pub use transformed::{DrawTransformed, PowWarp};
+pub use transformed::{DrawTransformed, DrawTransformedExt, DrawingTransformedExt, PowWarp};
 
 mod text;
-pub use text::{draw_text, text_size, DrawText, DrawTextExt};
+pub use text::{draw_text, text_size, DrawText, DrawTextExt, DrawingTextExt};
 
 pub(crate) mod wireframe;
-pub use wireframe::DrawWireframe;
+pub use wireframe::{DrawWireframe, DrawWireframeExt, DrawingWireframeExt};
 
 #[cfg(test)]
 mod tests;
@@ -27,8 +27,8 @@ mod tests;
 /// impl<D: GraphicsDrawer> Drawable<D> for Label {
 ///     type Output = ();
 ///     fn draw_in(&self, drawer: &mut D) {
-///         self.rect.with_texture(&self.background).draw_in(drawer);
-///         DrawText::new(&*self.text, self.rect.pos, 0.1).draw_in(drawer);
+///         drawer.quad().rect(self.rect).texture(&self.background);
+///         drawer.text(&*self.text).pos(self.rect.pos).size(0.1);
 ///     }
 /// }
 /// ```
@@ -41,13 +41,21 @@ impl<D> GraphicsDrawer for D where
 {
 }
 
+/// The structs of what can be drawn, and the ones of this renderer: see [`hexga_draw::drawable::prelude`].
+pub mod drawable {
+    pub mod prelude {
+        pub use crate::draw::{DrawText, DrawTransformed, DrawWireframe};
+        pub use hexga_draw::drawable::prelude::*;
+    }
+}
+
 pub mod prelude {
     pub use super::traits::*;
-    pub use super::{draw_texture, DrawText, DrawTransformed, DrawWireframe, PowWarp};
+    pub use super::{draw_texture, PowWarp};
     pub use hexga_draw::prelude::*;
 }
 
 pub mod traits {
-    pub use super::{DrawTextExt, DrawWithExt, GraphicsDrawer};
+    pub use super::{DrawTextExt, DrawTransformedExt, DrawWireframeExt, DrawWithExt, DrawingTextExt, DrawingTransformedExt, DrawingWireframeExt, GraphicsDrawer};
     pub use hexga_draw::traits::*;
 }

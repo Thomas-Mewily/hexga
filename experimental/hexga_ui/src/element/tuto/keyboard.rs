@@ -385,18 +385,18 @@ impl<D: UiDrawer> Drawable<D> for UiTutoKeyboard<'_> {
             let mut clip = ui.ui_clip(alloc.clip);
             clip.ui_paint(|_, ui, style| {
                 let key_size = unit * width;
-                DrawWith::new(device_color(style), RoundedRect::new(frame.body, 0.35 * key_size)).draw_in(ui);
+                ui.rounded_rect().rect(frame.body).radius(0.35 * key_size).color(device_color(style));
                 for ((key, area), look) in self.keys.iter().zip(areas).zip(&looks) {
                     let Some((center, radius, _)) = area else { continue };
                     let used = key.label.shown().is_some();
                     let base = if used { style.color.background.lerp(style.color.accent, 0.35) } else { style.color.background };
                     let color = part_color(style, look, base);
-                    DrawWith::new(color, RoundedRect::new(frame.shape(center, radius), 0.15 * key_size)).draw_in(ui);
+                    ui.rounded_rect().rect(frame.shape(center, radius)).radius(0.15 * key_size).color(color);
                     if key.button == KeyCode::Enter && shape.iso {
                         // Wider on its first row.
                         let half = vec2(radius.x + 0.125 * unit, 0.45 * unit);
                         let top = vec2(center.x - 0.125 * unit, center.y - radius.y + half.y);
-                        DrawWith::new(color, RoundedRect::new(frame.shape(top, half), 0.15 * key_size)).draw_in(ui);
+                        ui.rounded_rect().rect(frame.shape(top, half)).radius(0.15 * key_size).color(color);
                     }
                     if !self.names.is_shown(&key.label) {
                         continue;
@@ -412,7 +412,7 @@ impl<D: UiDrawer> Drawable<D> for UiTutoKeyboard<'_> {
                     };
                     if let Some(to) = arrow {
                         let (to, side) = (to * 0.15 * unit, vec2(-to.y, to.x) * 0.2 * unit);
-                        ui.fill_polygon(&[center + to, center - to + side, center - to - side].map(|p| frame.at(p)), color);
+                        ui.polygon([center + to, center - to + side, center - to - side].map(|p| frame.at(p))).color(color);
                         continue;
                     }
                     let name = Self::name(key.button, layout);
@@ -424,7 +424,7 @@ impl<D: UiDrawer> Drawable<D> for UiTutoKeyboard<'_> {
                     if text.x <= room && text.y <= key_size * 1.2 {
                         let middle = frame.at(center);
                         let pos = vec2(middle.x - text.x / 2., text_top(&*ui, middle.y, size, y_up));
-                        DrawWith::new(color, DrawTextUpright::new(&name, pos, size)).draw_in(ui);
+                        ui.text_upright(&name).pos(pos).size(size).color(color);
                     }
                 }
             });

@@ -12,6 +12,8 @@
 //! the app starts (`config/default_ui.ron`).
 //!
 //! Run with `cargo run -p hexga_engine --example debug_menu`
+// The assets of textures have a long chain of types.
+#![recursion_limit = "256"]
 use hexga_engine::prelude::*;
 
 fn app_param() -> AppParam {
@@ -35,20 +37,20 @@ async fn main() {
         let frame = AppLoop.next_frame().await;
         time += frame.dt.secs();
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
-        Draw.ui_root().with_color(Color::rgba(0.012, 0.014, 0.022, 1.)).draw();
+        Draw.quad().rect(Draw.ui_root()).color(Color::rgba(0.012, 0.014, 0.022, 1.));
 
         // Circles going around, and sprites bouncing: something for the wireframe and the draw statistics.
         let center = vec2(5.5, 4.5);
         for i in 0..12 {
             let angle = Angle::FULL / 12. * i as float + Angle::FULL / 8. * time;
             let pos = center + angle.to_vec2(3.);
-            DrawCircle::new(pos, 0.35 + 0.1 * (time * 2. + i as float).sin()).with_color(Color::rgba(0.02 + 0.08 * i as float, 0.15, 1. - 0.08 * i as float, 1.)).draw();
+            Draw.circle().center(pos).radius(0.35 + 0.1 * (time * 2. + i as float).sin()).color(Color::rgba(0.02 + 0.08 * i as float, 0.15, 1. - 0.08 * i as float, 1.));
         }
         Draw.set_sampler(Sampler::NEAREST);
         for (i, sprite) in sprites.iter().enumerate() {
             let bounce = (time * 3. + i as float * 1.3).sin().abs() * 1.2;
             let rect = Rect2::new(center + vec2(-2.4 + i as float * 1.6, -0.8 + bounce), vec2(1.4, 1.4));
-            rect.with_texture(&*sprite.value()).draw();
+            Draw.quad().rect(rect).texture(&*sprite.value());
         }
 
         let ui = &mut Draw;

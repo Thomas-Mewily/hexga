@@ -144,30 +144,30 @@ async fn main() {
 
         for (animation, keyframes) in &rows {
             for keyframe in keyframes {
-                DrawCircle::new(keyframe.pos, 0.012).with(Color::rgb(0.4, 0.4, 0.4)).draw();
+                Draw.circle().center(keyframe.pos).radius(0.012).color(Color::rgb(0.4, 0.4, 0.4));
             }
             if let Some(dot) = animation.value() {
-                DrawCircle::new(dot.pos, 0.035).with(dot.color).draw();
+                Draw.circle().center(dot.pos).radius(0.035).color(dot.color);
             }
         }
 
         if let Some(color) = crossfade.value() {
-            Rect2::new(vec2(-0.8, -0.8), vec2(0.4, 0.4)).with(color).draw();
+            Draw.quad().pos(vec2(-0.8, -0.8)).size(vec2(0.4, 0.4)).color(color);
         }
 
         if let Some(radius) = stack.value() {
             let color = if stack.len() > 1 { Color::ORANGE } else { Color::WHITE };
-            DrawCircle::new(vec2(0., -0.6), radius).with(color).draw();
+            Draw.circle().center(vec2(0., -0.6)).radius(radius).color(color);
         }
 
         // Where the queued moves go, then the square.
         for animation in queue.iter() {
             if let Some(end) = animation.model.frames().last() {
-                DrawCircle::new(end.value, 0.01).with(Color::rgb(0.4, 0.4, 0.4)).draw();
+                Draw.circle().center(end.value).radius(0.01).color(Color::rgb(0.4, 0.4, 0.4));
             }
         }
         if let Some(pos) = queue.value() {
-            Rect2::new(pos - vec2(0.04, 0.04), vec2(0.08, 0.08)).with(Color::GREEN).draw();
+            Draw.quad().pos(pos - vec2(0.04, 0.04)).size(vec2(0.08, 0.08)).color(Color::GREEN);
         }
     }
 }

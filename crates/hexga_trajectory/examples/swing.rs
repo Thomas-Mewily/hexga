@@ -7,6 +7,7 @@
 //! - Click to attack toward the mouse: each click is the next attack of the combo. Without a click, it attacks alone.
 //!
 //! Run with `cargo run -p hexga_trajectory --example swing`
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
@@ -148,7 +149,7 @@ async fn main() {
                 *hit = 0.;
             }
             let shown = (1. - *hit / 0.3).max(0.);
-            DrawCircle::new(*target, TARGET_RADIUS * (1. + shown * 0.35)).with_color(Color::rgb(0.5, 0.25, 0.3).lerp(Color::rgb(1., 0.75, 0.3), shown)).draw();
+            Draw.circle().center(*target).radius(TARGET_RADIUS * (1. + shown * 0.35)).color(Color::rgb(0.5, 0.25, 0.3).lerp(Color::rgb(1., 0.75, 0.3), shown));
         }
 
         if let Some(trail) = trail {
@@ -162,7 +163,7 @@ async fn main() {
             }
             if triangles {
                 let shown: Vec<_> = trail_triangles(trail, 1.).map(|triangle| triangle.map_into(|point| point.vertex(Color::WHITE))).collect();
-                DrawWireframe::new(shown).with_triangles(true).draw();
+                Draw.wireframe(shown).triangles(true);
             }
         }
 
@@ -171,10 +172,10 @@ async fn main() {
         let direction = tip.normalized_euclid();
         let side = vec2(-direction.y, direction.x);
         let guard = tip - direction * 0.45;
-        DrawLine::new(guard - direction * 0.1, guard).with_thickness(0.025).with_color(Color::rgb(0.45, 0.3, 0.2)).draw();
-        Triangle::new(guard - side * 0.025, tip, guard + side * 0.025).with_color(Color::rgb(0.8, 0.85, 0.9)).draw();
-        DrawLine::new(guard - side * 0.06, guard + side * 0.06).with_thickness(0.02).with_color(Color::rgb(0.9, 0.7, 0.3)).draw();
-        DrawCircle::new(Vec2::ZERO, 0.11).with_color(Color::rgb(0.35, 0.6, 0.45)).draw();
+        Draw.line().from(guard - direction * 0.1).to(guard).thickness(0.025).color(Color::rgb(0.45, 0.3, 0.2));
+        Draw.triangle().points([guard - side * 0.025, tip, guard + side * 0.025]).color(Color::rgb(0.8, 0.85, 0.9));
+        Draw.line().from(guard - side * 0.06).to(guard + side * 0.06).thickness(0.02).color(Color::rgb(0.9, 0.7, 0.3));
+        Draw.circle().center(Vec2::ZERO).radius(0.11).color(Color::rgb(0.35, 0.6, 0.45));
 
         // On the right, at the top.
         {
@@ -184,6 +185,6 @@ async fn main() {
             options.ui_checkbox(&mut triangles, "Triangles");
             options.ui_checkbox(&mut slow, "Slow motion");
         }
-        DrawText::new("click to attack toward the mouse", vec2(WORLD.pos.x + 0.08, 0.9), 0.045).with_color(Color::GRAY).draw();
+        Draw.text("click to attack toward the mouse").pos(vec2(WORLD.pos.x + 0.08, 0.9)).size(0.045).color(Color::GRAY);
     }
 }

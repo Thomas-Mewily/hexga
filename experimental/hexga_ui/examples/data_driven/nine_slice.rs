@@ -123,15 +123,15 @@ impl DrawableInRect<Draw> for Gif {
 struct Shapes;
 impl DrawableInRect<Draw> for Shapes {
     fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut Draw) {
-        rect.with_color(Color::rgba(0.16, 0.05, 0.22, 1.)).draw_in(drawer);
+        drawer.quad().rect(rect).color(Color::rgba(0.16, 0.05, 0.22, 1.));
         // In the parts of the rectangle: whole in each corner of the nine slice (its border is 0.3), round in a square one.
         let radius = rect.size * 0.12;
         for i in 1..8 {
             let x = rect.pos.x + rect.size.x * i as float / 8.;
-            DrawLine::new(vec2(x, rect.pos.y + rect.size.y * 0.3), vec2(x, rect.pos.y + rect.size.y * 0.7)).with(Color::rgba(0.4, 0.15, 0.5, 1.)).draw_in(drawer);
+            drawer.line().from(vec2(x, rect.pos.y + rect.size.y * 0.3)).to(vec2(x, rect.pos.y + rect.size.y * 0.7)).color(Color::rgba(0.4, 0.15, 0.5, 1.));
         }
         for corner in [vec2(0.15, 0.15), vec2(0.85, 0.15), vec2(0.15, 0.85), vec2(0.85, 0.85)] {
-            DrawEllipse::new(rect.pos + rect.size * corner, radius).with(Color::rgba(1., 0.55, 0.8, 1.)).draw_in(drawer);
+            drawer.ellipse().center(rect.pos + rect.size * corner).radius(radius).color(Color::rgba(1., 0.55, 0.8, 1.));
         }
     }
 }
@@ -157,7 +157,7 @@ async fn main() {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_color(Color::rgba(0.02, 0.022, 0.028, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.02, 0.022, 0.028, 1.));
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
         let corner = columns.ui_world(&m(0.03));
 

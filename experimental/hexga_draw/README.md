@@ -27,7 +27,8 @@ impl<D: Drawer> Drawable<D> for House {
     fn draw_in(&self, drawer: &mut D) {
         let walls = Rect2::new(self.pos, vec2(2., 1.));
         let roof = Triangle::new(self.pos + vec2(0., 1.), self.pos + vec2(2., 1.), self.pos + vec2(1., 2.));
-        (Color::WHITE, walls, DrawWith::new(Color::RED, roof)).draw_in(drawer);
+        drawer.quad().rect(walls).color(Color::WHITE);
+        drawer.shape(roof).color(Color::RED);
     }
 }
 ```

@@ -34,25 +34,25 @@ async fn main() {
         for (i, (corner, name)) in corners.into_iter().zip(NAMES).enumerate() {
             let x = WORLD.pos.x + WORLD.size.x * (i as float + 0.5) / 4.;
             let blue = Color::rgb(0.4, 0.6, 1.);
-            DrawText::new(name, vec2(x - 0.32, 0.88), 0.06).with_color(Color::GRAY).draw();
+            Draw.text(name).pos(vec2(x - 0.32, 0.88)).size(0.06).color(Color::GRAY);
 
             let polygon = Trajectory::polygon(star.iter().map(|pos| *pos + vec2(x, 0.55))).with_corner(corner);
-            DrawOutline::new(&polygon).with_thickness(LINE).with_color(blue).draw();
+            Draw.outline(&polygon).thickness(LINE).color(blue);
 
             // Its tip is always round.
             let tip = TrajectoryCorner::Round(0.06);
             let mut polygon = Trajectory::polygon(arrow.map(|pos| pos + vec2(x, 0.))).with_corner(corner);
             polygon.points_mut()[0].corner = Some(tip);
-            DrawOutline::new(&polygon).with_thickness(LINE).with_color(blue).draw();
-            DrawCircle::new(polygon.points()[0].pos, 0.014).with_color(Color::YELLOW).draw();
+            Draw.outline(&polygon).thickness(LINE).color(blue);
+            Draw.circle().center(polygon.points()[0].pos).radius(0.014).color(Color::YELLOW);
 
             let line = Trajectory::from_points(zigzag.map(|pos| pos + vec2(x, -0.4))).with_corner(corner);
-            DrawOutline::new(&line).with_thickness(LINE).with_color(blue).draw();
+            Draw.outline(&line).thickness(LINE).color(blue);
 
             for (align, dx) in [(1., -0.18), (-1., 0.18)] {
                 let polygon = Trajectory::polygon(house.map(|pos| pos + vec2(x + dx, -0.76))).with_corner(corner);
-                DrawOutline::new(&polygon).with_thickness(LINE * 2.5).with_align(align).with_color(Color::rgb(0.3, 0.4, 0.6)).draw();
-                DrawOutline::new(&polygon).with_thickness(0.004).with_color(Color::WHITE).draw();
+                Draw.outline(&polygon).thickness(LINE * 2.5).align(align).color(Color::rgb(0.3, 0.4, 0.6));
+                Draw.outline(&polygon).thickness(0.004).color(Color::WHITE);
             }
         }
     }

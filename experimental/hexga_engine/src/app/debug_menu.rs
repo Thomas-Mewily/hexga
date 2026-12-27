@@ -987,7 +987,7 @@ fn timeline_panel(ui: &mut Draw) {
         let rect = alloc.rect;
         let y_up = ui.ui_current().y_up;
         let _clip = ui.ui_clip(alloc.clip);
-        rect.with(Color::rgba(0., 0., 0., 0.35)).draw();
+        Draw.quad().rect(rect).color(Color::rgba(0., 0., 0., 0.35));
         // Up to 2.5 times the budget: a long frame (a load, the start) goes past the top, without flattening the others.
         let scale = rect.size.y / (budget * 2.5).max(1e-6);
         let width = rect.size.x / FRAME_HISTORY as float;
@@ -1000,16 +1000,16 @@ fn timeline_panel(ui: &mut Draw) {
         for (index, frame) in history.iter().enumerate() {
             let x = rect.pos.x + rect.size.x - (history.len() - index) as float * width;
             // The wait for the next frame, behind.
-            bar(x, 0., frame.interval.secs() * scale).with(TIMELINE_WAIT).draw();
+            Draw.quad().rect(bar(x, 0., frame.interval.secs() * scale)).color(TIMELINE_WAIT);
             let mut offset = 0.;
             for (time, (_, color)) in [frame.draw, frame.update, frame.event, frame.engine].into_iter().zip(TIMELINE_COLORS) {
                 let height = time.secs() * scale;
-                bar(x, offset, height).with(color).draw();
+                Draw.quad().rect(bar(x, offset, height)).color(color);
                 offset += height;
             }
         }
         let line = Rect2::new(bar(rect.pos.x, budget * scale, 0.).pos - vec2(0., 0.5), vec2(rect.size.x, 1.));
-        line.with(Color::rgba(1., 0.3, 0.3, 0.9)).draw();
+        Draw.quad().rect(line).color(Color::rgba(1., 0.3, 0.3, 0.9));
     }
     // The legend: a square of each color, and its name.
     {
@@ -1020,7 +1020,7 @@ fn timeline_panel(ui: &mut Draw) {
             let alloc = row.ui_alloc(UiVec::new(UiFloat::value(side), UiFloat::ZERO));
             if alloc.is_visible() {
                 let _clip = row.ui_clip(alloc.clip);
-                Rect2::new_centered(alloc.rect.center(), Vec2::splat(side)).with(color).draw();
+                Draw.quad().centered(alloc.rect.center(), Vec2::splat(side)).color(color);
             }
             row.ui_add(UiText::caption(name));
         }
@@ -1136,8 +1136,8 @@ fn export_row(ui: &mut Draw, label: &str, shortcut: Option<KeyShortcut>, path: &
 /// A page of the texture packer in `rect`: its empty part on a background, each texture in a frame of this thickness.
 fn draw_texture_page(page: &TexturePage, rect: Rect2, line: float) {
     let scale = rect.size.x / Ord::max(page.size().x, 1) as float;
-    rect.with(Color::rgba(0.05, 0.05, 0.06, 1.)).draw();
-    rect.with_texture(&page.texture()).draw();
+    Draw.quad().rect(rect).color(Color::rgba(0.05, 0.05, 0.06, 1.));
+    Draw.quad().rect(rect).texture(&page.texture());
     for texture in &page.textures {
         // `y` goes up in the page, like in the world of the menu.
         let place = Rect2::new(rect.pos + texture.pos.to_float() * scale, texture.size.to_float() * scale);
@@ -1147,7 +1147,7 @@ fn draw_texture_page(page: &TexturePage, rect: Rect2, line: float) {
             Rect2::new(place.pos, vec2(line, place.size.y)),
             Rect2::new(place.pos + vec2(place.size.x - line, 0.), vec2(line, place.size.y)),
         ] {
-            side.with(diagnostics::TEXTURE_OUTLINE).draw();
+            Draw.quad().rect(side).color(diagnostics::TEXTURE_OUTLINE);
         }
     }
 }

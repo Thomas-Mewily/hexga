@@ -16,25 +16,25 @@ use hexga_engine::prelude::*;
 fn draw_scene(rock: &Texture, time: float) {
     let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
-    world.with_texture(rock).draw();
+    Draw.quad().rect(world).texture(rock);
 
     Draw.set_color(Color::rgb(0.01, 0.01, 0.02)).set_thickness(0.06);
     for x in 1..16 {
-        Segment2::new(vec2(x as float, 0.), vec2(x as float, 9.)).draw();
+        Draw.line().from(vec2(x as float, 0.)).to(vec2(x as float, 9.));
     }
     for y in 1..9 {
-        Segment2::new(vec2(0., y as float), vec2(16., y as float)).draw();
+        Draw.line().from(vec2(0., y as float)).to(vec2(16., y as float));
     }
 
     // A wheel of hues, and a gray scale from black to white.
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 5.) + (turn + time * 0.05).turn().to_vec2(2.6);
-        DrawCircle::new(pos, 0.55).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
+        Draw.circle().center(pos).radius(0.55).color(hsla(turn, 1., 0.5, 1.).to_rgba());
     }
     for i in 0..8 {
         let gray = (i as float / 7.).powi(2);
-        rect2(4. + i as float, 0.6, 1., 1.).with_color(Color::rgb(gray, gray, gray)).draw();
+        Draw.quad().rect(rect2(4. + i as float, 0.6, 1., 1.)).color(Color::rgb(gray, gray, gray));
     }
 }
 
@@ -66,7 +66,7 @@ async fn main() {
         }
         for (i, viewport) in panels.into_iter().enumerate() {
             let focused = Draw.focus_in(viewport, Rect2::ASPECT_16_9);
-            focused.got.with_color(Color::rgb(0.02, 0.02, 0.03)).draw();
+            Draw.quad().rect(focused.got).color(Color::rgb(0.02, 0.02, 0.03));
 
             // The mouse in the uv of the scene (0 at the top), else a circle around its center.
             let rect = focused.expected.expand(-0.15);
@@ -84,9 +84,8 @@ async fn main() {
                 5 => Blur::new(2. + 2. * (0.5 + 0.5 * wave)).into(),
                 _ => ShaderEffect { color: ColorShift { hue: colors.hue, ..___() }, fisheye: lens(center), pixelate: Pixelate::new(5.), blur: Blur::new(2.) },
             };
-            let quad = rect.with_texture(Texture::from(&scene));
             let _effect = Draw.scope_shader(effect);
-            quad.draw();
+            Draw.quad().rect(rect).texture(Texture::from(&scene));
         }
     }
 }

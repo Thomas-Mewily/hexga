@@ -23,7 +23,7 @@ async fn main() {
     loop {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
-        Draw.ui_root().with_color(Color::rgb(0.015, 0.02, 0.03)).draw();
+        Draw.quad().rect(Draw.ui_root()).color(Color::rgb(0.015, 0.02, 0.03));
         explorer.show_writable(&mut Draw, &files, UiVec::ZERO);
     }
 }

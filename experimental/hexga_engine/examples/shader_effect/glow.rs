@@ -13,10 +13,10 @@ fn draw_sprites(ferris: &Texture, guard: &Texture, time: float) {
     let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
     let size = ferris.size().to_float();
-    (Rect2::new_centered(vec2(5., 4.5 + (time * 2.).sin() * 0.3), vec2(5., 5. * size.y / size.x))).with_texture(ferris).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(5., 4.5 + (time * 2.).sin() * 0.3), vec2(5., 5. * size.y / size.x))).texture(ferris);
     let size = guard.size().to_float();
-    (Rect2::new_centered(vec2(11., 4.5), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
-    DrawCircle::new(vec2(8., 7.5) + (time * 0.3).turn().to_vec2(0.5), 0.5).with_color(Color::rgb(1., 0.8, 0.1)).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(11., 4.5), vec2(4. * size.x / size.y, 4.))).texture(guard);
+    Draw.circle().center(vec2(8., 7.5) + (time * 0.3).turn().to_vec2(0.5)).radius(0.5).color(Color::rgb(1., 0.8, 0.1));
 }
 
 #[hexga_engine::main]
@@ -37,13 +37,13 @@ async fn main() {
         radius = (radius + Input.mouse_wheel().y * 0.25 * 2.).clamp(2., 40.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         let rect = focused.expected;
         // A checkerboard: the glow is transparent.
         for x in 0..16 {
             for y in 0..9 {
                 let color = if (x + y) % 2 == 0 { Color::rgb(0.03, 0.04, 0.08) } else { Color::rgb(0.06, 0.08, 0.15) };
-                rect2(x as float, y as float, 1., 1.).with(color).draw();
+                Draw.quad().rect(rect2(x as float, y as float, 1., 1.)).color(color);
             }
         }
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
@@ -55,7 +55,7 @@ async fn main() {
             false => Glow { color, radius, softness, strength: 1.5 },
         };
         Draw.set_effects(glow);
-        rect.with_texture(Texture::from(&sprites)).draw();
+        Draw.quad().rect(rect).texture(Texture::from(&sprites));
         CurrentWindow.set_title(format!("Glow: softness {softness:.2} (0: outline, 1: glow), radius {radius} | mouse x: softness, scroll: radius, Space: without"));
     }
 }

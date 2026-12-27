@@ -20,7 +20,7 @@ use hexga_engine::prelude::*;
 /// Doesn't know how its colors are changed.
 fn shapes(x: float) {
     for (i, color) in [Color::RED, Color::GREEN, Color::BLUE, Color::GRAY].into_iter().enumerate() {
-        DrawCircle::new(vec2(x, 1.5 + 2. * i as float), 0.8).with_color(color).draw();
+        Draw.circle().center(vec2(x, 1.5 + 2. * i as float)).radius(0.8).color(color);
     }
 }
 
@@ -39,7 +39,7 @@ async fn main() {
         {
             let _light = Draw.scope_blend_mode(BlendMode::ADDITIVE);
             for x in [5., 8., 11.] {
-                DrawCircle::new(vec2(x, 4.5), 2.5).with_color(Color::rgba(0.2, 0.2, 0.3, 1.)).draw();
+                Draw.circle().center(vec2(x, 4.5)).radius(2.5).color(Color::rgba(0.2, 0.2, 0.3, 1.));
             }
         }
 

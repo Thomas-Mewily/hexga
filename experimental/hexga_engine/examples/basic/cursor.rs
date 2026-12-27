@@ -111,13 +111,13 @@ async fn main() {
             } else {
                 Color::rgb(0.2, 0.2, 0.2)
             };
-            Rect2::new(bottom_left + margin, cell_size - margin * 2.0).with(color).draw();
+            Draw.quad().pos(bottom_left + margin).size(cell_size - margin * 2.0).color(color);
 
             // Its image, centered, at the size of the cursors (in pixels, like the system draws them)
             if let Some(sprite) = &sprites[i] {
                 let size = sprite.size().to_float() * CurrentCursor.scale() * 2.0 / window.max(Vec2::ONE);
                 let center = bottom_left + cell_size / 2.0;
-                Rect2::new(center - size / 2.0, size).with_texture(sprite).draw();
+                Draw.quad().pos(center - size / 2.0).size(size).texture(sprite);
             }
         }
 
@@ -125,11 +125,11 @@ async fn main() {
         if let Some(start) = scroll_start {
             let center = vec2(start.x / window.x.max(1.0) * 2.0 - 1.0, 1.0 - start.y / window.y.max(1.0) * 2.0);
             let radius = vec2(10.0 / window.x.max(1.0), 10.0 / window.y.max(1.0));
-            Draw.ellipse(center, radius);
+            Draw.ellipse().center(center).radius(radius);
         }
 
         // Under the mouse: on the tip of the cursor drawn by the engine, a frame behind the one of the system.
         //let _red = Draw.scope_color(Color::RED);
-        //Draw.ellipse(Input.mouse_pos_world(), vec2(16.0 / window.x.max(1.0), 16.0 / window.y.max(1.0)));
+        //Draw.ellipse().center(Input.mouse_pos_world()).radius(vec2(16.0 / window.x.max(1.0), 16.0 / window.y.max(1.0)));
     }
 }

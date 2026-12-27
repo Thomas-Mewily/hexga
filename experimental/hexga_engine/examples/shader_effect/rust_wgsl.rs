@@ -19,7 +19,7 @@ async fn main() {
     loop {
         AppLoop.next_frame().await;
         Draw.with_shader(shader.clone_handle(), [GVec4::ZERO; MAX_SHADER_PARAMS], |pen| {
-            pen.quad(Rect2::NDC);
+            pen.quad().rect(Rect2::NDC);
         });
     }
 }

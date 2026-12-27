@@ -27,26 +27,26 @@ async fn main() {
 
         for (column, (align, name)) in [(-1., "inside (-1)"), (0., "centered (0)"), (1., "outside (1)")].into_iter().enumerate() {
             let x = WORLD.pos.x + WORLD.size.x * (column as float + 0.5) / 3.;
-            DrawText::new(name, vec2(x - 0.2, 0.88), 0.06).with_color(Color::GRAY).draw();
+            Draw.text(name).pos(vec2(x - 0.2, 0.88)).size(0.06).color(Color::GRAY);
 
             let rect = Rect2::new_centered(vec2(x, 0.5), vec2(0.6, 0.35));
-            rect.with_color(fill).draw();
-            DrawOutline::new(rect).with_thickness(thickness).with_align(align).with_color(Color::rgba(1., 0.8, 0.2, 0.8)).draw();
+            Draw.quad().rect(rect).color(fill);
+            Draw.outline(rect).thickness(thickness).align(align).color(Color::rgba(1., 0.8, 0.2, 0.8));
 
             let circle = Circle::new(vec2(x - 0.2, -0.1), 0.18);
-            circle.with_color(fill).draw();
-            DrawOutline::new(circle).with_thickness(thickness).with_align(align).with_color(Color::rgba(0.3, 1., 0.5, 0.8)).draw();
+            Draw.shape(circle).color(fill);
+            Draw.outline(circle).thickness(thickness).align(align).color(Color::rgba(0.3, 1., 0.5, 0.8));
 
             let ellipse = Ellipse::new(vec2(x + 0.25, -0.1), vec2(0.12, 0.22));
-            ellipse.with_color(fill).draw();
-            DrawOutline::new(ellipse).with_thickness(thickness).with_align(align).with_color(Color::rgba(0.3, 0.8, 1., 0.8)).draw();
+            Draw.shape(ellipse).color(fill);
+            Draw.outline(ellipse).thickness(thickness).align(align).color(Color::rgba(0.3, 0.8, 1., 0.8));
 
             // A closed trajectory: its normal is outside, like the ones of the shapes. Its line in white.
             Draw.push_mul(Mat4::from_translation(vec4(x, -0.65, 0., 0.)));
-            DrawOutline::new(Curve::new(&blob)).with_thickness(thickness).with_align(align).with_color(Color::rgba(1., 0.4, 0.8, 0.8)).draw();
-            DrawOutline::new(Curve::new(&blob)).with_thickness(0.004).with_color(Color::WHITE).draw();
+            Draw.outline(Curve::new(&blob)).thickness(thickness).align(align).color(Color::rgba(1., 0.4, 0.8, 0.8));
+            Draw.outline(Curve::new(&blob)).thickness(0.004).color(Color::WHITE);
             Draw.pop_matrix();
         }
-        DrawText::new("move the mouse up and down: the thickness", vec2(WORLD.pos.x + 0.08, -0.93), 0.04).with_color(Color::GRAY).draw();
+        Draw.text("move the mouse up and down: the thickness").pos(vec2(WORLD.pos.x + 0.08, -0.93)).size(0.04).color(Color::GRAY);
     }
 }

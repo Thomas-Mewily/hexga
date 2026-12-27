@@ -80,7 +80,7 @@ impl<D: UiDrawer> Drawable<D> for UiProgressBar {
                     theme.progress_bar(ui, style, &look, rect, 0.);
                     let width = rect.size.x * 0.3;
                     let at = ((time * 0.8).sin() * 0.5 + 0.5) * (rect.size.x - width);
-                    DrawWith::new(style.color.accent.faded(look.fade(style.fade_in)), Rect2::new(vec2(rect.pos.x + at, rect.pos.y), vec2(width, rect.size.y))).draw_in(ui);
+                    ui.quad().pos(vec2(rect.pos.x + at, rect.pos.y)).size(vec2(width, rect.size.y)).color(style.color.accent.faded(look.fade(style.fade_in)));
                 }
                 (shape, value) => {
                     let radius = Vec2::splat(rect.size.x.min(rect.size.y) / 2.);
@@ -95,7 +95,7 @@ impl<D: UiDrawer> Drawable<D> for UiProgressBar {
                     if self.shade {
                         // The part left, shaded: a disc around the whole rect, cut by it (the corners of an icon too).
                         let cover = Vec2::splat(rect.size.length() / 2.);
-                        DrawWith::new(style.color.background.faded(0.65), DrawArc::new(rect.center(), cover, end, top + turn * tau).with_inner(inner)).draw_in(ui);
+                        ui.arc().center(rect.center()).radius(cover).angles(end, top + turn * tau).color(style.color.background.faded(0.65)).inner(inner);
                     } else {
                         theme.progress_ring(ui, style, &look, rect.center(), radius, inner, start, end);
                     }

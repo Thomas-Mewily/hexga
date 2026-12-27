@@ -42,7 +42,7 @@ async fn main() {
             abilities[1].used = time;
             first = false;
         }
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
 
         // The arena, the health, the abilities.
@@ -65,8 +65,9 @@ async fn main() {
                 clip.ui_fill(&arena.rect, Color::rgba(0.08, 0.11, 0.09, 1.));
                 let radius = arena.rect.size.y * 0.04;
                 clip.ui_paint(|_, ui, style| {
-                    DrawWith::new(style.color.accent, DrawEllipse::new(at, Vec2::splat(radius))).draw_in(ui);
-                    DrawOutline::new(arena.rect).with_thickness(ui.ui_world(&style.line)).with_align(-1.).with_color(style.color.text_dim).draw_in(ui);
+                    ui.ellipse().center(at).radius(Vec2::splat(radius)).color(style.color.accent);
+                    let line = ui.ui_world(&style.line);
+                    ui.outline(arena.rect).thickness(line).align(-1.).color(style.color.text_dim);
                 });
                 // Above the player.
                 let bar = Rect2::new(vec2(at.x - radius * 1.5, if y_up { at.y + radius * 1.4 } else { at.y - radius * 1.8 }), vec2(radius * 3., radius * 0.4));

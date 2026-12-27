@@ -117,7 +117,7 @@ stack_extension! {
     /// ```ignore
     /// {
     ///     let _effect = Draw.scope_shader(Vignette { strength: 0.8, ..___() });
-    ///     rect.with_texture(Texture::from(&scene)).draw();
+    ///     Draw.quad().rect(rect).texture(Texture::from(&scene));
     /// } // The previous shader is back.
     /// ```
     pub stack(ShaderState) {
@@ -142,7 +142,7 @@ pub trait SetOptionalShader {
     ///
     /// ```ignore
     /// Draw.set_effects(Vignette { strength: 0.8, ..___() });
-    /// rect.with(Texture::from(&scene)).draw();
+    /// Draw.quad().rect(rect).with(Texture::from(&scene));
     /// ```
     fn set_effects(&mut self, effects: impl Into<ShaderState>) -> &mut Self {
         let state = effects.into();

@@ -9,6 +9,7 @@
 //! - Below, the same pipe with one deformed quad for each part (`exactly(0)` cut): straight parts, the joins on the curve.
 //!
 //! Run with `cargo run -p hexga_trajectory --example pipe`
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
@@ -62,15 +63,15 @@ async fn main() {
                     (&parts[1], end + long * (i as float - 0.5), long)
                 };
                 let part = DrawAlong::new(trajectory, middle, vec2(long, THICKNESS)).with_splits(splits);
-                part.with_texture(region).with(Sampler::NEAREST).draw();
+                Draw.shape(part.with_texture(region)).with(Sampler::NEAREST);
                 if triangles {
-                    DrawWireframe::new(part).with_triangles(true).draw();
+                    Draw.wireframe(part).triangles(true);
                 }
             }
-            DrawOutline::new(Curve::new(trajectory)).with_thickness(0.004).with_color(Color::rgba(1., 1., 1., 0.4)).draw();
+            Draw.outline(Curve::new(trajectory)).thickness(0.004).color(Color::rgba(1., 1., 1., 0.4));
         }
         for (i, p) in curve.points().iter().enumerate() {
-            DrawCircle::new(p.pos, 0.025).with_color(if dragged == Some(i) { Color::YELLOW } else { Color::WHITE }).draw();
+            Draw.circle().center(p.pos).radius(0.025).color(if dragged == Some(i) { Color::YELLOW } else { Color::WHITE });
         }
         // On the right, at the top.
         {
@@ -80,6 +81,6 @@ async fn main() {
             options.ui_checkbox(&mut triangles, "Triangles");
             options.ui_checkbox(&mut even, "Even spacing");
         }
-        DrawText::new("drag the white points", vec2(WORLD.pos.x + 0.08, 0.9), 0.045).with_color(Color::GRAY).draw();
+        Draw.text("drag the white points").pos(vec2(WORLD.pos.x + 0.08, 0.9)).size(0.045).color(Color::GRAY);
     }
 }

@@ -11,6 +11,7 @@
 //!   how strongly.
 //!
 //! Run with `cargo run -p hexga_trajectory --example pipe_custom`
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
@@ -111,23 +112,23 @@ async fn main() {
 
         // The image has 3 square parts.
         let along = DrawAlong::whole(&path, thickness);
-        along.with_texture_every(thickness * 3. * stretch, &pipe).with(Sampler::NEAREST.with_address(SamplerAddress::Repeat)).draw();
+        Draw.shape(along).texture_every(thickness * 3. * stretch, &pipe).with(Sampler::NEAREST.with_address(SamplerAddress::Repeat));
         if triangles {
-            DrawWireframe::new(along).with_triangles(true).draw();
+            Draw.wireframe(along).triangles(true);
         }
         if line {
-            DrawOutline::new(&path).with_thickness(0.005).with_color(Color::rgba(1., 1., 1., 0.6)).draw();
+            Draw.outline(&path).thickness(0.005).color(Color::rgba(1., 1., 1., 0.6));
         }
         for (i, point) in path.points().iter().enumerate() {
             if let Some(tangent) = point.tangent {
                 let tip = point.pos + tangent * ARROW;
-                DrawLine::new(point.pos, tip).with_thickness(0.008).with_color(Color::rgb(0.4, 1., 0.6)).draw();
-                DrawCircle::new(tip, 0.02).with_color(Color::rgb(0.4, 1., 0.6)).draw();
+                Draw.line().from(point.pos).to(tip).thickness(0.008).color(Color::rgb(0.4, 1., 0.6));
+                Draw.circle().center(tip).radius(0.02).color(Color::rgb(0.4, 1., 0.6));
             }
             let own = point.corner.is_some() || point.interpolation.is_some();
-            DrawCircle::new(point.pos, 0.024).with_color(if own { Color::rgb(1., 0.7, 0.3) } else { Color::WHITE }).draw();
+            Draw.circle().center(point.pos).radius(0.024).color(if own { Color::rgb(1., 0.7, 0.3) } else { Color::WHITE });
             if i == selected {
-                DrawOutline::new(Circle::new(point.pos, 0.04)).with_thickness(0.008).with_color(Color::YELLOW).draw();
+                Draw.outline(Circle::new(point.pos, 0.04)).thickness(0.008).color(Color::YELLOW);
             }
         }
 

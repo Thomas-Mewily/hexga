@@ -36,16 +36,16 @@ async fn main() {
         for (font, y, color) in [(&sdf, 0.35, Color::CYAN), (&raster, -0.35, Color::YELLOW)] {
             let width = font.measure_text(text.chars(), size).size.x;
             let metrics = font.font_metrics(size);
-            DrawText::new(text, vec2(-width / 2., y + (metrics.descent - metrics.ascent) / 2.), size).with_font(font.clone_handle()).with_color(color).draw();
+            Draw.text(text).pos(vec2(-width / 2., y + (metrics.descent - metrics.ascent) / 2.)).size(size).font(font.clone_handle()).color(color);
         }
 
         // Turned around the middle of the window.
         let local: Mat4 = Mat4::from_rotation_z((time * 0.1).turn()) * Mat4::from_scale(vec4(1. + 0.5 * (time * 0.7).sin(), 1. + 0.5 * (time * 0.7).sin(), 1., 1.));
         Draw.push_mul(local);
         let width = sdf.measure_text("Turning".chars(), 0.1).size.x;
-        DrawText::new("Turning", vec2(-width / 2., -0.03), 0.1).with_font(sdf.clone_handle()).with_color(Color::MAGENTA).draw();
+        Draw.text("Turning").pos(vec2(-width / 2., -0.03)).size(0.1).font(sdf.clone_handle()).color(Color::MAGENTA);
         Draw.pop_matrix();
 
-        DrawText::new(format!("size: {size:.3}  (move the mouse left and right)\nabove: signed distance field, below: rasterized"), vec2(WORLD.pos.x + 0.08, -0.85), 0.05).with_color(Color::GRAY).draw();
+        Draw.text(format!("size: {size:.3}  (move the mouse left and right)\nabove: signed distance field, below: rasterized")).pos(vec2(WORLD.pos.x + 0.08, -0.85)).size(0.05).color(Color::GRAY);
     }
 }

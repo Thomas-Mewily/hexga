@@ -148,19 +148,19 @@ impl<D: UiDrawer> Drawable<D> for UiTutoMouse<'_> {
                 let mut shape = [Vec2::ZERO; 19];
                 shape[..16].copy_from_slice(&arc::<16>(vec2(0.5 - gap, 0.5), vec2(0.5 - gap, 0.5), 0.5, 0.75));
                 shape[16..].copy_from_slice(&[vec2(0.5 - gap, split), vec2(0., split), vec2(0., 0.5)]);
-                ui.fill_polygon(&shape.map(|p| frame.at(p)), part_color(style, &looks[0], base));
-                ui.fill_polygon(&shape.map(|p| frame.at(vec2(1. - p.x, p.y))), part_color(style, &looks[3], base));
+                ui.polygon(&shape.map(|p| frame.at(p))).color(part_color(style, &looks[0], base));
+                ui.polygon(&shape.map(|p| frame.at(vec2(1. - p.x, p.y)))).color(part_color(style, &looks[3], base));
                 let mut shape = [Vec2::ZERO; 34];
                 shape[..2].copy_from_slice(&[vec2(0., split + gap * 2.), vec2(1., split + gap * 2.)]);
                 shape[2..18].copy_from_slice(&arc::<16>(vec2(0.5, 1.1), Vec2::splat(0.5), 0., 0.25));
                 shape[18..].copy_from_slice(&arc::<16>(vec2(0.5, 1.1), Vec2::splat(0.5), 0.25, 0.5));
-                ui.fill_polygon(&shape.map(|p| frame.at(p)), base);
+                ui.polygon(&shape.map(|p| frame.at(p))).color(base);
             });
             clip.ui_paint(|_, ui, style| {
                 // On the body: the wheel, and the buttons on the side.
                 for i in [1, 2, 4] {
                     let (_, center, radius, _) = parts[i];
-                    DrawWith::new(part_color(style, &looks[i], style.color.background), RoundedRect::pill(frame.shape(center, radius))).draw_in(ui);
+                    ui.rounded_rect().rect(frame.shape(center, radius)).pill().color(part_color(style, &looks[i], style.color.background));
                 }
             });
             frame.labels(&mut *clip, &look, parts.map(|(part, center, _, line)| TutoAnchor { from: center, line, label: &part.label }));

@@ -241,7 +241,7 @@ async fn main() {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_color(BACKGROUND).draw();
+        Draw.quad().rect(ui.ui_root()).color(BACKGROUND);
         if let Some(page) = dictionary.history.ui_navigate(ui, &dictionary.page) {
             dictionary.go(page);
         }

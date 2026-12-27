@@ -2,16 +2,14 @@
 //!
 //! ```ignore
 //! Draw.set_color(Color::RED).set_thickness(0.1);
-//! Segment2::new(vec2(0., 0.), vec2(1., 1.)).draw();
-//! DrawOutline::new(rect2(0., 0., 4., 2.)).with_color(Color::BLUE).draw();
+//! Draw.line().from(vec2(0., 0.)).to(vec2(1., 1.));
+//! Draw.outline(rect2(0., 0., 4., 2.)).color(Color::BLUE);
 //! ```
 
 use super::*;
 
-/// Draws polygons with any [`Drawer`]: `Draw.fill_polygon(&points, Color::RED)`.
-///
-/// The points can be of any number: they are converted to the one of the vertices ([`Gfloat`]).
-pub trait DrawPolygonExt: Drawer + Sized {
+/// The geometry shared by the shapes, in a color already mixed ([`GetDrawColor::mixed_color`]).
+pub(crate) trait PolygonGeometry: Drawer + Sized {
     /// A polygon, convex or not, whatever its winding. [`DrawPolygon`] is the same for any shape, with textures.
     fn fill_polygon<T>(&mut self, points: &[Vector2<T>], color: Color)
     where
@@ -25,33 +23,6 @@ pub trait DrawPolygonExt: Drawer + Sized {
         let color = color.cast_into();
         let vertices = points.iter().map(|pos| Vertex::new().with_position(pos.with_z(0.)).with_color(color));
         self.extend_indexed_with_textures([None; MAX_TEXTURES], vertices, polygon_indices(&points));
-    }
-
-    /// The outline of a closed polygon, centered on its edges, with sharp corners.
-    fn stroke_polygon<T>(&mut self, points: &[Vector2<T>], thickness: float, color: Color)
-    where
-        T: Number,
-        Gfloat: CastFrom<T>,
-    {
-        // A repeated point has no direction.
-        let mut corners: Vec<GVec2> = Vec::with_capacity(points.len());
-        for &point in points {
-            let point = point.cast_into();
-            if corners.last() != Some(&point) {
-                corners.push(point);
-            }
-        }
-        while corners.len() > 1 && corners.first() == corners.last() {
-            corners.pop();
-        }
-        let nb = corners.len();
-        if nb < 3 {
-            if let [from, to] = corners[..] {
-                DrawWith::new((color, LineThickness(thickness)), DrawLine::new(from, to)).draw_in(self);
-            }
-            return;
-        }
-        self.stroke_path::<Gfloat>(&corners, true, thickness, 0., color);
     }
 
     /// A line along `points`, `thickness` wide, with sharp corners: closed (the last point goes back to the first one) or not.
@@ -118,7 +89,7 @@ pub trait DrawPolygonExt: Drawer + Sized {
         self.extend_indexed_with_textures([None; MAX_TEXTURES], vertices, indices);
     }
 }
-impl<D: Drawer> DrawPolygonExt for D {}
+impl<D: Drawer> PolygonGeometry for D {}
 
 /// What is visible of a line without end.
 pub(crate) trait VisibleLineExt: Drawer {
@@ -468,9 +439,9 @@ impl_outline_infinite_line!(Line, Ray);
 ///
 /// ```ignore
 /// // Outside of the circle, 0.05 wide.
-/// DrawOutline::new(Circle2::new(vec2(0., 0.), 1.)).with_thickness(0.05).with_align(1.).draw();
+/// Draw.outline(Circle2::new(vec2(0., 0.), 1.)).thickness(0.05).align(1.);
 /// // A thick segment: its radius is half of the line.
-/// DrawOutline::from_tickness(Tickness::new(Segment2::new(a, b), 0.02)).draw();
+/// Draw.shape(DrawOutline::from_tickness(Tickness::new(Segment2::new(a, b), 0.02)));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawOutline<S: Outline> {
@@ -527,24 +498,93 @@ where
 /// In another color: `DrawTriangle::new(a, b, c).with_color(Color::RED)`, see [`DrawWith`].
 pub type DrawTriangle<F = float, const N: usize = 2> = Triangle<Vector<F, N>>;
 
-/// Draws a [`DrawTriangle`] with any [`Drawer`]: `Draw.fill_triangle(DrawTriangle::new(...))`.
+/// Draws a [`DrawTriangle`] with any [`Drawer`]: `Draw.triangle().points([a, b, c])`.
 pub trait DrawTriangleExt: Drawer + Sized {
-    fn fill_triangle<F, const N: usize>(&mut self, triangle: DrawTriangle<F, N>)
-    where
-        DrawTriangle<F, N>: Drawable<Self>,
-    {
-        triangle.draw_in(self);
+    /// A filled triangle, on `(0, 0)`, `(1, 0)` and `(0, 1)` by default.
+    #[inline]
+    fn triangle(&mut self) -> Drawing<'_, Self, DrawTriangle> {
+        self.shape(DrawTriangle::new(Vec2::ZERO, vec2(1., 0.), vec2(0., 1.)))
     }
 }
-impl<R: Drawer> DrawTriangleExt for R {}
+impl<D: Drawer> DrawTriangleExt for D {}
+drawing_properties! {
+    impl[] DrawTriangle<> {
+        /// In any order.
+        points([Vec2; 3]), map_points, get_points: [Vec2; 3] = |shape| shape.points;
+    }
+}
 
-/// Draws a [`DrawOutline`] with any [`Drawer`]: `Draw.outline(DrawOutline::new(...))`.
+/// Draws a [`DrawOutline`] with any [`Drawer`]: `Draw.outline(rect).thickness(0.1)`.
 pub trait DrawOutlineExt: Drawer + Sized {
-    fn outline<S: Outline>(&mut self, outline: DrawOutline<S>)
+    /// The edges of `shape`: a rectangle, a [`Circle`], some points, a trajectory... With the current color and thickness.
+    #[inline]
+    fn outline<S: Outline>(&mut self, shape: S) -> Drawing<'_, Self, DrawOutline<S>>
     where
         float: CastFrom<S::Precision>,
     {
-        outline.draw_in(self);
+        self.shape(DrawOutline::new(shape))
     }
 }
-impl<R: Drawer> DrawOutlineExt for R {}
+impl<D: Drawer> DrawOutlineExt for D {}
+drawing_properties! {
+    impl[S: Outline] DrawOutline<S> {
+        /// `0` centered on the edges, `1` outside, `-1` inside: see [`DrawOutline::align`].
+        align(float), map_align, get_align: float = |shape| shape.align;
+        /// How its curves are cut in segments: a number, or [`SegmentPrecision::AUTO`].
+        segments(impl Into<SegmentPrecision>), map_segments, get_segments: SegmentPrecision = |shape| shape.segments;
+    }
+}
+
+/// A line along some points, with sharp corners, with the current color and thickness: open, or closed ([`Self::with_closed`]).
+///
+/// A [`DrawOutline`] is the same for a shape.
+///
+/// ```ignore
+/// Draw.path([vec2(0., 0.), vec2(1., 0.), vec2(1., 1.)]).thickness(0.02);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawPath<P> {
+    pub points: P,
+    /// The last point is linked to the first one.
+    pub closed: bool,
+    /// Where the line is across the points: `0` centered on them, `1` outside a closed line (whatever its winding) and on the side of
+    /// the normal of an open one (its left side: above a line going right), `-1` on the other side, between them a mix.
+    pub align: float,
+}
+impl<P> DrawPath<P> {
+    /// Open, centered on the points.
+    pub const fn new(points: P) -> Self {
+        Self { points, closed: false, align: 0. }
+    }
+    pub fn with_closed(self, closed: bool) -> Self {
+        Self { closed, ..self }
+    }
+    /// `0` centered on the points, `1` outside, `-1` inside: see [`Self::align`].
+    pub fn with_align(self, align: float) -> Self {
+        Self { align, ..self }
+    }
+}
+impl<D: Drawer, P: AsRef<[Vec2]>> Drawable<D> for DrawPath<P> {
+    type Output = ();
+    fn draw_in(&self, drawer: &mut D) {
+        let (thickness, color) = (drawer.thickness(), drawer.mixed_color());
+        drawer.stroke_path(self.points.as_ref(), self.closed, thickness, self.align, color);
+    }
+}
+/// Draws a [`DrawPath`] with any [`Drawer`]: `Draw.path(&points).thickness(0.1)`.
+pub trait DrawPathExt: Drawer + Sized {
+    /// A line along `points` (an array, a slice, a `Vec`...), with the current color and thickness.
+    #[inline]
+    fn path<P: AsRef<[Vec2]>>(&mut self, points: P) -> Drawing<'_, Self, DrawPath<P>> {
+        self.shape(DrawPath::new(points))
+    }
+}
+impl<D: Drawer> DrawPathExt for D {}
+drawing_properties! {
+    impl[P: AsRef<[Vec2]>] DrawPath<P> {
+        /// The last point is linked to the first one.
+        closed(bool), map_closed, get_closed: bool = |shape| shape.closed;
+        /// `0` centered on the points, `1` outside, `-1` inside: see [`DrawPath::align`].
+        align(float), map_align, get_align: float = |shape| shape.align;
+    }
+}

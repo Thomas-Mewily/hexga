@@ -82,17 +82,17 @@ impl GesturePage {
         Draw.push_mul(self.map.matrix());
         for (x, y) in (-8..8).flat_map(|x| (-8..8).map(move |y| (x, y))) {
             let color = if (x + y) % 2 == 0 { Color::rgb(0.05, 0.09, 0.14) } else { Color::rgb(0.08, 0.14, 0.2) };
-            rect2(x as float * 0.5, y as float * 0.5, 0.5, 0.5).with_color(color).draw();
+            Draw.quad().rect(rect2(x as float * 0.5, y as float * 0.5, 0.5, 0.5)).color(color);
         }
         for (i, card) in self.cards.iter().enumerate() {
             let is_held = self.held == Some(Held::Card) && i + 1 == self.cards.len();
             Draw.push_mul(card.placed.matrix());
-            RoundedRect::new(Card::RECT, 0.06).with_color(card.color).draw();
+            Draw.rounded_rect().rect(Card::RECT).radius(0.06).color(card.color);
             if is_held {
-                DrawOutline::new(RoundedRect::new(Card::RECT, 0.06)).with_thickness(0.02).with_color(Color::WHITE).draw();
+                Draw.outline(RoundedRect::new(Card::RECT, 0.06)).thickness(0.02).color(Color::WHITE);
             }
-            DrawText::new(card.name, vec2(-0.25, 0.02), 0.13).with_color(Color::WHITE).draw();
-            DrawText::new(format!("x{:.2}  {:.0} deg", card.placed.zoom, card.placed.angle.degree()), vec2(-0.25, -0.13), 0.07).with_color(Color::WHITE).draw();
+            Draw.text(card.name).pos(vec2(-0.25, 0.02)).size(0.13).color(Color::WHITE);
+            Draw.text(format!("x{:.2}  {:.0} deg", card.placed.zoom, card.placed.angle.degree())).pos(vec2(-0.25, -0.13)).size(0.07).color(Color::WHITE);
             Draw.pop_matrix();
         }
         Draw.pop_matrix();
@@ -101,20 +101,20 @@ impl GesturePage {
         let gestures = Input.gestures();
         for (_, touch) in Input.touchs().down() {
             if touch.touch_origin == TouchOrigin::Finger {
-                DrawCircle::new(touch.pos_world(), 0.12).with_color(Color::WHITE.with_a(0.35)).draw();
+                Draw.circle().center(touch.pos_world()).radius(0.12).color(Color::WHITE.with_a(0.35));
             }
         }
         if gestures.is_active() {
-            DrawCircle::new(gestures.pos_world(), 0.025).with_color(Color::YELLOW).draw();
+            Draw.circle().center(gestures.pos_world()).radius(0.025).color(Color::YELLOW);
         }
 
         // What the fingers do now, at the top.
         let (left, bottom, top) = (focus.got.pos.x + 0.05, focus.got.pos.y, focus.got.pos.y + focus.got.size.y);
         for (i, (name, active)) in [("scroll", gestures.is_scrolling), ("zoom", gestures.is_zooming), ("rotate", gestures.is_rotating)].into_iter().enumerate() {
-            DrawText::new(name, vec2(left + 0.45 * i as float, top - 0.14), 0.11).with_color(if active { Color::YELLOW } else { Color::GRAY }).draw();
+            Draw.text(name).pos(vec2(left + 0.45 * i as float, top - 0.14)).size(0.11).color(if active { Color::YELLOW } else { Color::GRAY });
         }
-        DrawText::new("1 finger: drag. 2 fingers: zoom and rotate.", vec2(left, bottom + 0.15), 0.075).with_color(Color::GRAY).draw();
-        DrawText::new("On a card, or on the map.", vec2(left, bottom + 0.06), 0.075).with_color(Color::GRAY).draw();
+        Draw.text("1 finger: drag. 2 fingers: zoom and rotate.").pos(vec2(left, bottom + 0.15)).size(0.075).color(Color::GRAY);
+        Draw.text("On a card, or on the map.").pos(vec2(left, bottom + 0.06)).size(0.075).color(Color::GRAY);
     }
 
     fn handle_fingers(&mut self, area: Rect2) {

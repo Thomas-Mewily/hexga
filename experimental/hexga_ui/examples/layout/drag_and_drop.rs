@@ -18,7 +18,7 @@ async fn main() {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         // What is dragged, and where it would go: known before the columns are drawn.
         let dragged = ui.ui_dragged();
         let mut page = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
@@ -74,7 +74,10 @@ async fn main() {
                 column.ui_drag_placeholder();
             }
             if dragged.is_some_and(|drag| drag.is_over_zone(lane as u64)) {
-                column.ui_paint(|_, ui, style| DrawOutline::new(rect).with_thickness(ui.ui_world(&style.line) * 2.).with_align(-1.).with_color(style.color.accent).draw_in(ui));
+                column.ui_paint(|_, ui, style| {
+                    let line = ui.ui_world(&style.line);
+                    ui.outline(rect).thickness(line * 2.).align(-1.).color(style.color.accent);
+                });
             }
         }
         drop(columns);

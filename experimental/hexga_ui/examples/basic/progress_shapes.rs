@@ -15,7 +15,7 @@ async fn main() {
         let ui = &mut Draw;
         // From 0 to 1, again and again.
         let value = (ui.ui_time() * 0.2).fract();
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         panel.ui_title("Shapes");
         let side = UiVec::new(m(0.16), m(0.16));

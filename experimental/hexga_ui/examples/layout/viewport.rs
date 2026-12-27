@@ -23,7 +23,7 @@ async fn main() {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         // 12 cells in the height of the screen.
         let unit = ui.ui_root().size.y;
         let camera = camera.get_or_insert(UiCamera::new().with_zoom(unit / 12.).with_rotation(Angle::ZERO));

@@ -736,8 +736,8 @@ fn lightbox_over(ui: &mut Draw, s: &mut State, _: Rect2, open: &mut bool) {
     // The size of the image, in its pixels.
     let size = vec2(640., 400.);
     s.lightbox.show(ui, size, |_, rect| {
-        rect.with(Color::rgb(0.2, 0.45, 0.7)).draw();
-        DrawCircle::new(rect.center(), rect.size.y * 0.3).with_color(Color::rgb(1., 0.8, 0.3)).draw();
+        Draw.quad().rect(rect).color(Color::rgb(0.2, 0.45, 0.7));
+        Draw.circle().center(rect.center()).radius(rect.size.y * 0.3).color(Color::rgb(1., 0.8, 0.3));
     });
     *open = s.lightbox.open;
 }

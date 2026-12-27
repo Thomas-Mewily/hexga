@@ -43,7 +43,7 @@ async fn main() {
         let time = ui.ui_time();
         // Pressed half of the time, to show it.
         let pressed = (time * 1.5).fract() < 0.5;
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         panel.ui_title("Devices");
         let buttons: &[GamepadButton] = if pressed { &[GamepadButton::South, GamepadButton::RightTrigger] } else { &[] };

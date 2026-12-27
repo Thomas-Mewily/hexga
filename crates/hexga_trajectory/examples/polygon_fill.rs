@@ -4,6 +4,7 @@
 //! - "Triangles" shows how they are cut. The slider changes their corners.
 //!
 //! Run with `cargo run -p hexga_trajectory --example polygon_fill`
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
@@ -39,19 +40,19 @@ async fn main() {
         ];
         for (polygon, color) in &polygons {
             let fill = DrawPolygon::new(polygon);
-            fill.with_color(*color).draw();
+            Draw.shape(fill).color(*color);
             if triangles {
-                DrawWireframe::new(fill).with_triangles(true).draw();
+                Draw.wireframe(fill).triangles(true);
             }
         }
         // Without a trajectory: only its points, or any shape with an outline.
         let points = hook.map(|pos| pos * vec2(-1., 1.) + at(2, 1));
         let circle = Circle::new(at(3, 1), 0.33);
-        DrawPolygon::new(&points).with_color(Color::rgb(0.95, 0.55, 0.3)).draw();
-        DrawPolygon::new(circle).with_color(Color::rgb(0.6, 0.65, 0.75)).draw();
+        Draw.polygon(&points).color(Color::rgb(0.95, 0.55, 0.3));
+        Draw.polygon(circle).color(Color::rgb(0.6, 0.65, 0.75));
         if triangles {
-            DrawWireframe::new(DrawPolygon::new(&points)).with_triangles(true).draw();
-            DrawWireframe::new(DrawPolygon::new(circle)).with_triangles(true).draw();
+            Draw.wireframe(DrawPolygon::new(&points)).triangles(true);
+            Draw.wireframe(DrawPolygon::new(circle)).triangles(true);
         }
 
         let ui = &mut Draw;

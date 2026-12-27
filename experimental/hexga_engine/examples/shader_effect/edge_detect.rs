@@ -13,18 +13,18 @@ fn draw_scene(ferris: &Texture, guard: &Texture, time: float) {
     let _focus = Draw.focus(world);
     for i in 0..16 {
         let t = i as float / 15.;
-        rect2(0., i as float * 9. / 16., 16., 9. / 16. + 0.01).with(Color::rgb(0.25, 0.3, 0.35).lerp(Color::rgb(0.3, 0.35, 0.45), t)).draw();
+        Draw.quad().rect(rect2(0., i as float * 9. / 16., 16., 9. / 16. + 0.01)).color(Color::rgb(0.25, 0.3, 0.35).lerp(Color::rgb(0.3, 0.35, 0.45), t));
     }
     for i in 0..12 {
         let turn = i as float / 12.;
         let pos = vec2(8., 4.5) + (turn + time * 0.05).turn().to_vec2(3.2);
-        DrawCircle::new(pos, 0.6).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
+        Draw.circle().center(pos).radius(0.6).color(hsla(turn, 1., 0.5, 1.).to_rgba());
     }
-    DrawTriangle::new(vec2(1., 1.), vec2(3.5, 1.), vec2(2.25, 3.)).with_color(Color::rgb(0.9, 0.9, 0.2)).draw();
+    Draw.triangle().points([vec2(1., 1.), vec2(3.5, 1.), vec2(2.25, 3.)]).color(Color::rgb(0.9, 0.9, 0.2));
     let size = guard.size().to_float();
-    (Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(8., 4.5), vec2(4. * size.x / size.y, 4.))).texture(guard);
     let size = ferris.size().to_float();
-    (Rect2::new_centered(vec2(13.5, 1.5), vec2(3.5, 3.5 * size.y / size.x))).with_texture(ferris).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(13.5, 1.5), vec2(3.5, 3.5 * size.y / size.x))).texture(ferris);
 }
 
 #[hexga_engine::main]
@@ -53,7 +53,7 @@ async fn main() {
         }
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let threshold = if Input.is_mouse_inside() { 0.02 + mouse.x.clamp(0., 1.) * 0.25 } else { 0.06 };
@@ -64,7 +64,7 @@ async fn main() {
             false => EdgeDetect { color, background, threshold, width: 2., strength: 1. },
         };
         Draw.set_effects(edges);
-        rect.with_texture(Texture::from(&scene)).draw();
+        Draw.quad().rect(rect).texture(Texture::from(&scene));
         CurrentWindow.set_title(format!("Edge detect: {name}, threshold {threshold:.2} | mouse x: threshold, click: style, Space: without"));
     }
 }

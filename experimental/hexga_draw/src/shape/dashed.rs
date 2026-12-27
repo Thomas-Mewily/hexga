@@ -18,7 +18,7 @@ pub enum DashDirection {
 ///
 /// ```ignore
 /// // From the middle to both ends, half a unit each second.
-/// DashedLine::new(Segment2::new(vec2(0., 0.), vec2(4., 0.))).with_center(0.5).moving(DashDirection::Outward, 0.5).draw();
+/// Draw.dashed_line().from(vec2(0., 0.)).to(vec2(4., 0.)).center(0.5).moving(DashDirection::Outward, 0.5);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DashedLine<F: Float = float, const N: usize = 2> {
@@ -145,6 +145,66 @@ where
             let dash = DrawLine::new(from + direction * (center + start), from + direction * (center + end));
             DrawWith::new((color, LineThickness(thickness)), dash).draw_in(drawer);
         }
+    }
+}
+
+/// Draws a [`DashedLine`] with any [`Drawer`]: `Draw.dashed_line().from(a).to(b).dash(0.1, 0.05)`.
+pub trait DrawDashedLineExt: Drawer + Sized {
+    /// A line made of dashes, which can move ([`DashedLine::moving`]), from `(0, 0)` to `(1, 1)` by default.
+    #[inline]
+    fn dashed_line(&mut self) -> Drawing<'_, Self, DashedLine> {
+        self.shape(DashedLine::new(Segment2::SIZED_ONE))
+    }
+}
+impl<D: Drawer> DrawDashedLineExt for D {}
+impl<D: Drawer, T: DrawState<D>> Drawing<'_, D, DashedLine, T> {
+    /// A segment from this point.
+    #[inline]
+    pub fn from(self, from: Vec2) -> Self {
+        self.map_shape(|dashed| DashedLine { line: Segment2::new(from, dashed.line.to_pos()).into(), ..dashed })
+    }
+    /// A segment to this point.
+    #[inline]
+    pub fn to(self, to: Vec2) -> Self {
+        self.map_shape(|dashed| DashedLine { line: Segment2::new(dashed.line.from_pos(), to).into(), ..dashed })
+    }
+    /// The first point of its line.
+    #[inline]
+    pub fn get_from(&self) -> Vec2 {
+        self.get_shape().line.from_pos()
+    }
+    /// The second point of its line.
+    #[inline]
+    pub fn get_to(&self) -> Vec2 {
+        self.get_shape().line.to_pos()
+    }
+    /// The length of a dash, and the length between two dashes.
+    #[inline]
+    pub fn dash(self, dash: float, gap: float) -> Self {
+        self.map_shape(|dashed| dashed.with_dash(dash, gap))
+    }
+    /// The length of a dash, and the length between two dashes.
+    #[inline]
+    pub fn get_dash(&self) -> (float, float) {
+        (self.get_shape().dash, self.get_shape().gap)
+    }
+    /// The direction of the dashes, and how much they move each second.
+    #[inline]
+    pub fn moving(self, direction: DashDirection, speed: float) -> Self {
+        self.map_shape(|dashed| dashed.moving(direction, speed))
+    }
+    /// The dashes at this time: see [`DashedLine::at`].
+    #[inline]
+    pub fn at(self, time: impl Into<Option<Time>>) -> Self {
+        self.map_shape(|dashed| dashed.at(time))
+    }
+}
+drawing_properties! {
+    impl[] DashedLine<> {
+        /// A segment, or a line or a ray: up to the sides of the viewport.
+        line(impl Into<LineRange<float, 2>>), map_line, get_line: LineRange<float, 2> = |shape| shape.line;
+        /// Where the dashes are centered: `0` is `from` and `1` is `to`, see [`DashedLine::center`].
+        center(float), map_center, get_center: float = |shape| shape.center;
     }
 }
 

@@ -28,15 +28,15 @@ fn draw_scene(focused: &FocusedRect, time: float) {
     let (left, below) = (rgb(0.45, 0.2, 0.25), rgb(0.2, 0.4, 0.3));
     let bonus = focused.bonus;
     for (rect, color) in [(bonus.left, left), (bonus.right, rgb(0.5, 0.35, 0.2)), (bonus.down, below), (bonus.up, rgb(0.25, 0.3, 0.5))] {
-        rect.with(color).draw();
+        Draw.quad().rect(rect).color(color);
     }
 
     let rect = focused.expected;
-    rect.with(rgb(0.12, 0.13, 0.18)).draw();
+    Draw.quad().rect(rect).color(rgb(0.12, 0.13, 0.18));
     for y in 0..rect.size.y as i32 {
         for x in (y % 2..rect.size.x as i32).step_by(2) {
             let cell = Rect2::new(rect.pos + vec2(x as float, y as float), Vec2::ONE);
-            cell.with(rgb(0.17, 0.19, 0.26)).draw();
+            Draw.quad().rect(cell).color(rgb(0.17, 0.19, 0.26));
         }
     }
 
@@ -46,15 +46,15 @@ fn draw_scene(focused: &FocusedRect, time: float) {
         let length = size - 2. * radius;
         radius + length - ((time * speed) % (2. * length) - length).abs()
     };
-    DrawCircle::new(rect.pos + vec2(bounce(rect.size.x, 2.), bounce(rect.size.y, 1.3)), radius).with_color(Color::ORANGE).draw();
+    Draw.circle().center(rect.pos + vec2(bounce(rect.size.x, 2.), bounce(rect.size.y, 1.3))).radius(radius).color(Color::ORANGE);
 
     // Longer than the rectangle.
     let hand = (Angle::FULL * (time / 8.)).to_vec2(rect.size.x.max(rect.size.y));
-    DrawLine::new(rect.center(), rect.center() + hand).with_thickness(0.1).with_color(Color::WHITE).draw();
+    Draw.line().from(rect.center()).to(rect.center() + hand).thickness(0.1).color(Color::WHITE);
 
     let mouse = Input.mouse_pos();
     if Input.is_mouse_inside() && focused.viewport.is_inside(mouse) {
-        DrawCircle::new(focused.pixel_to_world(mouse), 0.25).with_color(Color::CYAN).draw();
+        Draw.circle().center(focused.pixel_to_world(mouse)).radius(0.25).color(Color::CYAN);
     }
 }
 
@@ -93,7 +93,7 @@ async fn main() {
         CurrentWindow.set_title(format!("Split screen | aspect: {:?} (space) | quantization: {:?} (c) | margin: {:.1}, {:.1} (wasd)", focus.aspect.aspect, focus.aspect.quantization, focus.center.x, focus.center.y));
 
         // The whole window, with the default camera: from -1 to 1.
-        Rect2::NDC.with_color(Color::BLACK).draw();
+        Draw.quad().rect(Rect2::NDC).color(Color::BLACK);
 
         for (mut viewport, size) in split_screen(Draw.viewport(), nb).into_iter().zip(SIZES) {
             viewport.rect = viewport.rect.expand(-GAP / 2.);
@@ -102,6 +102,6 @@ async fn main() {
             draw_scene(&focused, time);
         }
         // Each focus is over: the camera and the viewport are the ones of the window again.
-        DrawLine::new(vec2(-1., -1.), vec2(1., -1.)).with_thickness(0.01).with_color(Color::WHITE).draw();
+        Draw.line().from(vec2(-1., -1.)).to(vec2(1., -1.)).thickness(0.01).color(Color::WHITE);
     }
 }

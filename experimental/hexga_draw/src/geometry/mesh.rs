@@ -60,12 +60,12 @@ pub trait MeshExtend<const N: usize = 3> {
 
 /// Draws triangles with any [`MeshExtend`].
 pub trait MeshExtendTriangle<const N: usize = 3>: MeshExtend<N> {
-    fn triangle(&mut self, triangle: TriangleVertex<N>) {
+    fn extend_triangle(&mut self, triangle: TriangleVertex<N>) {
         self.extend(triangle.points);
     }
-    fn triangles(&mut self, triangles: impl IntoIterator<Item = TriangleVertex<N>>) {
+    fn extend_triangles(&mut self, triangles: impl IntoIterator<Item = TriangleVertex<N>>) {
         for triangle in triangles.into_iter() {
-            self.triangle(triangle)
+            self.extend_triangle(triangle)
         }
     }
 }

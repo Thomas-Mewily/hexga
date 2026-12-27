@@ -15,7 +15,7 @@ async fn main() {
         let ui = &mut Draw;
         // Pressed half of the time, to show it.
         let pressed = (ui.ui_time() * 1.5).fract() < 0.5;
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         panel.ui_title("Buttons");
         panel.ui_add(UiInputIcon::new(KeyCode::E).with_text("Open"));

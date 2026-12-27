@@ -49,7 +49,7 @@ fn preview(rect: Rect2, shader: &Shader, blend: &Blend, mode: Gfloat, time: floa
         GVec4::ZERO,
         GVec4::ZERO,
     ];
-    Draw.with_shader(shader.clone_handle(), params, |pen| pen.quad(rect));
+    Draw.with_shader(shader.clone_handle(), params, |pen| { pen.quad().rect(rect); });
 }
 
 #[hexga_engine::main]
@@ -93,7 +93,7 @@ async fn main() {
         }
 
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
-        Draw.ui_root().with_color(rgb(0.012, 0.018, 0.03)).draw();
+        Draw.quad().rect(Draw.ui_root()).color(rgb(0.012, 0.018, 0.03));
         let ui = &mut Draw;
         let mut row = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
         let panel_width = row.rect().size.x * 0.3;
@@ -132,18 +132,8 @@ async fn main() {
         preview(upper, &shader, &blend, 0., time);
         preview(lower, &shader, &blend, 1., time);
         let label_size = canvas.size.y * 0.025;
-        DrawText::new(
-            "OUTPUT LERP: patterns fade into each other",
-            upper.pos + vec2(0., upper.size.y + label_size),
-            label_size,
-        )
-        .draw();
-        DrawText::new(
-            "PARAMETER LERP: one pattern changes shape",
-            lower.pos + vec2(0., lower.size.y + label_size),
-            label_size,
-        )
-        .draw();
+        Draw.text("OUTPUT LERP: patterns fade into each other").pos(upper.pos + vec2(0., upper.size.y + label_size)).size(label_size);
+        Draw.text("PARAMETER LERP: one pattern changes shape").pos(lower.pos + vec2(0., lower.size.y + label_size)).size(label_size);
     }
 }
 

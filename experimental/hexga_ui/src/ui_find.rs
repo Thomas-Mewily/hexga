@@ -389,7 +389,7 @@ pub(crate) fn draw_find<D: UiDrawer>(ui: &mut D, find: &mut UiFind, viewport: Re
             let thickness = ui.ui_world(&style.line) * 1.4;
             let color = style.color.text_dim.lerp(style.color.text, look.hover);
             let up = if i == 0 { r * 0.5 } else { -r * 0.5 };
-            ui.stroke_path(&[c + vec2(-r, up), c + vec2(0., -up), c + vec2(r, up)], false, thickness, 0., color);
+            ui.path([c + vec2(-r, up), c + vec2(0., -up), c + vec2(r, up)]).thickness(thickness).color(color);
         });
     }
     open

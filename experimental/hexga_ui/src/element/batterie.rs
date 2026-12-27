@@ -43,15 +43,15 @@ impl UiBatterie {
         let tip = vec2(height * 0.12, height * 0.4);
         let shell = Rect2::new(rect.pos, vec2(rect.size.x - tip.x, height));
         let tip = Rect2::new(vec2(shell.pos.x + shell.size.x, rect.center().y - tip.y / 2.), tip);
-        DrawWith::new(style.color.text_dim, tip).draw_in(ui);
-        DrawWith::new(style.color.text_dim, RoundedRect::new(shell, height * 0.25)).draw_in(ui);
+        ui.quad().rect(tip).color(style.color.text_dim);
+        ui.rounded_rect().rect(shell).radius(height * 0.25).color(style.color.text_dim);
         let inside = Rect2::new(shell.pos + Vec2::splat(line), shell.size - Vec2::splat(line * 2.));
-        DrawWith::new(style.color.background, RoundedRect::new(inside, height * 0.16)).draw_in(ui);
+        ui.rounded_rect().rect(inside).radius(height * 0.16).color(style.color.background);
         let room = Rect2::new(inside.pos + Vec2::splat(line * 0.7), inside.size - Vec2::splat(line * 1.4));
         let (full, empty) = (Rect2::new(room.pos, vec2(room.size.x * level, room.size.y)), Rect2::new(room.pos + vec2(room.size.x * level, 0.), vec2(room.size.x * (1. - level), room.size.y)));
         let color = if level < Self::LOW { style.color.danger } else { style.color.accent };
         if level > 0. {
-            DrawWith::new(color, RoundedRect::new(full, (height * 0.1).min(full.size.x / 2.))).draw_in(ui);
+            ui.rounded_rect().rect(full).radius((height * 0.1).min(full.size.x / 2.)).color(color);
         }
         if self.percent {
             let text = self.percent_text(ui);
@@ -64,7 +64,7 @@ impl UiBatterie {
                 for (part, color) in [(full, style.color.on_accent), (empty, style.color.text)] {
                     let part = ui.ui_clip_of(part, clip);
                     let mut ui = ui.ui_clip(part);
-                    DrawWith::new(color, DrawTextUpright::new(text, pos, size)).draw_in(&mut *ui);
+                    ui.text_upright(text).pos(pos).size(size).color(color);
                 }
             });
         }

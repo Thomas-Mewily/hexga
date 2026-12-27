@@ -592,12 +592,12 @@ impl Scene {
         let color = node.layer.color(false);
         let found = self.query(id, area);
         for (_, rect) in found.iter().filter(|(item, _)| *item == Item::Tile) {
-            (color, rect.expand(-0.03)).draw();
+            Draw.quad().rect(rect.expand(-0.03)).color(color);
         }
         match node.shape {
             Shape::Group => {}
-            Shape::Box(size) => (color, Rect2::new_centered(Vec2::ZERO, size)).draw(),
-            Shape::Ball(radius) => (node.layer.color(true), Circle::new(Vec2::ZERO, radius)).draw(),
+            Shape::Box(size) => { Draw.quad().centered(Vec2::ZERO, size).color(color); }
+            Shape::Ball(radius) => { Draw.circle().radius(radius).color(node.layer.color(true)); }
         }
         for (item, _) in found {
             if let Item::Kid(kid) = item {
@@ -615,15 +615,15 @@ impl Scene {
             Content::Linear(items) => {
                 // Only one box: every entry is checked.
                 if items.len() > 0 && id != self.root {
-                    DrawOutline::new(node.content.bounding_box().unwrap()).with_color(Color::rgb(0.12, 0.12, 0.15)).draw();
+                    Draw.outline(node.content.bounding_box().unwrap()).color(Color::rgb(0.12, 0.12, 0.15));
                 }
             }
             Content::Accelerated(items) => {
                 for (cell, count) in items.int.index().cells() {
-                    DrawOutline::new(items.int.index().cell_rect(cell)).with_color(heat(count as float / 12.)).draw();
+                    Draw.outline(items.int.index().cell_rect(cell)).color(heat(count as float / 12.));
                 }
                 items.float.index().for_each_box(|rect, _, count| {
-                    DrawOutline::new(*rect).with_color(heat(count as float / 12.)).draw();
+                    Draw.outline(*rect).color(heat(count as float / 12.));
                 });
             }
         }
@@ -641,9 +641,9 @@ impl Scene {
             if id != self.root {
                 let to = self.nodes[kid].global.transform_point(Vec2::ZERO);
                 let color = [Color::rgb(0., 0.6, 0.6), Color::rgb(0., 0.6, 0.1), Color::rgb(0.7, 0.6, 0.), Color::rgb(0.8, 0.1, 0.1)][depth % 4];
-                DashedLine::new(Segment2::new(from, to)).with_dash(0.3, 0.2).moving(DashDirection::Forward, 1.).with_color(color).draw();
+                Draw.dashed_line().from(from).to(to).dash(0.3, 0.2).moving(DashDirection::Forward, 1.).color(color);
                 // A ring for what moves by itself, a disk for the others.
-                (color, LineBound::new(to, self.nodes[kid].motion == Motion::Still)).draw();
+                Draw.shape(LineBound::new(to, self.nodes[kid].motion == Motion::Still)).color(color);
             }
             self.draw_links(kid, if id == self.root { 0 } else { depth + 1 });
         }
@@ -653,7 +653,7 @@ impl Scene {
         let node = &self.nodes[id];
         Draw.push_mul(to_mat4(&node.global));
         if let Some(rect) = node.bounding_box() {
-            DrawOutline::new(rect.expand(0.1)).with_color(Color::YELLOW).draw();
+            Draw.outline(rect.expand(0.1)).color(Color::YELLOW);
         }
         Draw.pop_matrix();
         // Up to the root.

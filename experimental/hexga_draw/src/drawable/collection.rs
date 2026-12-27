@@ -111,6 +111,11 @@ macro_rules! impl_drawable_tuple {
         }
     };
 }
+/// Draws nothing.
+impl<D> Drawable<D> for () {
+    type Output = ();
+    fn draw_in(&self, _drawer: &mut D) {}
+}
 impl_drawable_tuple!(T0);
 impl_drawable_tuple!(T0 T1);
 impl_drawable_tuple!(T0 T1 T2);

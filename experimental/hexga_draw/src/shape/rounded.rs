@@ -5,8 +5,8 @@ use super::*;
 /// side, or more, gives a pill: a half circle on each of its shortest sides ([`Self::pill`]).
 ///
 /// ```ignore
-/// RoundedRect::new(rect2(0., 0., 4., 2.), 0.3).with_color(Color::BLUE).draw();
-/// DrawOutline::new(RoundedRect::pill(rect2(0., 0., 4., 2.))).with_thickness(0.05).draw();
+/// Draw.rounded_rect().rect(rect2(0., 0., 4., 2.)).radius(0.3).color(Color::BLUE);
+/// Draw.outline(RoundedRect::pill(rect2(0., 0., 4., 2.))).thickness(0.05);
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -68,7 +68,7 @@ impl Outline for RoundedRect {
 ///
 /// ```ignore
 /// // A quarter of a ring, a fifth of its radius wide.
-/// DrawArc::new(vec2(0., 0.), Vec2::splat(1.), 0., TAU / 4.).with_inner(0.8).draw();
+/// Draw.arc().center(vec2(0., 0.)).radius(Vec2::splat(1.)).angles(0., TAU / 4.).inner(0.8);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawArc {
@@ -121,5 +121,62 @@ impl<D: Drawer> Drawable<D> for DrawArc {
             }
         });
         drawer.extend_indexed_with_textures([None; MAX_TEXTURES], vertices, indices);
+    }
+}
+
+/// Draws a [`RoundedRect`] with any [`Drawer`]: `Draw.rounded_rect().rect(rect).radius(0.1)`.
+pub trait DrawRoundedRectExt: Drawer + Sized {
+    /// A filled rectangle with round corners, from `(0, 0)` to `(1, 1)` by default, its radius a quarter of its side.
+    #[inline]
+    fn rounded_rect(&mut self) -> Drawing<'_, Self, RoundedRect> {
+        self.shape(RoundedRect::new(Rect2::SIZED_ONE, 0.25))
+    }
+}
+impl<D: Drawer> DrawRoundedRectExt for D {}
+impl<D: Drawer, T: DrawState<D>> Drawing<'_, D, RoundedRect, T> {
+    /// Round ends, whatever its size: see [`RoundedRect::pill`].
+    #[inline]
+    pub fn pill(self) -> Self {
+        self.map_shape(|shape| RoundedRect::pill(shape.rect))
+    }
+}
+drawing_properties! {
+    impl[] RoundedRect<> {
+        rect(Rect2), map_rect, get_rect: Rect2 = |shape| shape.rect;
+        /// The radius of its corners: at most half of its smallest side.
+        radius(float), map_radius, get_radius: float = |shape| shape.radius;
+    }
+}
+
+/// Draws a [`DrawArc`] with any [`Drawer`]: `Draw.arc().center(center).radius(radius).angles(0., TAU / 4.)`.
+pub trait DrawArcExt: Drawer + Sized {
+    /// A part of a disc, or of a ring ([`DrawArc::with_inner`]): the whole disc of radius `1` on the origin by default.
+    #[inline]
+    fn arc(&mut self) -> Drawing<'_, Self, DrawArc> {
+        self.shape(DrawArc::new(Vec2::ZERO, Vec2::ONE, 0., float::TAU))
+    }
+}
+impl<D: Drawer> DrawArcExt for D {}
+impl<D: Drawer, T: DrawState<D>> Drawing<'_, D, DrawArc, T> {
+    /// In radians, from the axis `x` toward the axis `y`.
+    #[inline]
+    pub fn angles(self, start: float, end: float) -> Self {
+        self.map_shape(|arc| DrawArc { start, end, ..arc })
+    }
+    /// Its start and its end, in radians.
+    #[inline]
+    pub fn get_angles(&self) -> (float, float) {
+        (self.get_shape().start, self.get_shape().end)
+    }
+}
+drawing_properties! {
+    impl[] DrawArc<> {
+        center(Vec2), map_center, get_center: Vec2 = |shape| shape.center;
+        /// On each axis: `Vec2::splat` for a part of a circle.
+        radius(Vec2), map_radius, get_radius: Vec2 = |shape| shape.radius;
+        /// The part of the radius that is empty, from `0` (a pie) to `1`.
+        inner(float), map_inner, get_inner: float = |shape| shape.inner;
+        /// How its curves are cut in segments: a number, or [`SegmentPrecision::AUTO`].
+        segments(impl Into<SegmentPrecision>), map_segments, get_segments: SegmentPrecision = |shape| shape.segments;
     }
 }

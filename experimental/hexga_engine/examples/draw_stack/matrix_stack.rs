@@ -36,7 +36,7 @@ async fn main() {
         push_transform(vec2(4.5, 4.5), Angle::ZERO, 7.);
         
         for i in 0..SQUARES {
-            Draw.with_color(hue(i as float / SQUARES as float + time * 0.05), |pen| pen.quad(rect2(-0.5, -0.5, 1., 1.)));
+            Draw.with_color(hue(i as float / SQUARES as float + time * 0.05), |pen| { pen.quad().rect(rect2(-0.5, -0.5, 1., 1.)); });
             // The next square: smaller, turned, in the space of this one.
             push_transform(Vec2::ZERO, ((time * 0.1).sin() * 0.04).turn(), 0.9);
         }
@@ -48,7 +48,7 @@ async fn main() {
         const MOONS: usize = 5;
         push_transform(vec2(11.5, 4.5), Angle::ZERO, 1.);
         for i in 0..MOONS {
-            Draw.with_color(hue(0.1 + i as float * 0.18), |pen| pen.circle(Vec2::ZERO, 0.9));
+            Draw.with_color(hue(0.1 + i as float * 0.18), |pen| { pen.circle().center(Vec2::ZERO).radius(0.9); });
             // Turns around this circle, faster each time, at a smaller distance.
             push_transform(Vec2::ZERO, (time * 0.1 * (i + 1) as float).turn(), 0.55);
             push_transform(vec2(2.4, 0.), Angle::ZERO, 1.);

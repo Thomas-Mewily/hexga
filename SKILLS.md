@@ -1026,6 +1026,18 @@ Thread-local, so parallel tests and threads don't see each other's context.
 
 **Cons / limits.** A spawned thread, or an async task running on another thread, doesn't inherit the scope. Hidden state again.
 
+**The drawer is a factory of such guards.** `Draw.circle()` gives a `Drawing`: the shape with the current defaults, and a
+mutable borrow of the drawer. It is drawn when it is dropped (not while panicking), and `cancel()` draws nothing.
+
+```rust
+Draw.circle().center(vec2(0.3, 0.65)).radius(0.15).color(Color::BLUE);   // drawn at the `;`
+Draw.outline(Circle::new(Vec2::ZERO, 0.5)).thickness(0.02);              // what a drawing needs is an argument
+Draw.shape(anything_drawable).opacity(0.5);                              // any `Drawable`
+```
+
+Each thing has a setter without prefix, a `map_` and a `get_`: `radius(0.1)`, `map_radius(|radius| radius * 2.)`,
+`get_radius()` (also `color`, `thickness`...). The structs, that are values, keep `with_`. Each factory method is in an extension trait of `Drawer` (in the prelude). The structs (`DrawCircle`...) are only in `graphics::drawable::prelude`.
+
 ### 6.4 Global by default, explicit when you need it
 
 **What.** The convenient method uses the singleton. Another method takes the target explicitly.

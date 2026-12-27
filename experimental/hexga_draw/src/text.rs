@@ -2,6 +2,9 @@
 use super::*;
 use std::ops::Deref;
 
+/// How high a line of a text is when its size isn't given, in the unit of the current matrix.
+pub const DEFAULT_TEXT_SIZE: float = 0.1;
+
 /// Measures and draws a text with the current font and the current color: implemented by the rendering api (by every
 /// `GraphicsDrawer` in `hexga_graphics`).
 ///
@@ -34,7 +37,7 @@ pub trait DrawerText<F: Float = float> {
 ///
 /// ```ignore
 /// // Around a circle, centered on its top, outside it.
-/// DrawTextAlong::new("Hello world", Circle::new(Vec2::ZERO, 0.5), 0.1).with_align(vec2(0., 1.)).draw();
+/// Draw.text_along("Hello world", Circle::new(Vec2::ZERO, 0.5)).size(0.1).align(vec2(0., 1.));
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawTextAlong<T, P, F = ()>
@@ -184,7 +187,7 @@ where
 /// to the next one when a word doesn't fit. What doesn't fit in it isn't drawn. Drawn by a [`DrawTextAlong`].
 ///
 /// ```ignore
-/// DrawTextInRect::new("A long text, on several lines.", rect2(-0.5, -0.5, 1., 1.), 0.1).draw();
+/// Draw.text_in_rect("A long text, on several lines.").rect(rect2(-0.5, -0.5, 1., 1.)).size(0.1);
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawTextInRect<T = &'static str, F = ()>
@@ -240,7 +243,7 @@ where
 /// ui), it is mirrored back around `pos`. It can be slanted like an italic ([`Self::slant`]).
 ///
 /// ```ignore
-/// DrawTextUpright::new("Hello", vec2(0., 1.), 0.1).with_slant(0.2).draw_in(&mut drawer);
+/// drawer.text_upright("Hello").pos(vec2(0., 1.)).size(0.1).slant(0.2);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawTextUpright<T = &'static str> {
@@ -286,6 +289,101 @@ impl<D: Drawer + DrawerText, T: AsRef<str>> Drawable<D> for DrawTextUpright<T> {
     }
 }
 
+/// Draws a [`DrawTextAlong`] with any [`Drawer`] that draws texts: `Draw.text_along("Hello", circle).size(0.1)`.
+pub trait DrawTextAlongExt: Drawer + DrawerText + Sized {
+    /// `text` turned along `trajectory`, from its start, [`DEFAULT_TEXT_SIZE`] high by default.
+    #[inline]
+    fn text_along<T, P>(&mut self, text: T, trajectory: P) -> Drawing<'_, Self, DrawTextAlong<T, P, Self::Font>>
+    where
+        T: Deref<Target = str>,
+        P: ITrajectory<float, 2>,
+        Self::Font: Clone,
+    {
+        self.shape(DrawTextAlong::new(text, trajectory, DEFAULT_TEXT_SIZE))
+    }
+}
+impl<D: Drawer + DrawerText> DrawTextAlongExt for D {}
+impl<D, T, P, St> Drawing<'_, D, DrawTextAlong<T, P, D::Font>, St>
+where
+    D: Drawer + DrawerText,
+    D::Font: Clone,
+    T: Deref<Target = str>,
+    P: ITrajectory<float, 2>,
+    St: DrawState<D>,
+{
+    /// With `font`, not the current one.
+    #[inline]
+    pub fn font(self, font: D::Font) -> Self {
+        self.map_shape(|text| text.with_font(font))
+    }
+}
+drawing_properties! {
+    impl[T: Deref<Target = str>, P, F] DrawTextAlong<T, P, F> {
+        /// The height of a line, see [`DrawerText`].
+        size(float), map_size, get_size: float = |shape| shape.size;
+        /// Where it is along the trajectory, from its start.
+        distance(float), map_distance, get_distance: float = |shape| shape.distance;
+        /// `x`: `1` starting at its distance, `0` centered on it. `y`: `1` on the trajectory: see [`DrawTextAlong::align`].
+        align(Vec2), map_align, get_align: Vec2 = |shape| shape.align;
+        /// `1` turned with the trajectory, `0` upright: see [`DrawTextAlong::turn`].
+        turn(float), map_turn, get_turn: float = |shape| shape.turn;
+    }
+}
+
+/// Draws a [`DrawTextInRect`] with any [`Drawer`] that draws texts: `Draw.text_in_rect("Hello").rect(rect).size(0.1)`.
+pub trait DrawTextInRectExt: Drawer + DrawerText + Sized {
+    /// `text` on the lines of a rectangle, from `(0, 0)` to `(1, 1)` and [`DEFAULT_TEXT_SIZE`] high by default.
+    #[inline]
+    fn text_in_rect<T>(&mut self, text: T) -> Drawing<'_, Self, DrawTextInRect<T, Self::Font>>
+    where
+        T: Deref<Target = str>,
+        Self::Font: Clone,
+    {
+        self.shape(DrawTextInRect::new(text, Rect2::SIZED_ONE, DEFAULT_TEXT_SIZE))
+    }
+}
+impl<D: Drawer + DrawerText> DrawTextInRectExt for D {}
+impl<D, T, St> Drawing<'_, D, DrawTextInRect<T, D::Font>, St>
+where
+    D: Drawer + DrawerText,
+    D::Font: Clone,
+    T: Deref<Target = str>,
+    St: DrawState<D>,
+{
+    /// With `font`, not the current one.
+    #[inline]
+    pub fn font(self, font: D::Font) -> Self {
+        self.map_shape(|text| text.with_font(font))
+    }
+}
+drawing_properties! {
+    impl[T: Deref<Target = str>, F] DrawTextInRect<T, F> {
+        rect(Rect2), map_rect, get_rect: Rect2 = |shape| shape.rect;
+        /// The height of a line, see [`DrawerText`].
+        size(float), map_size, get_size: float = |shape| shape.size;
+    }
+}
+
+/// Draws a [`DrawTextUpright`] with any [`Drawer`] that draws texts: `Draw.text_upright("Hello").pos(pos).size(0.1)`.
+pub trait DrawTextUprightExt: Drawer + DrawerText + Sized {
+    /// `text` upright even in a mirrored world, on the origin and [`DEFAULT_TEXT_SIZE`] high by default.
+    #[inline]
+    fn text_upright<T: AsRef<str>>(&mut self, text: T) -> Drawing<'_, Self, DrawTextUpright<T>> {
+        self.shape(DrawTextUpright::new(text, Vec2::ZERO, DEFAULT_TEXT_SIZE))
+    }
+}
+impl<D: Drawer + DrawerText> DrawTextUprightExt for D {}
+drawing_properties! {
+    impl[T: AsRef<str>] DrawTextUpright<T> {
+        /// The top left corner of its first line.
+        pos(Vec2), map_pos, get_pos: Vec2 = |shape| shape.pos;
+        /// The height of a line, see [`DrawerText`].
+        size(float), map_size, get_size: float = |shape| shape.size;
+        /// How much it leans to the right: `0.2` for an italic, see [`DrawTextUpright::slant`].
+        slant(float), map_slant, get_slant: float = |shape| shape.slant;
+    }
+}
+
 pub mod traits {
-    pub use super::DrawerText;
+    pub use super::{DrawTextAlongExt, DrawTextInRectExt, DrawTextUprightExt, DrawerText};
 }

@@ -364,7 +364,7 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
             let fade = (tooltip.visible / style.fade_in.max(0.001)).clamp(0., 1.);
             root.ui_paint(|theme, ui, style| {
                 theme.tooltip(ui, style, rect, fade);
-                DrawWith::new(style.color.text.faded(fade), DrawTextUpright::new(&tooltip.text, rect.pos + padding, size)).draw_in(ui);
+                ui.text_upright(&tooltip.text).pos(rect.pos + padding).size(size).color(style.color.text.faded(fade));
             });
         }
 
@@ -384,7 +384,7 @@ pub(crate) fn draw_overlays<D: UiDrawer>(ui: &mut D) {
                 let height = padding.y * 0.6;
                 let bar = Rect2::new(vec2(rect.pos.x, rect.pos.y + rect.size.y - height), vec2(rect.size.x * toast.time_left(time), height));
                 theme.toast_time(ui, style, bar, fade);
-                DrawWith::new(style.color.text.faded(fade), DrawTextUpright::new(&toast.text, rect.pos + padding, size)).draw_in(ui);
+                ui.text_upright(&toast.text).pos(rect.pos + padding).size(size).color(style.color.text.faded(fade));
             });
             bottom -= (box_size.y + padding.y) * fade.max(0.3);
         }
@@ -634,9 +634,9 @@ impl UiListLevel<'_> {
             let at = vec2(left + item_height, text_y(ui, y));
             let mut scope = ui.ui_clip(clip);
             scope.ui_paint(|theme, ui, style| {
-                DrawWith::new(style.color.accent, DrawTextUpright::new(self.search, at, body)).draw_in(ui);
+                ui.text_upright(self.search).pos(at).size(body).color(style.color.accent);
                 let caret = at.x + ui.text_size(self.search, body).x + line;
-                DrawWith::new(style.color.accent, Rect2::new(vec2(caret, y + item_height * 0.2), vec2(line, item_height * 0.6))).draw_in(ui);
+                ui.quad().pos(vec2(caret, y + item_height * 0.2)).size(vec2(line, item_height * 0.6)).color(style.color.accent);
                 theme.separator(ui, style, Rect2::new(vec2(rect.pos.x + padding.x, y + item_height + line * 2.), vec2(rect.size.x - padding.x * 2., line)));
             });
         }
@@ -678,12 +678,12 @@ impl UiListLevel<'_> {
             }
             let color = if entry.enabled { style.color.text } else { style.color.text_dim };
             let at = vec2(row.pos.x + item_height, text_y(ui, row.pos.y));
-            ui.ui_paint(|_, ui, _| DrawWith::new(color, DrawTextUpright::new(&entry.label, at, body)).draw_in(ui));
+            ui.ui_paint(|_, ui, _| { ui.text_upright(&entry.label).pos(at).size(body).color(color); });
             if !entry.shortcut.is_empty() {
                 let width = ui.text_size(&entry.shortcut, caption).x;
                 let caption_height = ui.text_size("A", caption).y;
                 let right = row.pos.x + row.size.x - item_height * if entry.children.is_empty() { 0.4 } else { 1. } - width;
-                ui.ui_paint(|_, ui, style| DrawWith::new(style.color.text_dim, DrawTextUpright::new(&entry.shortcut, vec2(right, row.pos.y + (item_height - caption_height) / 2.), caption)).draw_in(ui));
+                ui.ui_paint(|_, ui, style| { ui.text_upright(&entry.shortcut).pos(vec2(right, row.pos.y + (item_height - caption_height) / 2.)).size(caption).color(style.color.text_dim); });
             }
             if !entry.children.is_empty() {
                 let (c, h) = (vec2(row.pos.x + row.size.x - item_height * 0.5, row.center().y), item_height * 0.18);

@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 /// impl<D: Drawer> Drawable<D> for House {
 ///     type Output = ();
 ///     fn draw_in(&self, drawer: &mut D) {
-///         (self.walls, self.roof).draw_in(drawer);
+///         drawer.quad().rect(self.walls);
+///         drawer.polygon(&self.roof).color(Color::RED);
 ///     }
 /// }
 /// ```
@@ -92,6 +93,9 @@ pub use nine_slice::*;
 mod drawer;
 pub use drawer::*;
 
+mod drawing;
+pub use drawing::*;
+
 mod geometry;
 pub use geometry::*;
 
@@ -107,7 +111,7 @@ pub use ui::*;
 mod text;
 pub use text::*;
 
-mod drawable;
+pub mod drawable;
 
 #[cfg(test)]
 mod tests;
@@ -115,19 +119,22 @@ mod tests;
 pub mod prelude {
     pub use super::traits::*;
     pub use super::{
-        DrawCircle, DrawDup, DrawEllipse, DrawLine, DrawOutline, DrawPolygon, DrawPop, DrawPush, DrawQuad, DrawSet, DrawTexture, DrawTextures, DrawTriangle, DrawWith, NineSlice, Textured,
-        AlongPoint, Curve, DrawAlong, DrawArc, DrawOn, DrawTextAlong, DrawTextInRect, DrawTextUpright, OutlinePath, RoundedRect, SegmentPrecision, SegmentSpacing, Spread,
+        AlongPoint, Curve, DrawTexture, DrawTextures, Drawing, NineSlice, OutlinePath, RoundedRect, Textured,
+        SegmentPrecision, SegmentSpacing, Spread,
         state::style::prelude::*, geometry::typedef::*, geometry::vertex::prelude::*, state::viewport::prelude::*, state::scissor::prelude::*, ui::prelude::*,
     };
     #[cfg(feature = "hexga_time")]
-    pub use super::{DashDirection, DashedLine};
+    pub use super::DashDirection;
 }
 
 pub mod traits {
     pub use super::{
-        DrawCircleExt, DrawEllipseExt, DrawLineExt, DrawOutlineExt, DrawPolygonExt, DrawQuadExt, DrawShape, DrawStack, DrawState, DrawTriangleExt, Drawable, DrawableInRect, Drawer, DrawerCore, DrawerGet, DrawerSet, DrawerMesh, DrawerStack, DrawerState, IntoDrawTexture, TexturedMeshExtend, Outline, PixelsPerUnitExt,
+        DrawAlongExt, DrawArcExt, DrawCircleExt, DrawEllipseExt, DrawExt, DrawLineExt, DrawOnExt, DrawOutlineExt, DrawPathExt, DrawPolygonExt, DrawQuadExt, DrawRoundedRectExt, DrawTriangleExt,
+        DrawShape, DrawStack, DrawState, Drawable, DrawableInRect, Drawer, DrawerCore, DrawerGet, DrawerSet, DrawerMesh, DrawerStack, DrawerState, IntoDrawTexture, TexturedMeshExtend, Outline, PixelsPerUnitExt,
         StackState,
         geometry::mesh::{MeshExtend, MeshExtendTriangle},
         state::style::traits::*, state::viewport::traits::*, state::scissor::traits::*, ui::traits::*, text::traits::*,
     };
+    #[cfg(feature = "hexga_time")]
+    pub use super::DrawDashedLineExt;
 }

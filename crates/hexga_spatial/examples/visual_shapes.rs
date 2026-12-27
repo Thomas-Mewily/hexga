@@ -376,7 +376,7 @@ impl Camera {
 
     /// A filled convex polygon, in world coordinates.
     fn convex(&self, points: impl IntoIterator<Item = Vec2>, color: Color) {
-        DrawConvex { points: points.into_iter().map(|p| self.to_ndc(p)).collect(), color }.draw();
+        Draw.shape(DrawConvex { points: points.into_iter().map(|p| self.to_ndc(p)).collect(), color });
     }
 
     fn ellipse(&self, center: Vec2, radius: Vec2, color: Color) {

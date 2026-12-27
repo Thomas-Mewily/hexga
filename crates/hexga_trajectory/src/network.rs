@@ -429,7 +429,7 @@ impl<T: Float> NetworkCursor<T> {
 ///
 /// ```ignore
 /// let ways = [NetworkWay::new(trunk, true), NetworkWay::new(to_right, true)];
-/// DrawAlong::new(NetworkPath::new(&network, &ways), 1., vec2(0.8, 0.1)).with_texture(&rock).draw();
+/// Draw.along(NetworkPath::new(&network, &ways)).distance(1.).size(vec2(0.8, 0.1)).texture(&rock);
 /// ```
 #[derive(Debug)]
 pub struct NetworkPath<'a, T = float, const N: usize = 2> {

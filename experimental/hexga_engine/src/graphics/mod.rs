@@ -17,6 +17,8 @@ pub use effect_stack::*;
 mod draw_ext;
 pub use draw_ext::*;
 
+pub use hexga_graphics::draw::drawable;
+
 pub mod prelude {
     pub(crate) use hexga_engine_core::graphics::Graphics;
     pub use super::draw_singleton::Draw;

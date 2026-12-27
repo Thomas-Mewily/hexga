@@ -91,7 +91,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
 ///
 /// ```ignore
 /// let effect = ShaderEffect { color: ColorShift { invert: 1., ..___() }, pixelate: Pixelate::new(8.), ..___() };
-/// Draw.with_shader(effect.shader(), effect.shader_params(), |pen| pen.quad(quad));
+/// Draw.with_shader(effect.shader(), effect.shader_params(), |pen| { pen.quad().rect(quad); });
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]

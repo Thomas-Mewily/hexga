@@ -3,7 +3,7 @@
 //! ```ignore
 //! // The edges of the faces of a box, in red, and the ones behind it dimmed.
 //! let faces: Vec<_> = box_rect.faces().collect();
-//! DrawWireframe::new(faces).with_wire(Wireframe { color: Color::RED, fill: 0.3, hidden: 0.25, ..___() }).draw();
+//! Draw.wireframe(faces).wire(Wireframe { color: Color::RED, fill: 0.3, hidden: 0.25, ..___() });
 //! ```
 
 use super::*;
@@ -94,6 +94,40 @@ where
             pass(drawer, hidden, RenderState { depth_test: DepthTest::Greater, keep_depth: true, ..both_sides });
         }
         drawer.set_render_state(state);
+    }
+}
+
+/// Draws a [`DrawWireframe`] with any [`GraphicsDrawer`]: `Draw.wireframe(&faces)`.
+pub trait DrawWireframeExt: GraphicsDrawer + Sized {
+    /// The edges of the triangles of `value`: white lines, without the faces, by default.
+    #[inline]
+    fn wireframe<V: Drawable<ImmediateRenderBuilder>>(&mut self, value: V) -> Drawing<'_, Self, DrawWireframe<V>> {
+        self.shape(DrawWireframe::new(value))
+    }
+}
+impl<D: GraphicsDrawer> DrawWireframeExt for D {}
+
+/// The methods of the [`Drawing`] of a [`DrawWireframe`].
+pub trait DrawingWireframeExt<'a, D: GraphicsDrawer, V: Drawable<ImmediateRenderBuilder>, St: DrawState<D>>: Sized {
+    /// See [`DrawWireframe::wire`].
+    fn wire<W: Float + CastInto<GpuFloat>>(self, wire: Wireframe<W>) -> Drawing<'a, D, DrawWireframe<V, W>, St>;
+    /// The edges between two triangles in the same plane too: see [`DrawWireframe::triangles`].
+    fn triangles(self, triangles: bool) -> Self;
+}
+impl<'a, D, V, T, St> DrawingWireframeExt<'a, D, V, St> for Drawing<'a, D, DrawWireframe<V, T>, St>
+where
+    D: GraphicsDrawer,
+    V: Drawable<ImmediateRenderBuilder>,
+    T: Float + CastInto<GpuFloat>,
+    St: DrawState<D>,
+{
+    #[inline]
+    fn wire<W: Float + CastInto<GpuFloat>>(self, wire: Wireframe<W>) -> Drawing<'a, D, DrawWireframe<V, W>, St> {
+        self.map_shape(|wireframe| wireframe.with_wire(wire))
+    }
+    #[inline]
+    fn triangles(self, triangles: bool) -> Self {
+        self.map_shape(|wireframe| wireframe.with_triangles(triangles))
     }
 }
 

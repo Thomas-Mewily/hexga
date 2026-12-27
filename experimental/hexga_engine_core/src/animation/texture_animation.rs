@@ -13,7 +13,7 @@ use hexga::animation::{AnimationFile, Gif};
 /// | `Aseprite` | `.aseprite`, `.ase` (with the `aseprite` feature) |
 ///
 /// Its value is the current frame, a [`TextureRegion`] (cheap to clone): drawn on a rectangle with
-/// [`DrawQuad::with_texture_region`], or on its own one (one unit for each pixel) as a [`Drawable`].
+/// `Draw.quad().rect(rect).texture(..)`, or on its own one (one unit for each pixel) as a [`Drawable`].
 ///
 /// Loaded and saved as one file ([`Load`], [`Save`]), and as an animation of a pack folder ([`AnimationFile`]): see
 /// [`SpriteAnimation`]. Loading it needs the gpu (it makes textures).

@@ -136,7 +136,7 @@ async fn main() {
 
         let focused = Draw.focus(WORLD);
         let ui = &mut Draw;
-        ui.ui_root().with_color(Color::rgb(0.03, 0.03, 0.04)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgb(0.03, 0.03, 0.04));
 
         let (mut do_open, mut do_invert, mut do_save, mut do_download, mut do_external) =
             (Input.is_pressed(KeyCode::O), Input.is_pressed(KeyCode::I), Input.is_pressed(KeyCode::S), Input.is_pressed(KeyCode::D), Input.is_pressed(KeyCode::E));
@@ -218,14 +218,14 @@ async fn main() {
                 let shade = if (x + y) % 2 == 0 { 0.35 } else { 0.25 };
                 let pos = rect.pos + vec2(x as float, y as float) * cell;
                 let size = (rect.pos + rect.size - pos).min(Vec2::splat(cell));
-                Rect2::new(pos, size).with_color(Color::rgb(shade, shade, shade)).draw();
+                Draw.quad().pos(pos).size(size).color(Color::rgb(shade, shade, shade));
             }
         }
         Draw.set_sampler(if viewer.image.size().x < 128 { Sampler::NEAREST } else { Sampler::LINEAR });
-        rect.with_texture(&viewer.texture).draw();
+        Draw.quad().rect(rect).texture(&viewer.texture);
         // Where it goes.
         if hovered == Some(true) {
-            area.with_color(rgba(0.3, 0.55, 1., 0.25)).draw();
+            Draw.quad().rect(area).color(rgba(0.3, 0.55, 1., 0.25));
         }
         drop(focused);
     }

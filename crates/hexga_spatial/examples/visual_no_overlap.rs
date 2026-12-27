@@ -158,14 +158,14 @@ impl View {
         self.center() + ndc * self.half()
     }
     fn fill(&self, rect: Rect2, color: Color) {
-        self.to_ndc(rect).with(color).draw();
+        Draw.quad().rect(self.to_ndc(rect)).color(color);
     }
     fn outline(&self, rect: Rect2, color: Color) {
         let rect = self.to_ndc(rect);
         let (min, max) = (rect.pos, rect.pos + rect.size);
         let corners = [min, vec2(max.x, min.y), max, vec2(min.x, max.y)];
         for i in 0..4 {
-            DrawLine::new(corners[i], corners[(i + 1) % 4]).with_thickness(0.003).with(color).draw();
+            Draw.line().from(corners[i]).to(corners[(i + 1) % 4]).thickness(0.003).color(color);
         }
     }
 }

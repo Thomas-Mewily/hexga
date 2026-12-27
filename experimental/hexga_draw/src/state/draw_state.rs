@@ -3,13 +3,13 @@
 //! They let a list of drawables describe a whole scene:
 //!
 //! ```ignore
-//! (
+//! Draw.shape((
 //!     DrawPush((Color::RED, LineThickness(0.1))),
 //!     Segment2::new(vec2(0., 0.), vec2(1., 1.)),
 //!     DrawPop::<(Color, LineThickness)>::new(),
 //!     // The same, in one value.
 //!     DrawWith::new((Color::RED, LineThickness(0.1)), Segment2::new(vec2(0., 1.), vec2(1., 0.))),
-//! ).draw();
+//! ));
 //! ```
 
 use super::*;
@@ -199,6 +199,22 @@ macro_rules! impl_tuple_state {
             }
         }
     };
+}
+/// No state: changes nothing.
+impl<D> DrawState<D> for () {
+    type Value = ();
+    #[inline]
+    fn replace_in(&self, _drawer: &mut D) {}
+    #[inline]
+    fn restore_in(_value: (), _drawer: &mut D) {}
+    #[inline]
+    fn push_in(&self, _drawer: &mut D) {}
+    #[inline]
+    fn pop_in(_drawer: &mut D) -> Option<()> {
+        Some(())
+    }
+    #[inline]
+    fn dup_in(_drawer: &mut D) {}
 }
 impl_tuple_state!(A 0; A 0);
 impl_tuple_state!(A 0, B 1; B 1, A 0);

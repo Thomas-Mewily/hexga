@@ -47,7 +47,7 @@ impl Scene {
 
         let params = [gvec4(light.x, light.y, 120., 0.), gvec4(size.x, size.y, 0., 0.), gvec4(1., 0.85, 0.6, 0.), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO];
         let _repeat = Draw.scope_sampler(Sampler::LINEAR.with_address(SamplerAddress::Repeat));
-        Draw.with_shader(self.shader.clone(), params, |pen| quad.draw_in(pen));
+        Draw.with_shader(self.shader.clone(), params, |pen| { pen.shape(quad); });
     }
 }
 
@@ -75,7 +75,7 @@ async fn main() {
         let pixel = vec2(2. / size.x, 2. / size.y);
         let corner = Rect2::new(vec2(1., -1.) + vec2(-220., 20.) * pixel, vec2(200., 200.) * pixel);
         let frame = Rect2::new(corner.pos - pixel * 3., corner.size + pixel * 6.);
-        frame.with_color(Color::BLACK).draw();
-        corner.with_texture(Texture::from(&minimap)).with(Sampler::NEAREST).draw();
+        Draw.quad().rect(frame).color(Color::BLACK);
+        Draw.quad().rect(corner).texture(Texture::from(&minimap)).with(Sampler::NEAREST);
     }
 }

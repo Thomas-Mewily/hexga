@@ -62,7 +62,7 @@ impl<'a> UiTutoText<'a> {
     fn paint<D: UiDrawer>(&self, ui: &mut D, look: &UiLook, pos: Vec2, size: float) {
         ui.ui_paint(|theme, ui, style| match self.color {
             Some(color) => {
-                DrawWith::new(color.faded(look.fade(style.fade_in)), DrawTextUpright::new(self.text, pos, size)).draw_in(ui);
+                ui.text_upright(self.text).pos(pos).size(size).color(color.faded(look.fade(style.fade_in)));
             }
             None => theme.text(ui, style, look, UiTextKind::Caption, self.text, pos, size),
         });
@@ -392,7 +392,7 @@ impl DeviceFrame {
         let width = ui.text_size(&name, size).x;
         let middle = self.at(center);
         let pos = vec2(middle.x - width / 2., text_top(&*ui, middle.y, size, self.y_up));
-        DrawWith::new(color, DrawTextUpright::new(&name, pos, size)).draw_in(ui);
+        ui.text_upright(&name).pos(pos).size(size).color(color);
     }
     /// A horizontal, a vertical or a 45° line, on the grid of the pixels: else it is one or two pixels thick, from where it falls.
     fn line<D: UiDrawer>(&self, ui: &mut D, from: Vec2, to: Vec2, thickness: float, color: Color, dashed: bool) {
@@ -421,14 +421,14 @@ impl DeviceFrame {
             let shift = vec2((to.x - from.x) / (to.y - from.y) / 2., 0.);
             let side = vec2(thickness, 0.);
             let points = [from - shift, from - shift + side, to - shift + side, to - shift].map(|p| ui.ui_pixel_to_world(p));
-            ui.fill_polygon(&points, color);
+            ui.polygon(&points).color(color);
             return;
         }
         let min = vec2(snap(from.x.min(to.x)), snap(from.y.min(to.y)));
         let max = vec2(snap(from.x.max(to.x)) + thickness, snap(from.y.max(to.y)) + thickness);
         let (a, b) = (ui.ui_pixel_to_world(min), ui.ui_pixel_to_world(max));
         let rect = Rect2::from_corners(vec2(a.x.min(b.x), a.y.min(b.y)), vec2(a.x.max(b.x), a.y.max(b.y)));
-        DrawWith::new(color, rect).draw_in(ui);
+        ui.quad().rect(rect).color(color);
     }
     /// The line of a label, through `points`.
     fn label_line<D: UiDrawer>(&self, ui: &mut D, label: &UiTutoLabel<'_>, points: [Vec2; 3]) {

@@ -20,7 +20,7 @@ use super::*;
 ///     draw_the_ui(); // half transparent, whatever its colors are
 /// }
 /// // For one shape
-/// rect.with_color(Color::RED).with_white(0.3).draw();
+/// Draw.quad().rect(rect).color(Color::RED).white(0.3);
 /// // Several at once
 /// let _hurt = Draw.scope_color_mix(ColorMix::tint(Color::RED).with_black(0.2));
 /// ```
@@ -281,10 +281,10 @@ stack_extension! {
     /// ```ignore
     /// {
     ///     let _red = Draw.scope_color(Color::RED);
-    ///     Draw.circle(vec2(0., 0.), 0.5); // red
+    ///     Draw.circle().center(vec2(0., 0.)).radius(0.5); // red
     /// } // popped here
     /// 
-    /// Draw.with_color(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
+    /// Draw.with_color(Color::RED, |pen| { pen.circle().center(vec2(0., 0.)).radius(0.5); });
     /// ```
     pub stack(Color) {
         ColorStackPush::push_color(color: Color => color);

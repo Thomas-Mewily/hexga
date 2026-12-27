@@ -228,7 +228,7 @@ pub(crate) fn paint_input_icon<D: UiDrawer>(ui: &mut D, look: &UiLook, button: &
         theme.input_icon(ui, style, &shown, rect, round, color);
         let text = if color.is_some() { style.color.on_accent } else { style.color.text };
         if fits {
-            DrawWith::new(text, DrawTextUpright::new(&name, pos, size)).draw_in(ui);
+            ui.text_upright(&name).pos(pos).size(size).color(text);
         }
     });
 }
@@ -673,8 +673,8 @@ impl<D: UiDrawer> Drawable<D> for UiVirtualJoystick {
             let knob = center + vec2(direction.x, if y_up { direction.y } else { -direction.y }) * radius * 0.6;
             let mut clip = ui.ui_clip(alloc.clip);
             clip.ui_paint(|_, ui, style| {
-                DrawWith::new(style.color.surface.faded(0.6), DrawEllipse::new(center, Vec2::splat(radius))).draw_in(ui);
-                DrawWith::new(style.color.surface_for(&look).lerp(style.color.accent, if look.active { 0.6 } else { 0. }), DrawEllipse::new(knob, Vec2::splat(radius * 0.4))).draw_in(ui);
+                ui.ellipse().center(center).radius(Vec2::splat(radius)).color(style.color.surface.faded(0.6));
+                ui.ellipse().center(knob).radius(Vec2::splat(radius * 0.4)).color(style.color.surface_for(&look).lerp(style.color.accent, if look.active { 0.6 } else { 0. }));
             });
         }
         UiOutput::new(direction, id, rect)

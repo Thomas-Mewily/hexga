@@ -31,7 +31,7 @@ async fn main() {
         let ui = &mut Draw;
         // The style is data: the time of the fade can change at any moment.
         ui.ui_style_mut(|style| style.fade_in = if fade_in { UiStyle::DEFAULT.fade_in } else { 0. });
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
 
         // Where the buttons want the list to go, in rows from its start.

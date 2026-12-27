@@ -149,17 +149,17 @@ impl<D: UiDrawer> UiElement<D> for UiTutoStick<'_> {
 impl DeviceFrame {
     fn dpad_middle<D: UiDrawer>(&self, ui: &mut D, color: Color, center: Vec2, scale: float) {
         for radius in [vec2(0.049, 0.038), vec2(0.038, 0.049)] {
-            DrawWith::new(color, self.shape(center, radius * scale)).draw_in(ui);
+            ui.quad().rect(self.shape(center, radius * scale)).color(color);
         }
     }
     fn dpad_arm<D: UiDrawer>(&self, ui: &mut D, style: &UiStyle, look: &UiLook, color: Color, center: Vec2, radius: Vec2, scale: float) {
-        DrawWith::new(part_color(style, look, color), RoundedRect::new(self.shape(center, radius), 0.01 * scale * self.body.size.x)).draw_in(ui);
+        ui.rounded_rect().rect(self.shape(center, radius)).radius(0.01 * scale * self.body.size.x).color(part_color(style, look, color));
     }
     /// A stick moved in its `hole`.
     fn stick<D: UiDrawer>(&self, ui: &mut D, style: &UiStyle, look: &UiLook, hole: Color, stick: &UiTutoStick<'_>, center: Vec2, radius: Vec2, named: bool) {
         let (moved, cap) = (center + vec2(stick.value.x, -stick.value.y) * radius * 0.24, radius * 0.72);
-        DrawWith::new(hole, RoundedRect::pill(self.shape(center, radius))).draw_in(ui);
-        DrawWith::new(part_color(style, look, device_color(style).lerp(style.color.background, 0.5)), RoundedRect::pill(self.shape(moved, cap))).draw_in(ui);
+        ui.rounded_rect().rect(self.shape(center, radius)).pill().color(hole);
+        ui.rounded_rect().rect(self.shape(moved, cap)).pill().color(part_color(style, look, device_color(style).lerp(style.color.background, 0.5)));
         if named {
             self.name(ui, stick.button.button, moved, cap * 0.65, if look.active { style.color.on_accent } else { style.color.text });
         }
@@ -403,8 +403,8 @@ impl<D: UiDrawer> Drawable<D> for UiTutoGamepad<'_> {
                     shape[8..16].copy_from_slice(&arc::<8>(vec2(max.x - inner, min.y + inner), Vec2::splat(inner), 0.75, 1.));
                     shape[17].x = min.x;
                     let shape = shape.map(|p| frame.at(if is_right { vec2(1. - p.x, p.y) } else { p }));
-                    ui.stroke_path(&shape, true, gap, 1., style.color.background);
-                    ui.fill_polygon(&shape, part_color(style, &looks[i], base.lerp(style.color.background, 0.3)));
+                    ui.path(&shape).closed(true).thickness(gap).align(1.).color(style.color.background);
+                    ui.polygon(&shape).color(part_color(style, &looks[i], base.lerp(style.color.background, 0.3)));
                 }
                 // The outline of a side: around the shoulder, then straight to the end of the grip, and around it. The body is what
                 // is above `split`, and the grips are below.
@@ -445,9 +445,9 @@ impl<D: UiDrawer> Drawable<D> for UiTutoGamepad<'_> {
                 let mut grip = [at_split(outside); 18];
                 grip[1..17].copy_from_slice(&arc::<16>(end, Vec2::splat(end_radius), outside, inside));
                 grip[17] = at_split(inside);
-                ui.stroke_path(&outline, true, gap, 1., style.color.background);
+                ui.path(&outline).closed(true).thickness(gap).align(1.).color(style.color.background);
                 // It isn't convex: the sides, what is between them under the top, and the slices from there to the top.
-                ui.fill_polygon(&[vec2(shoulder.x, low), vec2(1. - shoulder.x, low), vec2(1. - shoulder.x, split), vec2(shoulder.x, split)].map(|p| frame.at(p)), base);
+                ui.polygon([vec2(shoulder.x, low), vec2(1. - shoulder.x, low), vec2(1. - shoulder.x, split), vec2(shoulder.x, split)].map(|p| frame.at(p))).color(base);
                 let mut side = [vec2(shoulder.x, split); 18];
                 side[..17].copy_from_slice(&left);
                 // The corner between the bottom and a grip is a bit round.
@@ -460,14 +460,14 @@ impl<D: UiDrawer> Drawable<D> for UiTutoGamepad<'_> {
                 });
                 for flip in [false, true] {
                     let at = |p: Vec2| frame.at(if flip { mirror(p) } else { p });
-                    ui.fill_polygon(&side.map(at), base);
-                    ui.fill_polygon(&grip.map(at), base);
+                    ui.polygon(&side.map(at)).color(base);
+                    ui.polygon(&grip.map(at)).color(base);
                     for slice in bottom.windows(2) {
-                        ui.fill_polygon(&[corner, slice[0], slice[1]].map(at), base);
+                        ui.polygon([corner, slice[0], slice[1]].map(at)).color(base);
                     }
                     let mut from = left[0];
                     for to in top {
-                        ui.fill_polygon(&[from, to, vec2(to.x, low), vec2(from.x, low)].map(at), base);
+                        ui.polygon([from, to, vec2(to.x, low), vec2(from.x, low)].map(at)).color(base);
                         from = to;
                     }
                 }
@@ -488,7 +488,7 @@ impl<D: UiDrawer> Drawable<D> for UiTutoGamepad<'_> {
                         GamepadButton::RightThumb => frame.stick(ui, style, look, style.color.background, &self.right_stick, center, radius, named),
                         GamepadButton::DPadUp | GamepadButton::DPadDown | GamepadButton::DPadLeft | GamepadButton::DPadRight => frame.dpad_arm(ui, style, look, style.color.background, center, radius, 1.),
                         _ => {
-                            DrawWith::new(part_color(style, look, style.color.background), RoundedRect::pill(frame.shape(center, radius))).draw_in(ui);
+                            ui.rounded_rect().rect(frame.shape(center, radius)).pill().color(part_color(style, look, style.color.background));
                             // The face buttons: their letter in their color. The others are too small for their name.
                             if named && let Some(letter) = UiInputButton::Gamepad(button).color() {
                                 frame.name(ui, button, center, radius * 0.95, if look.active { text } else { letter.lerp(style.color.text, 0.25) });
@@ -506,7 +506,7 @@ impl<D: UiDrawer> Drawable<D> for UiTutoGamepad<'_> {
                             let size = 0.042 * frame.body.size.x;
                             let middle = frame.at(vec2(0.5, 0.357));
                             let pos = vec2(middle.x - ui.text_size(text, size).x / 2., text_top(&*ui, middle.y, size, y_up));
-                            DrawWith::new(style.color.text, DrawTextUpright::new(text, pos, size)).draw_in(ui);
+                            ui.text_upright(text).pos(pos).size(size).color(style.color.text);
                         });
                     }
                 }

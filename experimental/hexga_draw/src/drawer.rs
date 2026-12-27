@@ -15,6 +15,13 @@ pub trait Drawer<F: Float = float>: DrawerCore<F> + DrawerStack<F> {
     fn detail(&self) -> float {
         1.
     }
+
+    /// Draws several things as one: a drawer shared by the whole app is locked once for all of them, so another thread can't draw
+    /// between them, nor with their state.
+    #[inline]
+    fn batch<O>(&mut self, f: impl FnOnce(&mut Self) -> O) -> O {
+        f(self)
+    }
 }
 
 /// What takes the geometry of a [`Drawer`]: with or without its own textures.

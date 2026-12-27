@@ -38,7 +38,7 @@ fn flow_line_at(shader: &Shader, segment: Segment2, anchor: float, time: float, 
     let g = |value: float| value as Gfloat;
     let anchor_distance = segment.direction().length() * anchor;
     let params = [gvec4(g(time), g(speed), g(chevron), g(anchor_distance)), gvec4(g(color.r), g(color.g), g(color.b), 1.), gvec4(0.01, 0.01, 0.02, 0.9), GVec4::ZERO, GVec4::ZERO, GVec4::ZERO];
-    Draw.with_shader(shader.clone(), params, |_| segment.draw());
+    Draw.with_shader(shader.clone(), params, |pen| { pen.shape(segment); });
 }
 
 #[hexga_engine::main]
@@ -50,7 +50,7 @@ async fn main() {
         AppLoop.next_frame().await;
         let time = TimeOf::<f64>::since_launch().secs() as float;
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::rgb(0.003, 0.004, 0.008)).draw();
+        Draw.quad().rect(focused.got).color(Color::rgb(0.003, 0.004, 0.008));
         let center = vec2(8., 4.5);
 
         // A square conveyor: its sides are 8 chevrons long.
@@ -77,6 +77,6 @@ async fn main() {
         Draw.set_thickness(0.35);
         // Anchored at its start, the center: the length only changes where it ends.
         flow_line_at(&flow, Segment2::new(center, mouse), 0., time, 2.5, 0.6, Color::rgb(0.2, 1., 0.3));
-        DrawCircle::new(center, 0.2).draw();
+        Draw.circle().center(center).radius(0.2);
     }
 }

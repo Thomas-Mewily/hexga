@@ -20,7 +20,7 @@ impl GetUiResolution for Draw {
 /// ```ignore
 /// // A square of 5% of the monitor, wherever the camera looks at.
 /// let size = UiVec::splat(UiFloat::monitor_min(0.05));
-/// Rect2::new(pos, size.to_world()).with(Color::RED).draw();
+/// Draw.quad().pos(pos).size(size.to_world()).color(Color::RED);
 /// ```
 pub trait UiConvertExt: UiConvert {
     /// In the unit of the current world.

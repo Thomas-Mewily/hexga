@@ -98,7 +98,7 @@ async fn main() {
 
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_color(Color::rgb(0.02, 0.025, 0.04)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgb(0.02, 0.025, 0.04));
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
         {
             let mut left = columns.ui_panel(UiVec::new(UiFloat::value(PANEL_WIDTH), UiFloat::ZERO), UiSeparatorAxis::Y);

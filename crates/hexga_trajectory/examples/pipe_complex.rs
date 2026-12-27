@@ -10,6 +10,7 @@
 //! - Drag the white points to change the path.
 //!
 //! Run with `cargo run -p hexga_trajectory --example pipe_complex`
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 use hexga_engine::random::RngDummy64;
 use std::{collections::BTreeMap, path::Path};
@@ -184,7 +185,7 @@ impl Pipe {
         let (middle, length) = self.place(part);
         let half = self.path.sample(middle + overlay.pos.x * length).tangent * size.y / 2.;
         let pos = self.overlay_pos(part, overlay);
-        Down(DrawAlong::whole(Segment::new(pos - half, pos + half), size.x)).with_texture(texture).with(Sampler::NEAREST).draw();
+        Draw.shape(Down(DrawAlong::whole(Segment::new(pos - half, pos + half), size.x)).with_texture(texture)).with(Sampler::NEAREST);
     }
 }
 
@@ -284,7 +285,7 @@ async fn main() {
         for i in 0..count {
             let variations = if i == 0 { &sprites.tops } else if i + 1 == count { &sprites.bottoms } else { &sprites.middles };
             if let Some(texture) = variations[pipe.part(i).variation].value() {
-                Down(pipe.draw_part(i)).with_texture(texture).with(Sampler::NEAREST).draw();
+                Draw.shape(Down(pipe.draw_part(i)).with_texture(texture)).with(Sampler::NEAREST);
             }
         }
         // Over all the parts: they can be on two of them.
@@ -299,7 +300,7 @@ async fn main() {
             && overlay.is_none()
         {
             match tool {
-                Tool::Variation => pipe.draw_part(part).with_color(Color::rgba(1., 1., 1., 0.2)).draw(),
+                Tool::Variation => { Draw.shape(pipe.draw_part(part)).color(Color::rgba(1., 1., 1., 0.2)); }
                 Tool::Overlay(kind) => {
                     let _color = Draw.scope_color(Color::rgba(1., 1., 1., 0.5));
                     pipe.draw_overlay(part, &Overlay { kind, pos: place(pos) }, &sprites);
@@ -307,7 +308,7 @@ async fn main() {
             }
         }
         for point in pipe.path.points() {
-            DrawCircle::new(point.pos, 0.018).with_color(Color::WHITE).draw();
+            Draw.circle().center(point.pos).radius(0.018).color(Color::WHITE);
         }
 
         let ui = &mut Draw;

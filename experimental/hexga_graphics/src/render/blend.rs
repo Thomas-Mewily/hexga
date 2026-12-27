@@ -9,7 +9,7 @@ use super::*;
 /// let _glow = Draw.scope_blend_mode(BlendMode::ADDITIVE);
 /// // Keeps the darkest of both colors.
 /// let darkest = BlendMode::ALPHA.with_color(BlendComponent::new(BlendFactor::One, BlendFactor::One, BlendOperation::Min));
-/// rect.with(darkest).draw();
+/// Draw.quad().rect(rect).with(darkest);
 /// ```
 ///
 /// The same model as the one of wgpu.

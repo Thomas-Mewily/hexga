@@ -62,39 +62,39 @@ impl UiIcon {
                     center + vec2(x, if y_up { -y } else { y }) * side
                 };
                 // The head, the body, the plate and the needle.
-                ui.fill_polygon(&[at(-0.22, -0.46), at(0.22, -0.46), at(0.22, -0.36), at(-0.22, -0.36)], color);
-                ui.fill_polygon(&[at(-0.14, -0.37), at(0.14, -0.37), at(0.2, 0.), at(-0.2, 0.)], color);
-                ui.fill_polygon(&[at(-0.3, -0.01), at(0.3, -0.01), at(0.3, 0.09), at(-0.3, 0.09)], color);
-                ui.fill_polygon(&[at(-0.045, 0.08), at(0.045, 0.08), at(0., 0.48)], color);
+                ui.polygon([at(-0.22, -0.46), at(0.22, -0.46), at(0.22, -0.36), at(-0.22, -0.36)]).color(color);
+                ui.polygon([at(-0.14, -0.37), at(0.14, -0.37), at(0.2, 0.), at(-0.2, 0.)]).color(color);
+                ui.polygon([at(-0.3, -0.01), at(0.3, -0.01), at(0.3, 0.09), at(-0.3, 0.09)]).color(color);
+                ui.polygon([at(-0.045, 0.08), at(0.045, 0.08), at(0., 0.48)]).color(color);
             }
             UiIconKind::Detach => {
                 let color = if self.on { style.color.text } else { style.color.text_dim };
                 let at = |x: float, y: float| center + vec2(x, if y_up { -y } else { y }) * side;
                 let line = side * 0.09;
                 // The square, open where the arrow goes out.
-                ui.stroke_path(&[at(-0.04, -0.28), at(-0.36, -0.28), at(-0.36, 0.36), at(0.28, 0.36), at(0.28, 0.04)], false, line, 0., color);
-                ui.stroke_path(&[at(-0.08, 0.08), at(0.3, -0.3)], false, line, 0., color);
-                ui.fill_polygon(&[at(0.08, -0.4), at(0.4, -0.4), at(0.4, -0.08)], color);
+                ui.path([at(-0.04, -0.28), at(-0.36, -0.28), at(-0.36, 0.36), at(0.28, 0.36), at(0.28, 0.04)]).thickness(line).color(color);
+                ui.path([at(-0.08, 0.08), at(0.3, -0.3)]).thickness(line).color(color);
+                ui.polygon([at(0.08, -0.4), at(0.4, -0.4), at(0.4, -0.08)]).color(color);
             }
             UiIconKind::Folder => {
                 let color = if self.on { style.color.text } else { style.color.text_dim };
                 let at = |x: float, y: float| center + vec2(x, if y_up { -y } else { y }) * side;
                 let line = side * 0.09;
-                ui.stroke_path(&[at(-0.42, 0.32), at(-0.42, -0.3), at(-0.12, -0.3), at(0., -0.16), at(0.42, -0.16), at(0.42, 0.32)], true, line, 0., color);
-                ui.stroke_path(&[at(-0.42, -0.01), at(0.42, -0.01)], false, line, 0., color);
+                ui.path([at(-0.42, 0.32), at(-0.42, -0.3), at(-0.12, -0.3), at(0., -0.16), at(0.42, -0.16), at(0.42, 0.32)]).closed(true).thickness(line).color(color);
+                ui.path([at(-0.42, -0.01), at(0.42, -0.01)]).thickness(line).color(color);
             }
             UiIconKind::Copy => {
                 let color = if self.on { style.color.text } else { style.color.text_dim };
                 let at = |x: float, y: float| center + vec2(x, if y_up { -y } else { y }) * side;
                 let line = side * 0.09;
-                ui.stroke_path(&[at(-0.12, -0.16), at(0.34, -0.16), at(0.34, 0.42), at(-0.12, 0.42)], true, line, 0., color);
+                ui.path([at(-0.12, -0.16), at(0.34, -0.16), at(0.34, 0.42), at(-0.12, 0.42)]).closed(true).thickness(line).color(color);
                 // The sheet behind: what the first one doesn't hide.
-                ui.stroke_path(&[at(-0.24, 0.2), at(-0.34, 0.2), at(-0.34, -0.38), at(0.12, -0.38), at(0.12, -0.28)], false, line, 0., color);
+                ui.path([at(-0.24, 0.2), at(-0.34, 0.2), at(-0.34, -0.38), at(0.12, -0.38), at(0.12, -0.28)]).thickness(line).color(color);
             }
             UiIconKind::More => {
                 let color = if self.on { style.color.text } else { style.color.text_dim };
                 for x in [-0.3, 0., 0.3] {
-                    DrawWith::new(color, DrawEllipse::new(center + vec2(x * side, 0.), Vec2::splat(side * 0.09))).draw_in(ui);
+                    ui.ellipse().center(center + vec2(x * side, 0.)).radius(Vec2::splat(side * 0.09)).color(color);
                 }
             }
         }

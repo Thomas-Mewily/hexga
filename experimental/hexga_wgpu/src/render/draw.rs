@@ -1,6 +1,6 @@
 //! The images, the textures and the sampler of this crate, drawn by any [`Drawer`] whose textures are made from a [`GpuTexture`].
 use super::*;
-use hexga_draw::{DrawStack, DrawTexture, Drawable, Drawer, DrawShape, IntoDrawTexture, StackState};
+use hexga_draw::{DrawQuadExt, DrawStack, DrawTexture, Drawable, Drawer, IntoDrawTexture, StackState};
 
 /// Something drawn as a texture `T`, on its own rectangle: see [`Sampled`], which chooses how it is read.
 pub trait AsTexture<T> {
@@ -38,7 +38,7 @@ where
 {
     type Output = ();
     fn draw_in(&self, drawer: &mut D) {
-        self.value.texture_rect().with_texture(Sampled::new(self.value.as_texture(), self.sampler)).draw_in(drawer);
+        drawer.quad().rect(self.value.texture_rect()).texture(Sampled::new(self.value.as_texture(), self.sampler));
     }
 }
 
@@ -54,7 +54,7 @@ where
 {
     type Output = ();
     fn draw_in(&self, drawer: &mut D) {
-        self.texture_rect().with_texture(Sampled::from(self.as_texture())).draw_in(drawer);
+        drawer.quad().rect(self.texture_rect()).texture(Sampled::from(self.as_texture()));
     }
 }
 

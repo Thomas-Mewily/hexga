@@ -112,25 +112,25 @@ async fn main() {
             polygon.points_mut()[i].corner = None;
         }
 
-        DrawPolygon::new(&polygon).with_color(Color::rgb(0.16, 0.22, 0.36)).draw();
+        Draw.polygon(&polygon).color(Color::rgb(0.16, 0.22, 0.36));
         // Its points, without the corners.
         let points: Vec<Vec2> = polygon.points().iter().map(|point| point.pos).collect();
-        DrawOutline::new(&points).with_thickness(0.003).with_color(Color::rgba(1., 1., 1., 0.25)).draw();
-        DrawOutline::new(&polygon).with_thickness(0.014).with_color(Color::rgb(0.75, 0.85, 1.)).draw();
+        Draw.outline(&points).thickness(0.003).color(Color::rgba(1., 1., 1., 0.25));
+        Draw.outline(&polygon).thickness(0.014).color(Color::rgb(0.75, 0.85, 1.));
         for (i, point) in polygon.points().iter().enumerate() {
             let kind = point.corner.map(Kind::from);
             let radius = if hovered == Some(i) { 0.03 } else { 0.022 };
             // Full with its own corner, empty with the general one.
             match kind {
-                Some(kind) => DrawCircle::new(point.pos, radius).with_color(kind.color()).draw(),
-                None => DrawOutline::new(Circle::new(point.pos, radius)).with_thickness(0.007).with_color(Color::WHITE).draw(),
+                Some(kind) => { Draw.circle().center(point.pos).radius(radius).color(kind.color()); }
+                None => { Draw.outline(Circle::new(point.pos, radius)).thickness(0.007).color(Color::WHITE); }
             }
             if let Some(kind) = kind {
                 let (_, name) = Kind::CHOICES[kind as usize];
-                DrawText::new(name, point.pos + vec2(0.04, 0.03), 0.05).with_color(kind.color()).draw();
+                Draw.text(name).pos(point.pos + vec2(0.04, 0.03)).size(0.05).color(kind.color());
             }
         }
-        DrawText::new("left click: set the current corner, then the next one. Right click: remove it. Drag: move", vec2(WORLD.pos.x + 0.05, 0.9), 0.045).with_color(Color::GRAY).draw();
+        Draw.text("left click: set the current corner, then the next one. Right click: remove it. Drag: move").pos(vec2(WORLD.pos.x + 0.05, 0.9)).size(0.045).color(Color::GRAY);
 
         let ui = &mut Draw;
         ui.ui_place_next(PANEL);

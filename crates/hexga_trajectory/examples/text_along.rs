@@ -35,23 +35,23 @@ async fn main() {
 
         // Around a circle, turning: a circle starts at its top, and goes clockwise.
         let circle = Circle::new(vec2(-0.9, 0.35), 0.4);
-        DrawOutline::new(circle).with_thickness(0.01).with_color(Color::rgb(0.3, 0.4, 0.6)).draw();
+        Draw.outline(circle).thickness(0.01).color(Color::rgb(0.3, 0.4, 0.6));
         let turn = time * 0.3;
-        DrawTextAlong::new("Around a circle, outside it", circle, 0.1).with_distance(turn).with_align(vec2(1., 1.)).with_color(Color::YELLOW).draw();
-        DrawTextAlong::new("and inside it", circle, 0.08).with_distance(-turn).with_align(vec2(0., -1.)).with_color(Color::CYAN).draw();
+        Draw.text_along("Around a circle, outside it", circle).size(0.1).distance(turn).align(vec2(1., 1.)).color(Color::YELLOW);
+        Draw.text_along("and inside it", circle).size(0.08).distance(-turn).align(vec2(0., -1.)).color(Color::CYAN);
 
         // Along a wave, moving.
-        DrawOutline::new(Curve::new(&wave)).with_thickness(0.006).with_color(Color::rgb(0.3, 0.4, 0.6)).draw();
+        Draw.outline(Curve::new(&wave)).thickness(0.006).color(Color::rgb(0.3, 0.4, 0.6));
         let length = wave.lap_length();
         let scroll = (time * 0.3).rem_euclid(length + 1.) - 1.;
-        DrawTextAlong::new("Along a curve, moving along it ~", &wave, 0.09).with_distance(scroll).with_align(vec2(1., 1.)).with_color(Color::WHITE).draw();
-        DrawTextAlong::new("upright chars, under it", &wave, 0.07).with_distance(length / 2.).with_align(vec2(0., -1.)).with_turn(0.).with_color(Color::ORANGE).draw();
+        Draw.text_along("Along a curve, moving along it ~", &wave).size(0.09).distance(scroll).align(vec2(1., 1.)).color(Color::WHITE);
+        Draw.text_along("upright chars, under it", &wave).size(0.07).distance(length / 2.).align(vec2(0., -1.)).turn(0.).color(Color::ORANGE);
 
         // In a rectangle, its width following the mouse.
         let right = Input.mouse_pos_world().x.clamp(0.4, WORLD.pos.x + WORLD.size.x - 0.05);
         let rect = Rect2::new(vec2(0.2, -0.85), vec2(right - 0.2, 1.7));
-        DrawOutline::new(rect).with_thickness(0.008).with_align(1.).with_color(Color::rgb(0.3, 0.4, 0.6)).draw();
-        DrawTextInRect::new(STORY, rect, 0.075).with_color(Color::WHITE).draw();
+        Draw.outline(rect).thickness(0.008).align(1.).color(Color::rgb(0.3, 0.4, 0.6));
+        Draw.text_in_rect(STORY).rect(rect).size(0.075).color(Color::WHITE);
 
         Draw.pop_font();
     }

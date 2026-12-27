@@ -89,29 +89,29 @@ async fn main() {
                     _ if (x + y) % 2 == 0 => Color::rgb(0.05, 0.09, 0.14),
                     _ => Color::rgb(0.08, 0.14, 0.2),
                 };
-                rect2(x as float, y as float, 1., 1.).with_color(color).draw();
+                Draw.quad().rect(rect2(x as float, y as float, 1., 1.)).color(color);
             }
         }
         for (x, y, color) in [(-3., 1.5, Color::RED), (2.5, -2., Color::GREEN), (5., 2.5, Color::AZURE), (-5.5, -2.5, Color::YELLOW)] {
-            DrawCircle::new(vec2(x, y), 0.4).with_color(color).draw();
+            Draw.circle().center(vec2(x, y)).radius(0.4).color(color);
         }
         Draw.pop_matrix();
 
         // The fingers, and their center.
         for (_, touch) in Input.touchs().down() {
             if touch.touch_origin == TouchOrigin::Finger {
-                DrawCircle::new(touch.pos_world(), 0.5).with_color(Color::WHITE.with_a(0.4)).draw();
+                Draw.circle().center(touch.pos_world()).radius(0.5).color(Color::WHITE.with_a(0.4));
             }
         }
         if gestures.is_active() {
-            DrawCircle::new(gestures.pos_world(), 0.15).with_color(Color::WHITE).draw();
+            Draw.circle().center(gestures.pos_world()).radius(0.15).color(Color::WHITE);
         }
 
         let started = [("scroll", gestures.is_scrolling), ("zoom", gestures.is_zooming), ("rotate", gestures.is_rotating)];
         for (i, (name, active)) in started.into_iter().enumerate() {
-            DrawText::new(name, vec2(0.3, 8.6 - 0.7 * i as float), 0.6).with_color(if active { Color::YELLOW } else { Color::GRAY }).draw();
+            Draw.text(name).pos(vec2(0.3, 8.6 - 0.7 * i as float)).size(0.6).color(if active { Color::YELLOW } else { Color::GRAY });
         }
-        DrawText::new(format!("zoom x{:.2}, turned by {:.0} deg", camera.zoom.x, camera.angle.degree()), vec2(0.3, 1.3), 0.45).draw();
-        DrawText::new("fingers, or the mouse: left, right, wheel", vec2(0.3, 0.7), 0.45).with_color(Color::GRAY).draw();
+        Draw.text(format!("zoom x{:.2}, turned by {:.0} deg", camera.zoom.x, camera.angle.degree())).pos(vec2(0.3, 1.3)).size(0.45);
+        Draw.text("fingers, or the mouse: left, right, wheel").pos(vec2(0.3, 0.7)).size(0.45).color(Color::GRAY);
     }
 }

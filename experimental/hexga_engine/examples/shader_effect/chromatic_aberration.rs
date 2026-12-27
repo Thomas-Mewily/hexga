@@ -11,19 +11,19 @@ use hexga_engine::prelude::*;
 fn draw_scene(guard: &Texture, time: float) {
     let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
-    world.with_color(Color::rgb(0.01, 0.01, 0.02)).draw();
+    Draw.quad().rect(world).color(Color::rgb(0.01, 0.01, 0.02));
     Draw.set_color(Color::rgb(0.6, 0.6, 0.6)).set_thickness(0.04);
     for x in 1..16 {
-        Segment2::new(vec2(x as float, 0.), vec2(x as float, 9.)).draw();
+        Draw.line().from(vec2(x as float, 0.)).to(vec2(x as float, 9.));
     }
     for y in 1..9 {
-        Segment2::new(vec2(0., y as float), vec2(16., y as float)).draw();
+        Draw.line().from(vec2(0., y as float)).to(vec2(16., y as float));
     }
     for i in 1..4 {
-        DrawOutline::new(Circle::new(vec2(8., 4.5), i as float * 1.3 + (time * 2.).sin() * 0.1)).with_color(Color::WHITE).with_thickness(0.1).draw();
+        Draw.outline(Circle::new(vec2(8., 4.5), i as float * 1.3 + (time * 2.).sin() * 0.1)).color(Color::WHITE).thickness(0.1);
     }
     let size = guard.size().to_float();
-    (Rect2::new_centered(vec2(8., 4.5), vec2(3. * size.x / size.y, 3.))).with_texture(guard).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(8., 4.5), vec2(3. * size.x / size.y, 3.))).texture(guard);
 }
 
 #[hexga_engine::main]
@@ -48,7 +48,7 @@ async fn main() {
         hit = (hit - dt * 2.).max(0.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let center = if Input.is_mouse_inside() { vec2(mouse.x, 1. - mouse.y) } else { vec2(0.5, 0.5) };
@@ -59,7 +59,7 @@ async fn main() {
             false => ChromaticAberration { center, strength },
         };
         Draw.set_effects(aberration);
-        rect.with_texture(Texture::from(&scene)).draw();
+        Draw.quad().rect(rect).texture(Texture::from(&scene));
         CurrentWindow.set_title(format!("Chromatic aberration: strength {strength:.3} | mouse: center, click: hit, Space: without"));
     }
 }

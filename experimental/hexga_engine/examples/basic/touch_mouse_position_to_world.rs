@@ -50,7 +50,7 @@ async fn main() {
                     (false, true) => Color::rgb(0.05, 0.06, 0.1),
                     (false, false) => Color::rgb(0.08, 0.1, 0.16),
                 };
-                cell.with_color(color).draw();
+                Draw.quad().rect(cell).color(color);
             }
         }
 
@@ -61,7 +61,7 @@ async fn main() {
             trail.push(grid_pos);
         }
         for points in trail.windows(2) {
-            DrawLine::new(points[0], points[1]).with_thickness(0.05).with_color(Color::ORANGE).draw();
+            Draw.line().from(points[0]).to(points[1]).thickness(0.05).color(Color::ORANGE);
         }
 
         // The square, a world inside the grid.
@@ -74,7 +74,7 @@ async fn main() {
                 dragged_by = Some(*id);
             }
             let touched = rect.is_inside(pos) || touchs_square.iter().any(|pos| rect.is_inside(*pos));
-            rect.with_color(if touched { Color::AZURE } else { Color::BLUE }).draw();
+            Draw.quad().rect(rect).color(if touched { Color::AZURE } else { Color::BLUE });
             Draw.pop_matrix();
             (pos, touchs_square)
         };
@@ -89,13 +89,13 @@ async fn main() {
                 TouchOrigin::Mouse => Color::ORANGE,
                 TouchOrigin::Finger => Color::GREEN,
             };
-            DrawLine::new(touch.origin_world(), touch.pos_world()).with_thickness(0.05).with_color(color).draw();
-            DrawCircle::new(touch.pos_world(), 0.4).with_color(color).draw();
+            Draw.line().from(touch.origin_world()).to(touch.pos_world()).thickness(0.05).color(color);
+            Draw.circle().center(touch.pos_world()).radius(0.4).color(color);
         }
         Draw.pop_matrix();
 
         // Under the cursor.
-        DrawCircle::new(screen_pos, 0.12).with_color(Color::RED).draw();
+        Draw.circle().center(screen_pos).radius(0.12).color(Color::RED);
 
         let pixel = Input.mouse_pos();
         for (i, (name, pos, color)) in [
@@ -107,7 +107,7 @@ async fn main() {
         .into_iter()
         .enumerate()
         {
-            DrawText::new(format!("{name}: ({:.2}, {:.2})", pos.x, pos.y), vec2(0.2, 8.5 - 0.9 * i as float), 0.8).with_color(color).draw();
+            Draw.text(format!("{name}: ({:.2}, {:.2})", pos.x, pos.y)).pos(vec2(0.2, 8.5 - 0.9 * i as float)).size(0.8).color(color);
         }
 
         for (i, (_, touch)) in touchs.iter().enumerate() {
@@ -122,7 +122,7 @@ async fn main() {
             .enumerate()
             {
                 let text_pos = touchs_screen[i] + vec2(0.6, 0.6 - 0.35 * line as float);
-                DrawText::new(format!("{name}: ({:.2}, {:.2})", pos.x, pos.y), text_pos, 0.3).with_color(color).draw();
+                Draw.text(format!("{name}: ({:.2}, {:.2})", pos.x, pos.y)).pos(text_pos).size(0.3).color(color);
             }
         }
     }

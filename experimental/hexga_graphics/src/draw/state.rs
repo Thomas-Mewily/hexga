@@ -66,14 +66,15 @@ impl_effect_state!(
     GradientMap, Halftone, Hologram, Holographic, LightRays, Posterize, Shockwave, Toon, Vignette, Voronoi, Wireframe, Wobble
 );
 
-/// Draws any [`Drawable`] with a state: `rect.with(Color::RED)` is `DrawWith::new(Color::RED, rect)`.
+/// Any [`Drawable`] with a state: `rect.with(Color::RED)` is `DrawWith::new(Color::RED, rect)`. To store it, or to put it in a list: a
+/// [`Drawing`] has the same methods, to draw it.
 pub trait DrawWithExt: Drawable<ImmediateRenderBuilder> + Sized {
     /// Drawn with `state` (a color, a thickness, a shader... see [`DrawState`]), then the previous state is restored.
     #[inline(always)]
     fn with<T: DrawState<ImmediateRenderBuilder>>(self, state: T) -> DrawWith<T, Self> {
         DrawWith::new(state, self)
     }
-    /// Drawn with `color` (of any type), then the previous color is restored: `circle.with_color(Color::RED).draw()`.
+    /// Drawn with `color` (of any type), then the previous color is restored: `Draw.shape((circle.with_color(Color::RED), rect))`.
     ///
     /// The same as [`Self::with`] for a color.
     #[inline(always)]
@@ -84,7 +85,7 @@ pub trait DrawWithExt: Drawable<ImmediateRenderBuilder> + Sized {
     {
         self.with(color.to_rgba_of::<float>())
     }
-    /// Its lines drawn with `thickness`, then the previous thickness is restored: `segment.with_thickness(0.1).draw()`.
+    /// Its lines drawn with `thickness`, then the previous thickness is restored: `Draw.shape((segment.with_thickness(0.1), rect))`.
     ///
     /// The same as [`Self::with`] for a [`LineThickness`].
     #[inline(always)]
@@ -93,7 +94,7 @@ pub trait DrawWithExt: Drawable<ImmediateRenderBuilder> + Sized {
     }
     /// Faded: from `0` (invisible) to `1` (unchanged). Added to the current [`ColorMix`], like the next ones.
     ///
-    /// With a color too, in any order: `rect.with_color(Color::RED).with_opacity(0.5).draw()`.
+    /// With a color too, in any order: `rect.with_color(Color::RED).with_opacity(0.5)`.
     #[inline(always)]
     fn with_opacity(self, opacity: float) -> DrawWith<ColorMix, Self> {
         self.with(ColorMix::opacity(opacity))

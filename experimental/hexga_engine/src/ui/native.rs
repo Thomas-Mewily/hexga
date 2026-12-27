@@ -134,7 +134,7 @@ pub(crate) fn begin<'a, C: Drawable<Draw>>(draw: &'a mut Draw, descriptor: &UiWi
     draw.set_render_state(RenderState { depth_test: DepthTest::Disabled, cull_mode: CullMode::None, ..state });
     let style = draw.ui_style();
     let root = draw.ui_root();
-    root.with_color(style.color.background).draw();
+    Draw.quad().rect(root).color(style.color.background);
     // Its title is at its top, as high as in a window of the ui, and its content is under it.
     let side = draw.ui_world(&style.window.title).min(root.size.y);
     let padding = draw.ui_world(&UiVec::splat(style.padding));

@@ -47,8 +47,8 @@ async fn main() {
             (vec2(0.5, 0.0), right, GamepadButton::RightThumb),
         ];
         for (center, offset, thumb) in sticks {
-            DrawCircle::new(center, 0.4).with(lit(input.is_down(thumb), Color::CYAN)).draw();
-            Draw.circle(center + offset * 0.4, 0.08);
+            Draw.circle().center(center).radius(0.4).color(lit(input.is_down(thumb), Color::CYAN));
+            Draw.circle().center(center + offset * 0.4).radius(0.08);
         }
 
         // Face buttons, bottom right: South (A) is green, East (B) red, North (Y) yellow, West (X) blue.
@@ -61,7 +61,7 @@ async fn main() {
             (vec2(-1.0, 0.0), GamepadButton::West, Color::BLUE),
         ];
         for (dir, button, color) in face_buttons {
-            DrawCircle::new(face + dir * spacing, 0.05).with(lit(input.is_down(button), color)).draw();
+            Draw.circle().center(face + dir * spacing).radius(0.05).color(lit(input.is_down(button), color));
         }
 
         // D-pad, bottom left.
@@ -74,7 +74,7 @@ async fn main() {
         ];
         for (dir, button) in dpad_buttons {
             let center = dpad + dir * 0.13;
-            Rect2::new(center - vec2(0.05, 0.05), vec2(0.1, 0.1)).with(lit(input.is_down(button), Color::WHITE)).draw();
+            Draw.quad().pos(center - vec2(0.05, 0.05)).size(vec2(0.1, 0.1)).color(lit(input.is_down(button), Color::WHITE));
         }
 
         // Shoulder buttons, triggers, menu buttons: a row at the top, from left to right.
@@ -89,7 +89,7 @@ async fn main() {
         ];
         for (i, button) in row.into_iter().enumerate() {
             let x = -0.6 + i as float * 0.2;
-            Rect2::new(vec2(x - 0.07, 0.8), vec2(0.14, 0.1)).with(lit(input.is_down(button), Color::ORANGE)).draw();
+            Draw.quad().pos(vec2(x - 0.07, 0.8)).size(vec2(0.14, 0.1)).color(lit(input.is_down(button), Color::ORANGE));
         }
     }
 }

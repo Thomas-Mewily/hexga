@@ -20,7 +20,7 @@ impl AsTexture<Texture> for Texture {
 }
 
 /// Draws the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin, read with the default
-/// sampler: see [`Sampled`] to choose it. To place it elsewhere, draw it with a [`DrawQuad`].
+/// sampler: see [`Sampled`] to choose it. To place it elsewhere, draw it with `Draw.quad().rect(rect).texture(&texture)`.
 impl<D: Drawer<Texture = TextureSampled>> Drawable<D> for Texture {
     type Output = ();
     fn draw_in(&self, drawer: &mut D) {
@@ -29,7 +29,7 @@ impl<D: Drawer<Texture = TextureSampled>> Drawable<D> for Texture {
 }
 
 /// Draws the part of the texture on a rectangle with one unit for each pixel, its bottom left pixel at the origin. To place
-/// it elsewhere, draw a [`DrawQuad`] with it: `rect.with_texture(&region)`.
+/// it elsewhere, use `Draw.quad().rect(rect).texture(&region)`.
 impl<D: Drawer<Texture = TextureSampled>, T: ITexture, Q: ITextureRect> Drawable<D> for TextureRegion<T, Q> {
     type Output = ();
     fn draw_in(&self, drawer: &mut D) {
@@ -39,20 +39,20 @@ impl<D: Drawer<Texture = TextureSampled>, T: ITexture, Q: ITextureRect> Drawable
 
 impl<D: Drawer<Texture = TextureSampled>> DrawableInRect<D> for Texture {
     fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut D) {
-        rect.with_texture(self).draw_in(drawer);
+        drawer.quad().rect(rect).texture(self);
     }
     /// Only the pixels of the part: nothing is cut.
     fn draw_part_in_rect_in(&self, part: Rect2, rect: Rect2, drawer: &mut D) {
-        rect.with_texture(draw_texture_part(self, part)).draw_in(drawer);
+        drawer.quad().rect(rect).texture(draw_texture_part(self, part));
     }
 }
 impl<D: Drawer<Texture = TextureSampled>, T: ITexture, Q: ITextureRect> DrawableInRect<D> for TextureRegion<T, Q> {
     fn draw_in_rect_in(&self, rect: Rect2, drawer: &mut D) {
-        rect.with_texture(self).draw_in(drawer);
+        drawer.quad().rect(rect).texture(self);
     }
     /// Only the pixels of the part: nothing is cut.
     fn draw_part_in_rect_in(&self, part: Rect2, rect: Rect2, drawer: &mut D) {
-        rect.with_texture(draw_texture_part(self, part)).draw_in(drawer);
+        drawer.quad().rect(rect).texture(draw_texture_part(self, part));
     }
 }
 

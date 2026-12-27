@@ -9,6 +9,7 @@
 //! - The ray and the line go to the edges of the window.
 //!
 //! Run with `cargo run -p hexga_trajectory --example outline_lines`
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 use std::fmt::Write;
 
@@ -29,28 +30,28 @@ async fn main() {
 
         // A segment, and a Tickness: drawn as it is on the left, with its outline on the right.
         let segment = Segment::new(vec2(-1.4, 0.7), vec2(-0.2, 0.7));
-        DrawOutline::new(segment).with_thickness(THICKNESS).with_align(align).with_color(Color::ORANGE).draw();
-        DrawOutline::new(segment).with_thickness(0.004).with_color(Color::WHITE).draw();
+        Draw.outline(segment).thickness(THICKNESS).align(align).color(Color::ORANGE);
+        Draw.outline(segment).thickness(0.004).color(Color::WHITE);
         let tickness = Tickness::new(Segment::new(vec2(0.2, 0.75), vec2(0.7, 0.65)), THICKNESS / 2.);
-        tickness.with_color(Color::rgb(0.3, 0.5, 1.)).draw();
+        Draw.shape(tickness).color(Color::rgb(0.3, 0.5, 1.));
         let tickness = Tickness::new(Segment::new(vec2(0.9, 0.75), vec2(1.4, 0.65)), THICKNESS / 2.);
-        DrawOutline::from_tickness(tickness).with_align(align).with_color(Color::rgb(0.3, 0.5, 1.)).draw();
-        DrawOutline::new(tickness.value).with_thickness(0.004).with_color(Color::WHITE).draw();
+        Draw.shape(DrawOutline::from_tickness(tickness)).align(align).color(Color::rgb(0.3, 0.5, 1.));
+        Draw.outline(tickness.value).thickness(0.004).color(Color::WHITE);
 
         // An open trajectory: going right, its normal is up.
-        DrawOutline::new(Curve::new(&wave)).with_thickness(THICKNESS).with_align(align).with_color(Color::rgb(0.3, 1., 0.5)).draw();
-        DrawOutline::new(Curve::new(&wave)).with_thickness(0.004).with_color(Color::WHITE).draw();
+        Draw.outline(Curve::new(&wave)).thickness(THICKNESS).align(align).color(Color::rgb(0.3, 1., 0.5));
+        Draw.outline(Curve::new(&wave)).thickness(0.004).color(Color::WHITE);
 
         // A ray, to the edge of the window, and a line, from one edge to the other.
         let ray = Ray::new(vec2(-1.4, -0.4), vec2(-0.4, -0.25));
-        DrawOutline::new(ray).with_thickness(THICKNESS).with_align(align).with_color(Color::MAGENTA).draw();
-        DrawOutline::new(ray).with_thickness(0.004).with_color(Color::WHITE).draw();
+        Draw.outline(ray).thickness(THICKNESS).align(align).color(Color::MAGENTA);
+        Draw.outline(ray).thickness(0.004).color(Color::WHITE);
         let line = Line::new(vec2(0., -0.75), vec2(1., -0.7));
-        DrawOutline::new(line).with_thickness(THICKNESS).with_align(align).with_color(Color::CYAN).draw();
-        DrawOutline::new(line).with_thickness(0.004).with_color(Color::WHITE).draw();
+        Draw.outline(line).thickness(THICKNESS).align(align).color(Color::CYAN);
+        Draw.outline(line).thickness(0.004).color(Color::WHITE);
 
         text.clear();
         let _ = write!(text, "align: {align:.2} (move the mouse left and right)");
-        DrawText::new(text.as_str(), vec2(WORLD.pos.x + 0.08, -0.93), 0.045).with_color(Color::GRAY).draw();
+        Draw.text(text.as_str()).pos(vec2(WORLD.pos.x + 0.08, -0.93)).size(0.045).color(Color::GRAY);
     }
 }

@@ -94,11 +94,11 @@ impl App {
         }
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         // The game: a dot where each click for it was.
         for (i, &pixel) in self.dots.iter().enumerate() {
             let age = (self.dots.len() - i) as float / MAX_DOTS as float;
-            DrawCircle::new(ui.ui_pixel_to_world(pixel), 0.12).with(hsla(0.08, 1., 0.55, 1. - age).to_rgba()).draw();
+            Draw.circle().center(ui.ui_pixel_to_world(pixel)).radius(0.12).color(hsla(0.08, 1., 0.55, 1. - age).to_rgba());
         }
 
         {
@@ -132,8 +132,8 @@ impl App {
 
         if self.keyboard_cursor {
             let pos = ui.ui_pixel_to_world(self.cursor);
-            DrawCircle::new(pos, 0.1).with(Color::WHITE).draw();
-            DrawCircle::new(pos, 0.06).with(Color::BLACK).draw();
+            Draw.circle().center(pos).radius(0.1).color(Color::WHITE);
+            Draw.circle().center(pos).radius(0.06).color(Color::BLACK);
         }
     }
 }

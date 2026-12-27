@@ -37,7 +37,7 @@ async fn main() {
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
         let time = ui.ui_time();
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
         panel.ui_title("Carousel");
         {

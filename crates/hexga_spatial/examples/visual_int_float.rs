@@ -74,9 +74,9 @@ async fn main() {
         }
 
         let focused = Draw.focus(Rect2::new(-Vec2::ONE, size + Vec2::splat(2.)));
-        (Color::rgb(0.005, 0.006, 0.012), focused.got).draw();
+        Draw.quad().rect(focused.got).color(Color::rgb(0.005, 0.006, 0.012));
         Draw.push_mul(Mat4::from_translation(vec4(origin.x as float, origin.y as float, 0., 0.)));
-        (Color::rgb(0.012, 0.014, 0.025), Rect2::new(Vec2::ZERO, size)).draw();
+        Draw.quad().pos(Vec2::ZERO).size(size).color(Color::rgb(0.012, 0.014, 0.025));
 
         // The entries of both spatials, with the key of the spatial they are in.
         for entry in &world.view() {
@@ -85,16 +85,16 @@ async fn main() {
                 (_, Item::Player) => Color::YELLOW,
                 _ => Color::rgb(0.5, 0.2, 0.07),
             };
-            (color, entry.bounding_box().expand(-0.02)).draw();
+            Draw.quad().rect(entry.bounding_box().expand(-0.02)).color(color);
         }
 
         let around = world.view().get_hitbox(player).unwrap().expand(1.);
         Draw.set_thickness(UiFloat::pixel(2.).to_world());
-        DrawOutline::new(around).with_color(Color::rgb(0.2, 0.2, 0.25)).draw();
+        Draw.outline(around).color(Color::rgb(0.2, 0.2, 0.25));
         let mut near = world.view();
         near.crop(around);
         for entry in near.iter().filter(|entry| entry.key() != player) {
-            DrawOutline::new(entry.bounding_box()).with_color(Color::GREEN).draw();
+            Draw.outline(entry.bounding_box()).color(Color::GREEN);
         }
         Draw.pop_matrix();
     }

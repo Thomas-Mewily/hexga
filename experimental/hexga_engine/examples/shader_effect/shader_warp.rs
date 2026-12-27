@@ -8,6 +8,7 @@
 //! - Left click: stops the exponent where it is, scroll to change it.
 //!
 //! Run with `cargo run -p hexga_engine --example shader_warp`.
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 
 #[hexga_engine::main]
@@ -45,18 +46,19 @@ async fn main() {
         }
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         let center = match Input.is_mouse_inside() {
             true => focused.pixel_to_world(Input.mouse_pos()),
             false => vec2(8., 4.5) + (time * 0.1).turn().to_vec2(2.5),
         };
         let warp = PowWarp::new(center, exponent).with_radius(3.).with_kind(kind);
 
-        DrawTransformed::new(warp, (&squares, &rings)).with_subdivisions(8).draw();
-        DrawTransformed::new(warp, crab.clone()).with_subdivisions(32).draw();
+        Draw.transformed(warp, (&squares, &rings)).subdivisions(8);
+        Draw.transformed(warp, crab.clone()).subdivisions(32);
 
         // Not moved: the radius.
-        (DrawOutline::new(Circle::new(center, 3.)).with_color(Color::WHITE).with_thickness(0.03), DrawCircle::new(center, 0.08)).draw();
+        Draw.outline(Circle::new(center, 3.)).color(Color::WHITE).thickness(0.03);
+        Draw.circle().center(center).radius(0.08);
         CurrentWindow.set_title(format!("Pow warp: kind {kind:.2} (0: axis, 1: radial), exponent {exponent:.2} | Space: kind, click: freeze, scroll: exponent"));
     }
 }

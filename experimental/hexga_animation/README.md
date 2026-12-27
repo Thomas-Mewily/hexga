@@ -81,7 +81,7 @@ defines `xmas/party`), and refers to the animations of the sub folder first.
 
 The animations of textures are `TextureAnimation` (a gif, an image, a sprite sheet, an Aseprite file), and
 `SpriteAnimation` (a pack of them, loaded from a folder). Their value is a `TextureRegion` (a part of a texture), drawn
-with `DrawQuad::with_texture_region`:
+with `Drawing::texture`:
 
 ```rust,ignore
 let mut larry = SpriteAnimation::load("asset/player")?;
@@ -89,7 +89,7 @@ let mut larry = SpriteAnimation::load("asset/player")?;
 larry.transition_to("jump");
 larry.update(dt);
 if let Some(frame) = larry.value() {
-    Draw.quad((rect, Color::WHITE).with_texture_region(&frame));
+    Draw.quad().rect(rect).texture(&frame);
 }
 ```
 

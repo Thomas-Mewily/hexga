@@ -13,18 +13,18 @@ fn draw_scene(guard: &Texture, time: float) {
     let _focus = Draw.focus(world);
     for i in 0..32 {
         let t = i as float / 31.;
-        rect2(0., i as float * 9. / 32., 16., 9. / 32. + 0.01).with(Color::rgb(0.01, 0.05, 0.1).lerp(Color::rgb(0.1, 0.4, 0.6), t)).draw();
+        Draw.quad().rect(rect2(0., i as float * 9. / 32., 16., 9. / 32. + 0.01)).color(Color::rgb(0.01, 0.05, 0.1).lerp(Color::rgb(0.1, 0.4, 0.6), t));
     }
-    DrawEllipse::new(vec2(8., 0.), vec2(10., 1.5)).with_color(Color::rgb(0.5, 0.42, 0.25)).draw();
+    Draw.ellipse().center(vec2(8., 0.)).radius(vec2(10., 1.5)).color(Color::rgb(0.5, 0.42, 0.25));
     for (x, radius) in [(2., 1.), (13.5, 1.4), (11., 0.6)] {
-        DrawCircle::new(vec2(x, 1.), radius).with_color(Color::rgb(0.15, 0.17, 0.2)).draw();
+        Draw.circle().center(vec2(x, 1.)).radius(radius).color(Color::rgb(0.15, 0.17, 0.2));
     }
     let size = guard.size().to_float();
-    (Rect2::new_centered(vec2(7., 3.8), vec2(4. * size.x / size.y, 4.))).with_texture(guard).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(7., 3.8), vec2(4. * size.x / size.y, 4.))).texture(guard);
     for i in 0..12 {
         let x = 1. + (i * 37 % 14) as float + (time + i as float).sin() * 0.2;
         let y = (time * 0.8 + i as float * 0.75) % 9.;
-        DrawOutline::new(Circle::new(vec2(x, y), 0.1 + (i % 3) as float * 0.05)).with_color(Color::rgb(0.7, 0.9, 1.)).with_thickness(0.03).draw();
+        Draw.outline(Circle::new(vec2(x, y), 0.1 + (i % 3) as float * 0.05)).color(Color::rgb(0.7, 0.9, 1.)).thickness(0.03);
     }
 }
 
@@ -45,7 +45,7 @@ async fn main() {
         frequency = (frequency + Input.mouse_wheel().y * 0.25 * 0.5).clamp(0., 48.);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         let rect = focused.expected;
         let mouse = Input.mouse_pos();
         let window = CurrentWindow.size();
@@ -61,7 +61,7 @@ async fn main() {
             false => Wobble { amplitude, frequency, exponent, ..___() },
         };
         Draw.set_effects(wobble);
-        rect.with_texture(Texture::from(&scene)).draw();
+        Draw.quad().rect(rect).texture(Texture::from(&scene));
         CurrentWindow.set_title(format!("Wobble: amplitude {amplitude_pixels:.1} px, {frequency} waves, exponent {exponent:.2} | mouse x: amplitude, mouse y: exponent, scroll: waves, Space: without"));
     }
 }

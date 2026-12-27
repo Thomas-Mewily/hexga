@@ -14,11 +14,11 @@ fn slider(ui: &mut Draw, name: &str, value: &mut float, min: float, max: float) 
 
 fn scene(rect: Rect2, time: float, transparent: bool) {
     if !transparent {
-        rect.with_color(Color::rgb(0.025, 0.045, 0.085)).draw();
+        Draw.quad().rect(rect).color(Color::rgb(0.025, 0.045, 0.085));
         for x in 0..12 {
             for y in 0..10 {
                 if (x + y) % 2 == 0 {
-                    Rect2::new(rect.pos + rect.size * vec2(x as float / 12., y as float / 10.), rect.size / vec2(12., 10.)).with_color(Color::rgb(0.09, 0.15, 0.23)).draw();
+                    Draw.quad().pos(rect.pos + rect.size * vec2(x as float / 12., y as float / 10.)).size(rect.size / vec2(12., 10.)).color(Color::rgb(0.09, 0.15, 0.23));
                 }
             }
         }
@@ -26,10 +26,10 @@ fn scene(rect: Rect2, time: float, transparent: bool) {
     for i in 0..7 {
         let angle = i as float / 7. + time * 0.025;
         let center = rect.center() + angle.turn().to_vec2(1.) * rect.size * 0.28;
-        DrawCircle::new(center, rect.size.y * 0.055).with_color(hsla(i as float / 7., 0.8, 0.6, 1.).to_rgba()).draw();
+        Draw.circle().center(center).radius(rect.size.y * 0.055).color(hsla(i as float / 7., 0.8, 0.6, 1.).to_rgba());
     }
-    Rect2::new_centered(rect.center(), rect.size * vec2(0.4, 0.13)).with_color(Color::rgb(0.85, 0.9, 1.)).draw();
-    DrawText::new("HEXGA", rect.pos + rect.size * vec2(0.3, 0.54), rect.size.y * 0.08).with_color(Color::rgb(0.03, 0.08, 0.15)).draw();
+    Draw.quad().centered(rect.center(), rect.size * vec2(0.4, 0.13)).color(Color::rgb(0.85, 0.9, 1.));
+    Draw.text("HEXGA").pos(rect.pos + rect.size * vec2(0.3, 0.54)).size(rect.size.y * 0.08).color(Color::rgb(0.03, 0.08, 0.15));
 }
 
 pub async fn run(mut mode: usize) {
@@ -88,7 +88,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
         last_time = now;
         CurrentWindow.set_title(format!("{} | shader controls", NAMES[mode]));
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
-        Draw.ui_root().with_color(Color::rgb(0.012, 0.018, 0.03)).draw();
+        Draw.quad().rect(Draw.ui_root()).color(Color::rgb(0.012, 0.018, 0.03));
         let ui = &mut Draw;
         let mut row = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
         let panel_width = row.rect().size.x * 0.3;
@@ -168,7 +168,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
         let preview = row.ui_alloc(UiVec::ZERO).rect;
         drop(row);
         // A visible background makes the coverage and clip masks easy to inspect.
-        preview.with_color(Color::rgb(0.2, 0.12, 0.16)).draw();
+        Draw.quad().rect(preview).color(Color::rgb(0.2, 0.12, 0.16));
         let rainbow = Rainbow { strength, direction, scale, speed, radial, distortion, plastic, field, wave };
         let stars = Stars { strength, count: density * star_scale * star_scale, scale: star_scale, min_size, max_size, speed: speed * 10., color: star_color, field, wave };
         let reflection = Iridescence { strength, direction, width, speed, color: star_color, radial, field, wave };
@@ -210,7 +210,7 @@ fn fragment(in: Fragment) -> vec4<f32> {
                 preview.pos + preview.size * vec2(x, 0.5 + wave.sample(x * float::TAU * 2.) * 0.4)
             }).collect();
             let _line = Draw.scope_thickness(preview.size.y * 0.004);
-            for pair in points.windows(2) { Segment2::new(pair[0], pair[1]).with_color(Color::WHITE).draw(); }
+            for pair in points.windows(2) { Draw.line().from(pair[0]).to(pair[1]).color(Color::WHITE); }
         }
     }
 }

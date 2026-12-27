@@ -1,5 +1,5 @@
 //! What every font shares to be drawn: a [`Glyph`] ([`IGlyph`]), and a font that gives them ([`IFont`]), drawn by
-//! [`IFontExt::draw_text_in`] (what [`DrawText`] does).
+//! [`IFontExt::draw_text_in`] (what [`DrawText`](crate::draw::DrawText) does).
 use crate::*;
 use crate::texture::Texture;
 use std::sync::atomic::{AtomicU32, Ordering as AtomicOrdering};
@@ -151,10 +151,10 @@ impl IGlyph for Glyph {
 }
 
 /// A font that can be drawn: it gives the [`IGlyph`] of each char. Measuring is [`GetFontMetrics`] (and
-/// [`GetFontMetricsExt`]), drawing a text is [`IFontExt::draw_text_in`] (or [`DrawText`]).
+/// [`GetFontMetricsExt`]), drawing a text is [`IFontExt::draw_text_in`] (or [`DrawText`](crate::draw::DrawText)).
 ///
 /// [`Font`] is the one of the font stack (`.ttf`, `.otf`, `.woff2`, a texture...): implement it for another way to store
-/// the glyphs, and draw it with [`DrawText::with_font`].
+/// the glyphs, and draw it with [`DrawText::with_font`](crate::draw::DrawText::with_font).
 pub trait IFont: GetFontMetrics {
     type Glyph: IGlyph;
 
@@ -194,7 +194,7 @@ pub trait IFont: GetFontMetrics {
             None => TextureSampled::from(texture.clone_handle()),
         };
         let color = drawer.color();
-        glyph.rect_for(pen, size).with_texture(texture).with(color).draw_in(drawer);
+        drawer.quad().rect(glyph.rect_for(pen, size)).texture(texture).color(color);
     }
 }
 
@@ -217,7 +217,7 @@ pub trait IFontExt: IFont {
     /// ```ignore
     /// let size = font.draw_size_in(&Draw, 0.1);
     /// let width = font.measure_text("Centered".chars(), size).size.x;
-    /// DrawText::new("Centered", vec2(-width / 2., 0.), size).draw();
+    /// Draw.text("Centered").pos(vec2(-width / 2., 0.)).size(size);
     /// ```
     fn draw_size_in<D: GraphicsDrawer + ?Sized>(&self, drawer: &D, size: float) -> float {
         self.draw_size(size, PixelGrid::of(drawer).length(vec2(0., size)))

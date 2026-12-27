@@ -15,11 +15,10 @@ use super::*;
 /// The text is anything that derefs to a `str` (`&str`, `String`, `Arc<str>`, [`CharStr`]...): it is only read, nothing is allocated for it.
 ///
 /// ```ignore
-/// Draw.text(DrawText::new("Hello", vec2(-0.5, 0.), 0.1));
-/// Draw.text(DrawText::new(format!("Score: {score}"), vec2(-0.5, 0.2), 0.1));
+/// Draw.text("Hello").pos(vec2(-0.5, 0.)).size(0.1);
+/// Draw.text(format!("Score: {score}")).pos(vec2(-0.5, 0.2)).color(Color::RED);
 /// // A char, without allocating.
-/// DrawText::new("Red", vec2(-0.5, 0.3), 0.1).with_color(Color::RED).draw();
-/// Draw.text(DrawText::new('A'.to_char_str(), vec2(-0.5, 0.4), 0.1));
+/// Draw.text('A'.to_char_str()).pos(vec2(-0.5, 0.4));
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawText<T = &'static str, F = Font>
@@ -89,17 +88,77 @@ pub fn draw_text<D: GraphicsDrawer>(drawer: &mut D, text: &str, pos: Vec2, size:
     let font = drawer.font();
     let size = font.draw_size_in(drawer, size);
     let ascent = font.font_metrics(size).ascent;
-    DrawText::new(text, vec2(pos.x, pos.y - ascent), size).with_font(font).draw_in(drawer);
+    drawer.text(text).pos(vec2(pos.x, pos.y - ascent)).size(size).font(font);
 }
 
-/// Draws a [`DrawText`] with any [`GraphicsDrawer`]: `Draw.text(DrawText::new(...))`.
+/// Draws a [`DrawText`] with any [`GraphicsDrawer`]: `Draw.text("Hello").pos(pos).size(0.1)`.
 pub trait DrawTextExt: GraphicsDrawer + Sized {
-    fn text<T, F>(&mut self, text: DrawText<T, F>)
-    where
-        T: Deref<Target = str>,
-        F: IFont,
-    {
-        text.draw_in(self);
+    /// `text` with the current font and color, on the origin and [`DEFAULT_TEXT_SIZE`] high by default.
+    #[inline]
+    fn text<T: Deref<Target = str>>(&mut self, text: T) -> Drawing<'_, Self, DrawText<T>> {
+        self.shape(DrawText::new(text, Vec2::ZERO, DEFAULT_TEXT_SIZE))
     }
 }
-impl<R: GraphicsDrawer> DrawTextExt for R {}
+impl<D: GraphicsDrawer> DrawTextExt for D {}
+
+/// The methods of the [`Drawing`] of a [`DrawText`].
+pub trait DrawingTextExt<'a, D, T, F, St>: Sized
+where
+    D: GraphicsDrawer,
+    T: Deref<Target = str>,
+    F: IFont,
+    St: DrawState<D>,
+{
+    /// The start of the baseline of its first line.
+    fn pos(self, pos: Vec2) -> Self;
+    /// Changes [`Self::pos`] from its value.
+    fn map_pos(self, f: impl FnOnce(Vec2) -> Vec2) -> Self {
+        let pos = f(self.get_pos());
+        self.pos(pos)
+    }
+    fn get_pos(&self) -> Vec2;
+    /// The height of a line, see [`DrawText::size`].
+    fn size(self, size: float) -> Self;
+    /// Changes [`Self::size`] from its value.
+    fn map_size(self, f: impl FnOnce(float) -> float) -> Self {
+        let size = f(self.get_size());
+        self.size(size)
+    }
+    fn get_size(&self) -> float;
+    /// With `font` (any [`IFont`]), not the current one.
+    fn font<F2: IFont>(self, font: F2) -> Drawing<'a, D, DrawText<T, F2>, St>;
+    /// See [`DrawText::with_font_size`].
+    fn font_size(self, font_size: FontSize) -> Self;
+}
+impl<'a, D, T, F, St> DrawingTextExt<'a, D, T, F, St> for Drawing<'a, D, DrawText<T, F>, St>
+where
+    D: GraphicsDrawer,
+    T: Deref<Target = str>,
+    F: IFont,
+    St: DrawState<D>,
+{
+    #[inline]
+    fn pos(self, pos: Vec2) -> Self {
+        self.map_shape(|text| DrawText { pos, ..text })
+    }
+    #[inline]
+    fn get_pos(&self) -> Vec2 {
+        self.get_shape().pos
+    }
+    #[inline]
+    fn size(self, size: float) -> Self {
+        self.map_shape(|text| DrawText { size, ..text })
+    }
+    #[inline]
+    fn get_size(&self) -> float {
+        self.get_shape().size
+    }
+    #[inline]
+    fn font<F2: IFont>(self, font: F2) -> Drawing<'a, D, DrawText<T, F2>, St> {
+        self.map_shape(|text| text.with_font(font))
+    }
+    #[inline]
+    fn font_size(self, font_size: FontSize) -> Self {
+        self.map_shape(|text| text.with_font_size(font_size))
+    }
+}

@@ -261,7 +261,7 @@ fn the_precision_and_the_dimension_can_be_chosen() {
     let corner = |x, y, z| Vector3::<f64>::new(x, y, z);
     let triangle: DrawTriangle<f64, 3> = DrawTriangle::new(corner(0., 0., 1.), corner(1., 0., 2.), corner(0., 1., 3.));
     DrawWith::new(Color::RED, triangle).draw_in(&mut drawer);
-    drawer.fill_triangle(DrawTriangle::new(vec2(0., 0.), vec2(1., 0.), vec2(0., 1.)));
+    drawer.triangle().points([vec2(0., 0.), vec2(1., 0.), vec2(0., 1.)]);
     let depths: Vec<_> = drawer.vertices.iter().map(|vertex| vertex.pos.z).collect();
     assert_eq!(depths, [1., 2., 3., 0., 0., 0.]);
 
@@ -297,4 +297,72 @@ fn any_drawer_has_a_viewport_and_a_scissor() {
     LeftHalf(Check).draw_in(&mut drawer);
     assert_eq!(drawer.meshes, 1);
     assert_eq!((drawer.viewport(), drawer.scissor()), (whole, Scissor::default()));
+}
+
+#[test]
+fn a_drawing_is_drawn_once_when_it_is_dropped() {
+    let mut drawer = Recorder::default();
+    let quad = drawer.quad().rect(rect2(1., 2., 3., 4.)).color(Color::RED);
+    drop(quad);
+    assert_eq!(drawer.vertices.len(), 4);
+    assert!(drawer.vertices.iter().all(|vertex| vertex.color == GColor::RED));
+    assert_eq!((drawer.vertices[0].pos, drawer.vertices[2].pos), (gvec3(1., 2., 0.), gvec3(4., 6., 0.)));
+    // The state is restored.
+    assert_eq!((drawer.color(), drawer.color.len()), (Color::WHITE, 1));
+
+    // Changing its type doesn't draw it twice.
+    drawer.quad().texture(FakeTexture(3)).thickness(1.);
+    assert_eq!(drawer.textures, [None, Some(FakeTexture(3))]);
+
+    drawer.quad().color(Color::RED).cancel();
+    assert_eq!((drawer.textures.len(), drawer.color()), (2, Color::WHITE));
+}
+
+#[test]
+fn a_drawing_starts_from_the_current_state() {
+    let mut drawer = Recorder::default();
+    drawer.set_color(Color::rgb(1., 0.5, 0.)).set_thickness(0.5);
+    // The last state wins, and is the one that is changed.
+    drawer.line().from(vec2(0., 0.)).to(vec2(1., 0.)).map_color(|color| color * 0.5).map_thickness(|thickness| thickness * 4.);
+    drawer.quad().color(Color::RED).color(Color::BLUE).map_color(|color| Color { a: 0.5, ..color });
+    let line = &drawer.vertices[..4];
+    assert!(line.iter().all(|vertex| vertex.color == GColor::rgba(0.5, 0.25, 0., 0.5) && vertex.pos.y.abs() == 1.));
+    assert!(drawer.vertices[4..].iter().all(|vertex| vertex.color == GColor::rgba(0., 0., 1., 0.5)));
+    assert_eq!((drawer.color(), drawer.thickness()), (Color::rgb(1., 0.5, 0.), 0.5));
+
+    // Faded by the scope, and by itself.
+    drawer.vertices.clear();
+    drawer.scope_opacity_fn(0.5, |drawer| {
+        drawer.quad().opacity(0.5);
+        drawer.path([vec2(0., 0.), vec2(1., 0.)]).color(Color::WHITE);
+    });
+    assert_eq!(drawer.vertices.iter().map(|vertex| vertex.color.a).collect::<Vec<_>>(), [0.25, 0.25, 0.25, 0.25, 0.5, 0.5, 0.5, 0.5]);
+}
+
+#[test]
+fn a_drawing_is_read_and_changed_from_its_values() {
+    let mut drawer = Recorder::default();
+    drawer.set_thickness(0.5);
+    let mut circle = drawer.circle().center(vec2(1., 2.)).radius(3.).map_radius(|radius| radius * 2.).segments(8);
+    assert_eq!((circle.get_center(), circle.get_radius(), circle.get_segments()), (vec2(1., 2.), 6., 8.into()));
+    assert_eq!((circle.get_color(), circle.get_thickness()), (Color::WHITE, 0.5));
+    let mut circle = circle.color(Color::RED).map_thickness(|thickness| thickness * 4.).opacity(0.5);
+    assert_eq!((circle.get_color(), circle.get_thickness(), circle.get_color_mix()), (Color::RED, 2., ColorMix::opacity(0.5)));
+    circle.cancel();
+
+    let quad = drawer.quad().rect(rect2(1., 2., 3., 4.)).map_pos(|pos| pos * 2.).size(vec2(5., 6.));
+    assert_eq!(quad.get_rect(), rect2(2., 4., 5., 6.));
+    quad.cancel();
+    // Reading draws nothing, and changes nothing of the drawer.
+    assert_eq!((drawer.vertices.len(), drawer.color(), drawer.thickness()), (0, Color::WHITE, 0.5));
+}
+
+#[test]
+fn a_panic_does_not_draw() {
+    let mut drawer = Recorder::default();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _circle = drawer.circle();
+        panic!("while the circle is there");
+    }));
+    assert!(result.is_err() && drawer.vertices.is_empty());
 }

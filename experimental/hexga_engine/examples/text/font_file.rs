@@ -38,9 +38,9 @@ async fn main() {
         let columns = [("smooth", Some(&smooth)), ("pixel", Some(&pixel)), ("signed distance field", sdf.as_ref())];
         for (column, (name, font)) in columns.into_iter().enumerate() {
             let x = WORLD.pos.x + 0.08 + column as float * WORLD.size.x / 3.;
-            DrawText::new(name, vec2(x, 0.88), 0.06).with_color(Color::GRAY).draw();
+            Draw.text(name).pos(vec2(x, 0.88)).size(0.06).color(Color::GRAY);
             let Some(font) = font else {
-                DrawText::new("run with --features font_sdf", vec2(x, 0.7), 0.045).with_color(Color::rgb(0.8, 0.4, 0.4)).draw();
+                Draw.text("run with --features font_sdf").pos(vec2(x, 0.7)).size(0.045).color(Color::rgb(0.8, 0.4, 0.4));
                 continue;
             };
             let mut y = 0.75;
@@ -53,10 +53,10 @@ async fn main() {
                 if y - metrics.descent < -0.8 || font.measure_text(TEXT.chars(), size).size.x > WORLD.size.x / 3. - 0.12 {
                     break;
                 }
-                DrawText::new(TEXT, vec2(x, y), size).with_font(font.clone_handle()).with_color(Color::WHITE).draw();
+                Draw.text(TEXT).pos(vec2(x, y)).size(size).font(font.clone_handle()).color(Color::WHITE);
                 y -= metrics.descent + metrics.line_gap;
             }
         }
-        DrawText::new("read from asset/font/hexga_pixel.ttf / move the mouse up and down", vec2(WORLD.pos.x + 0.08, -0.93), 0.04).with_color(Color::GRAY).draw();
+        Draw.text("read from asset/font/hexga_pixel.ttf / move the mouse up and down").pos(vec2(WORLD.pos.x + 0.08, -0.93)).size(0.04).color(Color::GRAY);
     }
 }

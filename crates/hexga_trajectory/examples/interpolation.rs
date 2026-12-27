@@ -54,19 +54,19 @@ async fn main() {
 
         for (i, trajectory) in trajectories.iter().enumerate() {
             let panel = panels[i];
-            DrawText::new(interpolations[i].0, panel.pos + vec2(0., panel.size.y + 0.04), 0.05).with_color(Color::GRAY).draw();
-            DrawOutline::new(Curve::new(trajectory)).with_thickness(0.008).with_color(Color::rgb(0.4, 0.6, 1.)).draw();
+            Draw.text(interpolations[i].0).pos(panel.pos + vec2(0., panel.size.y + 0.04)).size(0.05).color(Color::GRAY);
+            Draw.outline(Curve::new(trajectory)).thickness(0.008).color(Color::rgb(0.4, 0.6, 1.));
             for p in trajectory.points() {
-                DrawCircle::new(p.pos, 0.015).with_color(Color::WHITE).draw();
+                Draw.circle().center(p.pos).radius(0.015).color(Color::WHITE);
             }
 
             let walk = &mut walks[i];
             let length = trajectory.lap_length();
             walk.next_step(length * frame.dt.secs() / DURATION);
             let sample = walk.iter.sample();
-            DrawLine::new(sample.pos, sample.pos + sample.tangent * 0.12).with_thickness(0.01).with_color(Color::RED).draw();
-            DrawLine::new(sample.pos, sample.pos + sample.normal() * 0.12).with_thickness(0.01).with_color(Color::GREEN).draw();
-            DrawCircle::new(sample.pos, 0.025).with_color(Color::YELLOW).draw();
+            Draw.line().from(sample.pos).to(sample.pos + sample.tangent * 0.12).thickness(0.01).color(Color::RED);
+            Draw.line().from(sample.pos).to(sample.pos + sample.normal() * 0.12).thickness(0.01).color(Color::GREEN);
+            Draw.circle().center(sample.pos).radius(0.025).color(Color::YELLOW);
         }
     }
 }

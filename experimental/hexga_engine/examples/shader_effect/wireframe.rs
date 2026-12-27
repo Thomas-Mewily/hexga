@@ -39,8 +39,8 @@ async fn main() {
             fill: if filled { 0.35 } else { 0. },
             hidden: if hidden { 0.3 } else { 0. },
         };
-        DrawWireframe::new(&faces).with_wire(wire).with_triangles(triangles).draw();
-        DrawWireframe::new((&sides, floor)).with_wire(wire).with_triangles(triangles).draw();
+        Draw.wireframe(&faces).wire(wire).triangles(triangles);
+        Draw.wireframe((&sides, floor)).wire(wire).triangles(triangles);
         CurrentWindow.set_title(format!("Wireframe: faces {filled}, hidden edges {hidden}, triangles {triangles} | drag: orbit, wheel: zoom, F, H, T"));
     }
 }

@@ -9,6 +9,7 @@
 //!   mouse in the window, the engine chooses it: `1`, lowered while the frames take more than 80% of their time.
 //!
 //! Run with `cargo run -p hexga_trajectory --example segments`
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 use std::fmt::Write;
 
@@ -40,8 +41,8 @@ async fn main() {
             x += radius;
             for (y, segments) in [(0.5, SegmentPrecision::AUTO), (-0.08, SegmentPrecision::exactly(12))] {
                 let circle = DrawCircle::new(vec2(x, y), radius).with_segments(segments);
-                circle.with_color(Color::rgb(0.25, 0.4, 0.8)).draw();
-                DrawWireframe::new(circle).with_triangles(true).draw();
+                Draw.shape(circle).color(Color::rgb(0.25, 0.4, 0.8));
+                Draw.wireframe(circle).triangles(true);
             }
             x += radius + 0.1;
         }
@@ -49,18 +50,18 @@ async fn main() {
         for (y, segments) in [(-0.12, SegmentPrecision::AUTO), (0.13, SegmentPrecision::from(SegmentSpacing::Even))] {
             Draw.push_mul(Mat4::from_translation(vec4(0., y, 0., 0.)));
             let curve = DrawOutline::new(Curve::new(&wave)).with_segments(segments).with_thickness(0.05).with_color(Color::rgb(0.3, 0.7, 0.4));
-            curve.draw();
-            DrawWireframe::new(curve).with_triangles(true).draw();
+            Draw.shape(curve);
+            Draw.wireframe(curve).triangles(true);
             let bent = DrawAlong::new(&wave, wave.lap_length() / 2., vec2(1.2, 0.14)).with_splits(segments).with_texture(&rock);
             Draw.push_mul(Mat4::from_translation(vec4(1.6, 0., 0., 0.)));
-            bent.draw();
-            DrawWireframe::new(bent).with_triangles(true).draw();
+            Draw.shape(&bent);
+            Draw.wireframe(bent).triangles(true);
             Draw.pop_matrix();
             Draw.pop_matrix();
         }
 
         text.clear();
         let _ = write!(text, "detail: {:.2} ({})\ntop: auto, middle: 12 segments", Draw.detail(), if Input.is_mouse_inside() { "the mouse, left and right" } else { "chosen by the engine" });
-        DrawText::new(text.as_str(), vec2(WORLD.pos.x + 0.08, 0.92), 0.045).with_color(Color::GRAY).draw();
+        Draw.text(text.as_str()).pos(vec2(WORLD.pos.x + 0.08, 0.92)).size(0.045).color(Color::GRAY);
     }
 }

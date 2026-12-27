@@ -18,10 +18,10 @@ and `scope_color_fn` or `with_color` (popped after a function). See `DrawStackEx
 ```rust,ignore
 {
     let _red = Draw.scope_color(Color::RED);
-    Draw.circle(vec2(0., 0.), 0.5); // red
+    Draw.circle().center(vec2(0., 0.)).radius(0.5); // red
 } // popped here
 
-Draw.with_color(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
+Draw.with_color(Color::RED, |pen| { pen.circle().center(vec2(0., 0.)).radius(0.5); });
 ```
 
 ## Rust syntax fragment shaders

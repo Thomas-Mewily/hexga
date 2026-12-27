@@ -47,7 +47,7 @@ impl SoftwareCursorDrawer {
         let sampler = if cursor.scale.fract() == 0. { Sampler::NEAREST } else { Sampler::LINEAR };
         Draw.set_draw_param(DrawParam { viewport, scissor: window.to_rect(), sampler: Some(sampler), ..DrawParam::default() });
         Draw.set_color(Color::WHITE).set_color_mix(ColorMix::IDENTITY);
-        rect.with_texture(&texture).draw();
+        Draw.quad().rect(rect).texture(&texture);
         Draw.set_draw_param(param).set_color(color).set_color_mix(mix);
         cursor.animated
     }

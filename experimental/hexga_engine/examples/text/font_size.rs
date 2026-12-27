@@ -50,12 +50,12 @@ async fn main() {
             let measure = font.measure_text(text.chars(), size);
             let metrics = font.font_metrics(size);
             let pos = vec2(-measure.size.x / 2., y + (metrics.descent - metrics.ascent) / 2.);
-            DrawText::new(text, pos, size).with_font(font.clone_handle()).with_color(color).draw();
+            Draw.text(text).pos(pos).size(size).font(font.clone_handle()).color(color);
         }
 
         // The font sizes made for a char of the smooth text, the biggest one last.
         let made = smooth.font_sizes('H');
         let biggest = made.last().copied().unwrap_or_default();
-        DrawText::new(format!("size: {size:.4}  (move the mouse left and right)   max raster: {} px (up / down)   biggest made: {biggest} px", Draw.max_raster_size()), vec2(WORLD.pos.x + 0.08, -0.92), 0.05).with_color(Color::GRAY).draw();
+        Draw.text(format!("size: {size:.4}  (move the mouse left and right)   max raster: {} px (up / down)   biggest made: {biggest} px", Draw.max_raster_size())).pos(vec2(WORLD.pos.x + 0.08, -0.92)).size(0.05).color(Color::GRAY);
     }
 }

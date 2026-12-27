@@ -5,7 +5,7 @@
 //!
 //! - Measuring only needs [`GetFontMetrics`] (3 required methods). Everything else ([`GetFontMetricsExt::glyphs`],
 //!   [`GetFontMetricsExt::measure_text`]) is built on top of it.
-//! - Drawing needs [`IFont`]: the [`IGlyph`] of each char. [`IFontExt::draw_text_in`] (or [`DrawText`]) draws a text with it.
+//! - Drawing needs [`IFont`]: the [`IGlyph`] of each char. [`IFontExt::draw_text_in`] (or [`DrawText`](crate::draw::DrawText)) draws a text with it.
 //! - [`Font`] is the font of the font stack: an outline font (`.ttf`, `.otf`, `.woff`, `.woff2`), rasterized or drawn from
 //!   signed distance fields, or a texture font ([`BitmapFontFile`]).
 pub(crate) mod measure;

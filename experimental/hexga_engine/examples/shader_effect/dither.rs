@@ -12,18 +12,18 @@ use hexga_engine::prelude::*;
 fn draw_scene(rock: &Texture, guard: &Texture, time: float) {
     let world = Rect2::ASPECT_16_9;
     let _focus = Draw.focus(world);
-    world.with_texture(rock).draw();
+    Draw.quad().rect(world).texture(rock);
     for i in 0..64 {
         let t = i as float / 63.;
-        rect2(i as float / 4., 0., 0.26, 1.2).with(hsla(t, 1., 0.5, 1.).to_rgba()).draw();
-        rect2(i as float / 4., 7.8, 0.26, 1.2).with_color(Color::rgb(t * t, t * t, t * t)).draw();
+        Draw.quad().rect(rect2(i as float / 4., 0., 0.26, 1.2)).color(hsla(t, 1., 0.5, 1.).to_rgba());
+        Draw.quad().rect(rect2(i as float / 4., 7.8, 0.26, 1.2)).color(Color::rgb(t * t, t * t, t * t));
     }
     for i in 0..24 {
         let t = i as float / 23.;
-        DrawCircle::new(vec2(3.5, 4.5) + vec2(-0.6, 0.6) * t, 2. * (1. - t * 0.85)).with(Color::rgb(0.6, 0.1, 0.2).lerp(Color::rgb(1., 0.9, 0.7), t)).draw();
+        Draw.circle().center(vec2(3.5, 4.5) + vec2(-0.6, 0.6) * t).radius(2. * (1. - t * 0.85)).color(Color::rgb(0.6, 0.1, 0.2).lerp(Color::rgb(1., 0.9, 0.7), t));
     }
     let size = guard.size().to_float();
-    (Rect2::new_centered(vec2(10. + (time * 0.5).sin(), 4.5), vec2(5. * size.x / size.y, 5.))).with_texture(guard).draw();
+    Draw.quad().rect(Rect2::new_centered(vec2(10. + (time * 0.5).sin(), 4.5), vec2(5. * size.x / size.y, 5.))).texture(guard);
 }
 
 #[hexga_engine::main]
@@ -45,7 +45,7 @@ async fn main() {
         gray ^= Input.is_pressed(MouseButton::Left);
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);
-        focused.got.with_color(Color::BLACK).draw();
+        Draw.quad().rect(focused.got).color(Color::BLACK);
         let rect = focused.expected;
         let mouse = (focused.pixel_to_world(Input.mouse_pos()) - rect.pos) / rect.size;
         let levels = if Input.is_mouse_inside() { (2. + mouse.x.clamp(0., 1.) * 6.).round() } else { 2. };
@@ -55,7 +55,7 @@ async fn main() {
             false => Dither { levels, size, gray: if gray { 1. } else { 0. } },
         };
         Draw.set_effects(dither);
-        rect.with_texture(Texture::from(&scene)).draw();
+        Draw.quad().rect(rect).texture(Texture::from(&scene));
         let colors = if gray { "gray" } else { "colors" };
         CurrentWindow.set_title(format!("Dither: {levels} levels, dots of {size}, {colors} | mouse x: levels, scroll: size, click: gray, Space: without"));
     }

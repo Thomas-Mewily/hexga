@@ -8,6 +8,6 @@ async fn main() {
     loop {
         AppLoop.next_frame().await;
         Draw.set_sampler(Sampler::NEAREST);
-        Rect2::NDC.with_texture(&texture).draw();
+        Draw.quad().rect(Rect2::NDC).texture(&texture);
     }
 }

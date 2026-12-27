@@ -124,7 +124,7 @@ async fn main() {
             style.color.accent = hsla(hue, 1., if light { 0.35 } else { 0.5 }, 1.).to_rgba();
         });
         let background = if light { Color::rgba(0.5, 0.55, 0.6, 1.) } else { Color::rgba(0.004, 0.005, 0.008, 1.) };
-        ui.ui_root().with_color(background).draw();
+        Draw.quad().rect(ui.ui_root()).color(background);
 
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
         {

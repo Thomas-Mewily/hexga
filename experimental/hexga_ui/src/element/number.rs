@@ -174,13 +174,13 @@ impl UiNumber {
                 // From the bottom left to the bottom right, by the top.
                 let turn = if y_up { -1. } else { 1. };
                 let angle = |coef: float| turn * tau * (0.375 + coef * 0.75);
-                DrawWith::new(style.color.border, DrawArc::new(center, Vec2::splat(radius), angle(0.), angle(1.)).with_inner(0.8)).draw_in(ui);
+                ui.arc().center(center).radius(Vec2::splat(radius)).angles(angle(0.), angle(1.)).color(style.color.border).inner(0.8);
                 if coef > 0. {
-                    DrawWith::new(style.color.accent, DrawArc::new(center, Vec2::splat(radius), angle(0.), angle(coef)).with_inner(0.8)).draw_in(ui);
+                    ui.arc().center(center).radius(Vec2::splat(radius)).angles(angle(0.), angle(coef)).color(style.color.accent).inner(0.8);
                 }
-                DrawWith::new(style.color.surface_for(&look), DrawEllipse::new(center, Vec2::splat(radius * 0.7))).draw_in(ui);
+                ui.ellipse().center(center).radius(Vec2::splat(radius * 0.7)).color(style.color.surface_for(&look));
                 let to = vec2(angle(coef).cos(), angle(coef).sin());
-                ui.stroke_path(&[center + to * radius * 0.25, center + to * radius * 0.62], false, radius * 0.12, 0., style.color.text);
+                ui.path([center + to * radius * 0.25, center + to * radius * 0.62]).thickness(radius * 0.12).color(style.color.text);
             });
         }
         UiOutput::new(UiNumberEdited { value, changed: value != self.value }, id, rect)

@@ -29,17 +29,17 @@ fn glass_theme(scene: &Texture, blur: float) -> UiDrawTheme {
 fn draw_scene(rock: &Texture, time: float) {
     let world = Rect2::ASPECT_16_9;
     let focused = Draw.focus(world);
-    focused.got.with_color(Color::rgba(0.02, 0.01, 0.04, 1.)).draw();
-    world.with_texture(rock).draw();
+    Draw.quad().rect(focused.got).color(Color::rgba(0.02, 0.01, 0.04, 1.));
+    Draw.quad().rect(world).texture(rock);
     for i in 0..14 {
         let turn = i as float / 14.;
         let pos = vec2(8., 4.5) + (turn + time * 0.04).turn().to_vec2(1.) * vec2(6.5, 3.4);
-        DrawCircle::new(pos, 0.7 + 0.3 * (time + i as float).sin()).with(hsla(turn, 1., 0.5, 1.).to_rgba()).draw();
+        Draw.circle().center(pos).radius(0.7 + 0.3 * (time + i as float).sin()).color(hsla(turn, 1., 0.5, 1.).to_rgba());
     }
     Draw.set_color(Color::WHITE).set_thickness(0.08);
     for i in 0..7 {
         let x = 0.5 + i as float * 2.5 + (time * 0.5).sin();
-        Segment2::new(vec2(x, 0.5), vec2(x + 1.5, 8.5)).draw();
+        Draw.line().from(vec2(x, 0.5)).to(vec2(x + 1.5, 8.5));
     }
 }
 
@@ -72,7 +72,7 @@ async fn main() {
 
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_texture(Texture::from(&scene)).draw();
+        Draw.quad().rect(ui.ui_root()).texture(Texture::from(&scene));
         ui.ui_set_theme(glass_theme(&Texture::from(&scene), blur));
         ui.ui_style_mut(|style| {
             style.color.text = Color::WHITE;

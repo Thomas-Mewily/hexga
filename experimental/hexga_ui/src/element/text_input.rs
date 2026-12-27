@@ -166,8 +166,8 @@ impl UiTextInput {
                     let (c, r) = (button.center(), button.size.x * 0.22);
                     let color = style.color.text_dim.lerp(style.color.text, look.hover);
                     let thickness = ui.ui_world(&style.line) * 1.2;
-                    ui.stroke_path(&[c + vec2(-r, -r), c + vec2(r, r)], false, thickness, 0., color);
-                    ui.stroke_path(&[c + vec2(-r, r), c + vec2(r, -r)], false, thickness, 0., color);
+                    ui.path([c + vec2(-r, -r), c + vec2(r, r)]).thickness(thickness).color(color);
+                    ui.path([c + vec2(-r, r), c + vec2(r, -r)]).thickness(thickness).color(color);
                     let _ = theme;
                 });
             }
@@ -297,9 +297,9 @@ impl UiTextInput {
                     let thickness = ui.ui_world(&style.line) * 1.3;
                     let color = style.color.text_dim;
                     let points: Vec<Vec2> = (0..20).map(|i| c + Angle::from_turn(i as float / 20.).to_vector2(r)).collect();
-                    ui.stroke_path(&points, true, thickness, 0., color);
+                    ui.path(&points).closed(true).thickness(thickness).color(color);
                     let d = if y_up { vec2(1., -1.) } else { vec2(1., 1.) } * (r * 0.7);
-                    ui.stroke_path(&[c + d, c + d * 2.1], false, thickness * 1.3, 0., color);
+                    ui.path([c + d, c + d * 2.1]).thickness(thickness * 1.3).color(color);
                 });
             }
             let inner_clip = clip.ui_clip_of(Rect2::new(vec2(inner.pos.x, rect.pos.y), vec2(inner.size.x, rect.size.y)), alloc.clip);
@@ -445,7 +445,7 @@ fn draw_code<D: UiDrawer>(ui: &mut D, look: &UiLook, line: &str, pos: Vec2, size
         };
         let token = &rest[..len];
         let width = ui.text_size(token, size).x;
-        ui.ui_paint(|_, ui, _| DrawWith::new(paint.faded(fade), DrawTextUpright::new(token, vec2(x, pos.y), size)).draw_in(ui));
+        ui.ui_paint(|_, ui, _| { ui.text_upright(token).pos(vec2(x, pos.y)).size(size).color(paint.faded(fade)); });
         x += width;
         rest = &rest[len..];
     }

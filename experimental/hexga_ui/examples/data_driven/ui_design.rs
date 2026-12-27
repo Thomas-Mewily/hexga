@@ -21,7 +21,7 @@ async fn main() {
     loop {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
-        Draw.ui_root().with_color(rgb(0.012, 0.02, 0.035)).draw();
+        Draw.quad().rect(Draw.ui_root()).color(rgb(0.012, 0.02, 0.035));
         let mut draw = Draw;
         // The editing tools keep a stable style while the preview changes.
         let mut editor_style = draw.ui_scope_style(UiStyle::DEFAULT.scaled(0.55));

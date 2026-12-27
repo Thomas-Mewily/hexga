@@ -102,7 +102,7 @@ async fn main() {
                     i if i + 1 == count && dead_end(edge.to) => &parts[2],
                     _ => &parts[1],
                 };
-                DrawAlong::new(&edge.trajectory, each * (i as float + 0.5), vec2(each, THICKNESS)).with_texture(region).with(Sampler::NEAREST).draw();
+                Draw.along(&edge.trajectory).distance(each * (i as float + 0.5)).size(vec2(each, THICKNESS)).texture(region).with(Sampler::NEAREST);
             }
         }
         // Near the junctions, the pipes merge. Their colors one after the other, from their rim to their middle: a band of each
@@ -111,13 +111,13 @@ async fn main() {
         for (radius, color) in &bands {
             for node in network.node_ids() {
                 if !dead_end(node) {
-                    DrawCircle::new(network.node(node).pos, THICKNESS * radius / 32.).with_texture(color).with(Sampler::NEAREST).draw();
+                    Draw.circle().center(network.node(node).pos).radius(THICKNESS * radius / 32.).texture(color).with(Sampler::NEAREST);
                 }
             }
             for edge in network.edges() {
                 let (count, each) = split(edge.trajectory.lap_length());
                 for i in (0..count).filter(|&i| near(edge.from, edge.to, i, count)) {
-                    DrawAlong::new(&edge.trajectory, each * (i as float + 0.5), vec2(each, THICKNESS * radius * 2. / 32.)).with_texture(color).with(Sampler::NEAREST).draw();
+                    Draw.along(&edge.trajectory).distance(each * (i as float + 0.5)).size(vec2(each, THICKNESS * radius * 2. / 32.)).texture(color).with(Sampler::NEAREST);
                 }
             }
         }
@@ -136,9 +136,9 @@ async fn main() {
         let head = behind(&ways) + along;
         let path = NetworkPath::new(&network, &ways);
         for i in 0..WAGONS {
-            DrawAlong::new(path, head - WAGON.x * (i as float + 0.5), vec2(WAGON.x * 0.92, WAGON.y)).with_texture(&rock).draw();
+            Draw.along(path).distance(head - WAGON.x * (i as float + 0.5)).size(vec2(WAGON.x * 0.92, WAGON.y)).texture(&rock);
         }
 
-        DrawText::new("pipes on connected and crossing curves / a train of rocks bent across the junctions", vec2(WORLD.pos.x + 0.08, -0.93), 0.04).with_color(Color::GRAY).draw();
+        Draw.text("pipes on connected and crossing curves / a train of rocks bent across the junctions").pos(vec2(WORLD.pos.x + 0.08, -0.93)).size(0.04).color(Color::GRAY);
     }
 }

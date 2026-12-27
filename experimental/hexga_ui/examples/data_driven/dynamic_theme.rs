@@ -16,7 +16,7 @@ impl UiTheme<Draw> for AnimatedTheme {
     fn button(&self, ui: &mut Draw, style: &UiStyle, look: &UiLook, rect: Rect2) {
         let radius = rect.size.y * (0.12 + 0.3 * self.pulse.get());
         let color = style.color.surface_for(look).lerp(style.color.accent, 0.25 + 0.5 * self.pulse.get());
-        RoundedRect::new(rect, radius).with_color(color).draw_in(ui);
+        ui.rounded_rect().rect(rect).radius(radius).color(color);
     }
 }
 struct OutlineTheme;
@@ -42,7 +42,7 @@ async fn main() {
         pulse.set((Time::since_launch().secs() * 2.).sin() * 0.5 + 0.5);
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_color(rgb(0.012, 0.02, 0.035)).draw();
+        Draw.quad().rect(ui.ui_root()).color(rgb(0.012, 0.02, 0.035));
         ui.ui_title("Data and runtime themes can coexist");
         if ui.ui_button("Default data theme").is_clicked() {
             clicks += 1;

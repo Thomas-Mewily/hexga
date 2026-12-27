@@ -4,7 +4,7 @@
 //! ```ignore
 //! // The shapes are pulled toward the mouse.
 //! let warp = PowWarp::new(mouse, 0.5).with_radius(3.);
-//! DrawTransformed::new(warp, (Color::RED, rect2(0., 0., 4., 4.))).draw();
+//! Draw.transformed(warp, (Color::RED, rect2(0., 0., 4., 4.)));
 //! ```
 
 use super::*;
@@ -142,6 +142,43 @@ where
             let textures = call.param.textures.each_ref().map(Option::as_ref);
             drawer.geometry_indexed_with_textures(textures, &vertices, &indices);
         }
+    }
+}
+
+/// Draws a [`DrawTransformed`] with any [`GraphicsDrawer`]: `Draw.transformed(warp, rect)`.
+pub trait DrawTransformedExt: GraphicsDrawer + Sized {
+    /// `value` with its vertices moved by `transform`: a matrix, a [`PowWarp`]...
+    #[inline]
+    fn transformed<T, V>(&mut self, transform: T, value: V) -> Drawing<'_, Self, DrawTransformed<T, V>>
+    where
+        T: TransformPoint<float, 2>,
+        V: Drawable<ImmediateRenderBuilder>,
+    {
+        self.shape(DrawTransformed::new(transform, value))
+    }
+}
+impl<D: GraphicsDrawer> DrawTransformedExt for D {}
+
+/// The methods of the [`Drawing`] of a [`DrawTransformed`].
+pub trait DrawingTransformedExt: Sized {
+    /// At least 1: see [`DrawTransformed::subdivisions`].
+    fn subdivisions(self, subdivisions: usize) -> Self;
+    fn get_subdivisions(&self) -> usize;
+}
+impl<D, T, V, St> DrawingTransformedExt for Drawing<'_, D, DrawTransformed<T, V>, St>
+where
+    D: GraphicsDrawer,
+    T: TransformPoint<float, 2>,
+    V: Drawable<ImmediateRenderBuilder>,
+    St: DrawState<D>,
+{
+    #[inline]
+    fn subdivisions(self, subdivisions: usize) -> Self {
+        self.map_shape(|transformed| transformed.with_subdivisions(subdivisions))
+    }
+    #[inline]
+    fn get_subdivisions(&self) -> usize {
+        self.get_shape().subdivisions
     }
 }
 

@@ -57,21 +57,21 @@ async fn main() {
             points.push(TrajectoryPoint::new(target));
         }
 
-        DrawOutline::new(Curve::new(&trail)).with_thickness(0.006).with_color(Color::rgb(0.3, 0.4, 0.6)).draw();
+        Draw.outline(Curve::new(&trail)).thickness(0.006).color(Color::rgb(0.3, 0.4, 0.6));
         let length = trail.lap_length();
         if length > 0. {
             // Its end on the end of the trail.
             let distance = float::max(length - ROCK.x / 2., ROCK.x / 2.);
-            DrawAlong::new(&trail, distance, ROCK).with_texture(&rock).draw();
+            Draw.along(&trail).distance(distance).size(ROCK).texture(&rock);
         }
 
         // On hills, to compare the bend and the cuts. Going right, the normal is up: `align = 1` is on the hill.
         for (i, (hill, name)) in hills.iter().zip(HILL_NAMES).enumerate() {
             let (bend, splits) = [(1., SegmentPrecision::AUTO), (0.5, SegmentPrecision::AUTO), (0., SegmentPrecision::AUTO), (1., SegmentPrecision::exactly(0))][i];
-            DrawOutline::new(Curve::new(hill)).with_thickness(0.004).with_color(Color::rgb(0.3, 0.4, 0.6)).draw();
+            Draw.outline(Curve::new(hill)).thickness(0.004).color(Color::rgb(0.3, 0.4, 0.6));
             let middle = hill.lap_length() / 2.;
-            DrawAlong::new(hill, middle, vec2(0.6, 0.12)).with_bend(bend).with_splits(splits).with_align(1.).with_texture(&rock).draw();
-            DrawText::new(name, hill.points()[0].pos + vec2(0.05, -0.1), 0.04).with_color(Color::GRAY).draw();
+            Draw.along(hill).distance(middle).size(vec2(0.6, 0.12)).bend(bend).splits(splits).align(1.).texture(&rock);
+            Draw.text(name).pos(hill.points()[0].pos + vec2(0.05, -0.1)).size(0.04).color(Color::GRAY);
         }
     }
 }

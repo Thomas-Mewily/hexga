@@ -27,13 +27,13 @@ async fn main() {
             for x in 0..16 {
                 for y in 0..9 {
                     let color = if (x + y) % 2 == 0 { Color::rgb(0.08, 0.15, 0.3) } else { Color::rgb(0.02, 0.04, 0.1) };
-                    rect2(x as float, y as float, 1., 1.).with(color).draw();
+                    Draw.quad().rect(rect2(x as float, y as float, 1., 1.)).color(color);
                 }
             }
             let center = vec2(8., 4.5) + (time * 0.15).turn().to_vec2(2.);
-            DrawCircle::new(center, 1.4).with_color(Color::rgb(1., 0.3, 0.05)).draw();
-            DrawCircle::new(vec2(5., 5.), 0.7).with_color(Color::rgb(0.1, 0.8, 1.)).draw();
-            rect2(6., 1.5, 4., 6.).with_texture(&guard).draw();
+            Draw.circle().center(center).radius(1.4).color(Color::rgb(1., 0.3, 0.05));
+            Draw.circle().center(vec2(5., 5.)).radius(0.7).color(Color::rgb(0.1, 0.8, 1.));
+            Draw.quad().rect(rect2(6., 1.5, 4., 6.)).texture(&guard);
         });
 
         let focused = Draw.focus(Rect2::ASPECT_16_9);

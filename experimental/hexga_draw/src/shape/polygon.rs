@@ -11,8 +11,8 @@ use super::*;
 ///
 /// ```ignore
 /// let polygon = Trajectory::polygon([vec2(0., 0.), vec2(4., 0.), vec2(1., 1.), vec2(0., 4.)]).with_corner(TrajectoryCorner::Round(0.2));
-/// DrawPolygon::new(&polygon).with_tile(vec2(0.5, 0.5)).with_texture(&rock).with(Sampler::LINEAR.with_address(SamplerAddress::Repeat)).draw();
-/// DrawOutline::new(&polygon).with_thickness(0.02).draw();
+/// Draw.polygon(&polygon).tile(vec2(0.5, 0.5)).texture(&rock).with(Sampler::LINEAR.with_address(SamplerAddress::Repeat));
+/// Draw.outline(&polygon).thickness(0.02);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawPolygon<S> {
@@ -72,6 +72,31 @@ impl<S: Outline> DrawShape for DrawPolygon<S> {
             });
             renderer.extend_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), vertices, indices);
         }
+    }
+}
+
+/// Draws a [`DrawPolygon`] with any [`Drawer`]: `Draw.polygon(&points).color(Color::RED)`.
+pub trait DrawPolygonExt: Drawer + Sized {
+    /// The inside of `shape`: some points, a closed trajectory, anything with an [`Outline`]. Convex or not.
+    #[inline]
+    fn polygon<S: Outline>(&mut self, shape: S) -> Drawing<'_, Self, DrawPolygon<S>> {
+        self.shape(DrawPolygon::new(shape))
+    }
+}
+impl<D: Drawer> DrawPolygonExt for D {}
+impl<D: Drawer, S: Outline, T: DrawState<D>> Drawing<'_, D, DrawPolygon<S>, T> {
+    /// The textures are `size` big, from the origin: see [`DrawPolygon::with_tile`].
+    #[inline]
+    pub fn tile(self, size: Vec2) -> Self {
+        self.map_shape(|polygon| polygon.with_tile(size))
+    }
+}
+drawing_properties! {
+    impl[S: Outline] DrawPolygon<S> {
+        /// The rectangle the textures are stretched on: see [`DrawPolygon::frame`].
+        frame(impl Into<Option<Rect2>>), map_frame, get_frame: Option<Rect2> = |shape| shape.frame;
+        /// How its curves are cut in segments: a number, or [`SegmentPrecision::AUTO`].
+        segments(impl Into<SegmentPrecision>), map_segments, get_segments: SegmentPrecision = |shape| shape.segments;
     }
 }
 

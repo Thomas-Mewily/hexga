@@ -117,35 +117,35 @@ async fn main() {
         // The network.
         for (i, edge) in network.edges().iter().enumerate() {
             let color = if EdgeId(i) == one_way { Color::rgb(0.5, 0.4, 0.8) } else { Color::rgb(0.3, 0.4, 0.6) };
-            DrawOutline::new(Curve::new(&edge.trajectory)).with_thickness(0.014).with_color(color).draw();
+            Draw.outline(Curve::new(&edge.trajectory)).thickness(0.014).color(color);
             if EdgeId(i) == one_way {
-                DrawOn::new(&edge.trajectory, arrow).with_every(0.2).with_offset(0.1).with_color(color).draw();
+                Draw.on(&edge.trajectory).drawn(arrow).every(0.2).offset(0.1).color(color);
             }
         }
         for node in network.node_ids() {
             let pos = network.node(node).pos;
             let edges = network.edges().iter().filter(|edge| edge.from == node || edge.to == node).count();
-            DrawCircle::new(pos, if edges > 2 { 0.03 } else { 0.018 }).with_color(Color::rgb(0.5, 0.6, 0.8)).draw();
+            Draw.circle().center(pos).radius(if edges > 2 { 0.03 } else { 0.018 }).color(Color::rgb(0.5, 0.6, 0.8));
             // Its switch: a dot on the edge it sends to.
             if let Some(edge) = network.switch(node, None) {
                 let length = network.length(edge);
                 let along = if network.edge(edge).from == node { 0.09 } else { length - 0.09 };
-                DrawCircle::new(network.sample(NetworkPos::new(edge, along)).pos, 0.018).with_color(Color::YELLOW).draw();
+                Draw.circle().center(network.sample(NetworkPos::new(edge, along)).pos).radius(0.018).color(Color::YELLOW);
             }
         }
 
         let target_pos = network.sample(target).pos;
         if time - mouse_time < 2. {
-            DrawLine::new(mouse, target_pos).with_thickness(0.004).with_color(Color::GRAY).draw();
+            Draw.line().from(mouse).to(target_pos).thickness(0.004).color(Color::GRAY);
         }
-        DrawOutline::new(Circle::new(target_pos, 0.045)).with_thickness(0.01).with_color(Color::WHITE).draw();
+        Draw.outline(Circle::new(target_pos, 0.045)).thickness(0.01).color(Color::WHITE);
         for (i, mover) in movers.iter().enumerate() {
-            DrawCircle::new(mover.pos_in(&network), 0.025).with_color(COLORS[i]).draw();
+            Draw.circle().center(mover.pos_in(&network)).radius(0.025).color(COLORS[i]);
         }
         let sample = train.sample(&network);
-        DrawLine::new(sample.pos, sample.pos + sample.tangent * 0.1).with_thickness(0.012).with_color(Color::ORANGE).draw();
-        DrawCircle::new(sample.pos, 0.04).with_color(Color::ORANGE).draw();
+        Draw.line().from(sample.pos).to(sample.pos + sample.tangent * 0.1).thickness(0.012).color(Color::ORANGE);
+        Draw.circle().center(sample.pos).radius(0.04).color(Color::ORANGE);
 
-        DrawText::new("the movers go to the mouse / click near a junction to change its switch (yellow)", vec2(WORLD.pos.x + 0.08, -0.93), 0.04).with_color(Color::GRAY).draw();
+        Draw.text("the movers go to the mouse / click near a junction to change its switch (yellow)").pos(vec2(WORLD.pos.x + 0.08, -0.93)).size(0.04).color(Color::GRAY);
     }
 }

@@ -32,7 +32,7 @@ impl Draw {
     /// ```ignore
     /// Draw.batch(|draw| {
     ///     for bunny in &bunnies {
-    ///         bunny.rect.with(&texture).with(bunny.color).draw_in(draw);
+    ///         draw.quad().rect(bunny.rect).texture(&texture).color(bunny.color);
     ///     }
     /// });
     /// ```
@@ -132,6 +132,11 @@ impl Drawer for Draw {
     #[inline]
     fn detail(&self) -> float {
         Self::with(|g| g.detail())
+    }
+    /// See [`Draw::batch`].
+    #[inline]
+    fn batch<O>(&mut self, f: impl FnOnce(&mut Self) -> O) -> O {
+        Draw::batch(self, f)
     }
 }
 impl DrawerText for Draw {
@@ -585,7 +590,7 @@ impl SetRenderState for Draw {
 }
 
 /// Pushes a value of a stack (a color, a matrix, a [`LineThickness`]...) for the scope:
-/// `Draw.scope_fn_with(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5))`, or with a guard: `let _red = Draw.scope_with(&Color::RED);`.
+/// `Draw.scope_fn_with(Color::RED, |pen| { pen.circle().radius(0.5); })`, or with a guard: `let _red = Draw.scope_with(&Color::RED);`.
 ///
 /// The guard holds `Draw` itself (no borrow), so it can live until the end of the block. It is also the one of
 /// `Draw.scope_color(Color::RED)` (see [`ColorStackScope`]), `Draw.scope_matrix(..)`...

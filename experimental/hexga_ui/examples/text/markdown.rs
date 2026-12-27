@@ -51,7 +51,7 @@ async fn main() {
         AppLoop.next_frame().await;
         let _focus = Draw.focus(Rect2::ASPECT_16_9);
         let ui = &mut Draw;
-        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        Draw.quad().rect(ui.ui_root()).color(Color::rgba(0.004, 0.005, 0.008, 1.));
         let allow = UiTextAllowFlags::EMPTY.with(UiTextAllow::Markdown, markdown).with(UiTextAllow::NewLine, new_line).with(UiTextAllow::Url, url);
         let mut opened = None;
 

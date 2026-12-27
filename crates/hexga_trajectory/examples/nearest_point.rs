@@ -42,31 +42,31 @@ async fn main() {
         let mouse = Input.mouse_pos_world();
 
         // The loop, and the dot going around it.
-        DrawOutline::new(Curve::new(&ring)).with_thickness(0.012).with_color(Color::rgb(0.4, 0.6, 1.)).draw();
+        Draw.outline(Curve::new(&ring)).thickness(0.012).color(Color::rgb(0.4, 0.6, 1.));
         around.advance(&ring, 0.6 * dt);
         let sample = around.sample(&ring);
-        DrawLine::new(sample.pos, sample.pos + sample.tangent * 0.15).with_thickness(0.012).with_color(Color::RED).draw();
-        DrawLine::new(sample.pos, sample.pos + sample.normal() * 0.15).with_thickness(0.012).with_color(Color::GREEN).draw();
-        DrawCircle::new(sample.pos, 0.03).with_color(Color::YELLOW).draw();
+        Draw.line().from(sample.pos).to(sample.pos + sample.tangent * 0.15).thickness(0.012).color(Color::RED);
+        Draw.line().from(sample.pos).to(sample.pos + sample.normal() * 0.15).thickness(0.012).color(Color::GREEN);
+        Draw.circle().center(sample.pos).radius(0.03).color(Color::YELLOW);
 
         // The closest point to the mouse, and the cursor going toward it.
         let nearest = ring.nearest(mouse);
-        DrawLine::new(mouse, nearest.sample.pos).with_thickness(0.006).with_color(Color::GRAY).draw();
-        DrawCircle::new(nearest.sample.pos, 0.02).with_color(Color::WHITE).draw();
+        Draw.line().from(mouse).to(nearest.sample.pos).thickness(0.006).color(Color::GRAY);
+        Draw.circle().center(nearest.sample.pos).radius(0.02).color(Color::WHITE);
         follower.move_toward(&ring, mouse, 0.8 * dt);
-        DrawCircle::new(follower.pos(&ring), 0.04).with_color(Color::ORANGE).draw();
+        Draw.circle().center(follower.pos(&ring)).radius(0.04).color(Color::ORANGE);
 
         // The open one, with its teleport, gone 3 times.
-        DrawOutline::new(Curve::new(&jumpy)).with_thickness(0.012).with_color(Color::rgb(0.6, 1., 0.6)).draw();
+        Draw.outline(Curve::new(&jumpy)).thickness(0.012).color(Color::rgb(0.6, 1., 0.6));
         let points = jumpy.points();
         if let Some(teleport) = points[2].teleport {
-            DashedLine::new(Segment::new(points[2].pos, teleport)).with_thickness(0.006).with_dash(0.03, 0.03).with_color(Color::GRAY).draw();
+            Draw.dashed_line().line(Segment::new(points[2].pos, teleport)).thickness(0.006).dash(0.03, 0.03).color(Color::GRAY);
         }
         jumper.advance(&jumpy, 0.9 * dt);
         if jumper.is_at_end(&jumpy) && Input.is_pressed(MouseButton::Left) {
             jumper = TrajectoryCursor::new(0.);
         }
-        DrawCircle::new(jumper.pos(&jumpy), 0.035).with_color(Color::CYAN).draw();
+        Draw.circle().center(jumper.pos(&jumpy)).radius(0.035).color(Color::CYAN);
 
         let lap = (around.distance / ring.lap_length()).floor() + 1.;
         let jumps = (jumper.distance / jumpy.lap_length()).floor().min(2.) + 1.;
@@ -78,6 +78,6 @@ async fn main() {
             ring.coef_of(mouse),
             nearest.distance_to
         );
-        DrawText::new(text.as_str(), vec2(WORLD.pos.x + 0.08, -0.88), 0.045).with_color(Color::GRAY).draw();
+        Draw.text(text.as_str()).pos(vec2(WORLD.pos.x + 0.08, -0.88)).size(0.045).color(Color::GRAY);
     }
 }

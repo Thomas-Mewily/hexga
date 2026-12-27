@@ -30,10 +30,10 @@ pub enum Spread {
 ///
 /// ```ignore
 /// // A circle every 0.1 along the curve.
-/// DrawOn::new(&trajectory, Circle::new(Vec2::ZERO, 0.02)).with_spread(Spread::Every(0.1)).draw();
+/// Draw.on(&trajectory).drawn(Circle::new(Vec2::ZERO, 0.02)).spread(Spread::Every(0.1));
 /// // Rocks side by side, on the curve.
 /// let rock = Rect2::new_centered(Vec2::ZERO, vec2(0.1, 0.1)).with_texture(&rock);
-/// DrawOn::new(&trajectory, rock).with_size(vec2(0.1, 0.1)).with_align(vec2(0., 1.)).draw();
+/// Draw.on(&trajectory).drawn(rock).size(vec2(0.1, 0.1)).align(vec2(0., 1.));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawOn<P, S> {
@@ -180,7 +180,7 @@ impl<D: Drawer, P: ITrajectory<float, 2>, S: Drawable<D>> Drawable<D> for DrawOn
 /// [`DrawOutline::align`]: `1` on the side of its normal).
 ///
 /// ```ignore
-/// DrawOutline::new(Curve::new(&trajectory)).with_thickness(0.02).draw();
+/// Draw.outline(Curve::new(&trajectory)).thickness(0.02);
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Curve<P> {
@@ -250,7 +250,7 @@ impl<P: ITrajectory<float, 2>> Outline for Curve<P> {
 ///
 /// ```ignore
 /// // A rock rolling on a curve.
-/// DrawAlong::new(&trajectory, distance, vec2(0.2, 0.2)).with_align(1.).with_texture(&rock).draw();
+/// Draw.along(&trajectory).distance(distance).size(vec2(0.2, 0.2)).align(1.).texture(&rock);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawAlong<P> {
@@ -288,8 +288,8 @@ impl<P> DrawAlong<P> {
     /// repeat it, and it repeats a whole texture: not a region of one (a frame of a sprite sheet).
     ///
     /// ```ignore
-    /// let grass = DrawAlong::whole(&polygon, 0.1).with_texture_every(0.1, &grass);
-    /// grass.with(Sampler::NEAREST.with_address(SamplerAddress::Repeat)).draw();
+    /// let repeat = Sampler::NEAREST.with_address(SamplerAddress::Repeat);
+    /// Draw.along(&polygon).height(0.1).texture_every(0.1, &grass).with(repeat);
     /// ```
     pub fn with_texture_every<T: IntoDrawTexture>(self, length: float, texture: T) -> Textured<Self, T::Texture>
     where
@@ -486,6 +486,85 @@ impl<P: ITrajectory<float, 2>> DrawShape for DrawAlong<P> {
         });
         let indices = (0..mesh.quads()).filter_map(|i| mesh.quad(i)).flatten().flatten();
         renderer.extend_indexed_with_textures(textures.each_ref().map(DrawTexture::texture), vertices, indices);
+    }
+}
+
+/// Draws a [`DrawOn`] with any [`Drawer`]: `Draw.on(&trajectory).drawn(circle).count(10)`.
+pub trait DrawOnExt: Drawer + Sized {
+    /// Copies of a drawable ([`Drawing::drawn`]) on the points of `trajectory`: see [`DrawOn`]. Nothing by default.
+    #[inline]
+    fn on<P: ITrajectory<float, 2>>(&mut self, trajectory: P) -> Drawing<'_, Self, DrawOn<P, ()>> {
+        self.shape(DrawOn::new(trajectory, ()))
+    }
+}
+impl<D: Drawer> DrawOnExt for D {}
+impl<'a, D: Drawer, P: ITrajectory<float, 2>, S: Drawable<D>, T: DrawState<D>> Drawing<'a, D, DrawOn<P, S>, T> {
+    /// What is drawn on each point, around its origin.
+    #[inline]
+    pub fn drawn<S2: Drawable<D>>(self, shape: S2) -> Drawing<'a, D, DrawOn<P, S2>, T> {
+        self.map_shape(|on| on.with_shape(shape))
+    }
+    /// Only one, at `distance` from the start: see [`Spread::At`].
+    #[inline]
+    pub fn at(self, distance: float) -> Self {
+        self.spread(Spread::At(distance))
+    }
+    /// See [`DrawOn::with_count`].
+    #[inline]
+    pub fn count(self, count: usize) -> Self {
+        self.map_shape(|on| on.with_count(count))
+    }
+    /// See [`DrawOn::with_every`].
+    #[inline]
+    pub fn every(self, spacing: float) -> Self {
+        self.map_shape(|on| on.with_every(spacing))
+    }
+}
+drawing_properties! {
+    impl[P: ITrajectory<float, 2>, S: Drawable<D>] DrawOn<P, S> {
+        /// How many there are, and where.
+        spread(Spread), map_spread, get_spread: Spread = |shape| shape.spread;
+        /// Added to the distance of each copy: see [`DrawOn::offset`].
+        offset(float), map_offset, get_offset: float = |shape| shape.offset;
+        /// The size of the shape, around its origin: see [`DrawOn::size`].
+        size(Vec2), map_size, get_size: Vec2 = |shape| shape.size;
+        /// Where the shape is from its point, times half its size: see [`DrawOn::align`].
+        align(Vec2), map_align, get_align: Vec2 = |shape| shape.align;
+        /// `1` turned with the trajectory, `0` not turned: see [`DrawOn::turn`].
+        turn(float), map_turn, get_turn: float = |shape| shape.turn;
+    }
+}
+
+/// Draws a [`DrawAlong`] with any [`Drawer`]: `Draw.along(&trajectory).height(0.1).texture(&road)`.
+pub trait DrawAlongExt: Drawer + Sized {
+    /// A rectangle bent along `trajectory`, to stretch a texture on it: on a whole lap, `1` high, by default. See [`DrawAlong`].
+    #[inline]
+    fn along<P: ITrajectory<float, 2>>(&mut self, trajectory: P) -> Drawing<'_, Self, DrawAlong<P>> {
+        self.shape(DrawAlong::whole(trajectory, 1.))
+    }
+}
+impl<D: Drawer> DrawAlongExt for D {}
+impl<'a, D: Drawer, P: ITrajectory<float, 2>, T: DrawState<D>> Drawing<'a, D, DrawAlong<P>, T> {
+    /// With a texture repeated along it: see [`DrawAlong::with_texture_every`].
+    #[inline]
+    pub fn texture_every(self, length: float, texture: impl IntoDrawTexture<Texture = D::Texture>) -> Drawing<'a, D, Textured<DrawAlong<P>, D::Texture>, T> {
+        self.map_shape(|along| along.with_texture_every(length, texture))
+    }
+}
+drawing_properties! {
+    impl[P: ITrajectory<float, 2>] DrawAlong<P> {
+        /// Where its middle is, from the start of the trajectory.
+        distance(float), map_distance, get_distance: float = |shape| shape.distance;
+        /// Its length along the trajectory (`x`), and its height across it (`y`).
+        size(Vec2), map_size, get_size: Vec2 = |shape| shape.size;
+        /// Its height across the trajectory, its length unchanged.
+        height(float), map_height, get_height: float = |shape| shape.size.y;
+        /// How many times it is cut along its length (`0`: one quad), or a [`SegmentPrecision`].
+        splits(impl Into<SegmentPrecision>), map_splits, get_splits: SegmentPrecision = |shape| shape.splits;
+        /// `1` its sides along the normal of the trajectory, `0` straight up: see [`DrawAlong::bend`].
+        bend(float), map_bend, get_bend: float = |shape| shape.bend;
+        /// `0` centered on the trajectory, `1` on it, `-1` under it: see [`DrawAlong::align`].
+        align(float), map_align, get_align: float = |shape| shape.align;
     }
 }
 

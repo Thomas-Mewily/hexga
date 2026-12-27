@@ -430,7 +430,7 @@ impl IFont for Font {
             GlyphImage::Sdf { texture, .. } => TextureSampled::new(texture.clone_handle(), Sampler::LINEAR),
         };
         let color = drawer.color();
-        glyph.rect_for(pen, size).with_texture(texture).with(color).draw_in(drawer);
+        drawer.quad().rect(glyph.rect_for(pen, size)).texture(texture).color(color);
     }
 }
 

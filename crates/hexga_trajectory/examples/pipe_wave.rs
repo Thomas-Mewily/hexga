@@ -8,6 +8,7 @@
 //! - Drag the white points to change the curve.
 //!
 //! Run with `cargo run -p hexga_trajectory --example pipe_wave`
+use hexga_engine::graphics::drawable::prelude::*;
 use hexga_engine::prelude::*;
 
 /// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
@@ -127,16 +128,16 @@ async fn main() {
             };
             // The curve doesn't know the wave: cut everywhere, not only where the curve turns.
             let part = DrawAlong::new(&curve, middle, vec2(long, THICKNESS)).with_splits(SegmentSpacing::Even);
-            Waved { part, wave: &wave, time }.with_texture(region).with(Sampler::NEAREST).draw();
+            Draw.shape(Waved { part, wave: &wave, time }.with_texture(region)).with(Sampler::NEAREST);
             if triangles {
                 for triangle in moved_triangles(&part, &wave, time, &Draw) {
-                    DrawOutline::new(triangle.map_into(|point| point.pos())).with_thickness(0.003).draw();
+                    Draw.outline(triangle.map_into(|point| point.pos())).thickness(0.003);
                 }
             }
         }
-        DrawOutline::new(Curve::new(&curve)).with_thickness(0.004).with_color(Color::rgba(1., 1., 1., 0.4)).draw();
+        Draw.outline(Curve::new(&curve)).thickness(0.004).color(Color::rgba(1., 1., 1., 0.4));
         for (i, p) in curve.points().iter().enumerate() {
-            DrawCircle::new(p.pos, 0.025).with_color(if dragged == Some(i) { Color::YELLOW } else { Color::WHITE }).draw();
+            Draw.circle().center(p.pos).radius(0.025).color(if dragged == Some(i) { Color::YELLOW } else { Color::WHITE });
         }
 
         let ui = &mut Draw;

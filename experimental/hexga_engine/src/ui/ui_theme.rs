@@ -99,11 +99,11 @@ impl DrawableInRect<Draw> for UiGlass {
         let glass = FrostedGlass { blur: self.blur, distortion: self.distortion, size: self.grain, tint };
         // The tint is the one of the glass: the scene itself isn't darkened.
         drawer.push_color(Color::WHITE);
-        rect.with_texture(DrawTexture::new(self.scene.clone_handle()).with_uv(uv)).with(glass).draw_in(drawer);
+        drawer.quad().rect(rect).texture(DrawTexture::new(self.scene.clone_handle()).with_uv(uv)).with(glass);
         drawer.pop_color();
         if self.outline.a > 0. {
             let thickness = (rect.size.x / pixel.size.x).abs();
-            DrawOutline::new(rect).with_thickness(thickness).with_align(-1.).with_color(self.outline).draw_in(drawer);
+            drawer.outline(rect).thickness(thickness).align(-1.).color(self.outline);
         }
     }
 }

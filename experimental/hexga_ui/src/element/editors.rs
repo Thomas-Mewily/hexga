@@ -125,17 +125,17 @@ impl UiCurveEditor {
                 let line = ui.ui_world(&style.line) * 0.5;
                 for i in 1..4 {
                     let t = i as float / 4.;
-                    ui.stroke_path(&[to_world(vec2(t, 0.)), to_world(vec2(t, 1.))], false, line, 0., style.color.border);
-                    ui.stroke_path(&[to_world(vec2(0., t)), to_world(vec2(1., t))], false, line, 0., style.color.border);
+                    ui.path([to_world(vec2(t, 0.)), to_world(vec2(t, 1.))]).thickness(line).color(style.color.border);
+                    ui.path([to_world(vec2(0., t)), to_world(vec2(1., t))]).thickness(line).color(style.color.border);
                 }
                 const STEPS: usize = 64;
                 let thickness = ui.ui_world(&style.plot.line);
                 if let Some(preview) = self.preview {
                     let curve: Vec<Vec2> = (0..=STEPS).map(|i| i as float / STEPS as float).map(|x| to_world(vec2(x, preview(x)))).collect();
-                    ui.stroke_path(&curve, false, thickness * 0.6, 0., style.color.text_dim.faded(0.6));
+                    ui.path(&curve).thickness(thickness * 0.6).color(style.color.text_dim.faded(0.6));
                 }
                 let curve: Vec<Vec2> = (0..=STEPS).map(|i| i as float / STEPS as float).map(|x| to_world(vec2(x, Self::sample(points, x, self.smooth)))).collect();
-                ui.stroke_path(&curve, false, thickness, 0., style.color.accent);
+                ui.path(&curve).thickness(thickness).color(style.color.accent);
                 for (point, look) in points.iter().zip(&looks) {
                     theme.slider_thumb(ui, style, look, to_world(*point), Vec2::splat(radius));
                 }
@@ -246,17 +246,17 @@ impl UiGradientEditor {
                 let step = bar.size.x / STEPS as float;
                 for i in 0..STEPS {
                     let t = (i as float + 0.5) / STEPS as float;
-                    DrawWith::new(gradient_color(stops, t), Rect2::new(vec2(bar.pos.x + i as float * step, bar.pos.y), vec2(step * 1.05, bar.size.y))).draw_in(ui);
+                    ui.quad().pos(vec2(bar.pos.x + i as float * step, bar.pos.y)).size(vec2(step * 1.05, bar.size.y)).color(gradient_color(stops, t));
                 }
                 let line = ui.ui_world(&style.line);
-                DrawOutline::new(bar).with_thickness(line).with_align(-1.).with_color(style.color.border).draw_in(ui);
+                ui.outline(bar).thickness(line).align(-1.).color(style.color.border);
                 for (i, ((at, color), look)) in stops.iter().zip(&looks).enumerate() {
                     let c = vec2(bar.pos.x + at * bar.size.x, handles_y);
                     let border = if selected == Some(i) { style.color.accent } else { style.color.text.lerp(style.color.accent, look.hover) };
                     let tip = if y_up { radius * 1.6 } else { -radius * 1.6 };
-                    ui.fill_polygon(&[c + vec2(-radius, 0.), c + vec2(radius, 0.), c + vec2(0., tip)], border);
-                    DrawWith::new(border, DrawEllipse::new(c, Vec2::splat(radius))).draw_in(ui);
-                    DrawWith::new(*color, DrawEllipse::new(c, Vec2::splat(radius * 0.7))).draw_in(ui);
+                    ui.polygon([c + vec2(-radius, 0.), c + vec2(radius, 0.), c + vec2(0., tip)]).color(border);
+                    ui.ellipse().center(c).radius(Vec2::splat(radius)).color(border);
+                    ui.ellipse().center(c).radius(Vec2::splat(radius * 0.7)).color(*color);
                 }
             });
         }
@@ -435,7 +435,7 @@ impl UiNodeGraph {
                         from * (u * u * u) + c1 * (3. * u * u * t) + c2 * (3. * u * t * t) + to * (t * t * t)
                     })
                     .collect();
-                ui.stroke_path(&points, false, thickness, 0., color);
+                ui.path(&points).thickness(thickness).color(color);
             };
             clip.ui_paint(|theme, ui, style| {
                 theme.panel(ui, style, rect);
@@ -473,7 +473,7 @@ impl UiNodeGraph {
             clip.ui_paint(|_, ui, style| {
                 for (center, look, out) in &port_looks {
                     let color = if *out { style.color.accent } else { style.color.text_dim };
-                    DrawWith::new(color, DrawEllipse::new(*center, Vec2::splat(radius * (1. + look.hover * 0.4)))).draw_in(ui);
+                    ui.ellipse().center(*center).radius(Vec2::splat(radius * (1. + look.hover * 0.4))).color(color);
                 }
             });
         }
@@ -589,7 +589,7 @@ impl UiTimeline {
                 for i in 0..tracks.len() {
                     let track = row_rect(i + 1);
                     let edge = if y_up { track.pos.y + track.size.y } else { track.pos.y };
-                    ui.stroke_path(&[vec2(rect.pos.x, edge), vec2(rect.pos.x + rect.size.x, edge)], false, line, 0., style.color.border);
+                    ui.path([vec2(rect.pos.x, edge), vec2(rect.pos.x + rect.size.x, edge)]).thickness(line).color(style.color.border);
                 }
                 // A tick each second, or each tenth of the duration.
                 let step = if duration <= 10. { 1. } else { (duration / 10.).ceil() };
@@ -598,16 +598,16 @@ impl UiTimeline {
                     let x = x_of(t);
                     let height = ruler.size.y * 0.35;
                     let bottom = if y_up { ruler.pos.y } else { ruler.pos.y + ruler.size.y };
-                    ui.stroke_path(&[vec2(x, bottom), vec2(x, if y_up { bottom + height } else { bottom - height })], false, line * 2., 0., style.color.text_dim);
+                    ui.path([vec2(x, bottom), vec2(x, if y_up { bottom + height } else { bottom - height })]).thickness(line * 2.).color(style.color.text_dim);
                     t += step;
                 }
                 for (center, key_look) in &keys_looks {
                     let r = radius * (1. + key_look.hover * 0.3);
                     let color = if key_look.active { style.color.accent } else { style.color.text.lerp(style.color.accent, 0.5) };
-                    ui.fill_polygon(&[*center + vec2(0., r), *center + vec2(r, 0.), *center + vec2(0., -r), *center + vec2(-r, 0.)], color);
+                    ui.polygon([*center + vec2(0., r), *center + vec2(r, 0.), *center + vec2(0., -r), *center + vec2(-r, 0.)]).color(color);
                 }
                 let x = x_of(*time);
-                ui.stroke_path(&[vec2(x, rect.pos.y), vec2(x, rect.pos.y + rect.size.y)], false, line * 3., 0., style.color.accent);
+                ui.path([vec2(x, rect.pos.y), vec2(x, rect.pos.y + rect.size.y)]).thickness(line * 3.).color(style.color.accent);
             });
             let half = clip.text_size("A", text_size).y / 2.;
             let text_at = |x: float, center_y: float| vec2(x, center_y + if y_up { half } else { -half });

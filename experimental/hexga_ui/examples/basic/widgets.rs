@@ -36,7 +36,7 @@ async fn main() {
             style.margin_coef = if compact { 0.3 } else { 1. };
         });
         let background = if light { Color::rgba(0.5, 0.55, 0.6, 1.) } else { Color::rgba(0.004, 0.005, 0.008, 1.) };
-        ui.ui_root().with_color(background).draw();
+        Draw.quad().rect(ui.ui_root()).color(background);
 
         // The whole screen, split in two columns side by side.
         let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
@@ -118,6 +118,6 @@ async fn main() {
             window.ui_add(UiProgressBar::new(if sound { 0.8 } else { 0.1 }));
         }
 
-        //Draw.circle(Input.mouse_pos_world(), 0.25);
+        //Draw.circle().center(Input.mouse_pos_world()).radius(0.25);
     }
 }

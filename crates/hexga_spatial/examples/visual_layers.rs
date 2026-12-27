@@ -107,7 +107,7 @@ async fn main() {
         }
         if let Some(id) = infos[chosen].id {
             for entity in &layers[id].view() {
-                DrawOutline::new(entity.bounding_box()).with_color(Color::WHITE).draw();
+                Draw.outline(entity.bounding_box()).color(Color::WHITE);
             }
         }
 
@@ -115,16 +115,16 @@ async fn main() {
         let area = Rect2::new_centered(cursor, Vec2::splat(4.));
         let view = layers.view();
         let under = view.view().cropped(area);
-        DrawOutline::new(area).with_color(Color::GRAY).draw();
+        Draw.outline(area).color(Color::GRAY);
         for entity in &under {
-            DrawOutline::new(entity.bounding_box()).with_color(Color::YELLOW).draw();
+            Draw.outline(entity.bounding_box()).color(Color::YELLOW);
         }
         let mut nb_by_layer = [0; 3];
         for entity in view.iter_nearest(cursor).take(NEAREST) {
             let layer = infos.iter().position(|info| info.id == Some(entity.key().layer)).unwrap();
             nb_by_layer[layer] += 1;
             let line = Segment2::new(cursor, entity.bounding_box().center());
-            DashedLine::new(line).with_dash(0.25, 0.15).moving(DashDirection::Forward, 1.).with_color(Color::MAGENTA).draw();
+            Draw.dashed_line().line(line).dash(0.25, 0.15).moving(DashDirection::Forward, 1.).color(Color::MAGENTA);
         }
 
         let nearest: Vec<_> = infos.iter().zip(nb_by_layer).map(|(info, nb)| format!("{nb} {}", info.name)).collect();

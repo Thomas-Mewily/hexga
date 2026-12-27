@@ -97,17 +97,15 @@ async fn main() {
         let repeat = SamplerAddress::Repeat;
         for island in &mut islands {
             island.set_corner(TrajectoryCorner::Round(corner));
-            let fill = DrawPolygon::new(&*island);
-            fill.with_tile(Vec2::splat(rock_tile)).with_texture(&rock).with(Sampler::LINEAR.with_address(repeat)).draw();
-            fill.with_tile(Vec2::splat(moss_tile)).with_texture(&moss).with_color(Color::rgba(1., 1., 1., moss_alpha)).with(Sampler::LINEAR.with_address(repeat)).draw();
+            Draw.polygon(&*island).tile(Vec2::splat(rock_tile)).texture(&rock).with(Sampler::LINEAR.with_address(repeat));
+            Draw.polygon(&*island).tile(Vec2::splat(moss_tile)).texture(&moss).color(Color::rgba(1., 1., 1., moss_alpha)).with(Sampler::LINEAR.with_address(repeat));
 
-            let along = DrawAlong::whole(&*island, edge_height);
             match edge {
-                Edge::None => DrawOutline::new(&*island).with_thickness(0.01).with_color(Color::rgb(0.1, 0.1, 0.12)).draw(),
+                Edge::None => { Draw.outline(&*island).thickness(0.01).color(Color::rgb(0.1, 0.1, 0.12)); }
                 // The image is twice as long as high.
-                Edge::Grass => along.with_texture_every(edge_height * 2., &grass).with(Sampler::NEAREST.with_address(repeat)).draw(),
+                Edge::Grass => { Draw.along(&*island).height(edge_height).texture_every(edge_height * 2., &grass).with(Sampler::NEAREST.with_address(repeat)); }
                 // The image has 3 square parts: the start, the middle and the end.
-                Edge::Pipe => along.with_texture_every(edge_height * 3., &pipe).with(Sampler::NEAREST.with_address(repeat)).draw(),
+                Edge::Pipe => { Draw.along(&*island).height(edge_height).texture_every(edge_height * 3., &pipe).with(Sampler::NEAREST.with_address(repeat)); }
             }
         }
 

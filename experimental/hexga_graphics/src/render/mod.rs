@@ -442,18 +442,18 @@ impl<T, F: Float> DrawParamExt<F> for T where T: GetDrawParam<F> + SetDrawParam<
 /// ```ignore
 /// // Pushed and popped by hand
 /// Draw.push_color(Color::RED);
-/// Draw.circle(vec2(0., 0.), 0.5); // red
+/// Draw.circle().center(vec2(0., 0.)).radius(0.5); // red
 /// Draw.pop_color();
 ///
 /// // With a guard
 /// {
 ///     let _red = Draw.scope_color(Color::RED);
 ///     let _moved = Draw.scope_matrix(Draw.matrix() * local);
-///     Draw.circle(vec2(0., 0.), 0.5); // red, and moved
+///     Draw.circle().center(vec2(0., 0.)).radius(0.5); // red, and moved
 /// } // both are popped here
 ///
 /// // With a function
-/// Draw.with_color(Color::RED, |pen| pen.circle(vec2(0., 0.), 0.5));
+/// Draw.with_color(Color::RED, |pen| { pen.circle().center(vec2(0., 0.)).radius(0.5); });
 /// ```
 ///
 /// The value gives the stack, so the general traits also work on any of them: [`Push`], [`Pop`], [`Dup`] and `ScopeWith`
@@ -543,9 +543,9 @@ pub trait ImmediateRendering<F: Float = float, const N: usize = 3>: MeshExtend<N
     /// let target = RenderTarget::new(vec2i(256, 256));
     /// Draw.with_render_target(target.clone_handle(), |pen| {
     ///     pen.clear_target(Color::BLACK);
-    ///     DrawCircle::new(vec2(0., 0.), 0.5).with(Color::RED).draw_in(pen);
+    ///     pen.circle().center(vec2(0., 0.)).radius(0.5).color(Color::RED);
     /// });
-    /// Rect2::NDC.with(Texture::from(&target)).draw();
+    /// Draw.quad().rect(Rect2::NDC).with(Texture::from(&target));
     /// ```
     fn with_render_target<O>(&mut self, target: impl Into<Option<RenderTarget>>, f: impl FnOnce(&mut Self) -> O) -> O {
         let (previous, viewport, scissor) = (self.render_target(), self.viewport(), self.scissor());

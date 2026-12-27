@@ -52,7 +52,7 @@ impl Input {
     ///
     /// ```ignore
     /// for (id, touch) in Input.touchs().down() {
-    ///     DrawCircle::new(touch.pos_world(), 0.5).draw();
+    ///     Draw.circle().center(touch.pos_world()).radius(0.5);
     /// }
     /// ```
     pub fn touchs(&self) -> Touchs {
@@ -167,7 +167,7 @@ impl MouseInput for Input {
 /// ```ignore
 /// let _focus = Draw.focus(Rect2::ASPECT_16_9);
 /// // Under the cursor.
-/// DrawCircle::new(Input.mouse_pos_world(), 0.2).draw();
+/// Draw.circle().center(Input.mouse_pos_world()).radius(0.2);
 /// ```
 pub trait MouseWorldExt: MouseInput {
     /// [`MouseInput::mouse_pos`] in the current world.

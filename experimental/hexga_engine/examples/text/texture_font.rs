@@ -38,10 +38,10 @@ async fn main() {
         let _focus = Draw.focus(WORLD);
         Draw.push_font(font.clone_handle());
 
-        DrawText::new("Texture font", vec2(left, 0.8), 0.14).with_color(Color::YELLOW).draw();
-        DrawText::new("Ça va ? Où est l'été ?\n¿Dónde está? Größe: 2×3 = 6 ¡Olé!", vec2(left, 0.6), 0.07).draw();
+        Draw.text("Texture font").pos(vec2(left, 0.8)).size(0.14).color(Color::YELLOW);
+        Draw.text("Ça va ? Où est l'été ?\n¿Dónde está? Größe: 2×3 = 6 ¡Olé!").pos(vec2(left, 0.6)).size(0.07);
 
-        DrawText::new(every_char.as_str(), vec2(left, 0.3), 0.06).with_color(Color::CYAN).draw();
+        Draw.text(every_char.as_str()).pos(vec2(left, 0.3)).size(0.06).color(Color::CYAN);
 
         // How far each char moves the pen: one box out of two.
         let sample = "Hi! Wide  space, tight.";
@@ -50,13 +50,13 @@ async fn main() {
         for glyph in font.glyphs(sample.chars(), size) {
             let advance = Rect2::new(pos + glyph.pen - vec2(0., metrics.descent), vec2(glyph.metrics.advance, metrics.ascent + metrics.descent));
             let color = if glyph.index % 2 == 0 { Color::rgba(1., 0., 1., 0.25) } else { Color::rgba(0., 1., 1., 0.25) };
-            advance.with_color(color).draw();
+            Draw.shape(advance).color(color);
         }
-        DrawText::new(sample, pos, size).draw();
+        Draw.text(sample).pos(pos).size(size);
 
         // A size that grows and shrinks: by steps, a whole number of times the size of the font.
         let size = 0.12 + (time * 1.5).sin() * 0.06;
-        DrawText::new("Steps", vec2(-0.2, -0.75), size).with_color(Color::ORANGE).draw();
+        Draw.text("Steps").pos(vec2(-0.2, -0.75)).size(size).color(Color::ORANGE);
 
         Draw.pop_font();
 
@@ -68,7 +68,7 @@ async fn main() {
         let min = Draw.pixel_to_world(corner + vec2(-image.x, image.y) * scale);
         let max = Draw.pixel_to_world(corner);
         Draw.set_sampler(Sampler::NEAREST);
-        Rect2::new(min, max - min).with_texture(&atlas).draw();
+        Draw.quad().pos(min).size(max - min).texture(&atlas);
         Draw.set_sampler(None);
     }
 }
