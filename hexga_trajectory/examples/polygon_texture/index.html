@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>polygon_texture · hexga_trajectory · Hexga</title>
+<meta name="description" content="Polygons filled with seamless textures, with a texture repeated along their edge: floating islands.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="polygon_texture · hexga_trajectory · Hexga">
+<meta property="og:description" content="Polygons filled with seamless textures, with a texture repeated along their edge: floating islands.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/polygon_texture/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/polygon_texture/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/polygon_texture/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/polygon_texture/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_trajectory/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=cb2f309f">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_trajectory</a><span>/</span><select id="example-select" aria-label="Example"><option value="draw_on">draw_on</option><option value="interpolation">interpolation</option><option value="nearest_point">nearest_point</option><option value="network_movers">network_movers</option><option value="network_texture">network_texture</option><option value="outline_align">outline_align</option><option value="outline_lines">outline_lines</option><option value="pipe">pipe</option><option value="pipe_complex">pipe_complex</option><option value="pipe_custom">pipe_custom</option><option value="pipe_wave">pipe_wave</option><option value="polygon_corners">polygon_corners</option><option value="polygon_fill">polygon_fill</option><option value="polygon_outline">polygon_outline</option><option value="polygon_texture" selected>polygon_texture</option><option value="rock_along">rock_along</option><option value="segments">segments</option><option value="swing">swing</option><option value="text_along">text_along</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_trajectory/examples/polygon_texture.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="polygon_outline" aria-label="Go to the previous example: polygon_outline"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: polygon_outline</span></button><button class="button reveal nav-example" id="next-example" data-example="rock_along" aria-label="Go to the next example: rock_along"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: rock_along</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>Polygons filled with seamless textures, with a texture repeated along their edge: floating islands.</p>
+<ul>
+<li>The rock is repeated in the world ([<code>DrawPolygon::with_tile</code>]), not stretched on each island: move one with the mouse, the rock
+stays in place, and it continues from an island to another one.</li>
+<li>A second seamless texture (some moss, made here) is drawn over it, at another scale.</li>
+<li>The edge is a texture bent all along the island ([<code>DrawAlong::whole</code>]), repeated a whole number of times
+([<code>DrawAlong::with_texture_every</code>]): some grass, or a pipe (its two ends join).</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_trajectory --example polygon_texture</code></p>
+</div><div class="command"><code>cargo run -p hexga_trajectory --example polygon_texture</code><button class="button small" data-copy="cargo run -p hexga_trajectory --example polygon_texture">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_trajectory/examples/polygon_texture.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! Polygons filled with seamless textures, with a texture repeated along their edge: floating islands.
+//!
+//! - The rock is repeated in the world ([`DrawPolygon::with_tile`]), not stretched on each island: move one with the mouse, the rock
+//!   stays in place, and it continues from an island to another one.
+//! - A second seamless texture (some moss, made here) is drawn over it, at another scale.
+//! - The edge is a texture bent all along the island ([`DrawAlong::whole`]), repeated a whole number of times
+//!   ([`DrawAlong::with_texture_every`]): some grass, or a pipe (its two ends join).
+//!
+//! Run with `cargo run -p hexga_trajectory --example polygon_texture`
+use hexga_engine::prelude::*;
+use hexga_engine::ui::render::prelude::*;
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+/// The ui, on the right.
+const PANEL: Rect2 = rect2(16. / 9. - 1., -0.97, 0.97, 1.94);
+
+#[derive(Clone, Copy, PartialEq)]
+enum Edge {
+    None,
+    Grass,
+    Pipe,
+}
+
+/// Patches of moss, transparent between them. It is made of waves with a whole number of periods: its sides join.
+fn moss() -&gt; Image {
+    const SIDE: int = 128;
+    Image::from_fn(vec2i(SIDE, SIDE), |p: Vec2i| {
+        let (x, y) = (p.x as float / SIDE as float, p.y as float / SIDE as float);
+        let wave = |i: float, j: float, phase: float| ((x * i + y * j) * float::TAU + phase).sin();
+        let patch = wave(1., 2., 0.3) + wave(-2., 1., 1.7) + wave(3., 1., 4.) * 0.6 + wave(1., -4., 2.) * 0.5 + wave(5., 6., 0.) * 0.3;
+        let grain = wave(23., 9., 0.) * wave(-7., 19., 1.);
+        let alpha = float::clamp((patch - 0.4) * 2., 0., 1.) * 230.;
+        ColorU8::rgba((70. + grain * 20.) as u8, (125. + grain * 35.) as u8, 45, alpha as u8)
+    })
+}
+
+/// Blades of grass over some earth: its left side joins its right one. The outside is at the top.
+fn grass() -&gt; Image {
+    const SIZE: Vec2i = vec2i(32, 16);
+    const HEIGHTS: [int; 16] = [9, 13, 10, 15, 11, 9, 14, 12, 9, 12, 16, 10, 13, 9, 11, 14];
+    const ROOTS: [int; 16] = [4, 3, 5, 4, 2, 4, 5, 3, 4, 2, 3, 5, 4, 3, 5, 3];
+    Image::from_fn(SIZE, |p: Vec2i| {
+        let i = (p.x / 2) as usize;
+        if p.y &gt;= HEIGHTS[i] || p.y &lt; ROOTS[i] {
+            return ColorU8::rgba(60, 140, 50, 0);
+        }
+        let light = (p.y * 6 + (i as int % 3) * 14) as u8;
+        ColorU8::rgba(45 + light / 2, 110 + light, 40 + light / 3, 255)
+    })
+}
+
+/// Whether `pos` is in the polygon: a line going right from it crosses its edges an odd number of times.
+fn is_inside(points: &amp;[TrajectoryPoint], pos: Vec2) -&gt; bool {
+    let edges = points.iter().zip(points.iter().cycle().skip(1));
+    let crossed = |a: Vec2, b: Vec2| (a.y &gt; pos.y) != (b.y &gt; pos.y) &amp;&amp; pos.x &lt; a.x + (b.x - a.x) * (pos.y - a.y) / (b.y - a.y);
+    edges.filter(|(a, b)| crossed(a.pos, b.pos)).count() % 2 == 1
+}
+
+#[hexga_engine::main]
+async fn main() {
+    wasm_embbed_dir!(&quot;../../experimental/hexga_engine/asset&quot;, &quot;experimental/hexga_engine/asset&quot;);
+    let rock = Texture::load(&quot;experimental/hexga_engine/asset/rock&quot;).expect(&quot;failed to read the rock&quot;);
+    let pipe = Texture::load(&quot;experimental/hexga_engine/asset/pipe&quot;).expect(&quot;failed to read the pipe&quot;);
+    let (moss, grass) = (Texture::from(&amp;moss()), Texture::from(&amp;grass()));
+
+    let mut islands = [
+        Trajectory::polygon([vec2(-1.6, 0.35), vec2(-1.3, 0.75), vec2(-0.8, 0.62), vec2(-0.45, 0.8), vec2(-0.1, 0.4), vec2(-0.55, 0.3), vec2(-0.9, 0.05)]),
+        Trajectory::polygon([vec2(-1.55, -0.25), vec2(-1.0, -0.2), vec2(-1.0, -0.5), vec2(-0.6, -0.5), vec2(-0.6, -0.85), vec2(-1.55, -0.85)]),
+        // One of its corners stays sharp.
+        Trajectory::polygon([TrajectoryPoint::new(vec2(0.1, 0.1)), TrajectoryPoint::new(vec2(0.65, 0.2)), TrajectoryPoint::new(vec2(0.6, -0.7)), TrajectoryPoint::new(vec2(0.25, -0.8)).with_corner(TrajectoryCorner::Sharp), TrajectoryPoint::new(vec2(-0.2, -0.3))]),
+    ];
+    let mut dragged: Option&lt;usize&gt; = None;
+    let mut mouse = Vec2::ZERO;
+    let (mut rock_tile, mut moss_tile, mut moss_alpha): (float, float, float) = (0.7, 0.45, 0.8);
+    let mut edge = Edge::Grass;
+    let (mut edge_height, mut corner): (float, float) = (0.1, 0.12);
+
+    loop {
+        AppLoop.next_frame().await;
+        Draw.clear_target(Color::rgb(0.35, 0.55, 0.75));
+        let _focus = Draw.focus(WORLD);
+
+        let moved = Input.mouse_pos_world() - mouse;
+        mouse += moved;
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = islands.iter().position(|island| is_inside(island.points(), mouse));
+        }
+        if !Input.is_down(MouseButton::Left) {
+            dragged = None;
+        }
+        if let Some(i) = dragged {
+            for point in islands[i].points_mut() {
+                point.pos += moved;
+            }
+        }
+
+        let repeat = SamplerAddress::Repeat;
+        for island in &amp;mut islands {
+            island.set_corner(TrajectoryCorner::Round(corner));
+            Draw.polygon(&amp;*island).tile(Vec2::splat(rock_tile)).texture(&amp;rock).with(Sampler::LINEAR.with_address(repeat));
+            Draw.polygon(&amp;*island).tile(Vec2::splat(moss_tile)).texture(&amp;moss).color(Color::rgba(1., 1., 1., moss_alpha)).with(Sampler::LINEAR.with_address(repeat));
+
+            match edge {
+                Edge::None =&gt; { Draw.outline(&amp;*island).thickness(0.01).color(Color::rgb(0.1, 0.1, 0.12)); }
+                // The image is twice as long as high.
+                Edge::Grass =&gt; { Draw.along(&amp;*island).height(edge_height).texture_every(edge_height * 2., &amp;grass).with(Sampler::NEAREST.with_address(repeat)); }
+                // The image has 3 square parts: the start, the middle and the end.
+                Edge::Pipe =&gt; { Draw.along(&amp;*island).height(edge_height).texture_every(edge_height * 3., &amp;pipe).with(Sampler::NEAREST.with_address(repeat)); }
+            }
+        }
+
+        let ui = &amp;mut Draw;
+        ui.ui_place_next(PANEL);
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Inside&quot;);
+        panel.ui_text(&quot;Size of the rock&quot;);
+        panel.ui_slider(&amp;mut rock_tile, 0.1..=2.);
+        panel.ui_text(&quot;Size of the moss&quot;);
+        panel.ui_slider(&amp;mut moss_tile, 0.1..=2.);
+        panel.ui_text(&quot;Moss&quot;);
+        panel.ui_slider(&amp;mut moss_alpha, 0. ..=1.);
+        panel.ui_title(&quot;Edge&quot;);
+        panel.ui_radios(&amp;mut edge, &amp;[(Edge::None, &quot;Line&quot;), (Edge::Grass, &quot;Grass&quot;), (Edge::Pipe, &quot;Pipe&quot;)], UiChoiceLook::Button);
+        panel.ui_text(&quot;Height&quot;);
+        panel.ui_slider(&amp;mut edge_height, 0.02..=0.25);
+        panel.ui_text(&quot;Radius of the corners&quot;);
+        panel.ui_slider(&amp;mut corner, 0. ..=0.4);
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+use hexga_engine::ui::render::prelude::*;
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+/// The ui, on the right.
+const PANEL: Rect2 = rect2(16. / 9. - 1., -0.97, 0.97, 1.94);
+
+#[derive(Clone, Copy, PartialEq)]
+enum Edge {
+    None,
+    Grass,
+    Pipe,
+}
+
+/// Patches of moss, transparent between them. It is made of waves with a whole number of periods: its sides join.
+fn moss() -&gt; Image {
+    const SIDE: int = 128;
+    Image::from_fn(vec2i(SIDE, SIDE), |p: Vec2i| {
+        let (x, y) = (p.x as float / SIDE as float, p.y as float / SIDE as float);
+        let wave = |i: float, j: float, phase: float| ((x * i + y * j) * float::TAU + phase).sin();
+        let patch = wave(1., 2., 0.3) + wave(-2., 1., 1.7) + wave(3., 1., 4.) * 0.6 + wave(1., -4., 2.) * 0.5 + wave(5., 6., 0.) * 0.3;
+        let grain = wave(23., 9., 0.) * wave(-7., 19., 1.);
+        let alpha = float::clamp((patch - 0.4) * 2., 0., 1.) * 230.;
+        ColorU8::rgba((70. + grain * 20.) as u8, (125. + grain * 35.) as u8, 45, alpha as u8)
+    })
+}
+
+/// Blades of grass over some earth: its left side joins its right one. The outside is at the top.
+fn grass() -&gt; Image {
+    const SIZE: Vec2i = vec2i(32, 16);
+    const HEIGHTS: [int; 16] = [9, 13, 10, 15, 11, 9, 14, 12, 9, 12, 16, 10, 13, 9, 11, 14];
+    const ROOTS: [int; 16] = [4, 3, 5, 4, 2, 4, 5, 3, 4, 2, 3, 5, 4, 3, 5, 3];
+    Image::from_fn(SIZE, |p: Vec2i| {
+        let i = (p.x / 2) as usize;
+        if p.y &gt;= HEIGHTS[i] || p.y &lt; ROOTS[i] {
+            return ColorU8::rgba(60, 140, 50, 0);
+        }
+        let light = (p.y * 6 + (i as int % 3) * 14) as u8;
+        ColorU8::rgba(45 + light / 2, 110 + light, 40 + light / 3, 255)
+    })
+}
+
+/// Whether `pos` is in the polygon: a line going right from it crosses its edges an odd number of times.
+fn is_inside(points: &amp;[TrajectoryPoint], pos: Vec2) -&gt; bool {
+    let edges = points.iter().zip(points.iter().cycle().skip(1));
+    let crossed = |a: Vec2, b: Vec2| (a.y &gt; pos.y) != (b.y &gt; pos.y) &amp;&amp; pos.x &lt; a.x + (b.x - a.x) * (pos.y - a.y) / (b.y - a.y);
+    edges.filter(|(a, b)| crossed(a.pos, b.pos)).count() % 2 == 1
+}
+
+#[hexga_engine::main]
+async fn main() {
+    wasm_embbed_dir!(&quot;../../experimental/hexga_engine/asset&quot;, &quot;experimental/hexga_engine/asset&quot;);
+    let rock = Texture::load(&quot;experimental/hexga_engine/asset/rock&quot;).expect(&quot;failed to read the rock&quot;);
+    let pipe = Texture::load(&quot;experimental/hexga_engine/asset/pipe&quot;).expect(&quot;failed to read the pipe&quot;);
+    let (moss, grass) = (Texture::from(&amp;moss()), Texture::from(&amp;grass()));
+
+    let mut islands = [
+        Trajectory::polygon([vec2(-1.6, 0.35), vec2(-1.3, 0.75), vec2(-0.8, 0.62), vec2(-0.45, 0.8), vec2(-0.1, 0.4), vec2(-0.55, 0.3), vec2(-0.9, 0.05)]),
+        Trajectory::polygon([vec2(-1.55, -0.25), vec2(-1.0, -0.2), vec2(-1.0, -0.5), vec2(-0.6, -0.5), vec2(-0.6, -0.85), vec2(-1.55, -0.85)]),
+        // One of its corners stays sharp.
+        Trajectory::polygon([TrajectoryPoint::new(vec2(0.1, 0.1)), TrajectoryPoint::new(vec2(0.65, 0.2)), TrajectoryPoint::new(vec2(0.6, -0.7)), TrajectoryPoint::new(vec2(0.25, -0.8)).with_corner(TrajectoryCorner::Sharp), TrajectoryPoint::new(vec2(-0.2, -0.3))]),
+    ];
+    let mut dragged: Option&lt;usize&gt; = None;
+    let mut mouse = Vec2::ZERO;
+    let (mut rock_tile, mut moss_tile, mut moss_alpha): (float, float, float) = (0.7, 0.45, 0.8);
+    let mut edge = Edge::Grass;
+    let (mut edge_height, mut corner): (float, float) = (0.1, 0.12);
+
+    loop {
+        AppLoop.next_frame().await;
+        Draw.clear_target(Color::rgb(0.35, 0.55, 0.75));
+        let _focus = Draw.focus(WORLD);
+
+        let moved = Input.mouse_pos_world() - mouse;
+        mouse += moved;
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = islands.iter().position(|island| is_inside(island.points(), mouse));
+        }
+        if !Input.is_down(MouseButton::Left) {
+            dragged = None;
+        }
+        if let Some(i) = dragged {
+            for point in islands[i].points_mut() {
+                point.pos += moved;
+            }
+        }
+
+        let repeat = SamplerAddress::Repeat;
+        for island in &amp;mut islands {
+            island.set_corner(TrajectoryCorner::Round(corner));
+            Draw.polygon(&amp;*island).tile(Vec2::splat(rock_tile)).texture(&amp;rock).with(Sampler::LINEAR.with_address(repeat));
+            Draw.polygon(&amp;*island).tile(Vec2::splat(moss_tile)).texture(&amp;moss).color(Color::rgba(1., 1., 1., moss_alpha)).with(Sampler::LINEAR.with_address(repeat));
+
+            match edge {
+                Edge::None =&gt; { Draw.outline(&amp;*island).thickness(0.01).color(Color::rgb(0.1, 0.1, 0.12)); }
+                // The image is twice as long as high.
+                Edge::Grass =&gt; { Draw.along(&amp;*island).height(edge_height).texture_every(edge_height * 2., &amp;grass).with(Sampler::NEAREST.with_address(repeat)); }
+                // The image has 3 square parts: the start, the middle and the end.
+                Edge::Pipe =&gt; { Draw.along(&amp;*island).height(edge_height).texture_every(edge_height * 3., &amp;pipe).with(Sampler::NEAREST.with_address(repeat)); }
+            }
+        }
+
+        let ui = &amp;mut Draw;
+        ui.ui_place_next(PANEL);
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Inside&quot;);
+        panel.ui_text(&quot;Size of the rock&quot;);
+        panel.ui_slider(&amp;mut rock_tile, 0.1..=2.);
+        panel.ui_text(&quot;Size of the moss&quot;);
+        panel.ui_slider(&amp;mut moss_tile, 0.1..=2.);
+        panel.ui_text(&quot;Moss&quot;);
+        panel.ui_slider(&amp;mut moss_alpha, 0. ..=1.);
+        panel.ui_title(&quot;Edge&quot;);
+        panel.ui_radios(&amp;mut edge, &amp;[(Edge::None, &quot;Line&quot;), (Edge::Grass, &quot;Grass&quot;), (Edge::Pipe, &quot;Pipe&quot;)], UiChoiceLook::Button);
+        panel.ui_text(&quot;Height&quot;);
+        panel.ui_slider(&amp;mut edge_height, 0.02..=0.25);
+        panel.ui_text(&quot;Radius of the corners&quot;);
+        panel.ui_slider(&amp;mut corner, 0. ..=0.4);
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="polygon_texture" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=cb2f309f"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=cb2f309f"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[0.000s] Started at 2026-12-28 19:05:03 UTC+01:00\n[0.003s] Ready\n[0.003s] some info\n[0.003s] [request 42] Accepted\n[0.003s] [request 42/database] Saved\n[0.003s] [request 42] Completed\n[0.003s] Idle",
+  "seconds": 0.0528761,
+  "no_thumbnail": false
+}

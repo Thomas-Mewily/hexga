@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inputs · hexga_ui · Hexga</title>
+<meta name="description" content="The inputs of hexga_ui: texts (one line, a password, a search, several lines, some code), numbers (dragged or typed, a spin box), sliders (one or two thumbs, by steps, vertical), a combo box, a color, a date, a key binding, a rating, and the looks of the toggles (a toggle button, a segmented control, chips). A keyboard on the screen types in the text focused last.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="inputs · hexga_ui · Hexga">
+<meta property="og:description" content="The inputs of hexga_ui: texts (one line, a password, a search, several lines, some code), numbers (dragged or typed, a spin box), sliders (one or two thumbs, by steps, vertical), a combo box, a color, a date, a key binding, a rating, and the looks of the toggles (a toggle button, a segmented control, chips). A keyboard on the screen types in the text focused last.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/inputs/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/inputs/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/inputs/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/inputs/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=52ee2826">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="containers">containers</option><option value="display">display</option><option value="file_explorer">file_explorer</option><option value="game_ui">game_ui</option><option value="glass_theme">glass_theme</option><option value="inputs" selected>inputs</option><option value="manual_events">manual_events</option><option value="markdown">markdown</option><option value="popups">popups</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="style_editor">style_editor</option><option value="tools">tools</option><option value="widgets">widgets</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/inputs.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="glass_theme" aria-label="Go to the previous example: glass_theme"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: glass_theme</span></button><button class="button reveal nav-example" id="next-example" data-example="manual_events" aria-label="Go to the next example: manual_events"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: manual_events</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>The inputs of <code>hexga_ui</code>: texts (one line, a password, a search, several lines, some code), numbers (dragged or typed, a spin
+box), sliders (one or two thumbs, by steps, vertical), a combo box, a color, a date, a key binding, a rating, and the looks of
+the toggles (a toggle button, a segmented control, chips). A keyboard on the screen types in the text focused last.</p>
+<ul>
+<li><code>Tab</code> (and <code>Shift + Tab</code>) goes from an element to the next one, the arrows (or the d-pad and the stick of a gamepad) move
+the focus around, <code>Enter</code>, <code>Space</code> (or <code>South</code>) click the focused element.</li>
+<li>Click a text: it takes the keys. Select with the mouse or <code>Shift</code> and the arrows, copy and paste, undo with <code>Ctrl + Z</code>.</li>
+<li>Drag a number to the left or to the right, or click it to type.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_ui --example inputs</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example inputs</code><button class="button small" data-copy="cargo run -p hexga_ui --example inputs">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/inputs.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! The inputs of `hexga_ui`: texts (one line, a password, a search, several lines, some code), numbers (dragged or typed, a spin
+//! box), sliders (one or two thumbs, by steps, vertical), a combo box, a color, a date, a key binding, a rating, and the looks of
+//! the toggles (a toggle button, a segmented control, chips). A keyboard on the screen types in the text focused last.
+//!
+//! - `Tab` (and `Shift + Tab`) goes from an element to the next one, the arrows (or the d-pad and the stick of a gamepad) move
+//!   the focus around, `Enter`, `Space` (or `South`) click the focused element.
+//! - Click a text: it takes the keys. Select with the mouse or `Shift` and the arrows, copy and paste, undo with `Ctrl + Z`.
+//! - Drag a number to the left or to the right, or click it to type.
+//!
+//! Run with `cargo run -p hexga_ui --example inputs`
+use hexga_engine::prelude::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum View {
+    List,
+    Grid,
+    Map,
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: inputs&quot;.to_string());
+    let (mut name, mut password, mut search) = (&quot;Ada&quot;.to_string(), &quot;secret&quot;.to_string(), String::new());
+    let mut notes = &quot;Several lines.\nThe text scrolls\nto keep the cursor in view.&quot;.to_string();
+    let mut code = &quot;fn main() {\n    // A comment.\n    let answer = 42;\n    println!(\&quot;{answer}\&quot;);\n}&quot;.to_string();
+    let (mut volume, mut low, mut high, mut level, mut height) = (0.7, 20., 80., 3., 0.4);
+    let mut speed = 1.5;
+    let mut lives = 3.;
+    let mut quality = 1;
+    let mut color = Color::rgba(0.2, 0.55, 0.9, 1.);
+    let mut date = Date::new(2026, 12, 25).unwrap_or_default();
+    let mut jump = UiInputButton::Key(KeyCode::Space);
+    let mut stars = 3;
+    let (mut bold, mut italic) = (true, false);
+    let mut view = View::List;
+    let mut tags = [true, false, true, false];
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let column = UiVec::new(UiFloat::monitor_min(0.5), UiFloat::ZERO);
+
+        // The texts.
+        {
+            let mut left = columns.ui_panel(column, UiSeparatorAxis::Y);
+            left.ui_title(&quot;Texts&quot;);
+            left.ui_property(&quot;Name&quot;).ui_text_input(&amp;mut name);
+            {
+                let mut row = left.ui_property(&quot;Password&quot;);
+                row.ui_set_next_size(UiVec::ZERO);
+                UiTextInput::password().show(&amp;mut *row, &amp;mut password);
+            }
+            if UiTextInput::search().with_placeholder(&quot;Search a fruit&quot;).show(&amp;mut *left, &amp;mut search).value.changed {
+                left.ui_toast(ui_format!(&quot;Search: {search}&quot;));
+            }
+            let fruits = [&quot;Apple&quot;, &quot;Banana&quot;, &quot;Cherry&quot;, &quot;Grape&quot;, &quot;Lemon&quot;, &quot;Mango&quot;, &quot;Orange&quot;, &quot;Peach&quot;];
+            let found = fruits.iter().filter(|fruit| str::contains(&amp;fruit.to_lowercase(), search.to_lowercase().as_str())).count();
+            left.ui_add(UiText::caption(ui_format!(&quot;{found} fruits match&quot;)));
+            UiTextInput::multiline(3).with_placeholder(&quot;Notes&quot;).show(&amp;mut *left, &amp;mut notes);
+            UiTextInput::code(5).show(&amp;mut *left, &amp;mut code);
+            left.ui_add(UiText::caption(&quot;A keyboard on the screen: it types in the text focused last.&quot;));
+            left.ui_add(UiVirtualKeyboard::new());
+        }
+
+        // The numbers and the choices.
+        {
+            let mut middle = columns.ui_panel(column, UiSeparatorAxis::Y);
+            middle.ui_title(&quot;Numbers&quot;);
+            middle.ui_property(&quot;Speed&quot;).ui_number(&amp;mut speed, 0., 10.);
+            {
+                let mut row = middle.ui_property(&quot;Lives (spin box)&quot;);
+                let output = UiNumberInput::new(lives).with_range(0., 9.).with_continuity(Continuity::Discrete).with_buttons().show(&amp;mut *row);
+                lives = output.value.value;
+            }
+            middle.ui_property(&quot;Volume&quot;).ui_slider(&amp;mut volume, 0., 1.);
+            middle.ui_property(&quot;Range&quot;).ui_range_slider(&amp;mut low, &amp;mut high, 0., 100.);
+            {
+                let mut row = middle.ui_property(&quot;Level&quot;);
+                level = row.ui_add(UiSlider::new(level, 1., 10.).with_continuity(Continuity::Discrete).with_value_shown(0)).value.value;
+            }
+            middle.ui_property(&quot;Quality&quot;).ui_combo_box(&amp;mut quality, &amp;[&quot;Low&quot;, &quot;Medium&quot;, &quot;High&quot;, &quot;Ultra&quot;]);
+            middle.ui_property(&quot;Color&quot;).ui_color(&amp;mut color);
+            middle.ui_property(&quot;Date&quot;).ui_date(&amp;mut date);
+            {
+                let mut row = middle.ui_property(&quot;Jump&quot;);
+                if let Some(button) = row.ui_add(UiKeyBinding::new(jump.clone())).value {
+                    jump = button;
+                }
+            }
+            middle.ui_property(&quot;Rating&quot;).ui_rating(&amp;mut stars, 5);
+            middle.ui_separator();
+            middle.ui_title(&quot;Toggles&quot;);
+            {
+                let mut row = middle.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);
+                bold = row.ui_add(UiCheckbox::new(bold).with_text(&quot;Bold&quot;).with_look(UiToggleLook::Button)).value.checked;
+                italic = row.ui_add(UiCheckbox::new(italic).with_text(&quot;Italic&quot;).with_look(UiToggleLook::Button)).value.checked;
+            }
+            middle.ui_add(UiText::caption(&quot;A segmented control: radios drawn as buttons&quot;));
+            middle.ui_radios(&amp;mut view, &amp;[(View::List, &quot;List&quot;), (View::Grid, &quot;Grid&quot;), (View::Map, &quot;Map&quot;)], UiToggleLook::Button);
+            middle.ui_add(UiText::caption(&quot;Chips&quot;));
+            let mut chips = middle.ui_flow(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.1)), UiFlow::WRAP);
+            for (tag, name) in tags.iter_mut().zip([&quot;Rust&quot;, &quot;Games&quot;, &quot;Ui&quot;, &quot;Web&quot;]) {
+                chips.ui_id(name);
+                *tag = chips.ui_add(UiCheckbox::new(*tag).with_text(name).with_look(UiToggleLook::Chip)).value.checked;
+            }
+        }
+
+        // A vertical slider, and what was chosen.
+        let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        right.ui_title(&quot;Values&quot;);
+        right.ui_add(UiText::caption(ui_format!(&quot;{name}, {} chars of password&quot;, password.len())));
+        right.ui_add(UiText::caption(ui_format!(&quot;Speed {speed:.2}, lives {lives}, volume {volume:.2}&quot;)));
+        right.ui_add(UiText::caption(ui_format!(&quot;Range {low:.0} to {high:.0}, level {level}&quot;)));
+        right.ui_add(UiText::caption(ui_format!(&quot;Date {date}, jump with {}&quot;, jump.name())));
+        right.ui_add(UiText::caption(ui_format!(&quot;View {view:?}, {stars} stars&quot;)));
+        right.ui_add(UiText::caption(&quot;Height:&quot;));
+        height = right.ui_add(UiSlider::new(height, 0., 1.).with_vertical(true).with_size(UiVec::new(UiFloat::monitor_min(0.04), UiFloat::monitor_min(0.2)))).value.value;
+        right.ui_progress_bar(height);
+        let swatch = right.ui_add(UiColorButton::new(color).with_size(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)))).value;
+        color = swatch;
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum View {
+    List,
+    Grid,
+    Map,
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: inputs&quot;.to_string());
+    let (mut name, mut password, mut search) = (&quot;Ada&quot;.to_string(), &quot;secret&quot;.to_string(), String::new());
+    let mut notes = &quot;Several lines.\nThe text scrolls\nto keep the cursor in view.&quot;.to_string();
+    let mut code = &quot;fn main() {\n    // A comment.\n    let answer = 42;\n    println!(\&quot;{answer}\&quot;);\n}&quot;.to_string();
+    let (mut volume, mut low, mut high, mut level, mut height) = (0.7, 20., 80., 3., 0.4);
+    let mut speed = 1.5;
+    let mut lives = 3.;
+    let mut quality = 1;
+    let mut color = Color::rgba(0.2, 0.55, 0.9, 1.);
+    let mut date = Date::new(2026, 12, 25).unwrap_or_default();
+    let mut jump = UiInputButton::Key(KeyCode::Space);
+    let mut stars = 3;
+    let (mut bold, mut italic) = (true, false);
+    let mut view = View::List;
+    let mut tags = [true, false, true, false];
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let column = UiVec::new(UiFloat::monitor_min(0.5), UiFloat::ZERO);
+
+        // The texts.
+        {
+            let mut left = columns.ui_panel(column, UiSeparatorAxis::Y);
+            left.ui_title(&quot;Texts&quot;);
+            left.ui_property(&quot;Name&quot;).ui_text_input(&amp;mut name);
+            {
+                let mut row = left.ui_property(&quot;Password&quot;);
+                row.ui_set_next_size(UiVec::ZERO);
+                UiTextInput::password().show(&amp;mut *row, &amp;mut password);
+            }
+            if UiTextInput::search().with_placeholder(&quot;Search a fruit&quot;).show(&amp;mut *left, &amp;mut search).value.changed {
+                left.ui_toast(ui_format!(&quot;Search: {search}&quot;));
+            }
+            let fruits = [&quot;Apple&quot;, &quot;Banana&quot;, &quot;Cherry&quot;, &quot;Grape&quot;, &quot;Lemon&quot;, &quot;Mango&quot;, &quot;Orange&quot;, &quot;Peach&quot;];
+            let found = fruits.iter().filter(|fruit| str::contains(&amp;fruit.to_lowercase(), search.to_lowercase().as_str())).count();
+            left.ui_add(UiText::caption(ui_format!(&quot;{found} fruits match&quot;)));
+            UiTextInput::multiline(3).with_placeholder(&quot;Notes&quot;).show(&amp;mut *left, &amp;mut notes);
+            UiTextInput::code(5).show(&amp;mut *left, &amp;mut code);
+            left.ui_add(UiText::caption(&quot;A keyboard on the screen: it types in the text focused last.&quot;));
+            left.ui_add(UiVirtualKeyboard::new());
+        }
+
+        // The numbers and the choices.
+        {
+            let mut middle = columns.ui_panel(column, UiSeparatorAxis::Y);
+            middle.ui_title(&quot;Numbers&quot;);
+            middle.ui_property(&quot;Speed&quot;).ui_number(&amp;mut speed, 0., 10.);
+            {
+                let mut row = middle.ui_property(&quot;Lives (spin box)&quot;);
+                let output = UiNumberInput::new(lives).with_range(0., 9.).with_continuity(Continuity::Discrete).with_buttons().show(&amp;mut *row);
+                lives = output.value.value;
+            }
+            middle.ui_property(&quot;Volume&quot;).ui_slider(&amp;mut volume, 0., 1.);
+            middle.ui_property(&quot;Range&quot;).ui_range_slider(&amp;mut low, &amp;mut high, 0., 100.);
+            {
+                let mut row = middle.ui_property(&quot;Level&quot;);
+                level = row.ui_add(UiSlider::new(level, 1., 10.).with_continuity(Continuity::Discrete).with_value_shown(0)).value.value;
+            }
+            middle.ui_property(&quot;Quality&quot;).ui_combo_box(&amp;mut quality, &amp;[&quot;Low&quot;, &quot;Medium&quot;, &quot;High&quot;, &quot;Ultra&quot;]);
+            middle.ui_property(&quot;Color&quot;).ui_color(&amp;mut color);
+            middle.ui_property(&quot;Date&quot;).ui_date(&amp;mut date);
+            {
+                let mut row = middle.ui_property(&quot;Jump&quot;);
+                if let Some(button) = row.ui_add(UiKeyBinding::new(jump.clone())).value {
+                    jump = button;
+                }
+            }
+            middle.ui_property(&quot;Rating&quot;).ui_rating(&amp;mut stars, 5);
+            middle.ui_separator();
+            middle.ui_title(&quot;Toggles&quot;);
+            {
+                let mut row = middle.ui_container(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.045)), UiSeparatorAxis::X);
+                bold = row.ui_add(UiCheckbox::new(bold).with_text(&quot;Bold&quot;).with_look(UiToggleLook::Button)).value.checked;
+                italic = row.ui_add(UiCheckbox::new(italic).with_text(&quot;Italic&quot;).with_look(UiToggleLook::Button)).value.checked;
+            }
+            middle.ui_add(UiText::caption(&quot;A segmented control: radios drawn as buttons&quot;));
+            middle.ui_radios(&amp;mut view, &amp;[(View::List, &quot;List&quot;), (View::Grid, &quot;Grid&quot;), (View::Map, &quot;Map&quot;)], UiToggleLook::Button);
+            middle.ui_add(UiText::caption(&quot;Chips&quot;));
+            let mut chips = middle.ui_flow(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.1)), UiFlow::WRAP);
+            for (tag, name) in tags.iter_mut().zip([&quot;Rust&quot;, &quot;Games&quot;, &quot;Ui&quot;, &quot;Web&quot;]) {
+                chips.ui_id(name);
+                *tag = chips.ui_add(UiCheckbox::new(*tag).with_text(name).with_look(UiToggleLook::Chip)).value.checked;
+            }
+        }
+
+        // A vertical slider, and what was chosen.
+        let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        right.ui_title(&quot;Values&quot;);
+        right.ui_add(UiText::caption(ui_format!(&quot;{name}, {} chars of password&quot;, password.len())));
+        right.ui_add(UiText::caption(ui_format!(&quot;Speed {speed:.2}, lives {lives}, volume {volume:.2}&quot;)));
+        right.ui_add(UiText::caption(ui_format!(&quot;Range {low:.0} to {high:.0}, level {level}&quot;)));
+        right.ui_add(UiText::caption(ui_format!(&quot;Date {date}, jump with {}&quot;, jump.name())));
+        right.ui_add(UiText::caption(ui_format!(&quot;View {view:?}, {stars} stars&quot;)));
+        right.ui_add(UiText::caption(&quot;Height:&quot;));
+        height = right.ui_add(UiSlider::new(height, 0., 1.).with_vertical(true).with_size(UiVec::new(UiFloat::monitor_min(0.04), UiFloat::monitor_min(0.2)))).value.value;
+        right.ui_progress_bar(height);
+        let swatch = right.ui_add(UiColorButton::new(color).with_size(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)))).value;
+        color = swatch;
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="inputs" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=52ee2826"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=52ee2826"></script>
+</body>
+</html>

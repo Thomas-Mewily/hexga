@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Vec: [20, 10]\nArc<Mutex<Vec<_>>>: [20, 10]\nWrite-back guards: [20, 10]",
+  "seconds": 0.0549805,
+  "no_thumbnail": false
+}

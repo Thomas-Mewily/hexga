@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "--- en-US\nHello Ada, you have 1,234,567 golds!\nBob sells Excalibur to Ada\nWrite {name} to show your name: Ada\n\n--- fr-FR\nBonjour Ada, tu as 1 234 567 pièces d'or !\nAda achète Excalibur à Bob\nÉcris {name} pour afficher ton nom : Ada\n\n--- de-DE\nHallo Ada, du hast 1.234.567 Goldstücke!\nBob verkauft Ada Excalibur\nSchreibe {name}, um deinen Namen zu zeigen: Ada\n\nHello Ada, you have {gold} golds!\n\nHello Ada, you have 3 golds! (en)\nBonjour Ada, tu as 3 pièces d'or ! (fr)\nHallo Ada, du hast 3 Goldstücke! (de)",
+  "seconds": 0.180805,
+  "no_thumbnail": false
+}

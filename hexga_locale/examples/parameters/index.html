@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>parameters · hexga_locale · Hexga</title>
+<meta name="description" content="Texts with named parameters: Hello {name}, you have {gold} golds!. Each language puts them where it wants.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="parameters · hexga_locale · Hexga">
+<meta property="og:description" content="Texts with named parameters: Hello {name}, you have {gold} golds!. Each language puts them where it wants.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_locale/examples/parameters/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_locale/examples/parameters/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_locale/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=62b5c2c8">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_locale</a><span>/</span><select id="example-select" aria-label="Example"><option value="custom_locale">custom_locale</option><option value="dates_and_numbers">dates_and_numbers</option><option value="hot_reload">hot_reload</option><option value="language_menu">language_menu</option><option value="many_languages">many_languages</option><option value="parameters" selected>parameters</option><option value="settings">settings</option><option value="translated_ui">translated_ui</option><option value="translations">translations</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions"><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_locale/examples/parameters.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="many_languages" aria-label="Go to the previous example: many_languages"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: many_languages</span></button><button class="button reveal nav-example" id="next-example" data-example="settings" aria-label="Go to the next example: settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: settings</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>Texts with named parameters: <code>Hello {name}, you have {gold} golds!</code>. Each language puts them where it wants.</p>
+<ul>
+<li><code>\{</code> and <code>\}</code> write the braces themselves, and <code>\\</code> a <code>\</code>.</li>
+<li>In a file, <code>\</code> is already special between <code>"</code>: <code>"\\{"</code>, or <code>r"\{"</code> in RON.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_locale --example parameters</code></p>
+</div><div class="command"><code>cargo run -p hexga_locale --example parameters</code><button class="button small" data-copy="cargo run -p hexga_locale --example parameters">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_locale/examples/parameters.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! Texts with named parameters: `Hello {name}, you have {gold} golds!`. Each language puts them where it wants.
+//!
+//! - `\{` and `\}` write the braces themselves, and `\\` a `\`.
+//! - In a file, `\` is already special between `&quot;`: `&quot;\\{&quot;`, or `r&quot;\{&quot;` in RON.
+//!
+//! Run with `cargo run -p hexga_locale --example parameters`
+use hexga_io::prelude::*;
+use hexga_locale::prelude::*;
+
+fn main() -&gt; IoResult {
+    let files = [
+        (&quot;_tmp/locale/parameters/en.ron&quot;, r#&quot;{
+            &quot;hello&quot;: &quot;Hello {name}, you have {gold} golds!&quot;,
+            &quot;trade&quot;: &quot;{seller} sells {item} to {buyer}&quot;,
+            &quot;help&quot;: r&quot;Write \{name\} to show your name: {name}&quot;,
+        }&quot;#),
+        (&quot;_tmp/locale/parameters/fr.ron&quot;, r#&quot;{
+            &quot;hello&quot;: &quot;Bonjour {name}, tu as {gold} pièces d&#39;or !&quot;,
+            &quot;trade&quot;: &quot;{buyer} achète {item} à {seller}&quot;,
+            &quot;help&quot;: r&quot;Écris \{name\} pour afficher ton nom : {name}&quot;,
+        }&quot;#),
+        // Without `r&quot;...&quot;`: the `\` is written twice.
+        (&quot;_tmp/locale/parameters/de.json&quot;, r#&quot;{
+            &quot;hello&quot;: &quot;Hallo {name}, du hast {gold} Goldstücke!&quot;,
+            &quot;trade&quot;: &quot;{seller} verkauft {buyer} {item}&quot;,
+            &quot;help&quot;: &quot;Schreibe \\{name\\}, um deinen Namen zu zeigen: {name}&quot;
+        }&quot;#),
+    ];
+    for (path, content) in files {
+        Fs.write_bytes_at(path, content.as_bytes())?;
+    }
+    Locale.set_sources([&quot;_tmp/locale/parameters&quot;]);
+
+    let (name, gold) = (&quot;Ada&quot;, 1234567);
+    for locale in [&quot;en-US&quot;, &quot;fr-FR&quot;, &quot;de-DE&quot;] {
+        Locale.set_locales(locale);
+        println!(&quot;--- {locale}&quot;);
+        // Any value that can be displayed. Written as it is: the locale formats the numbers and the dates.
+        let gold = Locale.format().number(gold);
+        println!(&quot;{}&quot;, Locale.translate_with(&quot;hello&quot;, &amp;[(&quot;name&quot;, &amp;name), (&quot;gold&quot;, &amp;gold)]));
+        // By name: their order doesn&#39;t matter.
+        println!(&quot;{}&quot;, Locale.translate_with(&quot;trade&quot;, &amp;[(&quot;buyer&quot;, &amp;name), (&quot;seller&quot;, &amp;&quot;Bob&quot;), (&quot;item&quot;, &amp;&quot;Excalibur&quot;)]));
+        // `\{name\}` is not a parameter.
+        println!(&quot;{}\n&quot;, Locale.translate_with(&quot;help&quot;, &amp;[(&quot;name&quot;, &amp;name)]));
+    }
+
+    // A parameter without a value stays visible: it is easy to find what is missing.
+    Locale.set_locales(&quot;en-US&quot;);
+    println!(&quot;{}\n&quot;, Locale.translate_with(&quot;hello&quot;, &amp;[(&quot;name&quot;, &amp;name)]));
+
+    // In many languages at once.
+    Locale.set_locales([&quot;en-US&quot;, &quot;fr-FR&quot;, &quot;de-DE&quot;]);
+    for text in Locale.translations_with(&quot;hello&quot;, &amp;[(&quot;name&quot;, &amp;name), (&quot;gold&quot;, &amp;3)]) {
+        println!(&quot;{text}&quot;);
+    }
+    Ok(())
+}
+</template><pre class="source"><code class="language-rust">use hexga_io::prelude::*;
+use hexga_locale::prelude::*;
+
+fn main() -&gt; IoResult {
+    let files = [
+        (&quot;_tmp/locale/parameters/en.ron&quot;, r#&quot;{
+            &quot;hello&quot;: &quot;Hello {name}, you have {gold} golds!&quot;,
+            &quot;trade&quot;: &quot;{seller} sells {item} to {buyer}&quot;,
+            &quot;help&quot;: r&quot;Write \{name\} to show your name: {name}&quot;,
+        }&quot;#),
+        (&quot;_tmp/locale/parameters/fr.ron&quot;, r#&quot;{
+            &quot;hello&quot;: &quot;Bonjour {name}, tu as {gold} pièces d&#39;or !&quot;,
+            &quot;trade&quot;: &quot;{buyer} achète {item} à {seller}&quot;,
+            &quot;help&quot;: r&quot;Écris \{name\} pour afficher ton nom : {name}&quot;,
+        }&quot;#),
+        // Without `r&quot;...&quot;`: the `\` is written twice.
+        (&quot;_tmp/locale/parameters/de.json&quot;, r#&quot;{
+            &quot;hello&quot;: &quot;Hallo {name}, du hast {gold} Goldstücke!&quot;,
+            &quot;trade&quot;: &quot;{seller} verkauft {buyer} {item}&quot;,
+            &quot;help&quot;: &quot;Schreibe \\{name\\}, um deinen Namen zu zeigen: {name}&quot;
+        }&quot;#),
+    ];
+    for (path, content) in files {
+        Fs.write_bytes_at(path, content.as_bytes())?;
+    }
+    Locale.set_sources([&quot;_tmp/locale/parameters&quot;]);
+
+    let (name, gold) = (&quot;Ada&quot;, 1234567);
+    for locale in [&quot;en-US&quot;, &quot;fr-FR&quot;, &quot;de-DE&quot;] {
+        Locale.set_locales(locale);
+        println!(&quot;--- {locale}&quot;);
+        // Any value that can be displayed. Written as it is: the locale formats the numbers and the dates.
+        let gold = Locale.format().number(gold);
+        println!(&quot;{}&quot;, Locale.translate_with(&quot;hello&quot;, &amp;[(&quot;name&quot;, &amp;name), (&quot;gold&quot;, &amp;gold)]));
+        // By name: their order doesn&#39;t matter.
+        println!(&quot;{}&quot;, Locale.translate_with(&quot;trade&quot;, &amp;[(&quot;buyer&quot;, &amp;name), (&quot;seller&quot;, &amp;&quot;Bob&quot;), (&quot;item&quot;, &amp;&quot;Excalibur&quot;)]));
+        // `\{name\}` is not a parameter.
+        println!(&quot;{}\n&quot;, Locale.translate_with(&quot;help&quot;, &amp;[(&quot;name&quot;, &amp;name)]));
+    }
+
+    // A parameter without a value stays visible: it is easy to find what is missing.
+    Locale.set_locales(&quot;en-US&quot;);
+    println!(&quot;{}\n&quot;, Locale.translate_with(&quot;hello&quot;, &amp;[(&quot;name&quot;, &amp;name)]));
+
+    // In many languages at once.
+    Locale.set_locales([&quot;en-US&quot;, &quot;fr-FR&quot;, &quot;de-DE&quot;]);
+    for text in Locale.translations_with(&quot;hello&quot;, &amp;[(&quot;name&quot;, &amp;name), (&quot;gold&quot;, &amp;3)]) {
+        println!(&quot;{text}&quot;);
+    }
+    Ok(())
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="console"><div class="console-head"><span>Console output</span><span>Finished in 0.2s</span></div><pre>--- en-US
+Hello Ada, you have 1,234,567 golds!
+Bob sells Excalibur to Ada
+Write {name} to show your name: Ada
+
+--- fr-FR
+Bonjour Ada, tu as 1 234 567 pièces d&#39;or !
+Ada achète Excalibur à Bob
+Écris {name} pour afficher ton nom : Ada
+
+--- de-DE
+Hallo Ada, du hast 1.234.567 Goldstücke!
+Bob verkauft Ada Excalibur
+Schreibe {name}, um deinen Namen zu zeigen: Ada
+
+Hello Ada, you have {gold} golds!
+
+Hello Ada, you have 3 golds! (en)
+Bonjour Ada, tu as 3 pièces d&#39;or ! (fr)
+Hallo Ada, du hast 3 Goldstücke! (de)</pre></div></section></main>
+<script src="../../../search-index.js?v=62b5c2c8"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=62b5c2c8"></script>
+</body>
+</html>

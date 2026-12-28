@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Permissions: 00000101\nEnabled permissions: [Read, Execute]",
+  "seconds": 0.146095,
+  "no_thumbnail": false
+}

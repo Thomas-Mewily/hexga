@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>game_ui · hexga_ui · Hexga</title>
+<meta name="description" content="The ui of a game with hexga_ui: an arena where a click shows a floating damage, a stick on the screen that moves the player, a health bar, abilities with a cooldown over their icon (a stack), a prompt that follows the device used last, a dialogue revealed char by char with choices, and a radial menu.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="game_ui · hexga_ui · Hexga">
+<meta property="og:description" content="The ui of a game with hexga_ui: an arena where a click shows a floating damage, a stick on the screen that moves the player, a health bar, abilities with a cooldown over their icon (a stack), a prompt that follows the device used last, a dialogue revealed char by char with choices, and a radial menu.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/game_ui/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/game_ui/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/game_ui/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/game_ui/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=52ee2826">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="containers">containers</option><option value="display">display</option><option value="file_explorer">file_explorer</option><option value="game_ui" selected>game_ui</option><option value="glass_theme">glass_theme</option><option value="inputs">inputs</option><option value="manual_events">manual_events</option><option value="markdown">markdown</option><option value="popups">popups</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="style_editor">style_editor</option><option value="tools">tools</option><option value="widgets">widgets</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/game_ui.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="file_explorer" aria-label="Go to the previous example: file_explorer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: file_explorer</span></button><button class="button reveal nav-example" id="next-example" data-example="glass_theme" aria-label="Go to the next example: glass_theme"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: glass_theme</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>The ui of a game with <code>hexga_ui</code>: an arena where a click shows a floating damage, a stick on the screen that moves the
+player, a health bar, abilities with a cooldown over their icon (a stack), a prompt that follows the device used last, a
+dialogue revealed char by char with choices, and a radial menu.</p>
+<ul>
+<li>Drag the stick on the screen to move the player (a touch screen works too).</li>
+<li>Click the arena to hit it, click an ability to use it.</li>
+<li>Click the dialogue (or press <code>Enter</code>) to show the whole line, then to go on.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_ui --example game_ui</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example game_ui</code><button class="button small" data-copy="cargo run -p hexga_ui --example game_ui">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/game_ui.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! The ui of a game with `hexga_ui`: an arena where a click shows a floating damage, a stick on the screen that moves the
+//! player, a health bar, abilities with a cooldown over their icon (a stack), a prompt that follows the device used last, a
+//! dialogue revealed char by char with choices, and a radial menu.
+//!
+//! - Drag the stick on the screen to move the player (a touch screen works too).
+//! - Click the arena to hit it, click an ability to use it.
+//! - Click the dialogue (or press `Enter`) to show the whole line, then to go on.
+//!
+//! Run with `cargo run -p hexga_ui --example game_ui`
+use hexga_engine::prelude::*;
+
+/// Who speaks, and the line.
+const LINES: &amp;[(&amp;str, &amp;str)] = &amp;[
+    (&quot;Guard&quot;, &quot;Halt! Who goes there?&quot;),
+    (&quot;You&quot;, &quot;A traveler, looking for the old tower in the north.&quot;),
+    (&quot;Guard&quot;, &quot;The tower? Nobody came back from it. Do you still want to go?&quot;),
+];
+
+struct Ability {
+    name: &amp;&#39;static str,
+    key: KeyCode,
+    color: Color,
+    /// In seconds.
+    cooldown: float,
+    used: float,
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: game ui&quot;.to_string());
+    let m = UiFloat::monitor_min;
+    // From 0 to 1 in the arena, `y` going up.
+    let mut player = vec2(0.5, 0.5);
+    let mut health: float = 0.8;
+    // Where, what, and when.
+    let mut floating: Vec&lt;(Vec2, String, float)&gt; = Vec::new();
+    let mut abilities = [
+        Ability { name: &quot;Fire&quot;, key: KeyCode::Q, color: Color::rgba(0.85, 0.35, 0.2, 1.), cooldown: 2., used: -10. },
+        Ability { name: &quot;Ice&quot;, key: KeyCode::W, color: Color::rgba(0.3, 0.6, 0.9, 1.), cooldown: 4., used: -10. },
+        Ability { name: &quot;Heal&quot;, key: KeyCode::E, color: Color::rgba(0.35, 0.75, 0.4, 1.), cooldown: 6., used: -10. },
+    ];
+    let mut line = 0;
+    let mut pointed = None;
+    let mut first = true;
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        let (time, dt) = (ui.ui_time(), ui.ui_dt());
+        if first {
+            // In its cooldown at the start, to show it.
+            abilities[1].used = time;
+            first = false;
+        }
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let column = UiVec::new(m(0.6), UiFloat::ZERO);
+
+        // The arena, the health, the abilities.
+        {
+            let mut left = columns.ui_panel(column, UiSeparatorAxis::Y);
+            left.ui_title(&quot;Arena&quot;);
+            let arena = left.ui_alloc(UiVec::new(UiFloat::ZERO, m(0.5)));
+            let interaction = left.ui_interact(&amp;arena, UiSense::BLOCK);
+            let y_up = left.ui_y_up();
+            let to_world = |p: Vec2| vec2(arena.rect.pos.x + arena.rect.size.x * p.x, if y_up { arena.rect.pos.y + arena.rect.size.y * p.y } else { arena.rect.pos.y + arena.rect.size.y * (1. - p.y) });
+            let at = to_world(player);
+            if interaction.clicked
+                &amp;&amp; let Some(cursor) = left.ui_input().cursor
+            {
+                let damage = 10 + (time * 37.) as i32 % 20;
+                floating.push((left.ui_pixel_to_world(cursor), format!(&quot;-{damage}&quot;), time));
+            }
+            {
+                let mut clip = left.ui_clip(arena.clip);
+                clip.ui_fill(&amp;arena.rect, Color::rgba(0.08, 0.11, 0.09, 1.));
+                let radius = arena.rect.size.y * 0.04;
+                clip.ui_paint(|_, painter, style| {
+                    painter.paint_ellipse(at, Vec2::splat(radius), style.color.accent);
+                    painter.paint_outline(arena.rect, painter.paint_world(style.line), style.color.text_dim);
+                });
+                // Above the player.
+                let bar = Rect2::new(vec2(at.x - radius * 1.5, if y_up { at.y + radius * 1.4 } else { at.y - radius * 1.8 }), vec2(radius * 3., radius * 0.4));
+                clip.ui_fill(&amp;bar, Color::rgba(0.2, 0.05, 0.05, 1.));
+                clip.ui_fill(&amp;Rect2::new(bar.pos, vec2(bar.size.x * health, bar.size.y)), Color::rgba(0.85, 0.2, 0.2, 1.));
+                floating.retain(|(_, _, since)| time - since &lt; 1.2);
+                for (pos, text, since) in &amp;floating {
+                    clip.ui_floating_text(*pos, text.as_str(), time - since, 1.2);
+                }
+            }
+            {
+                let mut row = left.ui_property(&quot;Health&quot;);
+                row.ui_add(UiProgressBar::from_range(health * 100., 0., 100.));
+            }
+            health = (health + dt * 0.02).min(1.);
+
+            left.ui_add(UiText::caption(&quot;Abilities: click one, then wait for its cooldown&quot;));
+            let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, m(0.11)), UiSeparatorAxis::X);
+            for ability in &amp;mut abilities {
+                let mut slot = row.ui_flow(UiVec::new(m(0.11), UiFloat::ZERO), UiFlow::Stack);
+                let icon = slot.ui_alloc(UiVec::ZERO);
+                let ready = time - ability.used &gt;= ability.cooldown;
+                if slot.ui_interact(&amp;icon, UiSense::CLICK).clicked &amp;&amp; ready {
+                    ability.used = time;
+                    if ability.name == &quot;Heal&quot; {
+                        health = (health + 0.3).min(1.);
+                        floating.push((at, &quot;+30&quot;.to_string(), time));
+                    } else {
+                        floating.push((at, ability.name.to_string(), time));
+                    }
+                }
+                slot.ui_fill(&amp;icon.rect, ability.color);
+                slot.ui_align(UiAlign::CENTER).ui_add(UiText::new(ability.name));
+                if !ready {
+                    slot.ui_add(UiProgressBar::new((time - ability.used) / ability.cooldown).with_shape(UiProgressShape::Pie).with_shade(true));
+                }
+                slot.ui_align(UiAlign::TOP_LEFT).ui_add(UiInputIcon::new(ability.key));
+            }
+        }
+
+        // A dialogue, a radial menu, a stick.
+        let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        right.ui_title(&quot;Dialogue&quot;);
+        let (speaker, text) = LINES[line];
+        let last = line + 1 == LINES.len();
+        let choices: &amp;[&amp;str] = if last { &amp;[&quot;Yes, I go&quot;, &quot;No, I stay&quot;] } else { &amp;[] };
+        right.ui_id(line);
+        let dialogue = right.ui_add(UiDialogueBox::new(text).with_speaker(speaker).with_choices(choices).with_speed(30.)).value;
+        if dialogue.next {
+            line += 1;
+        }
+        if let Some(choice) = dialogue.choice {
+            right.ui_toast(ui_format!(&quot;You chose: {}&quot;, choices[choice]));
+            line = 0;
+        }
+        {
+            let device = right.ui_device();
+            right.ui_add(UiInputIcon::prompt(device, KeyCode::Enter, GamepadButton::South).with_text(&quot;Go on&quot;));
+        }
+        let mut row = right.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        {
+            let mut menu = row.ui_container(UiVec::new(m(0.38), UiFloat::ZERO), UiSeparatorAxis::Y);
+            menu.ui_title(&quot;Radial menu&quot;);
+            let radial = menu.ui_add(UiRadialMenu::new(&amp;[&quot;Heal&quot;, &quot;Attack&quot;, &quot;Defend&quot;, &quot;Flee&quot;, &quot;Item&quot;, &quot;Magic&quot;]).with_size(UiVec::new(m(0.3), m(0.3)))).value;
+            pointed = radial.hot.or(pointed);
+            if let Some(chosen) = radial.chosen {
+                menu.ui_toast(ui_format!(&quot;Action {chosen}&quot;));
+            }
+            menu.ui_add(UiText::caption(ui_format!(&quot;Pointed at: {pointed:?}&quot;)));
+        }
+        let mut stick = row.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+        stick.ui_title(&quot;Stick&quot;);
+        let direction = stick.ui_add(UiVirtualJoystick::new().with_size(UiVec::new(m(0.22), m(0.22)))).value;
+        player = (player + direction * dt * 0.5).clamp(Vec2::ZERO, Vec2::ONE);
+        stick.ui_add(UiText::caption(ui_format!(&quot;{:.2}, {:.2}&quot;, direction.x, direction.y)));
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+
+/// Who speaks, and the line.
+const LINES: &amp;[(&amp;str, &amp;str)] = &amp;[
+    (&quot;Guard&quot;, &quot;Halt! Who goes there?&quot;),
+    (&quot;You&quot;, &quot;A traveler, looking for the old tower in the north.&quot;),
+    (&quot;Guard&quot;, &quot;The tower? Nobody came back from it. Do you still want to go?&quot;),
+];
+
+struct Ability {
+    name: &amp;&#39;static str,
+    key: KeyCode,
+    color: Color,
+    /// In seconds.
+    cooldown: float,
+    used: float,
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: game ui&quot;.to_string());
+    let m = UiFloat::monitor_min;
+    // From 0 to 1 in the arena, `y` going up.
+    let mut player = vec2(0.5, 0.5);
+    let mut health: float = 0.8;
+    // Where, what, and when.
+    let mut floating: Vec&lt;(Vec2, String, float)&gt; = Vec::new();
+    let mut abilities = [
+        Ability { name: &quot;Fire&quot;, key: KeyCode::Q, color: Color::rgba(0.85, 0.35, 0.2, 1.), cooldown: 2., used: -10. },
+        Ability { name: &quot;Ice&quot;, key: KeyCode::W, color: Color::rgba(0.3, 0.6, 0.9, 1.), cooldown: 4., used: -10. },
+        Ability { name: &quot;Heal&quot;, key: KeyCode::E, color: Color::rgba(0.35, 0.75, 0.4, 1.), cooldown: 6., used: -10. },
+    ];
+    let mut line = 0;
+    let mut pointed = None;
+    let mut first = true;
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        let (time, dt) = (ui.ui_time(), ui.ui_dt());
+        if first {
+            // In its cooldown at the start, to show it.
+            abilities[1].used = time;
+            first = false;
+        }
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        let column = UiVec::new(m(0.6), UiFloat::ZERO);
+
+        // The arena, the health, the abilities.
+        {
+            let mut left = columns.ui_panel(column, UiSeparatorAxis::Y);
+            left.ui_title(&quot;Arena&quot;);
+            let arena = left.ui_alloc(UiVec::new(UiFloat::ZERO, m(0.5)));
+            let interaction = left.ui_interact(&amp;arena, UiSense::BLOCK);
+            let y_up = left.ui_y_up();
+            let to_world = |p: Vec2| vec2(arena.rect.pos.x + arena.rect.size.x * p.x, if y_up { arena.rect.pos.y + arena.rect.size.y * p.y } else { arena.rect.pos.y + arena.rect.size.y * (1. - p.y) });
+            let at = to_world(player);
+            if interaction.clicked
+                &amp;&amp; let Some(cursor) = left.ui_input().cursor
+            {
+                let damage = 10 + (time * 37.) as i32 % 20;
+                floating.push((left.ui_pixel_to_world(cursor), format!(&quot;-{damage}&quot;), time));
+            }
+            {
+                let mut clip = left.ui_clip(arena.clip);
+                clip.ui_fill(&amp;arena.rect, Color::rgba(0.08, 0.11, 0.09, 1.));
+                let radius = arena.rect.size.y * 0.04;
+                clip.ui_paint(|_, painter, style| {
+                    painter.paint_ellipse(at, Vec2::splat(radius), style.color.accent);
+                    painter.paint_outline(arena.rect, painter.paint_world(style.line), style.color.text_dim);
+                });
+                // Above the player.
+                let bar = Rect2::new(vec2(at.x - radius * 1.5, if y_up { at.y + radius * 1.4 } else { at.y - radius * 1.8 }), vec2(radius * 3., radius * 0.4));
+                clip.ui_fill(&amp;bar, Color::rgba(0.2, 0.05, 0.05, 1.));
+                clip.ui_fill(&amp;Rect2::new(bar.pos, vec2(bar.size.x * health, bar.size.y)), Color::rgba(0.85, 0.2, 0.2, 1.));
+                floating.retain(|(_, _, since)| time - since &lt; 1.2);
+                for (pos, text, since) in &amp;floating {
+                    clip.ui_floating_text(*pos, text.as_str(), time - since, 1.2);
+                }
+            }
+            {
+                let mut row = left.ui_property(&quot;Health&quot;);
+                row.ui_add(UiProgressBar::from_range(health * 100., 0., 100.));
+            }
+            health = (health + dt * 0.02).min(1.);
+
+            left.ui_add(UiText::caption(&quot;Abilities: click one, then wait for its cooldown&quot;));
+            let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, m(0.11)), UiSeparatorAxis::X);
+            for ability in &amp;mut abilities {
+                let mut slot = row.ui_flow(UiVec::new(m(0.11), UiFloat::ZERO), UiFlow::Stack);
+                let icon = slot.ui_alloc(UiVec::ZERO);
+                let ready = time - ability.used &gt;= ability.cooldown;
+                if slot.ui_interact(&amp;icon, UiSense::CLICK).clicked &amp;&amp; ready {
+                    ability.used = time;
+                    if ability.name == &quot;Heal&quot; {
+                        health = (health + 0.3).min(1.);
+                        floating.push((at, &quot;+30&quot;.to_string(), time));
+                    } else {
+                        floating.push((at, ability.name.to_string(), time));
+                    }
+                }
+                slot.ui_fill(&amp;icon.rect, ability.color);
+                slot.ui_align(UiAlign::CENTER).ui_add(UiText::new(ability.name));
+                if !ready {
+                    slot.ui_add(UiProgressBar::new((time - ability.used) / ability.cooldown).with_shape(UiProgressShape::Pie).with_shade(true));
+                }
+                slot.ui_align(UiAlign::TOP_LEFT).ui_add(UiInputIcon::new(ability.key));
+            }
+        }
+
+        // A dialogue, a radial menu, a stick.
+        let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        right.ui_title(&quot;Dialogue&quot;);
+        let (speaker, text) = LINES[line];
+        let last = line + 1 == LINES.len();
+        let choices: &amp;[&amp;str] = if last { &amp;[&quot;Yes, I go&quot;, &quot;No, I stay&quot;] } else { &amp;[] };
+        right.ui_id(line);
+        let dialogue = right.ui_add(UiDialogueBox::new(text).with_speaker(speaker).with_choices(choices).with_speed(30.)).value;
+        if dialogue.next {
+            line += 1;
+        }
+        if let Some(choice) = dialogue.choice {
+            right.ui_toast(ui_format!(&quot;You chose: {}&quot;, choices[choice]));
+            line = 0;
+        }
+        {
+            let device = right.ui_device();
+            right.ui_add(UiInputIcon::prompt(device, KeyCode::Enter, GamepadButton::South).with_text(&quot;Go on&quot;));
+        }
+        let mut row = right.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+        {
+            let mut menu = row.ui_container(UiVec::new(m(0.38), UiFloat::ZERO), UiSeparatorAxis::Y);
+            menu.ui_title(&quot;Radial menu&quot;);
+            let radial = menu.ui_add(UiRadialMenu::new(&amp;[&quot;Heal&quot;, &quot;Attack&quot;, &quot;Defend&quot;, &quot;Flee&quot;, &quot;Item&quot;, &quot;Magic&quot;]).with_size(UiVec::new(m(0.3), m(0.3)))).value;
+            pointed = radial.hot.or(pointed);
+            if let Some(chosen) = radial.chosen {
+                menu.ui_toast(ui_format!(&quot;Action {chosen}&quot;));
+            }
+            menu.ui_add(UiText::caption(ui_format!(&quot;Pointed at: {pointed:?}&quot;)));
+        }
+        let mut stick = row.ui_container(UiVec::ZERO, UiSeparatorAxis::Y);
+        stick.ui_title(&quot;Stick&quot;);
+        let direction = stick.ui_add(UiVirtualJoystick::new().with_size(UiVec::new(m(0.22), m(0.22)))).value;
+        player = (player + direction * dt * 0.5).clamp(Vec2::ZERO, Vec2::ONE);
+        stick.ui_add(UiText::caption(ui_format!(&quot;{:.2}, {:.2}&quot;, direction.x, direction.y)));
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="game_ui" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=52ee2826"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=52ee2826"></script>
+</body>
+</html>

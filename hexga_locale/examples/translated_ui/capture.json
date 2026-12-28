@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[0.000s] Started at 2026-12-28 19:05:12 UTC+01:00\n[3.118s] gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\n[5.529s] can't read the translations of D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\experimental\\hexga_locale/asset/translated_ui\\en.ron: EncodeErrorMarkup { extension: \"ron\", reason: \"12:29-13:1: Expected colon\" } at \"D:\\\\Me\\\\Dev\\\\Progra\\\\Rust\\\\Hexga\\\\Hexga\\\\experimental\\\\hexga_locale/asset/translated_ui\\\\en.ron\"\n[6.559s] screenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_locale\\examples\\translated_ui\\cover.png",
+  "seconds": 7.8191690000000005,
+  "no_thumbnail": false
+}

@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[0.000s] Started at 2026-12-28 19:04:51 UTC+01:00\n[3.704s] gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\n[8.848s] can't take the screenshot D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_spatial\\examples\\visual_int_float\\cover.png: \"the frame was not presented\"",
+  "seconds": 11.6501844,
+  "no_thumbnail": false
+}

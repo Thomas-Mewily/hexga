@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "The language of the system: fr-FR\n\n--- One text: in French, else in Japanese, else in English\nsword    Épée\nshield   Bouclier\npotion   ポーション\nmap      Map\n\n--- All of them, LocaleDisplay { label: Never, new_line: false }\nsword    Épée, 剣\nshield   Bouclier, 盾\npotion   ポーション\nmap      TODO\n\n--- All of them, LocaleDisplay { label: Language, new_line: false }\nsword    Épée (fr), 剣 (ja)\nshield   Bouclier (fr), 盾 (ja)\npotion   ポーション (ja)\nmap      TODO\n\n--- All of them, LocaleDisplay { label: Always, new_line: false }\nsword    Épée (fr-FR), 剣 (ja)\nshield   Bouclier (fr-FR), 盾 (ja)\npotion   ポーション (ja)\nmap      TODO\n\n--- All of them, LocaleDisplay { label: Language, new_line: true }\nsword    Épée (fr)\n剣 (ja)\nshield   Bouclier (fr)\n盾 (ja)\npotion   ポーション (ja)\nmap      TODO\n\n--- Always between 1 and 4\n[]                                  [en-US]\n[\"not a locale\"]                    [en-US]\n[\"fr\", \"fr\", \"ja\"]                  [fr, ja]\n[\"fr\", \"ja\", \"de\", \"es\", \"it\"]      [fr, ja, de, es]",
+  "seconds": 0.1814657,
+  "no_thumbnail": false
+}

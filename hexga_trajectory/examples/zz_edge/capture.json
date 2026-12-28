@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\nscreenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_trajectory\\examples\\zz_edge\\cover.png",
+  "seconds": 4.4654722,
+  "no_thumbnail": false
+}

@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "Temporary file: saves\\.tmp\\262e8249d93be944.ron\nBefore cleanup:\nsaves/\n└── .tmp/\n    ├── .hexga\n    └── 262e8249d93be944.ron\n\nRemoved: [\"saves\\\\.tmp\"]\nAfter cleanup:\nsaves/\n",
+  "seconds": 0.0546929,
+  "no_thumbnail": false
+}

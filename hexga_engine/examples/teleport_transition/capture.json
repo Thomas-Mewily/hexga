@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[0.000s] Started at 2026-12-28 19:06:33 UTC+01:00\n[3.577s] gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\n[6.800s] screenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_engine\\examples\\teleport_transition\\cover.png",
+  "seconds": 7.6346498,
+  "no_thumbnail": false
+}

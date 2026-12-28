@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pipe_complex · hexga_trajectory · Hexga</title>
+<meta name="description" content="A pipe made of parts with variations, and of things placed on it: a valve, a window... See the example pipe for the simplest one.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="pipe_complex · hexga_trajectory · Hexga">
+<meta property="og:description" content="A pipe made of parts with variations, and of things placed on it: a valve, a window... See the example pipe for the simplest one.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/pipe_complex/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/pipe_complex/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/pipe_complex/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_trajectory/examples/pipe_complex/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_trajectory/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=cb2f309f">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_trajectory</a><span>/</span><select id="example-select" aria-label="Example"><option value="draw_on">draw_on</option><option value="interpolation">interpolation</option><option value="nearest_point">nearest_point</option><option value="network_movers">network_movers</option><option value="network_texture">network_texture</option><option value="outline_align">outline_align</option><option value="outline_lines">outline_lines</option><option value="pipe">pipe</option><option value="pipe_complex" selected>pipe_complex</option><option value="pipe_custom">pipe_custom</option><option value="pipe_wave">pipe_wave</option><option value="polygon_corners">polygon_corners</option><option value="polygon_fill">polygon_fill</option><option value="polygon_outline">polygon_outline</option><option value="polygon_texture">polygon_texture</option><option value="rock_along">rock_along</option><option value="segments">segments</option><option value="swing">swing</option><option value="text_along">text_along</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_trajectory/examples/pipe_complex.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="pipe" aria-label="Go to the previous example: pipe"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: pipe</span></button><button class="button reveal nav-example" id="next-example" data-example="pipe_custom" aria-label="Go to the next example: pipe_custom"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: pipe_custom</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>A pipe made of parts with variations, and of things placed on it: a valve, a window... See the example <code>pipe</code> for the simplest one.</p>
+<ul>
+<li>Its sprites are in <code>asset/pipe_complex.ron</code>: an array of variations for each part, and the overlays by name. Each one is a part of
+<code>asset/pipe_complex.png</code>, or a file loaded as a [<code>TextureAnimation</code>]: here <code>asset/pipe_coin.gif</code>, but an Aseprite file or a sprite sheet
+works too. A new one is a line more in the <code>.ron</code>, nothing to change here.</li>
+<li>Each part is bent along the path with [<code>DrawAlong</code>], each overlay is turned with it but not bent.</li>
+<li>"Variation": click a part to change it to its next variation (the right button: the previous one).</li>
+<li>An overlay: click the pipe to place it. Drag the ones already there to move them, click them with the right button to remove them.
+"Centered": in the middle of the part, else where the mouse is.</li>
+<li>Drag the white points to change the path.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_trajectory --example pipe_complex</code></p>
+</div><div class="command"><code>cargo run -p hexga_trajectory --example pipe_complex</code><button class="button small" data-copy="cargo run -p hexga_trajectory --example pipe_complex">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_trajectory/examples/pipe_complex.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! A pipe made of parts with variations, and of things placed on it: a valve, a window... See the example `pipe` for the simplest one.
+//!
+//! - Its sprites are in `asset/pipe_complex.ron`: an array of variations for each part, and the overlays by name. Each one is a part of
+//!   `asset/pipe_complex.png`, or a file loaded as a [`TextureAnimation`]: here `asset/pipe_coin.gif`, but an Aseprite file or a sprite sheet
+//!   works too. A new one is a line more in the `.ron`, nothing to change here.
+//! - Each part is bent along the path with [`DrawAlong`], each overlay is turned with it but not bent.
+//! - &quot;Variation&quot;: click a part to change it to its next variation (the right button: the previous one).
+//! - An overlay: click the pipe to place it. Drag the ones already there to move them, click them with the right button to remove them.
+//!   &quot;Centered&quot;: in the middle of the part, else where the mouse is.
+//! - Drag the white points to change the path.
+//!
+//! Run with `cargo run -p hexga_trajectory --example pipe_complex`
+use hexga_engine::graphics::drawable::prelude::*;
+use hexga_engine::prelude::*;
+use hexga_engine::ui::render::prelude::*;
+use hexga_engine::random::RngDummy64;
+use std::{collections::BTreeMap, path::Path};
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+/// The ui, on the right.
+const PANEL: Rect2 = rect2(16. / 9. - 0.75, -0.97, 0.72, 1.94);
+/// The height of the pipe: each part is as long as high (its pixels are square).
+const THICKNESS: float = 0.24;
+/// The pixels of a part along the pipe, and across it.
+const PIXELS: float = 32.;
+/// How close to a point of the path a click is on it.
+const REACH: float = 0.05;
+
+/// `pipe_complex.ron`: the variations of each part, and the overlays.
+#[derive(Serialize, Deserialize)]
+struct PipeFile {
+    /// The image, next to this file.
+    texture: String,
+    top: Vec&lt;SpriteSource&gt;,
+    middle: Vec&lt;SpriteSource&gt;,
+    bottom: Vec&lt;SpriteSource&gt;,
+    overlays: BTreeMap&lt;String, SpriteSource&gt;,
+}
+impl Load for PipeFile {}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged, rename_all = &quot;snake_case&quot;)]
+enum SpriteSource {
+    /// A part of [`PipeFile::texture`], in pixels.
+    Rect(Rect2i),
+    /// A gif, an Aseprite file, an image, a sprite sheet... next to this file.
+    File(String),
+}
+
+/// A still sprite is an animation of one frame.
+type Sprite = Animation&lt;TextureAnimation&gt;;
+
+/// The sprites of the pipe: the ones of a [`PipeFile`], loaded.
+struct Sprites {
+    tops: Vec&lt;Sprite&gt;,
+    middles: Vec&lt;Sprite&gt;,
+    bottoms: Vec&lt;Sprite&gt;,
+    overlays: Vec&lt;(String, Sprite)&gt;,
+}
+impl Sprites {
+    fn load(path: &amp;Path) -&gt; FileResult&lt;Self&gt; {
+        let PipeFile { texture, top, middle, bottom, overlays } = PipeFile::load(path)?;
+        let texture = Texture::load(path.with_file_name(texture))?;
+        let sprite = |source: SpriteSource| -&gt; FileResult&lt;Sprite&gt; {
+            Ok(Animation::new(match source {
+                SpriteSource::Rect(rect) =&gt; TextureAnimation::Texture(TextureRegion::new(texture.clone_handle(), rect.to_float())),
+                SpriteSource::File(file) =&gt; TextureAnimation::load(path.with_file_name(file))?,
+            }))
+        };
+        let sprites = |sources: Vec&lt;SpriteSource&gt;| sources.into_iter().map(sprite).collect::&lt;FileResult&lt;Vec&lt;_&gt;&gt;&gt;();
+        Ok(Self {
+            tops: sprites(top)?,
+            middles: sprites(middle)?,
+            bottoms: sprites(bottom)?,
+            overlays: overlays.into_iter().map(|(name, source)| Ok((name, sprite(source)?))).collect::&lt;FileResult&lt;_&gt;&gt;()?,
+        })
+    }
+    fn update(&amp;mut self, dt: Duration) {
+        let parts = [&amp;mut self.tops, &amp;mut self.middles, &amp;mut self.bottoms].into_iter().flatten();
+        for sprite in parts.chain(self.overlays.iter_mut().map(|(_, sprite)| sprite)) {
+            sprite.update(dt);
+        }
+    }
+}
+
+/// With its texture going down along the trajectory, like the sprites of the pipe, not from its left to its right.
+struct Down&lt;P&gt;(DrawAlong&lt;P&gt;);
+impl&lt;P: ITrajectory&lt;float, 2&gt;&gt; DrawShape for Down&lt;P&gt; {
+    fn draw_textured_in&lt;D: Drawer&gt;(&amp;self, textures: &amp;DrawTextures&lt;D::Texture&gt;, drawer: &amp;mut D) {
+        let color = drawer.mixed_color();
+        let triangles = self.0.triangles_in(drawer).map(|triangle| triangle.map_into(|point| {
+            let uv = UV::new(point.coef.y as _, point.coef.x as _);
+            Vertex { uv: std::array::from_fn(|t| textures[t].uv_of(uv)), ..point.vertex(color) }
+        }));
+        drawer.triangles_with_textures(textures.each_ref().map(DrawTexture::texture), triangles);
+    }
+}
+
+/// Something placed on a part.
+#[derive(Clone, Copy)]
+struct Overlay {
+    /// Its index in [`Sprites::overlays`].
+    kind: usize,
+    /// From the middle of its part, for a part of a size of one: `x` along the pipe, `y` across it. Mostly zero.
+    pos: Vec2,
+}
+
+#[derive(Clone, Default)]
+struct Part {
+    variation: usize,
+    overlays: Vec&lt;Overlay&gt;,
+}
+
+struct Pipe {
+    path: Trajectory,
+    top: Part,
+    /// As many as there were at most: the ones a shorter path doesn&#39;t show come back with a longer one.
+    middles: Vec&lt;Part&gt;,
+    bottom: Part,
+}
+impl Pipe {
+    /// How many middles there are, and the length of each one: as many as fit, a bit stretched to join the ends.
+    fn middles(&amp;self) -&gt; (usize, float) {
+        let between = self.path.lap_length() - THICKNESS * 2.;
+        let count = Ord::max((between / THICKNESS).round() as usize, 1);
+        (count, float::max(between, 0.01) / count as float)
+    }
+    /// The number of parts: the top, the middles, the bottom.
+    fn count(&amp;self) -&gt; usize {
+        self.middles().0 + 2
+    }
+    fn part_mut(&amp;mut self, index: usize) -&gt; &amp;mut Part {
+        match index {
+            0 =&gt; &amp;mut self.top,
+            _ if index + 1 == self.count() =&gt; &amp;mut self.bottom,
+            _ =&gt; &amp;mut self.middles[index - 1],
+        }
+    }
+    fn part(&amp;self, index: usize) -&gt; &amp;Part {
+        match index {
+            0 =&gt; &amp;self.top,
+            _ if index + 1 == self.count() =&gt; &amp;self.bottom,
+            _ =&gt; &amp;self.middles[index - 1],
+        }
+    }
+    /// Where the middle of a part is along the path, and its length.
+    fn place(&amp;self, index: usize) -&gt; (float, float) {
+        let (count, each) = self.middles();
+        match index {
+            0 =&gt; (THICKNESS / 2., THICKNESS),
+            _ if index &gt; count =&gt; (self.path.lap_length() - THICKNESS / 2., THICKNESS),
+            _ =&gt; (THICKNESS + each * (index as float - 0.5), each),
+        }
+    }
+    /// The part at `pos`, and where it is in it (see [`Overlay::pos`]).
+    fn at(&amp;self, pos: Vec2) -&gt; Option&lt;(usize, Vec2)&gt; {
+        let nearest = self.path.nearest(pos);
+        if nearest.distance_to &gt; THICKNESS / 2. {
+            return None;
+        }
+        let (count, each) = self.middles();
+        let distance = nearest.sample.distance;
+        let index = if distance &lt; THICKNESS { 0 } else { Ord::min(((distance - THICKNESS) / each) as usize, count) + 1 };
+        let (middle, length) = self.place(index);
+        Some((index, vec2((distance - middle) / length, (pos - nearest.sample.pos).dot(nearest.sample.normal()) / THICKNESS)))
+    }
+    /// An overlay whose center is close to `pos`: its part, and its index in it. The last one placed first.
+    fn overlay_at(&amp;self, pos: Vec2) -&gt; Option&lt;(usize, usize)&gt; {
+        let is_there = |part: usize, overlay: &amp;Overlay| (self.overlay_pos(part, overlay) - pos).length() &lt; THICKNESS * 0.35;
+        (0..self.count()).find_map(|part| Some((part, self.part(part).overlays.iter().rposition(|overlay| is_there(part, overlay))?)))
+    }
+    fn overlay_pos(&amp;self, part: usize, overlay: &amp;Overlay) -&gt; Vec2 {
+        let (middle, length) = self.place(part);
+        let sample = self.path.sample(middle + overlay.pos.x * length);
+        sample.pos + sample.normal() * overlay.pos.y * THICKNESS
+    }
+    fn draw_part(&amp;self, index: usize) -&gt; DrawAlong&lt;&amp;Trajectory&gt; {
+        let (middle, length) = self.place(index);
+        DrawAlong::new(&amp;self.path, middle, vec2(length, THICKNESS))
+    }
+    fn draw_overlay(&amp;self, part: usize, overlay: &amp;Overlay, sprites: &amp;Sprites) {
+        let Some(texture) = sprites.overlays[overlay.kind].1.value() else { return };
+        let size = texture.texture_size().to_float() / PIXELS * THICKNESS;
+        // Not bent: on a straight line, along the path there.
+        let (middle, length) = self.place(part);
+        let half = self.path.sample(middle + overlay.pos.x * length).tangent * size.y / 2.;
+        let pos = self.overlay_pos(part, overlay);
+        Draw.shape(Down(DrawAlong::whole(Segment::new(pos - half, pos + half), size.x)).with_texture(texture)).with(Sampler::NEAREST);
+    }
+}
+
+/// Mostly plain, with nothing on it.
+fn random_part(rng: &amp;mut RngDummy64, variations: usize, overlays: usize) -&gt; Part {
+    let mut chance = |part: float| rng.random_inside::&lt;float, _&gt;(&amp;(0. ..1.)) &lt; part;
+    let (varied, covered) = (chance(0.35), overlays &gt; 0 &amp;&amp; chance(0.3));
+    let mut pick = |count: usize| Ord::min(rng.random_inside(&amp;(0. ..count as float)) as usize, count - 1);
+    Part {
+        variation: if varied { pick(variations) } else { 0 },
+        overlays: if covered { vec![Overlay { kind: pick(overlays), pos: Vec2::ZERO }] } else { Vec::new() },
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Tool {
+    Variation,
+    Overlay(usize),
+}
+
+enum Dragged {
+    Point(usize),
+    /// Its part, and its index in it.
+    Overlay(usize, usize),
+}
+
+#[hexga_engine::main]
+async fn main() {
+    wasm_embbed_dir!(&quot;../../experimental/hexga_engine/asset&quot;, &quot;experimental/hexga_engine/asset&quot;);
+    let mut sprites = Sprites::load(Path::new(&quot;experimental/hexga_engine/asset/pipe_complex.ron&quot;)).expect(&quot;failed to read the sprites of the pipe&quot;);
+    let tools: Vec&lt;(Tool, String)&gt; = std::iter::once((Tool::Variation, &quot;Variation&quot;.to_owned())).chain(sprites.overlays.iter().enumerate().map(|(i, (name, _))| (Tool::Overlay(i), name.clone()))).collect();
+
+    let path = Trajectory::from_points([vec2(-1.5, 0.7), vec2(-0.2, 0.65), vec2(-0.05, 0.1), vec2(-1.1, 0.), vec2(-1.25, -0.6), vec2(0.7, -0.7)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
+    let mut pipe = Pipe { path, top: Part::default(), middles: Vec::new(), bottom: Part::default() };
+    let mut rng = RngDummy64::default();
+    let mut tool = Tool::Variation;
+    let mut centered = true;
+    let mut dragged: Option&lt;Dragged&gt; = None;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        sprites.update(frame.dt);
+        Draw.clear_target(Color::rgb(0.06, 0.07, 0.1));
+        let _focus = Draw.focus(WORLD);
+
+        let mouse = Input.mouse_pos_world();
+        let on_ui = Draw.with_ui(|ui| ui.memory.is_hovered());
+        if !Input.is_down(MouseButton::Left) {
+            dragged = None;
+        }
+        if let Some(Dragged::Point(i)) = dragged {
+            pipe.path.points_mut()[i].pos = mouse;
+        }
+        // The new ones when the path gets longer.
+        while pipe.middles.len() &lt; pipe.middles().0 {
+            pipe.middles.push(random_part(&amp;mut rng, sprites.middles.len(), sprites.overlays.len()));
+        }
+
+        let hovered = pipe.at(mouse).filter(|_| !on_ui);
+        // To change the variation of a part, what is on it doesn&#39;t matter.
+        let overlay = if on_ui || tool == Tool::Variation { None } else { pipe.overlay_at(mouse) };
+        let place = |pos: Vec2| if centered { Vec2::ZERO } else { pos };
+        if let Some(Dragged::Overlay(part, i)) = dragged
+            &amp;&amp; let Some((to, pos)) = hovered
+        {
+            let mut overlay = pipe.part_mut(part).overlays.remove(i);
+            overlay.pos = place(pos);
+            let overlays = &amp;mut pipe.part_mut(to).overlays;
+            overlays.push(overlay);
+            dragged = Some(Dragged::Overlay(to, overlays.len() - 1));
+        }
+        let (left, right) = (Input.is_pressed(MouseButton::Left), Input.is_pressed(MouseButton::Right));
+        if left || right {
+            let point = pipe.path.points().iter().position(|point| (point.pos - mouse).length() &lt; REACH);
+            if let Some(i) = point.filter(|_| left) {
+                dragged = Some(Dragged::Point(i));
+            } else if let Some((part, i)) = overlay {
+                if left {
+                    dragged = Some(Dragged::Overlay(part, i));
+                } else {
+                    pipe.part_mut(part).overlays.remove(i);
+                }
+            } else if let Some((part, pos)) = hovered {
+                match tool {
+                    Tool::Variation =&gt; {
+                        let count = [&amp;sprites.tops, &amp;sprites.middles, &amp;sprites.bottoms][if part == 0 { 0 } else if part + 1 == pipe.count() { 2 } else { 1 }].len();
+                        let part = pipe.part_mut(part);
+                        part.variation = (part.variation + if left { 1 } else { count - 1 }) % count;
+                    }
+                    Tool::Overlay(kind) if left =&gt; pipe.part_mut(part).overlays.push(Overlay { kind, pos: place(pos) }),
+                    Tool::Overlay(_) =&gt; {}
+                }
+            }
+        }
+
+        let count = pipe.count();
+        for i in 0..count {
+            let variations = if i == 0 { &amp;sprites.tops } else if i + 1 == count { &amp;sprites.bottoms } else { &amp;sprites.middles };
+            if let Some(texture) = variations[pipe.part(i).variation].value() {
+                Draw.shape(Down(pipe.draw_part(i)).with_texture(texture)).with(Sampler::NEAREST);
+            }
+        }
+        // Over all the parts: they can be on two of them.
+        for i in 0..count {
+            for overlay in &amp;pipe.part(i).overlays {
+                pipe.draw_overlay(i, overlay, &amp;sprites);
+            }
+        }
+        // What a click would do.
+        if let Some((part, pos)) = hovered
+            &amp;&amp; dragged.is_none()
+            &amp;&amp; overlay.is_none()
+        {
+            match tool {
+                Tool::Variation =&gt; { Draw.shape(pipe.draw_part(part)).color(Color::rgba(1., 1., 1., 0.2)); }
+                Tool::Overlay(kind) =&gt; {
+                    let _color = Draw.scope_color(Color::rgba(1., 1., 1., 0.5));
+                    pipe.draw_overlay(part, &amp;Overlay { kind, pos: place(pos) }, &amp;sprites);
+                }
+            }
+        }
+        for point in pipe.path.points() {
+            Draw.circle().center(point.pos).radius(0.018).color(Color::WHITE);
+        }
+
+        let ui = &amp;mut Draw;
+        ui.ui_place_next(PANEL);
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Click the pipe&quot;);
+        panel.ui_radios(&amp;mut tool, &amp;tools, UiChoiceLook::List);
+        panel.ui_checkbox(&amp;mut centered, &quot;Centered&quot;);
+        if panel.ui_button(&quot;Random&quot;).is_clicked() {
+            pipe.top = random_part(&amp;mut rng, sprites.tops.len(), 0);
+            pipe.bottom = random_part(&amp;mut rng, sprites.bottoms.len(), 0);
+            pipe.middles.clear();
+        }
+        if panel.ui_button(&quot;Plain&quot;).is_clicked() {
+            pipe.top = Part::default();
+            pipe.bottom = Part::default();
+            pipe.middles.fill(Part::default());
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::graphics::drawable::prelude::*;
+use hexga_engine::prelude::*;
+use hexga_engine::ui::render::prelude::*;
+use hexga_engine::random::RngDummy64;
+use std::{collections::BTreeMap, path::Path};
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+/// The ui, on the right.
+const PANEL: Rect2 = rect2(16. / 9. - 0.75, -0.97, 0.72, 1.94);
+/// The height of the pipe: each part is as long as high (its pixels are square).
+const THICKNESS: float = 0.24;
+/// The pixels of a part along the pipe, and across it.
+const PIXELS: float = 32.;
+/// How close to a point of the path a click is on it.
+const REACH: float = 0.05;
+
+/// `pipe_complex.ron`: the variations of each part, and the overlays.
+#[derive(Serialize, Deserialize)]
+struct PipeFile {
+    /// The image, next to this file.
+    texture: String,
+    top: Vec&lt;SpriteSource&gt;,
+    middle: Vec&lt;SpriteSource&gt;,
+    bottom: Vec&lt;SpriteSource&gt;,
+    overlays: BTreeMap&lt;String, SpriteSource&gt;,
+}
+impl Load for PipeFile {}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged, rename_all = &quot;snake_case&quot;)]
+enum SpriteSource {
+    /// A part of [`PipeFile::texture`], in pixels.
+    Rect(Rect2i),
+    /// A gif, an Aseprite file, an image, a sprite sheet... next to this file.
+    File(String),
+}
+
+/// A still sprite is an animation of one frame.
+type Sprite = Animation&lt;TextureAnimation&gt;;
+
+/// The sprites of the pipe: the ones of a [`PipeFile`], loaded.
+struct Sprites {
+    tops: Vec&lt;Sprite&gt;,
+    middles: Vec&lt;Sprite&gt;,
+    bottoms: Vec&lt;Sprite&gt;,
+    overlays: Vec&lt;(String, Sprite)&gt;,
+}
+impl Sprites {
+    fn load(path: &amp;Path) -&gt; FileResult&lt;Self&gt; {
+        let PipeFile { texture, top, middle, bottom, overlays } = PipeFile::load(path)?;
+        let texture = Texture::load(path.with_file_name(texture))?;
+        let sprite = |source: SpriteSource| -&gt; FileResult&lt;Sprite&gt; {
+            Ok(Animation::new(match source {
+                SpriteSource::Rect(rect) =&gt; TextureAnimation::Texture(TextureRegion::new(texture.clone_handle(), rect.to_float())),
+                SpriteSource::File(file) =&gt; TextureAnimation::load(path.with_file_name(file))?,
+            }))
+        };
+        let sprites = |sources: Vec&lt;SpriteSource&gt;| sources.into_iter().map(sprite).collect::&lt;FileResult&lt;Vec&lt;_&gt;&gt;&gt;();
+        Ok(Self {
+            tops: sprites(top)?,
+            middles: sprites(middle)?,
+            bottoms: sprites(bottom)?,
+            overlays: overlays.into_iter().map(|(name, source)| Ok((name, sprite(source)?))).collect::&lt;FileResult&lt;_&gt;&gt;()?,
+        })
+    }
+    fn update(&amp;mut self, dt: Duration) {
+        let parts = [&amp;mut self.tops, &amp;mut self.middles, &amp;mut self.bottoms].into_iter().flatten();
+        for sprite in parts.chain(self.overlays.iter_mut().map(|(_, sprite)| sprite)) {
+            sprite.update(dt);
+        }
+    }
+}
+
+/// With its texture going down along the trajectory, like the sprites of the pipe, not from its left to its right.
+struct Down&lt;P&gt;(DrawAlong&lt;P&gt;);
+impl&lt;P: ITrajectory&lt;float, 2&gt;&gt; DrawShape for Down&lt;P&gt; {
+    fn draw_textured_in&lt;D: Drawer&gt;(&amp;self, textures: &amp;DrawTextures&lt;D::Texture&gt;, drawer: &amp;mut D) {
+        let color = drawer.mixed_color();
+        let triangles = self.0.triangles_in(drawer).map(|triangle| triangle.map_into(|point| {
+            let uv = UV::new(point.coef.y as _, point.coef.x as _);
+            Vertex { uv: std::array::from_fn(|t| textures[t].uv_of(uv)), ..point.vertex(color) }
+        }));
+        drawer.triangles_with_textures(textures.each_ref().map(DrawTexture::texture), triangles);
+    }
+}
+
+/// Something placed on a part.
+#[derive(Clone, Copy)]
+struct Overlay {
+    /// Its index in [`Sprites::overlays`].
+    kind: usize,
+    /// From the middle of its part, for a part of a size of one: `x` along the pipe, `y` across it. Mostly zero.
+    pos: Vec2,
+}
+
+#[derive(Clone, Default)]
+struct Part {
+    variation: usize,
+    overlays: Vec&lt;Overlay&gt;,
+}
+
+struct Pipe {
+    path: Trajectory,
+    top: Part,
+    /// As many as there were at most: the ones a shorter path doesn&#39;t show come back with a longer one.
+    middles: Vec&lt;Part&gt;,
+    bottom: Part,
+}
+impl Pipe {
+    /// How many middles there are, and the length of each one: as many as fit, a bit stretched to join the ends.
+    fn middles(&amp;self) -&gt; (usize, float) {
+        let between = self.path.lap_length() - THICKNESS * 2.;
+        let count = Ord::max((between / THICKNESS).round() as usize, 1);
+        (count, float::max(between, 0.01) / count as float)
+    }
+    /// The number of parts: the top, the middles, the bottom.
+    fn count(&amp;self) -&gt; usize {
+        self.middles().0 + 2
+    }
+    fn part_mut(&amp;mut self, index: usize) -&gt; &amp;mut Part {
+        match index {
+            0 =&gt; &amp;mut self.top,
+            _ if index + 1 == self.count() =&gt; &amp;mut self.bottom,
+            _ =&gt; &amp;mut self.middles[index - 1],
+        }
+    }
+    fn part(&amp;self, index: usize) -&gt; &amp;Part {
+        match index {
+            0 =&gt; &amp;self.top,
+            _ if index + 1 == self.count() =&gt; &amp;self.bottom,
+            _ =&gt; &amp;self.middles[index - 1],
+        }
+    }
+    /// Where the middle of a part is along the path, and its length.
+    fn place(&amp;self, index: usize) -&gt; (float, float) {
+        let (count, each) = self.middles();
+        match index {
+            0 =&gt; (THICKNESS / 2., THICKNESS),
+            _ if index &gt; count =&gt; (self.path.lap_length() - THICKNESS / 2., THICKNESS),
+            _ =&gt; (THICKNESS + each * (index as float - 0.5), each),
+        }
+    }
+    /// The part at `pos`, and where it is in it (see [`Overlay::pos`]).
+    fn at(&amp;self, pos: Vec2) -&gt; Option&lt;(usize, Vec2)&gt; {
+        let nearest = self.path.nearest(pos);
+        if nearest.distance_to &gt; THICKNESS / 2. {
+            return None;
+        }
+        let (count, each) = self.middles();
+        let distance = nearest.sample.distance;
+        let index = if distance &lt; THICKNESS { 0 } else { Ord::min(((distance - THICKNESS) / each) as usize, count) + 1 };
+        let (middle, length) = self.place(index);
+        Some((index, vec2((distance - middle) / length, (pos - nearest.sample.pos).dot(nearest.sample.normal()) / THICKNESS)))
+    }
+    /// An overlay whose center is close to `pos`: its part, and its index in it. The last one placed first.
+    fn overlay_at(&amp;self, pos: Vec2) -&gt; Option&lt;(usize, usize)&gt; {
+        let is_there = |part: usize, overlay: &amp;Overlay| (self.overlay_pos(part, overlay) - pos).length() &lt; THICKNESS * 0.35;
+        (0..self.count()).find_map(|part| Some((part, self.part(part).overlays.iter().rposition(|overlay| is_there(part, overlay))?)))
+    }
+    fn overlay_pos(&amp;self, part: usize, overlay: &amp;Overlay) -&gt; Vec2 {
+        let (middle, length) = self.place(part);
+        let sample = self.path.sample(middle + overlay.pos.x * length);
+        sample.pos + sample.normal() * overlay.pos.y * THICKNESS
+    }
+    fn draw_part(&amp;self, index: usize) -&gt; DrawAlong&lt;&amp;Trajectory&gt; {
+        let (middle, length) = self.place(index);
+        DrawAlong::new(&amp;self.path, middle, vec2(length, THICKNESS))
+    }
+    fn draw_overlay(&amp;self, part: usize, overlay: &amp;Overlay, sprites: &amp;Sprites) {
+        let Some(texture) = sprites.overlays[overlay.kind].1.value() else { return };
+        let size = texture.texture_size().to_float() / PIXELS * THICKNESS;
+        // Not bent: on a straight line, along the path there.
+        let (middle, length) = self.place(part);
+        let half = self.path.sample(middle + overlay.pos.x * length).tangent * size.y / 2.;
+        let pos = self.overlay_pos(part, overlay);
+        Draw.shape(Down(DrawAlong::whole(Segment::new(pos - half, pos + half), size.x)).with_texture(texture)).with(Sampler::NEAREST);
+    }
+}
+
+/// Mostly plain, with nothing on it.
+fn random_part(rng: &amp;mut RngDummy64, variations: usize, overlays: usize) -&gt; Part {
+    let mut chance = |part: float| rng.random_inside::&lt;float, _&gt;(&amp;(0. ..1.)) &lt; part;
+    let (varied, covered) = (chance(0.35), overlays &gt; 0 &amp;&amp; chance(0.3));
+    let mut pick = |count: usize| Ord::min(rng.random_inside(&amp;(0. ..count as float)) as usize, count - 1);
+    Part {
+        variation: if varied { pick(variations) } else { 0 },
+        overlays: if covered { vec![Overlay { kind: pick(overlays), pos: Vec2::ZERO }] } else { Vec::new() },
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Tool {
+    Variation,
+    Overlay(usize),
+}
+
+enum Dragged {
+    Point(usize),
+    /// Its part, and its index in it.
+    Overlay(usize, usize),
+}
+
+#[hexga_engine::main]
+async fn main() {
+    wasm_embbed_dir!(&quot;../../experimental/hexga_engine/asset&quot;, &quot;experimental/hexga_engine/asset&quot;);
+    let mut sprites = Sprites::load(Path::new(&quot;experimental/hexga_engine/asset/pipe_complex.ron&quot;)).expect(&quot;failed to read the sprites of the pipe&quot;);
+    let tools: Vec&lt;(Tool, String)&gt; = std::iter::once((Tool::Variation, &quot;Variation&quot;.to_owned())).chain(sprites.overlays.iter().enumerate().map(|(i, (name, _))| (Tool::Overlay(i), name.clone()))).collect();
+
+    let path = Trajectory::from_points([vec2(-1.5, 0.7), vec2(-0.2, 0.65), vec2(-0.05, 0.1), vec2(-1.1, 0.), vec2(-1.25, -0.6), vec2(0.7, -0.7)]).with_interpolation(TrajectoryInterpolation::CatmullRom);
+    let mut pipe = Pipe { path, top: Part::default(), middles: Vec::new(), bottom: Part::default() };
+    let mut rng = RngDummy64::default();
+    let mut tool = Tool::Variation;
+    let mut centered = true;
+    let mut dragged: Option&lt;Dragged&gt; = None;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        sprites.update(frame.dt);
+        Draw.clear_target(Color::rgb(0.06, 0.07, 0.1));
+        let _focus = Draw.focus(WORLD);
+
+        let mouse = Input.mouse_pos_world();
+        let on_ui = Draw.with_ui(|ui| ui.memory.is_hovered());
+        if !Input.is_down(MouseButton::Left) {
+            dragged = None;
+        }
+        if let Some(Dragged::Point(i)) = dragged {
+            pipe.path.points_mut()[i].pos = mouse;
+        }
+        // The new ones when the path gets longer.
+        while pipe.middles.len() &lt; pipe.middles().0 {
+            pipe.middles.push(random_part(&amp;mut rng, sprites.middles.len(), sprites.overlays.len()));
+        }
+
+        let hovered = pipe.at(mouse).filter(|_| !on_ui);
+        // To change the variation of a part, what is on it doesn&#39;t matter.
+        let overlay = if on_ui || tool == Tool::Variation { None } else { pipe.overlay_at(mouse) };
+        let place = |pos: Vec2| if centered { Vec2::ZERO } else { pos };
+        if let Some(Dragged::Overlay(part, i)) = dragged
+            &amp;&amp; let Some((to, pos)) = hovered
+        {
+            let mut overlay = pipe.part_mut(part).overlays.remove(i);
+            overlay.pos = place(pos);
+            let overlays = &amp;mut pipe.part_mut(to).overlays;
+            overlays.push(overlay);
+            dragged = Some(Dragged::Overlay(to, overlays.len() - 1));
+        }
+        let (left, right) = (Input.is_pressed(MouseButton::Left), Input.is_pressed(MouseButton::Right));
+        if left || right {
+            let point = pipe.path.points().iter().position(|point| (point.pos - mouse).length() &lt; REACH);
+            if let Some(i) = point.filter(|_| left) {
+                dragged = Some(Dragged::Point(i));
+            } else if let Some((part, i)) = overlay {
+                if left {
+                    dragged = Some(Dragged::Overlay(part, i));
+                } else {
+                    pipe.part_mut(part).overlays.remove(i);
+                }
+            } else if let Some((part, pos)) = hovered {
+                match tool {
+                    Tool::Variation =&gt; {
+                        let count = [&amp;sprites.tops, &amp;sprites.middles, &amp;sprites.bottoms][if part == 0 { 0 } else if part + 1 == pipe.count() { 2 } else { 1 }].len();
+                        let part = pipe.part_mut(part);
+                        part.variation = (part.variation + if left { 1 } else { count - 1 }) % count;
+                    }
+                    Tool::Overlay(kind) if left =&gt; pipe.part_mut(part).overlays.push(Overlay { kind, pos: place(pos) }),
+                    Tool::Overlay(_) =&gt; {}
+                }
+            }
+        }
+
+        let count = pipe.count();
+        for i in 0..count {
+            let variations = if i == 0 { &amp;sprites.tops } else if i + 1 == count { &amp;sprites.bottoms } else { &amp;sprites.middles };
+            if let Some(texture) = variations[pipe.part(i).variation].value() {
+                Draw.shape(Down(pipe.draw_part(i)).with_texture(texture)).with(Sampler::NEAREST);
+            }
+        }
+        // Over all the parts: they can be on two of them.
+        for i in 0..count {
+            for overlay in &amp;pipe.part(i).overlays {
+                pipe.draw_overlay(i, overlay, &amp;sprites);
+            }
+        }
+        // What a click would do.
+        if let Some((part, pos)) = hovered
+            &amp;&amp; dragged.is_none()
+            &amp;&amp; overlay.is_none()
+        {
+            match tool {
+                Tool::Variation =&gt; { Draw.shape(pipe.draw_part(part)).color(Color::rgba(1., 1., 1., 0.2)); }
+                Tool::Overlay(kind) =&gt; {
+                    let _color = Draw.scope_color(Color::rgba(1., 1., 1., 0.5));
+                    pipe.draw_overlay(part, &amp;Overlay { kind, pos: place(pos) }, &amp;sprites);
+                }
+            }
+        }
+        for point in pipe.path.points() {
+            Draw.circle().center(point.pos).radius(0.018).color(Color::WHITE);
+        }
+
+        let ui = &amp;mut Draw;
+        ui.ui_place_next(PANEL);
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Click the pipe&quot;);
+        panel.ui_radios(&amp;mut tool, &amp;tools, UiChoiceLook::List);
+        panel.ui_checkbox(&amp;mut centered, &quot;Centered&quot;);
+        if panel.ui_button(&quot;Random&quot;).is_clicked() {
+            pipe.top = random_part(&amp;mut rng, sprites.tops.len(), 0);
+            pipe.bottom = random_part(&amp;mut rng, sprites.bottoms.len(), 0);
+            pipe.middles.clear();
+        }
+        if panel.ui_button(&quot;Plain&quot;).is_clicked() {
+            pipe.top = Part::default();
+            pipe.bottom = Part::default();
+            pipe.middles.fill(Part::default());
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="pipe_complex" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=cb2f309f"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=cb2f309f"></script>
+</body>
+</html>

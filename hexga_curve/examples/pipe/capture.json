@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[0.000s] Started at 2026-12-28 19:05:19 UTC+01:00\n[3.797s] gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\n[7.763s] screenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_curve\\examples\\pipe\\cover.png",
+  "seconds": 9.2263257,
+  "no_thumbnail": false
+}

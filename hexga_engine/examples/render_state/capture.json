@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[0.000s] Started at 2026-12-28 19:05:19 UTC+01:00\n[3.545s] gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\n[5.443s] Top: alpha / additive blend. Middle: depth on / off. Bottom: back cull / no cull.\n[6.475s] screenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_engine\\examples\\render_state\\cover.png",
+  "seconds": 6.9323966,
+  "no_thumbnail": false
+}

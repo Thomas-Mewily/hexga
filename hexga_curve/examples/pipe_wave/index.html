@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pipe_wave · hexga_curve · Hexga</title>
+<meta name="description" content="A pipe moved by a wave: the one of the pipe example, whose points go across the curve (AlongPoint::with_offset) before they are drawn.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="pipe_wave · hexga_curve · Hexga">
+<meta property="og:description" content="A pipe moved by a wave: the one of the pipe example, whose points go across the curve (AlongPoint::with_offset) before they are drawn.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_curve/examples/pipe_wave/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_curve/examples/pipe_wave/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_curve/examples/pipe_wave/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_curve/examples/pipe_wave/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_curve/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=62b5c2c8">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_curve</a><span>/</span><select id="example-select" aria-label="Example"><option value="draw_on">draw_on</option><option value="interpolation">interpolation</option><option value="nearest_point">nearest_point</option><option value="network_movers">network_movers</option><option value="network_texture">network_texture</option><option value="outline_align">outline_align</option><option value="outline_lines">outline_lines</option><option value="pipe">pipe</option><option value="pipe_complex">pipe_complex</option><option value="pipe_custom">pipe_custom</option><option value="pipe_wave" selected>pipe_wave</option><option value="polygon_corners">polygon_corners</option><option value="polygon_fill">polygon_fill</option><option value="polygon_outline">polygon_outline</option><option value="polygon_texture">polygon_texture</option><option value="rock_along">rock_along</option><option value="segments">segments</option><option value="swing">swing</option><option value="text_along">text_along</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_curve/examples/pipe_wave.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" data-example="pipe_custom" aria-label="Go to the previous example: pipe_custom"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">Go to the previous example: pipe_custom</span></button><button class="button reveal nav-example" id="next-example" data-example="polygon_corners" aria-label="Go to the next example: polygon_corners"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: polygon_corners</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>A pipe moved by a wave: the one of the <code>pipe</code> example, whose points go across the curve ([<code>AlongPoint::with_offset</code>]) before they are
+drawn.</p>
+<ul>
+<li>The curve editor has one period of the wave: along the pipe, from left to right, and across it, from bottom to top. Drag its points,
+double click to add one, click one with the right button to remove it. The buttons under it give some waves to start from.</li>
+<li>"Height", "Length" and "Speed": how far across the wave goes, how long a period is along the pipe, and how fast it moves.</li>
+<li>"Swell": the pipe gets wider and narrower instead of going from side to side.</li>
+<li>Drag the white points to change the curve.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_curve --example pipe_wave</code></p>
+</div><div class="command"><code>cargo run -p hexga_curve --example pipe_wave</code><button class="button small" data-copy="cargo run -p hexga_curve --example pipe_wave">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/crates/hexga_curve/examples/pipe_wave.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! A pipe moved by a wave: the one of the `pipe` example, whose points go across the curve ([`AlongPoint::with_offset`]) before they are
+//! drawn.
+//!
+//! - The curve editor has one period of the wave: along the pipe, from left to right, and across it, from bottom to top. Drag its points,
+//!   double click to add one, click one with the right button to remove it. The buttons under it give some waves to start from.
+//! - &quot;Height&quot;, &quot;Length&quot; and &quot;Speed&quot;: how far across the wave goes, how long a period is along the pipe, and how fast it moves.
+//! - &quot;Swell&quot;: the pipe gets wider and narrower instead of going from side to side.
+//! - Drag the white points to change the curve.
+//!
+//! Run with `cargo run -p hexga_curve --example pipe_wave`
+use hexga_engine::graphics::drawable::prelude::*;
+use hexga_engine::prelude::*;
+use hexga_engine::ui::render::prelude::*;
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+/// The ui, on the right.
+const PANEL: Rect2 = rect2(16. / 9. - 1.05, -0.97, 1.02, 1.94);
+/// The height of the pipe: each part is as long as high (its pixels are square).
+const THICKNESS: float = 0.16;
+
+/// How many heights of a period are read from its points.
+const SAMPLES: usize = 128;
+
+struct Wave {
+    /// A period: `x` along it, `y` across, both from `0` to `1`. The middle of `y` doesn&#39;t move the pipe.
+    period: Vec&lt;Vec2&gt;,
+    /// The heights of the period, from -1 to 1, read once each frame.
+    heights: [float; SAMPLES + 1],
+    height: float,
+    length: float,
+    speed: float,
+    swell: bool,
+}
+impl Wave {
+    /// Points on a period of `f`, that goes from -1 to 1.
+    fn points(f: impl Fn(float) -&gt; float) -&gt; Vec&lt;Vec2&gt; {
+        (0..=8).map(|i| i as float / 8.).map(|x| vec2(x, f(x) / 2. + 0.5)).collect()
+    }
+    /// The first and the last of its points: they can be in any order.
+    fn ends(&amp;self) -&gt; [usize; 2] {
+        let by_x = |a: &amp;usize, b: &amp;usize| self.period[*a].x.total_cmp(&amp;self.period[*b].x);
+        [(0..self.period.len()).min_by(by_x).unwrap_or(0), (0..self.period.len()).max_by(by_x).unwrap_or(0)]
+    }
+    /// From -1 to 1, at a distance along the pipe.
+    fn at(&amp;self, distance: float, time: float) -&gt; float {
+        let x = ((distance - time * self.speed) / self.length).rem_euclid(1.) * SAMPLES as float;
+        let i = Ord::min(x as usize, SAMPLES - 1);
+        self.heights[i].lerp(self.heights[i + 1], x - i as float)
+    }
+    /// The point of the pipe, moved.
+    fn moved(&amp;self, point: AlongPoint, time: float) -&gt; AlongPoint {
+        let wave = self.at(point.distance, time) * self.height;
+        // A wave higher than the half of the pipe would turn it inside out.
+        point.with_offset(if self.swell { point.offset * float::max(1. + wave * 2. / THICKNESS, 0.05) } else { point.offset + wave })
+    }
+}
+
+/// The triangles of a part of the pipe, moved. Counterclockwise: the wave can turn one over in a sharp turn, and it wouldn&#39;t be visible.
+fn moved_triangles&lt;&#39;a, D: Drawer&gt;(part: &amp;DrawAlong&lt;&amp;&#39;a Curve&gt;, wave: &amp;&#39;a Wave, time: float, drawer: &amp;D) -&gt; impl Iterator&lt;Item = Triangle&lt;AlongPoint&gt;&gt; + use&lt;&#39;a, D&gt; {
+    part.triangles_in(drawer).map(move |triangle| {
+        let [a, b, c] = triangle.points.map(|point| wave.moved(point, time));
+        let is_over = (b.pos() - a.pos()).cross(c.pos() - a.pos()) &lt; 0.;
+        if is_over { Triangle::new(a, c, b) } else { Triangle::new(a, b, c) }
+    })
+}
+
+/// A part of the pipe with the wave: its texture is stretched like the one of the [`DrawAlong`].
+struct Waved&lt;&#39;a&gt; {
+    part: DrawAlong&lt;&amp;&#39;a Curve&gt;,
+    wave: &amp;&#39;a Wave,
+    time: float,
+}
+impl DrawShape for Waved&lt;&#39;_&gt; {
+    fn draw_textured_in&lt;D: Drawer&gt;(&amp;self, textures: &amp;DrawTextures&lt;D::Texture&gt;, drawer: &amp;mut D) {
+        let color = drawer.mixed_color();
+        let triangles = moved_triangles(&amp;self.part, self.wave, self.time, drawer).map(|triangle| triangle.map_into(|point| {
+            let uv = point.uv();
+            Vertex { uv: std::array::from_fn(|t| textures[t].uv_of(uv)), ..point.vertex(color) }
+        }));
+        drawer.triangles_with_textures(textures.each_ref().map(DrawTexture::texture), triangles);
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    embbed_dir_if_necessary!(&quot;../../experimental/hexga_engine/asset&quot;, &quot;experimental/hexga_engine/asset&quot;);
+    let pipe = Texture::load(&quot;experimental/hexga_engine/asset/pipe&quot;).expect(&quot;failed to read the pipe&quot;);
+    let part = |i: float| TextureRegion::new(pipe.clone_handle(), Rect2::new(vec2(i * 32., 0.), vec2(32., 32.)));
+    let parts = [part(0.), part(1.), part(2.)];
+    let mut curve = Curve::from_points([vec2(-1.6, 0.5), vec2(-0.7, 0.7), vec2(0.4, 0.3), vec2(-0.5, -0.1), vec2(-1.4, -0.4), vec2(-0.5, -0.75), vec2(0.5, -0.6)]).with_interpolation(CurveInterpolation::CatmullRom);
+    let mut wave = Wave { period: Wave::points(|x| (x * float::TAU).sin()), heights: [0.; SAMPLES + 1], height: 0.05, length: 0.6, speed: 0.4, swell: false };
+    let mut dragged: Option&lt;usize&gt; = None;
+    let mut triangles = false;
+    let mut time: float = 0.;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        time += frame.dt.secs();
+        Draw.clear_target(Color::rgb(0.06, 0.07, 0.1));
+        let _focus = Draw.focus(WORLD);
+
+        let mouse = Input.mouse_pos_world();
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = curve.points().iter().position(|p| (p.pos - mouse).length() &lt; 0.08);
+        }
+        if !Input.is_down(MouseButton::Left) {
+            dragged = None;
+        }
+        if let Some(i) = dragged {
+            curve.points_mut()[i].pos = mouse;
+        }
+
+        wave.heights = std::array::from_fn(|i| UiCurveEditor::sample(&amp;wave.period, i as float / SAMPLES as float, true) * 2. - 1.);
+
+        // The start, the middles, the end, as in the `pipe` example.
+        let length = curve.lap_length();
+        let end = float::min(THICKNESS, length / 2.);
+        let between = length - 2. * end;
+        let middles = (between / THICKNESS).ceil() as usize;
+        for i in 0..middles + 2 {
+            let (region, middle, long) = if i == 0 {
+                (&amp;parts[0], end / 2., end)
+            } else if i == middles + 1 {
+                (&amp;parts[2], length - end / 2., end)
+            } else {
+                let long = between / middles as float;
+                (&amp;parts[1], end + long * (i as float - 0.5), long)
+            };
+            // The curve doesn&#39;t know the wave: cut everywhere, not only where the curve turns.
+            let part = DrawAlong::new(&amp;curve, middle, vec2(long, THICKNESS)).with_splits(SegmentSpacing::Even);
+            Draw.shape(Waved { part, wave: &amp;wave, time }.with_texture(region)).with(Sampler::NEAREST);
+            if triangles {
+                for triangle in moved_triangles(&amp;part, &amp;wave, time, &amp;Draw) {
+                    Draw.outline(triangle.map_into(|point| point.pos())).thickness(0.003);
+                }
+            }
+        }
+        Draw.outline(&amp;curve).thickness(0.004).color(Color::rgba(1., 1., 1., 0.4));
+        for (i, p) in curve.points().iter().enumerate() {
+            Draw.circle().center(p.pos).radius(0.025).color(if dragged == Some(i) { Color::YELLOW } else { Color::WHITE });
+        }
+
+        let ui = &amp;mut Draw;
+        ui.ui_place_next(PANEL);
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Wave&quot;);
+        let end = wave.period[wave.ends()[1]].y;
+        UiCurveEditor::new().with_size(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.3))).show(&amp;mut *panel, &amp;mut wave.period);
+        // A period ends where the next one starts: the end that moved gives its height to the other one.
+        let [first, last] = wave.ends();
+        if wave.period[last].y != end {
+            wave.period[first].y = wave.period[last].y;
+        } else {
+            wave.period[last].y = wave.period[first].y;
+        }
+        {
+            let mut row = panel.ui_grid(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)), UiVec::new(UiFloat::monitor_min(0.125), UiFloat::monitor_min(0.05)));
+            if row.ui_button(&quot;Sine&quot;).is_clicked() {
+                wave.period = Wave::points(|x| (x * float::TAU).sin());
+            }
+            if row.ui_button(&quot;Bumps&quot;).is_clicked() {
+                wave.period = Wave::points(|x| (x * float::PI).sin().powi(4));
+            }
+            if row.ui_button(&quot;Flat&quot;).is_clicked() {
+                wave.period = Wave::points(|_| 0.);
+            }
+        }
+        panel.ui_property(&quot;Height&quot;).ui_slider(&amp;mut wave.height, 0. ..=0.2);
+        panel.ui_property(&quot;Length&quot;).ui_slider(&amp;mut wave.length, 0.1..=2.);
+        panel.ui_property(&quot;Speed&quot;).ui_slider(&amp;mut wave.speed, -2. ..=2.);
+        panel.ui_checkbox(&amp;mut wave.swell, &quot;Swell&quot;);
+        panel.ui_checkbox(&amp;mut triangles, &quot;Triangles&quot;);
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::graphics::drawable::prelude::*;
+use hexga_engine::prelude::*;
+use hexga_engine::ui::render::prelude::*;
+
+/// What is shown: from -1 to 1 on `y`, as wide as a 16:9 window on `x`.
+const WORLD: Rect2 = rect2(-16. / 9., -1., 32. / 9., 2.);
+/// The ui, on the right.
+const PANEL: Rect2 = rect2(16. / 9. - 1.05, -0.97, 1.02, 1.94);
+/// The height of the pipe: each part is as long as high (its pixels are square).
+const THICKNESS: float = 0.16;
+
+/// How many heights of a period are read from its points.
+const SAMPLES: usize = 128;
+
+struct Wave {
+    /// A period: `x` along it, `y` across, both from `0` to `1`. The middle of `y` doesn&#39;t move the pipe.
+    period: Vec&lt;Vec2&gt;,
+    /// The heights of the period, from -1 to 1, read once each frame.
+    heights: [float; SAMPLES + 1],
+    height: float,
+    length: float,
+    speed: float,
+    swell: bool,
+}
+impl Wave {
+    /// Points on a period of `f`, that goes from -1 to 1.
+    fn points(f: impl Fn(float) -&gt; float) -&gt; Vec&lt;Vec2&gt; {
+        (0..=8).map(|i| i as float / 8.).map(|x| vec2(x, f(x) / 2. + 0.5)).collect()
+    }
+    /// The first and the last of its points: they can be in any order.
+    fn ends(&amp;self) -&gt; [usize; 2] {
+        let by_x = |a: &amp;usize, b: &amp;usize| self.period[*a].x.total_cmp(&amp;self.period[*b].x);
+        [(0..self.period.len()).min_by(by_x).unwrap_or(0), (0..self.period.len()).max_by(by_x).unwrap_or(0)]
+    }
+    /// From -1 to 1, at a distance along the pipe.
+    fn at(&amp;self, distance: float, time: float) -&gt; float {
+        let x = ((distance - time * self.speed) / self.length).rem_euclid(1.) * SAMPLES as float;
+        let i = Ord::min(x as usize, SAMPLES - 1);
+        self.heights[i].lerp(self.heights[i + 1], x - i as float)
+    }
+    /// The point of the pipe, moved.
+    fn moved(&amp;self, point: AlongPoint, time: float) -&gt; AlongPoint {
+        let wave = self.at(point.distance, time) * self.height;
+        // A wave higher than the half of the pipe would turn it inside out.
+        point.with_offset(if self.swell { point.offset * float::max(1. + wave * 2. / THICKNESS, 0.05) } else { point.offset + wave })
+    }
+}
+
+/// The triangles of a part of the pipe, moved. Counterclockwise: the wave can turn one over in a sharp turn, and it wouldn&#39;t be visible.
+fn moved_triangles&lt;&#39;a, D: Drawer&gt;(part: &amp;DrawAlong&lt;&amp;&#39;a Curve&gt;, wave: &amp;&#39;a Wave, time: float, drawer: &amp;D) -&gt; impl Iterator&lt;Item = Triangle&lt;AlongPoint&gt;&gt; + use&lt;&#39;a, D&gt; {
+    part.triangles_in(drawer).map(move |triangle| {
+        let [a, b, c] = triangle.points.map(|point| wave.moved(point, time));
+        let is_over = (b.pos() - a.pos()).cross(c.pos() - a.pos()) &lt; 0.;
+        if is_over { Triangle::new(a, c, b) } else { Triangle::new(a, b, c) }
+    })
+}
+
+/// A part of the pipe with the wave: its texture is stretched like the one of the [`DrawAlong`].
+struct Waved&lt;&#39;a&gt; {
+    part: DrawAlong&lt;&amp;&#39;a Curve&gt;,
+    wave: &amp;&#39;a Wave,
+    time: float,
+}
+impl DrawShape for Waved&lt;&#39;_&gt; {
+    fn draw_textured_in&lt;D: Drawer&gt;(&amp;self, textures: &amp;DrawTextures&lt;D::Texture&gt;, drawer: &amp;mut D) {
+        let color = drawer.mixed_color();
+        let triangles = moved_triangles(&amp;self.part, self.wave, self.time, drawer).map(|triangle| triangle.map_into(|point| {
+            let uv = point.uv();
+            Vertex { uv: std::array::from_fn(|t| textures[t].uv_of(uv)), ..point.vertex(color) }
+        }));
+        drawer.triangles_with_textures(textures.each_ref().map(DrawTexture::texture), triangles);
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    embbed_dir_if_necessary!(&quot;../../experimental/hexga_engine/asset&quot;, &quot;experimental/hexga_engine/asset&quot;);
+    let pipe = Texture::load(&quot;experimental/hexga_engine/asset/pipe&quot;).expect(&quot;failed to read the pipe&quot;);
+    let part = |i: float| TextureRegion::new(pipe.clone_handle(), Rect2::new(vec2(i * 32., 0.), vec2(32., 32.)));
+    let parts = [part(0.), part(1.), part(2.)];
+    let mut curve = Curve::from_points([vec2(-1.6, 0.5), vec2(-0.7, 0.7), vec2(0.4, 0.3), vec2(-0.5, -0.1), vec2(-1.4, -0.4), vec2(-0.5, -0.75), vec2(0.5, -0.6)]).with_interpolation(CurveInterpolation::CatmullRom);
+    let mut wave = Wave { period: Wave::points(|x| (x * float::TAU).sin()), heights: [0.; SAMPLES + 1], height: 0.05, length: 0.6, speed: 0.4, swell: false };
+    let mut dragged: Option&lt;usize&gt; = None;
+    let mut triangles = false;
+    let mut time: float = 0.;
+
+    loop {
+        let frame = AppLoop.next_frame().await;
+        time += frame.dt.secs();
+        Draw.clear_target(Color::rgb(0.06, 0.07, 0.1));
+        let _focus = Draw.focus(WORLD);
+
+        let mouse = Input.mouse_pos_world();
+        if Input.is_pressed(MouseButton::Left) {
+            dragged = curve.points().iter().position(|p| (p.pos - mouse).length() &lt; 0.08);
+        }
+        if !Input.is_down(MouseButton::Left) {
+            dragged = None;
+        }
+        if let Some(i) = dragged {
+            curve.points_mut()[i].pos = mouse;
+        }
+
+        wave.heights = std::array::from_fn(|i| UiCurveEditor::sample(&amp;wave.period, i as float / SAMPLES as float, true) * 2. - 1.);
+
+        // The start, the middles, the end, as in the `pipe` example.
+        let length = curve.lap_length();
+        let end = float::min(THICKNESS, length / 2.);
+        let between = length - 2. * end;
+        let middles = (between / THICKNESS).ceil() as usize;
+        for i in 0..middles + 2 {
+            let (region, middle, long) = if i == 0 {
+                (&amp;parts[0], end / 2., end)
+            } else if i == middles + 1 {
+                (&amp;parts[2], length - end / 2., end)
+            } else {
+                let long = between / middles as float;
+                (&amp;parts[1], end + long * (i as float - 0.5), long)
+            };
+            // The curve doesn&#39;t know the wave: cut everywhere, not only where the curve turns.
+            let part = DrawAlong::new(&amp;curve, middle, vec2(long, THICKNESS)).with_splits(SegmentSpacing::Even);
+            Draw.shape(Waved { part, wave: &amp;wave, time }.with_texture(region)).with(Sampler::NEAREST);
+            if triangles {
+                for triangle in moved_triangles(&amp;part, &amp;wave, time, &amp;Draw) {
+                    Draw.outline(triangle.map_into(|point| point.pos())).thickness(0.003);
+                }
+            }
+        }
+        Draw.outline(&amp;curve).thickness(0.004).color(Color::rgba(1., 1., 1., 0.4));
+        for (i, p) in curve.points().iter().enumerate() {
+            Draw.circle().center(p.pos).radius(0.025).color(if dragged == Some(i) { Color::YELLOW } else { Color::WHITE });
+        }
+
+        let ui = &amp;mut Draw;
+        ui.ui_place_next(PANEL);
+        let mut panel = ui.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+        panel.ui_title(&quot;Wave&quot;);
+        let end = wave.period[wave.ends()[1]].y;
+        UiCurveEditor::new().with_size(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.3))).show(&amp;mut *panel, &amp;mut wave.period);
+        // A period ends where the next one starts: the end that moved gives its height to the other one.
+        let [first, last] = wave.ends();
+        if wave.period[last].y != end {
+            wave.period[first].y = wave.period[last].y;
+        } else {
+            wave.period[last].y = wave.period[first].y;
+        }
+        {
+            let mut row = panel.ui_grid(UiVec::new(UiFloat::ZERO, UiFloat::monitor_min(0.05)), UiVec::new(UiFloat::monitor_min(0.125), UiFloat::monitor_min(0.05)));
+            if row.ui_button(&quot;Sine&quot;).is_clicked() {
+                wave.period = Wave::points(|x| (x * float::TAU).sin());
+            }
+            if row.ui_button(&quot;Bumps&quot;).is_clicked() {
+                wave.period = Wave::points(|x| (x * float::PI).sin().powi(4));
+            }
+            if row.ui_button(&quot;Flat&quot;).is_clicked() {
+                wave.period = Wave::points(|_| 0.);
+            }
+        }
+        panel.ui_property(&quot;Height&quot;).ui_slider(&amp;mut wave.height, 0. ..=0.2);
+        panel.ui_property(&quot;Length&quot;).ui_slider(&amp;mut wave.length, 0.1..=2.);
+        panel.ui_property(&quot;Speed&quot;).ui_slider(&amp;mut wave.speed, -2. ..=2.);
+        panel.ui_checkbox(&amp;mut wave.swell, &quot;Swell&quot;);
+        panel.ui_checkbox(&amp;mut triangles, &quot;Triangles&quot;);
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="pipe_wave" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=62b5c2c8"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=62b5c2c8"></script>
+</body>
+</html>

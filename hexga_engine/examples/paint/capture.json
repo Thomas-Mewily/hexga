@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[0.000s] Started at 2026-12-28 19:05:02 UTC+01:00\n[4.054s] gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\n[6.323s] Finger or left: paint | Two fingers, right or middle drag: move | Pinch or wheel: zoom | Ctrl + wheel: brush size | Wheel on the top right: color | C: clear | R: reset\n[7.449s] screenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_engine\\examples\\paint\\cover.png",
+  "seconds": 8.3694594,
+  "no_thumbnail": false
+}

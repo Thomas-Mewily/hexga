@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "[0.000s] Started at 2026-12-28 19:05:45 UTC+01:00\n[3.810s] gpu: Quadro P2000 (DiscreteGpu, Vulkan backend)\n[7.274s] screenshot saved to D:\\Me\\Dev\\Progra\\Rust\\Hexga\\Hexga\\docs\\hexga_engine\\examples\\color_mix_button\\cover.png",
+  "seconds": 8.4358503,
+  "no_thumbnail": false
+}

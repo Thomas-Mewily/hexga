@@ -1,0 +1,7 @@
+{
+  "status": "success",
+  "exit_code": 0,
+  "output": "one_shot: 2ms \ngame/update: 10 samples, max age None\n  0: 1ms \n  1: 1ms \n  2: 1ms \n  3: 1ms \n  4: 1ms \n  5: 1ms \n  6: 1ms \n  7: 1ms \n  8: 1ms \n  9: 1ms \ngame/draw: 14 samples, max age Some(500ms )\n  0: 1ms \n  1: 1ms \n  2: 1ms \n  3: 1ms \n  4: 5ms \n  5: 1ms \n  6: 1ms \n  7: 1ms \n  8: 1ms \n  9: 1ms \n  10: 1ms \n  11: 1ms \n  12: 1ms \n  13: 1ms ",
+  "seconds": 2.6878608,
+  "no_thumbnail": false
+}

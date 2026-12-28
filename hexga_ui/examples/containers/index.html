@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>containers · hexga_ui · Hexga</title>
+<meta name="description" content="The containers of hexga_ui: tabs (radios drawn as tabs), a tree and an accordion (collapsing headers), group boxes, a stepper and a breadcrumb, a splitter between an inventory (a list whose slots are dragged to swap them) and a list by pages, a masonry, a carousel, a screen at 16:9 with a text over it (a stack), a toolbar, a status bar, and a side panel.">
+<meta property="og:site_name" content="Hexga">
+<meta property="og:title" content="containers · hexga_ui · Hexga">
+<meta property="og:description" content="The containers of hexga_ui: tabs (radios drawn as tabs), a tree and an accordion (collapsing headers), group boxes, a stepper and a breadcrumb, a splitter between an inventory (a list whose slots are dragged to swap them) and a list by pages, a masonry, a carousel, a screen at 16:9 with a text over it (a stack), a toolbar, a status bar, and a side panel.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/containers/">
+<link rel="canonical" href="https://thomas-mewily.github.io/hexga/hexga_ui/examples/containers/">
+<meta property="og:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/containers/cover.png">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="540">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://thomas-mewily.github.io/hexga/hexga_ui/examples/containers/cover.png">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="../../../hexga_ui/icon.png" type="image/png">
+<script>document.documentElement.dataset.theme = localStorage.getItem("hexga-theme") ?? "dark";</script>
+<link rel="stylesheet" href="../../../style.css?v=52ee2826">
+</head>
+<body class="example-page" data-root="../../../">
+<header class="topbar">
+<nav class="crumbs"><a href="../../../" target="_top">Hexga</a><span>/</span><a href="../../" target="_top">hexga_ui</a><span>/</span><select id="example-select" aria-label="Example"><option value="containers" selected>containers</option><option value="display">display</option><option value="file_explorer">file_explorer</option><option value="game_ui">game_ui</option><option value="glass_theme">glass_theme</option><option value="inputs">inputs</option><option value="manual_events">manual_events</option><option value="markdown">markdown</option><option value="popups">popups</option><option value="scroll">scroll</option><option value="scroll_event_handler">scroll_event_handler</option><option value="style_editor">style_editor</option><option value="tools">tools</option><option value="widgets">widgets</option><option value="window_mode">window_mode</option></select></nav>
+<div class="search" id="search">
+<svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.75"/><path d="M10 10l4.5 4.5"/></svg>
+<input type="search" id="search-input" placeholder="Search" title="Search crates, examples, mods, traits, types, functions… (shortcut: / or Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Search">
+<div class="search-panel" id="search-panel" hidden><div class="search-filters" id="search-filters"></div><div class="search-results" id="search-results"></div></div>
+</div>
+<div class="actions tools"><button class="button" id="log-toggle">Log</button><button class="button" id="profiler-toggle">Profiler</button><button class="button" id="files-toggle" title="The files of the example: in memory, on the web">Files</button><button class="button" id="textures-toggle" title="The textures of the example on the gpu, and how they are packed">Textures</button><button class="button" id="resize-toggle" title="Resize the example by dragging its corner, like a window">Resize</button><button class="button" id="fps-toggle" title="Show the frames per second, and the time to make a frame">FPS</button><span class="fps-stats" id="fps-stats" hidden></span></div><div class="actions"><button class="button primary reveal" id="pause" aria-label="Pause"><span class="when-running"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></span><span class="when-paused"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></span><span class="label">Pause</span></button><button class="button primary reveal" id="restart" aria-label="Restart"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span class="label">Restart</span></button><button class="button primary reveal" id="fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span class="label">Fullscreen</span></button><span class="separator"></span><a class="button" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/containers.rs" target="_blank" rel="noopener">Source on GitHub</a><button class="button reveal nav-example" id="previous-example" aria-disabled="true" aria-label="No previous example"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="label">No previous example</span></button><button class="button reveal nav-example" id="next-example" data-example="display" aria-label="Go to the next example: display"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="label">Go to the next example: display</span></button><button class="button icon" id="theme-toggle" title="Dark or light theme" aria-label="Dark or light theme"></button><button class="button icon" id="close-example" title="Close (Escape)" aria-label="Close">✕</button></div>
+</header>
+<main class="split" id="split"><section class="pane code-pane"><div class="markdown doc"><p>The containers of <code>hexga_ui</code>: tabs (radios drawn as tabs), a tree and an accordion (collapsing headers), group boxes, a
+stepper and a breadcrumb, a splitter between an inventory (a list whose slots are dragged to swap them) and a list by
+pages, a masonry, a carousel, a screen at 16:9 with a text over it (a stack), a toolbar, a status bar, and a side panel.</p>
+<ul>
+<li>Drag a slot of the inventory on another one to swap them.</li>
+<li>Drag the bar of the splitter.</li>
+<li><code>Panel</code> in the toolbar opens the side panel: <code>Escape</code> (or a click outside) hides it.</li>
+</ul>
+<p>Run with <code>cargo run -p hexga_ui --example containers</code></p>
+</div><div class="command"><code>cargo run -p hexga_ui --example containers</code><button class="button small" data-copy="cargo run -p hexga_ui --example containers">Copy</button></div><div class="source-box"><div class="source-tools"><a class="button icon" href="https://github.com/Thomas-Mewily/hexga/blob/main/experimental/hexga_ui/examples/containers.rs" target="_blank" rel="noopener" title="Open on GitHub" aria-label="Open on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="button icon" id="copy-source" title="Copy the code" aria-label="Copy the code"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div><template id="full-source">//! The containers of `hexga_ui`: tabs (radios drawn as tabs), a tree and an accordion (collapsing headers), group boxes, a
+//! stepper and a breadcrumb, a splitter between an inventory (a list whose slots are dragged to swap them) and a list by
+//! pages, a masonry, a carousel, a screen at 16:9 with a text over it (a stack), a toolbar, a status bar, and a side panel.
+//!
+//! - Drag a slot of the inventory on another one to swap them.
+//! - Drag the bar of the splitter.
+//! - `Panel` in the toolbar opens the side panel: `Escape` (or a click outside) hides it.
+//!
+//! Run with `cargo run -p hexga_ui --example containers`
+use hexga_engine::prelude::*;
+
+/// A node of the tree.
+struct Node {
+    name: &amp;&#39;static str,
+    open: bool,
+    children: Vec&lt;Node&gt;,
+}
+impl Node {
+    fn new(name: &amp;&#39;static str, children: Vec&lt;Node&gt;) -&gt; Self {
+        Self { name, open: true, children }
+    }
+}
+
+/// The nodes and their children, each one a collapsing header moved to the right.
+fn tree&lt;D: UiDrawer&gt;(ui: &amp;mut D, nodes: &amp;mut [Node]) {
+    for node in nodes {
+        let leaf = node.children.is_empty();
+        if let Some(mut children) = UiCollapsing::new(UiText::new(node.name)).with_leaf(leaf).show(ui, &amp;mut node.open) {
+            tree(&amp;mut *children, &amp;mut node.children);
+        }
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: containers&quot;.to_string());
+    let m = UiFloat::monitor_min;
+    let mut tab = 0;
+    let mut scene = vec![
+        Node::new(&quot;World&quot;, vec![
+            Node::new(&quot;Player&quot;, vec![Node::new(&quot;Sword&quot;, vec![]), Node::new(&quot;Camera&quot;, vec![])]),
+            Node::new(&quot;Enemies&quot;, vec![Node::new(&quot;Slime&quot;, vec![]), Node::new(&quot;Bat&quot;, vec![])]),
+            Node::new(&quot;Light&quot;, vec![]),
+        ]),
+    ];
+    let mut part = Some(0);
+    let (mut music, mut effects, mut fullscreen, mut vsync) = (0.6, 0.8, false, true);
+    let mut step = 1;
+    let mut path = vec![&quot;Home&quot;, &quot;Games&quot;, &quot;Hexga&quot;, &quot;Saves&quot;];
+    let mut split = 0.55;
+    let mut slots = [&quot;Axe&quot;, &quot;Bow&quot;, &quot;&quot;, &quot;Key&quot;, &quot;&quot;, &quot;Map&quot;, &quot;Gem&quot;, &quot;&quot;, &quot;&quot;, &quot;Hat&quot;, &quot;&quot;, &quot;Orb&quot;];
+    let mut page = 0;
+    let mut slide = 0;
+    let mut panel = false;
+    let mut clicks = 0;
+
+    let names = [&quot;Ada&quot;, &quot;Alan&quot;, &quot;Barbara&quot;, &quot;Claude&quot;, &quot;Dennis&quot;, &quot;Donald&quot;, &quot;Edsger&quot;, &quot;Grace&quot;, &quot;John&quot;, &quot;Ken&quot;, &quot;Linus&quot;, &quot;Margaret&quot;, &quot;Niklaus&quot;, &quot;Tim&quot;];
+    let heights = [0.08, 0.12, 0.06, 0.1, 0.07, 0.13, 0.09, 0.06, 0.11];
+    let colors = [
+        Color::rgba(0.25, 0.47, 0.85, 1.),
+        Color::rgba(0.85, 0.35, 0.4, 1.),
+        Color::rgba(0.3, 0.7, 0.45, 1.),
+        Color::rgba(0.9, 0.7, 0.25, 1.),
+        Color::rgba(0.6, 0.4, 0.85, 1.),
+    ];
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        {
+            let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+            let column = UiVec::new(m(0.5), UiFloat::ZERO);
+
+            // Tabs, a tree, an accordion, group boxes.
+            {
+                let mut left = columns.ui_panel(column, UiSeparatorAxis::Y);
+                left.ui_title(&quot;Tabs&quot;);
+                left.ui_radios(&amp;mut tab, &amp;[(0, &quot;Tree&quot;), (1, &quot;Accordion&quot;), (2, &quot;Groups&quot;)], UiToggleLook::Tab);
+                {
+                    let mut content = left.ui_scroll_area(UiVec::new(UiFloat::ZERO, m(0.42)));
+                    match tab {
+                        0 =&gt; tree(&amp;mut *content, &amp;mut scene),
+                        1 =&gt; {
+                            let parts = [
+                                (&quot;What is it?&quot;, &quot;An immediate ui: the elements are drawn again at each frame, from the state of the game.&quot;),
+                                (&quot;Is it fast?&quot;, &quot;The text is laid out once, and only the visible elements of a long list are drawn.&quot;),
+                                (&quot;Can I change its look?&quot;, &quot;The style holds the sizes and the colors, the theme draws the elements.&quot;),
+                            ];
+                            for (i, (title, text)) in parts.iter().enumerate() {
+                                if let Some(mut answer) = content.ui_accordion(&amp;mut part, i, *title) {
+                                    answer.ui_add(UiText::caption(*text));
+                                }
+                            }
+                        }
+                        _ =&gt; {
+                            {
+                                let mut audio = content.ui_group_box(UiVec::new(UiFloat::ZERO, m(0.16)), &quot;Audio&quot;);
+                                audio.ui_property(&quot;Music&quot;).ui_slider(&amp;mut music, 0., 1.);
+                                audio.ui_property(&quot;Effects&quot;).ui_slider(&amp;mut effects, 0., 1.);
+                            }
+                            let mut video = content.ui_group_box(UiVec::new(UiFloat::ZERO, m(0.16)), &quot;Video&quot;);
+                            video.ui_switch(&amp;mut fullscreen, &quot;Fullscreen&quot;);
+                            video.ui_switch(&amp;mut vsync, &quot;Vertical sync&quot;);
+                        }
+                    }
+                }
+                left.ui_separator();
+                left.ui_add(UiText::caption(&quot;A stepper: click a step done to go back&quot;));
+                let steps = [&quot;Account&quot;, &quot;Profile&quot;, &quot;Theme&quot;, &quot;Done&quot;];
+                if let Some(back) = left.ui_stepper(&amp;steps, step).value {
+                    step = back;
+                }
+                {
+                    let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, m(0.05)), UiSeparatorAxis::X);
+                    if row.ui_set_next_size(UiVec::new(m(0.12), UiFloat::ZERO)).ui_button(&quot;Back&quot;).is_clicked() {
+                        step = step.saturating_sub(1);
+                    }
+                    if row.ui_set_next_size(UiVec::new(m(0.12), UiFloat::ZERO)).ui_button(&quot;Next&quot;).is_clicked() {
+                        step = Ord::min(step + 1, steps.len() - 1);
+                    }
+                }
+                left.ui_add(UiText::caption(&quot;A breadcrumb: click a folder to go back to it&quot;));
+                if let Some(back) = left.ui_breadcrumb(&amp;path).value {
+                    path.truncate(back + 1);
+                }
+                if left.ui_button(&quot;Open a folder&quot;).is_clicked() {
+                    path.push(&quot;Folder&quot;);
+                }
+            }
+
+            // A splitter between two lists, and a masonry.
+            {
+                let mut middle = columns.ui_panel(column, UiSeparatorAxis::Y);
+                middle.ui_title(&quot;Lists&quot;);
+                let [first, second] = middle.ui_splitter(UiVec::new(UiFloat::ZERO, m(0.42)), UiSeparatorAxis::X, &amp;mut split);
+                {
+                    let mut inventory = middle.ui_container_in(&amp;first, UiSeparatorAxis::Y);
+                    inventory.ui_add(UiText::caption(&quot;Drag a slot&quot;));
+                    let cell = UiVec::new(m(0.065), m(0.065));
+                    let list = UiList::new(slots.iter().map(|item| UiButton::new(UiText::caption(*item)))).with_cells(cell).with_draggable(true);
+                    if let Some((a, b)) = inventory.ui_add(list).value.swap {
+                        slots.swap(a, b);
+                    }
+                }
+                {
+                    let mut people = middle.ui_container_in(&amp;second, UiSeparatorAxis::Y);
+                    people.ui_add(UiText::caption(&quot;By pages&quot;));
+                    let list = UiList::new(names.iter().map(|name| UiText::new(*name))).with_page(page, 6);
+                    page = people.ui_add(list).value.page;
+                }
+                middle.ui_add(UiText::caption(&quot;A masonry: each element under the shortest column&quot;));
+                let mut wall = middle.ui_flow(UiVec::ZERO, UiFlow::masonry(3));
+                for (i, height) in heights.iter().enumerate() {
+                    let alloc = wall.ui_alloc(UiVec::new(UiFloat::ZERO, m(*height)));
+                    wall.ui_fill(&amp;alloc.rect, colors[i % colors.len()]);
+                }
+            }
+
+            // A toolbar, a carousel, a screen, a status bar.
+            let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            {
+                let mut tools = right.ui_bar(false);
+                let button = UiVec::new(m(0.12), UiFloat::ZERO);
+                if tools.ui_set_next_size(button).ui_button(&quot;Panel&quot;).is_clicked() {
+                    panel = !panel;
+                }
+                if tools.ui_set_next_size(button).ui_button(&quot;Click&quot;).is_clicked() {
+                    clicks += 1;
+                }
+                let badge = tools.ui_set_next_size(button).ui_button(&quot;Inbox&quot;).rect;
+                tools.ui_badge(badge, clicks);
+            }
+            {
+                let mut status = right.ui_bar(true);
+                status.ui_add(UiText::caption(ui_format!(&quot;Slide {} of 3&quot;, slide + 1)));
+                status.ui_at_end().ui_add(UiText::caption(ui_format!(&quot;{clicks} clicks&quot;)));
+            }
+            right.ui_title(&quot;Carousel&quot;);
+            {
+                let mut pages = right.ui_carousel(UiVec::new(UiFloat::ZERO, m(0.2)), &amp;mut slide, 3);
+                let rect = pages.ui_remaining();
+                pages.ui_fill(&amp;rect, colors[slide].faded(0.35));
+                pages.ui_align(UiAlign::CENTER);
+                match slide {
+                    0 =&gt; pages.ui_title(&quot;Swipe, or click an arrow&quot;),
+                    1 =&gt; pages.ui_title(&quot;A page&quot;),
+                    _ =&gt; pages.ui_title(&quot;The last page&quot;),
+                };
+            }
+            right.ui_add(UiText::caption(&quot;A screen at 16:9, a text over it&quot;));
+            let mut screen = right.ui_aspect_ratio(UiVec::new(UiFloat::ZERO, m(0.25)), 16. / 9., UiAlign::CENTER);
+            let mut layers = screen.ui_flow(UiVec::ZERO, UiFlow::Stack);
+            let rect = layers.ui_alloc(UiVec::ZERO).rect;
+            layers.ui_fill(&amp;rect, Color::rgba(0.08, 0.1, 0.16, 1.));
+            layers.ui_align(UiAlign::CENTER).ui_title(&quot;Game over&quot;);
+            layers.ui_align(UiAlign::BOTTOM).ui_add(UiText::caption(&quot;Press a key&quot;));
+        }
+
+        // Over the rest: drawn last.
+        if let Some(mut side) = ui.ui_side_panel(UiSide::Right, m(0.4), &amp;mut panel) {
+            side.ui_title(&quot;Side panel&quot;);
+            side.ui_add(UiText::caption(&quot;It slides in from the side. Escape hides it.&quot;));
+            side.ui_property(&quot;Music&quot;).ui_slider(&amp;mut music, 0., 1.);
+            side.ui_property(&quot;Effects&quot;).ui_slider(&amp;mut effects, 0., 1.);
+        }
+    }
+}
+</template><pre class="source"><code class="language-rust">use hexga_engine::prelude::*;
+
+/// A node of the tree.
+struct Node {
+    name: &amp;&#39;static str,
+    open: bool,
+    children: Vec&lt;Node&gt;,
+}
+impl Node {
+    fn new(name: &amp;&#39;static str, children: Vec&lt;Node&gt;) -&gt; Self {
+        Self { name, open: true, children }
+    }
+}
+
+/// The nodes and their children, each one a collapsing header moved to the right.
+fn tree&lt;D: UiDrawer&gt;(ui: &amp;mut D, nodes: &amp;mut [Node]) {
+    for node in nodes {
+        let leaf = node.children.is_empty();
+        if let Some(mut children) = UiCollapsing::new(UiText::new(node.name)).with_leaf(leaf).show(ui, &amp;mut node.open) {
+            tree(&amp;mut *children, &amp;mut node.children);
+        }
+    }
+}
+
+#[hexga_engine::main]
+async fn main() {
+    CurrentWindow.set_title(&quot;hexga_ui: containers&quot;.to_string());
+    let m = UiFloat::monitor_min;
+    let mut tab = 0;
+    let mut scene = vec![
+        Node::new(&quot;World&quot;, vec![
+            Node::new(&quot;Player&quot;, vec![Node::new(&quot;Sword&quot;, vec![]), Node::new(&quot;Camera&quot;, vec![])]),
+            Node::new(&quot;Enemies&quot;, vec![Node::new(&quot;Slime&quot;, vec![]), Node::new(&quot;Bat&quot;, vec![])]),
+            Node::new(&quot;Light&quot;, vec![]),
+        ]),
+    ];
+    let mut part = Some(0);
+    let (mut music, mut effects, mut fullscreen, mut vsync) = (0.6, 0.8, false, true);
+    let mut step = 1;
+    let mut path = vec![&quot;Home&quot;, &quot;Games&quot;, &quot;Hexga&quot;, &quot;Saves&quot;];
+    let mut split = 0.55;
+    let mut slots = [&quot;Axe&quot;, &quot;Bow&quot;, &quot;&quot;, &quot;Key&quot;, &quot;&quot;, &quot;Map&quot;, &quot;Gem&quot;, &quot;&quot;, &quot;&quot;, &quot;Hat&quot;, &quot;&quot;, &quot;Orb&quot;];
+    let mut page = 0;
+    let mut slide = 0;
+    let mut panel = false;
+    let mut clicks = 0;
+
+    let names = [&quot;Ada&quot;, &quot;Alan&quot;, &quot;Barbara&quot;, &quot;Claude&quot;, &quot;Dennis&quot;, &quot;Donald&quot;, &quot;Edsger&quot;, &quot;Grace&quot;, &quot;John&quot;, &quot;Ken&quot;, &quot;Linus&quot;, &quot;Margaret&quot;, &quot;Niklaus&quot;, &quot;Tim&quot;];
+    let heights = [0.08, 0.12, 0.06, 0.1, 0.07, 0.13, 0.09, 0.06, 0.11];
+    let colors = [
+        Color::rgba(0.25, 0.47, 0.85, 1.),
+        Color::rgba(0.85, 0.35, 0.4, 1.),
+        Color::rgba(0.3, 0.7, 0.45, 1.),
+        Color::rgba(0.9, 0.7, 0.25, 1.),
+        Color::rgba(0.6, 0.4, 0.85, 1.),
+    ];
+
+    loop {
+        AppLoop.next_frame().await;
+        let _focus = Draw.focus(Rect2::ASPECT_16_9);
+        let ui = &amp;mut Draw;
+        ui.ui_root().with_color(Color::rgba(0.004, 0.005, 0.008, 1.)).draw();
+        {
+            let mut columns = ui.ui_container(UiVec::ZERO, UiSeparatorAxis::X);
+            let column = UiVec::new(m(0.5), UiFloat::ZERO);
+
+            // Tabs, a tree, an accordion, group boxes.
+            {
+                let mut left = columns.ui_panel(column, UiSeparatorAxis::Y);
+                left.ui_title(&quot;Tabs&quot;);
+                left.ui_radios(&amp;mut tab, &amp;[(0, &quot;Tree&quot;), (1, &quot;Accordion&quot;), (2, &quot;Groups&quot;)], UiToggleLook::Tab);
+                {
+                    let mut content = left.ui_scroll_area(UiVec::new(UiFloat::ZERO, m(0.42)));
+                    match tab {
+                        0 =&gt; tree(&amp;mut *content, &amp;mut scene),
+                        1 =&gt; {
+                            let parts = [
+                                (&quot;What is it?&quot;, &quot;An immediate ui: the elements are drawn again at each frame, from the state of the game.&quot;),
+                                (&quot;Is it fast?&quot;, &quot;The text is laid out once, and only the visible elements of a long list are drawn.&quot;),
+                                (&quot;Can I change its look?&quot;, &quot;The style holds the sizes and the colors, the theme draws the elements.&quot;),
+                            ];
+                            for (i, (title, text)) in parts.iter().enumerate() {
+                                if let Some(mut answer) = content.ui_accordion(&amp;mut part, i, *title) {
+                                    answer.ui_add(UiText::caption(*text));
+                                }
+                            }
+                        }
+                        _ =&gt; {
+                            {
+                                let mut audio = content.ui_group_box(UiVec::new(UiFloat::ZERO, m(0.16)), &quot;Audio&quot;);
+                                audio.ui_property(&quot;Music&quot;).ui_slider(&amp;mut music, 0., 1.);
+                                audio.ui_property(&quot;Effects&quot;).ui_slider(&amp;mut effects, 0., 1.);
+                            }
+                            let mut video = content.ui_group_box(UiVec::new(UiFloat::ZERO, m(0.16)), &quot;Video&quot;);
+                            video.ui_switch(&amp;mut fullscreen, &quot;Fullscreen&quot;);
+                            video.ui_switch(&amp;mut vsync, &quot;Vertical sync&quot;);
+                        }
+                    }
+                }
+                left.ui_separator();
+                left.ui_add(UiText::caption(&quot;A stepper: click a step done to go back&quot;));
+                let steps = [&quot;Account&quot;, &quot;Profile&quot;, &quot;Theme&quot;, &quot;Done&quot;];
+                if let Some(back) = left.ui_stepper(&amp;steps, step).value {
+                    step = back;
+                }
+                {
+                    let mut row = left.ui_container(UiVec::new(UiFloat::ZERO, m(0.05)), UiSeparatorAxis::X);
+                    if row.ui_set_next_size(UiVec::new(m(0.12), UiFloat::ZERO)).ui_button(&quot;Back&quot;).is_clicked() {
+                        step = step.saturating_sub(1);
+                    }
+                    if row.ui_set_next_size(UiVec::new(m(0.12), UiFloat::ZERO)).ui_button(&quot;Next&quot;).is_clicked() {
+                        step = Ord::min(step + 1, steps.len() - 1);
+                    }
+                }
+                left.ui_add(UiText::caption(&quot;A breadcrumb: click a folder to go back to it&quot;));
+                if let Some(back) = left.ui_breadcrumb(&amp;path).value {
+                    path.truncate(back + 1);
+                }
+                if left.ui_button(&quot;Open a folder&quot;).is_clicked() {
+                    path.push(&quot;Folder&quot;);
+                }
+            }
+
+            // A splitter between two lists, and a masonry.
+            {
+                let mut middle = columns.ui_panel(column, UiSeparatorAxis::Y);
+                middle.ui_title(&quot;Lists&quot;);
+                let [first, second] = middle.ui_splitter(UiVec::new(UiFloat::ZERO, m(0.42)), UiSeparatorAxis::X, &amp;mut split);
+                {
+                    let mut inventory = middle.ui_container_in(&amp;first, UiSeparatorAxis::Y);
+                    inventory.ui_add(UiText::caption(&quot;Drag a slot&quot;));
+                    let cell = UiVec::new(m(0.065), m(0.065));
+                    let list = UiList::new(slots.iter().map(|item| UiButton::new(UiText::caption(*item)))).with_cells(cell).with_draggable(true);
+                    if let Some((a, b)) = inventory.ui_add(list).value.swap {
+                        slots.swap(a, b);
+                    }
+                }
+                {
+                    let mut people = middle.ui_container_in(&amp;second, UiSeparatorAxis::Y);
+                    people.ui_add(UiText::caption(&quot;By pages&quot;));
+                    let list = UiList::new(names.iter().map(|name| UiText::new(*name))).with_page(page, 6);
+                    page = people.ui_add(list).value.page;
+                }
+                middle.ui_add(UiText::caption(&quot;A masonry: each element under the shortest column&quot;));
+                let mut wall = middle.ui_flow(UiVec::ZERO, UiFlow::masonry(3));
+                for (i, height) in heights.iter().enumerate() {
+                    let alloc = wall.ui_alloc(UiVec::new(UiFloat::ZERO, m(*height)));
+                    wall.ui_fill(&amp;alloc.rect, colors[i % colors.len()]);
+                }
+            }
+
+            // A toolbar, a carousel, a screen, a status bar.
+            let mut right = columns.ui_panel(UiVec::ZERO, UiSeparatorAxis::Y);
+            {
+                let mut tools = right.ui_bar(false);
+                let button = UiVec::new(m(0.12), UiFloat::ZERO);
+                if tools.ui_set_next_size(button).ui_button(&quot;Panel&quot;).is_clicked() {
+                    panel = !panel;
+                }
+                if tools.ui_set_next_size(button).ui_button(&quot;Click&quot;).is_clicked() {
+                    clicks += 1;
+                }
+                let badge = tools.ui_set_next_size(button).ui_button(&quot;Inbox&quot;).rect;
+                tools.ui_badge(badge, clicks);
+            }
+            {
+                let mut status = right.ui_bar(true);
+                status.ui_add(UiText::caption(ui_format!(&quot;Slide {} of 3&quot;, slide + 1)));
+                status.ui_at_end().ui_add(UiText::caption(ui_format!(&quot;{clicks} clicks&quot;)));
+            }
+            right.ui_title(&quot;Carousel&quot;);
+            {
+                let mut pages = right.ui_carousel(UiVec::new(UiFloat::ZERO, m(0.2)), &amp;mut slide, 3);
+                let rect = pages.ui_remaining();
+                pages.ui_fill(&amp;rect, colors[slide].faded(0.35));
+                pages.ui_align(UiAlign::CENTER);
+                match slide {
+                    0 =&gt; pages.ui_title(&quot;Swipe, or click an arrow&quot;),
+                    1 =&gt; pages.ui_title(&quot;A page&quot;),
+                    _ =&gt; pages.ui_title(&quot;The last page&quot;),
+                };
+            }
+            right.ui_add(UiText::caption(&quot;A screen at 16:9, a text over it&quot;));
+            let mut screen = right.ui_aspect_ratio(UiVec::new(UiFloat::ZERO, m(0.25)), 16. / 9., UiAlign::CENTER);
+            let mut layers = screen.ui_flow(UiVec::ZERO, UiFlow::Stack);
+            let rect = layers.ui_alloc(UiVec::ZERO).rect;
+            layers.ui_fill(&amp;rect, Color::rgba(0.08, 0.1, 0.16, 1.));
+            layers.ui_align(UiAlign::CENTER).ui_title(&quot;Game over&quot;);
+            layers.ui_align(UiAlign::BOTTOM).ui_add(UiText::caption(&quot;Press a key&quot;));
+        }
+
+        // Over the rest: drawn last.
+        if let Some(mut side) = ui.ui_side_panel(UiSide::Right, m(0.4), &amp;mut panel) {
+            side.ui_title(&quot;Side panel&quot;);
+            side.ui_add(UiText::caption(&quot;It slides in from the side. Escape hides it.&quot;));
+            side.ui_property(&quot;Music&quot;).ui_slider(&amp;mut music, 0., 1.);
+            side.ui_property(&quot;Effects&quot;).ui_slider(&amp;mut effects, 0., 1.);
+        }
+    }
+}
+</code></pre></div></section><div class="splitter" id="splitter" title="Drag to resize"></div><section class="pane run-pane" id="run-pane"><div class="run-area"><div class="run-frame" id="run-frame"><iframe id="run" src="run.html" title="containers" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe><div class="run-resize" id="run-resize" title="Drag to resize the example, double-click to fill"></div></div></div>
+<div class="dock" id="dock" hidden><div class="dock-resize" id="dock-resize" title="Drag to resize, double-click for the default height"></div>
+<div class="panel" id="log-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Log</span><span class="spacer"></span><button class="button small" id="log-clear">Clear</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="log" id="log"></div></div>
+<div class="panel" id="profiler-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Profiler</span><span class="spacer"></span><label class="panel-check" title="Show the memory allocated by the example"><input type="checkbox" id="profiler-alloc-stats" checked> CPU stats</label><label class="panel-check" title="Show the buffers and textures of the example on the gpu, and the bytes sent to it"><input type="checkbox" id="profiler-gpu-stats" checked> GPU stats</label><label class="panel-check" title="Show what the example draws: its draw calls, vertices, indices, shaders, textures and targets"><input type="checkbox" id="profiler-draw-stats" checked> Draw stats</label><label class="panel-check" title="Also show the cumulative allocations: all the ones made since the example started, freed or not"><input type="checkbox" id="profiler-alloc-cumulative"> Cumulative</label><label class="panel-check" title="Show the timeline of the profiler. Off: the example is not asked for it, which takes memory and time"><input type="checkbox" id="profiler-timeline" checked> Timeline</label><button class="button small active" id="profiler-live" title="Show the new samples of the example while the profiler is open">Live</button><a class="button small" id="profiler-open" target="_blank" rel="noopener">Open in a new tab</a><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><div class="alloc-columns"><span class="alloc-stats" id="alloc-stats" hidden></span><span class="alloc-stats" id="gpu-stats" hidden></span><span class="alloc-stats" id="draw-stats" hidden></span></div><div class="alloc-note">ⓘ The CPU figures are much higher while the timeline is shown: at each refresh, the example copies the samples of its profiler and writes them as text, in its own memory. Untick Timeline to see what the example itself uses.</div><iframe id="profiler-frame" title="Profiler"></iframe></div>
+<div class="panel viewer-panel" id="files-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Files</span><span class="spacer"></span><button class="button small active" id="files-live" title="Show the new files of the example while the panel is open">Live</button><button class="button small" id="files-refresh" title="Ask the example again">Refresh</button><button class="button small" id="files-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="files-frame" title="Files"></iframe></div>
+<div class="panel viewer-panel" id="textures-panel" hidden><div class="panel-split" title="Drag to share the width"></div><div class="panel-head"><span class="panel-title">Textures</span><span class="spacer"></span><button class="button small active" id="textures-live" title="Show the new textures of the example while the panel is open (their pixels: with Reload pixels)">Live</button><button class="button small" id="textures-refresh" title="Ask the example again">Refresh</button><button class="button small" id="textures-open" title="What the example has now, in a new tab">Open in a new tab</button><button class="button small icon" data-close-panel aria-label="Close">✕</button></div><iframe id="textures-frame" title="Textures"></iframe></div>
+</div></section></main>
+<script src="../../../search-index.js?v=52ee2826"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../site.js?v=52ee2826"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+export function hexga_alloc_now() { return performance.now() / 1000; }
